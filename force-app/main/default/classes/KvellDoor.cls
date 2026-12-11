@@ -182,9 +182,14 @@ public with sharing class KvellDoor {
         if (KvellLocations.all().size() < 2) {
             throw new RefusalException('This is the only ' + word('location', 'location') + ' you can open, so it isn\'t removed. Nothing was saved.');
         }
+        if (!KvellLocations.openTo(new Set<Id>{ UserInfo.getUserId() }).contains(id)) throw new RefusalException(KvellAnswers.NO_ACCESS);
         SObject current = locked('Kvell_Center__c', id, new List<String>(), name(step, 'It'), 'Nothing was saved.');
         if ((Datetime) current.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(current, name(step, 'It'), 'Nothing was saved.'));
-        if (!KvellLocations.openTo(new Set<Id>{ UserInfo.getUserId() }).contains(id)) throw new RefusalException(KvellAnswers.NO_ACCESS);
+        // What was set up there since (an age group, a special day) goes too, so it counts as a change to it (HIST-3).
+        for (Kvell_Change__c since : [
+            SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name FROM Kvell_Change__c
+            WHERE Center__c = :id AND CreatedDate > :seen WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1
+        ]) throw new ChangedSinceException(changedText(since, name(step, 'It'), 'Nothing was saved.'));
         KvellLocations.remove(id);
     }
 

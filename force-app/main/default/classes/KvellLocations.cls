@@ -21,6 +21,9 @@ public with sharing class KvellLocations {
     /** What someone is told when there are locations but none they can open (ACCESS-47). */
     public static final String NONE_TO_OPEN = 'There is nothing in Kvell you can open. Ask whoever looks after Kvell to let you in.';
 
+    /** Why a location isn't removed (DATA-41). */
+    public static final String IN_USE = 'This location has teachers, rooms or time-off requests, so it can\'t be removed: its history would go with it.';
+
     private static final Pattern AN_ID = Pattern.compile('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?');
 
     /** Every location the signed-in admin can open, by name. */
@@ -114,7 +117,7 @@ public with sharing class KvellLocations {
     public static void keep(List<Kvell_Center__c> going) {
         Set<Id> inUse = new Everywhere().inUse(going);
         for (Kvell_Center__c c : going) {
-            if (inUse.contains(c.Id)) c.addError('This location has teachers, rooms or time-off requests, so it can\'t be removed: its history would go with it.');
+            if (inUse.contains(c.Id)) c.addError(IN_USE);
         }
     }
 
@@ -124,6 +127,7 @@ public with sharing class KvellLocations {
      * trigger refuses one that isn't empty.
      */
     public static void remove(Id location) {
+        if (!new Everywhere().inUse(new List<Kvell_Center__c>{ new Kvell_Center__c(Id = location) }).isEmpty()) throw new KvellDoor.RefusalException(IN_USE);
         new Everywhere().remove(location);
     }
 

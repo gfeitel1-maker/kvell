@@ -21,7 +21,7 @@
  *   center (or none) the records needn't say which they belong to: there is only the one.
  * - a location kept to the people chosen (Only_People_Chosen__c) is open to its owner, to overseers and
  *   to those; nobody else is answered anything of it, and only an overseer changes who (ACCESS-42 to
- *   ACCESS-47); no location is deleted;
+ *   ACCESS-47); only an empty location is removed (ACCESS-48);
  * Not modelled: field types and validation rules, any other sharing and field access, support codes, and the
  * loader's date limits other than absences, covers and marked-fine rooms in range.
  *

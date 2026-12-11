@@ -54,6 +54,11 @@ export default class KvellFirstRun extends LightningElement {
         return rooms ? this.w('rooms') : this.w('teachers');
     }
 
+    /** No import open: one may still be saving into this location. */
+    get idle() {
+        return !this.importing;
+    }
+
     /** Who lacks or holds them: Kvell, or, with several locations, the one shown by name (SETUP-60). */
     get holder() {
         return ((this.locations ?? []).length > 1 && this.data?.center?.name?.trim()) || 'Kvell';

@@ -18,7 +18,7 @@ import { showLocation as keepDraftsApart } from 'c/kvellAutosave';
 import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
 import { LOCATIONS_KEY, exampleLocations } from './centers/locations';
 import { previewCenter } from './previewCenter';
-import { newLocationChange } from 'c/kvellLocations';
+import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { toCenterData, toDoorSteps } from 'c/kvellRecords';
 import { atAGlance } from 'c/kvellRoundUp';
 
@@ -67,6 +67,12 @@ function listen() {
         const answer = door.apply({ ...newLocationChange(name, center.data(), door.now()), location: center.location() });
         if (answer.ok) showLocation(Object.values(answer.ids)[0]);
         else app.saved = { token, ok: false, error: answer.message, said: null };
+    });
+    app.addEventListener('removelocation', (e) => {
+        const here = center.location();
+        const answer = door.apply({ ...removeLocationChange(center.data(), door.now()), location: here });
+        if (answer.ok) showLocation(center.locations().find((l) => l.id !== here).id);
+        else app.saved = { token: e.detail.token, ok: false, error: answer.message, said: null };
     });
     app.addEventListener('needdata', (e) => {
         // The synthetic center's usual weeks cover every date already.

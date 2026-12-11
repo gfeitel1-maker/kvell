@@ -78,7 +78,11 @@ private class KvellAccessTest {
     }
 
     private static Map<String, Object> change(Id location, List<Object> steps) {
-        return KvellController.applyChange(JSON.serialize(new Map<String, Object>{ 'label' => 'A change', 'area' => 'Setup', 'action' => 'Changed', 'seen' => fresh(), 'location' => location, 'steps' => steps }));
+        return change(location, steps, fresh());
+    }
+
+    private static Map<String, Object> change(Id location, List<Object> steps, Object seen) {
+        return KvellController.applyChange(JSON.serialize(new Map<String, Object>{ 'label' => 'A change', 'area' => 'Setup', 'action' => 'Changed', 'seen' => seen, 'location' => location, 'steps' => steps }));
     }
 
     private static Map<String, Object> step(String op, String o, Id id, Map<String, Object> fields) {
@@ -260,6 +264,16 @@ private class KvellAccessTest {
         insert gym;
         insert new Kvell_Program_Day__c(Center__c = cedarId, Program__c = gym.Id, Date__c = MONDAY);
         Map<String, Object> removal = new Map<String, Object>{ 'op' => 'removeLocation', 'o' => 'Kvell_Center__c', 'id' => cedarId, 'name' => 'Cedar Example' };
+        insert new Kvell_Center__Share(ParentId = cedarId, UserOrGroupId = who('Sam').Id, AccessLevel = 'Read');
+        System.runAs(who('Sam')) {
+            insert bare('Sam Example');
+            Assert.areEqual(KvellAnswers.NO_ACCESS, refusal(change(cedarId, new List<Object>{ removal })), 'theirs only to read');
+        }
+        insert new Kvell_Change__c(Center__c = cedarId, Label__c = 'Added Toddlers', Area__c = 'Setup', Action__c = 'Added');
+        System.runAs(who('Blake')) {
+            Map<String, Object> late = change(cedarId, new List<Object>{ removal }, Datetime.now().addMinutes(-5));
+            Assert.areEqual('changed', late.get('kind'), String.valueOf(late));
+        }
         Integer elsewhere = [SELECT COUNT() FROM Kvell_Age_Group__c WHERE Center__c != :cedarId];
         System.runAs(who('Dana')) {
             Assert.areEqual(GONE + ' Nothing was saved.', refusal(change(cedarId, new List<Object>{ removal })), 'not theirs to open');

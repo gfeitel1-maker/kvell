@@ -1183,6 +1183,24 @@ describe('SETUP-103 ACCESS-48 removing an empty location', () => {
         expect(there('Cedar Example')).toBe(false);
     });
 
+    test('offered in Setup too, for that one and no other', async () => {
+        const el = await onCedar();
+        const inSetup = () => setup(el).querySelector('c-kvell-remove-location').shadowRoot.querySelector('button');
+        await openScreen(el, 'setup');
+        expect(inSetup().textContent).toBe('Remove this location');
+        await choose(el, 'maple');
+        await openScreen(el, 'setup');
+        expect(inSetup()).toBeNull();
+    });
+
+    test('HIST-3 removed by someone else meanwhile: refused, and another is shown', async () => {
+        const el = await onCedar();
+        door.records.centers.splice(door.records.centers.findIndex((c) => c.Name === 'Cedar Example'), 1);
+        await press(el, 'remove-location', 1);
+        await press(el, 'remove-location-yes');
+        expect(pickerName(el)).not.toBe('Cedar Example');
+    });
+
     test('not told whether it went: gone, another is shown; still there, it is said and stays', async () => {
         const el = await onCedar();
         const lost = { body: { message: 'The request timed out.' } };

@@ -292,12 +292,10 @@ export default class KvellSalesforceApp extends LightningElement {
             this.saving--;
             gone = Boolean(answer?.ok);
             if (gone) return;
-            if (answer?.unknown) {
-                // Removed all the same, reading it again finds it gone and shows another.
-                await this.load(this.centeredOn());
-                await this.settled();
-                if (here !== this.here || this.leaving) return;
-            }
+            // Read again (HIST-3): gone all the same, or removed by someone else, another is shown.
+            await this.load(this.centeredOn());
+            await this.settled();
+            if (here !== this.here || this.leaving) return;
             this.notAdded(token, answer?.unknown ? unknownWords() : answer?.message || messageOf(null));
         });
         await this.adding;
