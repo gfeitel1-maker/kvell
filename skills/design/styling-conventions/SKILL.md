@@ -117,7 +117,7 @@ Never put a card inside a card. For an inner grouping inside a card, use a borde
 | `+ kv-button_small` | padding 4px 8px, `--kv-text-sm` | actions inside a row, a table cell, a panel head (Close), and toggles |
 | `kv-button kv-button_text` | blue words, no outline, no fill, underline on hover, at least 24px tall | a quiet action in a row: Remove, Don't send, "Add to Monday" |
 | `kv-button … kv-selected` | the chosen shade plus a 1px inset blue ring that completes the outline (D73) | a toggle that is on: Today, This week, This month. Pair it with `aria-pressed` or `aria-checked`. |
-| `kv-chip` | a small white pill (sm 600 words, 1px line); chosen: blue-50, a full blue outline and the drawn tick, by `aria-checked` or `aria-pressed` (D73) | a filter's choice that narrows a list (Time off). Carries its own focus ring. |
+| `kv-chip` | a small white chip (8px corners, sm 600 words, 1px line); chosen: blue-50, a full blue outline and the drawn tick, by `aria-checked` or `aria-pressed` (D73) | a filter's choice that narrows a list (Time off, History, choosing a message's teachers and wording). Carries its own focus ring. |
 | `[disabled]` or `[aria-disabled='true']` | white, grey border, muted words, no lift, default cursor | can't be used now. The reason goes in a hint (`kv-label`) or `title`. "You are here" is shown as chosen, not as disabled. |
 
 Every button also gets **`kv-focus`** (the keyboard ring). Labels are a verb plus an object. One `kv-button` without `_secondary` per card or panel.

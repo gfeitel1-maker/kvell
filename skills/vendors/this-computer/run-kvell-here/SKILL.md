@@ -24,9 +24,10 @@ For an agent or a builder with a shell and Node, in the kvell folder. What it pr
    setup by hand.
 5. **Try the change.** Saving is real: every change is in `<folder>/kvell.db`. Email isn't sent; a
    message fails, saying to copy it (DESK-5).
-6. **Check it kept.** Stop it (Ctrl+C, or end the process), start it again with the same folder,
+6. **Check it kept.** Stop it (Ctrl+C where it runs in front, or `kill` the `pid` in `<folder>/running.json`), start it again with the same folder,
    open the new address, and see that everything is still there.
-7. **Clean up.** Stop it and delete the folder. Nothing else was written.
+7. **Clean up.** Stop it and delete the folder. Nothing else was written but what a browser keeps
+   for that address (the location last shown).
 
 Its automatic tests: `node --no-warnings --test desktop/server.test.mjs` (the file and the server)
 and `npx sfdx-lwc-jest -- --maxWorkers=2 desktop` (each call the screens make).

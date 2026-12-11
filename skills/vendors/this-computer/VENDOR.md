@@ -32,7 +32,7 @@ after every change (DESK-2). Anyone who can open that folder on the computer can
 
 ## Email and the time-off form
 
-Not possible here yet: no email goes out (a message is copied and marked sent, DESK-5), forwarded
+Not possible here yet: no email goes out (an email message is marked failed, saying to copy it and send it another way, DESK-5), forwarded
 requests don't come in, and there is no form online.
 
 ## Backups, and leaving

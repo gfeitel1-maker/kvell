@@ -94,7 +94,7 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
 
 On one computer, build Kvell.exe again (`skills/vendors/this-computer/build-windows-program`) and
 give the center the new one; their file stays where it is. On another vendor, its shelf in
-`skills/vendors/` says how.
+`skills/vendors/` says how. On Salesforce:
 
 1. Ask for a yes: it changes Kvell for everyone there.
 2. If the change touches what is kept (`objects/`), have the person save a copy of their records
