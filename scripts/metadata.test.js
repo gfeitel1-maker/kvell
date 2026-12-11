@@ -381,8 +381,8 @@ describe('Salesforce files', () => {
         expect(apex.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Everywhere']);
         const [inside, beyond] = apex.split('without sharing class Everywhere');
         expect(inside).not.toMatch(/SYSTEM_MODE/);
-        expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([11, false]);
-        expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Boolean any() {', 'Set<Id> openTo(Set<Id> people) {', 'Set<Id> limited(List<Kvell_Center__c> locations) {', 'void remove(Id location) {', 'Boolean empty(Id location, Integer most) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
+        expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([13, false]);
+        expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Boolean any() {', 'Set<Id> openTo(Set<Id> people) {', 'Set<Id> limited(List<Kvell_Center__c> locations) {', 'void remove(Id location) {', 'Boolean empty(Id location, Integer most) {', 'Boolean changedSince(Id location, Datetime since) {', 'Set<Id> requestsAt(Id location) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
     });
 
     test('FILE-1 FILE-3 a Kvell file holds every field the loader reads, in user mode, and its class only reads', () => {

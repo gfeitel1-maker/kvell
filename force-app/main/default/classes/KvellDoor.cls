@@ -94,6 +94,7 @@ public with sharing class KvellDoor {
         if (first.get('op') != 'create' || first.get('o') != 'Kvell_Center__c') arrive((String) change.get('location'), 'Nothing was saved.');
         else mayBegin((String) change.get('location'));
         stay(steps, 'Nothing was saved.');
+        if (isFile((String) change.get('group'))) onlyOpening(steps);
         if (first.get('op') == 'removeLocation') {
             Boolean gone = removeLocation(first, steps.size(), seen);
             return new Map<String, Object>{ 'ids' => new Map<String, Object>(), 'more' => !gone }; // its history went with it
@@ -476,9 +477,39 @@ public with sharing class KvellDoor {
         Id me = UserInfo.getUserId();
         List<Kvell_Change__c> last = [SELECT Group__c, CreatedDate FROM Kvell_Change__c WHERE Center__c = :location WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 1];
         if (last.isEmpty() || !isFile(last[0].Group__c) || !onlyFrom(location, last[0].Group__c)) return false;
-        Datetime done = last[0].CreatedDate;
-        // A request that came in is in no history: one since the last of the file arrived.
-        return [SELECT COUNT() FROM Kvell_Request__c WHERE Center__c = :location AND CreatedDate > :done WITH USER_MODE] == 0;
+        // Not everything is in the history: not a change made in Salesforce's own pages, nor a request that came in.
+        return !KvellLocations.changedSince(location, last[0].CreatedDate) && requestsFromFile(location);
+    }
+
+    @TestVisible
+    private static Integer ENTRIES_AT_ONCE = 20; // each may name 200 records
+
+    /** Every time-off request at this location came out of the file, not in while it was being opened. */
+    private static Boolean requestsFromFile(Id location) {
+        Set<Id> left = KvellLocations.requestsAt(location);
+        Id after = null;
+        while (!left.isEmpty()) {
+            List<Kvell_Change__c> entries = after == null
+                ? [SELECT Id, Records__c FROM Kvell_Change__c WHERE Center__c = :location WITH USER_MODE ORDER BY Id LIMIT :ENTRIES_AT_ONCE]
+                : [SELECT Id, Records__c FROM Kvell_Change__c WHERE Center__c = :location AND Id > :after WITH USER_MODE ORDER BY Id LIMIT :ENTRIES_AT_ONCE];
+            if (entries.isEmpty()) return false;
+            for (Kvell_Change__c e : entries) {
+                after = e.Id;
+                if (e.Records__c == null || !e.Records__c.contains('Kvell_Request__c')) continue;
+                for (Object r : (List<Object>) JSON.deserializeUntyped(e.Records__c)) left.remove(KvellLocations.idOf(((Map<String, Object>) r).get('id')));
+            }
+        }
+        return true;
+    }
+
+    /** FILE-10: a change that says it opens a Kvell file does nothing else, so no other change passes for the file's. */
+    private static void onlyOpening(List<Object> steps) {
+        for (Object raw : steps) {
+            Map<String, Object> step = (Map<String, Object>) raw;
+            if (step.get('op') != 'fill' && !(step.get('op') == 'create' && step.get('o') == 'Kvell_Center__c')) {
+                throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
+            }
+        }
     }
 
     /**

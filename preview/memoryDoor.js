@@ -285,6 +285,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (steps[0].op !== 'create' || steps[0].o !== 'Kvell_Center__c') arrive(change.location, 'Nothing was saved.');
         else mayBegin(change.location);
         stay(steps);
+        if (change.group?.startsWith('file:') && !steps.every((s) => s.op === 'fill' || (s.op === 'create' && s.o === 'Kvell_Center__c'))) {
+            throw refused('That change couldn\'t be made. Nothing was saved.'); // FILE-10, as KvellDoor.onlyOpening
+        }
         if (steps[0].op === 'removeLocation') return removeLocation(steps, seen);
         const touched = [];
         const made = {};
@@ -407,7 +410,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function untouchedFromFile(location) {
         const last = history.filter((e) => e.location === location).at(-1);
         if (!last?.group?.startsWith('file:') || !onlyFrom(location, last.group)) return false;
-        return !records.requests.some((r) => r.Center__c === location && r.CreatedDate > last.at);
+        const fromFile = new Set(history.filter((e) => e.location === location).flatMap((e) => e.records).map((r) => r.id));
+        return !Object.entries(records).some(([list, all]) => all.some((r) => (list === 'centers' ? r.Id : locationOf(list, r)) === location
+            && (modified(r) > last.at || (list === 'requests' && !fromFile.has(r.Id)))));
     }
 
     /** FILE-5, as KvellDoor.fill: one kind of record from a Kvell file, only into the location it made. */
