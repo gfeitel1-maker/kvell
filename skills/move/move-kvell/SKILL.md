@@ -36,7 +36,8 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
 2. Put Kvell in the new place. Another Salesforce: `skills/vendors/salesforce/deploy-to-org`, with its alias, then give
    each admin the Kvell Admin permission set. One computer, without Salesforce:
    `skills/vendors/this-computer/build-windows-program`, then start Kvell.exe there; it has one admin,
-   no email and no form (its `VENDOR.md` says what else). Anywhere else: its shelf in
+   no email and no form (its `VENDOR.md` says what else). Several admins on Cloudflare: not ready
+   yet (`skills/vendors/cloudflare/VENDOR.md`). Anywhere else: its shelf in
    `skills/vendors/`, and "Another backend" below.
 3. Bring the center's own changes: deploy their copy, not Kvell as it comes, and run the checks
    (`skills/change/change-kvell`, section 4, step 5). Every `OURS` test must pass there.
@@ -55,15 +56,16 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
 
 ## Another backend
 
-Kvell comes with Salesforce, and on one computer (`desktop/`). Nearly all of it doesn't know which:
+Kvell comes with Salesforce, on one computer (`desktop/`), and, not yet ready, on Cloudflare (`cloud/`). Nearly all of it doesn't know which:
 `coverageRules` and the screens have no Salesforce code, and the pieces that know it are
 `kvellSalesforceApp` and `kvellTimeOffPage`, which talk to it, and `kvellRecords` and `kvellFile`, which
 know its field names. Moving to another means building what they talk to:
 - **Answering the screens:** `desktop/host.js` answers every call `kvellSalesforceApp` makes to
   Salesforce, by name and in its shapes, without Salesforce (DESK-6); a new backend answers the same
-  calls. Kvell on one computer runs the screens unchanged that way.
+  calls. Kvell on one computer and on Cloudflare run the screens unchanged that way.
 - **Reading and saving:** `preview/memoryDoor.js` shows all of it in JavaScript, and is the one to
-  follow; on one computer it is the door itself, saved to SQLite after each change (`desktop/store.mjs`).
+  follow; on one computer and on Cloudflare it is the door itself, saved to SQLite after each change
+  (`desktop/kept.js`, used by `desktop/store.mjs` and `cloud/place.js`).
   `scripts/doorCases.json` is the test: the new one must answer every case the same (the Kvell file's own are in `kvellFile`'s tests).
 - **The Kvell file:** give `kvellFile` the four things its first comment lists, and the center's own
   file opens there.

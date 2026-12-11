@@ -1,0 +1,21 @@
+# CLOUD: Kvell on Cloudflare
+
+Part of [Kvell's protocol](README.md). Kvell without Salesforce, shared (D142): several admins use one
+Kvell, kept on the center's own Cloudflare account. Kvell's own screens run in each admin's browser,
+unchanged, as on one computer (DESK-6 holds here too: the same `desktop/host.js` answers every call).
+
+Where it lives: `cloud/`. `worker.js` hands two parts to Cloudflare: the front (`front.js`), a Worker
+that answers the browser, and the place (`place.js`), one Durable Object that keeps the center in its
+own SQLite storage (`desktop/kept.js`, as on one computer) and answers every call through the one door
+(`preview/memoryDoor.js`). `signin.js` checks who is asking; `apex.js` and `app.js` build the screens
+with their calls sent here. Build with `npm run desktop:build`; run on the Mac with `npm run cloud:dev`.
+Its tests run with `node --test cloud/cloud.test.mjs`.
+
+| ID | Statement | Status |
+| --- | --- | --- |
+| CLOUD-1 | Kvell on Cloudflare MUST answer only someone the center's Cloudflare Access signed in, shown by Access's signed note for this Kvell (from the center's team, for this Kvell, unexpired); without one it MUST answer nothing, not even the page. A call MUST come from Kvell's own page. Only on the builder's own computer, under Cloudflare's local tool, MAY a person be named without signing in. | in force |
+| CLOUD-2 | A change MUST be kept before Kvell says it is saved, all of it or none of it; when it can't be kept Kvell MUST say so in plain words, and MUST hold only what is kept. Started again, as Cloudflare does, Kvell MUST hold everything as it was. | in force |
+| CLOUD-3 | Several admins MUST share one Kvell: every call is answered by the one keeper, one at a time, each change is kept as made by the admin who made it, under their name, and no change MAY write over one saved after its admin read the record (HIST-3). | in force |
+| CLOUD-4 | The admins who oversee every location MUST be the ones the center names by email, or every admin when it says everyone; when it names nobody, or the setting is lost, nobody MUST oversee. | in force |
+| CLOUD-5 | Kvell on Cloudflare MUST NOT send email yet: an email message MUST be marked failed, saying how to send it instead (choose Copy, send it another way, mark it as sent); a copied one is marked sent. | in force |
+| CLOUD-6 | Kvell MUST be put on a center's own Cloudflare account, with Access in front of it, by following a written skill, with nothing to pay on Cloudflare's free plan. | planned |

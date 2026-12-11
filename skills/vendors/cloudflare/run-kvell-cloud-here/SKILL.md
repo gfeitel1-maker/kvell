@@ -1,0 +1,31 @@
+---
+name: run-kvell-cloud-here
+description: Run Kvell on Cloudflare on this Mac, with Cloudflare's local tool and a made-up center, to see a change working before it goes to a center's account. Use when building or checking cloud/; nothing is sent to Cloudflare.
+---
+
+# Run Kvell on Cloudflare, on this computer
+
+First read [the rules for every skill](../../../README.md#rules-for-every-section) and [this section's](../../README.md#rules).
+
+For an agent or a builder with a shell and Node, in the kvell folder. What it promises is
+`docs/protocol/cloud.md`. Cloudflare's local tool runs the same Worker and Durable Object as
+Cloudflare would, on this computer only; no account is needed and nothing leaves the computer.
+
+1. **Install the local tool, once.** `cd cloud && npm install` (wrangler, about 150 MB, in
+   `cloud/node_modules`).
+2. **Name the person here.** Make `cloud/.dev.vars` with two lines,
+   `KVELL_LOCAL_PERSON=<a made-up email>` and `KVELL_OVERSEERS=everyone`. The local tool reads it;
+   it is never sent to Cloudflare, and Kvell takes the person only for this computer's own address
+   (CLOUD-1). Without it, Kvell answers nobody.
+3. **Build and start.** `npm run desktop:build`, then, in `cloud/`, in the background:
+   `npx wrangler dev --ip 127.0.0.1 --port 8787 --persist-to <an empty folder>`. Without
+   `--persist-to` it keeps the center in `cloud/.wrangler/`.
+4. **Open it** at `http://localhost:8787`, and give it a made-up center: fill in the first setup, or
+   "Already use Kvell? Open a Kvell file" with a test center's file (never a real center's).
+5. **Try the change.** Saving is real, in the folder from step 3. Email isn't sent; a message fails,
+   saying to copy it (CLOUD-5).
+6. **Check it kept.** Stop it (Ctrl+C, or end the process), start it again with the same folder,
+   reload, and see that everything is still there.
+7. **Two admins.** One `.dev.vars` names one person. To try two, use the tests
+   (`node --test cloud/cloud.test.mjs`), which sign in several made-up admins.
+8. **Clean up.** Stop it and delete the folder.

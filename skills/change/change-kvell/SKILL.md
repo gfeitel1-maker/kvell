@@ -44,6 +44,7 @@ Read in this order, as far as the question needs. Answer from these and the code
 | What is kept in Salesforce | `docs/data.md`, and `force-app/main/default/objects/` |
 | How private things stay private | `docs/SECURITY.md` and `docs/protocol/access.md` |
 | Kvell on one computer, without Salesforce | `docs/protocol/desktop.md`, then `desktop/` |
+| Kvell on Cloudflare, several admins | `docs/protocol/cloud.md`, then `cloud/` |
 | How it looks, and why | `skills/design/visual-design` and `skills/design/styling-conventions` |
 
 How it fits together, in five lines:
@@ -52,9 +53,9 @@ How it fits together, in five lines:
 - `kvellRecords` turns the change into steps, `kvellChangeWords` into words for the history, and
   **one door**, `KvellDoor.apply` (Apex), does all of it or none, checks nobody changed it meanwhile,
   and keeps the history that Undo needs.
-- `preview/memoryDoor.js` is the same door without Salesforce, for tests, the preview and Kvell on one
-  computer. A change to one is a change to both.
-- Kvell on one computer answers the screens' calls to Salesforce in `desktop/host.js`. A new or changed
+- `preview/memoryDoor.js` is the same door without Salesforce, for tests, the preview, Kvell on one
+  computer and Kvell on Cloudflare. A change to one is a change to both.
+- Kvell on one computer and on Cloudflare answer the screens' calls to Salesforce in `desktop/host.js`. A new or changed
   call is a change there too; a test fails until it is.
 - `coverageRules` works out the day. It has no Salesforce code; keep it so.
 - A center's own words ("room", "cover") come from `kvellWords`, never typed into a screen.
@@ -81,6 +82,7 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
    - `npm run lint`
    - `npx sfdx-lwc-jest -- --maxWorkers=2`
    - `node --no-warnings --test desktop/server.test.mjs` (Kvell on one computer)
+   - `node --no-warnings --test cloud/cloud.test.mjs` (Kvell on Cloudflare)
 
    All must pass. Never delete, skip or weaken a test to get there; if a test is in the way, tell
    the person what it protects and ask.

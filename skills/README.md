@@ -11,7 +11,7 @@ rules), then follow the skill.
 | [design](design/README.md) | How Kvell looks and reads | `visual-design`, `styling-conventions` |
 | [move](move/README.md) | Backups, and moving between vendors | `move-kvell` |
 | [test](test/README.md) | Trying Kvell the way a center would | `morning-test` |
-| [vendors](vendors/README.md) | What is true of one vendor only, a shelf each | Salesforce: `deploy-to-org`, `load-demo-center`, `private-locations`, `add-locations`; this computer: `build-windows-program`, `run-kvell-here` |
+| [vendors](vendors/README.md) | What is true of one vendor only, a shelf each | Salesforce: `deploy-to-org`, `load-demo-center`, `private-locations`, `add-locations`; Cloudflare: `run-kvell-cloud-here`; this computer: `build-windows-program`, `run-kvell-here` |
 
 `tools/` holds scripts more than one skill uses. What Kvell does is not here: that is its protocol
 (`docs/protocol/README.md`), which wins wherever a skill disagrees with it.

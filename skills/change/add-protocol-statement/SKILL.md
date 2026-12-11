@@ -26,7 +26,8 @@ Plain steps for any agent. The protocol is explained in `docs/protocol/README.md
    above `@IsTest` (Apex). The test must fail if the behaviour breaks.
 5. **Check.** `npx sfdx-lwc-jest -- --maxWorkers=2` must pass; `scripts/protocol.test.js` fails
    if a statement in force has no test or a test names an ID that isn't in force. It reads Jest's tests
-   and Node's in `desktop/` (`node --no-warnings --test desktop/server.test.mjs`, which must pass too). Apex tests run
+   and Node's in `desktop/` and `cloud/` (`node --no-warnings --test desktop/server.test.mjs` and
+   `node --no-warnings --test cloud/cloud.test.mjs`, which must pass too). Apex tests run
    in the org with `skills/vendors/salesforce/deploy-to-org`.
 6. **Keep the wiki in step.** A change in behaviour also updates `../wiki/product/spec.md` in the
    same piece of work (an agent whose brief limits its files says so in its report, and the

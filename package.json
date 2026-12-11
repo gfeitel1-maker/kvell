@@ -11,8 +11,9 @@
     "kvell": "node connect/kvell.mjs",
     "kvell:mcp": "node connect/kvell-mcp.mjs",
     "test:connect": "sfdx-lwc-jest -- --maxWorkers=1 connect",
-    "desktop:build": "rollup -c desktop/rollup.config.mjs && cp desktop/index.html desktop/dist/index.html",
-    "desktop": "node desktop/server.mjs"
+    "desktop:build": "rollup -c desktop/rollup.config.mjs && cp desktop/index.html desktop/dist/index.html && cp desktop/index.html cloud/public/index.html",
+    "desktop": "node desktop/server.mjs",
+    "cloud:dev": "npm run desktop:build && cd cloud && npx wrangler dev"
   },
   "devDependencies": {
     "@babel/core": "^8.1.5",

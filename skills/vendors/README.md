@@ -9,6 +9,7 @@ sends mail. One folder each, starting with a `VENDOR.md` that answers the same q
 | Vendor | How far Kvell goes there |
 |---|---|
 | [salesforce](salesforce/VENDOR.md) | Full |
+| [cloudflare](cloudflare/VENDOR.md) | Part |
 | [this-computer](this-computer/VENDOR.md) | Part |
 
 **Full** means a center can run its day there, with everything the protocol says is in force.
@@ -35,5 +36,6 @@ As well as [the rules for every section](../README.md#rules-for-every-section):
 | [salesforce/load-demo-center](salesforce/load-demo-center/SKILL.md) | Fill an empty org with a made-up center |
 | [salesforce/private-locations](salesforce/private-locations/SKILL.md) | Once, for an older org: make its locations private |
 | [salesforce/add-locations](salesforce/add-locations/SKILL.md) | Once, for an older org: sort its records into locations |
+| [cloudflare/run-kvell-cloud-here](cloudflare/run-kvell-cloud-here/SKILL.md) | Run Kvell on Cloudflare on this Mac, with a made-up center |
 | [this-computer/build-windows-program](this-computer/build-windows-program/SKILL.md) | Build Kvell.exe, Kvell on one Windows computer |
 | [this-computer/run-kvell-here](this-computer/run-kvell-here/SKILL.md) | Start Kvell on one computer from its source, with a made-up center |
