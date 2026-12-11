@@ -94,6 +94,10 @@ public with sharing class KvellDoor {
         if (first.get('op') != 'create' || first.get('o') != 'Kvell_Center__c') arrive((String) change.get('location'), 'Nothing was saved.');
         else mayBegin((String) change.get('location'));
         stay(steps, 'Nothing was saved.');
+        if (first.get('op') == 'removeLocation') {
+            removeLocation(first, steps.size(), seen);
+            return new Map<String, Object>{ 'ids' => new Map<String, Object>() }; // its history went with it
+        }
         List<Map<String, Object>> touched = new List<Map<String, Object>>();
         Map<String, Id> made = new Map<String, Id>(); // a step's ref -> the record it made
         for (Object raw : steps) {
@@ -169,6 +173,19 @@ public with sharing class KvellDoor {
         if ((Datetime) current.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(current, name(step, 'It'), 'Nothing was saved.'));
         Map<String, Object> done = KvellAccess.change(id, step);
         return entry('Kvell_Center__c', id, 'whoOpens', name(step, 'It'), (Map<String, Object>) done.get('before'), (Map<String, Object>) done.get('after'));
+    }
+
+    /** ACCESS-48: an empty location removed, on its own, never the only one the admin can open. */
+    private static void removeLocation(Map<String, Object> step, Integer steps, Datetime seen) {
+        Id id = idOf(step);
+        if (steps > 1 || id != here) throw new RefusalException('A ' + word('location', 'location') + ' is removed on its own. Nothing was saved.');
+        if (KvellLocations.all().size() < 2) {
+            throw new RefusalException('This is the only ' + word('location', 'location') + ' you can open, so it isn\'t removed. Nothing was saved.');
+        }
+        SObject current = locked('Kvell_Center__c', id, new List<String>(), name(step, 'It'), 'Nothing was saved.');
+        if ((Datetime) current.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(current, name(step, 'It'), 'Nothing was saved.'));
+        if (!KvellLocations.openTo(new Set<Id>{ UserInfo.getUserId() }).contains(id)) throw new RefusalException(KvellAnswers.NO_ACCESS);
+        KvellLocations.remove(id);
     }
 
     /** ACCESS-43: what says who may open a location is never set as a plain field, by anyone. */
@@ -458,7 +475,7 @@ public with sharing class KvellDoor {
      */
     private static List<Map<String, Object>> remove(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
         String o = objectOf(step);
-        if (o == 'Kvell_Center__c') throw new RefusalException('Kvell doesn\'t remove ' + word('locations', 'locations') + '. Nothing was saved.');
+        if (o == 'Kvell_Center__c') throw new RefusalException('A ' + word('location', 'location') + ' is removed in Setup, on its own. Nothing was saved.');
         Id id = idOf(step);
         List<Map<String, Object>> out = new List<Map<String, Object>>();
         if (takenOff.contains(id)) return out; // a cover this change already took off with its program day (ACT-75)
@@ -729,7 +746,7 @@ public with sharing class KvellDoor {
             String o = (String) r.get('o');
             if (!OBJECTS.contains(o)) throw new RefusalException('Kvell doesn\'t know how to undo that change.');
             if (o == 'Kvell_Center__c' && r.get('op') == 'create') {
-                throw new RefusalException('Kvell doesn\'t remove ' + word('locations', 'locations') + ', so that can\'t be undone.');
+                throw new RefusalException('Adding a ' + word('location', 'location') + ' can\'t be undone. An empty one can be removed in Setup.');
             }
             if (r.get('op') == 'whoOpens') {
                 throw new RefusalException('Who can open this ' + word('location', 'location') + ' is changed in Setup, so that can\'t be undone.');

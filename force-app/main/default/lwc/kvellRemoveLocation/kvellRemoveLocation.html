@@ -1,0 +1,10 @@
+<template>
+    <template lwc:if={offered}>
+        <button class="kv-button kv-button_text kv-focus" data-action="remove-location" aria-expanded={expanded} onclick={start}>{label}</button>
+        <div lwc:if={asking} class="kv-ask" role="group" aria-label={label} onkeydown={keys}>
+            <p>{question}</p>
+            <button class="kv-button kv-button_small kv-focus" data-action="remove-location-yes" disabled={sent} onclick={remove}>{yes}</button>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-location" disabled={sent} onclick={keep}>Keep it</button>
+        </div>
+    </template>
+</template>

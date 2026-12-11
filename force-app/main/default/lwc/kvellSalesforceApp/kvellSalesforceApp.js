@@ -10,7 +10,7 @@ import { toCenterData } from 'c/kvellRecords';
 import { noticeOf } from 'c/kvellChangeWords';
 import { saveSequence } from 'c/kvellSave';
 import { showLocation } from 'c/kvellAutosave';
-import { newLocationChange } from 'c/kvellLocations';
+import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { atAGlance } from 'c/kvellRoundUp';
 import { word, aWord } from 'c/kvellWords';
 import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
@@ -271,6 +271,39 @@ export default class KvellSalesforceApp extends LightningElement {
         });
         await this.adding;
         if (made && here === this.here) await this.goTo(made);
+    }
+
+    /** SETUP-103: the location shown removed, once the changes before it are saved, then another shown. */
+    async handleRemoveLocation(event) {
+        if (this.isStale(event) || this.leaving) return;
+        const { token } = event.detail;
+        if (this.shut) {
+            this.notAdded(token, this.shut);
+            return;
+        }
+        const { here } = this;
+        const name = this.nameOf(here.id);
+        let gone = false;
+        this.adding = Promise.all([this.queue, this.adding]).then(async () => {
+            if (here !== this.here) return;
+            this.begin();
+            const answer = await this.door(removeLocationChange(this.data, this.seen), here);
+            if (here !== this.here) return;
+            this.saving--;
+            gone = Boolean(answer?.ok);
+            if (gone) return;
+            if (answer?.unknown) {
+                // Removed all the same, reading it again finds it gone and shows another.
+                await this.load(this.centeredOn());
+                await this.settled();
+                if (here !== this.here || this.leaving) return;
+            }
+            this.notAdded(token, answer?.unknown ? unknownWords() : answer?.message || messageOf(null));
+        });
+        await this.adding;
+        if (!gone || here !== this.here) return;
+        this.locations = this.locations.filter((l) => l.id !== here.id);
+        await this.goTo(this.locations[0]?.id, `${name} was removed.`);
     }
 
     notAdded(token, words) {

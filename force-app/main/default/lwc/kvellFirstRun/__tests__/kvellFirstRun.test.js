@@ -209,3 +209,10 @@ describe('TEACH-52 IMPORT-32 the first setup and substitutes, and its quiet impo
         expect($(el, 'c-kvell-import').firstSetup).toBe(true);
     });
 });
+
+test('SETUP-60 with several locations, what is missing is the one shown\'s, by name', () => {
+    const locations = [{ id: 'a', name: 'New Center' }, { id: 'b', name: 'Maple Example' }];
+    const lead = (data) => $(mount('c-kvell-first-run', KvellFirstRun, { data, today: MONDAY, locations }), '.lead-in').textContent;
+    expect(lead(empty())).toBe("New Center has no rooms or teachers yet, so Kvell can't plan a day there. These steps load it, by hand or from a spreadsheet. Leave whenever you like: each step shows what Kvell already holds when you come back.");
+    expect(lead({ ...smallCenter(), center: CENTER })).toMatch(/^New Center now has rooms and teachers\. /);
+});

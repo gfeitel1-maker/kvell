@@ -81,6 +81,7 @@
                         </template>
                         <button lwc:else class="kv-button kv-button_secondary kv-focus" data-action="open-location" onclick={openLocation}>{addLocationLabel}</button>
                     </div>
+                    <c-kvell-remove-location data={data} locations={locations} saved={saved}></c-kvell-remove-location>
                 </template>
             </template>
 

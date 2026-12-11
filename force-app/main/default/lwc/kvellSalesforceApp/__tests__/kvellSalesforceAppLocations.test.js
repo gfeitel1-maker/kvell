@@ -1129,3 +1129,77 @@ describe('SETUP-98 adding a location', () => {
         expect(setup(el).querySelector('[data-action="open-location"]')).toBeNull();
     });
 });
+
+describe('SETUP-103 ACCESS-48 removing an empty location', () => {
+    const tool = (el) => inApp(el, 'c-kvell-first-run').shadowRoot.querySelector('c-kvell-remove-location').shadowRoot;
+    const press = async (el, action, rounds = 30) => {
+        tool(el).querySelector(`[data-action="${action}"]`).click();
+        await settle(rounds);
+    };
+    /** Cedar Example, just added and shown on its first setup. */
+    const onCedar = async () => {
+        const el = await opened();
+        await openScreen(el, 'setup');
+        setup(el).querySelector('[data-action="open-location"]').click();
+        await settle(1);
+        const input = setup(el).querySelector('.new-location');
+        input.value = 'Cedar Example';
+        input.dispatchEvent(new CustomEvent('input'));
+        setup(el).querySelector('[data-action="add-location"]').click();
+        await settle(30);
+        expect(pickerName(el)).toBe('Cedar Example');
+        applyChange.mockClear();
+        return el;
+    };
+    const there = (name) => door.records.centers.some((c) => c.Name === name);
+
+    test('asked first, then removed and another shown, saying so; the rest untouched', async () => {
+        const el = await onCedar();
+        const rooms = door.records.rooms.length;
+        await press(el, 'remove-location', 1);
+        expect(applyChange).not.toHaveBeenCalled();
+        const yes = tool(el).querySelector('[data-action="remove-location-yes"]');
+        yes.click();
+        yes.click(); // pressed twice, sent once
+        await settle(30);
+        expect(applyChange).toHaveBeenCalledTimes(1);
+        expect(there('Cedar Example')).toBe(false);
+        expect(door.records.rooms).toHaveLength(rooms);
+        expect(pickerName(el)).not.toBe('Cedar Example');
+        expect(inApp(el, '[data-note="frame"]').textContent).toBe('Cedar Example was removed.');
+        expect(await offered(el)).not.toContain('Cedar Example');
+    });
+
+    test('refused: said, and the location stays on screen', async () => {
+        const el = await onCedar();
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Salesforce said no.' });
+        await press(el, 'remove-location', 1);
+        await press(el, 'remove-location-yes');
+        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Salesforce said no.');
+        expect(pickerName(el)).toBe('Cedar Example');
+        expect(tool(el).querySelector('.kv-ask')).toBeNull();
+        await press(el, 'remove-location', 1); // and can be asked again
+        await press(el, 'remove-location-yes');
+        expect(there('Cedar Example')).toBe(false);
+    });
+
+    test('not told whether it went: gone, another is shown; still there, it is said and stays', async () => {
+        const el = await onCedar();
+        const lost = { body: { message: 'The request timed out.' } };
+        applyChange.mockImplementationOnce(async () => {
+            throw lost;
+        });
+        await press(el, 'remove-location', 1);
+        await press(el, 'remove-location-yes');
+        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toContain("Kvell can't tell whether that saved");
+        expect(pickerName(el)).toBe('Cedar Example');
+        applyChange.mockImplementationOnce(async ({ change }) => {
+            door.apply(change);
+            throw lost;
+        });
+        await press(el, 'remove-location', 1);
+        await press(el, 'remove-location-yes');
+        expect(pickerName(el)).not.toBe('Cedar Example');
+        expect(inApp(el, '[data-note="frame"]').textContent).toContain("Cedar Example can't be opened any more.");
+    });
+});
