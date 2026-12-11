@@ -8,8 +8,8 @@ public with sharing class KvellController {
      * Everything needed to plan the dates from fromDate to toDate (both included): the setup
      * records whole (special programs among them), and the dated records (absences, covers,
      * overrides) in range. Special days, and the days special programs are placed on,
-     * come from fromDate onward with no last date, so Setup can list, check and change one planned
-     * beyond the dates held (SETUP-13), with any that repeat into the range from before it (R23).
+     * all come, whatever their dates, so the Calendar can show a whole school year and Setup can list,
+     * check and change any of them (SETUP-13).
      * Daily child counts are not read: ratio is judged by each room's set child count (R26, D92).
      *
      * Answers { now, me, records }: Salesforce's time is read first, then the records, so every
@@ -72,18 +72,18 @@ public with sharing class KvellController {
         ]);
         List<Kvell_Special_Day__c> specialDays = [
             SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c FROM Kvell_Special_Day__c
-            WHERE Date__c >= :fromDate OR Repeat_Until__c >= :fromDate WITH USER_MODE ORDER BY Id
+            WITH USER_MODE ORDER BY Id
         ];
         result.put('specialDays', specialDays);
-        // Special programs (D106, DATA-29): every program, and the days they are placed on from
-        // fromDate onward, with any that repeat into the range from before it, as special days are.
+        // Special programs (D106, DATA-29): every program, and every day they are placed on,
+        // as special days are.
         result.put('programs', [
             SELECT Id, Name, Active__c, Room__c, Place__c, Start_Time__c, End_Time__c, Age_Group__c, Child_Count__c, Staff_Needed__c
             FROM Kvell_Program__c WITH USER_MODE ORDER BY Id
         ]);
         result.put('programDays', [
             SELECT Id, Program__c, Date__c, Repeat_Until__c, Skipped_Dates__c, Start_Time__c, End_Time__c FROM Kvell_Program_Day__c
-            WHERE Date__c >= :fromDate OR Repeat_Until__c >= :fromDate WITH USER_MODE ORDER BY Id
+            WITH USER_MODE ORDER BY Id
         ]);
         // Every request not yet accepted, new or set aside, whatever its dates (or none), so one set
         // aside can always be found and moved back; others in the range (D65); and accepted ones

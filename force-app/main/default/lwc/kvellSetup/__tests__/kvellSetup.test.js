@@ -1397,7 +1397,7 @@ describe('setup, saving once and what the rules would refuse', () => {
     test('SETUP-13 a special day planned beyond the dates held is listed, checked and saved once: Saved, never a second day', async () => {
         const data = center();
         data.range = { from: '2026-12-01', to: '2027-01-07' };
-        // The loader holds every special day from the first date held onward, however far ahead.
+        // The loader holds every special day, whatever its date.
         data.center.specialDays.push({ id: 's-break', date: '2027-02-15', label: 'Winter break', closed: true, roomIds: [] });
         const el = render(data);
         const sent = tokenedSaves(el, TOKEN);
@@ -1426,7 +1426,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect(sent()).toHaveLength(2);
     });
 
-    test('SETUP-13 a special day dated before the first date held is refused in words; the first date held is fine', async () => {
+    test('SETUP-13 a special day dated before the first date held saves like any other', async () => {
         const data = center();
         data.range = { from: '2026-12-01', to: '2027-01-07' };
         const el = render(data);
@@ -1435,11 +1435,6 @@ describe('setup, saving once and what the rules would refuse', () => {
         await click(el, '.add-special');
         await type(special(el, 'date'), '2026-11-30');
         await type(special(el, 'label'), 'Old');
-        await click(el, '[data-save="special"]');
-        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Kvell holds special days from Tue, Dec 1, 2026 on: choose that date or a later one.']);
-        expect(focused(el)).toBe(special(el, 'date'));
-        expect(sent()).toEqual([]);
-        await type(special(el, 'date'), '2026-12-01');
         await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(1);
     });

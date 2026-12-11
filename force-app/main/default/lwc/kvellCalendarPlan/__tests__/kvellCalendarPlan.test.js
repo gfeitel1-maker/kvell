@@ -42,7 +42,8 @@ describe('SETUP-47 which days a file adds', () => {
         ]);
         expect(plan.rows[0].records).toEqual([{ label: 'Thanksgiving break', closed: true, openTime: null, closeTime: null, roomIds: [], date: '2026-11-27' }]);
         const before = importPlan({ events: [ev('Labor Day', '2026-09-07'), ev('Field trip day off', '2026-09-04')] }, { data, from: FROM, to: TO });
-        expect(before.rows[1].facts).toBe('1 day · 1 before the dates Kvell holds, left out');
+        // A day before the dates Kvell holds is added like any other (SETUP-13).
+        expect([before.rows[1].facts, before.rows[1].adds]).toEqual(['1 day', ['2026-09-04']]);
     });
 
     test('SETUP-46 SETUP-47 the admin\'s change replaces the guess; an early release needs a time inside the usual hours', () => {

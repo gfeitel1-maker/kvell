@@ -125,7 +125,7 @@ private class KvellControllerTest {
                 // began three weeks before and repeats into the dates asked for
                 new Kvell_Special_Day__c(Name = 'Friday early close', Date__c = MONDAY.addDays(-17), Close_Time__c = at(15, 30),
                     Repeat_Until__c = MONDAY.addDays(60), Skipped_Dates__c = String.valueOf(MONDAY.addDays(4))),
-                // ended before them
+                // ended before them: every special day loads (SETUP-13)
                 new Kvell_Special_Day__c(Name = 'Old repeat', Date__c = MONDAY.addDays(-30), Closed__c = true, Repeat_Until__c = MONDAY.addDays(-2))
             };
             // Daily counts may sit in Salesforce, harmless: they are never loaded.
@@ -137,7 +137,7 @@ private class KvellControllerTest {
         Assert.areEqual(at(18, 30), loaded.Close_Time__c);
         Set<String> names = new Set<String>();
         for (SObject d : result.get('specialDays')) names.add((String) d.get('Name'));
-        Assert.areEqual(new Set<String>{ 'Trip', 'Friday early close' }, names, 'a repeat reaching the dates loads; one ended before them does not');
+        Assert.areEqual(new Set<String>{ 'Trip', 'Friday early close', 'Old repeat' }, names, 'every repeat loads, ended or not');
         for (SObject d : result.get('specialDays')) {
             if (d.get('Name') == 'Friday early close') {
                 Assert.areEqual(MONDAY.addDays(60), (Date) d.get('Repeat_Until__c'));
@@ -246,7 +246,7 @@ private class KvellControllerTest {
 
     // SETUP-13
     @IsTest
-    static void loadsEverySpecialDayFromTheFirstDateOnwardWithItsRooms() {
+    static void loadsEverySpecialDayWhateverItsDateWithItsRooms() {
         User kvellAdmin = admin();
         Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
         Map<String, List<SObject>> result;
@@ -259,8 +259,8 @@ private class KvellControllerTest {
         }
         Set<String> names = new Set<String>();
         for (SObject d : result.get('specialDays')) names.add((String) d.get('Name'));
-        Assert.areEqual(new Set<String>{ 'Trip', 'Winter break' }, names,
-            'special days load from the first date onward, however far ahead; not before it');
+        Assert.areEqual(new Set<String>{ 'Trip', 'Winter break', 'Last week' }, names,
+            'special days load whatever their dates, however far ahead or behind');
         Assert.areEqual(2, result.get('specialDayRooms').size(), 'and their rooms with them');
     }
 

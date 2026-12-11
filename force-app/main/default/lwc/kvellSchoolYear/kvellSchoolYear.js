@@ -4,7 +4,6 @@ import { word, Word, aWord, count } from 'c/kvellWords';
 import { closedDayText } from 'c/kvellGrid';
 import { clock, shortDate, fullDate, monthDay, monthYear } from 'c/kvellDateTime';
 import { nameOf } from 'c/coveragePlaces';
-import { holdsAll } from 'c/coverageHeld';
 import { plusDays } from 'c/kvellCalendarFile';
 import {
     WEEKDAYS, minutesOf, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, programProblems, programRecord, placementProblems, specialDayDraft
@@ -65,13 +64,15 @@ function markOf(days) {
  * by plain functions beside it, `programs.js` (the list and a program's editor) and `placing.js`
  * (placing one on days, and the covers a change takes with it); this screen holds their editors.
  *
+ * The year needs no dates loaded of its own (SETUP-49): special days and programs' days are all
+ * loaded, whatever their dates, and today's records, which the frame keeps held, name covers and draft messages.
+ *
  * Inputs: `data` (the rules input, with `range` when the records held are limited), `today`,
  * `words` (the center's words; `data.words` when not given), `saved` { token, ok, error }, the answer
  * to a change sent with a token.
  * Events: `save` { change }: { type: 'saveRecord', kind: 'specialDay', record, token },
  * { type: 'removeRecord', kind: 'specialDay', id, token } or { type: 'saveRecords', changes, token }
- * (the days from a file), each answered through `saved`; `navigate` { screen: 'setup' };
- * `needdata` { date, to }: the school year's first and last day, when the records held don't cover it.
+ * (the days from a file), each answered through `saved`; `navigate` { screen: 'setup' }.
  */
 export default class KvellSchoolYear extends LightningElement {
     @api today;
@@ -87,7 +88,6 @@ export default class KvellSchoolYear extends LightningElement {
     saves = NO_SAVES; // removals and saves of editors since closed, sent and not yet answered (the file's days: its part's own)
     focusDate = null; // the year's one Tab stop, once the admin has moved it
     focusAfter = null;
-    asked = '';
     programId = null; // the special program whose editor is in the panel ('new' for one being added)
     programEd = null; // its editor (kvellAutosave)
     removingProgram = false; // the program asking "Remove it?"
@@ -1703,11 +1703,5 @@ export default class KvellSchoolYear extends LightningElement {
             this.focusAfter = null;
             if (target) target.focus();
         }
-        // The school year's records: ask once for the dates not held (SETUP-49).
-        if (!this.hasData || holdsAll(this.source?.range, this.from, this.to)) return;
-        const key = `${this.from}|${this.to}`;
-        if (key === this.asked) return;
-        this.asked = key;
-        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: this.from, to: this.to } }));
     }
 }
