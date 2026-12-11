@@ -59,10 +59,10 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('ACCESS-41 detail objects are controlled by their parent; others are not, and the support log is its own writer\'s', () => {
+    test('ACCESS-41 ACCESS-42 detail objects are controlled by their parent; a location and the support log are private', () => {
         for (const o of objects) {
             const isDetail = o.fields.some((f) => text(f.doc, 'type') === 'MasterDetail');
-            expect([o.api, text(o.doc, 'sharingModel')]).toEqual([o.api, isDetail ? 'ControlledByParent' : o.api === 'Kvell_Support_Log__c' ? 'Private' : 'ReadWrite']);
+            expect([o.api, text(o.doc, 'sharingModel')]).toEqual([o.api, isDetail ? 'ControlledByParent' : 'Private']);
         }
     });
 
@@ -119,7 +119,9 @@ describe('Salesforce files', () => {
             expect([text(p, 'object'), grants]).toEqual([text(p, 'object'), ['true', 'true', 'true']]);
         }
         for (const p of permissionSet.getElementsByTagName('fieldPermissions')) {
-            expect([text(p, 'field'), text(p, 'readable'), text(p, 'editable')]).toEqual([text(p, 'field'), 'true', 'true']);
+            // ACCESS-43: who may open a location is read, never changed.
+            const changed = String(text(p, 'field') !== 'Kvell_Center__c.Only_People_Chosen__c');
+            expect([text(p, 'field'), text(p, 'readable'), text(p, 'editable')]).toEqual([text(p, 'field'), 'true', changed]);
         }
         for (const o of objects) {
             for (const f of o.fields) {
@@ -229,8 +231,8 @@ describe('Salesforce files', () => {
             }
         }
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
-        // The screens' Apex, and the connector's REST door (API-2) so an admin, not only a system administrator, can use it.
-        expect(access).toEqual(['KvellApi', 'KvellController']);
+        // The screens' Apex, who can open a location among it (ACCESS-46), and the connector's REST door (API-2) so an admin, not only a system administrator, can use it.
+        expect(access).toEqual(['KvellAccess', 'KvellApi', 'KvellController']);
         const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
         expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['update', true]]); // sendMessages' results; a cover is saved only by the door (HIST-19)
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
@@ -372,14 +374,14 @@ describe('Salesforce files', () => {
         expect(answers).not.toMatch(/without sharing|Database\./);
     });
 
-    test('HIST-21 where a record belongs is told even of one the admin can\'t see: one class without sharing, in system mode, answering ids', () => {
+    test('HIST-21 where a record belongs, and whether there is any location, is told even of one the admin can\'t see: one class without sharing, in system mode, answering ids or yes or no', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellLocations.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellLocations/);
         expect(apex.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Everywhere']);
         const [inside, beyond] = apex.split('without sharing class Everywhere');
         expect(inside).not.toMatch(/SYSTEM_MODE/);
-        expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([3, false]);
-        expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
+        expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([6, false]);
+        expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Boolean any() {', 'Set<Id> openTo(Set<Id> people) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
     });
 
     test('DATA-5 the loader only reads', () => {
@@ -437,12 +439,46 @@ describe('Salesforce files', () => {
         for (const a of permissionSet.getElementsByTagName('applicationVisibilities')) expect(a.getElementsByTagName('default')).toHaveLength(0);
     });
 
-    test('ACCESS-1 one permission set gives every grant to people, the form\'s guest set is the only other, and no profile is shipped', () => {
+    test('ACCESS-1 one permission set gives every grant to people, the overseer\'s and the form\'s guest set are the only others, and no profile is shipped', () => {
         const everything = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
             e.isDirectory() ? everything(path.join(dir, e.name)) : [e.name]);
         const grants = everything(path.join(root, '..', '..', '..', 'force-app'))
             .filter((f) => /\.(profile|permissionset|permissionsetgroup|mutingpermissionset|sharingRules|role)-meta\.xml$/.test(f));
-        expect(grants.sort()).toEqual(['Kvell_Admin.permissionset-meta.xml', 'Kvell_Time_Off_Form.permissionset-meta.xml']);
+        expect(grants.sort()).toEqual(['Kvell_Admin.permissionset-meta.xml', 'Kvell_Center__c.sharingRules-meta.xml', 'Kvell_Overseer.permissionset-meta.xml', 'Kvell_Time_Off_Form.permissionset-meta.xml']);
+    });
+
+    test('ACCESS-42 ACCESS-44 the one sharing rule: a location not kept to the people chosen is every internal user\'s to save at, and nobody outside\'s', () => {
+        const rules = parse(path.join(root, 'sharingRules/Kvell_Center__c.sharingRules-meta.xml'));
+        expect([...rules.documentElement.children].map((e) => e.tagName)).toEqual(['sharingCriteriaRules']);
+        const rule = rules.documentElement.children[0];
+        expect(['accessLevel', 'field', 'operation', 'value'].map((t) => text(rule, t))).toEqual(['Edit', 'Only_People_Chosen__c', 'equals', 'False']);
+        expect([...rule.getElementsByTagName('sharedTo')[0].children].map((e) => e.tagName)).toEqual(['allInternalUsers']);
+        // So a location there before the box was, its box unticked, stays everyone's.
+        const center = objects.find((o) => o.api === 'Kvell_Center__c');
+        expect(text(center.fields.find((f) => f.file === 'Only_People_Chosen__c.field-meta.xml').doc, 'defaultValue')).toBe('false');
+        expect([text(center.doc, 'sharingModel'), text(center.doc, 'externalSharingModel')]).toEqual(['Private', 'Private']);
+    });
+
+    test('ACCESS-45 ACCESS-40 Kvell Overseer opens every location and nothing else; no other set sees past a location', () => {
+        const set = parse(path.join(root, 'permissionsets/Kvell_Overseer.permissionset-meta.xml'));
+        expect([...set.getElementsByTagName('objectPermissions')].map((p) => [text(p, 'object'), text(p, 'viewAllRecords'), text(p, 'modifyAllRecords')])).toEqual([['Kvell_Center__c', 'true', 'true']]);
+        expect([...set.getElementsByTagName('customPermissions')].map((p) => [text(p, 'name'), text(p, 'enabled')])).toEqual([['Kvell_Overseer', 'true']]);
+        for (const tag of ['fieldPermissions', 'classAccesses', 'userPermissions', 'pageAccesses']) expect(set.getElementsByTagName(tag)).toHaveLength(0);
+        for (const other of ['Kvell_Admin', 'Kvell_Time_Off_Form']) {
+            const doc = parse(path.join(root, `permissionsets/${other}.permissionset-meta.xml`));
+            for (const p of doc.getElementsByTagName('objectPermissions')) expect([other, text(p, 'object'), text(p, 'viewAllRecords'), text(p, 'modifyAllRecords')]).toEqual([other, text(p, 'object'), 'false', 'false']);
+            expect([other, doc.getElementsByTagName('customPermissions').length, text(doc.documentElement, 'name') === 'Kvell_Overseer']).toEqual([other, 0, false]);
+        }
+    });
+
+    test('ACCESS-43 ACCESS-46 who can open a location: every query and save is in system mode, changes only through the door, and only after the checks', () => {
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellAccess.cls'), 'utf8');
+        expect(apex).toMatch(/public without sharing class KvellAccess/);
+        for (const [q] of apex.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
+        expect(apex.match(/@AuraEnabled\s+public static \S+ \S+ \w+/g).join()).toMatch(/whoCanOpen$/);
+        const calls = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls') && /KvellAccess\.change\(/.test(fs.readFileSync(path.join(root, 'classes', f), 'utf8')));
+        expect(calls).toEqual(['KvellDoor.cls']);
+        expect(apex.slice(apex.indexOf('> change(Id location')).trimStart().split('\n')[1]).toContain('if (!isOverseer())');
     });
 
     // The teacher's time-off form (D65, docs/protocol/form.md, docs/SECURITY.md).

@@ -11,7 +11,8 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
 1. **Connect once.** `sf org login web --alias kvell --instance-url <the org's My Domain URL>`. A
    person logs in in the browser; never type their password. Check with
    `sf org display --target-org kvell`.
-2. **Dry run first.** `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 20`.
+2. **Dry run first.** (In an org whose locations aren't private yet, `private-locations` comes before
+   this, once.) `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 20`.
    It changes nothing. Fix every component failure it lists, then repeat.
 3. **Deploy.** The same command without `--dry-run`. Then run the Apex tests on their own:
    `sf apex run test --target-org kvell --test-level RunLocalTests --wait 20`. A deploy once
@@ -33,7 +34,8 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       Attachments `None`, and Active ticked.
    3. Near the bottom, under **Email Addresses**, click **New Email Address**.
    4. Fill in: **Email Address** `kvell` (only the part before the @); **Active** ticked;
-      **Context User**: a person who holds Kvell Admin (requests are saved as them, ACCESS-25; if
+      **Context User**: a person who holds Kvell Admin and, with more than one location, Kvell
+      Overseer, so a request can be saved at any of them (requests are saved as them, ACCESS-25; if
       they lose Kvell Admin or are deactivated, forwarded mail is refused until this is changed);
       **Accept Email From**: leave empty (Kvell itself takes mail only from active users holding
       Kvell Admin, by the email address on their Salesforce user).

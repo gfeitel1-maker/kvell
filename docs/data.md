@@ -31,16 +31,28 @@ log to none.
 A location is a `Kvell_Center__c` record. Nine objects name theirs in `Center__c`, a master-detail
 that can't be moved to another parent; every other record hangs off a teacher, room or special day
 that does, so each reaches exactly one location (DATA-40). It is master-detail so that a record's
-sharing is its location's: who may open which location is the next step, and will be settled by
-making `Kvell_Center__c` itself private, with nothing else to change. Until then its sharing is as it
-was, and every admin opens every location.
+sharing is its location's, and `Kvell_Center__c` is private: so Salesforce itself decides who sees
+what, in Kvell, reports and lists alike (ACCESS-42). An admin opens a location when
+
+- it isn't kept to the people chosen (`Only_People_Chosen__c` unticked): the sharing rule
+  `Every_Kvell_Admin` gives every internal user Read/Write, which is nothing without Kvell Admin; or
+- they own it, or were chosen: a `Kvell_Center__Share` row with Kvell's own sharing reason, `Chosen__c`,
+  which Salesforce keeps when the owner changes. It is Read/Write because saving a detail needs Edit on
+  its master; or
+- they hold Kvell Overseer (View All and Modify All on locations, so every location); or
+- Salesforce's own settings say so (a manual share, a role above the owner's, a wider permission). Kvell
+  can't stop those, and shows them in "Who can open this location".
+
+The `KvellCenter` trigger ticks the box on a location added while another exists (ACCESS-44).
+`KvellAccess` (Apex, without sharing, checking for itself) reads and changes who (ACCESS-43, ACCESS-46).
 
 - `KvellLocations` (Apex) is the one place that knows which locations an admin can open and which one
   a record belongs to. `KvellDoor.stay` is the one check that a change keeps to its location.
 - A location removed would take everything in it, its history too. No permission set can, Kvell never
   offers it, and Salesforce refuses while it has teachers or rooms (DATA-41, the `KvellCenter` trigger).
 - A save holds its location's record for a moment, as any detail does its master.
-- To add locations to an org that has records already: `skills/deploy-to-org/add-locations/`.
+- To add locations to an org that has records already: `skills/deploy-to-org/add-locations/`; to make
+  them private in one that has them: `skills/deploy-to-org/private-locations/`.
 
 ## Choices made while building (for review)
 
@@ -96,7 +108,7 @@ Three steps, each in one place:
    records whole, and the dated records in range (up to two months), except special days and
    programs' days, which all come, whatever their dates (SETUP-13). It runs as the signed-in
    admin, with sharing and field access applied (user mode). It reads Salesforce's time first and
-   answers `{ now, me, location, locations, records }`, so a change made from the records carries when they were read
+   answers `{ now, me, location, locations, noneToOpen, records }`, so a change made from the records carries when they were read
    (HIST-3).
 2. **`kvellRecords.toCenterData(records)`** (JavaScript) is the only code that knows object and
    field names, picklist values and how Salesforce sends times. It passes odd values through
