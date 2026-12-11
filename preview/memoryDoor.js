@@ -291,6 +291,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const takenOff = new Set();
         let { label } = change;
         for (const step of steps) {
+            const already = touched.length;
             if (step.op === 'cover') touched.push(cover(step, seen, made));
             else if (step.op === 'create') touched.push(create(step, made));
             else if (step.op === 'update') {
@@ -303,9 +304,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 if (touched.at(-1).after.owner) label += ', and took over as its owner';
             }
             else throw refused('That change couldn\'t be made. Nothing was saved.');
+            // IMPORT-15: what an import's row made or changed keeps the file and row it came from.
+            if (typeof step.from === 'string') for (const t of touched.slice(already)) t.from = step.from;
         }
         stay(touched); // what the steps took with them, too
-        const entryId = log(label, change.area, change.action, change.group, touched, null);
+        const entryId = log(label, change.area, change.action, change.group, touched, null, change.from);
         return { ok: true, entryId, ids: made };
     }
 
@@ -583,9 +586,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return { ok: true, entryId, said: `Undone: ${lowerFirst(done.label)}.`, touched };
     }
 
-    function log(label, area, action, group, touched, undoes) {
+    function log(label, area, action, group, touched, undoes, from) {
         const id = `e${++n}`;
-        history.push({ id, location: here, label: label || 'A change', area: area || 'Setup', action: action || 'Changed', group: group ?? null, records: clone(touched), byId: actor, by: users[actor] ?? null, at: now(), undoes });
+        history.push({ id, location: here, label: label || 'A change', area: area || 'Setup', action: action || 'Changed', group: group ?? null, records: clone(touched), byId: actor, by: users[actor] ?? null, at: now(), undoes, from: from ?? null });
         return id;
     }
 

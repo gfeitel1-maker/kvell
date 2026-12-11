@@ -1,5 +1,5 @@
 import { parseWords } from 'c/kvellWords';
-import { partsOf, recordName } from 'c/kvellChangeWords';
+import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
 
 /**
  * Salesforce records to the center data the coverage rules take (docs/data.md, "Rules input").
@@ -412,8 +412,11 @@ export function toDoorSteps(change, data) {
     const steps = [];
     partsOf(change).forEach((part, i) => {
         const name = recordName(part, data);
+        // IMPORT-15: an imported record's file and row go with each of its steps, for the history.
+        const row = rowWords(part);
+        const from = row ? { from: row } : {};
         if (part.type === 'removeRecord') {
-            steps.push({ op: 'delete', o: apiNameOf(part.kind), id: part.id, name });
+            steps.push({ op: 'delete', o: apiNameOf(part.kind), id: part.id, name, ...from });
             return;
         }
         const [linkKey, linkKind] = LINK_KINDS[part.kind] ?? [];
@@ -421,8 +424,8 @@ export function toDoorSteps(change, data) {
         const { apiName, fields } = toRecordFields(part.kind, rest);
         const { Id: id, ...values } = fields;
         const ref = `r${i}`;
-        steps.push(id ? { op: 'update', o: apiName, id, fields: values, name } : { op: 'create', o: apiName, ref, fields: values, name });
-        if (linkKind && Array.isArray(wanted)) steps.push({ op: 'links', kind: linkKind, parent: id ?? `@${ref}`, wanted, name });
+        steps.push(id ? { op: 'update', o: apiName, id, fields: values, name, ...from } : { op: 'create', o: apiName, ref, fields: values, name, ...from });
+        if (linkKind && Array.isArray(wanted)) steps.push({ op: 'links', kind: linkKind, parent: id ?? `@${ref}`, wanted, name, ...from });
     });
     return steps;
 }

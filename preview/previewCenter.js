@@ -46,7 +46,7 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         const undone = new Set(door.history.map((h) => h.undoes).filter(Boolean));
         return door.history
             .filter((h) => h.location === here)
-            .map((h) => ({ id: h.id, byId: h.byId, by: h.byId === me ? 'You' : h.by, at: h.at, day: today, label: h.label, area: h.area, action: h.action, undone: undone.has(h.id) }))
+            .map((h) => ({ id: h.id, byId: h.byId, by: h.byId === me ? 'You' : h.by, at: h.at, day: today, label: h.label, area: h.area, action: h.action, from: h.from, undone: undone.has(h.id) }))
             .reverse();
     }
 

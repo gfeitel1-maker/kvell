@@ -698,6 +698,59 @@ private class KvellDoorTest {
         Assert.areEqual('Added', e.get('action'));
     }
 
+    // IMPORT-15 HIST-13
+    @IsTest
+    static void anImportsFileAndRowsAreKeptWithEachRecordAndSaidInTheHistory() {
+        User dana = admin('Dana');
+        Map<String, Object> change = roomChange(room('Toddlers 1').Id, 9, fresh());
+        change.put('from', 'Rooms in Roster.xlsx, row 5');
+        ((Map<String, Object>) ((List<Object>) change.get('steps'))[0]).put('from', 'Rooms in Roster.xlsx, row 5');
+        Map<String, Object> history;
+        System.runAs(dana) {
+            Map<String, Object> made = send(change);
+            Assert.areEqual(true, made.get('ok'), String.valueOf(made.get('message')));
+            // It is undone as any other change, and the undoing isn't an import.
+            Assert.areEqual(true, send(new Map<String, Object>{ 'undo' => made.get('entryId') }).get('ok'));
+            history = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), 'Rooms', null);
+        }
+        Set<Object> said = new Set<Object>();
+        for (Object o : (List<Object>) history.get('entries')) said.add(((Map<String, Object>) o).get('from'));
+        Assert.areEqual(new Set<Object>{ 'Rooms in Roster.xlsx, row 5', null }, said);
+        Kvell_Change__c kept = [SELECT Records__c FROM Kvell_Change__c WHERE From_File__c != null];
+        Map<String, Object> record = (Map<String, Object>) ((List<Object>) JSON.deserializeUntyped(kept.Records__c))[0];
+        Assert.areEqual('Rooms in Roster.xlsx, row 5', record.get('from'));
+        Assert.areEqual(8, room('Toddlers 1').Child_Count__c);
+    }
+
+    // IMPORT-11: the most records an import sends at once (kvellImport's MOST_AT_ONCE), each a room with its age groups, is one save Salesforce takes.
+    @IsTest
+    static void aSaveOfFortyRoomsWithTheirAgeGroupsFits() {
+        User dana = admin('Dana');
+        Id toddlers = [SELECT Id FROM Kvell_Age_Group__c WHERE Name = 'Toddlers'].Id;
+        Id infants = [SELECT Id FROM Kvell_Age_Group__c WHERE Name = 'Infants'].Id;
+        List<Kvell_Room__c> rooms = new List<Kvell_Room__c>();
+        for (Integer i = 0; i < 40; i++) rooms.add(new Kvell_Room__c(Center__c = KvellTestLocations.here(), Name = 'Room ' + i, Active__c = true, Child_Count__c = 8));
+        insert rooms;
+        List<Kvell_Room_Age_Group__c> links = new List<Kvell_Room_Age_Group__c>();
+        for (Kvell_Room__c r : rooms) links.add(new Kvell_Room_Age_Group__c(Room__c = r.Id, Age_Group__c = infants, Unique_Key__c = r.Id + ':' + infants));
+        insert links;
+        // The most any one row costs: the room changed, one age group taken off and another added.
+        List<Object> steps = new List<Object>();
+        for (Kvell_Room__c r : rooms) {
+            String row = 'Rooms in Roster.xlsx, row ' + (steps.size() / 2 + 2);
+            steps.add(new Map<String, Object>{ 'op' => 'update', 'o' => 'Kvell_Room__c', 'id' => r.Id, 'name' => r.Name, 'fields' => new Map<String, Object>{ 'Child_Count__c' => 9 }, 'from' => row });
+            steps.add(new Map<String, Object>{ 'op' => 'links', 'kind' => 'roomAgeGroups', 'parent' => r.Id, 'wanted' => new List<Object>{ toddlers }, 'name' => r.Name, 'from' => row });
+        }
+        Map<String, Object> change = new Map<String, Object>{ 'label' => 'Changed 40 rooms', 'area' => 'Rooms', 'action' => 'Changed', 'from' => 'Rooms in Roster.xlsx, rows 2 to 41', 'seen' => fresh(), 'steps' => steps };
+        System.runAs(dana) {
+            Test.startTest();
+            Map<String, Object> made = send(change);
+            Test.stopTest();
+            Assert.areEqual(true, made.get('ok'), String.valueOf(made.get('message')));
+        }
+        Assert.areEqual(40, [SELECT COUNT() FROM Kvell_Room_Age_Group__c WHERE Age_Group__c = :toddlers AND Room__c IN :rooms]);
+    }
+
     // HIST-6 HIST-12 HIST-13
     @IsTest
     static void theHistoryOfADayNewestFirstByAreaWithOlderEntriesSaidWhenNotShown() {

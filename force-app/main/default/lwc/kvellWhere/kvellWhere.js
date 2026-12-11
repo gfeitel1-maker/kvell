@@ -148,6 +148,28 @@ export function groupHeading(key, words, here) {
 }
 
 /**
+ * What choosing a teacher would do to another room, said once for Assign cover and one teacher's
+ * week: "Infants 1 would be 1 under, " with the times apart, so they never wrap in the middle (U2).
+ */
+export function effectText(effect, words, name) {
+    const room = name(effect.roomId);
+    const text = effect.kind === 'under' ? `${room} would be ${effect.short} ${word('under', words)}, ` : `${room} would have no ${word('lead', words)}, `;
+    return { text, when: spoken(effect.start, effect.end) };
+}
+
+/** Their break or planning time a cover would take, as a fact (SHOW-86): [{ text, when, after }]. */
+export function lostTimes(facts, words) {
+    return (facts ?? [])
+        .filter((f) => f.status === 'break' || f.status === 'planning')
+        .map((f) => ({ text: `Their ${word(f.status, words)}, `, when: spoken(f.start, f.end), after: ', would be lost' }));
+}
+
+/** A cover during the teacher's absence fills nothing (R3): said when any of the facts is an absence, else ''. */
+export function absentText(facts, words) {
+    return (facts ?? []).some((f) => f.status === 'absent') ? `${Word('absent', words)} then, so this won't count` : '';
+}
+
+/**
  * One teacher's facts for a stretch, each on a line with its times ("In Threes 2, 9:00 AM to 10:00
  * AM"); a partial fit (SHOW-101) is one line saying each part in turn, the last running to the end:
  * "Free 10:45 AM to 11:00 AM, then in Threes 2". On shift and in no room is "free" there, as its

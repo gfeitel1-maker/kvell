@@ -1,13 +1,13 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects, openWeekdays, dayStatus } from 'c/coverageRules';
+import { addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, todayIn } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, weekDays, closedDayText } from 'c/kvellGrid';
-import { placesById, placeName, coverPlaceId } from 'c/coveragePlaces';
+import { placesById, placeName, coverPlaceId, coverPlaceFields, inPlaceOrder } from 'c/coveragePlaces';
 import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
-import { word, Word, closedDaySentence } from 'c/kvellWords';
-import { whereWords } from 'c/kvellWhere';
-import { weekLabel, longDate, shortDate } from 'c/kvellDateTime';
-import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';
+import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
+import { whereWords, factLines, effectText, lostTimes, absentText } from 'c/kvellWhere';
+import { weekLabel, longDate, shortDate, timeWords } from 'c/kvellDateTime';
+import { NO_SAVES, send as track, settle, waiting, failedWords, notSavedWords } from 'c/kvellSaveTracker';
 import { ask, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 
 const ROLES = ['lead', 'assistant', 'float'];
@@ -27,8 +27,9 @@ const SNAP_MINUTES = 5;
  * block in an inactive room, an inactive teacher's schedule) are said under its heading, so a blank
  * day says why. Previous and next week, and back to all teachers. Actions: Record absence and Make
  * inactive (asked first), both for an active teacher only, and Change usual schedule. A cover block
- * offers Remove, asked first ("Remove this cover?" Remove / Keep), ACT-18. Assign as cover and their
- * messages come later (TEACH planned rows).
+ * offers Remove, asked first ("Remove this cover?" Remove / Keep), ACT-18. Assign as cover opens a small
+ * form for the day, place and times, with the facts for them (TEACH-21); under the week, their
+ * messages about its days, each opening in To send (TEACH-22).
  *
  * Inputs: `data` (the rules input, docs/data.md, with the `range` of dates it holds records for),
  * `today`, `teacherId`, `saved` { token, ok, error } (the answer to a change sent with a token, once
@@ -44,11 +45,11 @@ const SNAP_MINUTES = 5;
  * Choosing the block instead offers Move… and Copy…, the same small form as on the Teachers screen
  * (TEACH-43). Covers and absences are dated records, never dragged.
  *
- * Events: `navigate` { screen: 'leave' | 'teachers', teacherId? }; `openday` { date } when a day's
+ * Events: `navigate` { screen: 'leave' | 'teachers' | 'tosend', teacherId?, messageId? }; `openday` { date } when a day's
  * heading is chosen; `needdata` { date }, once per date, with the first day of the week shown that
  * the records don't cover (the frame passes it on); `save` { change: { type: 'saveRecord', kind:
  * 'teacher', record: { id, active: false }, token } } or { change: { type: 'removeRecord', kind:
- * 'cover', id, token } } or a usual block moved or copied ({ type: 'saveRecord' | 'saveRecords', …, how: 'move' | 'copy', token },
+ * 'cover', id, token } } or a cover assigned ({ type: 'addCover', cover, token }, TEACH-21) or a usual block moved or copied ({ type: 'saveRecord' | 'saveRecords', …, how: 'move' | 'copy', token },
  * TEACH-42; `how` names it "Moved" or "Copied" in the history, HIST-6), each settled when `saved` answers its token.
  */
 export default class KvellTeacherWeek extends LightningElement {
@@ -64,6 +65,7 @@ export default class KvellTeacherWeek extends LightningElement {
     removing = NOT_ASKING; // the cover whose Remove is being asked about (kvellAskFirst): { id, question, segKey, date, label, pending }
     drag = null; // a block being dragged: { blockId, segKey, pointerId, x, y, dragging, to?, copy?, refused? }
     menu = null; // a block chosen: { blockId, segKey, date, mode: null | 'move' | 'copy', form: { weekday, start, end }, errors }
+    assigning = null; // Assign as cover open: { date, placeId, start, end, errors }
     clickAfterDrag = false; // the click a drop sends is not a choice
     _saved;
 
@@ -74,7 +76,7 @@ export default class KvellTeacherWeek extends LightningElement {
             this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
         }
         // The day list shows the day being chosen, whatever the options were before.
-        for (const select of this.template.querySelectorAll('select[data-move-field]')) {
+        for (const select of this.template.querySelectorAll('select[data-move-field], select[data-assign-field]')) {
             if (select.value !== select.dataset.value) select.value = select.dataset.value;
         }
         if (this.focusNext) {
@@ -116,6 +118,15 @@ export default class KvellTeacherWeek extends LightningElement {
             this.status = value.ok ? settled.done : failedWords(settled.failed, value.error);
             return;
         }
+        if (settled.what === 'cover') {
+            const { teacher, place, date, start, end } = settled;
+            const words = this.input.data?.words;
+            if (value.ok) {
+                this.status = `${teacher} is now ${word('covering', words)} ${place} on ${longDate(date)}, ${spoken(start, end)}.`;
+                if (this.assigning === settled.form) this.closeAssign();
+            } else this.status = notSavedWords(`${Word('cover', words)} for ${teacher} in ${place} on ${longDate(date)}`, value.error);
+            return;
+        }
         if (settled.what === 'remove') {
             this.status = coverRemovedText(settled, value, this.input.data?.words);
             return;
@@ -141,6 +152,7 @@ export default class KvellTeacherWeek extends LightningElement {
     set teacherId(value) {
         // Another teacher starts again at the week containing today.
         this.asking = false;
+        this.assigning = null;
         this.status = '';
         this.saves = NO_SAVES;
         this.removing = NOT_ASKING;
@@ -172,6 +184,7 @@ export default class KvellTeacherWeek extends LightningElement {
 
     /** Another week: a question, a chosen block or a drag on this one goes. */
     leaveWeek() {
+        this.assigning = null;
         this.removing = NOT_ASKING;
         this.menu = null;
         this.drag = null;
@@ -332,6 +345,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const b = this.blockById(blockId);
         this.removing = NOT_ASKING;
         this.asking = false;
+        this.assigning = null;
         this.status = '';
         this.menu = { blockId, segKey, mode: null, form: { weekday: String(b.weekday), start: b.start, end: b.end }, errors: {} };
         this.focusNext = '[data-action="block-move"]';
@@ -413,6 +427,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const day = longDate(cover.date);
         const what = word('cover', words);
         this.menu = null;
+        this.assigning = null;
         this.removing = ask(coverId, `Remove this ${what}? ${this.view.name} ${word('covering', words)} ${room}, ${day}, ${spoken(cover.start, cover.end)}.`, {
             segKey,
             date: cover.date,
@@ -453,6 +468,165 @@ export default class KvellTeacherWeek extends LightningElement {
         this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }
 
+    // ---------- Assign as cover (TEACH-21) ----------
+
+    /** The days it may be for: the days of the week shown that are open and loaded. */
+    get coverDays() {
+        return (this.view.columns ?? []).filter((c) => c.state === 'open');
+    }
+
+    get canAssign() {
+        return Boolean(this.view.canRecordAbsence && this.coverDays.length);
+    }
+
+    openAssign() {
+        this.menu = null;
+        this.asking = false;
+        this.removing = NOT_ASKING;
+        this.status = '';
+        const days = this.coverDays;
+        const day = days.find((c) => c.isToday) ?? days[0];
+        this.assigning = { date: day.date, placeId: '', start: '', end: '', errors: {} };
+        this.focusNext = '[data-assign-field="date"]';
+    }
+
+    closeAssign() {
+        this.assigning = null;
+        this.focusNext = '[data-action="assign"]';
+    }
+
+    assignKey(event) {
+        if (escapeKeeps(event)) this.closeAssign();
+    }
+
+    /** A field changed: its error goes (start and end share one). */
+    editAssign(event) {
+        const field = event.target.dataset.assignField;
+        const errors = { ...this.assigning.errors };
+        delete errors[field === 'start' || field === 'end' ? 'times' : field];
+        // A time box gives seconds in some browsers; Kvell's times are "HH:MM".
+        const value = field === 'start' || field === 'end' ? event.target.value.slice(0, 5) : event.target.value;
+        this.assigning = { ...this.assigning, [field]: value, errors };
+    }
+
+    /** Where a cover may be on `date`: the rooms open that day and the special programs running, in the order every screen shows them. */
+    placesOn(date) {
+        const data = this.input.data;
+        const { plan } = heldDay(data, date);
+        return inPlaceOrder((plan?.rooms ?? []).filter((r) => r.hours), placesById(data)).map((r) => ({ id: r.roomId, name: placeName(data, r.roomId) }));
+    }
+
+    /** Why the form can't be assigned yet, by field; {} when it can. */
+    assignErrors() {
+        const { date, placeId, start, end } = this.assigning;
+        const errors = {};
+        if (!placeId || !this.placesOn(date).some((p) => p.id === placeId)) errors.placeId = `Choose ${aWord('room', this.input.data?.words)}.`;
+        const refused = checkTimes(start, end);
+        if (refused) errors.times = timeWords(refused);
+        return errors;
+    }
+
+    /** What the form shows, with the facts for what is chosen: where they are then, and what it would take or do (D23, R14). */
+    get assignView() {
+        const form = this.assigning;
+        if (!form || !this.view.canRecordAbsence) return null;
+        const data = this.input.data;
+        const words = data.words;
+        const error = (field) => form.errors[field] ?? '';
+        const option = (value, label, chosen) => ({ key: value || 'none', value, label, selected: value === chosen });
+        let facts = [];
+        let warnings = [];
+        if (!coverRefusal(data, form.date, form.placeId, form.start, form.end)) {
+            const mine = coverOptions(data, form.date, form.placeId, form.start, form.end).filter((o) => o.teacherId === this.input.teacherId);
+            const [{ options: [o] } = { options: [] }] = groupCoverOptions(mine);
+            if (o) {
+                const name = (id) => placeName(data, id);
+                const here = word(placesById(data).get(form.placeId)?.kind === 'program' ? 'program' : 'room', words);
+                facts = factLines(o.facts, o.partial, words, { name, here });
+                warnings = [
+                    ...lostTimes(o.facts, words).map((l) => `${l.text}${l.when}${l.after}`),
+                    ...o.effects.map((e) => effectText(e, words, name)).map((e) => `${e.text}${e.when}`),
+                    absentText(o.facts, words)
+                ].filter(Boolean);
+            }
+        }
+        return {
+            title: this.assignLabel,
+            days: this.coverDays.map((c) => option(c.date, c.listLabel, form.date)),
+            places: [option('', `Choose ${aWord('room', words)}`, form.placeId), ...this.placesOn(form.date).map((p) => option(p.id, p.name, form.placeId))],
+            placeLabel: Word('room', words),
+            values: form,
+            placeError: error('placeId'),
+            placeInvalid: String(Boolean(error('placeId'))),
+            timesError: error('times'),
+            timesInvalid: String(Boolean(error('times'))),
+            facts: facts.map((text, i) => ({ key: `f${i}`, text })),
+            warnings: warnings.map((text, i) => ({ key: `w${i}`, text })),
+            saveLabel: `Assign ${word('cover', words)}`,
+            busy: waiting(this.saves, { what: 'cover' })
+        };
+    }
+
+    get assignLabel() {
+        return `Assign as ${word('cover', this.input.data?.words)}`;
+    }
+
+    /** Assign: refused in words by its field, or sent with its own token; the form closes once it has saved. */
+    assign() {
+        if (waiting(this.saves, { what: 'cover' })) return;
+        const errors = this.assignErrors();
+        if (Object.keys(errors).length) {
+            this.assigning = { ...this.assigning, errors };
+            this.focusNext = '[data-assign-field][aria-invalid="true"]';
+            return;
+        }
+        const data = this.input.data;
+        const { teacherId } = this.input;
+        const { date, placeId, start, end } = this.assigning;
+        this.status = 'Saving…';
+        this.send(
+            { type: 'addCover', cover: { teacherId, date, start, end, ...coverPlaceFields(data, placeId) } },
+            { what: 'cover', teacher: this.view.name, place: placeName(data, placeId), date, start, end, form: this.assigning }
+        );
+    }
+
+    // ---------- their messages (TEACH-22) ----------
+
+    /**
+     * Their messages about a day of the week shown; one about no day shows with the week it was sent
+     * in, or with this week while it waits. Never an absence reason (D25): the subject alone.
+     */
+    get messages() {
+        const { data, teacherId, today, offset } = this.input;
+        const words = data?.words;
+        const first = addDays(today, 1 - weekdayOf(today) + 7 * offset);
+        const inWeek = (date) => Boolean(date) && date >= first && date <= addDays(first, 6);
+        const tags = { draft: 'Waiting', sent: 'Sent', failed: 'Failed' };
+        const about = (m) => m.date ?? (m.status === 'draft' ? today : sentOn(m.sentAt, data.center?.timeZone));
+        return (data?.messages ?? [])
+            .filter((m) => m.teacherId === teacherId && tags[m.status] && inWeek(about(m)))
+            .sort((a, b) => about(a).localeCompare(about(b)) || a.id.localeCompare(b.id))
+            .map((m) => ({
+                id: m.id,
+                subject: m.subject?.trim() || Word('message', words),
+                about: m.date ? longDate(m.date) : 'No date',
+                tag: tags[m.status],
+                tagClass: m.status === 'failed' ? 'kv-tag kv-tag_problem' : 'kv-tag'
+            }));
+    }
+
+    get hasMessages() {
+        return this.messages.length > 0;
+    }
+
+    get messagesTitle() {
+        return Word('messages', this.input.data?.words);
+    }
+
+    openMessage(event) {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend', messageId: event.currentTarget.dataset.messageId } }));
+    }
+
     recordAbsence() {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', teacherId: this.input.teacherId } }));
     }
@@ -463,6 +637,7 @@ export default class KvellTeacherWeek extends LightningElement {
 
     askInactive() {
         this.menu = null;
+        this.assigning = null;
         this.focusNext = '[data-action="inactive-yes"]';
         this.asking = true;
         this.status = '';
@@ -495,6 +670,17 @@ export default class KvellTeacherWeek extends LightningElement {
 
     openDay(event) {
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date } }));
+    }
+}
+
+/** The day a message went, on the center's clock; '' when that can't be told. */
+function sentOn(sentAt, timeZone) {
+    const at = Date.parse(sentAt);
+    if (Number.isNaN(at)) return '';
+    try {
+        return todayIn(timeZone, at);
+    } catch {
+        return todayIn(undefined, at);
     }
 }
 

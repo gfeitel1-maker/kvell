@@ -31,7 +31,7 @@
                     <template for:each={rows} for:item="row">
                         <li key={row.id} class="kv-row kv-row_still" data-id={row.id}>
                             <span class="when"><span class="time">{row.time}</span><span class="who">{row.who}</span></span>
-                            <span class="kv-row-what"><b>{row.head}</b><span lwc:if={row.detail} class="detail">{row.detail}</span></span>
+                            <span class="kv-row-what"><b>{row.head}</b><span lwc:if={row.detail} class="detail">{row.detail}</span><span lwc:if={row.from} class="detail from">{row.from}</span></span>
                             <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
                         </li>
                     </template>

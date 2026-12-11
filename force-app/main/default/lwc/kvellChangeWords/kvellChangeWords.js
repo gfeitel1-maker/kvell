@@ -11,6 +11,8 @@ import { placeName, coverPlaceId } from 'c/coveragePlaces';
  *
  *   describeChange(change, data) -> { label, area, action } as the history and Undo name it (HIST-6)
  *   recordName(part, data)       -> what one record is called in a refusal (HIST-3)
+ *   importedFrom(change)        -> the file and rows an import's change came from (IMPORT-15)
+ *   rowWords(part)              -> the file and row one of its records came from
  *   noticeOf(entries, me, words) -> what is said when changes made elsewhere arrive (HIST-11)
  *   partsOf(change)              -> a change's records, one saveRecord or removeRecord each
  */
@@ -220,6 +222,39 @@ export function describeChange(change, data) {
     }
     const first = partLabel(parts[0], data);
     return { label: parts.length > 1 ? `${first}, and ${parts.length - 1} more` : first, area, action };
+}
+
+/** IMPORT-15: a sheet as it is named: "Rooms in Roster.xlsx"; a .csv, whose one sheet is named after it, by its file alone. */
+function sheetName({ file, sheet }) {
+    return !sheet || file.replace(/\.[^.]*$/, '') === sheet ? file : `${sheet} in ${file}`;
+}
+
+/** IMPORT-15: where one record of an import came from: "Rooms in Roster.xlsx, row 5"; '' for any other record. */
+export function rowWords(part) {
+    return part?.from ? `${sheetName(part.from)}, row ${part.from.row}` : '';
+}
+
+/** [2, 3, 4, 9] as "rows 2 to 4, 9"; [5] as "row 5". */
+function rowsSaid(numbers) {
+    const runs = [];
+    for (const n of [...new Set(numbers)].sort((a, b) => a - b)) {
+        const last = runs.at(-1);
+        if (last && n === last[1] + 1) last[1] = n;
+        else runs.push([n, n]);
+    }
+    const said = runs.map(([a, b]) => (a === b ? `${a}` : b === a + 1 ? `${a}, ${b}` : `${a} to ${b}`)).join(', ');
+    return `${said.includes(',') || said.includes(' ') ? 'rows' : 'row'} ${said}`;
+}
+
+/** IMPORT-15: the file and rows an import's change came from, for the History screen: "Rooms in Roster.xlsx, rows 2 to 12"; '' for any other change. */
+export function importedFrom(change) {
+    const sheets = new Map();
+    for (const { from } of partsOf(change)) {
+        if (!from) continue;
+        const name = sheetName(from);
+        sheets.set(name, [...(sheets.get(name) ?? []), from.row]);
+    }
+    return [...sheets].map(([name, rows]) => `${name}, ${rowsSaid(rows)}`).join('; ');
 }
 
 const NOTICE_NOUNS = { Covers: 'cover', Absences: 'absence', Schedules: 'usualSchedule', Rooms: 'room', Teachers: 'teacher', Requests: 'request', Messages: 'message' };

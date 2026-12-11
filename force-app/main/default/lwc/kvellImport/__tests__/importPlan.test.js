@@ -149,7 +149,8 @@ describe('IMPORT-7 nothing is removed; a teacher\'s week that differs is a quest
             "Row 2: Ana Example's Monday break 12:00 PM to 12:30 PM is removed."
         ]);
         const { changes } = phaseChanges('blocks', replace, data);
-        expect(changes.map((c) => ({ ...c, row: undefined }))).toEqual([
+        // eslint-disable-next-line no-unused-vars
+        expect(changes.map(({ row, from, ...c }) => c)).toEqual([
             { type: 'saveRecord', kind: 'usualBlock', record: { teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:00', end: '17:00', effectiveFrom: MONDAY, effectiveUntil: null } },
             { type: 'saveRecord', kind: 'usualBlock', record: { id: 'b1', effectiveUntil: '2026-12-06' } },
             { type: 'removeRecord', kind: 'usualBlock', id: 'b-later' }

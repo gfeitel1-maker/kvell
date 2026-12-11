@@ -5,7 +5,10 @@ import { hold, kept, letGo } from 'c/kvellDraft';
 import { failedWords, outcomeUnknown } from 'c/kvellSaveTracker';
 import { planImport, templateSheets, phaseChanges, phaseOutcome, phaseLabel, sortedSections, PHASES } from './importPlan';
 
-let tokens = 0; // each phase's own token, so only the answer to it settles it
+let tokens = 0; // each save's own token, so only the answer to it settles it
+// The most records one save holds: Salesforce takes about 150 saves of a record in one go, and a room
+// may need three (itself, and its age groups added and taken off), so a big file goes in parts (IMPORT-11).
+const MOST_AT_ONCE = 40;
 const SHOWN = 8; // rows listed before "Show all"
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -49,7 +52,7 @@ export default class KvellImport extends LightningElement {
     answers = {};
     plan = null;
     status = '';
-    phase = null; // the phase being saved: { name, token, sent, skipped }
+    phase = null; // the phase being saved: { name, token, changes, skipped, gone } (gone: how many of its changes have been sent)
     results = []; // what each phase saved: { name, saved, notSaved, skipped, error }
     expanded = {}; // lists shown whole, by section and kind
     focusAfter = null;
@@ -96,9 +99,13 @@ export default class KvellImport extends LightningElement {
     set saved(value) {
         this._saved = value;
         if (!this.phase || value?.token !== this.phase.token) return;
-        const { name, sent, skipped } = this.phase;
-        const outcome = phaseOutcome(name, this.plan, this.source, sent);
+        const { name, changes, skipped, gone } = this.phase;
         const error = value.ok ? null : (typeof value.error === 'string' && value.error.trim()) || 'Salesforce said no.';
+        if (!error && gone < changes.length) {
+            this.sendPart();
+            return;
+        }
+        const outcome = phaseOutcome(name, this.plan, this.source, changes);
         this.results = [...this.results, { name, ...outcome, skipped, error }];
         this.phase = null;
         if (error) this.finish();
@@ -337,14 +344,22 @@ export default class KvellImport extends LightningElement {
                 if (skipped.length) this.results = [...this.results, { name, saved: [], notSaved: [], skipped, error: null }];
                 continue;
             }
-            const token = `import-${++tokens}`;
-            this.phase = { name, token, sent: changes, skipped };
+            this.phase = { name, changes, skipped, gone: 0 };
             this.status = `Saving ${phaseLabel(name, this.words).toLowerCase()} (${i + 1} of ${PHASES.length})…`;
-            const sending = changes.map(({ row, ...change }) => change); // eslint-disable-line no-unused-vars
-            this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: sending, token, ...(this.quiet ? { firstSetup: true } : {}) } } }));
+            this.sendPart();
             return;
         }
         this.finish();
+    }
+
+    /** The next part of the phase being saved, in its order. */
+    sendPart() {
+        const { changes, gone } = this.phase;
+        const token = `import-${++tokens}`;
+        const part = changes.slice(gone, gone + MOST_AT_ONCE);
+        this.phase = { ...this.phase, token, gone: gone + part.length };
+        const sending = part.map(({ row, ...change }) => change); // eslint-disable-line no-unused-vars
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: sending, token, ...(this.quiet ? { firstSetup: true } : {}) } } }));
     }
 
     finish() {
