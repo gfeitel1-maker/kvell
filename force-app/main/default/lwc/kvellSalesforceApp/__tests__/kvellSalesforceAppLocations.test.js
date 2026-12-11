@@ -755,6 +755,41 @@ describe('all locations', () => {
         expect(lines(el).map((b) => b.querySelector('.name').textContent)).toEqual(['Birch Example', 'Cedar Example', 'Maple Example']);
     });
 
+    /** Let out of both, which Kvell finds when its records are next read. */
+    const loseAll = async (el) => {
+        letOut('birch');
+        letOut('maple');
+        changesSince.mockResolvedValueOnce({ now: door.now(), me: 'u1', entries: [{ id: 'e-out', by: 'Jordan', byId: 'u2', label: 'Changed a room' }] });
+        await look();
+        expect(alertSaid(el)).toMatch(/can't be opened any more/);
+    };
+
+    test('SHOW-141 ACCESS-47 opened while none can be opened, it is read as soon as the admin is let back in', async () => {
+        onlyChosen('birch', 'maple');
+        const el = await opened();
+        await loseAll(el);
+        app(el).dispatchEvent(new CustomEvent('shown', { detail: { screen: 'locations' } }));
+        await settle();
+        expect(app(el).overview).toBeNull();
+        letIn('birch');
+        letIn('maple');
+        await look();
+        expect(app(el).overview.map((r) => [r.id, Boolean(r.counts)])).toEqual([['birch', true], ['maple', true]]);
+    });
+
+    test('SHOW-141 ACCESS-47 lines that couldn\'t be read while none can be opened are read again as soon as the admin is let back in', async () => {
+        onlyChosen('birch', 'maple');
+        const el = await opened();
+        await all(el);
+        await loseAll(el);
+        await later(121000); // read again meanwhile, and refused
+        expect(app(el).overview.find((r) => r.id === 'maple').failed).toBe(true);
+        letIn('birch');
+        letIn('maple');
+        await look();
+        expect(app(el).overview.map((r) => [r.id, Boolean(r.counts)])).toEqual([['birch', true], ['maple', true]]);
+    });
+
     test('SHOW-141 closing Kvell stops the reading', async () => {
         const el = await opened();
         const asked = byHand();
@@ -872,7 +907,7 @@ describe('who can open this location', () => {
         expect(door.records.centers.find((c) => c.Id === 'birch').Only_People_Chosen__c).toBe(false);
     });
 
-    test('SETUP-100 ACCESS-43 the owner can be put out, the overseer doing so becoming it; someone chosen who is a Kvell admin no longer can be taken off', async () => {
+    test('SETUP-100 ACCESS-43 HIST-24 the owner can be put out, the overseer doing so becoming it; someone chosen who is a Kvell admin no longer can be taken off', async () => {
         const left = [];
         door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Casey Example' }, left });
         Object.assign(door.records.centers.find((c) => c.Id === 'birch'), { Only_People_Chosen__c: true, OwnerId: 'u2' });
@@ -884,8 +919,10 @@ describe('who can open this location', () => {
         expect([...who(el).querySelectorAll('.people label')].map((l) => l.textContent)).toEqual(['Casey ExampleNot a Kvell admin any more', 'DanaKvell overseer', 'JordanOwner']);
         await pick(el, who(el).querySelector('[data-id="u2"]'), false);
         expect([people(el).at(-1), door.records.centers.find((c) => c.Id === 'birch').OwnerId]).toEqual([['u2', false, false], 'u1']);
+        expect(door.history.at(-1).label).toBe('Stopped letting Jordan open Birch Example, and took over as its owner');
         await pick(el, who(el).querySelector('[data-id="u3"]'), false);
         expect(people(el).map(([id]) => id)).toEqual(['u1', 'u2']);
+        expect(door.history.at(-1).label).toBe('Stopped letting Casey Example open Birch Example');
     });
 
     test('SETUP-101 of two answers about who can open it, the one asked for last stands, whichever lands last', async () => {

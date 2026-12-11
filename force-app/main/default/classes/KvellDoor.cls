@@ -107,7 +107,12 @@ public with sharing class KvellDoor {
             }
             else if (op == 'delete') touched.addAll(remove(step, seen, made));
             else if (op == 'links') touched.addAll(links(step, seen, made));
-            else if (op == 'whoOpens') touched.add(whoOpens(step, seen));
+            else if (op == 'whoOpens') {
+                Map<String, Object> done = whoOpens(step, seen);
+                touched.add(done);
+                // HIST-24: known only here, where who owned it is looked up.
+                if (((Map<String, Object>) done.get('after')).containsKey('owner')) label += ', and took over as its owner';
+            }
             else throw new RefusalException('Kvell doesn\'t know how to make that change.');
         }
         stay(touched, 'Nothing was saved.'); // what the steps took with them, too
