@@ -227,6 +227,14 @@ private class KvellFileTest {
         return null;
     }
 
+    /** The file's own entry for records a test put there itself, as opening it would have written. */
+    private static void arrived(User who, String location, String request) {
+        System.runAs(who) {
+            KvellDoor.log(location, '1 record from a Kvell file', 'Setup', 'Added', FILE,
+                new List<Map<String, Object>>{ new Map<String, Object>{ 'o' => 'Kvell_Request__c', 'id' => request, 'op' => 'create', 'name' => 'x', 'from' => 'requests-1' } }, null);
+        }
+    }
+
     // FILE-10 ACCESS-48 DATA-41
     @IsTest
     private static void oneOpenedFromAFileIsRemovedWithAllOfItOverSeveralCalls() {
@@ -239,10 +247,9 @@ private class KvellFileTest {
         }
         KvellTestLocations.fill(location); // one of every kind, each naming others
         update new List<SObject>{ new Kvell_Program__c(Id = KvellTestLocations.one('Kvell_Program__c', location), Place__c = null, Room__c = KvellTestLocations.one('Kvell_Room__c', location)) };
-        Datetime earlier = Datetime.now().addHours(-1);
-        Test.setCreatedDate(KvellTestLocations.one('Kvell_Request__c', location), earlier);
         Kvell_Cover__c c = new Kvell_Cover__c(Id = KvellTestLocations.one('Kvell_Cover__c', location), Room__c = null, Program__c = KvellTestLocations.one('Kvell_Program__c', location));
         update c;
+        arrived(dana, location, KvellTestLocations.one('Kvell_Request__c', location));
         System.runAs(dana) {
             System.assertEquals(true, offered(location));
             System.assertEquals(false, offered(there));
@@ -273,21 +280,45 @@ private class KvellFileTest {
             made(fill(location, 'Kvell_Teacher__c', new List<Map<String, Object>>{ one('t', new Map<String, Object>{ 'Name' => 'Ana Example', 'Role__c' => 'Lead' }) }), 't');
         }
         // Another admin, who can open it but didn't (here, the test's own person).
-        System.assertEquals(false, KvellDoor.untouchedFromFile(location));
+        System.assertEquals(1, [SELECT COUNT() FROM Kvell_Center__c WHERE Id = :location]);
+        System.assertEquals(KvellLocations.IN_USE, remove(location).get('message'));
         System.runAs(dana) {
             System.assertEquals(true, KvellDoor.untouchedFromFile(location));
         }
         Kvell_Request__c came = new Kvell_Request__c(Center__c = location, Source__c = 'Email', Status__c = 'New', Text__c = 'Out tomorrow');
         insert came;
-        Test.setCreatedDate(came.Id, Datetime.now().addMinutes(1));
+        // It came in part way through opening: the file's last records are later than it.
         System.runAs(dana) {
+            made(fill(location, 'Kvell_Teacher__c', new List<Map<String, Object>>{ one('t2', new Map<String, Object>{ 'Name' => 'Cy Example', 'Role__c' => 'Lead' }) }), 't2');
             System.assertEquals(KvellLocations.IN_USE, remove(location).get('message'));
         }
         delete came;
         System.runAs(dana) {
+            System.assertEquals(true, KvellDoor.untouchedFromFile(location));
+            // Nothing else passes for the file.
+            System.assertEquals('That change couldn\'t be made. Nothing was saved.',
+                send(location, FILE, new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Teacher__c', 'ref' => 'x', 'name' => 'x', 'fields' => new Map<String, Object>{ 'Name' => 'Bo Example', 'Role__c' => 'Lead' } }).get('message'));
+        }
+        System.runAs(dana) {
             send(location, null, new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Teacher__c', 'ref' => 'x', 'name' => 'x', 'fields' => new Map<String, Object>{ 'Name' => 'Bo Example', 'Role__c' => 'Lead' } });
             System.assertEquals(false, offered(location));
             System.assertEquals(KvellLocations.IN_USE, remove(location).get('message'));
+        }
+    }
+
+    // FILE-10
+    @IsTest
+    private static void oneChangedInSalesforcesOwnPagesIsKept() {
+        Id there = KvellTestLocations.here();
+        User dana = admin(true);
+        System.runAs(dana) {
+            String location = made(begin(there, 'New Example'), 'center');
+            made(fill(location, 'Kvell_Teacher__c', new List<Map<String, Object>>{ one('t', new Map<String, Object>{ 'Name' => 'Ana Example', 'Role__c' => 'Lead' }) }), 't');
+            System.assertEquals(true, KvellDoor.untouchedFromFile(location));
+            // Opened an hour ago; the teacher was saved just now, with nothing in the history to say so.
+            for (Kvell_Change__c c : [SELECT Id FROM Kvell_Change__c WHERE Center__c = :location]) Test.setCreatedDate(c.Id, Datetime.now().addHours(-1));
+            System.assertEquals(KvellLocations.IN_USE, remove(location).get('message'));
+            System.assertEquals(1, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Center__c = :location]);
         }
     }
 }

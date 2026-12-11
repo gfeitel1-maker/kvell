@@ -267,6 +267,10 @@ describe('opening a Kvell file', () => {
         door.wait(5000);
         door.records.requests.push({ Id: 'came', Center__c: copy3, Status__c: 'New', CreatedDate: door.now() });
         expect(remove(copy3)).toMatchObject({ ok: false });
+        // Nothing else passes for the file's own change.
+        const copy4 = await open('Copy Four', 'e'.repeat(32));
+        expect(door.apply({ label: 'x', area: 'Teachers', action: 'Added', group: `file:${'e'.repeat(32)}`, seen: door.now(), location: copy4, steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Theirs', Role__c: 'Lead' } }] }))
+            .toMatchObject({ ok: false });
     });
 
     test('FILE-6 what is missing, different or extra is said by name, never with a private detail', async () => {

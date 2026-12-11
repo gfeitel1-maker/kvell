@@ -20,7 +20,7 @@ export function newLocationChange(name, data, seen) {
     return { label: `Added ${name}`, area: 'Setup', action: 'Added', seen, words, steps: toDoorSteps({ type: 'saveRecord', kind: 'center', record }, data) };
 }
 
-/** The location shown, removed (SETUP-103); refused by the door unless it is empty (ACCESS-48). */
+/** The location shown, removed (SETUP-103); refused by the door unless it is empty or an untouched copy (ACCESS-48, FILE-10). */
 export function removeLocationChange(data, seen) {
     const { center, words = {} } = data;
     return { label: `Removed ${center.name}`, area: 'Setup', action: 'Removed', seen, words, steps: [{ op: 'removeLocation', o: 'Kvell_Center__c', id: center.id, name: center.name }] };
