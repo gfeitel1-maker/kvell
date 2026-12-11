@@ -50,8 +50,9 @@ Paths here are relative to the kvell repo (or the worktree you are in); run `mac
 - Branch and open a pull request for every change; never commit to `main`. The checks must pass
   and an independent review must be done before merging. For now the checks run on this Mac, not
   on GitHub (D107: no paid GitHub minutes): run `mac-checks` in this folder on the pull request's
-  latest commit (it runs the commands in `.mac-checks`: lint and the full Jest suite), write the
-  result on the pull request, and merge with `--match-head-commit` on that commit.
+  latest commit (it runs the commands in `.mac-checks` on main: lint, the full Jest suite and the
+  desktop's Node tests), write the result on the pull request, and merge with `--match-head-commit`
+  on that commit.
 - The coverage rules live in `force-app/main/default/lwc/coverageRules/` as plain JavaScript with
   no Salesforce imports, so Part B (Windows) can reuse them. Keep it that way.
 - Kvell behaves by its protocol (`docs/protocol/README.md`): numbered statements of what happens,

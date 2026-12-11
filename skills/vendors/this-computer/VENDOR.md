@@ -13,7 +13,8 @@ isn't signed (D16: no paid certificate).
 
 ## Putting Kvell there
 
-[build-windows-program](build-windows-program/SKILL.md) makes `Kvell.exe`. Taken back by deleting the
+[build-windows-program](build-windows-program/SKILL.md) makes `Kvell.exe`; [run-kvell-here](run-kvell-here/SKILL.md)
+starts it from its source, to try a change. Taken back by deleting the
 program; the center's file stays in its folder (below) until that is deleted too.
 
 ## Signing in, and who sees what

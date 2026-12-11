@@ -21,7 +21,7 @@ If this file disagrees with kvellStyles.css, the CSS is the truth. Fix this file
 - Kvell is Lightning Web Components. Each component's CSS is scoped to that component (shadow DOM), so a class defined in one component's CSS does nothing in another.
 - Every component CSS file starts with `@import 'c/kvellStyles';`. That brings in the tokens (set on `:host`) and every `kv-*` class. styles.test.js fails a file that leaves it out.
 - Tokens are CSS custom properties on `:host`. They are written as `var(--kv-…)`. `:host` also sets `font-family: var(--kv-font)` and `color: var(--kv-ink)`.
-- Classes are often built in JS, not only in templates (`className: \`kv-row kv-focus${chosen ? ' kv-selected' : ''}\``). When you change a shared class name, search the `.js` files too. The coverage marks (`kv-mark-*`, `kv-strip-*`) and the stretch size classes are built in `kvellGrid/kvellGrid.js` and `kvellRoundUp/kvellRoundUp.js`.
+- Classes are often built in JS, not only in templates (`className: \`kv-row kv-focus${chosen ? ' kv-selected' : ''}\``). When you change a shared class name, search the `.js` files too. The coverage marks (`kv-mark-*`, `kv-strip-*`) and the stretch size classes are built in JS in several places (kvellGrid, kvellRoundUp, kvellDailyView, kvellRoomWeek, kvellTeacherWeek, kvellTeacherDay, kvellWhere, kvellCalendar): search all `.js`.
 - Colours never appear outside kvellStyles.css: no hex, `rgb()`, `hsl()` or colour name in any other CSS, JS or HTML file (the test enforces this).
 
 ## Tokens
@@ -33,7 +33,7 @@ All tokens are defined on `:host` at the top of kvellStyles.css. There are no ot
 |---|---|---|
 | `--kv-grey` | #f6f5f2 | The canvas behind everything (`.app`). Hover tint on rows, nav items and table rows. Closed hours (`kv-mark-closed`). The grey well beside a widened grid column. |
 | `--kv-white` | #ffffff | Cards, inputs, the drawer, secondary buttons, covered stretches, and the white backing behind words on a mark. |
-| `--kv-blue` | #2f5d8a | Main buttons, the secondary button's outline and words, links, the focus ring, the chosen item's outline, the Today pill, the now line, problem words. |
+| `--kv-blue` | #2f5d8a | Main buttons, the secondary button's outline and words, links, the chosen item's outline, the Today pill, the now line, problem words. |
 | `--kv-ink` | #2b2a27 | Body text. |
 | `--kv-muted` | #6b6862 | Secondary text, labels, placeholders, disabled button text, tab words when not chosen. AA on white, on grey and on the well. |
 | `--kv-line` | #dcd9d2 | Card borders, input borders, table head rule, hour lines, list-head rules. |
@@ -77,6 +77,9 @@ Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for any
 | `--kv-font` | -apple-system, 'Segoe UI', system-ui, sans-serif | Set once on `:host`. Controls use `font: inherit`. |
 | `--kv-motion` | 160ms cubic-bezier(0.2,0.8,0.2,1) | Every routine transition: hover, colour, lift, `kv-enter`. |
 | `--kv-motion-panel` | 220ms, same curve | A panel, drawer or in-place expansion opening (`kv-drawer`, `.expand`'s `grow`). |
+| `--kv-focus-ring`, `--kv-focus-ring-inside` | 2px white gap, then deep blue to 5px | The keyboard focus ring (`kv-focus`); `-inside` for rows a card would clip (SHOW-93). |
+| `--kv-scrim` | the ink at a third | What an open drawer covers below 1180px (SHOW-94). |
+| `--kv-icon-warning`, `--kv-icon-tick` | drawn shapes (SVG masks) | The warning and tick icons, painted in the words' colour; never a text symbol. |
 
 Font weights in use: 600 for every emphasis (titles, buttons, labels in fields, chosen nav, problem words). 400 to quiet something inside a bold context. Avoid 500 and 700 on screen; 700 appears only on paper (`kvellPrintPlan`).
 
@@ -84,9 +87,9 @@ Line heights: body is the browser default. Titles use `--kv-leading-tight` and l
 
 ### Widths and breakpoints (breakpoints written raw; CSS can't use tokens in media queries)
 - The side panel and drawer are **380px** wide: `--kv-panel-width` (D72), the one width token. Use it wherever that width is written (`kv-split`, the drawer, the frame keeping a note clear of the drawer).
-- The frame's screens list is **220px**, Setup's sections **240px**, and the home's actions column **320px** (260px below 1180px).
+- The frame's screens list is **220px**, Setup's sections **260px**, and the home's actions column `--kv-panel-width` (**380px**; 260px below 1180px).
 - **1180px** is the main break. At 1180px and wider the panel sits beside the list. Write the narrow side as `@media (max-width: 1179.98px)`, the same as the shared `kv-panel`.
-- **900px**: the home drops to one column. **720px** (`max-width: 720px`, or `min-width: 721px` for the side above): the frame stacks the screens list over the screen (WCAG 1.4.10 reflow).
+- **900px**: the home drops to one column. **720px** (`max-width: 720px`, or `min-width: 721px` for the side above): the frame stacks the screens list over the screen (WCAG 1.4.10 reflow). **599.98px** (`max-width: 599.98px`): the phone (D94, SHOW-68), where the screens list folds into a top bar.
 - Use `@media print` to hide the frame (`kvellApp`, `kvellHome`). `kvellPrintPlan` uses pt and `@page` because it is paper.
 
 ### Stacking order (z-index), so new layers fit
@@ -111,9 +114,10 @@ Never put a card inside a card. For an inner grouping inside a card, use a borde
 |---|---|---|
 | `kv-button` | solid blue, white words, 600, padding 8px 14px, 8px corners, lifts on hover | the one main action of a card or panel (Save, Accept, Send, Make inactive, the yes of an ask-first) |
 | `kv-button kv-button_secondary` | white, blue outline and words | every other action (Add, Cancel, Change, Choose a file, Close) |
-| `+ kv-button_small` | padding 4px 8px, `--kv-text-sm` | actions inside a row, a table cell, a panel head (Close), toggles and filter chips |
+| `+ kv-button_small` | padding 4px 8px, `--kv-text-sm` | actions inside a row, a table cell, a panel head (Close), and toggles |
 | `kv-button kv-button_text` | blue words, no outline, no fill, underline on hover, at least 24px tall | a quiet action in a row: Remove, Don't send, "Add to Monday" |
-| `kv-button … kv-selected` | the chosen shade plus a 1px inset blue ring that completes the outline (D73) | a toggle that is on: Today, This week, This month, a chosen filter chip. Pair it with `aria-pressed` or `aria-checked`. |
+| `kv-button … kv-selected` | the chosen shade plus a 1px inset blue ring that completes the outline (D73) | a toggle that is on: Today, This week, This month. Pair it with `aria-pressed` or `aria-checked`. |
+| `kv-chip` | a small white pill (sm 600 words, 1px line); chosen: blue-50, a full blue outline and the drawn tick, by `aria-checked` or `aria-pressed` (D73) | a filter's choice that narrows a list (Time off). Carries its own focus ring. |
 | `[disabled]` or `[aria-disabled='true']` | white, grey border, muted words, no lift, default cursor | can't be used now. The reason goes in a hint (`kv-label`) or `title`. "You are here" is shown as chosen, not as disabled. |
 
 Every button also gets **`kv-focus`** (the keyboard ring). Labels are a verb plus an object. One `kv-button` without `_secondary` per card or panel.
@@ -154,7 +158,7 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 </div>
 <div id="panel-requests" role="tabpanel" aria-labelledby="tab-requests">…</div>
 ```
-**`kv-count`** is the count on a tab: a small outline pill, `aria-hidden`, with the number said in the tab's name. The references are `kvellLeave` and `kvellToSend` (a tab's className from JS is `kv-tab`, never with `kv-selected`; the test checks).
+**`kv-count`** is the count on a tab: a small outline pill, `aria-hidden`, with the number said in the tab's name. The reference is `kvellLeave` (a tab's className from JS is `kv-tab`, never with `kv-selected`; the test checks).
 
 ### Words
 | Class | Look | When |
@@ -163,11 +167,11 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 | `kv-panel-title` | `--kv-text-lg`, 600, line-height 1.25, wraps anywhere | the title of a side panel or of a Setup section |
 | `kv-label` | `--kv-text-xs`, muted | quiet lines: hints, counts, kind lines, dates beside a title, "Not saved yet", table and fact labels |
 | `kv-muted` | muted colour only, size unchanged | a muted line at the size it already has (facts in Assign cover, a count beside a title) |
-| `kv-warning` | blue 600 with a leading ⚠ drawn by CSS (empty alt text) | one calm line saying a consequence or warning: what choosing a teacher would do, "It didn't send" |
+| `kv-warning` | blue 600 with the drawn warning icon before it (`--kv-icon-warning`) | one calm line saying a consequence or warning: what choosing a teacher would do, "It didn't send" |
 | `kv-error` | `--kv-text-xs`, 600, blue; takes no room while empty | a field's error under it, and items in an error summary |
 | `kv-today` | blue pill with white 600 xs words | "Today", wherever a day is named in a week, month or grid |
 | `kv-tag` | outline pill with muted xs words | one neutral fact at the end of a row (Inactive, Changed, a status) |
-| `kv-tag kv-tag_problem` | blue-tint fill, blue border and 600 words, ⚠ before | a problem fact (failed, changed since edited) |
+| `kv-tag kv-tag_problem` | blue-tint fill, blue border and 600 words, the drawn warning icon before | a problem fact (failed, changed since edited) |
 | `kv-on-mark` | white backing, 3px padding, 3px radius; no backing when empty | words placed on stripes or hatching (grid counts, calendar facts) so they read at AA |
 
 ### Status and empty
@@ -286,7 +290,7 @@ Put `kv-card kv-surface kv-grid` on the scrolling element (class `scroller` is a
   - `ul.column` with `role="list"` (the list styling is already removed);
   - `li` or `button.seg`;
   - `.now-line`.
-- `.seg`: a stretch with a 2px top gap, 4px corners, xs 600 words, and the coverage mark classes. Its words go in `<span class="seg-label kv-on-mark">`. A `button.seg` is a target at least 24px tall through an invisible `::before`, so keep its content inside. Size classes from kvellGrid: `seg_short` (tight) and `seg_tiny` (label shown only on hover or focus).
+- `.seg`: a stretch with a 2px top gap, 4px corners, xs 600 words, and the coverage mark classes. Its words go in `<span class="seg-label kv-on-mark">`. A `button.seg` is a target at least 24px tall through an invisible `::before`, so keep its content inside. Size class from kvellGrid: `seg_tiny` (label shown only on hover or focus).
 - Hover: a covered stretch tints grey; an under stretch lifts. Never both.
 - Chosen (`kv-selected`): blue-50 fill, blue outline, lifted, z 3.
 - Sideways scrolling snaps to whole columns.
@@ -328,12 +332,12 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 ### Accessibility helpers
 - **`sr`**: words for screen readers only. Use it for hidden captions, an "Actions" table head, count words ("3 teachers") beside an `aria-hidden` number, and grid stretch descriptions. Any template using `class="sr"` must import the shared file (tested).
-- **`kv-focus`**: the keyboard focus ring, a 2px blue outline offset 2px, on `:focus-visible` only. Put it on every button, every checkbox and radio, and any element given `tabindex`. Inputs, selects and textareas have their own focus style; `kv-link`, `kv-tab` and `kv-panel-link` carry their own ring.
+- **`kv-focus`**: the keyboard focus ring, `--kv-focus-ring` (a deep blue halo behind a 2px white gap, SHOW-93), on `:focus-visible` only. Put it on every button, every checkbox and radio, and any element given `tabindex`. Inputs, selects and textareas have their own focus style; `kv-link`, `kv-tab` and `kv-panel-link` carry their own ring.
 - Headings with `tabindex="-1"` (focus targets) show no ring and keep 24px of scroll margin.
 
 ## Layout patterns and what composes them
 
-**The frame** (`kvellApp`, D68). `.app` is a grid: the 220px screens list (`c-kvell-nav`, sticky), then `main`. The app pads 16px on the grey canvas. The `header.toolbar` holds the `h1.title.kv-focus` (`tabindex="-1"`), the date (muted) and, on Coverage, the day navigation. Below 720px the screens list moves on top.
+**The frame** (`kvellApp`, D68). `.app` is a grid: the 220px screens list (`c-kvell-nav`, sticky), then `main`. The app pads 16px on the grey canvas. The `header.toolbar` holds the `h1.title.kv-focus` (`tabindex="-1"`), the date (muted) and, on Coverage, the day navigation. Below 720px the screens list moves on top; below 600px it folds into a top bar (SHOW-68).
 
 **A screen's root.** One element with the screen's own class plus `kv-enter`. It is a grid with `gap: var(--kv-space-4)` and `padding: var(--kv-space-4)`.
 
@@ -348,7 +352,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 - Optional group heads: **`kv-group-head`**, a line above, an h3 `kv-title` and the count as a `kv-label` (number `aria-hidden`, words in `.sr` or the heading's `aria-label`), padding 12px 16px 8px.
 - Then `kv-row`s, or `kv-empty` when there are none.
 
-**Filters that narrow a list** (Time off). Each filter is a row with its label in view (`.filter-label`, sm 600). Its choices are a `role="radiogroup"` of small secondary buttons that use `role="radio"`, `aria-checked` and roving tabindex. The chosen one gets `kv-selected` plus a ✓ in `<span class="tick" aria-hidden="true">`. Filters never open a panel, and they never look like tabs.
+**Filters that narrow a list** (Time off). Each filter is a row with its label in view (`.filter-label`, sm 600). Its choices are a `role="radiogroup"` of `kv-chip`s that use `role="radio"`, `aria-checked` and roving tabindex. The chosen one shows the drawn tick from `aria-checked`; no tick is written in the template. Filters never open a panel, and they never look like tabs.
 
 **Forms.**
 - Fields are `kv-field`s in a grid. Two side by side go in `kv-pair`. Many go in an auto-fill grid (Setup `.fields`, minmax 200px). A field that spans the row is `.wide` (`grid-column: 1 / -1`).
@@ -360,7 +364,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 - As its own block: **`kv-ask`**, a grey inner box at `--kv-text-sm`: the question in a `<p>` on a line of its own, then the yes (`kv-button`) and the answer that keeps things as they are (`kv-button_secondary`: "Keep", "Keep these", "Keep checking"). Anything else inside it (a list of what will happen, a `kv-actions` row) also takes a full line. Teachers, Setup, To send, Time off and Calendar use it.
 - Escape answers no and returns focus.
 
-**Inner boxes.** **`kv-box`**: a box inside a card or panel (padding 12px, 1px `--kv-line` border, `--kv-radius-small`, white). Add **`kv-box_quiet`** for the grey of something quoted or changed (Time off's message as it came, To send's "changed since you edited", Import's questions). Examples: Teachers `.block-form`, To send `.text-block`, the shared special-day editor's `.editor` (`kvellSpecialDayEditor`, shown by Setup and the Calendar, D109), the Calendar's `.placing`, Import's sheets, the first setup's two ways. It is not a card (no `kv-card`); layout inside it (grid, gap) stays local.
+**Inner boxes.** **`kv-box`**: a box inside a card or panel (padding 12px, 1px `--kv-line` border, `--kv-radius-small`, white). Add **`kv-box_quiet`** for the grey of something quoted or changed (Time off's message as it came, To send's "changed since you edited", Import's questions). Examples: Teachers `.block-form`, To send `.text-block`, the shared special-day editor's `.editor` (`kvellSpecialDayEditor`, shown by Setup and the Calendar, D109), the school year's `.placing` (kvellSchoolYear), Import's sheets, the first setup's two ways. It is not a card (no `kv-card`); layout inside it (grid, gap) stays local.
 
 **Floating lists.** **`kv-popover`**: something floating over the page under what opened it (the teacher type-ahead, `kvellTeacherPicker`, on Time off): white, line border, 8px corners, `--kv-shadow-overlay`. It is not a card, so a popover inside a list card is no card in a card.
 
@@ -376,17 +380,17 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 **Empty states.** A list: `kv-empty`. A whole panel with nothing chosen: `<p class="kv-card kv-surface kv-empty">` (beside the list only, since the drawer hides it). A group with nothing in it: its title and a `kv-label` on one line (home `.group-head_empty`).
 
-**Whole-screen messages** (closed today, no rooms yet, loading, unknown teacher). One `kv-card kv-surface kv-notice` paragraph, with `role="status"` when it changes. Loading text names the operation and ends in "…". The home and a teacher's week use it (the week's `.missing` only lays out its words and the way back). (Daily view and the frame still have local copies; see "Not to copy".)
+**Whole-screen messages** (closed today, no rooms yet, loading, unknown teacher). One `kv-card kv-surface kv-notice` paragraph, with `role="status"` when it changes. Loading text names the operation and ends in "…". The home and a teacher's week use it (the week's `.missing` only lays out its words and the way back). (The frame's loading line still has a local copy; see "Not to copy".)
 
-**The home** (D71, D72). A two-column grid (the list, then a 320px sticky actions column) of `kv-card kv-surface group`s, each headed by a `kv-list-head` (a group with nothing in it adds the local `group-head_empty`), with `kv-row`s carrying a 28px `.mark` in the coverage marks. Today's plan's choice (All rooms, Daily summary) is a `kv-fieldset` of `kv-check` radios, its legend `sr`, over Print, Email and Text: small secondary buttons, Email and Text being `<a>` (mailto:, sms:) with the button's classes. The box for finding a teacher is a card holding only `c-kvell-search` (D110). A message chosen on Today shows To send's own card (`c-kvell-to-send single`) at the head of the actions column (D113).
+**The home** (D71, D72). A two-column grid (the list, then a `--kv-panel-width` sticky actions column) of `kv-card kv-surface group`s, each headed by a `kv-list-head` (a group with nothing in it adds the local `group-head_empty`), with `kv-row`s carrying a 28px `.mark` in the coverage marks. Today's plan's choice (All rooms, Daily summary) is a `kv-fieldset` of `kv-check` radios, its legend `sr`, over Print, Email and Text: small secondary buttons, Email and Text being `<a>` (mailto:, sms:) with the button's classes. The box for finding a teacher is a card holding only `c-kvell-search` (D110). A message chosen on Today shows To send's own card (`c-kvell-to-send single`) at the head of the actions column (D113).
 
 **The calendar** (D58). Week and month cards. A day is a `kv-target kv-focus` button tile with the coverage marks; its facts are `kv-label`s on one `kv-on-mark` backing. Today is `kv-today` on Coverage's week and month tiles; on the Calendar (the school year) today is a bold blue number, never a filled tile, so it never looks chosen. On the school year, a special day other than a whole-center closure is a light blue fill with a blue dot under the number, and a special program placed on the day (D106, SETUP-88) is a short blue bar under it (the dot moves left and the bar right when both); a weekday the center never opens is a quiet number, and a button only when a special program runs on it.
 
-**The Calendar's drop box** (D112: show, don't tell). The whole card takes a file; in it, a sunken `--kv-well` box with a solid line holds one line of words and a secondary "Choose a file". No explainer: what a file may be goes in the picker's `accept` and in the button's `aria-describedby` (an `.sr` span), and that it isn't uploaded is said there and on the list read. Once the year holds a special day for the whole center, the card is one slim line (`import_small`, `drop_small`: "Drop a calendar here" in muted sm words, a small button) so the year takes the space. A file held over the card shades the box with the chosen look (`drop_over`: blue-50 fill, 2px inset blue ring, D73), and over a list read the whole card (`replace-over`, the same look laid over the list, "Drop to replace this list"); the shade counts drag enters and leaves, since Safari gives drag events no reliable `relatedTarget`; a file being read is named in the box; the list read takes the box's place, its title an h2 focus target with "Choose another file" and "Clear the list" beside it; a refusal is a `kv-warning` with `role="alert"` under the box.
+**The Calendar's drop box** (`kvellCalendarFileDrop`, D112: show, don't tell). The whole card takes a file; in it, a sunken `--kv-well` box with a solid line holds one line of words and a secondary "Choose a file". No explainer: what a file may be goes in the picker's `accept` and in the button's `aria-describedby` (an `.sr` span), and that it isn't uploaded is said there and on the list read. Once the year holds a special day for the whole center, the card is one slim line (`import_small`, `drop_small`: "Drop a calendar here" in muted sm words, a small button) so the year takes the space. A file held over the card shades the box with the chosen look (`drop_over`: blue-50 fill, 2px inset blue ring, D73), and over a list read the whole card (`replace-over`, the same look laid over the list, "Drop to replace this list"); the shade counts drag enters and leaves, since Safari gives drag events no reliable `relatedTarget`; a file being read is named in the box; the list read takes the box's place, its title an h2 focus target with "Choose another file" and "Clear the list" beside it; a refusal is a `kv-warning` with `role="alert"` under the box.
 
 ## Naming rules
 - Shared classes start with **`kv-`** and live only in kvellStyles.css. A component never defines a `kv-` class. Today it may write `.its-own-thing .kv-x { … }` to place one; for anything more, see the checklist.
-- A **variant** is the base name plus **`_word`**: `kv-button_secondary`, `kv-button_small`, `kv-button_text`, `kv-row_still`, `kv-tag_problem`, `kv-link_back`, `kv-panel-close_always`, `kv-scroll-cue_right`, `kv-box_quiet`; locally `seg_short`, `group-head_empty`, `room-head_wide`, `fields_guessed`, `block_asking`, `hour_hidden`.
+- A **variant** is the base name plus **`_word`**: `kv-button_secondary`, `kv-button_small`, `kv-button_text`, `kv-row_still`, `kv-tag_problem`, `kv-link_back`, `kv-panel-close_always`, `kv-scroll-cue_right`, `kv-box_quiet`; locally `seg_tiny`, `group-head_empty`, `room-head_wide`, `fields_guessed`, `hour_hidden`.
 - A **part** is the base name plus **`-word`**: `kv-row-what`, `kv-panel-head`, `kv-panel-title`, `kv-strip-under`, `kv-list-head`, `kv-group-head`; locally `seg-label`, `day-name`, `block-actions`.
 - A **state** is a separate class: `kv-selected` (chosen) or `kv-panel-open` (open). Also use ARIA (`aria-selected`, `aria-pressed`, `aria-current`, `aria-expanded`, `[disabled]`, `[hidden]`). Style ARIA state where the shared file does (tabs, disabled). Don't invent `is-*` classes.
 - A coverage mark is `kv-mark-<kind>` and a strip part is `kv-strip-<kind>`, built from data.
@@ -413,9 +417,12 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 12. Every `role="tab"` gets `kv-tab` (in the template or its JS className), never with `kv-selected`.
 13. Every `kv-card` in a template also has `kv-surface`, and no `kv-card` sits inside another in the same template.
 14. Every box-shadow in a screen's CSS is `none`, a shadow token, an inset ring, or the input's 2px focus ring.
-15. Every media width is `max-width: 1179.98px`, `900px`, `720px` or `min-width: 721px`.
+15. Every media width is `max-width: 1179.98px`, `900px`, `720px`, `599.98px` or `min-width: 721px`.
 16. Every button, link, checkbox, radio and element with a tabindex (other than -1) carries `kv-focus` or a shared class with its own ring (`kv-link`, `kv-tab`, `kv-chip`, `kv-button`, `kv-row`), in its template or in the JS (or an imported module) that builds its class; every CSS file with an animation turns it off under `prefers-reduced-motion: reduce`.
 17. Every class in every template has a rule in its own CSS or the shared file, is `kv-mark-*`, a hook in the test's list, or is looked for by the component's own code or tests.
+18. Checkboxes and radios are Kvell's blue, set once in the shared file (U4); every tab list is `kv-tabs`/`kv-tab` (U5); icons are drawn, never a text symbol such as ⚠ or ✓ (U6, U17).
+19. Focus is the deep blue halo with a white gap (SHOW-93); an open drawer below 1180px dims what it covers with `--kv-scrim` (SHOW-94); sticky things stay below the header Salesforce keeps over the page (SHOW-133).
+20. No component uses a class name Salesforce itself styles on the Kvell page.
 
 **House rules not yet enforced (follow them anyway):**
 - Motion uses `var(--kv-motion)` or `var(--kv-motion-panel)`. It animates transform, opacity, background-color, box-shadow or filter only.
@@ -435,7 +442,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 - Words on a mark sit on `kv-on-mark`.
 
 ## Accessibility conventions in use
-- Focus ring: 2px blue, 2px offset, `:focus-visible` only. Rows put it 5px inside. Inputs show a blue border plus a 2px ring.
+- Focus ring: `--kv-focus-ring`, deep blue behind a 2px white gap, `:focus-visible` only. Rows use `--kv-focus-ring-inside`. Inputs show a blue border plus a 2px ring.
 - Focus moves on purpose: an opened panel focuses its `kv-panel-title` (`tabindex="-1"`). Closing it returns focus to the row (JS `focusNext`). A screen change focuses the page h1.
 - Screen-reader text: `.sr` for words; `aria-hidden="true"` on visual-only numbers, arrows, ticks and duplicated labels; drawn symbols use CSS `content: '…' / ''`.
 - Live regions: status lines are `role="status"` (always present). Failure summaries are `role="alert"`. The week label uses `aria-live="polite"`.
@@ -457,7 +464,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 
 ## Not to copy (drift being fixed)
 Delete each line here once it is fixed.
-- Whole-screen messages copied locally (`kvellDailyView .closed`, `kvellApp .loading`): use `kv-notice`.
+- The frame's loading line copied locally (`kvellApp .loading`): use `kv-notice`.
 - The grid's raw 4px corners.
 
 ## Before you add a style

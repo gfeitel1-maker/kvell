@@ -11,6 +11,9 @@ You act as the signed-in admin, with exactly their access, through the Salesforc
 (alias `kvell` unless the person names another; set `KVELL_ORG` to change it). You never hold a
 token. Kvell's protocol for this is `docs/protocol/api.md`.
 
+The connector reaches Kvell in Salesforce only. Kvell on one computer (Kvell.exe) has no connector
+yet: say so, and that the person does it on Kvell's own screens there.
+
 ## Connect
 
 - **MCP:** add the server `node <Kvell's folder>/connect/kvell-mcp.mjs` (stdio). Its instructions

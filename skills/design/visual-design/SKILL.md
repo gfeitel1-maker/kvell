@@ -16,7 +16,7 @@ Settled decisions come before this skill. Read `wiki/decisions.md` first. The ru
 - no legend: every mark explains itself (D55)
 - problems shown in blue shades with a pattern and an icon, never a warning colour (D59, D62)
 - on the grid, colour and counts, with words only on hover and for screen readers (D61, D70)
-- rooms, not teachers, on the day grid (D67)
+- rooms, not teachers, on the Rooms view of the day (D67; the Teachers view is its own, D90)
 - time down the left everywhere (D69)
 - chosen means lightly shaded with a full outline, never an edge bar (D73)
 - only ratio is flagged (D74)
@@ -32,11 +32,11 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
    - the work area
    - the panel on the right, if the screen has one
    Then decide where this screen's one point of emphasis is. Only one element may be the loudest thing on the screen.
-3. **Use only tokens** (the full catalogue of tokens, shared classes and layout patterns is `skills/design/styling-conventions/SKILL.md`). Use only the tokens and classes in `kvell/force-app/main/default/lwc/kvellStyles/kvellStyles.css`. If you need something new, add it there as a token with a comment naming the decision it serves. Never set a one-off value in a component. `scripts/styles.test.js` fails on stray colours.
+3. **Use only tokens** (the full catalogue of tokens, shared classes and layout patterns is `skills/design/styling-conventions/SKILL.md`). Use only the tokens and classes in `force-app/main/default/lwc/kvellStyles/kvellStyles.css`. If you need something new, add it there as a token with a comment naming the decision it serves. Never set a one-off value in a component. `scripts/styles.test.js` fails on stray colours.
 4. **Choose where details open, using the rule below.** Write the choice in the component's CSS comment.
 5. **Design every state** in the States section before calling the screen done.
 6. **Write the words** to the Writing rules.
-7. **Look at it.** Take screenshots at 1440, 1180, 1024 and 720px wide, and at 200% zoom, with the synthetic demo center (`kvell/skills/vendors/salesforce/load-demo-center`). Do the squint test: blur your eyes. The reading order should still hold:
+7. **Look at it.** Take screenshots at 1440, 1180, 1024, 720 and 390px wide (below 600px is the phone, SHOW-68), and at 200% zoom, with the synthetic demo center (the preview, or `skills/vendors/salesforce/load-demo-center`). Do the squint test: blur your eyes. The reading order should still hold:
    - the page title
    - the one thing that needs attention
    - the groups
@@ -68,7 +68,7 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
   - Surface: white cards and columns.
   - Lifted: whatever is hovered, chosen or floating.
   Use depth only for state or hierarchy, never for decoration.
-- **Blue means something.** Solid blue is for the main action, the focus ring and the outline of a chosen item. Deep blue with the pattern is for "under". Light blue tints are for "covered" and "chosen". Blue is never decoration, and never full strength on something inactive.
+- **Blue means something.** Solid blue is for the main action and the outline of a chosen item; the focus ring is deep blue behind a white gap. Deep blue with the pattern is for "under". Light blue tints are for "covered" and "chosen". Blue is never decoration, and never full strength on something inactive.
 - **Use the same pattern for the same kind of thing on every screen** (D68). If something works differently on two screens, one of them is wrong.
 - **Nothing relies on colour alone.** Every coverage mark has colour, a pattern or outline, and words (visible count, hover text and screen-reader text).
 
@@ -110,7 +110,7 @@ Use one sans family, the system stack already in `--kv-font`, which is Segoe UI 
 
 - Line height is `--kv-leading-tight` (1.25) for headings and `--kv-leading` (1.45) for long text.
 - Weights on screen are 400 and 600 only; 700 is for paper (the printed plan).
-- Use tabular numerals everywhere: `font-variant-numeric: tabular-nums` on `:host`.
+- Use tabular numerals where times and counts line up (`font-variant-numeric: tabular-nums` in that component; the shared file doesn't set it).
 - Never go below 0.75rem.
 - No all-caps labels, and no letter-spacing tricks.
 
@@ -146,8 +146,8 @@ Every colour comes from the grey, the white or the blue.
 | faint line | `--kv-line-faint` | #ecebe6 |
 | text | `--kv-ink` | #2b2a27 |
 | secondary text | `--kv-muted` | #6b6862 (AA on white, grey and well) |
-| action, focus, chosen outline | `--kv-blue` | #2f5d8a |
-| problem ink and outline | `--kv-blue-deep` | blue 70% into ink (about #2e4e6c) |
+| action, chosen outline | `--kv-blue` | #2f5d8a |
+| problem ink and outline, focus ring | `--kv-blue-deep` | blue 70% into ink (about #2e4e6c) |
 
 Blue tints, mixed from the one blue (never a fourth colour):
 - `--kv-blue-tint` (blue at 10%): the chosen fill on rows, nav and buttons, the cover mark, the problem tag
@@ -177,7 +177,6 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
   - Each panel or card has at most one main button.
   - Labels are a verb plus an object ("Assign cover", "Record absence").
   - Disabled: white with a grey border and muted text, no lift.
-  - Pressed: scale to 0.98 for 100ms.
 - **Link-style action:** going to another screen ("Open its week", "‹ All teachers") is a text link in blue with an arrow, never a button. Buttons do things; links go places.
 - **Card (D46):**
   - White, headed by `kv-list-head` (the title on the left, the count or action on the right).
@@ -204,7 +203,7 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
   - Hour lines are stronger and half-hour lines fainter.
   - One column per room. Each stretch shows "n of m" in tabular numerals on a white backing.
   - There is a current-time line on today.
-  - No teacher names on the day grid, and no legend.
+  - No teacher names on the Rooms view of the day, and no legend.
 
 ## Where details open: the one rule
 
@@ -225,7 +224,7 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
 
 - **Default.**
 - **Hover:** a tint, or a lift for cards and buttons.
-- **Focus-visible:** a 2px blue ring with a 2px offset. It is drawn inside rows so the card doesn't clip it.
+- **Focus-visible:** `--kv-focus-ring`, a deep blue halo standing off the item behind a 2px white gap (SHOW-93). In rows a card would clip, `--kv-focus-ring-inside`.
 - **Active / pressed.**
 - **Chosen:** blue-50 fill plus a full 2px blue outline (D73), and lifted if it is a grid stretch.
 - **Disabled:** muted, with the reason in a hint.
@@ -235,7 +234,7 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
   - nothing matches the filters ("Clear filters")
   - all clear ("Every room is covered today.")
 - **Error:** says what failed and what to do, next to where the admin acted. The rest of the screen keeps working.
-- **Saving / saved:** saving disables only the button pressed. Saved is a brief status line that is announced to screen readers.
+- **Saving / saved:** editors save themselves when left, with no Save button (D108, SHOW-134); where there is a button, saving disables only that one. Saved is a brief status line that is announced to screen readers.
 - **Stress tests:**
   - 40-character room and teacher names
   - 30 rooms
@@ -259,7 +258,7 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
   - an accent bar on one edge of anything (D73)
   - a legend (D55)
   - a fourth colour, or red or amber for problems (D59)
-  - teacher names on the day grid (D67)
+  - teacher names on the Rooms view of the day (D67)
   - colour as the only sign
 - **AI-looking tells:**
   - small all-caps "eyebrow" labels above headings

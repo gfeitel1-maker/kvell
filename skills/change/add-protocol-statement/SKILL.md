@@ -9,9 +9,11 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
 
 Plain steps for any agent. The protocol is explained in `docs/protocol/README.md`.
 
-1. **Find its protocol.** ACCESS (who is allowed where), ACT (what an admin can do and what
-   happens), SHOW (what the screens show), DATA (records to the rules), ROOMS, TEACH, LEAVE, SETUP,
-   MSG, or COVER (how a day is planned: `docs/rules.md`). A new part is a new page in
+1. **Find its protocol** in the table in `docs/protocol/README.md`: ACCESS (who is allowed where),
+   ACT (what an admin can do and what happens), SHOW (what the screens show), DATA (records to the
+   rules), ROOMS, TEACH, LEAVE, SETUP, MSG, HIST (the one door, history, Undo), IMPORT, FILE (the
+   Kvell file), DESK (Kvell on one computer), FORM, API (the connector), or COVER (how a day is
+   planned: `docs/rules.md`). A new part is a new page in
    `docs/protocol/`, listed in `README.md` and in `PROTOCOL_DOCS` and `ID` in
    `scripts/protocol.test.js` (a test fails if a page isn't read).
 2. **Write the statement** as a new row with the next unused number (when several agents work in
@@ -23,7 +25,8 @@ Plain steps for any agent. The protocol is explained in `docs/protocol/README.md
 4. **Write the test** and put the ID at the start of its title (Jest), or in a comment directly
    above `@IsTest` (Apex). The test must fail if the behaviour breaks.
 5. **Check.** `npx sfdx-lwc-jest -- --maxWorkers=2` must pass; `scripts/protocol.test.js` fails
-   if a statement in force has no test or a test names an ID that isn't in force. Apex tests run
+   if a statement in force has no test or a test names an ID that isn't in force. It reads Jest's tests
+   and Node's in `desktop/` (`node --no-warnings --test desktop/server.test.mjs`, which must pass too). Apex tests run
    in the org with `skills/vendors/salesforce/deploy-to-org`.
 6. **Keep the wiki in step.** A change in behaviour also updates `../wiki/product/spec.md` in the
    same piece of work (an agent whose brief limits its files says so in its report, and the
