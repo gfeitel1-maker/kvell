@@ -2,7 +2,7 @@
  * Tests for special programs (D106) on the server: the loader reads them and the days they are
  * placed on, the door saves a program, its days and covers for it (all or nothing, with history and
  * Undo), and the connector's read carries them. Every record here is invented. They run in Kvell's
- * org (skills/deploy-to-org). The comment above each test names the protocol statements it proves.
+ * org (skills/vendors/salesforce/deploy-to-org). The comment above each test names the protocol statements it proves.
  */
 @IsTest
 private class KvellProgramsTest {

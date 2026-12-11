@@ -5,7 +5,7 @@
  * invented. The comment above each test names the protocol statements it proves.
  *
  * They need Salesforce to keep locations private already: a deploy that turns that on runs its tests
- * before it takes hold, so `walls` says so first (skills/deploy-to-org/private-locations).
+ * before it takes hold, so `walls` says so first (skills/vendors/salesforce/private-locations).
  */
 @IsTest
 private class KvellAccessTest {
@@ -63,7 +63,7 @@ private class KvellAccessTest {
         User stranger = who('Sam');
         System.runAs(stranger) {
             Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Center__c WITH USER_MODE],
-                'Salesforce doesn\'t keep locations private here yet: deploy skills/deploy-to-org/private-locations, step 2, first');
+                'Salesforce doesn\'t keep locations private here yet: deploy skills/vendors/salesforce/private-locations, step 2, first');
         }
     }
 

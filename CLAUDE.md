@@ -60,6 +60,7 @@ Paths here are relative to the kvell repo (or the worktree you are in); run `mac
   `scripts/protocol.test.js` fails the build otherwise. A new or changed behaviour updates the
   spec in the wiki, the protocol and its tests together.
 - Run tests with limited workers: `npx sfdx-lwc-jest -- --maxWorkers=2`. Lint: `npm run lint`.
-- How to deploy to the `kvell` org: `skills/deploy-to-org/SKILL.md`.
-- Repeatable work is written down as a skill folder in `skills/` (a `SKILL.md` with plain steps),
-  so any agent system can use it.
+- How to deploy to the `kvell` org: `skills/vendors/salesforce/deploy-to-org/SKILL.md`.
+- Repeatable work is written down as a skill folder in its section of `skills/` (use, change, design,
+  move, test, vendors), so any agent system can use it. `skills/README.md` has the sections, the rules
+  every one keeps, and how to add to them; `scripts/skills.test.js` holds it to that.

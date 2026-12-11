@@ -1,6 +1,6 @@
 /**
  * Tests for KvellController. Every record here is invented. They run in Kvell's org on every
- * deploy (skills/deploy-to-org). The comment above each test names the protocol statements it
+ * deploy (skills/vendors/salesforce/deploy-to-org). The comment above each test names the protocol statements it
  * proves (docs/protocol/README.md).
  */
 @IsTest

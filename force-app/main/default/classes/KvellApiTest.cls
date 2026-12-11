@@ -1,7 +1,7 @@
 /**
  * Tests for Kvell's connector door (KvellApi): the screens' reads and one door over REST, as the
  * signed-in admin, with ask-first enforced by Kvell. Every record here is invented. They run in
- * Kvell's org (skills/deploy-to-org). The comment above each test names the statements it proves.
+ * Kvell's org (skills/vendors/salesforce/deploy-to-org). The comment above each test names the statements it proves.
  */
 @IsTest
 private class KvellApiTest {

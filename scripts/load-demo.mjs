@@ -4,7 +4,7 @@
  * large, messy, empty); it defaults to demo. The date is the demo day (absences, covers, a field
  * trip); it defaults to the coming Monday (today, on a Monday). Always into the org with alias "kvell". Refuses if the org has any Kvell
  * record at all, so it never doubles up; it only adds records, never changes or deletes them.
- * Steps: skills/load-demo-center.
+ * Steps: skills/vendors/salesforce/load-demo-center.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';

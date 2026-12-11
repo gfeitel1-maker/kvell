@@ -431,7 +431,7 @@ describe('Salesforce files', () => {
             const unique = objects.find((o) => o.api === api).fields.filter((f) => text(f.doc, 'unique') === 'true').map((f) => f.file);
             expect([api, unique]).toEqual([api, ['Unique_Key__c.field-meta.xml']]);
         }
-        const backfill = fs.readFileSync(path.join(root, '..', '..', '..', 'skills/deploy-to-org/backfill-link-keys.apex'), 'utf8');
+        const backfill = fs.readFileSync(path.join(root, '..', '..', '..', 'skills/vendors/salesforce/deploy-to-org/backfill-link-keys.apex'), 'utf8');
         for (const api of ['Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c']) expect(backfill).toContain(api);
         expect(backfill).toMatch(/Room__c \+ ':' \+ link\.Age_Group__c/);
         expect(backfill).toMatch(/Special_Day__c \+ ':' \+ link\.Room__c/);
@@ -470,7 +470,7 @@ describe('Salesforce files', () => {
         expect(share).toContain("[SELECT Id FROM Group WHERE Type = 'Organization' WITH SYSTEM_MODE]");
         expect(share).not.toMatch(/\bcatch\b|,\s*false\s*[,)]/);
         // The script for locations there before the trigger shares them just the same, and stops when refused.
-        const script = fs.readFileSync(path.join(__dirname, '../skills/deploy-to-org/private-locations/share-locations.apex'), 'utf8');
+        const script = fs.readFileSync(path.join(__dirname, '../skills/vendors/salesforce/private-locations/share-locations.apex'), 'utf8');
         for (const part of ["Type = 'Organization'", 'RowCause.Every_Kvell_Admin__c', "AccessLevel = 'Edit'"]) expect(script).toContain(part);
         expect(script).not.toMatch(/\bcatch\b|Database\./);
         // A location there before the box was, its box unticked, stays everyone's.
@@ -551,7 +551,7 @@ describe('Salesforce files', () => {
     test('FORM-11 Kvell ships no site, community or guest assignment: turning the form on is a center\'s own step', () => {
         const dirs = fs.readdirSync(root);
         for (const d of ['sites', 'experiences', 'networks', 'digitalExperiences', 'siteDotComSites', 'profiles']) expect([d, dirs.includes(d)]).toEqual([d, false]);
-        const site = fs.readFileSync(path.join(root, '..', '..', '..', 'skills/deploy-to-org/time-off-site/sites/Kvell_Time_Off.site-meta.xml'), 'utf8');
+        const site = fs.readFileSync(path.join(root, '..', '..', '..', 'skills/vendors/salesforce/deploy-to-org/time-off-site/sites/Kvell_Time_Off.site-meta.xml'), 'utf8');
         expect(site).toMatch(/<active>false<\/active>/);
         expect(site).toMatch(/<indexPage>KvellTimeOff<\/indexPage>/);
         expect(site).toMatch(/<clickjackProtectionLevel>SameOriginOnly<\/clickjackProtectionLevel>/);
@@ -572,7 +572,7 @@ describe('Salesforce files', () => {
         expect(text(service, 'attachmentOption')).toBe('None');
         expect([text(service, 'isAuthenticationRequired'), text(service, 'authenticationFailureAction')]).toEqual(['true', 'Discard']);
         expect(fs.existsSync(path.join(root, 'classes/KvellRequestEmail.cls'))).toBe(true);
-        // Its address is an org setting made in Setup (skills/deploy-to-org), never shipped.
+        // Its address is an org setting made in Setup (skills/vendors/salesforce/deploy-to-org), never shipped.
         expect(service.getElementsByTagName('emailServicesAddresses')).toHaveLength(0);
     });
 });
