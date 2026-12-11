@@ -126,6 +126,7 @@ export default class KvellSetup extends LightningElement {
     @api locations = []; // every location the admin can open: [{ id, name, limited (kept to the people chosen) }]
     @api access; // who can open this one (kvellWhoOpens)
     @api centerOnly = false; // only the center's own fields, inside the first setup's card (SETUP-62)
+    emailTyped = false; // the email address is being fixed here, so its box stays
     pressed = false; // Enter or Try again was pressed, so boxes not reached yet say what they need
     newLocation = null; // Add a location: the name being typed, or null while it isn't open
     locationError = '';
@@ -177,6 +178,7 @@ export default class KvellSetup extends LightningElement {
             }
             const back = kept(`setup:${key}`);
             if (back) {
+                letGo(`setup:${key}`); // held here now; kept again on leaving, so an older one never comes back
                 edits[key] = follow(resume(back), stored, this.sectionLabel(key));
                 this.resumeLater = [...this.resumeLater, key];
             } else {
@@ -374,7 +376,7 @@ export default class KvellSetup extends LightningElement {
 
     /** Inside the first setup the email address shows only while one typed in Setup is held, so it can be fixed. */
     get showEmail() {
-        return this.showAll || this.centerDraft.kvellEmail !== storedOf('center', this.source).kvellEmail;
+        return this.showAll || this.emailTyped || this.centerDraft.kvellEmail !== storedOf('center', this.source).kvellEmail;
     }
 
     get showAll() {
@@ -496,6 +498,7 @@ export default class KvellSetup extends LightningElement {
             const st = this.edits[key];
             const back = kept(`setup:${key}`);
             if (!st || !back || isWaiting(st) || hasChanges(st.ed)) continue;
+            letGo(`setup:${key}`);
             this.edits = { ...this.edits, [key]: follow(resume(back), storedOf(key, this.source), this.sectionLabel(key)) };
             this.resumeLater = [...this.resumeLater, key];
         }
@@ -657,6 +660,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     typeCenter(event) {
+        if (event.target.dataset.field === 'kvellEmail') this.emailTyped = true;
         this.typeIn('center', event.target.dataset.field, event.target.value);
     }
 

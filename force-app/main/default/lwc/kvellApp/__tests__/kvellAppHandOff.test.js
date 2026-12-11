@@ -120,6 +120,21 @@ describe('SETUP-62 SHOW-134 the center held on Today and in Setup is one and the
         expect(q(inSetup(el), '.new-reason').value).toBe('Jury duty');
     });
 
+    test('SETUP-62 typed in both, the newest is kept; what was cleared stays cleared', async () => {
+        const { el } = await start();
+        await move(el, 'setup');
+        await type(inSetup(el), 'openTime', '07:00');
+        await move(el, 'home');
+        await type(onToday(el), 'closeTime', '18:00');
+        await move(el, 'setup');
+        expect(['openTime', 'closeTime'].map((k) => q(inSetup(el), `[data-field="${k}"]`).value)).toEqual(['07:00', '18:00']);
+        await type(inSetup(el), 'openTime', '');
+        await type(inSetup(el), 'closeTime', '');
+        await move(el, 'home');
+        await move(el, 'setup');
+        expect(['openTime', 'closeTime'].map((k) => q(inSetup(el), `[data-field="${k}"]`).value)).toEqual(['', '']);
+    });
+
     test('SETUP-62 typed on Today, still there in Setup; left there half done, its row says so', async () => {
         const { el } = await start();
         await type(onToday(el), 'openTime', '07:00');
@@ -157,5 +172,7 @@ describe('SETUP-62 SHOW-134 the center held on Today and in Setup is one and the
         await type(inSetup(el), 'kvellEmail', 'kvell@');
         await move(el, 'home');
         expect(q(onToday(el), '[data-field="kvellEmail"]').getAttribute('aria-invalid')).toBe('true');
+        await type(onToday(el), 'kvellEmail', '');
+        expect(q(onToday(el), '[data-field="kvellEmail"]').getAttribute('aria-invalid')).not.toBe('true'); // it stays while being fixed
     });
 });
