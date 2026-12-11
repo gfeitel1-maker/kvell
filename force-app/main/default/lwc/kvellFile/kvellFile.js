@@ -181,6 +181,14 @@ function nameIn({ list, named }, r) {
     return list === 'specialDays' ? r.label?.trim() || named : named;
 }
 
+/** The same, said to the admin so it can be found: "A cover for Ana Example on December 7". Never a reason. */
+function calledIn(def, r, file) {
+    const named = nameIn(def, r);
+    const whose = r.teacherId ? file.records.teachers.find((t) => t.ref === r.teacherId)?.name : r.roomId && file.records.rooms.find((x) => x.ref === r.roomId)?.name;
+    const day = /^\d{4}-\d\d-\d\d$/.test(r.date ?? '') ? new Date(`${r.date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+    return `${named}${whose ? ` for ${whose}` : ''}${day ? ` on ${day}` : ''}`;
+}
+
 // ---------- opening a file ----------
 
 /**
@@ -211,7 +219,7 @@ export async function openFile(adapter, file, { name, words = {}, from = null, o
         const left = rows.filter(({ ref }) => !(ref in ids));
         if (left.length) {
             const { apiName } = toRecordFields(linked?.kind ?? def.kind, {});
-            const records = left.map(({ ref, record }) => ({ ref, name: nameIn(def, record), fields: linked ? linkFields(linked, record, ids) : fieldsIn(def, record, ids) }));
+            const records = left.map(({ ref, record }) => ({ ref, name: nameIn(def, record), called: calledIn(def, record, file), fields: linked ? linkFields(linked, record, ids) : fieldsIn(def, record, ids) }));
             const label = `${records.length === 1 ? '1 record' : `${records.length} records`} from a Kvell file`;
             const answer = await adapter.apply({ ...base, label, location, steps: [{ op: 'fill', o: apiName, records }] });
             if (!answer?.ok) return { ok: false, message: answer?.message, location };
@@ -290,7 +298,7 @@ function linkFields({ kind, parent, child }, record, ids) {
 
 const plain = (v) => {
     if (typeof v === 'string') return v.replace(/\r\n/g, '\n').trim();
-    if (Array.isArray(v)) return JSON.stringify(v.map(plain).sort());
+    if (Array.isArray(v)) return JSON.stringify([...new Set(v.map(plain))].sort());
     if (v && typeof v === 'object') return JSON.stringify(Object.entries(v).filter(([, x]) => !isBlank(x)).sort(([a], [b]) => a.localeCompare(b)));
     return String(v);
 };
@@ -312,13 +320,14 @@ export function compared(file, lists, ids, name) {
         for (const r of file.records[def.list]) {
             const found = there.get(ids[r.ref]);
             there.delete(ids[r.ref]);
-            if (!found) problems.push(`${nameIn(def, r)} didn't arrive.`);
-            else if (differs(translated(def, r, (ref) => ids[ref], (ref) => ids[ref] ?? ref), without(found, ['id']))) problems.push(`${nameIn(def, r)} arrived, but isn't the same.`);
+            if (!found) problems.push(`${calledIn(def, r, file)} didn't arrive.`);
+            else if (differs(translated(def, r, (ref) => ids[ref], (ref) => ids[ref] ?? ref), without(found, ['id']))) problems.push(`${calledIn(def, r, file)} arrived, but isn't the same.`);
             else counts[def.list]++;
         }
         if (there.size) problems.push(`${there.size} more ${there.size === 1 ? 'record is' : 'records are'} there than in the file (${def.list}).`);
     }
-    return { counts, problems };
+    // Received here when the file was opened, so "tomorrow" in one now counts from that day.
+    return { counts, problems, unread: file.records.requests.filter((r) => r.status === 'new').length };
 }
 
 // ---------- what a screen asks for ----------

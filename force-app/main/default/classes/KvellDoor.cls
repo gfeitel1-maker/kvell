@@ -500,7 +500,9 @@ public with sharing class KvellDoor {
         try {
             insert as user rows;
         } catch (DmlException e) {
-            throw new RefusalException(name((Map<String, Object>) given[e.getDmlIndex(0)], o) + ' couldn\'t be brought in: ' + e.getDmlMessage(0));
+            Map<String, Object> bad = (Map<String, Object>) given[e.getDmlIndex(0)];
+            // Said to the admin more fully than the history keeps it.
+            throw new RefusalException((bad.get('called') instanceof String ? (String) bad.get('called') : name(bad, o)) + ' couldn\'t be brought in: ' + e.getDmlMessage(0));
         }
         List<Map<String, Object>> out = new List<Map<String, Object>>();
         for (Integer i = 0; i < rows.size(); i++) {

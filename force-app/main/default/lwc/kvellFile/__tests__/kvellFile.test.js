@@ -218,6 +218,16 @@ describe('opening a Kvell file', () => {
         expect([door.records.centers.length, door.records.rooms.length, door.records.teachers.length]).toEqual([1, file.counts.rooms, file.counts.teachers]);
     });
 
+    test('FILE-7 requests not read yet are counted: the day each arrived is now the day it was opened', async () => {
+        const data = everything();
+        data.requests.push({ id: 'rq3', teacherId: null, source: 'email', reason: 'Sick', status: 'new', text: 'Out tomorrow', added: '2026-12-03T10:00:00.000Z' });
+        const { file } = await saved(data);
+        const { report } = await openFile(adapterOf(memoryDoor({}, { me: 'u1' })), file, { name: 'Moved Example' });
+        clean(report);
+        expect(report.unread).toBe(1);
+        expect(file.records.requests.find((r) => r.status === 'new').added).toBe('2026-12-03T10:00:00.000Z');
+    });
+
     test('FILE-5 a name another location has is refused, unless it is the one being gone on with', async () => {
         const { door, location, file } = await saved();
         const asked = { name: 'example center', from: location, others: ['Example Center'] };
@@ -255,7 +265,7 @@ describe('opening a Kvell file', () => {
             "The center's words aren't the same.",
             '1 more record is there than in the file (rooms).',
             `${file.records.teachers[0].name} didn't arrive.`,
-            "An absence arrived, but isn't the same."
+            "An absence for Ben Sample on December 8, 2026 arrived, but isn't the same."
         ]);
     });
 

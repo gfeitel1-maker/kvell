@@ -69,6 +69,37 @@ describe('the Kvell file in Salesforce', () => {
         expect(app(el).fileWork.error).toBe('There is already a location called Maple Example.');
     });
 
+    test('FILE-9 pressed twice while something is still saving, it is asked once', async () => {
+        const el = await opened();
+        await ask(el, { do: 'save', id: 'd'.repeat(32) });
+        const { file } = app(el).fileWork;
+        let answer;
+        applyChange.mockImplementationOnce(({ change }) => new Promise((resolve) => (answer = () => resolve(door.apply(change)))));
+        const room = app(el).data.rooms[0];
+        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'room', record: { id: room.id, childCount: 5 } } } }));
+        await ask(el, { do: 'open', file, name: 'Moved Example' });
+        await ask(el, { do: 'open', file, name: 'Moved Example' });
+        answer();
+        await settle();
+        expect(door.records.centers.filter((c) => c.Name === 'Moved Example')).toHaveLength(1);
+    });
+
+    test('FILE-8 what is in already is read in pages', async () => {
+        const el = await opened();
+        await ask(el, { do: 'save', id: 'd'.repeat(32) });
+        const { file } = app(el).fileWork;
+        await ask(el, { do: 'open', file, name: 'Moved Example' });
+        const all = await door.file.soFar(`file:${file.id}`);
+        const refs = Object.entries(all.refs);
+        soFar.mockImplementation(async ({ afterId }) => ({ ...all, refs: Object.fromEntries(afterId ? refs.slice(3) : refs.slice(0, 3)), next: afterId ? null : 'more' }));
+        const rooms = door.records.rooms.length;
+        await ask(el, { do: 'open', file, name: 'Moved Example' });
+        expect([app(el).fileWork.report.problems, door.records.rooms.length]).toEqual([[], rooms]);
+        readPart.mockRejectedValue(new Error('Failed to fetch'));
+        await ask(el, { do: 'save', id: 'f'.repeat(32) });
+        expect(app(el).fileWork.error).toBe('The connection was lost. Please try again.');
+    });
+
     test('FILE-9 one at a time, and a call that fails is said in words', async () => {
         const el = await opened();
         let fail;

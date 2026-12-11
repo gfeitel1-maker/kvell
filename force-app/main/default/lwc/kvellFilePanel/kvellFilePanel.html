@@ -14,6 +14,7 @@
         <section class="kv-box file-panel" aria-label="Open a Kvell file">
             <h3 class="kv-title">Open a Kvell file</h3>
             <p>{openAbout}</p>
+            <p lwc:if={openWarning} class="kv-label">{openWarning}</p>
             <template lwc:if={showChosen}>
                 <p data-note="chosen"><b>{chosenName}</b>, saved {chosenDate}</p>
                 <p class="kv-label">{chosenCounts}</p>
@@ -35,13 +36,14 @@
             <p lwc:if={openError} class="kv-warning" role="alert">{openError}</p>
 
             <div lwc:if={report} class="file-panel" data-note="report">
-                <p class="kv-title" tabindex="-1">{reportTitle}</p>
+                <p class="kv-title kv-focus" tabindex="-1">{reportTitle}</p>
                 <ul class="lines">
                     <template for:each={reportLines} for:item="l"><li key={l.key}>{l.text}</li></template>
                 </ul>
                 <ul lwc:if={hasProblems} class="lines">
                     <template for:each={problemLines} for:item="l"><li key={l.key} class="kv-warning">{l.text}</li></template>
                 </ul>
+                <p lwc:if={unreadNote}>{unreadNote}</p>
                 <p class="kv-label">Earlier history stays in the file. History here starts now.</p>
                 <div class="kv-actions">
                     <button class="kv-button kv-focus" data-action="go" onclick={go}>{goLabel}</button>

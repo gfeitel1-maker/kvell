@@ -523,11 +523,12 @@ export default class KvellSalesforceApp extends LightningElement {
             this.fileWork = { did: detail.do, error: this.shut };
             return;
         }
-        await this.queue; // what was typed before it is in the file
         const show = (work) => {
             if (!this.gone) this.fileWork = work;
         };
-        await fileWork(this.fileDoor(), detail, { location: this.here.id ?? null, words: this.data?.words ?? {}, savedAt: new Date(Date.now()).toISOString(), others: this.locations.map((l) => l.name) }, show, (e) => (outcomeUnknown(e) ? unknownWords() : messageOf(e)));
+        show({ doing: detail.do, done: 0, total: 0 }); // before anything is waited for, so pressed twice it is asked once
+        await this.queue; // what was typed before it is in the file
+        await fileWork(this.fileDoor(), detail, { location: this.here.id ?? null, words: this.data?.words ?? {}, savedAt: new Date(Date.now()).toISOString(), others: this.locations.map((l) => l.name) }, show, (e) => (outcomeUnknown(e) ? 'The connection was lost. Please try again.' : messageOf(e)));
         // The new location is in the list of them, wherever the admin is by now.
         if (detail.do === 'open' && !this.gone && !this.leaving && this.data) this.load(this.centeredOn());
     }
@@ -536,7 +537,15 @@ export default class KvellSalesforceApp extends LightningElement {
         return {
             part: (locationId, kind, afterId) => readPart({ locationId, kind, afterId }),
             look: async (locationId, since) => changesSince({ since, locationId }),
-            soFar: (group) => soFar({ fileGroup: group }),
+            soFar: async (group) => {
+                let found = null;
+                let part;
+                do {
+                    part = await soFar({ fileGroup: group, afterId: part?.next ?? null }); // in pages: a large file's is too much at once
+                    if (part) found = { location: part.location, refs: { ...found?.refs, ...part.refs } };
+                } while (part?.next);
+                return found;
+            },
             apply: (change) => applyChange({ change: JSON.stringify(change) })
         };
     }

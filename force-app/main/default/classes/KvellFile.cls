@@ -5,6 +5,8 @@
  */
 public with sharing class KvellFile {
     private static final Integer AT_ONCE = 200;
+    @TestVisible
+    private static Integer ENTRIES_AT_ONCE = 20; // of the history, each naming up to 200 records
 
     /** Each list of a file: the object, and the fields kvellRecords reads (scripts/metadata.test.js checks them). */
     private static final Map<String, List<String>> LISTS = new Map<String, List<String>>{
@@ -33,7 +35,13 @@ public with sharing class KvellFile {
      */
     @AuraEnabled
     public static Map<String, Object> readPart(String locationId, String kind, String afterId) {
-        Kvell_Center__c location = KvellLocations.named(KvellLocations.all(), locationId);
+        Kvell_Center__c location;
+        try {
+            location = KvellLocations.named(KvellLocations.all(), locationId);
+        } catch (Exception e) {
+            if (KvellAnswers.isAccess(e)) throw KvellAnswers.refusal(KvellAnswers.NO_ACCESS);
+            throw e;
+        }
         if (location == null || !LISTS.containsKey(kind)) {
             throw KvellAnswers.refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t available. Please reload the page.');
         }
@@ -59,27 +67,35 @@ public with sharing class KvellFile {
 
     /**
      * FILE-8: what the signed-in admin has already brought in of the file `fileGroup` names, so it can go on after a
-     * failure: { location, refs (the file's name for each record -> its Id) }; null when nothing, or
+     * failure: { location, refs (the file's name for each record -> its Id), next }, in pages: those
+     * after `afterId`, `next` being what to ask for the page after, or null. Null when nothing, or
      * when anything else has been done there since.
      */
     @AuraEnabled
-    public static Map<String, Object> soFar(String fileGroup) {
+    public static Map<String, Object> soFar(String fileGroup, String afterId) {
         Id me = UserInfo.getUserId();
-        List<Kvell_Change__c> entries = [
-            SELECT Center__c, Records__c FROM Kvell_Change__c
-            WHERE Group__c = :fileGroup AND CreatedById = :me WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 1000
+        if (!KvellDoor.isFile(fileGroup)) return null;
+        List<Kvell_Change__c> latest = [
+            SELECT Center__c FROM Kvell_Change__c WHERE Group__c = :fileGroup AND CreatedById = :me
+            WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 1
         ];
-        if (!KvellDoor.isFile(fileGroup) || entries.isEmpty()) return null;
-        Id location = entries[0].Center__c;
-        if (!KvellDoor.onlyFrom(location, fileGroup)) return null;
+        if (latest.isEmpty() || !KvellDoor.onlyFrom(latest[0].Center__c, fileGroup)) return null;
+        Id location = latest[0].Center__c;
+        Id after = String.isBlank(afterId) ? Id.valueOf(Kvell_Change__c.SObjectType.getDescribe().getKeyPrefix() + '000000000000') : Id.valueOf(afterId);
         Map<String, Object> refs = new Map<String, Object>();
-        for (Kvell_Change__c c : entries) {
-            if (c.Center__c != location) continue;
+        Integer count = 0;
+        Id last;
+        for (Kvell_Change__c c : [
+            SELECT Id, Records__c FROM Kvell_Change__c WHERE Center__c = :location AND Group__c = :fileGroup AND Id > :after
+            WITH USER_MODE ORDER BY Id LIMIT :ENTRIES_AT_ONCE
+        ]) {
+            count++;
+            last = c.Id;
             for (Object raw : (List<Object>) JSON.deserializeUntyped(c.Records__c)) {
                 Map<String, Object> r = (Map<String, Object>) raw;
                 if (r.get('from') != null) refs.put((String) r.get('from'), r.get('id'));
             }
         }
-        return new Map<String, Object>{ 'location' => location, 'refs' => refs };
+        return new Map<String, Object>{ 'location' => location, 'refs' => refs, 'next' => count == ENTRIES_AT_ONCE ? last : null };
     }
 }

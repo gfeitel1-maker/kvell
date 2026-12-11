@@ -112,11 +112,25 @@ private class KvellFileTest {
         }
     }
 
+    // FILE-3
+    @IsTest
+    private static void someoneWithoutKvellAdminIsRefusedInWords() {
+        Id here = KvellTestLocations.here();
+        System.runAs(admin(false)) {
+            try {
+                KvellFile.readPart(here, 'teachers', null);
+                System.assert(false, 'refused');
+            } catch (AuraHandledException e) {
+                System.assert(e.getMessage() == KvellAnswers.NO_ACCESS || e.getMessage() == 'That location isn\'t available. Please reload the page.', e.getMessage());
+            }
+        }
+    }
+
     // FILE-5 FILE-8
     @IsTest
     private static void aFileIsBroughtInAndCanGoOn() {
         System.runAs(admin(true)) {
-            System.assertEquals(null, KvellFile.soFar(FILE));
+            System.assertEquals(null, KvellFile.soFar(FILE, null));
             String location = made(begin(null, 'New Example'), 'center');
             List<Map<String, Object>> teachers = new List<Map<String, Object>>();
             for (Integer i = 0; i < 200; i++) teachers.add(one('teachers-' + i, new Map<String, Object>{ 'Name' => 'Teacher ' + i, 'Role__c' => 'Lead', 'Active__c' => true }));
@@ -135,13 +149,26 @@ private class KvellFileTest {
             System.assertEquals('Teacher 7', [SELECT Name FROM Kvell_Teacher__c WHERE Id = :teacher AND Center__c = :location].Name);
             System.assertEquals(Datetime.newInstanceGmt(2026, 12, 7, 10, 0, 0), [SELECT Sent_At__c FROM Kvell_Message__c].Sent_At__c);
             for (Kvell_Change__c c : [SELECT Records__c FROM Kvell_Change__c]) System.assertEquals(false, c.Records__c.contains('Private reason'));
-            Map<String, Object> soFar = KvellFile.soFar(FILE);
+            Map<String, Object> soFar = KvellFile.soFar(FILE, null);
             System.assertEquals(location, String.valueOf(soFar.get('location')));
             Map<String, Object> refs = (Map<String, Object>) soFar.get('refs');
             System.assertEquals(204, refs.size());
             System.assertEquals(teacher, refs.get('teachers-7'));
-            System.assertEquals(null, KvellFile.soFar('another'));
-            System.assertEquals(null, KvellFile.soFar('file:another'));
+            // A long one comes in pages.
+            KvellFile.ENTRIES_AT_ONCE = 2;
+            Map<String, Object> all = new Map<String, Object>();
+            Object next;
+            Integer pages = 0;
+            do {
+                Map<String, Object> page = KvellFile.soFar(FILE, (String) next);
+                all.putAll((Map<String, Object>) page.get('refs'));
+                next = page.get('next');
+                pages++;
+            } while (next != null && pages < 9);
+            System.assertEquals(refs, all);
+            System.assertEquals(4, pages, '6 entries, 2 at a time, and none left');
+            System.assertEquals(null, KvellFile.soFar('another', null));
+            System.assertEquals(null, KvellFile.soFar('file:another', null));
         }
     }
 
@@ -165,7 +192,7 @@ private class KvellFileTest {
             // Anything else done there, and nothing more of the file goes in, or is gone on with.
             send(location, null, new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Teacher__c', 'ref' => 'x', 'name' => 'x', 'fields' => new Map<String, Object>{ 'Name' => 'Bo Example', 'Role__c' => 'Lead' } });
             System.assertEquals(refusal, fill(location, 'Kvell_Teacher__c', teacher).get('message'));
-            System.assertEquals(null, KvellFile.soFar(FILE));
+            System.assertEquals(null, KvellFile.soFar(FILE, null));
         }
     }
 
@@ -180,7 +207,7 @@ private class KvellFileTest {
             Map<String, Object> answer = fill(location, 'Kvell_Absence__c', new List<Map<String, Object>>{ one('a', new Map<String, Object>{ 'Teacher__c' => elsewhere, 'Date__c' => '2026-12-08' }) });
             System.assertEquals('That belongs to another location. Nothing was saved.', answer.get('message'));
             Map<String, Object> bad = fill(location, 'Kvell_Age_Group__c', new List<Map<String, Object>>{
-                one('Fine', new Map<String, Object>{ 'Name' => 'Fine', 'Children_Per_Teacher__c' => 4 }), one('Wrong', new Map<String, Object>{ 'Name' => 'Wrong', 'Children_Per_Teacher__c' => 0 })
+                one('Fine', new Map<String, Object>{ 'Name' => 'Fine', 'Children_Per_Teacher__c' => 4 }), new Map<String, Object>{ 'ref' => 'x', 'name' => 'An age group', 'called' => 'Wrong', 'fields' => new Map<String, Object>{ 'Name' => 'Wrong', 'Children_Per_Teacher__c' => 0 } }
             });
             System.assertEquals(false, bad.get('ok'));
             System.assert(((String) bad.get('message')).startsWith('Wrong couldn\'t be brought in: '), String.valueOf(bad));

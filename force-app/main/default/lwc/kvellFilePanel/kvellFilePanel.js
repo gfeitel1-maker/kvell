@@ -36,12 +36,15 @@ export default class KvellFilePanel extends LightningElement {
     downloaded = '';
     seen = null; // an answer already told, for a file opened before the one chosen now
     _work;
+    focusAfter = null;
 
     @api
     get work() {
         return this._work;
     }
     set work(value) {
+        // What had focus goes when the answer comes: it moves to the answer, unless the admin is elsewhere.
+        if (this._work?.doing === 'open' && value?.report && this.template.activeElement) this.focusAfter = '[data-note="report"] .kv-title';
         this._work = value;
         if (value?.did === 'save' && value.file && asked === value.file.id) {
             asked = null;
@@ -100,6 +103,11 @@ export default class KvellFilePanel extends LightningElement {
 
     // ---------- choosing a file ----------
 
+    /** Opened only to look at, a copy of this place is in the way: its teachers are at both (LEAVE-76), and it can't be removed (DATA-41). */
+    get openWarning() {
+        return this.openOnly ? '' : `Don't open a backup here just to look. A ${word('location', this.words)} with ${word('teachers', this.words)} can't be removed, and forwarded time-off emails won't know which one they're for.`;
+    }
+
     get openAbout() {
         if (this.openOnly) return 'Everything in the file comes into this Kvell.';
         return `It opens as a new ${word('location', this.words)}. Nothing already here changes.`;
@@ -120,6 +128,7 @@ export default class KvellFilePanel extends LightningElement {
             this.chosen = readFile(await textOf(file));
             this.name = this.chosen.location;
             this.nameError = '';
+            this.focusAfter = 'input.kv-input';
         } catch (e) {
             this.chosen = null;
             this.readError = e instanceof FileError ? e.message : "That file couldn't be read. Please try again.";
@@ -130,6 +139,7 @@ export default class KvellFilePanel extends LightningElement {
         this.chosen = null;
         this.nameError = '';
         this.seen = this._work;
+        this.focusAfter = '[data-action="choose-file"]';
     }
 
     typeName(event) {
@@ -214,6 +224,10 @@ export default class KvellFilePanel extends LightningElement {
         return this.opened?.report ?? null;
     }
 
+    get unreadNote() {
+        return this.report.unread ? 'New time-off requests now show today as the day they came. Check any that say "today" or "tomorrow".' : '';
+    }
+
     get hasProblems() {
         return this.report.problems.length > 0;
     }
@@ -234,6 +248,13 @@ export default class KvellFilePanel extends LightningElement {
 
     get goLabel() {
         return `Go to ${this._work.name}`;
+    }
+
+    renderedCallback() {
+        if (!this.focusAfter) return;
+        const target = this.template.querySelector(this.focusAfter);
+        this.focusAfter = null;
+        target?.focus();
     }
 
     go() {

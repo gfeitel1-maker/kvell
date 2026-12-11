@@ -120,6 +120,8 @@ person saves it and opens it, in Kvell, on their own computer. Never open, print
 commit one, or ask for one in the chat. To help with a problem, go by what Kvell says on the screen.
 
 To back up: in Kvell, **Setup**, **Back up or move**, **Save a Kvell file**. One for each location.
+Don't open one in the same Kvell only to look: it adds a second location, and one with teachers can't
+be removed.
 
 To move:
 1. Say what will move and what won't. Won't: sign-ins and who may open each location; the email
@@ -135,7 +137,8 @@ To move:
    there after the file is saved doesn't move.
 5. The person saves a Kvell file for each location in the old Kvell, and opens each in the new one:
    in a new Kvell's first setup, **Already use Kvell? Open a Kvell file**; after that, **Setup**,
-   **Back up or move**, **Open a Kvell file**. If it stops part way, the same file again goes on.
+   **Back up or move**, **Open a Kvell file**. Change nothing else there until it has finished. If it
+   stops part way, the same person opening the same file again goes on.
 6. Kvell checks, and says **Everything arrived** or lists what didn't. Anything listed: stop, and
    find out why before anyone uses it. Then have the person look at today and one teacher's week in both.
 7. Set up what doesn't move: who can open each location, the email address, the form's link.
@@ -143,12 +146,15 @@ To move:
    file, yourself.
 
 **Another backend.** Kvell comes with Salesforce only. Nearly all of it doesn't know that:
-`coverageRules` and the screens have no Salesforce code, and the two pieces that touch it are
-`kvellSalesforceApp` and `kvellTimeOffPage`. Moving to another means building what they talk to:
+`coverageRules` and the screens have no Salesforce code, and the pieces that know it are
+`kvellSalesforceApp` and `kvellTimeOffPage`, which talk to it, and `kvellRecords` and `kvellFile`, which
+know its field names. Moving to another means building what they talk to:
 - **Reading and saving:** `preview/memoryDoor.js` shows all of it in JavaScript, and is the one to
-  follow. `scripts/doorCases.json` is the test: the new one must answer every case the same.
+  follow. `scripts/doorCases.json` is the test: the new one must answer every case the same (the Kvell file's own are in `kvellFile`'s tests).
 - **The Kvell file:** give `kvellFile` the four things its first comment lists, and the center's own
   file opens there.
+- **Email and the form:** `KvellRequestEmail` and `KvellTimeOffForm` take in time-off requests. A move
+  without them is fine if the person agrees: they paste requests in instead.
 - **Sign-in, and who may see what:** `docs/protocol/access.md`. Salesforce does much of this
   today, so it is the part most easily lost. Nothing may be reachable without signing in but the
   time-off form.

@@ -103,6 +103,7 @@ describe('FILE-9 opening a Kvell file', () => {
     test('a chosen file is shown for what it is, named, and asked for; then how far, then everything arrived', async () => {
         const el = render();
         expect(el.shadowRoot.textContent).toContain('It opens as a new location. Nothing already here changes.');
+        expect(el.shadowRoot.textContent).toContain("Don't open a backup here just to look.");
         const input = jest.spyOn($(el, 'input[type="file"]'), 'click').mockImplementation(() => {});
         await press(el, 'choose-file');
         expect(input).toHaveBeenCalled();
@@ -111,6 +112,7 @@ describe('FILE-9 opening a Kvell file', () => {
         expect(el.shadowRoot.textContent).toContain(`${file.counts.teachers} teachers`);
         const name = $(el, 'input.kv-input');
         expect(name.value).toBe(file.location);
+        expect(el.shadowRoot.activeElement).toBe(name);
         const type = (value) => {
             name.value = value;
             name.dispatchEvent(new CustomEvent('input'));
@@ -132,9 +134,12 @@ describe('FILE-9 opening a Kvell file', () => {
         }
         await press(el, 'open-file');
         expect(sent).toHaveLength(1);
-        el.work = { did: 'open', location: 'new', name: 'Moved Example', report: { counts: { ...file.counts, specialDays: 1 }, problems: [] } };
+        $(el, '[data-action="open-file"]').focus();
+        el.work = { did: 'open', location: 'new', name: 'Moved Example', report: { counts: { ...file.counts, specialDays: 1 }, problems: [], unread: 2 } };
         await settle();
         expect(text(el, '[data-note="report"] .kv-title')).toBe('Everything arrived');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-note="report"] .kv-title'));
+        expect(text(el, '[data-note="report"]')).toContain('New time-off requests now show today');
         expect([...el.shadowRoot.querySelectorAll('.lines li')].map((l) => l.textContent)).toEqual(expect.arrayContaining([`${file.counts.rooms} rooms`, '1 special day']));
         expect([$(el, '[data-note="chosen"]'), text(el, '[data-action="go"]')]).toEqual([null, 'Go to Moved Example']);
         await press(el, 'go');
@@ -159,6 +164,7 @@ describe('FILE-9 opening a Kvell file', () => {
         expect(sent).toHaveLength(1);
         await press(el, 'cancel-file');
         expect([$(el, '[data-note="chosen"]'), $(el, '[role="alert"]')]).toEqual([null, null]);
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="choose-file"]'));
     });
 
     test('FILE-4 a file that can\'t be read is said, and nothing is kept of it', async () => {
