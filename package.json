@@ -10,7 +10,9 @@
     "preview:build": "rollup -c",
     "kvell": "node connect/kvell.mjs",
     "kvell:mcp": "node connect/kvell-mcp.mjs",
-    "test:connect": "sfdx-lwc-jest -- --maxWorkers=1 connect"
+    "test:connect": "sfdx-lwc-jest -- --maxWorkers=1 connect",
+    "desktop:build": "rollup -c desktop/rollup.config.mjs && cp desktop/index.html desktop/dist/index.html",
+    "desktop": "node desktop/server.mjs"
   },
   "devDependencies": {
     "@babel/core": "^8.1.5",

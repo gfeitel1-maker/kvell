@@ -1,0 +1,172 @@
+// Kvell on one computer (docs/protocol/desktop.md): the file it keeps and the server only this computer
+// reaches. node:sqlite needs Node itself, not Jest's browser stand-in, so these run with `node --test desktop/server.test.mjs`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { startKvell, dataFolder } from './server.mjs';
+import { openStore } from './store.mjs';
+
+const ME = { id: 'here-dana', name: 'Dana' };
+const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-test-'));
+const start = (where) => startKvell({ folder: where, port: 0, me: ME });
+
+async function call(kvell, name, params, key = kvell.key) {
+    const res = await fetch(`http://127.0.0.1:${kvell.port}/apex/${name}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Kvell-Key': key },
+        body: JSON.stringify(params)
+    });
+    return { status: res.status, body: res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text() };
+}
+
+/** A request naming another site as the address it was sent to, as a page elsewhere could (fetch can't). */
+const asElsewhere = (kvell) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: kvell.port, path: '/apex/KvellController.loadCenter', method: 'POST', headers: { Host: `evil.example:${kvell.port}`, 'X-Kvell-Key': kvell.key } }, (res) => {
+        res.resume();
+        resolve(res.statusCode);
+    });
+    req.on('error', reject);
+    req.end('{}');
+});
+
+const addCenter = (kvell, seen = kvell.door().now()) => call(kvell, 'KvellController.applyChange', { change: { label: 'Added Birch Example', area: 'Setup', action: 'Added', seen, steps: [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Birch Example', Time_Zone__c: 'America/New_York' } }] } });
+const addTeacher = (kvell, seen, Name) => call(kvell, 'KvellController.applyChange', { change: { label: `Added ${Name}`, area: 'Teachers', action: 'Added', seen, steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name, Role__c: 'Lead' } }] } });
+
+test('DESK-1 Kvell answers only on this computer, only to the page it opened with its key', async () => {
+    const kvell = await start(folder());
+    try {
+        assert.match(kvell.url, /^http:\/\/127\.0\.0\.1:\d+\/#key=[0-9a-f]{48}$/);
+        const load = { fromDate: null, toDate: null, locationId: null };
+        assert.equal((await call(kvell, 'KvellController.loadCenter', load)).body.ok, true);
+        assert.equal((await call(kvell, 'KvellController.loadCenter', load, '')).status, 403);
+        assert.equal((await call(kvell, 'KvellController.loadCenter', load, 'f'.repeat(48))).status, 403);
+        // A web page elsewhere that names its own address as this computer's gets nothing.
+        assert.equal(await asElsewhere(kvell), 403);
+        const page = await fetch(`http://127.0.0.1:${kvell.port}/`);
+        assert.equal(page.headers.get('cache-control'), 'no-store');
+        assert.doesNotMatch(await page.text(), new RegExp(kvell.key));
+        // Kvell itself listens on this computer's own address only.
+        const res = await fetch(`http://127.0.0.1:${kvell.port}/apex/Nothing.here`, { method: 'POST', headers: { 'X-Kvell-Key': kvell.key } });
+        assert.equal((await res.json()).error.message, "That isn't something Kvell does.");
+    } finally {
+        await kvell.stop();
+    }
+});
+
+test('DESK-2 a change is in the file before Kvell says it is saved; one not written is said so and undone', async () => {
+    const where = folder();
+    const kvell = await start(where);
+    try {
+        const { body } = await addCenter(kvell);
+        assert.equal(body.value.ok, true);
+        // Read the file from outside, while Kvell runs: the center is there already.
+        const other = openStore(path.join(where, 'kvell.db'));
+        assert.deepEqual(other.read().records.centers.map((c) => c.Name), ['Birch Example']);
+        other.close();
+    } finally {
+        await kvell.stop();
+    }
+    // The file can't be written (a full disk, a folder taken away): the change is refused in plain words,
+    // and Kvell holds what the file holds, nothing more.
+    let failing = false;
+    const flaky = (file) => {
+        const store = openStore(file);
+        return { ...store, write: (door) => (failing ? (() => { throw new Error('disk full'); })() : store.write(door)) };
+    };
+    const again = await startKvell({ folder: where, port: 0, me: ME, open: flaky });
+    try {
+        failing = true;
+        const failed = await addTeacher(again, again.door().now(), 'Ellis Gorsemoor');
+        assert.deepEqual(failed.body.value, { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write to this computer. Nothing was changed." });
+        assert.deepEqual(again.door().records.teachers, []);
+        assert.deepEqual(again.door().records.centers.map((c) => c.Name), ['Birch Example']);
+        failing = false;
+        assert.equal((await addTeacher(again, again.door().now(), 'Frankie Hazelwick')).body.value.ok, true);
+    } finally {
+        await again.stop();
+    }
+});
+
+test('DESK-3 closed and opened again, Kvell holds everything as it was, history and Undo included', async () => {
+    const where = folder();
+    let kvell = await start(where);
+    let added;
+    let before;
+    try {
+        await addCenter(kvell);
+        added = (await addTeacher(kvell, kvell.door().now(), 'Ellis Gorsemoor')).body.value;
+        await addTeacher(kvell, kvell.door().now(), 'Frankie Hazelwick');
+        before = structuredClone({ records: kvell.door().records, history: kvell.door().history });
+    } finally {
+        await kvell.stop();
+    }
+
+    kvell = await start(where);
+    try {
+        assert.deepEqual(kvell.door().records, before.records);
+        assert.deepEqual(kvell.door().history, before.history);
+        // New ids carry on from where they were, never reusing one.
+        const third = (await addTeacher(kvell, kvell.door().now(), 'Gale Inkwillow')).body.value;
+        const ids = kvell.door().records.teachers.map((t) => t.Id);
+        assert.equal(new Set(ids).size, 3);
+        assert.notEqual(third.entryId, added.entryId);
+        // A change made from what was read before an edit is still refused after the restart (HIST-3).
+        const ellis = kvell.door().records.teachers.find((t) => t.Name === 'Ellis Gorsemoor');
+        const stale = await call(kvell, 'KvellController.applyChange', { change: { label: 'Renamed', area: 'Teachers', action: 'Changed', seen: before.history[0].at, steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: ellis.Id, fields: { Name: 'Stale' } }] } });
+        assert.equal(stale.body.value.kind, 'changed');
+        // Undo of a change made before closing still works, and is kept.
+        const undo = await call(kvell, 'KvellController.applyChange', { change: { undo: added.entryId } });
+        assert.equal(undo.body.value.ok, true);
+    } finally {
+        await kvell.stop();
+    }
+    kvell = await start(where);
+    try {
+        assert.deepEqual(kvell.door().records.teachers.map((t) => t.Name).sort(), ['Frankie Hazelwick', 'Gale Inkwillow']);
+    } finally {
+        await kvell.stop();
+    }
+});
+
+test('DESK-3 time goes on from the clock, never back before what was saved', async () => {
+    const where = folder();
+    let kvell = await startKvell({ folder: where, port: 0, me: ME, clock: () => Date.UTC(2026, 11, 11, 15) });
+    let saved;
+    try {
+        await addCenter(kvell);
+        saved = kvell.door().history.at(-1).at;
+    } finally {
+        await kvell.stop();
+    }
+    // The computer's clock set back: Kvell's time still goes forward from the last change.
+    kvell = await startKvell({ folder: where, port: 0, me: ME, clock: () => Date.UTC(2026, 11, 10, 9) });
+    try {
+        await addTeacher(kvell, kvell.door().now(), 'Ellis Gorsemoor');
+        assert.ok(Date.parse(kvell.door().history.at(-1).at) > Date.parse(saved));
+    } finally {
+        await kvell.stop();
+    }
+});
+
+test('DESK-2 a large change keeps every letter, whatever language', async () => {
+    const kvell = await start(folder());
+    try {
+        await addCenter(kvell);
+        const names = Array.from({ length: 900 }, (_, i) => `José Ñúñez ${i} שׂרה`);
+        const steps = names.map((Name) => ({ op: 'create', o: 'Kvell_Teacher__c', fields: { Name, Role__c: 'Lead', Notes__c: 'é'.repeat(100) } }));
+        const { body } = await call(kvell, 'KvellController.applyChange', { change: { label: 'Added teachers', area: 'Teachers', action: 'Added', seen: kvell.door().now(), steps } });
+        assert.equal(body.value.ok, true);
+        assert.deepEqual(kvell.door().records.teachers.map((t) => t.Name), names);
+    } finally {
+        await kvell.stop();
+    }
+});
+
+test("DESK-4 the file is kept in the person's own folder for programs' data", () => {
+    assert.equal(dataFolder({ LOCALAPPDATA: 'C:\\Users\\dana\\AppData\\Local' }, 'win32', 'C:\\Users\\dana'), path.join('C:\\Users\\dana\\AppData\\Local', 'Kvell'));
+    assert.equal(dataFolder({}, 'darwin', '/Users/dana'), '/Users/dana/Library/Application Support/Kvell');
+    assert.equal(dataFolder({ KVELL_DATA: '/somewhere' }, 'win32', 'x'), '/somewhere');
+});

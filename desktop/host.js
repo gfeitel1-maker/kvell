@@ -1,0 +1,142 @@
+/**
+ * Kvell's server side without Salesforce (D141): every call Kvell's screens make to Salesforce's Apex
+ * (kvellSalesforceApp's imports), answered by the one door in memory (preview/memoryDoor.js) as
+ * KvellController, KvellAccess and KvellFile answer it. It knows nothing of where the records are
+ * kept: desktop/server.mjs keeps them in SQLite after every change. Plain JavaScript, no imports, so
+ * another backend can use it as it is.
+ *
+ * kvellHost(door, { me, deliver }) -> { call(name, params), changes(name) }: `call` answers one Apex
+ * method by its name ("KvellController.loadCenter") with its parameters, or throws as Apex throws a
+ * refusal ({ body: { message } }); `changes` says whether a method can change what is kept.
+ */
+
+/** DESK-5: no email from here. An email is marked failed, saying how to send it; one copied is sent. */
+export const NO_EMAIL = "Kvell on this computer can't send email. Open the message, choose Copy, send it your own way, then mark it as sent.";
+
+export function deliverHere(message) {
+    if (message.Channel__c === 'Copy') return { status: 'Sent', result: 'Copied and sent by the admin.' };
+    return { status: 'Failed', result: NO_EMAIL };
+}
+
+const AREAS = ['Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 'Requests', 'Messages'];
+const CHANGING = new Set(['KvellController.applyChange', 'KvellController.sendMessages']);
+
+/** Apex's AuraHandledException, as a screen receives it. */
+export function refusal(message) {
+    const e = new Error(message);
+    e.body = { message };
+    return e;
+}
+
+/** Minutes `zone` is ahead of UTC at `when` (ms). */
+function offsetOf(zone, when) {
+    const parts = Object.fromEntries(
+        new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+            .formatToParts(new Date(when))
+            .map((p) => [p.type, p.value])
+    );
+    const local = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+    return Math.round((local - when) / 60000);
+}
+
+/** Midnight starting `day` (YYYY-MM-DD) in `zone`, as KvellController.midnightIn: the zone's offset at noon that day. */
+export function midnightIn(zone, day) {
+    const midnight = Date.parse(`${day}T00:00:00Z`);
+    return midnight - offsetOf(zone, midnight + 12 * 3600000) * 60000;
+}
+
+/** The center's time zone; with none set, this computer's own, as Salesforce falls back to the admin's. */
+function zoneOf(center) {
+    const here = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    if (!center?.Time_Zone__c) return here;
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone: center.Time_Zone__c });
+        return center.Time_Zone__c;
+    } catch {
+        return here;
+    }
+}
+
+export function kvellHost(door, { me, deliver = deliverHere }) {
+    const GONE = () => refusal("That location isn't available. Please reload the page.");
+
+    /** The location asked for, when there is one by that id; else the first by name (DATA-39). */
+    function locationOf(id) {
+        const read = door.load(null, null, id || null);
+        if (id && read.location !== id) throw GONE();
+        return { id: read.location, center: read.records.centers.find((c) => c.Id === read.location) ?? null };
+    }
+
+    /** As KvellController.historyEntry. */
+    function entryOf(e, undone) {
+        const entry = { id: e.id, label: e.label, area: e.area, action: e.action, at: e.at, byId: e.byId, by: e.by, byName: e.by };
+        if (undone) Object.assign(entry, { undone: undone.has(e.id), isUndo: Boolean(e.undoes), from: e.from ?? null });
+        return entry;
+    }
+
+    const methods = {
+        'KvellController.loadCenter': ({ fromDate, toDate, locationId }) => door.load(fromDate ?? null, toDate ?? null, locationId || null),
+        'KvellController.applyChange': ({ change }) => door.apply(change),
+        'KvellController.changesSince': ({ since, locationId }) => {
+            const now = door.now();
+            if (!since) return { now, me, entries: [] };
+            const after = Date.parse(since);
+            if (Number.isNaN(after)) throw refusal("Kvell couldn't read that time.");
+            const here = locationOf(locationId).id;
+            const from = Math.floor(after / 1000) * 1000; // whole seconds, as Salesforce keeps them
+            const entries = door.history.filter((e) => e.location === here && Date.parse(e.at) >= from).reverse().slice(0, 50).map((e) => entryOf(e));
+            return { now, me, entries };
+        },
+        'KvellController.loadHistory': ({ day, area, locationId }) => {
+            if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) throw refusal('Choose a day.');
+            if (area && !AREAS.includes(area)) throw refusal('Choose what to show.');
+            const { id: here, center } = locationOf(locationId);
+            const zone = zoneOf(center);
+            const start = midnightIn(zone, day);
+            const next = new Date(Date.parse(`${day}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+            const end = midnightIn(zone, next);
+            const found = door.history
+                .filter((e) => e.location === here && Date.parse(e.at) >= start && Date.parse(e.at) < end && (area ? e.area === area : AREAS.includes(e.area)))
+                .reverse();
+            const undone = new Set(door.history.map((e) => e.undoes).filter(Boolean));
+            return { entries: found.slice(0, 200).map((e) => entryOf(e, undone)), more: found.length > 200, me };
+        },
+        'KvellController.sendMessages': ({ messageIds, label }) => {
+            if (!Array.isArray(messageIds) || !messageIds.length) throw refusal('Choose a message to send.');
+            const gone = messageIds.some((id) => !door.records.messages.some((m) => m.Id === id));
+            if (gone) throw refusal('Nothing was sent: some of those messages are no longer available. Please reload the page.');
+            const answer = door.send(messageIds, label, { deliver });
+            if (!answer.ok) throw refusal(answer.message);
+            return door.records.messages.filter((m) => messageIds.includes(m.Id));
+        },
+        'KvellAccess.whoCanOpen': ({ locationId }) => {
+            try {
+                return door.whoCanOpen(locationId);
+            } catch {
+                throw GONE();
+            }
+        },
+        'KvellFile.readPart': async ({ locationId, kind, afterId }) => {
+            if (afterId) return { records: [], more: false }; // every part comes at once here
+            try {
+                return await door.file.part(locationId, kind);
+            } catch {
+                throw GONE();
+            }
+        },
+        'KvellFile.soFar': async ({ fileGroup }) => {
+            const found = await door.file.soFar(fileGroup);
+            return found ? { ...found, next: null } : null;
+        }
+    };
+
+    return {
+        names: Object.keys(methods),
+        changes: (name) => CHANGING.has(name),
+        async call(name, params = {}) {
+            const method = methods[name];
+            if (!method) throw refusal("That isn't something Kvell does.");
+            return method(params ?? {});
+        }
+    };
+}
