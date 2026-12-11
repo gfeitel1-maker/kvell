@@ -4,10 +4,17 @@
     <p lwc:if={isLoading} class="kv-label">Loading…</p>
     <template lwc:if={isReady}>
         <fieldset lwc:if={access.canChange} class="kv-fieldset" aria-label={title}>
-            <label class="kv-check"><input type="radio" class="kv-focus" name="who-opens" value="everyone" checked={everyone} onchange={chooseWho} />{everyoneLabel}</label>
-            <label class="kv-check"><input type="radio" class="kv-focus" name="who-opens" value="chosen" checked={onlyChosen} onchange={chooseWho} />{chosenLabel}</label>
+            <label class="kv-check"><input type="radio" class="kv-focus" name="who-opens" value="everyone" checked={everyoneMarked} onchange={chooseWho} />{everyoneLabel}</label>
+            <label class="kv-check"><input type="radio" class="kv-focus" name="who-opens" value="chosen" checked={chosenMarked} onchange={chooseWho} />{chosenLabel}</label>
         </fieldset>
         <p lwc:else class="who">{whoLabel}</p>
+        <div role="status">
+            <p lwc:if={asking} class="who asking">{openText}</p>
+        </div>
+        <div lwc:if={asking} class="kv-actions">
+            <button class="kv-button kv-focus" data-action="open-to-everyone" onclick={openToEveryone}>{openLabel}</button>
+            <button class="kv-button kv-button_secondary kv-focus" data-action="keep-limited" onclick={keepLimited}>Cancel</button>
+        </div>
         <fieldset lwc:if={choosing} class="kv-fieldset people" aria-label={chosenLabel}>
             <template for:each={people} for:item="p">
                 <label key={p.id} class="kv-check"><input type="checkbox" class="kv-focus" data-id={p.id} checked={p.opens} disabled={p.fixed} onchange={choosePerson} />{p.name}<span lwc:if={p.note} class="kv-label">{p.note}</span></label>

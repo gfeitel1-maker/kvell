@@ -17,7 +17,8 @@ import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHe
 import { todayIn } from 'c/coverageRules';
 
 const LOOK_EVERY = 20000; // how often to look for changes made elsewhere while the tab is in view (HIST-11)
-const READ_ALL_EVERY = 120000; // how often All locations is read again while it is on screen (SHOW-141)
+const READ_ALL_EVERY = 120000; // how long after All locations was read it is read again while on screen (SHOW-141)
+const READ_ONE_WITHIN = 30000; // one that takes longer can't be read, so the rest are
 // ACCESS-47, as KvellLocations.NONE_TO_OPEN.
 const NONE_TO_OPEN = 'There is nothing in Kvell you can open. Ask whoever looks after Kvell to let you in.';
 const LAST_LOCATION = 'kvell.location'; // where this browser remembers the location last shown (SHOW-138)
@@ -67,8 +68,9 @@ export default class KvellSalesforceApp extends LightningElement {
     nowhere = false; // Kvell opened with nothing the admin can open: no screens, nothing to create
     access = null; // who can open this location, once Setup asks (SETUP-100)
     overview = null; // All locations' lines, while it is on screen (SHOW-140)
-    reading = null; // the reading of them under way
-    readAt = 0; // when the last one began
+    reading = null; // the reading of them, for as long as they are on screen: { ended (when) }
+    accessRead = null; // the newest asking of who can open it
+    accessTicket = 0;
     announced = ''; // the location now shown, once its records are there, for screen readers
     unsure = false; // whether a location was added can't be told: the locations are read again before another is
     unsaid = []; // what was refused on the way to another location, said there
@@ -106,6 +108,7 @@ export default class KvellSalesforceApp extends LightningElement {
 
     disconnectedCallback() {
         this.gone = true;
+        this.reading = null;
         clearInterval(this.timer);
         window.removeEventListener('focus', this.onFocus);
         document.removeEventListener('visibilitychange', this.onFocus);
@@ -399,33 +402,59 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** Every location's counts today, read one at a time as its own screens read them; nothing read is kept but the counts. */
     async readAll() {
-        const reading = {};
+        const reading = { ended: null };
         this.reading = reading;
-        this.readAt = Date.now();
-        const last = this.overview ?? [];
-        const all = this.locations;
-        this.overview = all.map(({ id, name }) => ({ id, name, loading: true, ...last.find((r) => r.id === id) }));
-        for (const { id, name } of all) {
-            let row;
+        // The lines are the locations the last answer named (one may be added or taken away meanwhile),
+        // each as it was until it is read again.
+        const follow = (locations) => {
+            if (reading !== this.reading || !locations?.length) return;
+            const last = this.overview ?? [];
+            this.overview = locations.map(({ id, name }) => ({ ...(last.find((r) => r.id === id) ?? { loading: true }), id, name }));
+        };
+        follow(this.locations);
+        const read = new Set();
+        const next = () => this.overview?.find((r) => !read.has(r.id));
+        for (let r = next(); r; r = next()) {
+            const { id } = r;
+            read.add(id);
+            if (this.ownCounts(id)) continue;
+            let found;
             try {
-                row = { id, name, counts: atAGlance(await this.readOne(id)) };
+                found = { counts: atAGlance(await within(READ_ONE_WITHIN, this.readOne(id, follow))) };
             } catch {
-                row = { id, name, failed: true };
+                found = { failed: true };
             }
             if (reading !== this.reading) return; // left, or begun again
-            this.overview = this.overview.map((r) => (r.id === id ? row : r));
+            this.overview = this.overview.map((row) => (row.id === id ? { id, name: row.name, ...found } : row));
         }
+        reading.ended = Date.now();
     }
 
+    /** Read again two minutes after the last reading ended, never while one is under way. */
     readAllAgain() {
-        if (this.reading && document.visibilityState !== 'hidden' && Date.now() - this.readAt >= READ_ALL_EVERY) this.readAll();
+        if (this.reading?.ended && document.visibilityState !== 'hidden' && Date.now() - this.reading.ended >= READ_ALL_EVERY) this.readAll();
     }
 
-    /** One location's records and its today, read over the dates its own screens open with (openOnToday). */
-    async readOne(id) {
+    /** The lines as shown: the location on screen's own from the records its screens show, so they agree. */
+    get lines() {
+        return this.overview?.map((r) => {
+            const counts = this.ownCounts(r.id);
+            return counts ? { id: r.id, name: r.name, counts } : r;
+        }) ?? null;
+    }
+
+    /** The shown location's counts, when what it holds reaches today; null for any other. */
+    ownCounts(id) {
+        const { data, today } = this;
+        return id === this.here.id && data && holdsAll(data.range, today, today) ? atAGlance({ data, today }) : null;
+    }
+
+    /** One location's records and its today, read over the dates its own screens open with (openOnToday); `follow` is told the locations each answer names. */
+    async readOne(id, follow) {
         const read = async (date) => {
             const { from, to } = windowAround(date);
             const answer = await loadCenter({ fromDate: from, toDate: to, locationId: id });
+            follow(answer?.locations);
             if (answer?.location !== id) throw new Error('another location answered');
             return { ...toCenterData(answer.records), range: { from, to } };
         };
@@ -447,15 +476,23 @@ export default class KvellSalesforceApp extends LightningElement {
         if (!this.isStale(event)) this.readAccess();
     }
 
+    /** Asked, and answered by the newest asking: an older answer landing late changes nothing. */
     async readAccess() {
+        let last = this.askAccess();
+        this.accessRead = last;
+        for (await last; last !== this.accessRead; await last) last = this.accessRead;
+    }
+
+    async askAccess() {
         const { here } = this;
+        const ticket = ++this.accessTicket;
         let access;
         try {
             access = await whoCanOpen({ locationId: here.id });
         } catch (e) {
             access = { ...this.access, error: messageOf(e) };
         }
-        if (here === this.here) this.access = access;
+        if (here === this.here && ticket === this.accessTicket) this.access = access;
     }
 
     /**
@@ -613,13 +650,21 @@ export default class KvellSalesforceApp extends LightningElement {
      * HIST-11, D93: changes made elsewhere since this tab last looked, asked for every 20 seconds and
      * when the tab comes back into view, only while it is in view and nothing is being saved. Any
      * that this tab didn't make reload the records quietly and are said ("Jordan's changes are in:
-     * 2 covers added."). A failed look is tried again next time, unsaid.
+     * 2 covers added."). A failed look is tried again next time, unsaid. Where nothing more can be
+     * saved (ACCESS-47) it looks for being let back in instead, by loading: an answer brings the records,
+     * and what was typed is still there to save.
      */
     async lookForChanges() {
-        if (document.visibilityState === 'hidden' || !this.data || this.shut || !this.since || this.saving || this.loading || this.looking) return;
+        if (document.visibilityState === 'hidden' || !this.data || !this.since || this.saving || this.loading || this.looking) return;
         this.looking = true;
         const { here } = this;
         try {
+            if (this.shut) {
+                await this.load(this.centeredOn());
+                await this.settled();
+                if (this.shut) this.error = this.shut; // whatever the load said of itself
+                return;
+            }
             const answer = await changesSince({ since: this.since, locationId: here.id });
             if (here !== this.here) return; // another location is shown now
             if (this.saving) return; // a save started meanwhile; its own reload brings the records
@@ -629,7 +674,7 @@ export default class KvellSalesforceApp extends LightningElement {
             if (!elsewhere.length) return;
             await this.load(this.centeredOn());
             await this.settled();
-            if (here !== this.here) return;
+            if (here !== this.here || this.shut) return;
             this.notice = { text: noticeOf(elsewhere, answer.me, this.data?.words) };
             if (this.access) this.readAccess();
         } catch {
@@ -658,6 +703,15 @@ export default class KvellSalesforceApp extends LightningElement {
     centeredOn(range = this.data.range) {
         return centeredOn(range);
     }
+}
+
+/** What `promise` gives, unless it takes longer than this. */
+function within(ms, promise) {
+    let timer;
+    const late = new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('too long')), ms);
+    });
+    return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 /** Once the screens have been drawn again (and a screen that went has handed its saves over). */

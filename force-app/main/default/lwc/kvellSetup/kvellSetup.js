@@ -124,7 +124,7 @@ const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
  */
 export default class KvellSetup extends LightningElement {
     @api today;
-    @api locations = []; // every location the admin can open: [{ id, name }]
+    @api locations = []; // every location the admin can open: [{ id, name, limited (kept to the people chosen) }]
     @api access; // who can open this one (kvellWhoOpens)
     newLocation = null; // Add a location: the name being typed, or null while it isn't open
     locationError = '';
@@ -342,8 +342,8 @@ export default class KvellSetup extends LightningElement {
             { key: 'reasons', label: this.reasonsTitle },
             { key: 'special', label: 'Special days' },
             { key: 'channels', label: Word('messages', this.words) },
-            // SETUP-100: only where there are several to keep apart.
-            ...(this.hasLocations ? [{ key: 'whoOpens', label: `Who can open this ${word('location', this.words)}` }] : []),
+            // SETUP-100: only where there are several to keep apart, or the one isn't every admin's.
+            ...(this.hasWhoOpens ? [{ key: 'whoOpens', label: `Who can open this ${word('location', this.words)}` }] : []),
             { key: 'import', label: 'Import from a spreadsheet', short: 'Import' }
         ].map((s) => {
             const current = s.key === this.section;
@@ -380,8 +380,13 @@ export default class KvellSetup extends LightningElement {
         return (this.locations ?? []).length > 1;
     }
 
+    /** Once open it stays, though the only location has just been opened to every admin there. */
+    get hasWhoOpens() {
+        return this.hasLocations || this.section === 'whoOpens' || Boolean(this.locations?.[0]?.limited);
+    }
+
     get isWhoOpens() {
-        return this.section === 'whoOpens' && this.hasLocations;
+        return this.section === 'whoOpens';
     }
 
     passNeedAccess() {

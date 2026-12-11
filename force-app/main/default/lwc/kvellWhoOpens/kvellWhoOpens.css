@@ -10,6 +10,10 @@
     margin: 0 0 var(--kv-space-3);
 }
 
+.asking {
+    margin-top: var(--kv-space-3);
+}
+
 .who {
     font-size: var(--kv-text-sm);
 }

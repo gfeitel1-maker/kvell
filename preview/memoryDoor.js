@@ -89,9 +89,10 @@ export function runsOn(d, day) {
 /**
  * A door over `records` (changed in place, so a test can add to them between calls).
  * `start`: the clock's first time (ms); `me`: the signed-in admin's id; `users`: { id: first name }, every
- * Kvell admin there is; `overseers`: the ids of those who open every location.
+ * Kvell admin there is; `overseers`: the ids of those who open every location; `left`: the ids in `users`
+ * of those who are Kvell admins no longer.
  */
-export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me] } = {}) {
+export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [] } = {}) {
     for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
     let time = start;
     let n = 0;
@@ -185,18 +186,24 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             after.everyone = step.everyone;
             write('Kvell_Center__c', step.id, { Only_People_Chosen__c: !step.everyone });
         } else if (step.add) {
-            if (!(step.add in users)) throw refused('That person isn\'t a Kvell admin now, so they can\'t be chosen. Nothing was saved.');
+            if (!(step.add in users) || left.includes(step.add)) throw refused('That person isn\'t a Kvell admin now, so they can\'t be chosen. Nothing was saved.');
             chosen.add(`${step.id} ${step.add}`);
             after.added = step.add;
         } else {
+            if (step.remove === current.OwnerId) {
+                // The overseer putting the owner out becomes it.
+                Object.assign(before, { owner: step.remove });
+                Object.assign(after, { owner: actor });
+                write('Kvell_Center__c', step.id, { OwnerId: actor });
+            }
             chosen.delete(`${step.id} ${step.remove}`);
             after.removed = step.remove;
         }
         return entry('Kvell_Center__c', step.id, 'whoOpens', step.name || 'It', before, after);
     }
 
-    const notWhoOpens = (o, field) => {
-        if (o === 'Kvell_Center__c' && (field === 'OwnerId' || field === 'Only_People_Chosen__c')) throw refused(`Who can open this ${word('location', 'location')} is changed in Setup. Nothing was saved.`);
+    const notWhoOpens = (o, field, nothing = 'Nothing was saved.') => {
+        if (o === 'Kvell_Center__c' && (field === 'OwnerId' || field === 'Only_People_Chosen__c')) throw refused(`Who can open this ${word('location', 'location')} is changed in Setup. ${nothing}`);
     };
 
     /** HIST-21: every record `named` touches or points at (any id anywhere in it) must belong here. */
@@ -535,6 +542,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                     const now = {};
                     const back = {};
                     for (const field of Object.keys(r.before ?? {})) {
+                        notWhoOpens(r.o, field, 'Nothing was undone.');
                         now[field] = current[field] ?? null;
                         back[field] = remapped(r.before[field]);
                     }
@@ -596,7 +604,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
          */
         load(from, to, location) {
             const at = now();
-            const locations = byName().map((c) => ({ id: c.Id, name: c.Name }));
+            const locations = byName().map((c) => ({ id: c.Id, name: c.Name, limited: Boolean(c.Only_People_Chosen__c) }));
             const mine = (locations.find((l) => l.id === location) ?? locations[0])?.id ?? null;
             const out = clone(records);
             if (records.centers.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
@@ -608,8 +616,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             const c = open().find((x) => x.Id === location);
             if (!c) throw new Error(GONE());
             const canChange = overseers.includes(me);
-            const how = (id) => (overseers.includes(id) ? 'overseer' : c.OwnerId === id ? 'owner' : chosen.has(`${c.Id} ${id}`) ? 'chosen' : null);
-            const people = Object.entries(users).map(([id, name]) => ({ id, name, opens: opens(id, c), how: how(id) })).filter((p) => canChange || p.opens);
+            const how = (id) => (left.includes(id) ? (chosen.has(`${c.Id} ${id}`) ? 'gone' : null) : overseers.includes(id) ? 'overseer' : c.OwnerId === id ? 'owner' : chosen.has(`${c.Id} ${id}`) ? 'chosen' : null);
+            const people = Object.entries(users).map(([id, name]) => ({ id, name, opens: !left.includes(id) && opens(id, c), how: how(id) })).filter((p) => (canChange ? p.how || !left.includes(p.id) : p.opens));
             return { location, everyone: !c.Only_People_Chosen__c, canChange, more: false, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
         },
         /** One change through the door, as KvellDoor.apply answers it; `by` plays another admin. */

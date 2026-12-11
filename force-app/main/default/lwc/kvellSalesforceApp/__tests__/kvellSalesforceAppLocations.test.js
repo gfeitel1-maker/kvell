@@ -452,6 +452,10 @@ const onlyChosen = (...ids) => {
 const letIn = (id) => door.apply({ seen: door.now(), location: id, steps: [{ op: 'whoOpens', o: 'Kvell_Center__c', id, add: 'u1' }] }, { by: 'u2' });
 const letOut = (id) => door.apply({ seen: door.now(), location: id, steps: [{ op: 'whoOpens', o: 'Kvell_Center__c', id, remove: 'u1' }] }, { by: 'u2' });
 const alertSaid = (el) => el.shadowRoot.querySelector('[role="alert"]')?.textContent;
+const look = async () => {
+    window.dispatchEvent(new Event('focus'));
+    await settle(30);
+};
 const NONE = 'There is nothing in Kvell you can open. Ask whoever looks after Kvell to let you in.';
 
 describe('none to open', () => {
@@ -486,6 +490,53 @@ describe('none to open', () => {
         expect([inApp(el, 'c-kvell-first-run'), inApp(el, 'c-kvell-home') !== null]).toEqual([null, true]);
         expect(door.records.centers).toHaveLength(3);
         expect(roomAt('birch-room-01').Child_Count__c).not.toBe(5);
+    });
+
+    test('ACCESS-47 let back in, the next look finds it: saving works again, and what was typed is still there', async () => {
+        onlyChosen('birch');
+        const el = await opened();
+        await openScreen(el, 'setup');
+        const box = () => setup(el).querySelector('[data-field="name"]');
+        letOut('birch');
+        // Found by the look's own reload, after another admin's change: nothing is said of that change.
+        changesSince.mockResolvedValueOnce({ now: door.now(), me: 'u1', entries: [{ id: 'e1', by: 'Jordan', byId: 'u2', label: 'Changed a room' }] });
+        await look();
+        const shut = "Birch Example can't be opened any more, so nothing more can be saved there.";
+        expect([alertSaid(el), inApp(el, '[data-note="frame"]')?.textContent ?? '']).toEqual([shut, '']);
+        await type(box(), 'Birch Renamed');
+        await settle(20);
+        expect([box().value, sent().length]).toEqual(['Birch Renamed', 0]);
+        // Still out, and a load that fails: said the same.
+        await look();
+        loadCenter.mockRejectedValueOnce({ body: { message: 'Salesforce is busy.' } });
+        await look();
+        expect(alertSaid(el)).toBe(shut);
+        letIn('birch');
+        await look();
+        expect([alertSaid(el), app(el).location, box().value]).toEqual([undefined, 'birch', 'Birch Renamed']);
+        box().dispatchEvent(new CustomEvent('change'));
+        setup(el).querySelector('[data-action="try-again"], [data-action="save"]')?.click();
+        await settle(20);
+        expect(door.records.centers.find((c) => c.Id === 'birch').Name).toBe('Birch Renamed');
+    });
+
+    test('ACCESS-47 SHOW-137 lost during a switch: what was refused is said, what was typed waits, and it is there once let back in', async () => {
+        onlyChosen('birch', 'maple');
+        const el = await opened();
+        await openScreen(el, 'setup');
+        letOut('birch');
+        letOut('maple');
+        type(setup(el).querySelector('[data-field="name"]'), 'Birch Renamed'); // its save still going
+        app(el).dispatchEvent(new CustomEvent('switchlocation', { detail: { id: 'maple' } }));
+        await settle(40);
+        expect(app(el)).toBeNull();
+        expect(alertSaid(el)).toContain(NONE);
+        expect(alertSaid(el)).toMatch(/Birch Example: .*can't be opened any more/);
+        letIn('birch');
+        el.shadowRoot.querySelector('button').click(); // Try again
+        await settle(20);
+        await openScreen(el, 'setup');
+        expect([app(el).location, setup(el).querySelector('[data-field="name"]').value]).toEqual(['birch', 'Birch Renamed']);
     });
 
     test('ACCESS-47 a first setup left open makes no location, whether another is there to open or not', () => {
@@ -593,14 +644,13 @@ describe('all locations', () => {
         });
         loadCenter.mockClear();
         await all(el);
-        expect(answers.map((a) => a.id)).toEqual(['birch']);
-        answers[0].go();
+        // The one shown isn't read: its line is what its own screens hold.
+        expect(answers.map((a) => a.id)).toEqual(['maple']);
+        answers[0].reject(new Error('no'));
         await settle();
-        answers[1].reject(new Error('no'));
-        await settle();
-        expect(answers.map((a) => a.id)).toEqual(['birch', 'maple', 'willow']);
+        expect(answers.map((a) => a.id)).toEqual(['maple', 'willow']);
         expect(lines(el).map((b) => b.querySelector('.note')?.textContent ?? 'counts')).toEqual(['counts', "Couldn't be read", 'Loading…']);
-        answers[2].resolve(door.load(null, null, 'birch')); // another answers: never shown as that one's
+        answers[1].resolve(door.load(null, null, 'birch')); // another answers: never shown as that one's
         await settle();
         expect(line(el, 'willow').querySelector('.note').textContent).toBe("Couldn't be read");
         expect([app(el).data, app(el).location, alertSaid(el)]).toEqual([data, 'birch', undefined]);
@@ -620,6 +670,98 @@ describe('all locations', () => {
         window.dispatchEvent(new Event('focus'));
         await settle();
         expect(loadCenter).not.toHaveBeenCalled();
+    });
+
+    /** loadCenter answered by hand: [{ id, go() }], as each is asked for. */
+    const byHand = () => {
+        const asked = [];
+        loadCenter.mockClear();
+        loadCenter.mockImplementation(({ fromDate, toDate, locationId }) => {
+            const a = held();
+            asked.push({ id: locationId, go: () => a.resolve(door.load(fromDate, toDate, locationId)) });
+            return a.promise;
+        });
+        return asked;
+    };
+    const answerAll = async (asked) => {
+        for (let i = 0; i < asked.length; i++) {
+            asked[i].go();
+            await settle(4);
+        }
+    };
+    const later = async (ms) => {
+        Date.now.mockReturnValue(Date.now() + ms);
+        window.dispatchEvent(new Event('focus'));
+        await settle();
+    };
+    const said = (el) => lines(el).map((b) => b.querySelector('.note')?.textContent ?? 'counts');
+
+    test('SHOW-141 read again, each line keeps what it said until its new answer; never again while still reading, and two minutes from when it ended', async () => {
+        const el = await opened();
+        const asked = byHand();
+        await all(el);
+        await later(119000); // slow
+        await answerAll(asked);
+        expect([asked.length, said(el)]).toEqual([2, ['counts', 'counts', 'counts']]);
+        await later(119000);
+        expect(asked).toHaveLength(2); // well over two minutes from its beginning, not from its end
+        await later(2000);
+        expect([asked.length, said(el)]).toEqual([3, ['counts', 'counts', 'counts']]);
+        await later(500000);
+        expect(asked).toHaveLength(3); // still reading
+    });
+
+    test('SHOW-141 one that never answers is given up on, so the rest are read', async () => {
+        const el = await opened();
+        const limits = [];
+        const real = window.setTimeout;
+        jest.spyOn(window, 'setTimeout').mockImplementation((f, ms, ...rest) => (ms === 30000 ? limits.push(f) : real(f, ms, ...rest)));
+        const asked = byHand();
+        await all(el);
+        expect([asked.map((a) => a.id), limits.length]).toEqual([['maple'], 1]);
+        limits[0]();
+        await settle();
+        expect([asked.map((a) => a.id), said(el)]).toEqual([['maple', 'willow'], ['counts', "Couldn't be read", 'Loading…']]);
+        asked[0].go(); // too late to be shown
+        asked[1].go();
+        await settle();
+        expect(said(el)).toEqual(['counts', "Couldn't be read", 'counts']);
+    });
+
+    test('SHOW-141 the shown location\'s line is always what its own screens say, though they change after it was read', async () => {
+        const el = await opened();
+        await all(el);
+        const before = counts(line(el, 'birch')).requests;
+        const asked = byHand();
+        door.records.requests.push({ Id: 'birch-req', Center__c: 'birch', Teacher__c: null, Status__c: 'New', Source__c: 'Paste', Start_Date__c: DAY });
+        changesSince.mockResolvedValueOnce({ now: door.now(), me: 'u1', entries: [{ id: 'e-other', by: 'Jordan', byId: 'u2', label: 'Added a request' }] });
+        await later(20000);
+        await answerAll(asked);
+        const badge = inApp(el, 'c-kvell-nav').items.find((i) => i.key === 'leave').badgeWords;
+        expect(parseInt(counts(line(el, 'birch')).requests, 10)).toBe(parseInt(before, 10) + 1);
+        expect(badge).toContain(String(parseInt(before, 10) + 1));
+        expect(asked.map((a) => a.id)).toEqual(['birch']); // the look's own load, no reading of them all
+    });
+
+    test('SHOW-140 SHOW-141 the list is what the last answer names: one added while it is read joins it, one taken away goes', async () => {
+        onlyChosen('birch', 'maple', 'willow');
+        const el = await opened();
+        const asked = byHand();
+        await all(el);
+        letOut('willow');
+        door.records.centers.push({ ...door.records.centers[0], Id: 'cedar', Name: 'Cedar Example', Only_People_Chosen__c: false });
+        await answerAll(asked);
+        expect(asked.map((a) => a.id)).toEqual(['maple', 'cedar']);
+        expect(lines(el).map((b) => b.querySelector('.name').textContent)).toEqual(['Birch Example', 'Cedar Example', 'Maple Example']);
+    });
+
+    test('SHOW-141 closing Kvell stops the reading', async () => {
+        const el = await opened();
+        const asked = byHand();
+        await all(el);
+        el.remove();
+        await answerAll(asked);
+        expect(asked).toHaveLength(1);
     });
 
     test('SHOW-141 leaving it stops the reading', async () => {
@@ -705,7 +847,81 @@ describe('who can open this location', () => {
         expect([...who(el).querySelectorAll('li')].map((l) => l.textContent)).toEqual(['Dana', 'JordanKvell overseer']);
     });
 
-    test('SETUP-100 with one location there is none of it', async () => {
+    test('SETUP-102 opening a limited one to every Kvell admin takes a press of its button; Cancel, or choosing back, leaves it', async () => {
+        const el = await opened();
+        await start(el);
+        await pick(el, who(el).querySelector('[value="chosen"]'), true);
+        applyChange.mockClear();
+        const button = (name) => who(el).querySelector(`[data-action="${name}"]`);
+        const marked = () => [...who(el).querySelectorAll('input[type="radio"]')].map((i) => i.checked);
+        await pick(el, who(el).querySelector('[value="everyone"]'), true); // as an arrow key does
+        expect([applyChange.mock.calls.length, button('open-to-everyone').textContent, marked()]).toEqual([0, 'Open this location to every Kvell admin', [true, false]]);
+        expect(who(el).textContent).toContain("They could then see and change everything here, absence reasons too. Undo can't take it back.");
+        await pick(el, who(el).querySelector('[value="chosen"]'), true); // and back
+        expect([applyChange.mock.calls.length, button('open-to-everyone'), marked()]).toEqual([0, null, [false, true]]);
+        await pick(el, who(el).querySelector('[value="everyone"]'), true);
+        button('keep-limited').click();
+        await settle(4);
+        expect([applyChange.mock.calls.length, button('open-to-everyone'), marked()]).toEqual([0, null, [false, true]]);
+        expect(who(el).activeElement.value).toBe('chosen');
+        await pick(el, who(el).querySelector('[value="everyone"]'), true);
+        button('open-to-everyone').click();
+        await settle(30);
+        expect([applyChange.mock.calls.length, button('open-to-everyone'), marked()]).toEqual([1, null, [true, false]]);
+        expect(who(el).activeElement.value).toBe('everyone');
+        expect(door.records.centers.find((c) => c.Id === 'birch').Only_People_Chosen__c).toBe(false);
+    });
+
+    test('SETUP-100 ACCESS-43 the owner can be put out, the overseer doing so becoming it; someone chosen who is a Kvell admin no longer can be taken off', async () => {
+        const left = [];
+        door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Casey Example' }, left });
+        Object.assign(door.records.centers.find((c) => c.Id === 'birch'), { Only_People_Chosen__c: true, OwnerId: 'u2' });
+        door.apply({ seen: door.now(), location: 'birch', steps: [{ op: 'whoOpens', o: 'Kvell_Center__c', id: 'birch', add: 'u3' }] });
+        left.push('u3');
+        const el = await opened();
+        await start(el);
+        expect(people(el)).toEqual([['u3', true, false], ['u1', true, true], ['u2', true, false]]);
+        expect([...who(el).querySelectorAll('.people label')].map((l) => l.textContent)).toEqual(['Casey ExampleNot a Kvell admin any more', 'DanaKvell overseer', 'JordanOwner']);
+        await pick(el, who(el).querySelector('[data-id="u2"]'), false);
+        expect([people(el).at(-1), door.records.centers.find((c) => c.Id === 'birch').OwnerId]).toEqual([['u2', false, false], 'u1']);
+        await pick(el, who(el).querySelector('[data-id="u3"]'), false);
+        expect(people(el).map(([id]) => id)).toEqual(['u1', 'u2']);
+    });
+
+    test('SETUP-101 of two answers about who can open it, the one asked for last stands, whichever lands last', async () => {
+        const el = await opened();
+        const answers = [];
+        whoCanOpen.mockImplementation(() => {
+            const a = held();
+            answers.push(a);
+            return a.promise;
+        });
+        await start(el);
+        app(el).dispatchEvent(new CustomEvent('needaccess'));
+        const people1 = (name) => ({ everyone: false, canChange: false, more: false, people: [{ id: 'x', name, opens: true, how: 'chosen' }] });
+        answers[1].resolve(people1('Newer'));
+        await settle(4);
+        answers[0].resolve(people1('Older'));
+        await settle(4);
+        expect(who(el).querySelector('li').textContent).toBe('Newer');
+    });
+
+    test('SETUP-100 the only location, limited: it is there, and stays while it is open once every Kvell admin may open it', async () => {
+        door = memoryDoor(recordsOfLocations(exampleLocations(DAY).slice(0, 1)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan' } });
+        door.records.centers[0].Only_People_Chosen__c = true;
+        const el = await opened();
+        expect((await start(el)).textContent).toContain('Who can open this location');
+        await pick(el, who(el).querySelector('[value="everyone"]'), true);
+        who(el).querySelector('[data-action="open-to-everyone"]').click();
+        await settle(30);
+        expect(who(el).querySelector('[role="status"]').textContent).toBe('Saved.');
+        expect(setup(el).querySelector('[data-section="whoOpens"]')).not.toBeNull();
+        setup(el).querySelector('[data-section="words"]').click();
+        await settle(4);
+        expect(setup(el).querySelector('[data-section="whoOpens"]')).toBeNull();
+    });
+
+    test('SETUP-100 with one location, every Kvell admin\'s, there is none of it', async () => {
         door = memoryDoor(recordsOfLocations(exampleLocations(DAY).slice(0, 1)), { start: NOW, me: 'u1' });
         const el = await opened();
         expect(await start(el)).toBeNull();
