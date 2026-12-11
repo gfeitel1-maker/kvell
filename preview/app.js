@@ -109,7 +109,7 @@ function showLocation(id) {
         app = next;
         listen();
         const { name } = center.locations().find((l) => l.id === id);
-        setTimeout(() => (next.notice = { text: `Now showing ${name}.`, more: true })); // SHOW-139
+        setTimeout(() => (next.announced = `Now showing ${name}.`)); // SHOW-139
     });
 }
 // ?form=1 shows the teacher's time-off form as a teacher sees it from the link (FORM-1). Nothing is

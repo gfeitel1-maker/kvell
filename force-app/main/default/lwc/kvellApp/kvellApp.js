@@ -104,6 +104,7 @@ export default class KvellApp extends LightningElement {
         this._leaving = Boolean(value);
         if (!this._leaving) return;
         this.menuOpen = false;
+        this.locationsOpen = false;
         this.cover = quiet(this.cover);
         this.update({ request: null });
     }
@@ -113,7 +114,8 @@ export default class KvellApp extends LightningElement {
     frameNote = ''; // what Undo did, or whose changes just arrived (HIST-9, HIST-11)
     undoToken = null; // the Undo waiting for its answer
     _notice;
-    stepping = false; // the keyboard is stepping through the locations (SHOW-139)
+    @api announced = ''; // the location now shown, for screen readers: its name is on screen already (SHOW-139)
+    locationsOpen = false; // the list of locations is open
 
     connectedCallback() {
         if (this.arrived) this.focusNext = 'title';
@@ -126,6 +128,12 @@ export default class KvellApp extends LightningElement {
             this.searchKey(event);
         };
         window.addEventListener('keydown', this.onKey);
+        // A click anywhere else closes the list of locations.
+        this.onClick = () => {
+            if (!this.clickedLocations) this.locationsOpen = false;
+            this.clickedLocations = false;
+        };
+        window.addEventListener('click', this.onClick);
         this.phoneQuery = window.matchMedia?.(PHONE);
         this.phone = Boolean(this.phoneQuery?.matches);
         this.onPhone = (event) => {
@@ -139,6 +147,7 @@ export default class KvellApp extends LightningElement {
     disconnectedCallback() {
         clearInterval(this.clockTimer);
         window.removeEventListener('keydown', this.onKey);
+        window.removeEventListener('click', this.onClick);
         window.removeEventListener('afterprint', this.afterPrint);
         this.phoneQuery?.removeEventListener?.('change', this.onPhone);
     }
@@ -203,43 +212,59 @@ export default class KvellApp extends LightningElement {
         return (this.locations ?? []).length > 1;
     }
 
+    get locationName() {
+        return this.locations.find((l) => l.id === this.location)?.name ?? Word('location', this.words);
+    }
+
+    get locationLabel() {
+        return `${Word('location', this.words)}: ${this.locationName}`;
+    }
+
+    get locationsExpanded() {
+        return String(this.locationsOpen);
+    }
+
     get locationChoices() {
-        return this.locations.map((l) => ({ ...l, selected: l.id === this.location }));
+        return this.locations.map((l) => {
+            const here = l.id === this.location;
+            return { ...l, current: here ? 'true' : null, className: `location-choice kv-focus${here ? ' kv-selected' : ''}` };
+        });
     }
 
-    get locationWord() {
-        return Word('location', this.words);
+    toggleLocations() {
+        this.locationsOpen = !this.locationsOpen;
     }
 
-    /** SHOW-139: the keyboard steps through the locations; the one it stops on is chosen with Enter, or on leaving the field. */
+    /** A click on the list or its button isn't one elsewhere. */
+    noteLocationClick() {
+        this.clickedLocations = true;
+    }
+
     locationKey(event) {
-        if (event.key === 'Enter' && this.stepping) {
-            event.preventDefault();
-            this.leaveLocation(event);
-        } else if (event.key === 'Escape') {
-            this.stepping = false;
-            event.target.value = this.location;
-        } else if (event.key !== 'Tab') this.stepping = true;
+        if (event.key !== 'Escape' || !this.locationsOpen) return;
+        event.stopPropagation();
+        this.closeLocations();
     }
 
-    locationPointer() {
-        this.stepping = false;
+    /** Focus gone elsewhere (a Tab); to nowhere is a press Safari gives no focus, which the click answers. */
+    leaveLocations(event) {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) this.locationsOpen = false;
     }
 
-    leaveLocation(event) {
-        this.stepping = false;
-        this.chooseLocation(event);
+    closeLocations() {
+        this.locationsOpen = false;
+        this.focusNext = 'location';
     }
 
     /** Another location chosen: whatever holds the records shows it. Only an import still saving says so and stays (SHOW-35). */
     chooseLocation(event) {
-        const id = event.target.value;
-        if (this.stepping || id === this.location) return;
+        const { id } = event.currentTarget.dataset;
         const label = this.locations.find((l) => l.id === id)?.name ?? '';
-        if (this.mustStay(`location:${id}`, label)) {
-            event.target.value = this.location;
+        if (id === this.location || this.mustStay(`location:${id}`, label)) {
+            this.closeLocations();
             return;
         }
+        this.locationsOpen = false;
         this.dispatchEvent(new CustomEvent('switchlocation', { detail: { id } }));
     }
 
@@ -261,14 +286,14 @@ export default class KvellApp extends LightningElement {
         this.show(target);
     }
 
-    /** Changes made elsewhere that just arrived (D93): said in the frame until the next screen; with `more`, after what it says already. */
+    /** Changes made elsewhere that just arrived (D93): said in the frame until the next screen. */
     @api
     get notice() {
         return this._notice;
     }
     set notice(value) {
         this._notice = value;
-        if (value?.text) this.frameNote = value.more && this.frameNote ? `${this.frameNote} ${value.text}` : value.text;
+        if (value?.text) this.frameNote = value.text;
     }
 
     /** Undo can't be used: nothing of this tab's to take back, or one Undo is still waiting. */
@@ -1042,6 +1067,7 @@ export default class KvellApp extends LightningElement {
         else if (to === 'tab') this.template.querySelector('.kv-tab[aria-selected="true"]').focus();
         else if (to === 'menu') this.template.querySelector('[data-menu-title]').focus();
         else if (to === 'search') this.template.querySelector('[data-search="menu"]').focusInput();
+        else if (to === 'location') this.template.querySelector('[data-action="location"]')?.focus();
         else if (to === 'menu-button') this.template.querySelector('.menu-button').focus();
         else if (to.stretch) {
             const home = this.template.querySelector('c-kvell-home');

@@ -134,6 +134,11 @@ export function keep(key, ed) {
     else keptDrafts.delete(key);
 }
 
+/** Something else a screen holds for this location while it is away (an import's review, IMPORT-14): given back by kept. */
+export function hold(key, value) {
+    keptDrafts.set(key, value);
+}
+
 export function kept(key) {
     return keptDrafts.get(key) ?? null;
 }

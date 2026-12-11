@@ -49,10 +49,24 @@ const app = (el) => el.shadowRoot.querySelector('c-kvell-app');
 const inApp = (el, selector) => app(el).shadowRoot.querySelector(selector);
 const picker = (el) => inApp(el, '[data-action="location"]');
 const choose = async (el, id, turns) => {
-    picker(el).value = id;
-    picker(el).dispatchEvent(new CustomEvent('change'));
+    picker(el).click();
+    await settle(1);
+    choice(el, id).click();
     await settle(turns);
 };
+const choices = (el) => [...app(el).shadowRoot.querySelectorAll('.location-list button')];
+const choice = (el, id) => choices(el).find((b) => b.dataset.id === id);
+const pickerName = (el) => picker(el).textContent.trim();
+/** The locations the list offers. */
+const offered = async (el) => {
+    picker(el).click();
+    await settle(1);
+    const names = choices(el).map((b) => b.textContent);
+    picker(el).click();
+    await settle(1);
+    return names;
+};
+const heard = (el) => inApp(el, '[data-note="location"]').textContent;
 const save = (el, change) => app(el).dispatchEvent(new CustomEvent('save', { detail: { change } }));
 const childCount = (id, n, token) => ({ type: 'saveRecord', kind: 'room', record: { id, childCount: n }, token });
 const roomAt = (id) => door.records.rooms.find((r) => r.Id === id);
@@ -78,16 +92,16 @@ const type = async (input, value) => {
 describe('several locations', () => {
     test('SHOW-136 DATA-39 the location shown and the way to another, on every screen; its records are its own', async () => {
         const el = await opened();
-        expect([picker(el).getAttribute('aria-label'), picker(el).value, [...picker(el).options].map((o) => o.textContent)])
-            .toEqual(['Location', 'birch', ['Birch Example', 'Maple Example', 'Willow Example']]);
+        expect([picker(el).getAttribute('aria-label'), pickerName(el), await offered(el)])
+            .toEqual(['Location: Birch Example', 'Birch Example', ['Birch Example', 'Maple Example', 'Willow Example']]);
         expect(app(el).data.center.name).toBe('Birch Example');
         for (const list of ['rooms', 'teachers', 'usualBlocks', 'absences']) expect(app(el).data[list].every((r) => r.id.startsWith('birch-'))).toBe(true);
         for (const screen of ['day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'setup', 'home']) {
             await openScreen(el, screen);
-            expect([screen, picker(el).value]).toEqual([screen, 'birch']);
+            expect([screen, pickerName(el)]).toEqual([screen, 'Birch Example']);
         }
         await choose(el, 'maple');
-        expect([picker(el).value, app(el).data.center.name, app(el).data.center.openTime]).toEqual(['maple', 'Maple Example', '06:30']);
+        expect([pickerName(el), app(el).data.center.name, app(el).data.center.openTime]).toEqual(['Maple Example', 'Maple Example', '06:30']);
         expect(app(el).data.teachers.length).toBeGreaterThan(0);
         for (const list of ['rooms', 'teachers', 'usualBlocks']) expect(app(el).data[list].every((r) => r.id.startsWith('maple-'))).toBe(true);
         // Focus is on the new screen's title; the last screen isn't carried over.
@@ -105,7 +119,7 @@ describe('several locations', () => {
     test('SHOW-136 the word is the center\'s own', async () => {
         door.records.centers[0] = { ...door.records.centers[0], Words__c: '{"location":"campus"}' };
         const el = await opened();
-        expect(picker(el).getAttribute('aria-label')).toBe('Campus');
+        expect(picker(el).getAttribute('aria-label')).toBe('Campus: Birch Example');
     });
 
     test('SHOW-137 HIST-22 switching mid-save: the save finishes at its own location first, then the other loads', async () => {
@@ -151,11 +165,14 @@ describe('several locations', () => {
 
     test('SHOW-137 a save refused on the way is said at the next location, naming the one it was at', async () => {
         const el = await opened();
+        picker(el).click();
+        await settle(1);
         applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Salesforce said no.' });
         save(el, childCount('birch-room-01', 5, 'a'));
-        await choose(el, 'maple', 30);
+        choice(el, 'maple').click();
+        await settle(30);
         expect(app(el).data.center.name).toBe('Maple Example');
-        expect(inApp(el, '[data-note="frame"]').textContent).toBe('Birch Example: Salesforce said no. Now showing Maple Example.');
+        expect(inApp(el, '[data-note="frame"]').textContent).toBe('Birch Example: Salesforce said no.');
         expect(el.shadowRoot.querySelector('[role="alert"]')).toBeNull();
     });
 
@@ -183,7 +200,7 @@ describe('several locations', () => {
         expect(app(el).data.center.name).toBe('Willow Example');
         expect(app(el).data.teachers).toEqual([]);
         expect(app(el).history).toBeNull();
-        expect(inApp(el, '[data-note="frame"]').textContent).toBe('Now showing Willow Example.');
+        expect(inApp(el, '[data-note="frame"]').textContent).toBe('');
         expect(loadCenter.mock.calls.length).toBe(before);
     });
 
@@ -226,7 +243,7 @@ describe('several locations', () => {
         await openScreen(el, 'setup');
         Object.defineProperty(inApp(el, 'c-kvell-setup'), 'isStillSaving', { value: () => true });
         await choose(el, 'maple');
-        expect([app(el).data.center.name, picker(el).value]).toEqual(['Birch Example', 'birch']);
+        expect([app(el).data.center.name, pickerName(el)]).toEqual(['Birch Example', 'Birch Example']);
         expect(inApp(el, '.leave-status').textContent).toContain('choose Maple Example again');
         await choose(el, 'maple');
         expect(app(el).data.center.name).toBe('Maple Example');
@@ -269,68 +286,64 @@ describe('several locations', () => {
 
     test('SHOW-137 every refusal on the way is said, though a later change saves, with what a screen left to say', async () => {
         const el = await opened();
+        picker(el).click();
+        await settle(1);
         applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Salesforce said no.' });
         save(el, childCount('birch-room-01', 5, 'a'));
         save(el, childCount('birch-room-02', 7, 'b'));
-        picker(el).value = 'maple';
-        picker(el).dispatchEvent(new CustomEvent('change'));
+        choice(el, 'maple').click();
         tellFrame('Not sent: choose who to tell.');
         await settle(40);
         expect(roomAt('birch-room-02').Child_Count__c).toBe(7);
         const note = inApp(el, '[data-note="frame"]').textContent;
         expect(note).toContain('Birch Example: Salesforce said no.');
         expect(note).toContain('Not sent: choose who to tell.');
-        expect(note).toContain('Now showing Maple Example.');
     });
 
-    /** The keyboard moves the list to a location, as the browser does: a key, then a change. */
-    const step = async (el, id) => {
-        picker(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
-        picker(el).value = id;
-        picker(el).dispatchEvent(new CustomEvent('change'));
-        await settle();
-    };
-    const key = (el, name) => picker(el).dispatchEvent(new KeyboardEvent('keydown', { key: name, cancelable: true }));
-
-    test('SHOW-139 by keyboard, a location is chosen with Enter or on leaving the list, never as it is stepped through; Escape goes back', async () => {
+    test('SHOW-139 a button with the location\'s name opens the list, the one shown chosen in it; Escape, a click elsewhere or tabbing away closes it', async () => {
         const el = await opened();
-        loadCenter.mockClear();
-        await step(el, 'maple');
-        await step(el, 'willow');
-        expect([app(el).location, loadCenter.mock.calls.length]).toEqual(['birch', 0]);
-        key(el, 'Escape');
-        expect(picker(el).value).toBe('birch');
-        picker(el).dispatchEvent(new CustomEvent('blur'));
-        await settle();
-        expect(app(el).location).toBe('birch');
-        await step(el, 'willow');
-        key(el, 'Enter');
-        await settle();
-        expect(app(el).location).toBe('willow');
-        await step(el, 'maple');
-        expect(app(el).location).toBe('willow');
-        picker(el).dispatchEvent(new CustomEvent('blur'));
-        await settle();
-        expect(app(el).location).toBe('maple');
-        // With the mouse, at once.
-        picker(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
-        picker(el).dispatchEvent(new CustomEvent('pointerdown'));
-        await choose(el, 'birch');
-        expect(app(el).location).toBe('birch');
+        const open = async () => {
+            picker(el).focus();
+            picker(el).click();
+            await settle(1);
+            expect([picker(el).getAttribute('aria-expanded'), choices(el).length]).toEqual(['true', 3]);
+        };
+        const closed = () => expect([picker(el).getAttribute('aria-expanded'), choices(el).length, app(el).location]).toEqual(['false', 0, 'birch']);
+        closed();
+        await open();
+        expect(choices(el).map((b) => [b.getAttribute('aria-current'), b.classList.contains('kv-selected')])).toEqual([['true', true], [null, false], [null, false]]);
+        choice(el, 'maple').focus();
+        choice(el, 'maple').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+        await settle(1);
+        closed();
+        expect(app(el).shadowRoot.activeElement).toBe(picker(el));
+        await open();
+        inApp(el, '.title').click();
+        await settle(1);
+        closed();
+        await open();
+        inApp(el, '.title').focus(); // to another control
+        await settle(1);
+        closed();
+        await open();
+        choice(el, 'birch').click(); // the one shown
+        await settle(1);
+        closed();
+        expect(app(el).shadowRoot.activeElement).toBe(picker(el));
     });
 
-    test('SHOW-139 the location now shown is said once its records are there; opening Kvell says nothing', async () => {
+    test('SHOW-139 the location now shown is said to a screen reader only, once its records are there; opening Kvell says nothing', async () => {
         const el = await opened();
-        expect(inApp(el, '[data-note="frame"]').textContent).toBe('');
+        expect(heard(el)).toBe('');
         const answer = held();
         loadCenter.mockImplementationOnce(({ fromDate, toDate, locationId }) => answer.promise.then(() => door.load(fromDate, toDate, locationId)));
         await choose(el, 'maple');
-        const status = inApp(el, '[data-note="frame"]');
-        expect([status.textContent, status.getAttribute('role')]).toEqual(['', 'status']);
+        const status = inApp(el, '[data-note="location"]');
+        expect([status.textContent, status.getAttribute('role'), status.className]).toEqual(['', 'status', 'sr']);
         answer.resolve();
         await settle();
-        expect(inApp(el, '[data-note="frame"]')).toBe(status);
-        expect(status.textContent).toBe('Now showing Maple Example.');
+        expect(inApp(el, '[data-note="location"]')).toBe(status);
+        expect([heard(el), inApp(el, '[data-note="frame"]').textContent]).toEqual(['Now showing Maple Example.', '']);
     });
 
     test('SHOW-136 SHOW-137 on a phone too: the one shown and the way to another', async () => {
@@ -340,10 +353,10 @@ describe('several locations', () => {
             expect(inApp(el, '.menu-button')).not.toBeNull();
             for (const screen of ['rooms', 'setup', 'home']) {
                 await openScreen(el, screen);
-                expect([screen, picker(el).value]).toEqual([screen, 'birch']);
+                expect([screen, pickerName(el)]).toEqual([screen, 'Birch Example']);
             }
             await choose(el, 'maple');
-            expect([picker(el).value, app(el).data.center.name]).toEqual(['maple', 'Maple Example']);
+            expect([pickerName(el), app(el).data.center.name]).toEqual(['Maple Example', 'Maple Example']);
         } finally {
             delete window.matchMedia;
         }
@@ -358,7 +371,7 @@ describe('several locations', () => {
         resetPage();
         window.localStorage.setItem('kvell.location', 'long-gone');
         const other = await opened();
-        expect([app(other).data.center.name, picker(other).value]).toEqual(['Birch Example', 'birch']);
+        expect([app(other).data.center.name, pickerName(other)]).toEqual(['Birch Example', 'Birch Example']);
     });
 
     test('SHOW-138 a browser that keeps nothing breaks nothing', async () => {
@@ -384,7 +397,7 @@ describe('several locations', () => {
         app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-03-01' } }));
         await settle();
         expect([app(el).data.center.name, app(el).location, app(el).undoable]).toEqual(['Birch Example', 'birch', null]);
-        expect(inApp(el, '[data-note="frame"]').textContent).toBe("Maple Example can't be opened any more. Now showing Birch Example.");
+        expect(inApp(el, '[data-note="frame"]').textContent).toBe("Maple Example can't be opened any more.");
     });
 
     test('DATA-39 SHOW-137 a location gone mid-save: its screens go first, and no message is drafted from another\'s records', async () => {
@@ -442,7 +455,7 @@ describe('SETUP-98 adding a location', () => {
         expect(error(el)).toBe('There is already a location called birch example.');
         expect(applyChange).not.toHaveBeenCalled();
         await add(el, ' Cedar Example ');
-        expect(picker(el).selectedOptions[0].textContent).toBe('Cedar Example');
+        expect(pickerName(el)).toBe('Cedar Example');
         expect(app(el).data.center).toMatchObject({ name: 'Cedar Example', openTime: '06:30', closeTime: '18:30', timeZone: 'America/Los_Angeles' });
         expect(app(el).data.rooms).toEqual([]);
         expect(inApp(el, 'c-kvell-first-run')).not.toBeNull();
@@ -457,7 +470,7 @@ describe('SETUP-98 adding a location', () => {
         await add(el, 'Cedar Example');
         expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('You can\'t do that here.');
         expect(setup(el).querySelector('[role="status"]').textContent).toBe('Cedar Example wasn\'t added.');
-        expect([picker(el).value, setup(el).querySelector('.new-location').value]).toEqual(['birch', 'Cedar Example']);
+        expect([pickerName(el), setup(el).querySelector('.new-location').value]).toEqual(['Birch Example', 'Cedar Example']);
     });
 
     test('pressed twice, it is sent once', async () => {
@@ -484,12 +497,36 @@ describe('SETUP-98 adding a location', () => {
         await add(el, 'Cedar Example');
         expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe("Kvell can't tell whether that saved; check it, then Try again.");
         expect(setup(el).querySelector('[role="status"]').textContent).toContain("Kvell can't tell whether Cedar Example was added.");
-        expect([picker(el).value, setup(el).querySelector('.new-location').value]).toEqual(['birch', 'Cedar Example']);
-        expect([...picker(el).options].map((o) => o.textContent)).toContain('Cedar Example');
+        expect([pickerName(el), setup(el).querySelector('.new-location').value]).toEqual(['Birch Example', 'Cedar Example']);
+        expect(await offered(el)).toContain('Cedar Example');
         setup(el).querySelector('[data-action="add-location"]').click();
         await settle();
         expect(error(el)).toBe('There is already a location called Cedar Example.');
         expect(applyChange).toHaveBeenCalledTimes(1);
+    });
+
+    test('SHOW-134 after one that can\'t be told, the next waits until the locations are read again, so a retry makes no twin', async () => {
+        const el = await opened();
+        await start(el);
+        applyChange.mockImplementationOnce(async ({ change }) => {
+            door.apply(change);
+            throw { body: { message: 'The request timed out.' } };
+        });
+        const offline = async () => {
+            throw { body: { message: 'Failed to fetch' } };
+        };
+        loadCenter.mockImplementationOnce(offline);
+        await add(el, 'Cedar Example');
+        loadCenter.mockImplementationOnce(offline);
+        await add(el, 'Cedar Example');
+        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe("Kvell couldn't read the locations again, so nothing was added. Try again.");
+        await add(el, 'Cedar Example');
+        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('There is already a location called Cedar Example.');
+        expect(applyChange).toHaveBeenCalledTimes(1);
+        // Another name goes ahead.
+        await add(el, 'Oak Example');
+        expect(door.records.centers.map((c) => c.Name).filter((n) => /Cedar|Oak/.test(n)).sort()).toEqual(['Cedar Example', 'Oak Example']);
+        expect(app(el).data.center.name).toBe('Oak Example');
     });
 
     test('refused after Cancel: the one sent is still named', async () => {
@@ -515,7 +552,7 @@ describe('SETUP-98 adding a location', () => {
         answer.resolve();
         await settle(40);
         expect(app(el).data.center.name).toBe('Maple Example');
-        expect([...picker(el).options].map((o) => o.textContent)).toContain('Cedar Example');
+        expect(await offered(el)).toContain('Cedar Example');
         changesSince.mockClear();
         window.dispatchEvent(new Event('focus'));
         await settle(2);
@@ -543,7 +580,7 @@ describe('SETUP-98 adding a location', () => {
         expect(setup(el).querySelector('.new-location')).toBeNull();
         await start(el);
         await add(el, 'Cedar Example');
-        expect([...picker(el).options].map((o) => o.textContent)).toEqual(['Birch Example', 'Cedar Example']);
+        expect(await offered(el)).toEqual(['Birch Example', 'Cedar Example']);
         await choose(el, 'birch');
         expect(app(el).data.rooms.length).toBeGreaterThan(0);
     });

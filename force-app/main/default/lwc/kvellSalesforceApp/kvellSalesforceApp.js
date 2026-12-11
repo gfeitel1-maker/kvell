@@ -10,7 +10,7 @@ import { noticeOf } from 'c/kvellChangeWords';
 import { saveSequence } from 'c/kvellSave';
 import { showLocation } from 'c/kvellAutosave';
 import { newLocationChange } from 'c/kvellLocations';
-import { word } from 'c/kvellWords';
+import { word, aWord } from 'c/kvellWords';
 import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
 import { todayIn } from 'c/coverageRules';
 
@@ -58,6 +58,8 @@ export default class KvellSalesforceApp extends LightningElement {
     leaving = false; // on the way to another location: the screens have gone, their saves are finishing
     visit = { key: 1, moved: false }; // one for each location shown, so the frame starts afresh at each
     lost = null; // the `here` that can't be opened any more, while its screens go
+    announced = ''; // the location now shown, once its records are there, for screen readers
+    unsure = false; // whether a location was added can't be told: the locations are read again before another is
     unsaid = []; // what was refused on the way to another location, said there
     adding = Promise.resolve(); // the last location asked for, answered
     gone = false; // Kvell was closed: another may be showing now, so this one changes nothing they share
@@ -195,6 +197,7 @@ export default class KvellSalesforceApp extends LightningElement {
         this.history = null;
         this.error = undefined;
         this.notice = said ? { text: said } : null;
+        this.announced = '';
         return this.openOnToday();
     }
 
@@ -207,6 +210,22 @@ export default class KvellSalesforceApp extends LightningElement {
         this.adding = Promise.all([this.queue, this.adding]).then(async () => {
             if (here !== this.here) return;
             this.begin();
+            if (this.unsure) {
+                // SETUP-98: it may be there, so the next waits until the locations have been read again.
+                await this.load(this.centeredOn());
+                await this.settled();
+                if (here !== this.here) return;
+                const there = this.locations.some((l) => l.name.trim().toLowerCase() === name.toLowerCase());
+                if (this.failed || there) {
+                    this.saving--;
+                    const loc = this.data?.words;
+                    this.notAdded(token, this.failed
+                        ? `Kvell couldn't read the ${word('locations', loc)} again, so nothing was added. Try again.`
+                        : `There is already ${aWord('location', loc)} called ${name}.`);
+                    return;
+                }
+                this.unsure = false;
+            }
             const answer = await this.door(newLocationChange(name, this.data, this.seen), here);
             if (here !== this.here) return; // another location is shown now: nothing of its is this one's to change
             this.saving--;
@@ -216,15 +235,20 @@ export default class KvellSalesforceApp extends LightningElement {
             const words = unknown ? unknownWords() : answer?.message || messageOf(null);
             // It may be there all the same: the locations are read again, so adding it twice is refused.
             if (unknown) {
+                this.unsure = true;
                 await this.load(this.centeredOn());
                 await this.settled();
                 if (here !== this.here) return;
             }
-            this.refused(words);
-            this.saved = { token, ok: false, error: words, said: null };
+            this.notAdded(token, words);
         });
         await this.adding;
         if (made && here === this.here) await this.goTo(made);
+    }
+
+    notAdded(token, words) {
+        this.refused(words);
+        this.saved = { token, ok: false, error: words, said: null };
     }
 
     load(date) {
@@ -274,7 +298,8 @@ export default class KvellSalesforceApp extends LightningElement {
             }
             if (this.visit.moved && !this.visit.said) {
                 this.visit = { ...this.visit, said: true };
-                this.notice = { text: [why, `Now showing ${this.nameOf(arrived) ?? data.center.name}.`].filter(Boolean).join(' '), more: true };
+                if (why) this.notice = { text: why };
+                this.announced = `Now showing ${this.nameOf(arrived) ?? data.center.name}.`;
             }
             this.error = undefined;
             this.today = this.centerToday(data.center.timeZone);
