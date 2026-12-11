@@ -106,13 +106,13 @@ describe('LEAVE-10 LEAVE-11 Accept refuses in words, and then sends nothing', ()
             'a day only partly recorded, never skipped as already recorded',
             { endDate: '2026-12-10' },
             { absences: [{ id: 'a', teacherId: 't-ana', date: '2026-12-09', start: '09:00', end: '11:00' }] },
-            [[null, 'Wed, Dec 9: part of this is already recorded (Ana Example, 9:00 AM to 11:00 AM). Change or remove that row in the absence records first, or change the times here.']]
+            [[null, 'Wed, Dec 9: Ana Example already has an absence recorded (9:00 AM to 11:00 AM). Please change that one, or the times here.']]
         ],
         [
             'a gap between two absences still leaves part unrecorded',
             { startDate: '2026-12-08', ...times('13:00', '17:00') },
             { absences: [{ id: 'x', teacherId: 't-ana', date: '2026-12-08', start: '15:00', end: '17:00' }, { id: 'y', teacherId: 't-ana', date: '2026-12-08', start: '13:00', end: '14:30' }] },
-            [[null, 'Tue, Dec 8: part of this is already recorded (Ana Example, 3:00 PM to 5:00 PM). Change or remove that row in the absence records first, or change the times here.']]
+            [[null, 'Tue, Dec 8: Ana Example already has an absence recorded (3:00 PM to 5:00 PM). Please change that one, or the times here.']]
         ]
     ])('%s', (_, draft, fields, errors) => {
         const p = plan(draft, fields);
@@ -126,7 +126,7 @@ describe('LEAVE-10 LEAVE-11 Accept refuses in words, and then sends nothing', ()
 });
 
 describe('LEAVE-22 days outside the records held are asked for, and refused in words until they are held', () => {
-    const loading = (span) => [[null, `Kvell is loading the absence records for ${span} to check them against what is already recorded. Press Accept again in a moment.`]];
+    const loading = (span) => [[null, `Still loading ${span}. Please try again in a moment.`]];
     test.each([
         ['days all outside', { startDate: '2027-01-11', endDate: '2027-01-12' }, RANGE, loading('Mon, Jan 11 to Tue, Jan 12'), { date: '2027-01-11', to: '2027-01-12' }],
         ['starting inside and ending outside: its first day to its last', { startDate: '2026-12-28', endDate: '2027-01-05' }, { from: '2026-12-01', to: '2026-12-31' }, loading('Fri, Jan 1 to Tue, Jan 5'), { date: '2026-12-28', to: '2027-01-05' }],
@@ -136,7 +136,7 @@ describe('LEAVE-22 days outside the records held are asked for, and refused in w
             'longer than one load can hold: refused at once, saying what to do, nothing asked',
             { startDate: '2026-12-28', endDate: '2027-01-29' },
             { from: '2026-12-01', to: '2026-12-31' },
-            [[null, "Kvell can't hold all of these days at once to check them against the absence records (it can hold Mon, Dec 28 to Thu, Jan 28). Shorten this request to those dates and accept it, then add the rest as a request of its own."]],
+            [[null, "This is too many days to accept at once. Shorten it to Mon, Dec 28 to Thu, Jan 28, then add the rest as another request."]],
             null
         ]
     ])('%s', (_, draft, range, errors, need) => {
@@ -169,12 +169,11 @@ const linesOf = (p) => [p.heading, ...p.lines.map((l) => l.text)];
 describe('LEAVE-27 accepting a change: what it will do, worked out before the yes', () => {
     test('days to record, the earlier absences no longer covered, and the earlier request marked replaced, as one change in order', () => {
         const p = acceptPlan(changing(), CHANGE, changeDraft());
-        expect([errorsOf(p), p.earlier.id, p.yesLabel]).toEqual([[], 'rq-e', 'Accept and update']);
+        expect([errorsOf(p), p.earlier.id, p.yesLabel]).toEqual([[], 'rq-e', 'Accept']);
         expect(linesOf(p)).toEqual([
-            "Accepting this changes Ana Example's earlier request. It will:",
-            'Record 3 days: Wed, Dec 16 to Fri, Dec 18 (1 day already recorded).',
-            'Remove the absence records from the earlier request that the new dates no longer cover: Mon, Dec 14; Wed, Dec 16 (9:00 AM to 12:00 PM).',
-            'Mark the earlier request (Mon, Dec 14 to Wed, Dec 16) as replaced.'
+            "Accept this change to Ana Example's request?",
+            'Add 3 days: Wed, Dec 16 to Fri, Dec 18 (1 day already recorded).',
+            'Remove 2 days: Mon, Dec 14; Wed, Dec 16 (9:00 AM to 12:00 PM).'
         ]);
         const absence = (date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date, start: null, end: null, reason: 'Planned leave', requestId: 'rq-c' } });
         expect(p.changes).toEqual([
@@ -184,34 +183,34 @@ describe('LEAVE-27 accepting a change: what it will do, worked out before the ye
             { type: 'saveRecord', kind: 'request', record: { id: 'rq-e', status: 'replaced' } },
             { type: 'saveRecord', kind: 'request', record: { id: 'rq-c', teacherId: 't-ana', reason: 'Planned leave', startDate: '2026-12-15', endDate: '2026-12-18', start: null, end: null, status: 'accepted', checked: true } }
         ]);
-        expect(p.done).toBe('Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request. The earlier request is marked replaced.');
+        expect(p.done).toBe('Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request.');
     });
 
     test.each([
         [
             'nothing new to record',
             changing(), changeDraft({ startDate: '2026-12-14', endDate: '2026-12-15' }),
-            ['Nothing new to record.', 'Remove the absence records from the earlier request that the new dates no longer cover: Wed, Dec 16 (9:00 AM to 12:00 PM).', 'Mark the earlier request (Mon, Dec 14 to Wed, Dec 16) as replaced.'],
-            'Accepted. Nothing new to record for Ana Example; 2 days already recorded; removed 1 day from the earlier request. The earlier request is marked replaced.'
+            ['Remove 1 day: Wed, Dec 16 (9:00 AM to 12:00 PM).'],
+            'Accepted. Nothing new to record for Ana Example; 2 days already recorded; removed 1 day from the earlier request.'
         ],
         [
             'and nothing to remove (its absences removed by hand)',
             changing({ absences: [{ id: 'a-e1', teacherId: 't-ana', date: '2026-12-14', requestId: 'rq-e' }, { id: 'a-e2', teacherId: 't-ana', date: '2026-12-15', requestId: 'rq-e' }] }),
             changeDraft({ startDate: '2026-12-14', endDate: '2026-12-15' }),
-            ['Nothing new to record.', 'Nothing recorded from the earlier request needs removing.', 'Mark the earlier request (Mon, Dec 14 to Wed, Dec 16) as replaced.'],
-            'Accepted. Nothing new to record for Ana Example; 2 days already recorded. The earlier request is marked replaced.'
+            [],
+            'Accepted. Nothing new to record for Ana Example; 2 days already recorded.'
         ],
         [
             'an earlier request with only a last day',
             changing({ earlier: { startDate: null, endDate: '2026-12-16' }, range: { from: '2026-12-15', to: '2027-01-15' } }), changeDraft(),
-            ['Record 3 days: Wed, Dec 16 to Fri, Dec 18 (1 day already recorded).', 'Remove the absence records from the earlier request that the new dates no longer cover: Mon, Dec 14; Wed, Dec 16 (9:00 AM to 12:00 PM).', 'Mark the earlier request (First day not given, until Wed, Dec 16) as replaced.'],
-            'Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request. The earlier request is marked replaced.'
+            ['Add 3 days: Wed, Dec 16 to Fri, Dec 18 (1 day already recorded).', 'Remove 2 days: Mon, Dec 14; Wed, Dec 16 (9:00 AM to 12:00 PM).'],
+            'Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request.'
         ],
         [
             'an earlier request whose dates can\'t be read is still replaced, by what it recorded',
             changing({ earlier: { startDate: 'soon', endDate: null } }), changeDraft(),
-            ['Record 3 days: Wed, Dec 16 to Fri, Dec 18 (1 day already recorded).', 'Remove the absence records from the earlier request that the new dates no longer cover: Mon, Dec 14; Wed, Dec 16 (9:00 AM to 12:00 PM).', 'Mark the earlier request (soon) as replaced.'],
-            'Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request. The earlier request is marked replaced.'
+            ['Add 3 days: Wed, Dec 16 to Fri, Dec 18 (1 day already recorded).', 'Remove 2 days: Mon, Dec 14; Wed, Dec 16 (9:00 AM to 12:00 PM).'],
+            'Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request.'
         ]
     ])('%s', (_, records, draft, lines, done) => {
         const p = acceptPlan(records, CHANGE, draft);
@@ -221,14 +220,14 @@ describe('LEAVE-27 accepting a change: what it will do, worked out before the ye
     test('LEAVE-22 the earlier request\'s days are asked for when they are not held', () => {
         const p = acceptPlan(changing({ range: { from: '2026-12-15', to: '2027-01-15' } }), CHANGE, changeDraft());
         expect([errorsOf(p), p.need]).toEqual([
-            [[null, 'Kvell is loading the absence records for Mon, Dec 14 to check them against what is already recorded. Press Accept again in a moment.']],
+            [[null, 'Still loading Mon, Dec 14. Please try again in a moment.']],
             { date: '2026-12-14', to: '2026-12-18' }
         ]);
     });
 
     test('an earlier request not in the records held is refused in words', () => {
         const p = acceptPlan(changing(), { id: 'rq-c', replacesId: 'rq-gone' }, changeDraft());
-        expect(errorsOf(p)).toEqual([[null, "Kvell can't find the earlier request this changes in the records held. Choose It's a separate request to accept this one on its own."]]);
+        expect(errorsOf(p)).toEqual([[null, "The earlier request can't be found. To accept this one on its own, choose It's a separate request."]]);
         // The earlier request is looked for where it is said to be: the screen's own list of requests.
         expect(errorsOf(acceptPlan(changing(), CHANGE, changeDraft(), { requests: [] }))).toEqual(errorsOf(p));
     });
@@ -241,9 +240,8 @@ describe('LEAVE-28 a change with no days cancels the earlier request', () => {
         const p = acceptPlan(changing(), CHANGE, cancelDraft, { cancel: true });
         expect([errorsOf(p), p.cancel, p.yesLabel, p.saying, p.date]).toEqual([[], true, 'Yes, cancel it', 'Saving…', null]);
         expect(linesOf(p)).toEqual([
-            "Cancelling Ana Example's earlier request will:",
-            'Remove the absence records from the earlier request that it no longer needs: Mon, Dec 14; Tue, Dec 15; Wed, Dec 16 (9:00 AM to 12:00 PM).',
-            'Mark the earlier request (Mon, Dec 14 to Wed, Dec 16) as replaced.'
+            "Cancel Ana Example's earlier request?",
+            'Remove 3 days: Mon, Dec 14; Tue, Dec 15; Wed, Dec 16 (9:00 AM to 12:00 PM).'
         ]);
         expect(p.changes).toEqual([
             { type: 'removeRecord', kind: 'absence', id: 'a-e1' },
@@ -252,12 +250,12 @@ describe('LEAVE-28 a change with no days cancels the earlier request', () => {
             { type: 'saveRecord', kind: 'request', record: { id: 'rq-e', status: 'replaced' } },
             { type: 'saveRecord', kind: 'request', record: { id: 'rq-c', teacherId: 't-ana', reason: 'Planned leave', startDate: null, endDate: null, start: null, end: null, status: 'accepted', checked: true } }
         ]);
-        expect(p.done).toBe("Cancelled Ana Example's earlier request. Removed 3 days (Mon, Dec 14; Tue, Dec 15; Wed, Dec 16 (9:00 AM to 12:00 PM)).");
+        expect(p.done).toBe("Canceled Ana Example's earlier request. Removed 3 days (Mon, Dec 14; Tue, Dec 15; Wed, Dec 16 (9:00 AM to 12:00 PM)).");
     });
 
-    test('with nothing recorded for the earlier request, it says nothing needed removing', () => {
+    test('with nothing recorded for the earlier request, it only says it was canceled', () => {
         const p = acceptPlan(changing({ absences: [] }), CHANGE, cancelDraft, { cancel: true });
-        expect([p.lines[0].text, p.done]).toEqual(['Nothing recorded from the earlier request needs removing.', "Cancelled Ana Example's earlier request. Nothing recorded for it needed removing."]);
+        expect([p.lines, p.done]).toEqual([[], "Canceled Ana Example's earlier request."]);
     });
 });
 

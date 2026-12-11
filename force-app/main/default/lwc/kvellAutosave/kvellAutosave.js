@@ -74,7 +74,7 @@
  * Plain JavaScript with no Salesforce import.
  */
 import { edited, edit, hasChanges, refused, putBack, sameValues, kept as keptDraft, keep, letGo, showDraftsOf, follow as followDraft } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, waiting, waitingFor, merge, forget, madeBy } from 'c/kvellSaveTracker';
+import { NO_SAVES, send, settle, waiting, waitingFor, merge, forget, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';
 import { NO_ERRORS, clearField, hasErrors } from 'c/kvellFieldErrors';
 
 export { merge };
@@ -88,10 +88,10 @@ export function undid(value) {
     return Boolean(value?.ok && String(value.token ?? '').startsWith('undo-'));
 }
 
-/** The host's answer for a call whose outcome can't be told ("Kvell can't tell whether …"). */
-const unknownAnswer = (saved) => /can't tell whether/i.test(String(saved?.error ?? ''));
+/** The host's answer for a call whose outcome can't be told ("That may not have saved. …"). */
+const unknownAnswer = (saved) => outcomeUnknown(saved?.error);
 
-const elsewhereWords = (who) => `${who} was changed elsewhere; check before saving.`;
+const elsewhereWords = (who) => `${who} was changed elsewhere. Please check it before saving.`;
 
 export function start(values) {
     return { ed: edited(values), errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: '' };
@@ -178,7 +178,7 @@ export function answer(st, saved, stored) {
     const who = settled.name || 'That change';
     let ed = refused(st.ed, settled.before);
     // An outcome that can't be told is never said as "wasn't saved" (SHOW-134).
-    let status = unknownAnswer(saved) ? `Kvell can't tell whether ${who} saved. What you typed is still here; check it, then Try again.` : `${who} wasn't saved. What you typed is still here.`;
+    let status = unknownAnswer(saved) ? `${who} may not have saved. Please check before trying again.` : `${who} wasn't saved.`;
     let conflicts = [];
     if (stored) {
         // Refused, perhaps over someone else's change: the fields not typed take what the records
@@ -186,7 +186,7 @@ export function answer(st, saved, stored) {
         const out = followDraft(ed, stored);
         ed = out.ed;
         conflicts = out.conflicts;
-        if (out.conflicts.length) status = `${who} wasn't saved: it was changed elsewhere; check before saving.`;
+        if (out.conflicts.length) status = `${who} was changed elsewhere, so it wasn't saved. Please check it.`;
     }
     // A new record refused, or whose outcome can't be told, may still have been made: what finds it
     // on every reload (madeFrom), so it is adopted, never offered to Add again.
@@ -217,7 +217,7 @@ export function cancel(st) {
 
 /**
  * The records brought `stored`. Untyped fields follow (an Undo too, which clears "Saved."); a typed
- * draft changed by someone else says so ("Pre-K was changed elsewhere; check before saving."), and
+ * draft changed by someone else says so ("Pre-K was changed elsewhere. Please check it before saving."), and
  * when they changed a field typed here too it is held: nothing is sent until the admin edits it
  * again or presses Try again (D93).
  */
@@ -243,7 +243,7 @@ export function answerAway(saves, saved) {
         return {
             saves: out.saves,
             settled,
-            status: unknownAnswer(saved) ? `Kvell can't tell whether ${who} saved. What you typed is kept; open it again to check.` : `${who} wasn't saved. What you typed is kept; open it again to finish.`,
+            status: unknownAnswer(saved) ? `${who} may not have saved. Open it again to check.` : `${who} wasn't saved. Open it again to finish.`,
             kept: { draft: later?.draft ?? settled.draft, baseline: settled.before, refused: true, ...(settled.isNew && unknownAnswer(saved) ? { making: { name: settled.name, known: [...(settled.known ?? [])] } } : {}) },
             change: null
         };
@@ -252,7 +252,7 @@ export function answerAway(saves, saved) {
         if (later) letGo(settled.key);
         return { saves: out.saves, settled, status: SAVED, kept: null, change: null };
     }
-    const laterWords = `Saved. A later change to ${who} isn't saved yet; open it again to finish.`;
+    const laterWords = `Your last change to ${who} isn't saved yet. Open it again to finish.`;
     // A new record's later change waits for the screen to find the record it made.
     if (settled.isNew || !settled.redo) return { saves: out.saves, settled, status: laterWords, kept: null, change: null };
     const next = finish(resume({ draft: later.draft, baseline: settled.draft }), { ...settled.redo, byHand: true });

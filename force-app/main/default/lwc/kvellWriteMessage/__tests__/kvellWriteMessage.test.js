@@ -43,9 +43,10 @@ describe('MSG-48 Write a message: a ready-made message or a blank one, teachers,
         expect($(el, 'c-kvell-date-field')).not.toBeNull();
         expect($$(el, '.kv-chip').map((c) => c.textContent)).toEqual(['First name', 'Day', 'Center', 'Meeting time']);
         // An example until a teacher is chosen; then the first one chosen, filled.
-        expect(text(el, '.preview .kv-label')).toBe('Preview: An example, until you choose a teacher');
+        expect(text(el, '.preview .kv-label')).toBe('Preview');
         $$(el, '.who input')[2].click(); // Cara Float, by name
         await setValue(el, '[data-fill="Meeting time"]', '3:30 PM');
+        expect(text(el, '.preview .kv-label')).toBe('Preview for Cara Float');
         expect(text(el, '[data-preview="subject"]')).toBe('Staff meeting on Monday, December 7');
         expect(text(el, '[data-preview="body"]')).toBe('Hi Cara,\n\nWe meet at 3:30 PM.\n\nSample Center');
         await setValue(el, '[data-field="subject"]', 'Hello');
@@ -106,7 +107,7 @@ describe('MSG-49 Create makes one draft per teacher, through the door; nothing i
         const made = host.data().messages;
         expect(made.map((m) => [m.teacherId, m.status, m.kind])).toEqual([['t-ana', 'draft', 'written'], ['t-ben', 'draft', 'written']]);
         expect(host.door.history.map((h) => [h.label, h.area, h.action])).toEqual([['Wrote 2 messages: Staff meeting', 'Messages', 'Added']]);
-        expect(done.mock.calls[0][0].detail).toEqual({ status: 'Created 2 messages. They wait in Waiting until you send them.', count: 2 });
+        expect(done.mock.calls[0][0].detail).toEqual({ status: 'Created 2 messages, ready to send.', count: 2 });
         // Writing them is not offered to Undo: messages are never deleted.
         el.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo' } } }));
         await host.settle();
@@ -132,9 +133,9 @@ describe('MSG-48 MSG-50 in To send: Write a message in the panel; a message abou
         $(writer, '[data-action="create"]').click();
         await host.settle();
         expect($(el, 'c-kvell-write-message')).toBeNull();
-        expect(text(el, '.status')).toBe('Created 1 message. It waits in Waiting until you send it.');
+        expect(text(el, '.status')).toBe('Created 1 message, ready to send.');
         expect($$(el, '[data-group]').map((g) => g.dataset.group)).toEqual([MONDAY, '~']);
-        expect(text(el, '[data-group="~"] h3')).toBe('Not about one day');
+        expect(text(el, '[data-group="~"] h3')).toBe('No date');
         const row = el.shadowRoot.querySelector('[data-group="~"] .kv-row');
         expect(row.textContent).toBe('Ana ExampleBy email to t-ana@example.invalid');
         row.click();
@@ -187,7 +188,7 @@ describe('MSG-48 MSG-49 HIST-20 MSG-50 the subject, lengths, a room by day, the 
         $(el, '[data-action="create"]').click();
         await flush();
         expect(host.sent).toEqual([]);
-        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain("Ana Example's subject would be 256 characters; Salesforce keeps 255. Shorten the subject or what fills it.");
+        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain("The subject is too long for Ana Example. Please shorten it.");
     });
 
     test('by room uses the day {Day} reads: its weekday and the blocks in effect then', async () => {
@@ -200,7 +201,7 @@ describe('MSG-48 MSG-49 HIST-20 MSG-50 the subject, lengths, a room by day, the 
         day.dispatchEvent(new CustomEvent('change'));
         await flush();
         await setValue(el, '[data-action="by-room"]', 'r-tod', 'change');
-        expect(text(el, '.kv-status')).toBe('No teachers work in Toddlers on Tuesday, December 8 on their usual schedule.');
+        expect(text(el, '.kv-status')).toBe('No teachers are usually in Toddlers on Tuesday, December 8.');
         expect($$(el, '.who input').every((i) => !i.checked)).toBe(true);
     });
 
@@ -229,6 +230,6 @@ describe('MSG-48 MSG-49 HIST-20 MSG-50 the subject, lengths, a room by day, the 
         box.dispatchEvent(new CustomEvent('input'));
         box.dispatchEvent(new CustomEvent('change'));
         await flush();
-        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain("A message can't be empty. Write something, or choose Don't send.");
+        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain("A message can't be empty.");
     });
 });

@@ -10,7 +10,7 @@ import {
 } from 'c/kvellCalendarRules';
 import { start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, SAVING, NOT_SAVED_YET, handOff, takeOrphans, undid } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, merge, aboutFor, idsOf, madeBy } from 'c/kvellSaveTracker';
+import { NO_SAVES, send, settle, merge, aboutFor, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
@@ -283,7 +283,7 @@ export default class KvellSchoolYear extends LightningElement {
         this.saves = merge(this.saves, takeOrphans((key) => key.startsWith('calendar:') || key.startsWith('specialDay:')));
         // The file itself comes back in its own part, once drawn; it is said here, as the screen comes back.
         const held = kept(FILE_KEY);
-        if (held) this.status = `The list from ${held.draft.file.name} is still here; nothing from it is added yet.`;
+        if (held) this.status = `${held.draft.file.name} hasn't been added yet.`;
     }
 
     get hasData() {
@@ -478,7 +478,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get yearNotesHint() {
-        return `Choose a day to see its special days, to add one, or to place ${aWord('program', this.words)}.`;
+        return 'Choose a day to see or change it.';
     }
 
     get yearProgramsTitle() {
@@ -801,7 +801,7 @@ export default class KvellSchoolYear extends LightningElement {
     cancelSpecial() {
         const st = cancel(this.special);
         letGo(specialKey(st.ed.draft, this.chosen));
-        this.status = 'Your changes were dropped; nothing was saved.';
+        this.status = 'Changes discarded.';
         if (st.ed.draft.id) {
             this.special = st;
             this.editorFocus = 'first';
@@ -856,7 +856,7 @@ export default class KvellSchoolYear extends LightningElement {
                 this.status = `Removed ${label}.`;
             },
             failed: (why) => {
-                this.status = `${label} wasn't removed: ${why}.`;
+                this.status = failedWords(`${label} wasn't removed`, why);
             }
         });
     }
@@ -876,10 +876,10 @@ export default class KvellSchoolYear extends LightningElement {
         this.sendChange({ type: 'saveRecord', kind: 'specialDay', record: { id, skippedDates } }, {
             matches: (data) => (data.center?.specialDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)),
             done: () => {
-                this.status = `Removed ${label} on ${shortDate(date)} only; the rest of the repeat stays.`;
+                this.status = `Removed ${label} on ${shortDate(date)}.`;
             },
             failed: (why) => {
-                this.status = `${label} wasn't removed from ${shortDate(date)}: ${why}.`;
+                this.status = failedWords(`${label} wasn't removed from ${shortDate(date)}`, why);
             }
         });
     }
@@ -1115,7 +1115,7 @@ export default class KvellSchoolYear extends LightningElement {
         const id = this.programId;
         letGo(programKey(id));
         this.programEd = cancel(this.programEd);
-        this.status = 'Your changes were dropped; nothing was saved.';
+        this.status = 'Changes discarded.';
         if (id !== 'new') {
             this.focusAfter = '.kv-panel-title';
             return;
@@ -1185,7 +1185,7 @@ export default class KvellSchoolYear extends LightningElement {
                         }
                     }
                     this.status = settled.ok
-                        ? id === 'new' ? `Saved ${sent.name}. Place it on the days it runs.` : `Saved ${sent.name}.`
+                        ? `Saved ${sent.name}.`
                         : this.programEd?.status ?? `${sent.name} wasn't saved.`;
                 }
             },
@@ -1261,7 +1261,7 @@ export default class KvellSchoolYear extends LightningElement {
                 this.focusAfter = '[data-action="add-program"]';
             },
             failed: (why) => {
-                this.status = `${name} wasn't removed: ${why}.`;
+                this.status = failedWords(`${name} wasn't removed`, why);
             }
         });
     }
@@ -1350,7 +1350,7 @@ export default class KvellSchoolYear extends LightningElement {
             return;
         }
         this.placingEd = back ? resume(back) : start(draft);
-        this.status = !draft.id && back?.making ? "The placing isn't in the list. Check the days placed before you press Place it again." : '';
+        this.status = !draft.id && back?.making ? "This may not have been placed. Please check before placing it again." : '';
         if (back && heldReason(this.placingEd) !== 'refused') this.finishPlacing(false);
     }
 
@@ -1516,7 +1516,7 @@ export default class KvellSchoolYear extends LightningElement {
         const st = this.placingEd;
         letGo(placingKey(st.ed.draft));
         this.placingEd = cancel(st);
-        this.status = 'Your changes were dropped; nothing was saved.';
+        this.status = 'Changes discarded.';
         if (st.ed.draft.id) return;
         this.closePlacingByHand();
     }
@@ -1579,7 +1579,7 @@ export default class KvellSchoolYear extends LightningElement {
                         this.placingEd = { ...this.placingEd, ed: { draft: { ...draft, id: made.id }, baseline: { ...baseline, id: made.id } } };
                     }
                     if (!settled.ok) {
-                        this.status = `${name} wasn't ${sent.draft.id ? 'saved' : 'placed'}. What you typed is still here.`;
+                        this.status = `${name} wasn't ${sent.draft.id ? 'saved' : 'placed'}.`;
                         return;
                     }
                     this.status = sent.draft.id ? `Saved ${name} on ${when}${coversWent}.` : `Placed ${name} on ${when}.`;
@@ -1593,7 +1593,7 @@ export default class KvellSchoolYear extends LightningElement {
         const placed = (data) => placedSaved(data, sent, before);
         if (out.change && held) {
             const taken = coversDropped(this.source, held, d, sent.record);
-            coversWent = taken.length ? `; its ${coversCount(taken, this.words)} on the dates it no longer runs went with it` : '';
+            coversWent = taken.length ? `, and removed ${coversCount(taken, this.words)} on dates it no longer runs` : '';
         }
         this.placingEd = out.st;
         if (out.change) {
@@ -1640,7 +1640,7 @@ export default class KvellSchoolYear extends LightningElement {
                 this.status = repeats(day) ? `Removed ${name} on every ${WEEKDAYS[weekdayOf(day.date) - 1]}${said}.` : `Removed ${name} from ${shortDate(date)}${said}.`;
             },
             failed: (why) => {
-                this.status = `${name} wasn't removed: ${why}.`;
+                this.status = failedWords(`${name} wasn't removed`, why);
             }
         });
     }
@@ -1661,10 +1661,10 @@ export default class KvellSchoolYear extends LightningElement {
         this.sendChange(change, {
             matches: (data) => (data.programDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)) && coversGone(data, covers),
             done: () => {
-                this.status = `Took ${name} off ${shortDate(date)}${said}; the rest of the repeat stays.`;
+                this.status = `Removed ${name} from ${shortDate(date)}${said}.`;
             },
             failed: (why) => {
-                this.status = `${name} wasn't taken off ${shortDate(date)}: ${why}.`;
+                this.status = failedWords(`${name} wasn't removed from ${shortDate(date)}`, why);
             }
         });
     }

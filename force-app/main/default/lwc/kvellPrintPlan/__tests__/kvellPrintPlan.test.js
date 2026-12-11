@@ -121,9 +121,9 @@ describe('printed daily plan', () => {
         expect([text(closed, 'h1'), text(closed, '.big'), text(closed, '.note'), rooms(closed).length]).toEqual(['Daily plan · Saturday, December 12', 'Saturday, December 12, 2026', "Today is a snow day. The center doesn't open on Saturdays.", 0]);
         expect(closed.shadowRoot.querySelector('.page-head .center-name')).toBeNull();
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
-        expect(text(notLoaded, '.note')).toBe("Today's records aren't loaded yet.");
+        expect(text(notLoaded, '.note')).toBe('Today is still loading.');
         const early = render({ ...smallCenter(), range: { from: '2026-12-01', to: '2026-12-06' } });
-        expect(text(early, '.note')).toBe("Today's records aren't loaded yet.");
+        expect(text(early, '.note')).toBe('Today is still loading.');
         const held = render({ ...smallCenter(), range: { from: MONDAY, to: MONDAY } });
         expect(rooms(held)).toHaveLength(2);
         const none = render({ ...smallCenter(), rooms: undefined, teachers: undefined, center: { name: 'Hill', openWeekdays: [1] } });
@@ -177,7 +177,7 @@ describe('Daily summary: the day on one page', () => {
         const closed = render({ ...smallCenter(), words }, '2026-12-12', 'summary');
         expect([text(closed, 'h1'), text(closed, '.note'), closed.shadowRoot.querySelector('.page-head .center-name')]).toEqual(['Day summary · Saturday, December 12', "Today is a snow day. The center doesn't open on Saturdays.", null]);
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } }, MONDAY, 'summary');
-        expect(text(notLoaded, '.note')).toBe("Today's records aren't loaded yet.");
+        expect(text(notLoaded, '.note')).toBe('Today is still loading.');
         const none = render({ ...smallCenter(), rooms: [] }, MONDAY, 'summary');
         expect(none.shadowRoot.querySelector('[data-part="rooms"]')).toBeNull();
         const empty = createElement('c-kvell-print-plan', { is: KvellPrintPlan });

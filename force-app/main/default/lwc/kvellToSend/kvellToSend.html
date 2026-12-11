@@ -13,10 +13,9 @@
                     <h2 class="kv-title">{listTitle}</h2>
                     <!-- MSG-48: a message for anything to any teachers, written in the panel; the list's one main button stays Email N. -->
                     <button class="kv-button kv-button_secondary kv-focus" data-action="write" onclick={openWrite}>{writeLabel}</button>
-                    <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby="send-all-hint" onclick={askAll}>{sendAllLabel}</button>
+                    <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby={introId} onclick={askAll}>{sendAllLabel}</button>
                 </div>
-                <!-- MSG-35: with nothing to check, the empty line below says it once; this line is only for a list. -->
-                <p lwc:if={hasDrafts} id="send-all-hint" class="kv-label intro">{introText}</p>
+                <p lwc:if={introText} id="send-all-hint" class="kv-label intro">{introText}</p>
                 <div lwc:if={askingAll} class="kv-ask confirm" role="group" aria-label={askAllText} onkeydown={confirmKey}>
                     <p>{askAllText}</p>
                     <button class="kv-button kv-focus" data-action="send-all-yes" onclick={sendAll}>{confirmAllLabel}</button>
@@ -45,7 +44,7 @@
                 <div class="kv-list-head">
                     <div class="head-words">
                         <h2 class="kv-title">Sent and failed</h2>
-                        <p class="kv-label intro">The last 30 days. A failed one says why, and can be tried again or copied.</p>
+                        <p class="kv-label intro">The last 30 days</p>
                     </div>
                 </div>
                 <template lwc:if={hasHistory}>
@@ -78,11 +77,11 @@
                                 aria-label={panel.closeLabel} onclick={closePanel}>Close</button>
                         </div>
 
-                        <p lwc:if={panel.failed} class="kv-warning note" data-note="failed">It didn't send: {panel.result}</p>
+                        <p lwc:if={panel.failed} class="kv-warning note" data-note="failed">{panel.failedLine}</p>
                         <p lwc:if={panel.sent} class="kv-label" data-note="sent">{panel.sentLine}</p>
 
                         <template lwc:if={panel.open}>
-                            <fieldset class="kv-fieldset" aria-describedby="channel-hint" onfocusout={channelLeft}>
+                            <fieldset class="kv-fieldset" aria-describedby={panel.channelHintId} onfocusout={channelLeft}>
                                 <legend>How it goes</legend>
                                 <template for:each={panel.channels} for:item="c">
                                     <label key={c.key} class="kv-check">
@@ -90,14 +89,13 @@
                                         <span>{c.label}</span>
                                     </label>
                                 </template>
-                                <span id="channel-hint" class="kv-label">{panel.channelHint}</span>
+                                <span lwc:if={panel.channelHint} id="channel-hint" class="kv-label">{panel.channelHint}</span>
                                 <a lwc:if={panel.showAddEmail} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="add-email" onclick={addEmailLink}>{panel.addEmailLabel}</a>
                             </fieldset>
 
                             <div lwc:if={panel.changedSinceEdit} class="kv-box kv-box_quiet since" data-note="changed-since-edit">
-                                <!-- U2: led by the list's own tag; the sentence is ordinary text, so the teacher's name stays the loudest line. -->
+                                <!-- U2: led by the list's own tag, so the teacher's name stays the loudest line. -->
                                 <span class="kv-tag kv-tag_problem since-tag">{panel.changedTag}</span>
-                                <p class="note">{panel.changedNote}</p>
                                 <div class="kvell-text">
                                     <span class="kv-label">Kvell's new text</span>
                                     <pre id="kvell-text" class={panel.kvellTextClass} data-field="kvell-text">{panel.kvellText}</pre>

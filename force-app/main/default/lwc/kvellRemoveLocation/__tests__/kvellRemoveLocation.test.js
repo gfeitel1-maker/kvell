@@ -30,7 +30,7 @@ describe('SETUP-103 Remove this location', () => {
         for (const keep of [() => $(el, '[data-action="keep-location"]').click(), () => $(el, '.kv-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))]) {
             $(el, '[data-action="remove-location"]').click();
             await flush();
-            expect($(el, '.kv-ask p').textContent).toBe("Remove Cedar Example? Everything set up there goes with it, its history too. Undo can't bring it back.");
+            expect($(el, '.kv-ask p').textContent).toBe("Remove Cedar Example, everything set up there and its history? This can't be undone.");
             expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="keep-location"]'));
             keep();
             await flush();

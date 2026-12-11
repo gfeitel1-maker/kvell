@@ -17,7 +17,6 @@
                         <div class="kv-group-head">
                             <h3 class="kv-title" aria-label={group.spoken}>{group.title} · {group.count}</h3>
                         </div>
-                        <p lwc:if={group.hint} class="kv-label hint">{group.hint}</p>
                         <template for:each={group.rows} for:item="row">
                             <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
                                 <span class="kv-row-what">
@@ -66,11 +65,9 @@
                         </label>
                         <div class="kv-field wide">
                             <label class="kv-check">
-                                <input type="checkbox" class="kv-focus" data-field="qualifiedLead" checked={view.editor.draft.qualifiedLead}
-                                    aria-describedby="qualified-hint" onchange={editField} />
+                                <input type="checkbox" class="kv-focus" data-field="qualifiedLead" checked={view.editor.draft.qualifiedLead} onchange={editField} />
                                 <span>{view.editor.qualifiedLabel}</span>
                             </label>
-                            <span id="qualified-hint" class="kv-label">{view.editor.qualifiedHint}</span>
                         </div>
                         <label class="kv-field wide">
                             <span>Email</span>
@@ -99,7 +96,7 @@
                                     aria-describedby="active-hint" onchange={editField} />
                                 <span>Active</span>
                             </label>
-                            <span id="active-hint" class="kv-label">{view.editor.activeHint}</span>
+                            <span id="active-hint" class="kv-label">Past days are kept.</span>
                         </div>
                     </div>
                     <div lwc:if={view.editor.isNew} class="kv-actions">
@@ -224,7 +221,7 @@
                     </template>
                 </section>
             </template>
-            <p lwc:else class="kv-card kv-surface kv-empty placeholder">Choose a name from the list to see their details and {view.usualSchedule}, or add one.</p>
+            <p lwc:else class="kv-card kv-surface kv-empty placeholder">Choose a name from the list.</p>
         </aside>
     </div>
 </template>

@@ -56,7 +56,10 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const fixInRooms = (chosen) => ({ key: 'rooms', label: `Fix it in ${Word('rooms', words)}`, screen: 'rooms', ...chosen });
     const fixOnCalendar = { key: 'calendar', label: 'Fix it on the Calendar', screen: 'calendar' };
     // Why a room's or program's need is unknown: the plan says (R6, R12, R28); this only words it.
-    const unknownWhy = (planned) => needUnknownWords(planned, words).fix;
+    const unknownWhy = (planned) => {
+        const { fix } = needUnknownWords(planned, words);
+        return fix.charAt(0).toUpperCase() + fix.slice(1);
+    };
     for (const { planned } of ordered) {
         const name = roomName(planned.roomId);
         const stretches = problemStretches(planned, day);
@@ -87,7 +90,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
                 id: `unknown-${planned.roomId}`,
                 mark: 'kv-mark-unknown',
                 title: name,
-                detail: `Its need can't be worked out: ${unknownWhy(planned)}`,
+                detail: unknownWhy(planned),
                 tag: 'Setup',
                 // A special program is set up on the Calendar (D106), a room on Rooms.
                 actions: [planned.kind === 'program' ? fixOnCalendar : fixInRooms({ roomId: planned.roomId }), { key: 'grid', label: 'Open in Coverage', roomId: planned.roomId }]
@@ -105,7 +108,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             id: `absent-cover-${coverId}`,
             mark: 'kv-mark-cover',
             title: teacherName(cover.teacherId),
-            detail: `${Word('covering', words)} ${roomName(placeId)}, ${clip(cover)}, while ${w('absent')}: it fills nothing`,
+            detail: `${Word('covering', words)} ${roomName(placeId)}, ${clip(cover)}, but ${w('absent')}`,
             tag: '',
             actions: [{ key: 'grid', label: 'Open in Coverage', roomId: placeId }]
         });
@@ -147,7 +150,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
                 id: `ratio-${g.id}`,
                 mark: 'kv-mark-unknown',
                 title: g.name?.trim() || NO_NAME,
-                detail: `Its ${w('ratio')} isn't usable: children per ${w('teacher')} must be 1 or more`,
+                detail: `Children per ${w('teacher')} must be 1 or more`,
                 tag: 'Setup',
                 actions: [fixInRooms({ ageGroupId: g.id })]
             });
@@ -260,7 +263,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         nextOpenDay: status && status !== 'open' ? nextOpenDay(data, today) : null,
         // D104: a closed day has no plan to print, email or text, so Today's plan says so instead of
         // offering choices; with a special program running there is its plan (SHOW-123).
-        nothingToPrint: status === 'closed' ? 'There is nothing to print, email or text today.' : '',
+        nothingToPrint: status === 'closed' ? 'No plan today.' : '',
         groups,
         updates,
         hasUpdates: updates.length > 0,
@@ -310,8 +313,8 @@ function planChoices(data, open, roomCount, programCount = 0) {
     const w = (k) => word(k, words);
     const page = !programCount ? w('room') : !roomCount ? w('program') : `${w('room')} or ${w('program')}`;
     const choices = [
-        { value: 'all', label: `All ${w(!roomCount && programCount ? 'programs' : 'rooms')}`, note: `One page per ${page}, with no ${w('absence')} ${w('reason')}.` },
-        { value: 'summary', label: 'Daily summary', note: `The day on one page, with no ${w('absence')} ${w('reason')}.` }
+        { value: 'all', label: `All ${w(!roomCount && programCount ? 'programs' : 'rooms')}`, note: `One page per ${page}.` },
+        { value: 'summary', label: 'Daily summary', note: 'The day on one page.' }
     ];
     return {
         choices,
@@ -332,10 +335,10 @@ function textStart(body) {
 /**
  * MSG-10, MSG-14, U3, U8, D113: Today's messages group. Up to MESSAGES_ON_TODAY drafts are each a row
  * (who, for which day, and the start of its text), chosen to review and send it from Today; more are
- * one row ("8 messages to send", who they are for) whose link "Review and send in To send" opens To
+ * one row ("8 messages to send", who they are for) whose link "Review and send" opens To
  * send. Each message that failed to send is a row of its own (who, for which day, and why), opening
  * To send's Sent and failed with it chosen. Nothing goes until the admin sends it (D30). With none,
- * the group is one line saying why.
+ * the group is one line saying so.
  */
 function messageRows(data, teacherName) {
     const words = data.words;
@@ -349,7 +352,7 @@ function messageRows(data, teacherName) {
             id: 'messages-send',
             title: `${count(drafts.length, 'message', words)} to send`,
             detail: `For ${names.join(', ')}`,
-            actions: [{ key: 'tosend', label: 'Review and send in To send', screen: 'tosend' }]
+            actions: [{ key: 'tosend', label: 'Review and send', screen: 'tosend' }]
         });
     } else {
         // As To send lists them: by date, then by name.
@@ -369,14 +372,14 @@ function messageRows(data, teacherName) {
         rows.push({
             id: `message-failed-${m.id}`,
             title: `${teacherName(m.teacherId)}: failed to send`,
-            detail: `${m.date ? `For ${shortDate(m.date)}. ` : ''}${String(m.result ?? '').trim() || "It didn't send."}`,
+            detail: [m.date ? `For ${shortDate(m.date)}` : '', String(m.result ?? '').trim()].filter(Boolean).join('. '),
             actions: [{ key: 'failed', label: 'Open in To send', screen: 'tosend', messageId: m.id }]
         });
     }
     const parts = [];
     if (drafts.length) parts.push(`${drafts.length} to send`);
     if (failed.length) parts.push(`${failed.length} failed`);
-    return { rows, drafts: drafts.length, failed: failed.length, count: parts.join(', '), empty: `None to send. Kvell drafts one when a change moves ${aWord('teacher', words)}.` };
+    return { rows, drafts: drafts.length, failed: failed.length, count: parts.join(', '), empty: `No ${word('messages', words)} to send.` };
 }
 
 /** The month `n` months after the one `date` is in, as "2026-12". */
@@ -576,8 +579,8 @@ function programRecordNeeds(data, today, plan, planOf, teacherName, fixOnCalenda
                 mark: 'kv-mark-unknown',
                 title: teacherName(cover.teacherId),
                 detail: p.kind === 'twoPlaces'
-                    ? `Their ${w('cover')} on ${when} names both ${room} and ${programName(cover.programId)}, so it staffs neither`
-                    : `${Word('covering', words)} ${programName(cover.programId)} on ${when}, a day it doesn't run, so it staffs nothing`,
+                    ? `${Word('covering', words)} both ${room} and ${programName(cover.programId)} on ${when}`
+                    : `${Word('covering', words)} ${programName(cover.programId)} on ${when}, but it isn't running`,
                 tag: 'Setup',
                 actions: [fixOnCalendar]
             });
@@ -589,7 +592,7 @@ function programRecordNeeds(data, today, plan, planOf, teacherName, fixOnCalenda
             id: `program-day-${d.id}`,
             mark: 'kv-mark-unknown',
             title: `${Word('program', words)} on ${shortDate(d.date)}`,
-            detail: `It names ${aWord('program', words)} that isn't there, so it doesn't run`,
+            detail: `This ${w('program')} no longer exists`,
             tag: 'Setup',
             actions: [fixOnCalendar]
         });
@@ -600,7 +603,7 @@ function programRecordNeeds(data, today, plan, planOf, teacherName, fixOnCalenda
             id: `program-twice-${p.recordId}`,
             mark: 'kv-mark-unknown',
             title: programName(p.programId),
-            detail: `Placed twice on ${shortDate(today)}; it counts once`,
+            detail: `Placed twice on ${shortDate(today)}`,
             tag: 'Setup',
             actions: [fixOnCalendar]
         });

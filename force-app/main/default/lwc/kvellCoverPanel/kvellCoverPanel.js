@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { word, aWord, count } from 'c/kvellWords';
+import { word, Word, aWord, count } from 'c/kvellWords';
 import { factLines, groupHeading } from 'c/kvellWhere';
 import { checkTimes, groupCoverOptions } from 'c/coverageRules';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
@@ -30,7 +30,7 @@ const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
  *
  * As in the approved Option B (D80, U2): headed by the room, with what this is and when in a muted
  * line and a small Collapse; a line saying where the stretch stands and what one more teacher does
- * ("1 of 2 now. One more teacher makes it 2 of 2."); a Find field that narrows the teachers by name
+ * ("1 of 2 teachers"); a Find field that narrows the teachers by name
  * as the admin types (across every group, keeping their headings, SHOW-102), taking focus when Assign cover opens and
  * saying how many are shown; what choosing a teacher would do as a problem tag with the drawn icon;
  * and a fade at the bottom while more of the list lies below.
@@ -100,15 +100,11 @@ export default class KvellCoverPanel extends LightningElement {
         return start && end ? `${what} · ${spoken(start, end)}` : what;
     }
 
-    /** "1 of 2 now. One more teacher makes it 2 of 2.", or just where it stands when nobody is short. */
+    /** Where the stretch stands: "1 of 2 teachers", "0 of 1 teacher". */
     get summary() {
         const { have, need } = this.staffing ?? {};
         if (!Number.isInteger(have) || !Number.isInteger(need) || need <= 0) return '';
-        const now = `${have} of ${need} now.`;
-        const short = need - have;
-        if (short <= 0) return now;
-        const more = short === 1 ? `One more ${word('teacher', this.words)} makes` : `${short} more ${word('teachers', this.words)} make`;
-        return `${now} ${more} it ${need} of ${need}.`;
+        return `${have} of ${need} ${word(need === 1 ? 'teacher' : 'teachers', this.words)}`;
     }
 
     /** Only in Assign cover: who is covering alone has nothing to add. */
@@ -141,7 +137,7 @@ export default class KvellCoverPanel extends LightningElement {
     }
 
     get noMatchText() {
-        return `No ${word('teacher', this.words)} matches. Clear the search to see everyone.`;
+        return `No ${word('teachers', this.words)} match.`;
     }
 
     /** The panel, with the fade over its bottom edge while more of the list lies below. */
@@ -198,10 +194,6 @@ export default class KvellCoverPanel extends LightningElement {
     /** "Mark Infants 3 fine: fewer children", heading the times asked for. */
     get markTitle() {
         return `Mark ${this.roomTitle} fine: fewer children`;
-    }
-
-    get askFineQuestion() {
-        return `Remove the mark? ${this.roomTitle} shows ${word('under', this.words)} again.`;
     }
 
     get fineErrorShown() {
@@ -345,7 +337,7 @@ export default class KvellCoverPanel extends LightningElement {
         const name = o.name?.trim() || NO_NAME;
         const effects = o.effects.map((e, i) => ({ key: `e${i}`, ...this.effectText(e) }));
         // A cover during the teacher's absence fills nothing (R3), so choosing them is flagged.
-        if (o.facts.some((f) => f.status === 'absent')) effects.push({ key: 'absent', text: `Choosing them fills nothing while they are ${word('absent', this.words)}`, when: '' });
+        if (o.facts.some((f) => f.status === 'absent')) effects.push({ key: 'absent', text: `${Word('absent', this.words)} then, so this won't count`, when: '' });
         // The Assign button is described by the teacher's facts and effects, so a screen reader
         // hears where they are and what choosing them would do with the button (ACT-19).
         const factsId = `facts-${o.teacherId}`;

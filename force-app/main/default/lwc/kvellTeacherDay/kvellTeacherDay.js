@@ -134,7 +134,7 @@ export default class KvellTeacherDay extends LightningElement {
 
     /** Nobody working is said in words, never an empty grid (SHOW-6). */
     get message() {
-        return this.layout.columns.length ? '' : `No ${word('teachers', this.input.words)} are scheduled today.`;
+        return this.layout.columns.length ? '' : `No ${word('teachers', this.input.words)} scheduled.`;
     }
 
     /** D104: "Next open day" chosen on a closed day: the frame moves to it. */

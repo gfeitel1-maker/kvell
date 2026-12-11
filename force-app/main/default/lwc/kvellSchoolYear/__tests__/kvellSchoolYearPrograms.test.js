@@ -96,7 +96,7 @@ describe('SETUP-82 the Calendar lists the center\'s special programs', () => {
         expect(rows).toEqual([
             ['p-club', 'After-School Club', 'Pre-K · 3:30 PM to 6:00 PM · Pre-K, 12 children', '1 day this school year, the next is today', null],
             ['p-gym', 'Saturday Family Gym', 'Gym · 9:00 AM to 12:00 PM · needs 2', '2 days this school year, next Sat, Dec 12', null],
-            ['p-old', 'Old Camp', 'Gym · 9:00 AM to 12:00 PM · needs 2', 'Not placed on any day this school year', 'Inactive']
+            ['p-old', 'Old Camp', 'Gym · 9:00 AM to 12:00 PM · needs 2', 'No days this school year', 'Inactive']
         ]);
         // Nothing is chosen until the admin chooses one (D102).
         expect($$(el, '.programs .kv-selected')).toEqual([]);
@@ -110,7 +110,7 @@ describe('SETUP-82 the Calendar lists the center\'s special programs', () => {
         await flush();
         expect([text(el, '.programs .kv-title'), text(el, '.programs .kv-empty'), text(el, '[data-action="add-program"]')]).toEqual([
             'Events',
-            'No events yet. Add one, such as a weekend family gym, then place it on days.',
+            'No events yet.',
             'Add event'
         ]);
     });
@@ -132,7 +132,7 @@ describe('SETUP-83 a special program\'s editor', () => {
             'Choose a room or another place.',
             'Enter when it usually starts.',
             'Enter when it usually ends.',
-            'Choose an age group with how many children, or how many staff it needs.'
+            'Choose an age group or a number of staff.'
         ]);
         // Choosing a room shows the room list, nothing chosen in it; another place shows a box to type in.
         await choose($(el, 'input[name="program-where"][value="room"]'), 'room');
@@ -167,14 +167,14 @@ describe('SETUP-84 saving a special program', () => {
         expect(text(el, '.kv-status')).toBe('Saving…');
         // A refusal keeps everything, Not saved yet, with Try again.
         await answer(el, center(), false);
-        expect(text(el, '.kv-status')).toBe("Story Hour wasn't saved. What you typed is still here.");
+        expect(text(el, '.kv-status')).toBe("Story Hour wasn't saved.");
         expect($(el, '[data-program="name"]').value).toBe(' Story Hour ');
         // Still not made: its own press, Add special program, tries again.
         expect(text(el, '.program-form .kv-actions')).toBe('Add special programCancelNot saved yet');
         await click(el, '[data-action="add-program-now"]');
         const held = center({ programs: [GYM, CLUB, { id: 'p-new', ...record }] });
         await answer(el, held);
-        expect(text(el, '.kv-status')).toBe('Saved Story Hour. Place it on the days it runs.');
+        expect(text(el, '.kv-status')).toBe('Saved Story Hour.');
         // It stays open as itself, ready to be placed on days.
         expect([text(el, '.kv-panel-title'), text(el, '.kv-panel-kind'), text(el, '[data-action="place-day"]')]).toEqual(['Story Hour', 'Special program', 'Place it on a day']);
         expect($(el, '.program-form .kv-actions')).toBeNull();
@@ -302,7 +302,7 @@ describe('SETUP-85 a program\'s days and removing it', () => {
         await click(el, '[data-program="p-gym"]');
         expect($$(el, '.placed-list li').map((li) => li.textContent)).toEqual(['Sat, Dec 12, every Saturday until Sat, Dec 19, 2026']);
         await click(el, '[data-action="remove-program"]');
-        expect(text(el, '.confirm-program p')).toBe('Remove Saturday Family Gym and the 2 days it is placed on? Undo brings them back.');
+        expect(text(el, '.confirm-program p')).toBe('Remove Saturday Family Gym and its 2 days?');
         await click(el, '[data-action="keep-program"]');
         expect(sent()).toEqual([]);
         await click(el, '[data-action="remove-program"]');
@@ -319,7 +319,7 @@ describe('SETUP-85 a program\'s days and removing it', () => {
         const el = render(center({ covers: [{ id: 'c1', teacherId: 't-cara', programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00' }] }));
         await click(el, '[data-program="p-gym"]');
         expect($(el, '[data-action="remove-program"]')).toBeNull();
-        expect(text(el, '.covers-held')).toBe("It has 1 cover placed, so it can't be removed. Untick Active to stop it running.");
+        expect(text(el, '.covers-held')).toBe("It can't be removed while it has 1 cover.");
     });
 
     test('SETUP-85 SHOW-2 its covers are counted in the center\'s word, with the center\'s plural', async () => {
@@ -328,7 +328,7 @@ describe('SETUP-85 a program\'s days and removing it', () => {
         data.words = { cover: 'switch' };
         const el = render(data);
         await click(el, '[data-program="p-gym"]');
-        expect(text(el, '.covers-held')).toBe("It has 2 switches placed, so it can't be removed. Untick Active to stop it running.");
+        expect(text(el, '.covers-held')).toBe("It can't be removed while it has 2 switches.");
     });
 });
 
@@ -348,7 +348,7 @@ describe('SETUP-86 placing a special program on days', () => {
         await click(el, '[data-action="place-it"]');
         const first = { programId: 'p-club', date: '2026-12-10', start: null, end: null };
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'programDay', record: first }]);
-        expect($(el, 'c-kvell-time-field[data-place="start"]').hint).toBe('Blank: 3:30 PM, its usual time');
+        expect($(el, 'c-kvell-time-field[data-place="start"]').hint).toBe('Leave blank for 3:30 PM.');
         await type($(el, 'c-kvell-time-field[data-place="end"]'), '17:00');
         expect(text(el, '.placing .repeat .kv-check')).toBe('Repeats every Thursday');
         await tick($(el, '[data-place="repeats"]'));
@@ -442,7 +442,7 @@ describe('SETUP-89 the year\'s list says the special programs placed', () => {
             'Saturdays, Jan 2 to 9 Saturday Family Gym, 9:00 AM to 12:00 PM'
         ]);
         expect($$(el, '.year-notes-narrow .program-notes .note')).toHaveLength(3);
-        expect(text(el, '.year-notes-hint')).toBe('Choose a day to see its special days, to add one, or to place a special program.');
+        expect(text(el, '.year-notes-hint')).toBe('Choose a day to see or change it.');
         // None placed: no list.
         const none = render(center({ programDays: [] }));
         await flush();
@@ -482,7 +482,7 @@ describe('SETUP-91 changing and removing a day a program is placed on', () => {
         const sent = tokenedSaves(el);
         await click(el, '.day[data-date="2026-12-19"]');
         await click(el, '[data-remove-placed="pd-gym"]');
-        expect(text(el, '.program-day-list .row-actions .kv-label')).toBe('Remove it on this day only, or on every day it repeats?');
+        expect(text(el, '.program-day-list .row-actions .kv-label')).toBe('Remove it?');
         expect($(el, '.covers-note')).toBeNull();
         expect([text(el, '[data-confirm-placed="pd-gym"]'), text(el, '[data-confirm-placed-all="pd-gym"]')]).toEqual(['Only Sat, Dec 19', 'Every Saturday']);
         await click(el, '[data-keep-placed="pd-gym"]');
@@ -491,7 +491,7 @@ describe('SETUP-91 changing and removing a day a program is placed on', () => {
         await click(el, '[data-confirm-placed="pd-gym"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'programDay', record: { id: 'pd-gym', skippedDates: ['2026-12-19'] } }]);
         await host.answer();
-        expect(text(el, '.kv-status')).toBe('Took Saturday Family Gym off Sat, Dec 19; the rest of the repeat stays.');
+        expect(text(el, '.kv-status')).toBe('Removed Saturday Family Gym from Sat, Dec 19.');
         await click(el, `.day[data-date="${SATURDAY}"]`);
         await click(el, '[data-remove-placed="pd-gym"]');
         await click(el, '[data-confirm-placed-all="pd-gym"]');
@@ -509,7 +509,7 @@ describe('SETUP-91 changing and removing a day a program is placed on', () => {
         await click(el, `.day[data-date="${SATURDAY}"]`);
         await click(el, '[data-change-placed="pd-gym"]');
         expect([text(el, '.placing-title'), text(el, '.placing .repeat-note'), $(el, '[data-place="repeats"]').checked]).toEqual([
-            'Change Saturday Family Gym on Sat, Dec 12', 'Changes it on every day it repeats, from Sat, Dec 12.', true
+            'Change Saturday Family Gym on Sat, Dec 12', 'Changes every repeat from Sat, Dec 12.', true
         ]);
         await type($(el, 'c-kvell-time-field[data-place="start"]'), '10');
         expect(sent().at(-1)).toEqual({ type: 'saveRecord', kind: 'programDay', record: { id: 'pd-gym', start: '10:00', end: null, repeatUntil: GYM_DAYS.repeatUntil } });
@@ -528,17 +528,17 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
         const sent = tokenedSaves(el);
         await click(el, '.day[data-date="2026-12-19"]');
         await click(el, '[data-remove-placed="pd-gym"]');
-        expect(text(el, '.covers-note')).toBe('Only Sat, Dec 19 takes its 1 cover with it: Cara Float, Sat, Dec 19. Every Saturday takes its 2 covers with it: Ana Example, Sat, Dec 12; Cara Float, Sat, Dec 19.');
+        expect(text(el, '.covers-note')).toBe('Covers that will be removed1 cover on Sat, Dec 19: Cara Float, Sat, Dec 19. 2 covers on every Saturday: Ana Example, Sat, Dec 12; Cara Float, Sat, Dec 19.');
         await click(el, '[data-confirm-placed="pd-gym"]');
         expect(sent()).toEqual([{ type: 'saveRecords', changes: [
             { type: 'saveRecord', kind: 'programDay', record: { id: 'pd-gym', skippedDates: ['2026-12-19'] } },
             { type: 'removeRecord', kind: 'cover', id: 'c2' }
         ] }]);
         await host.answer();
-        expect(text(el, '.kv-status')).toBe('Took Saturday Family Gym off Sat, Dec 19 with its 1 cover; the rest of the repeat stays.');
+        expect(text(el, '.kv-status')).toBe('Removed Saturday Family Gym from Sat, Dec 19 with its 1 cover.');
         await click(el, `.day[data-date="${SATURDAY}"]`);
         await click(el, '[data-remove-placed="pd-gym"]');
-        expect(text(el, '.covers-note')).toBe('Only Sat, Dec 12 takes its 1 cover with it: Ana Example, Sat, Dec 12. Every Saturday takes its 1 cover with it: Ana Example, Sat, Dec 12.');
+        expect(text(el, '.covers-note')).toBe('Covers that will be removed1 cover on Sat, Dec 12: Ana Example, Sat, Dec 12. 1 cover on every Saturday: Ana Example, Sat, Dec 12.');
         await click(el, '[data-confirm-placed-all="pd-gym"]');
         expect(sent().at(-1)).toEqual({ type: 'saveRecords', changes: [{ type: 'removeRecord', kind: 'programDay', id: 'pd-gym' }, { type: 'removeRecord', kind: 'cover', id: 'c1' }] });
         await host.answer();
@@ -552,13 +552,13 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
         const sent = tokenedSaves(one);
         await click(one, `.day[data-date="${MONDAY}"]`);
         await click(one, '[data-remove-placed="pd-club"]');
-        expect(text(one, '.covers-note')).toBe('Its 1 cover goes with it: Cara Float, Mon, Dec 7.');
+        expect(text(one, '.covers-note')).toBe('1 cover will be removed too: Cara Float, Mon, Dec 7.');
         await click(one, '[data-confirm-placed="pd-club"]');
         expect(sent()).toEqual([{ type: 'saveRecords', changes: [{ type: 'removeRecord', kind: 'programDay', id: 'pd-club' }, { type: 'removeRecord', kind: 'cover', id: 'k1' }] }]);
         const many = render(center({ words: { cover: 'shift' }, covers: [club('k1', 't-cara', '15:30'), club('k2', 't-ana', '16:00'), club('k3', 't-ben', '16:30'), club('k4', 't-dov', '17:00')] }));
         await click(many, `.day[data-date="${MONDAY}"]`);
         await click(many, '[data-remove-placed="pd-club"]');
-        expect(text(many, '.covers-note')).toBe('Its 4 shifts go with it: Ana Example, Mon, Dec 7; Ben Sample, Mon, Dec 7; Cara Float, Mon, Dec 7; and 1 more.');
+        expect(text(many, '.covers-note')).toBe('4 shifts will be removed too: Ana Example, Mon, Dec 7; Ben Sample, Mon, Dec 7; Cara Float, Mon, Dec 7; and 1 more.');
     });
 
     test('ACT-75 a repeat shortened in Change takes the covers on the dates dropped, which the answer names', async () => {
@@ -570,7 +570,7 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
         await click(el, '[data-save="placing"]');
         expect(sent().at(-1)).toEqual({ type: 'saveRecord', kind: 'programDay', record: expect.objectContaining({ id: 'pd-gym', repeatUntil: null }) });
         await host.answer();
-        expect(text(el, '.kv-status')).toBe('Saved Saturday Family Gym on Sat, Dec 12; its 1 cover on the dates it no longer runs went with it.');
+        expect(text(el, '.kv-status')).toBe('Saved Saturday Family Gym on Sat, Dec 12, and removed 1 cover on dates it no longer runs.');
         expect(host.data().covers.map((c) => c.id)).toEqual(['c1']);
     });
 
@@ -580,7 +580,7 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
         const sent = tokenedSaves(el);
         await click(el, `.day[data-date="${SATURDAY}"]`);
         await click(el, '[data-remove-placed="pd-gym"]');
-        expect(text(el, '.covers-note')).toBe('Only Sat, Dec 12 takes its 1 cover with it: Ana Example, Sat, Dec 12. Every Saturday takes its 1 cover with it: Ana Example, Sat, Dec 12.');
+        expect(text(el, '.covers-note')).toBe('Covers that will be removed1 cover on Sat, Dec 12: Ana Example, Sat, Dec 12. 1 cover on every Saturday: Ana Example, Sat, Dec 12.');
         await click(el, '[data-keep-placed="pd-gym"]');
         const plain = render();
         const alone = tokenedSaves(plain);
@@ -644,7 +644,7 @@ describe('SHOW-134 review: programs and placings', () => {
         await type($(el, '[data-program="place"]'), 'Mine', 'input');
         el.data = center({ programs: [{ ...GYM, place: 'Theirs' }, CLUB] });
         await flush();
-        expect(text(el, '.kv-status')).toBe('Saturday Family Gym was changed elsewhere; check before saving.');
+        expect(text(el, '.kv-status')).toBe('Saturday Family Gym was changed elsewhere. Please check it before saving.');
         await type($(el, '[data-program="place"]'), 'Mine', 'change');
         expect(sent()).toEqual([]);
         await click(el, '[data-action="try-program"]');
@@ -836,7 +836,7 @@ describe('SHOW-134 round 4: a new program or placing made after all is adopted',
         await click(el, '[data-action="add-program-now"]');
     };
     const unknown = (el) => {
-        el.saved = { token: tokensOf.get(el).at(-1), ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." };
+        el.saved = { token: tokensOf.get(el).at(-1), ok: false, error: "That may not have saved. Please check before trying again." };
     };
 
     test('SETUP-84 SHOW-134 a slow program add answered late adopts the program made: no second add', async () => {

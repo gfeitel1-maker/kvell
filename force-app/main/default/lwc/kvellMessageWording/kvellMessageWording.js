@@ -2,13 +2,13 @@ import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import { longDate } from 'c/kvellDateTime';
 import {
-    FIELDS, KIND_FIELDS, KVELL_WORDING, WORDING_KINDS, wordingFor, ownMessages, ownFields, checkWording, fill, fillLine, standardValues, MAX_OWN_FIELDS
+    FIELDS, KIND_FIELDS, KVELL_WORDING, WORDING_KINDS, wordingFor, ownMessages, ownFields, checkWording, fill, fillLine, standardValues
 } from 'c/kvellMessages';
 import { readyMade } from 'c/kvellChangeWords';
 import { start, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, leave, open as openEditor, putAway, close, discard, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
 import { letGo, sameValues } from 'c/kvellDraft';
-import { NO_SAVES, idsOf, madeBy, waiting, send, settle } from 'c/kvellSaveTracker';
+import { NO_SAVES, idsOf, madeBy, waiting, send, settle, failedWords } from 'c/kvellSaveTracker';
 import { summaryWords, hasErrors } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 
@@ -149,7 +149,7 @@ export default class KvellMessageWording extends LightningElement {
         if (!settled) return false;
         this.removals = saves;
         if (!settled.ok) {
-            this.status = `${settled.what} wasn't done: ${settled.why}.`;
+            this.status = failedWords(settled.kind === 'own' ? `${settled.name} wasn't removed` : "Kvell's wording wasn't put back", settled.why);
             return true;
         }
         letGo(keyOf({ kind: settled.kind, id: settled.id }));
@@ -166,7 +166,7 @@ export default class KvellMessageWording extends LightningElement {
                 this.session = rekey(this.session, keyOf(this.chosen), start(kvellDraft(settled.kind)), { keepDraft: true });
                 this.focusNext = '[data-field="body"]';
             }
-            this.status = `Kvell's wording is back for ${KIND_TITLES[settled.kind].toLowerCase()}.`;
+            this.status = "Kvell's wording is back.";
         }
         return true;
     }
@@ -214,10 +214,6 @@ export default class KvellMessageWording extends LightningElement {
         return `How Kvell's ${word('messages', this.words)} start`;
     }
 
-    get wordingNote() {
-        return `When a change moves ${aTeacher(this.words)}, Kvell drafts a ${word('message', this.words)} from this wording and fills in the fields. You still check each one before it goes.`;
-    }
-
     /** Each kind of Kvell's drafts: what it is about, how its text starts, and Changed once the center's own (MSG-44). */
     get kindRows() {
         return WORDING_KINDS.map((kind) => {
@@ -240,7 +236,7 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get ownNote() {
-        return `${Word('messages', this.words)} the center sends now and then, with fields to fill in when you write one in To send.`;
+        return `${Word('messages', this.words)} you send often, ready to use.`;
     }
 
     get ownRows() {
@@ -262,7 +258,7 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get ownEmpty() {
-        return `None yet. Add one for a ${word('message', this.words)} you send often, such as a staff meeting reminder.`;
+        return 'None yet.';
     }
 
     get addOwnLabel() {
@@ -382,7 +378,7 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get fieldsHint() {
-        return `One per line, up to ${MAX_OWN_FIELDS}, such as Meeting time. Each becomes a box to fill when you write the ${word('message', this.words)}.`;
+        return 'One per line, such as Meeting time.';
     }
 
     /** The fill-in fields as chips: Kvell's for the kind, then a ready-made message's own (MSG-44, MSG-46). */
@@ -394,7 +390,7 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get chipsLabel() {
-        return 'Fill-in fields: choose one to put it where the cursor is.';
+        return 'Fill-in fields';
     }
 
     /** The text filled for an example teacher, as typed (MSG-44): the first active teacher, today. */
@@ -448,8 +444,8 @@ export default class KvellMessageWording extends LightningElement {
         this.session = opened.session;
         if (opened.kept) {
             this.autosave({ leaving: true });
-            if (heldReason(this.editing) === 'refused') this.status = `${this.editorTitle} wasn't saved. What you typed is still here.`;
-            else if (notSaved(this.editing) && hasErrors(this.errors)) this.status = 'Not saved yet: fix what is marked, and it saves.';
+            if (heldReason(this.editing) === 'refused') this.status = `${this.editorTitle} wasn't saved.`;
+            else if (notSaved(this.editing) && hasErrors(this.errors)) this.status = "Not saved yet. Please check what's marked.";
         }
     }
 
@@ -460,7 +456,7 @@ export default class KvellMessageWording extends LightningElement {
         const out = putAway(this.session);
         this.session = out.session;
         if (!out.kept) return '';
-        return this.isNew ? `The new ${readyMade(this.words, false)} isn't added yet; choose ${this.addOwnLabel} to finish it.` : `Your changes to ${this.editorTitle} aren't saved yet; choose it again to finish.`;
+        return this.isNew ? `The new ${readyMade(this.words, false)} isn't added yet.` : `Your changes to ${this.editorTitle} aren't saved yet.`;
     }
 
     closeEditor() {
@@ -574,7 +570,7 @@ export default class KvellMessageWording extends LightningElement {
 
     askBack() {
         this.autosave({ leaving: true });
-        this.asking = ask(this.chosen.id, `Put Kvell's wording back for ${KIND_TITLES[this.chosen.kind].toLowerCase()}? The center's wording goes; Undo brings it back.`);
+        this.asking = ask(this.chosen.id, "Replace your wording with Kvell's?");
         this.focusNext = '[data-action="ask-yes"]';
     }
 
@@ -598,8 +594,7 @@ export default class KvellMessageWording extends LightningElement {
         const { kind, id } = this.chosen;
         this.asking = NOT_ASKING;
         const name = this.editorTitle;
-        const what = kind === 'own' ? `Removing ${name}` : "Putting Kvell's wording back";
-        const out = send(this.removals, { type: 'removeRecord', kind: 'messageTemplate', id }, { id, kind, name, what }, 'wording');
+        const out = send(this.removals, { type: 'removeRecord', kind: 'messageTemplate', id }, { id, kind, name }, 'wording');
         this.removals = out.saves;
         this.status = kind === 'own' ? 'Removing…' : "Putting Kvell's wording back…";
         this.focusNext = '[data-editor-title]';
@@ -611,8 +606,6 @@ export default class KvellMessageWording extends LightningElement {
 const keyOf = (chosen) => `wording:${chosen?.kind}:${chosen?.id ?? 'new'}`;
 
 const rowOf = ({ kind, id }) => (kind === 'own' ? `[data-list="own"] button.kv-row[data-id="${id}"]` : `[data-kind="${kind}"]`);
-
-const aTeacher = (words) => `a ${word('teacher', words)}`;
 
 /** The first line of a text with something to say, beyond its greeting: "There's a change to your day on {Day}." */
 function firstLine(text) {

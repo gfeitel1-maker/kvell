@@ -90,7 +90,7 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
             ['Monday, December 7', 'Monday, December 7, 3 messages', '3'], ['Tuesday, December 8', 'Tuesday, December 8, 1 message', '1']
         ]);
         // With nothing chosen the panel says what it is for; the shared drawer hides it below 1180px.
-        expect(text($('[data-panel="none"]'))).toBe('Choose a message to read or change it.');
+        expect(text($('[data-panel="none"]'))).toBe('Choose a message.');
         await choose(el, 'm1');
         expect($('[data-panel="none"]')).toBeNull();
     });
@@ -118,12 +118,12 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         expect($('[data-panel="message"]')).toBeNull();
     });
 
-    test('MSG-35 nothing to send says what will appear, once; the panel shuts when its message leaves the list', async () => {
+    test('MSG-35 nothing to send says so, once; the panel shuts when its message leaves the list', async () => {
         render(centerWith([]));
         await flush();
-        expect(text($('.kv-empty'))).toBe('Nothing to send. When a change moves a teacher on a day, Kvell drafts a message here for you to check and send.');
-        // Said once: no line over the empty list repeating how drafts are made (U8).
-        expect([$('.intro'), $('[data-list="drafts"]').textContent.match(/Kvell drafts/g)]).toEqual([null, ['Kvell drafts']]);
+        expect(text($('.kv-empty'))).toBe('No messages to send.');
+        // Said once: no line over the empty list (U8).
+        expect([$('.intro'), $('[data-list="drafts"]').textContent.match(/No messages to send/g)]).toEqual([null, ['No messages to send']]);
         expect($('[data-action="send-all"]')).toBeNull();
         const full = render();
         await choose(full, 'm1');
@@ -132,13 +132,13 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         expect($(full, '[data-panel="message"]')).toBeNull();
     });
 
-    test('MSG-15 words are the center\'s; the line under the head says only that nothing goes until it is sent, then the counts', async () => {
+    test('MSG-15 words are the center\'s; the line under the head says only the counts', async () => {
         const data = { ...standard(), words: { message: 'note', messages: 'notes', teacher: 'educator' } };
         render(data);
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 1 note');
-        expect(text($('[data-panel="none"]'))).toBe('Choose a note to read or change it.');
-        expect(text($('.intro'))).toBe('Nothing goes until you send it. 2 to copy yourself. 1 to choose a text for first.');
+        expect(text($('[data-panel="none"]'))).toBe('Choose a note.');
+        expect(text($('.intro'))).toBe('2 to copy yourself. 1 to review first.');
     });
 });
 
@@ -167,7 +167,7 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         const area = $('textarea[data-field="body"]');
         const error = area.parentElement.querySelector('.kv-error');
         expect([sent().length, area.getAttribute('aria-invalid'), area.getAttribute('aria-describedby') === error.id, text(error), held()])
-            .toEqual([1, 'true', true, "A message can't be empty. Write something, or use Kvell's text.", ['Cancel', 'Not saved yet']]);
+            .toEqual([1, 'true', true, "A message can't be empty.", ['Cancel', 'Not saved yet']]);
         // Left for another message and back, it is still there.
         await choose(el, 'm2');
         await choose(el, 'm1');
@@ -184,7 +184,7 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         el.saved = { token: sent()[0].token, ok: false, error: 'Locked.' };
         await flush();
         expect([text($('.status')), $('textarea[data-field="body"]').value, held()])
-            .toEqual(["The message to Ana Example wasn't saved. What you typed is still here.", 'New words', ['Try again', 'Cancel', 'Not saved yet']]);
+            .toEqual(["The message to Ana Example wasn't saved.", 'New words', ['Try again', 'Cancel', 'Not saved yet']]);
         await click(el, '[data-action="try-again"]');
         expect(sent()[1].record.body).toBe('New words');
         el.data = centerWith(standard().messages.map((m) => (m.id === 'm1' ? { ...m, body: 'New words', edited: true } : m)));
@@ -229,7 +229,7 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         await typeText('Other words', false);
         await click(el, '[data-action="send"]');
         expect(sent().map((c) => c.type)).toEqual(['saveRecord']);
-        expect(text($('.status'))).toBe('Saving the text first. Sending the message to Ana Example…');
+        expect(text($('.status'))).toBe('Sending the message to Ana Example…');
         el.saved = { token: sent()[0].token, ok: true };
         await flush();
         expect(sent()[1]).toEqual({ type: 'sendMessages', ids: ['m1'], token: expect.stringMatching(/^message-\d+$/) });
@@ -241,11 +241,11 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         await click(el, '[data-action="mark-sent"]');
         el.saved = { token: sent()[2].token, ok: false, error: 'No.' };
         await flush();
-        expect(text($('.status'))).toBe("The message to Cara Float wasn't saved. What you typed is still here. Nothing was sent.");
+        expect(text($('.status'))).toBe("The message to Cara Float wasn't saved. Nothing was sent.");
         expect(sent()).toHaveLength(3);
         await typeText('');
         await click(el, '[data-action="mark-sent"]');
-        expect(text($('.status'))).toBe('Fix the text first, or cancel your changes, so the record matches what you sent.');
+        expect(text($('.status'))).toBe('Please fix the text first, or cancel your changes.');
         expect(sent()).toHaveLength(3);
     });
 });
@@ -261,7 +261,7 @@ describe('MSG-42 SHOW-134 a Send goes only after its own message\'s text is save
         await click(el, '[data-action="send"]');
         const anaSave = sent()[0].token;
         await choose(el, 'm2');
-        expect(text($('.status'))).toBe('Not sent: the message to Ana Example was still saving its text when you moved on. Open it and send it again.');
+        expect(text($('.status'))).toBe("The message to Ana Example wasn't sent because it was still saving. Please send it again.");
         el.saved = { token: anaSave, ok: false, error: 'No.' };
         await flush();
         await typeText('Words for Ben');
@@ -291,7 +291,7 @@ describe('MSG-42 SHOW-134 a Send goes only after its own message\'s text is save
         await click(el, '[data-action="send"]');
         document.body.removeChild(el);
         // Said through the frame, never silently dropped.
-        expect(takeFrameNotes()).toEqual(['Not sent: the message to Ana Example was still saving its text when you left. Open it and send it again.']);
+        expect(takeFrameNotes()).toEqual(["The message to Ana Example wasn't sent because it was still saving. Please send it again."]);
         el.saved = { token: sent()[0].token, ok: true };
         await flush();
         expect(sends(sent)).toEqual([]);
@@ -344,7 +344,7 @@ describe('MSG-42 SHOW-134 a Send goes only after its own message\'s text is save
         // Refused after that: kept, refused, and back as typed on m1.
         el.saved = { token: sent()[1].token, ok: false, error: 'No.' };
         await flush();
-        expect(text($('.status'))).toBe("The message to Ana Example wasn't saved. What you typed is kept; open it again to finish.");
+        expect(text($('.status'))).toBe("The message to Ana Example wasn't saved. Open it again to finish.");
         await choose(el, 'm1');
         expect([$('textarea[data-field="body"]').value, sent().length]).toEqual(['Second', 2]);
     });
@@ -359,7 +359,7 @@ describe('MSG-42 SHOW-134 a Send goes only after its own message\'s text is save
         await flush();
         el.saved = { token: sent()[0].token, ok: false, error: 'Changed since.' };
         await flush();
-        expect(text($('.status'))).toBe("The message to Ben Sample wasn't saved: it was changed elsewhere; check before saving.");
+        expect(text($('.status'))).toBe("The message to Ben Sample was changed elsewhere, so it wasn't saved. Please check it.");
         expect($('textarea[data-field="body"]').value).toBe('Mine');
         // Leaving the box again sends nothing; Try again is the admin's informed choice.
         $('textarea[data-field="body"]').dispatchEvent(new CustomEvent('change'));
@@ -460,7 +460,7 @@ describe('MSG-42 SHOW-134 Send right after typing or picking a channel', () => {
         expect(sendButton().disabled).toBe(false);
         await click(el, '[data-action="send"]');
         expect(sends(sent)).toEqual([]);
-        expect(text($('.status'))).toMatch(/^Saving the text first\./);
+        expect(text($('.status'))).toBe('Sending the message to Ana Example…');
         el.saved = { token: sent()[0].token, ok: true };
         await flush();
         expect(sends(sent)).toEqual([expect.objectContaining({ type: 'sendMessages', ids: ['m1'] })]);
@@ -479,7 +479,7 @@ describe('MSG-42 SHOW-134 Send right after typing or picking a channel', () => {
         expect(sendButton().disabled).toBe(false);
         await click(el, '[data-action="send"]');
         expect(sends(sent)).toEqual([]);
-        expect(text($('.status'))).toBe('Saving the new way to send it first. Nothing was sent: check how it goes, then send it again.');
+        expect(text($('.status'))).toBe("Not sent yet. Please check whether it's email or copy, then send again.");
     });
 
     test('MSG-42 SHOW-134 the screen goes while a text saves: back, the message takes that save back, never sent twice; a Send waiting for it never goes', async () => {
@@ -525,8 +525,8 @@ describe('MSG-9 a message that can\'t go by email', () => {
         el.addEventListener('navigate', went);
         await choose(el, 'm2');
         expect($$(el, 'input[name="channel"]').map((i) => i.disabled)).toEqual([true, false]);
-        expect(text($('[id^="channel-hint"]'))).toBe('Ben Sample has no email address, so this one can only be copied.');
-        expect(text($('[data-note="problem"]'))).toBe('Ben Sample has no email address. Add one on teachers, or copy the message.');
+        expect(text($('[id^="channel-hint"]'))).toBe('Ben Sample has no email address.');
+        expect(text($('[data-note="problem"]'))).toBe('Ben Sample has no email address.');
         expect($('[data-action="send"]').disabled).toBe(true);
         await click(el, '[data-action="add-email"]');
         expect(went.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ben' });
@@ -535,7 +535,7 @@ describe('MSG-9 a message that can\'t go by email', () => {
     test('Email not set up for the center: only Copy, said so', async () => {
         const el = render(centerWith([msg('m1', 't-ana')], { channels: ['copy'] }));
         await choose(el, 'm1');
-        expect(text($('[id^="channel-hint"]'))).toBe("Email isn't set up for the center (Setup, Messages), so this one can only be copied.");
+        expect(text($('[id^="channel-hint"]'))).toBe("Email isn't set up yet.");
         expect($('[data-action="add-email"]')).toBeNull();
     });
 
@@ -547,7 +547,7 @@ describe('MSG-9 a message that can\'t go by email', () => {
         await click(el, '[data-action="copy"]');
         await flush();
         expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Hi t-cara');
-        expect(text($('[data-panel="message"] [role="status"]'))).toBe('Copied. Send it your own way, then mark it as sent.');
+        expect(text($('[data-panel="message"] [role="status"]'))).toBe('Copied.');
         navigator.clipboard.writeText = jest.fn().mockRejectedValue(new Error('no'));
         await click(el, '[data-action="copy"]');
         await flush();
@@ -601,7 +601,7 @@ describe('MSG-12 MSG-14 sending one, and what came of it', () => {
     test('MSG-42 SHOW-134 a Send whose outcome can\'t be told is said as such, never as "Nothing was sent", and nothing is sent again by itself', async () => {
         const el = render();
         const sent = saves(el);
-        const UNKNOWN = "Kvell can't tell whether it was sent; check Sent before sending it again.";
+        const UNKNOWN = "That may not have been sent. Please check Sent before sending again.";
         await choose(el, 'm1');
         await click(el, '[data-action="send"]');
         el.saved = { token: sent()[0].token, ok: false, error: UNKNOWN };
@@ -706,7 +706,7 @@ describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks fi
         const sent = saves(el);
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 2 messages');
-        expect(text($('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it. 2 to copy yourself.');
+        expect(text($('[id^="send-all-hint"]'))).toBe('2 to copy yourself.');
         await click(el, '[data-action="send-all"]');
         expect(text($('.confirm p'))).toBe('Send 2 messages?');
         expect(el.shadowRoot.activeElement).toBe($('[data-action="send-all-yes"]'));
@@ -730,19 +730,21 @@ describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks fi
         expect(text($('.status'))).toBe("1 sent. 1 didn't send; see Sent and failed for why.");
     });
 
-    test('none can go by email: Send all is unavailable and says to copy each; one left reads in the singular', async () => {
+    test('none can go by email: Send all is unavailable and says so; one left reads in the singular', async () => {
         render(centerWith([msg('m2', 't-ben'), msg('m3', 't-cara', { channel: 'copy' })]));
         await flush();
         expect($('[data-action="send-all"]').disabled).toBe(true);
         expect(text($('[data-action="send-all"]'))).toBe('Email messages');
-        expect(text($('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it. None of these can go by email. Open each one to copy it.');
+        expect(text($('[id^="send-all-hint"]'))).toBe('None of these can go by email.');
         const one = render(centerWith([msg('m1', 't-ana'), msg('m3', 't-cara', { channel: 'copy' })]));
         await flush();
         expect(text(one.shadowRoot.querySelector('[data-action="send-all"]'))).toBe('Email 1 message');
-        expect(text(one.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it. 1 to copy yourself.');
+        expect(text(one.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('1 to copy yourself.');
         const all = render(centerWith([msg('m1', 't-ana')]));
         await flush();
-        expect(text(all.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it.');
+        // All can go: no line, and the button points at none.
+        expect(all.shadowRoot.querySelector('[id^="send-all-hint"]')).toBeNull();
+        expect(all.shadowRoot.querySelector('[data-action="send-all"]').getAttribute('aria-describedby')).toBeNull();
     });
 });
 
@@ -752,12 +754,10 @@ describe('MSG-32 a message changed since it was edited waits for the admin to ch
         const el = render(data);
         const sent = saves(el);
         await choose(el, 'm4');
-        // The note is led by the list's own tag, and its sentence is ordinary text, not the warning look.
+        // The note is led by the list's own tag.
         expect(text($('[data-note="changed-since-edit"] .kv-tag_problem'))).toBe('Changed since you edited it');
-        expect($('[data-note="changed-since-edit"] .note').className).toBe('note');
-        expect(text($('[data-note="changed-since-edit"] .note'))).toBe('Here is what Kvell would say now. The edited text is below.');
         const hint = $('[data-note="choose-first"]');
-        expect(text(hint)).toBe("Choose Use Kvell's text or Keep mine first.");
+        expect(text(hint)).toBe('Please choose which text to send.');
         for (const action of ['send', 'send-next']) {
             const button = $(`[data-action="${action}"]`);
             expect(button.getAttribute('aria-disabled')).toBe('true');
@@ -765,7 +765,7 @@ describe('MSG-32 a message changed since it was edited waits for the admin to ch
             await click(el, `[data-action="${action}"]`);
         }
         expect(sent()).toEqual([]);
-        expect(text($('.status'))).toBe("Choose Use Kvell's text or Keep mine first.");
+        expect(text($('.status'))).toBe('Please choose which text to send.');
         // Once a text is chosen (the reload brings it back without the mark), Send works again.
         el.data = { ...data, messages: data.messages.map((m) => (m.id === 'm4' ? { ...m, changedSinceEdit: false } : m)) };
         await flush();
@@ -786,7 +786,7 @@ describe('MSG-32 a message changed since it was edited waits for the admin to ch
         const sent = saves(el);
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 1 message');
-        expect(text($('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it. 1 to copy yourself. 1 to choose a text for first.');
+        expect(text($('[id^="send-all-hint"]'))).toBe('1 to copy yourself. 1 to review first.');
         await choose(el, 'm3');
         expect($('[data-action="mark-sent"]').getAttribute('aria-disabled')).toBe('true');
         await click(el, '[data-action="mark-sent"]');
@@ -795,12 +795,12 @@ describe('MSG-32 a message changed since it was edited waits for the admin to ch
         await click(el, '.retry');
         expect(sent()).toEqual([]);
         expect(text($('.kv-panel-title'))).toBe('Dov Test');
-        expect(text($('.status'))).toBe("Choose Use Kvell's text or Keep mine first.");
+        expect(text($('.status'))).toBe('Please choose which text to send.');
         // Every one able to go by email waits for its text: nothing is ready, and it says why, not "none can go".
         const none = render(centerWith([msg('m4', 't-dov', { changedSinceEdit: true }), msg('m3', 't-cara', { channel: 'copy' })]));
         await flush();
         expect(none.shadowRoot.querySelector('[data-action="send-all"]').disabled).toBe(true);
-        expect(text(none.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it. 1 to copy yourself. 1 to choose a text for first.');
+        expect(text(none.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('1 to copy yourself. 1 to review first.');
     });
 });
 
@@ -834,7 +834,7 @@ describe('MSG-16 Don\'t send asks first and marks the message discarded', () => 
         const sent = saves(el);
         await choose(el, 'm1');
         await click(el, '[data-action="discard"]');
-        expect(text($('.confirm p'))).toBe("Don't send this message? It stays in Salesforce, marked as not sent.");
+        expect(text($('.confirm p'))).toBe("Don't send this message?");
         await click(el, '[data-action="discard-no"]');
         expect(el.shadowRoot.activeElement).toBe($('[data-action="discard"]'));
         await click(el, '[data-action="discard"]');

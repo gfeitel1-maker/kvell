@@ -5,14 +5,18 @@ import { longDate } from 'c/kvellDateTime';
 import { start, isWaiting, notSaved, heldReason, tellFrame, NOT_SAVED_YET, SAVED } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, leave, open as openEditor, putAway as putTextAway, close as closeEditor, rekey, type, save as saveEditor, hear as hearSave, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
 import { letGo, keptKeys } from 'c/kvellDraft';
-import { NO_SAVES, send as sendTracked, settle, waiting } from 'c/kvellSaveTracker';
+import { NO_SAVES, send as sendTracked, settle, waiting, outcomeUnknown } from 'c/kvellSaveTracker';
 import { fieldAria } from 'c/kvellFieldErrors';
 import { escapeKeeps } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
 
 const NO_NAME = '(no name)';
 /** MSG-50: the group of messages the admin wrote about no day. */
-const NO_DAY = 'Not about one day';
+const NO_DAY = 'No date';
+/** How Apex begins a refusal to send (KvellController.sendMessages), so it isn't said twice. */
+const NOTHING_SENT = 'Nothing was sent';
+/** A failed message's reason that already says it didn't go. */
+const startsItself = (why) => /^(Nothing was sent|This email couldn't be sent)/.test(why ?? '');
 
 /**
  * To send (R18, R19, D27, D29, D30; docs/protocol/messages.md): the messages Kvell drafted for
@@ -213,8 +217,8 @@ export default class KvellToSend extends LightningElement {
             const why = (typeof value.error === 'string' ? value.error.trim() : '') || 'Salesforce said no.';
             // Whether it went can't be told (the call failed on its own): said in the host's words,
             // never as "Nothing was sent", and nothing is sent again by itself (MSG-42, SHOW-134).
-            if (/^Kvell can't tell whether/.test(why)) this.status = why;
-            else this.status = p.what === 'send' ? `Nothing was sent: ${why}` : `Not saved: ${why}`;
+            if (outcomeUnknown(why)) this.status = why;
+            else this.status = p.what === 'send' && !why.startsWith(NOTHING_SENT) ? `Nothing was sent: ${why}` : p.what === 'send' ? why : `Not saved: ${why}`;
             return;
         }
         if (p.what === 'save') {
@@ -238,7 +242,7 @@ export default class KvellToSend extends LightningElement {
         if (next && this.chosen?.status === 'sent') {
             const said = this.status;
             this.openMessage(next.id);
-            this.status = `${said} Now ${this.nameOf(next)}'s ${word('message', this.words)}.`;
+            this.status = said;
             return;
         }
         if (this.chosen?.status === 'sent') this.close('sent');
@@ -393,15 +397,16 @@ export default class KvellToSend extends LightningElement {
     }
 
     get emptyText() {
-        return `Nothing to send. When a change moves ${aWord('teacher', this.words)} on a day, Kvell drafts a ${word('message', this.words)} here for you to check and send.`;
+        return `No ${word('messages', this.words)} to send.`;
     }
 
-    /** What the list is, and how many can't go by email, as one muted line under the card's head (U8). */
+    /** How many can't go by email, as one muted line under the card's head (U8); none when all can. */
     get introText() {
-        // MSG-15: one short line, true of Kvell's drafts and messages the admin wrote alike (show, don't tell).
-        const intro = 'Nothing goes until you send it.';
-        const hint = this.sendAllHint;
-        return hint ? `${intro} ${hint}` : intro;
+        return this.sendAllHint;
+    }
+
+    get introId() {
+        return this.introText ? 'send-all-hint' : null;
     }
 
     get historyRows() {
@@ -446,7 +451,7 @@ export default class KvellToSend extends LightningElement {
     }
 
     get chooseFirstText() {
-        return "Choose Use Kvell's text or Keep mine first.";
+        return 'Please choose which text to send.';
     }
 
     /** U2: a message changed since it was edited waits for the admin to pick a text; said, and nothing goes. */
@@ -471,9 +476,9 @@ export default class KvellToSend extends LightningElement {
         const choosing = this.drafts.filter((m) => m.changedSinceEdit && this.route(m).canEmail).length;
         const copy = this.drafts.filter((m) => !this.route(m).canEmail).length;
         const parts = [];
-        if (!this.ready.length && !choosing) parts.push('None of these can go by email. Open each one to copy it.');
+        if (!this.ready.length && !choosing) parts.push('None of these can go by email.');
         else if (copy) parts.push(`${copy} to copy yourself.`);
-        if (choosing) parts.push(`${choosing} to choose a text for first.`);
+        if (choosing) parts.push(`${choosing} to review first.`);
         return parts.join(' ');
     }
 
@@ -509,7 +514,7 @@ export default class KvellToSend extends LightningElement {
         this.finishText();
         if (isWaiting(this.text)) {
             this.asking = null;
-            this.status = 'Saving the text first. Press Email again once it is saved.';
+            this.status = 'Still saving. Please try again in a moment.';
             return;
         }
         const ids = this.ready.map((m) => m.id);
@@ -633,18 +638,18 @@ export default class KvellToSend extends LightningElement {
     }
 
     /** A Send waiting for its text: not sent, and said so, since the admin moved on. */
-    dropSendAfter(how = 'moved on') {
+    dropSendAfter() {
         const after = this.sendAfter;
         if (!after) return '';
         this.sendAfter = null;
         const m = this.messages.find((x) => x.id === after.id);
-        return `Not sent: the ${word('message', this.words)} to ${m ? this.nameOf(m) : 'the teacher'} was still saving its text when you ${how}. Open it and send it again.`;
+        return `The ${word('message', this.words)} to ${m ? this.nameOf(m) : `the ${word('teacher', this.words)}`} wasn't sent because it was still saving. Please send it again.`;
     }
 
     /** The screen goes: a text not saved is kept for when the admin comes back (D108); a Send waiting for it never goes. */
     disconnectedCallback() {
         // A Send waiting for its text never goes once the screen has gone; the frame says so.
-        tellFrame(this.dropSendAfter('left'));
+        tellFrame(this.dropSendAfter());
         // A text not saved is kept; text saves still waiting go to the frame, which answers them
         // (SHOW-134); a Send never goes with them.
         this.session = leave(this.session);
@@ -665,9 +670,8 @@ export default class KvellToSend extends LightningElement {
         const out = saveEditor(this.session, {
             check: (draft) => {
                 const body = String(draft.body ?? '').trim();
-                // MSG-42; MSG-49: a message the admin wrote has no text of Kvell's to go back to.
-                const empty = m.kind === 'written' ? `A ${word('message', this.words)} can't be empty. Write something, or choose Don't send.` : `A ${word('message', this.words)} can't be empty. Write something, or use Kvell's text.`;
-                if (!body) return { errors: { body: empty }, record: null };
+                // MSG-42
+                if (!body) return { errors: { body: `A ${word('message', this.words)} can't be empty.` }, record: null };
                 return { errors: {}, record: { id: m.id, body, edited: true, changedSinceEdit: false, ...by } };
             },
             change: (record) => ({ type: 'saveRecord', kind: 'message', record }),
@@ -755,7 +759,7 @@ export default class KvellToSend extends LightningElement {
     }
 
     get placeholder() {
-        return `Choose a ${word('message', this.words)} to read or change it.`;
+        return `Choose a ${word('message', this.words)}.`;
     }
 
     /** Kvell's newer text shows its first lines until the admin asks for all of it (U9). */
@@ -787,7 +791,7 @@ export default class KvellToSend extends LightningElement {
             open,
             sent: m.status === 'sent',
             failed: m.status === 'failed',
-            result: m.result,
+            failedLine: startsItself(m.result) ? m.result : `It didn't send: ${m.result}`,
             text,
             subject: m.subject,
             // Not saved yet: a text that can't be saved (its error tied to the box), or a refused save, with Cancel and Try again.
@@ -798,7 +802,6 @@ export default class KvellToSend extends LightningElement {
             textInvalid: aria.invalid,
             changedSinceEdit: open && m.changedSinceEdit,
             changedTag: `Changed since ${this.editedBy(m)}`,
-            changedNote: 'Here is what Kvell would say now. The edited text is below.',
             // U2: nothing goes until the admin picks a text, so the old one is never sent by one click.
             chooseFirst: open && m.changedSinceEdit ? 'true' : null,
             chooseHintId: open && m.changedSinceEdit ? 'choose-text-hint' : null,
@@ -814,11 +817,8 @@ export default class KvellToSend extends LightningElement {
                 { key: 'email', label: hasEmail ? `Email to ${teacher.email.trim()}` : 'Email', checked: (this.pendingChannel ?? m.channel) === 'email', disabled: !emailSetUp || !hasEmail },
                 { key: 'copy', label: 'Copy it and send it yourself', checked: (this.pendingChannel ?? m.channel) !== 'email', disabled: false }
             ],
-            channelHint: !emailSetUp
-                ? 'Email isn\'t set up for the center (Setup, Messages), so this one can only be copied.'
-                : !hasEmail
-                    ? `${name} has no email address, so this one can only be copied.`
-                    : 'Outlook, Vonage and Teams aren\'t set up yet.',
+            channelHint: !emailSetUp ? "Email isn't set up yet." : !hasEmail ? `${name} has no email address.` : '',
+            channelHintId: emailSetUp && hasEmail ? null : 'channel-hint',
             showAddEmail: emailSetUp && !hasEmail,
             addEmailLabel: `Add an email address for ${name}`,
             problem: route.problem,
@@ -832,7 +832,7 @@ export default class KvellToSend extends LightningElement {
             sendBusy: this.sendBusy,
             busy: this.busy,
             askingDiscard: this.asking === 'discard',
-            discardQuestion: `Don't send this ${word('message', words)}? It stays in Salesforce, marked as not sent.`,
+            discardQuestion: `Don't send this ${word('message', words)}?`,
             textLabel: `What ${name} will read`,
             sentLine: m.status === 'sent' ? sentLine(m, center.timeZone) : ''
         };
@@ -922,29 +922,29 @@ export default class KvellToSend extends LightningElement {
     sendChosen(andNext) {
         const m = this.chosen;
         if (this.waitsForText(m)) return;
-        this.sendSaved([m.id], `Sending the ${word('message', this.words)} to ${this.nameOf(m)}…`, andNext ? this.nextAfter(m.id) : null, 'so the teacher gets what you see.');
+        this.sendSaved([m.id], `Sending the ${word('message', this.words)} to ${this.nameOf(m)}…`, andNext ? this.nextAfter(m.id) : null);
     }
 
     /**
      * Send (or Mark as sent) what is saved, never a text half-typed: the text is finished first; one
      * still saving goes first and the message after it, once saved; one that can't be saved holds it.
      */
-    sendSaved(ids, said, next, why) {
+    sendSaved(ids, said, next) {
         // The way to send it changed just before the click (the group left as Send was pressed): the
         // button pressed was for the old way, so nothing goes; it is said, never silent (MSG-42).
         if (waiting(this.actions, (about) => this.isOwnChannelSave(about))) {
-            this.status = 'Saving the new way to send it first. Nothing was sent: check how it goes, then send it again.';
+            this.status = "Not sent yet. Please check whether it's email or copy, then send again.";
             return;
         }
         if (waiting(this.actions)) return;
         this.finishText();
         if (heldReason(this.text)) {
-            this.status = `Fix the text first, or cancel your changes, ${why}`;
+            this.status = 'Please fix the text first, or cancel your changes.';
             return;
         }
         if (isWaiting(this.text)) {
             this.sendAfter = { id: this.chosenId, ids, said, next };
-            this.status = `Saving the text first. ${said}`;
+            this.status = said;
             return;
         }
         this.send(ids, said, next);
@@ -968,7 +968,7 @@ export default class KvellToSend extends LightningElement {
         const text = this.text?.ed.draft.body ?? this.chosen.body;
         try {
             await navigator.clipboard.writeText(text);
-            this.copied = 'Copied. Send it your own way, then mark it as sent.';
+            this.copied = 'Copied.';
         } catch {
             this.copied = "Couldn't copy here. Select the text above and copy it.";
         }
@@ -981,7 +981,7 @@ export default class KvellToSend extends LightningElement {
     markChosen(andNext) {
         const m = this.chosen;
         if (this.waitsForText(m)) return;
-        this.sendSaved([m.id], 'Marking it as sent…', andNext ? this.nextAfter(m.id) : null, 'so the record matches what you sent.');
+        this.sendSaved([m.id], 'Marking it as sent…', andNext ? this.nextAfter(m.id) : null);
     }
 
     askDiscard() {

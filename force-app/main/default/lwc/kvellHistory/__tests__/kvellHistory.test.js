@@ -35,7 +35,7 @@ describe('R16 HIST-12 the History screen', () => {
         const { el, asked } = render();
         expect(asked.mock.calls[0][0].detail).toEqual({ day: MONDAY, area: null });
         await flush();
-        expect(q(el, '.kv-empty').textContent).toBe('Loading the history…');
+        expect(q(el, '.kv-empty').textContent).toBe('Loading…');
         answer(el);
         await flush();
         // U10: the day and its count, read with a pause between them ("Monday, December 7, 3 changes").
@@ -67,7 +67,7 @@ describe('R16 HIST-12 the History screen', () => {
         expect(asked.mock.calls[1][0].detail).toEqual({ day: '2026-12-06', area: null });
         expect([q(el, 'h2').textContent, q(el, 'h2').getAttribute('aria-label')]).toEqual(['Sunday, December 6', 'Sunday, December 6']);
         expect([today().className.includes('kv-selected'), today().getAttribute('aria-current')]).toEqual([false, null]);
-        expect(q(el, '.kv-empty').textContent).toBe('Loading the history…');
+        expect(q(el, '.kv-empty').textContent).toBe('Loading…');
         q(el, '[data-nav="next"]').click();
         expect(asked.mock.calls[2][0].detail.day).toBe(MONDAY);
         await flush();

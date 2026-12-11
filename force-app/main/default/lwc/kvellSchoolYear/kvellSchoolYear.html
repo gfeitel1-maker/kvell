@@ -65,7 +65,7 @@
                             <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
                         </template>
                     </ul>
-                    <p lwc:else class="kv-label year-notes-none">No special days in this school year yet.</p>
+                    <p lwc:else class="kv-label year-notes-none">No special days yet.</p>
                     <template lwc:if={hasYearProgramNotes}>
                         <h3 class="kv-title year-programs-title">{yearProgramsTitle}</h3>
                         <ul class="year-notes program-notes">
@@ -100,7 +100,7 @@
                                 <span class="row-actions" onkeydown={removeKey}>
                                     <template lwc:if={d.asking}>
                                         <template lwc:if={d.repeats}>
-                                            <span class="kv-label">Remove it on this day only, or on every day it repeats?</span>
+                                            <span class="kv-label">Remove it?</span>
                                             <button class="kv-button kv-button_small kv-focus" data-confirm={d.id} data-id={d.id} aria-label={d.onlyAria} onclick={removeOneDay}>{d.onlyLabel}</button>
                                             <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-confirm-all={d.id} data-id={d.id} aria-label={d.everyAria} onclick={removeSpecial}>{d.everyLabel}</button>
                                         </template>
@@ -128,9 +128,9 @@
                                     <span class="kv-row-what"><b>{p.name}</b><span>{p.facts}</span></span>
                                     <span class="row-actions" onkeydown={removePlacedKey}>
                                         <template lwc:if={p.asking}>
-                                            <span lwc:if={p.coversNote} class="kv-warning covers-note">{p.coversNote}</span>
+                                            <span lwc:if={p.coversNote} class="kv-warning covers-note"><b lwc:if={p.coversHead} class="covers-head">{p.coversHead}</b>{p.coversNote}</span>
                                             <template lwc:if={p.repeats}>
-                                                <span class="kv-label">Remove it on this day only, or on every day it repeats?</span>
+                                                <span class="kv-label">Remove it?</span>
                                                 <button class="kv-button kv-button_small kv-focus" data-confirm-placed={p.id} data-id={p.id} aria-label={p.onlyAria} onclick={removePlacedOne}>{p.onlyLabel}</button>
                                                 <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-confirm-placed-all={p.id} data-id={p.id} aria-label={p.everyAria} onclick={removePlaced}>{p.everyLabel}</button>
                                             </template>
@@ -156,7 +156,7 @@
                     <div lwc:elseif={dayActions} class="kv-actions panel-actions">
                         <button lwc:if={canAddSpecial} class="kv-button kv-button_secondary kv-focus" data-action="add-special" onclick={addSpecial}>Add special day</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="place-program" onclick={placeProgram}>{placeProgramLabel}</button>
-                        <button class="kv-link kv-link_forward kv-focus" data-action="setup" onclick={goToSetup}>The usual hours are in Setup</button>
+                        <button class="kv-link kv-link_forward kv-focus" data-action="setup" onclick={goToSetup}>Change usual hours</button>
                     </div>
                     </template>
 
@@ -231,13 +231,12 @@
                                     <label for="program-staff-field">Staff needed (required)</label>
                                     <input id="program-staff-field" class="kv-input" type="number" min="1" max="999" step="1" inputmode="numeric" data-program="staffNeeded" aria-required="true" value={program.staffNeeded}
                                         aria-invalid={programInvalid.staffNeeded} aria-describedby={programDescribed.staffNeeded} oninput={typeProgram} onchange={editProgram} />
-                                    <span id="program-staffNeeded-hint" class="kv-label">How many staff it needs while it runs.</span>
                                     <span lwc:if={programErrors.staffNeeded} id="program-staffNeeded-error" class="kv-error">{programErrors.staffNeeded}</span>
                                 </div>
                             </fieldset>
                             <template lwc:if={heldProgram}>
                                 <label class="kv-check"><input type="checkbox" class="kv-focus" data-program="active" checked={program.active} aria-describedby="program-active-hint" onchange={editProgram} />Active</label>
-                                <span id="program-active-hint" class="kv-label active-hint">An inactive one runs on none of its days, and keeps them.</span>
+                                <span id="program-active-hint" class="kv-label active-hint">Untick to pause it. Its days are kept.</span>
                             </template>
                             <div lwc:if={isNewProgram} class="kv-actions">
                                 <button class="kv-button kv-focus" data-action="add-program-now" onclick={addProgramNow}>{addProgramLabel}</button>
@@ -260,7 +259,7 @@
                                     <li key={d.id}>{d.text}</li>
                                 </template>
                             </ul>
-                            <p lwc:else class="kv-label placed-none">Not placed on any day yet.</p>
+                            <p lwc:else class="kv-label placed-none">No days yet.</p>
                             <div class="kv-actions panel-actions" onkeydown={removeProgramKey}>
                                 <button lwc:if={canPlaceFromProgram} class="kv-button kv-button_secondary kv-focus" data-action="place-day" onclick={placeFromProgram}>{placeDayLabel}</button>
                                 <button lwc:if={showRemoveProgram} class="kv-button kv-button_text kv-focus" data-action="remove-program" onclick={askRemoveProgram}>{removeProgramLabel}</button>
@@ -297,7 +296,7 @@
                         </div>
                         <div class="repeat">
                             <label class="kv-check"><input type="checkbox" class="kv-focus" data-place="repeats" checked={placing.repeats} onchange={togglePlacingRepeat} />{placingRepeatLabel}</label>
-                            <c-kvell-date-field lwc:if={placing.repeats} data-place="repeatUntil" label="Until (required)" required hint="The last day it repeats."
+                            <c-kvell-date-field lwc:if={placing.repeats} data-place="repeatUntil" label="Until (required)" required
                                 value={placing.repeatUntil} today={today} error={placeErrors.repeatUntil} data-invalid={placeInvalid.repeatUntil} onchange={editPlacing}></c-kvell-date-field>
                             <p lwc:if={placingRepeatNote} class="kv-label repeat-note">{placingRepeatNote}</p>
                         </div>
@@ -320,7 +319,7 @@
                             <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
                         </template>
                     </ul>
-                    <p lwc:else class="kv-label year-notes-none">No special days in this school year yet.</p>
+                    <p lwc:else class="kv-label year-notes-none">No special days yet.</p>
                     <template lwc:if={hasYearProgramNotes}>
                         <h3 class="kv-title year-programs-title">{yearProgramsTitle}</h3>
                         <ul class="year-notes program-notes">

@@ -183,7 +183,7 @@ private class KvellApiTest {
         Id centerId = [SELECT Id FROM Kvell_Center__c].Id;
         Id messageId = messageIds()[0];
         System.runAs(dana) {
-            String elsewhere = 'Kvell\'s connector doesn\'t make that kind of change. Make it on Kvell\'s own screen.';
+            String elsewhere = 'Please make that change in Kvell itself.';
             Assert.areEqual(elsewhere, post(new Map<String, Object>{ 'action' => 'change', 'change' => change(new List<Object>{
                 new Map<String, Object>{ 'op' => 'update', 'o' => 'Kvell_Center__c', 'id' => centerId, 'fields' => new Map<String, Object>{ 'Name' => 'Other' } }
             }) }).get('message'));
@@ -196,7 +196,7 @@ private class KvellApiTest {
             Assert.areEqual('Only Send marks a message sent. Nothing was saved.', post(new Map<String, Object>{ 'action' => 'change', 'change' => change(new List<Object>{
                 new Map<String, Object>{ 'op' => 'update', 'o' => 'Kvell_Message__c', 'id' => messageId, 'fields' => new Map<String, Object>{ 'Status__c' => 'Sent' } }
             }) }).get('message'));
-            Assert.areEqual('Undo isn\'t offered through the connector. Use Undo on Kvell\'s own screen.',
+            Assert.areEqual('Please use Undo in Kvell itself.',
                 post(new Map<String, Object>{ 'action' => 'change', 'change' => new Map<String, Object>{ 'undo' => messageId } }).get('message'));
             Assert.areEqual('Kvell couldn\'t read that change, so nothing was done.', post(new Map<String, Object>{ 'action' => 'change', 'change' => 'x' }).get('message'));
             Assert.areEqual('Kvell couldn\'t read that change, so nothing was done.', post(new Map<String, Object>{ 'action' => 'change', 'change' => change(new List<Object>{ 'x' }) }).get('message'));
@@ -226,12 +226,12 @@ private class KvellApiTest {
             five = post(new Map<String, Object>{ 'action' => 'change', 'change' => change(absences(5)) });
         }
         Assert.areEqual('ask', asked.get('kind'));
-        Assert.areEqual('Kvell asks first: this saves 6 records (A change). Go ahead?', asked.get('message'));
+        Assert.areEqual('This saves 6 records (A change). Go ahead?', asked.get('message'));
         Assert.areEqual(new List<Object>{ '6 times away recorded' }, asked.get('would'));
         Assert.isTrue(Pattern.matches('[34679ACDEFGHJKMNPQRTUVWXY]{6}', (String) asked.get('confirm')), String.valueOf(asked.get('confirm')));
         Assert.areEqual(5, asked.get('minutes'));
         Assert.areEqual('ask', wrong.get('kind'));
-        Assert.isTrue(((String) wrong.get('message')).startsWith('That yes no longer matches'), String.valueOf(wrong.get('message')));
+        Assert.isTrue(((String) wrong.get('message')).startsWith('Nothing was done: something changed, or more than 5 minutes passed.'), String.valueOf(wrong.get('message')));
         Assert.areEqual(true, done.get('ok'), String.valueOf(done));
         // Good once: what it allowed wrote a history entry, so the same code no longer matches.
         Assert.areEqual('ask', again.get('kind'));
@@ -279,7 +279,7 @@ private class KvellApiTest {
             twice = post(new Map<String, Object>{ 'action' => 'send', 'ids' => ids, 'confirm' => asked.get('confirm') });
         }
         Assert.areEqual('ask', asked.get('kind'));
-        Assert.areEqual('Kvell asks first: send 2 messages? Sent messages can\'t be taken back.', asked.get('message'));
+        Assert.areEqual('Send 2 messages? This can\'t be undone.', asked.get('message'));
         Assert.areEqual(new List<Object>{
             'Ana Example, Monday, December 7, marked as sent (copied by you)', 'Avery Example, Monday, December 7, marked as sent (copied by you)'
         }, asked.get('would'));
@@ -301,7 +301,7 @@ private class KvellApiTest {
         System.runAs(dana) {
             Assert.areEqual('Choose a message to send.', post(new Map<String, Object>{ 'action' => 'send', 'ids' => new List<Id>() }).get('message'));
             Assert.areEqual('Kvell couldn\'t tell which messages to send, so nothing was sent.', post(new Map<String, Object>{ 'action' => 'send', 'ids' => new List<Object>{ 'nope' } }).get('message'));
-            Assert.areEqual('Some of those messages aren\'t in Kvell any more, so nothing was sent. Read the messages to send again.',
+            Assert.areEqual('Nothing was sent: some of those messages are no longer available. Please read the list again.',
                 post(new Map<String, Object>{ 'action' => 'send', 'ids' => ids }).get('message'));
         }
     }

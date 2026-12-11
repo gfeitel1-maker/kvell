@@ -101,7 +101,7 @@ describe('SETUP-72 removing a repeat in Setup removes every day of it, and says 
         const sent = tokenedSaves(el);
         await click(el, '[data-section="special"]');
         await click(el, '[data-remove="s-fri"]');
-        expect($(el, '.row-actions .kv-label').textContent).toBe('Remove all 4 days? To take off one day, choose it on the Calendar.');
+        expect($(el, '.row-actions .kv-label').textContent).toBe('Remove all 4 days? You can remove just one on the Calendar.');
         expect($(el, '[data-confirm="s-fri"]').getAttribute('aria-label')).toBe('Yes, remove Friday early close on all 4 days');
         await click(el, '[data-confirm="s-fri"]');
         expect(sent()).toEqual([{ type: 'removeRecord', kind: 'specialDay', id: 's-fri' }]);
@@ -117,12 +117,12 @@ describe('SETUP-93 Setup shows the one special-day editor (D109)', () => {
         await type(special(el, 'label'), 'Trip');
         await type(special(el, 'date'), '2026-12-12');
         await click(el, '[data-save="special"]');
-        expect(errorOf(el, 'date')).toBe('The center is closed on Saturdays already: a special day must change something.');
+        expect(errorOf(el, 'date')).toBe('The center is already closed on Saturdays.');
         // The day is still a Saturday the center never opens, so the error is said again, and nothing is sent.
         await tick($(el, '.editor [data-id="r-pre"]'), true);
         expect([errorOf(el, 'date') !== '', sent()]).toEqual([true, []]);
         await click(el, '[data-edit="s-fri"]');
-        expect($(el, '.repeat-note').textContent).toBe('Changes it on every day it repeats, from Fri, Dec 11.');
+        expect($(el, '.repeat-note').textContent).toBe('Changes every repeat from Fri, Dec 11.');
     });
 });
 
@@ -147,6 +147,6 @@ describe('SETUP-93 SETUP-7 Setup keeps the editor\'s changes while another secti
         const el = render(center([{ ...FRIDAYS, id: 's-next', date: '2027-01-08', repeatUntil: '2027-02-26', skippedDates: [] }]));
         await click(el, '[data-section="special"]');
         await click(el, '[data-edit="s-next"]');
-        expect($(el, '.repeat-note').textContent).toBe('Changes it on every day it repeats, from Fri, Jan 8, 2027.');
+        expect($(el, '.repeat-note').textContent).toBe('Changes every repeat from Fri, Jan 8, 2027.');
     });
 });

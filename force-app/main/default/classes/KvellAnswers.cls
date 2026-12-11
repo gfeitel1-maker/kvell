@@ -56,7 +56,7 @@ public with sharing class KvellAnswers {
         String code = supportCode(doing, e);
         return new Map<String, Object>{
             'ok' => false, 'kind' => 'problem', 'code' => code,
-            'message' => what + ' Try again; if it happens again, tell whoever supports Kvell at your center. For support: ' + code + '.'
+            'message' => what + ' Please try again. For support: ' + code + '.'
         };
     }
 

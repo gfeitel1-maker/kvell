@@ -111,12 +111,11 @@ function eventRow(key, e, dates, { data, edit, planned }) {
         }
     }
     const shut = dates.length - open.length;
-    const facts = [`${plural(open.length, 'day', 'days')}${shut ? ` (and ${shut} the center is closed anyway)` : ''}`];
+    const facts = [`${plural(open.length, 'day', 'days')}${shut ? `, plus ${shut} already closed` : ''}`];
     if (counts.already) facts.push(`${counts.already === open.length ? 'already' : `${counts.already} already`} on the calendar`);
     if (counts.twice) facts.push(`${counts.twice === open.length ? 'already' : `${counts.twice} already`} added from this file`);
     const records = eventRecords(e, counts.add, record);
-    const weekly = records.filter((x) => x.repeatUntil).length;
-    if (weekly) facts.push(weekly === 1 ? 'added as one weekly repeat' : `added as ${weekly} weekly repeats`);
+    if (records.some((x) => x.repeatUntil)) facts.push('repeats weekly');
     return {
         key,
         name: e.name?.trim() || 'No name',
@@ -147,7 +146,7 @@ export function importPlan(read, { data, from, to, edits = {} }) {
     (read?.events ?? []).forEach((e, i) => {
         const key = `ev-${i}`;
         const { dates, unread: why } = eventDates(e, from, to);
-        if (why && dates.length) unread.push(`${e.name || 'An event'} ${why}: only its first day is listed. Add the rest by hand.`);
+        if (why && dates.length) unread.push(`Only the first day of ${e.name || 'an event'} is listed. Add the rest by hand.`);
         if (!dates.length) {
             outside++;
             return;

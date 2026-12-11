@@ -69,7 +69,7 @@ export function fakeOrg(records = centerRecords()) {
         const found = asked ? all.filter((l) => l.id === asked || l.name.toLowerCase() === asked.toLowerCase()) : all;
         if (found.length === 1) return { id: found[0].id };
         const list = `The locations are: ${all.map((l) => l.name).join(', ')}. Nothing was done.`;
-        return { refused: { ok: false, kind: 'refused', message: asked ? `No location is called "${asked}" in Kvell. ${list}` : `Kvell holds more than one location, so say which one. ${list}` } };
+        return { refused: { ok: false, kind: 'refused', message: asked ? `No location is called "${asked}" in Kvell. ${list}` : `Which location? ${list}` } };
     };
     org.api = {
         async get(resource, params) {
@@ -92,13 +92,13 @@ export function fakeOrg(records = centerRecords()) {
             const here = which(body.location);
             if (here.refused) return here.refused;
             if (body.action === 'send') {
-                if (body.confirm !== CODE) return { ok: false, kind: 'ask', message: `Kvell asks first: send ${body.ids.length} messages? Sent messages can't be taken back.`, would: body.ids.map((id) => `to ${id}`), confirm: CODE, minutes: 5 };
+                if (body.confirm !== CODE) return { ok: false, kind: 'ask', message: `Send ${body.ids.length} messages? This can't be undone.`, would: body.ids.map((id) => `to ${id}`), confirm: CODE, minutes: 5 };
                 const { ok, results } = door.send(body.ids, `Sent ${body.ids.length} messages`, { deliver: () => ({ status: 'Sent', result: 'Sent by email.' }) });
                 return { ok, results };
             }
             const steps = body.change.steps ?? [];
             if (steps.length > 5 && !steps.every((s) => s.o === 'Kvell_Message__c') && body.confirm !== CODE) {
-                return { ok: false, kind: 'ask', message: `Kvell asks first: this saves ${steps.length} records (${body.change.label}). Go ahead?`, would: ['5 absences recorded', '1 request changed'], confirm: CODE, minutes: 5 };
+                return { ok: false, kind: 'ask', message: `This saves ${steps.length} records (${body.change.label}). Go ahead?`, would: ['5 absences recorded', '1 request changed'], confirm: CODE, minutes: 5 };
             }
             return door.apply({ ...body.change, location: here.id });
         }

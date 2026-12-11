@@ -3,6 +3,7 @@ import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, alsoCoverTimes } from 'c/kvellGrid';
 import { placesById, placeName, nextPlaceUnder, coverPlaceFields, compareNames } from 'c/coveragePlaces';
 import { longDate } from 'c/kvellDateTime';
+import { notSavedWords } from 'c/kvellSaveTracker';
 
 /**
  * Assign cover's conversation, without any screen: what Assign cover is given for a stretch, the
@@ -113,15 +114,14 @@ export function answer(session, saved, { data, date, where }) {
         said = `${pending.teacher} is now ${word('covering', words)} ${pending.room}${on}, ${spoken(pending.start, pending.end)}.`;
         // The records held now are those after the save: a draft to that teacher for that day waits in To send.
         const waiting = (data?.messages ?? []).some((m) => m.teacherId === pending.teacherId && m.date === pending.date && (m.status === 'draft' || m.status === 'failed'));
-        if (waiting) said += ` A ${word('message', words)} to ${pending.teacher} is waiting in To send.`;
+        if (waiting) said += ` A ${word('message', words)} to ${pending.teacher} is ready to send.`;
         next = { roomId: pending.roomId, message: waiting };
         if (!pending.home) {
             const same = also?.teacherId === pending.teacherId && also?.roomId === pending.roomId && also?.date === pending.date;
             also = { teacherId: pending.teacherId, teacher: pending.teacher, roomId: pending.roomId, date: pending.date, sent: same ? also.sent : [] };
         }
     } else {
-        const why = (typeof saved.error === 'string' ? saved.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
-        said = `${Word('cover', words)} for ${pending.teacher} in ${pending.room}${on} wasn't saved: ${why}.`;
+        said = notSavedWords(`${Word('cover', words)} for ${pending.teacher} in ${pending.room}${on}`, saved.error);
         // An "Also cover" that didn't save is offered again.
         if (also) also = { ...also, sent: also.sent.filter((t) => t.start !== pending.start || t.end !== pending.end) };
     }

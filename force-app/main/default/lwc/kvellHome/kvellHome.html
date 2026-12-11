@@ -23,7 +23,7 @@
                         <div key={row.id} data-item={row.id}>
                             <div class="kv-row kv-row_still" data-id={row.id}>
                                 <span lwc:if={row.hasMark} class={row.markClass} aria-hidden="true"></span>
-                                <span class="kv-row-what"><b>{row.title}</b><span>{row.detail}</span></span>
+                                <span class="kv-row-what"><b>{row.title}</b><span lwc:if={row.detail}>{row.detail}</span></span>
                                 <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
                             </div>
                             <div class="row-actions" role="group" aria-label={row.title}>
@@ -65,7 +65,7 @@
                         <template for:each={group.rows} for:item="row">
                             <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
                                 <span lwc:if={row.hasMark} class={row.markClass} aria-hidden="true"></span>
-                                <span class="kv-row-what"><b>{row.title}</b><span>{row.detail}</span></span>
+                                <span class="kv-row-what"><b>{row.title}</b><span lwc:if={row.detail}>{row.detail}</span></span>
                                 <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
                             </button>
                             <div lwc:if={row.inlineShown} key={row.actionsKey} class="inline-actions" data-panel="chosen-inline" role="group" aria-label={view.chosen.title}>
@@ -102,7 +102,7 @@
             <!-- D102: the chosen item's actions, only once the admin chooses one, above the box for finding a teacher and Today's plan. -->
             <div lwc:if={chosenShown} class="kv-card kv-surface panel" data-panel="chosen">
                 <div class="kv-list-head"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></div>
-                <p class="kv-label detail">{view.chosen.detail}</p>
+                <p lwc:if={view.chosen.detail} class="kv-label detail">{view.chosen.detail}</p>
                 <template for:each={view.chosen.actions} for:item="action">
                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
                         data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>

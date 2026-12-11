@@ -230,14 +230,14 @@ describe('where a block can and can\'t be dropped', () => {
             range: { from: '2026-12-01', to: '2026-12-10' }
         }));
         await drag(el, 'm1', { dy: -90 * PX, drop: false });
-        expect(preview(el).textContent).toBe("Can't drop here: That reaches outside the center's hours, 7:00 AM to 6:00 PM. Change on the usual schedule can set times outside them.");
+        expect(preview(el).textContent).toBe("Can't drop here: That's outside the center's hours, 7:00 AM to 6:00 PM.");
         // Above the top of the day it stops at midnight, still refused.
         pointer(block(el, 'm1'), 'pointermove', { y: -5000 });
         await flush();
         expect(preview(el).getAttribute('style')).toBe('top:0px;height:360px');
         pointer(block(el, 'm1'), 'pointermove', { x: 340, y: 100 + 60 * PX });
         await flush();
-        expect(preview(el).textContent).toBe("Can't drop here: That reaches outside the hours on Wednesday, December 9, 7:00 AM to 12:00 PM.");
+        expect(preview(el).textContent).toBe("Can't drop here: That's outside the hours on Wednesday, December 9, 7:00 AM to 12:00 PM.");
         pointer(block(el, 'm1'), 'pointermove', { x: 460, y: 100 });
         await flush();
         expect(preview(el).textContent).toBe("Can't drop here: Thursday, December 10 is a closed day.");
@@ -265,7 +265,7 @@ describe('saving a move', () => {
         await drag(el, 'm3', { dy: -60 * PX });
         el.saved = { token: changes(saves)[2].token, ok: false };
         await flush();
-        expect(status(el)).toBe("Pre-K wasn't moved: it could not be saved.");
+        expect(status(el)).toBe("Pre-K wasn't moved: please try again.");
     });
 
     test('TEACH-42 a block not started yet moves in place; its copy starts when it does; the same place sends nothing', async () => {
@@ -299,7 +299,7 @@ describe('a block\'s Move… and Copy…', () => {
         block(el, 'm3').click();
         await flush();
         const menu = $(el, '.block-menu');
-        expect([menu.getAttribute('role'), menu.getAttribute('aria-label'), menu.querySelector('p').textContent]).toEqual(['group', 'Pre-K, Tuesday', "Pre-K, 1:00 PM to 5:00 PM on Tuesday, on Ana Example's usual schedule."]);
+        expect([menu.getAttribute('role'), menu.getAttribute('aria-label'), menu.querySelector('p').textContent]).toEqual(['group', 'Pre-K, Tuesday', 'Pre-K, Tuesday, 1:00 PM to 5:00 PM']);
         expect([...menu.querySelectorAll('button')].map((b) => [b.textContent, b.getAttribute('aria-label')])).toEqual([
             ['Move…', 'Move Pre-K, Tuesday'], ['Copy…', 'Copy Pre-K, Tuesday'], ['Close', null]
         ]);
@@ -413,7 +413,7 @@ describe('a block\'s Move… and Copy…', () => {
         // Records arrive without the block: someone changed it elsewhere.
         el.data = center({ usualBlocks: [] });
         await flush();
-        expect([$(el, '.block-menu'), status(el)]).toEqual([null, 'That block was changed elsewhere, so nothing was moved. Look again and move it if needed.']);
+        expect([$(el, '.block-menu'), status(el)]).toEqual([null, 'That block was changed elsewhere, so nothing was moved.']);
         const covering = render(center({ covers: [{ id: 'c1', teacherId: 't-ana', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' }] }));
         block(covering, 'm1').click();
         await flush();

@@ -31,11 +31,6 @@
     flex: none;
 }
 
-.hint {
-    margin: 0;
-    padding: 0 var(--kv-space-4) var(--kv-space-2);
-}
-
 /* A row is the shared list row (kv-row); a long name wraps rather than spills. */
 .teacher {
     overflow-wrap: anywhere;

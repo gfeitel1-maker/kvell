@@ -352,7 +352,7 @@ export default class KvellApp extends LightningElement {
     /** What Undo would take back, said on hover and to a screen reader. */
     get undoTitle() {
         if (this.undoToken) return 'Undo: undoing…';
-        return this.undoable?.label ? `Undo: ${this.undoable.label}` : 'Undo: nothing to undo since you opened Kvell';
+        return this.undoable?.label ? `Undo: ${this.undoable.label}` : 'Undo: nothing to undo';
     }
 
     /**
@@ -362,7 +362,7 @@ export default class KvellApp extends LightningElement {
     undo() {
         if (this.undoToken) return;
         if (!this.undoable) {
-            this.frameNote = 'Nothing to undo since you opened Kvell.';
+            this.frameNote = 'Nothing to undo.';
             return;
         }
         this.undoToken = `undo-${++tokens}`;
@@ -447,9 +447,9 @@ export default class KvellApp extends LightningElement {
         return `Assign ${word('cover', this.words)}, ${this.roomName(this.state.request.roomId)}`;
     }
 
-    /** The way to the messages waiting, said the same as on Today: "Review and send in To send" (U19, D113). */
+    /** The way to the messages waiting, said the same as on Today: "Review and send" (U19, D113). */
     get toSendLabel() {
-        return 'Review and send in To send';
+        return 'Review and send';
     }
 
     openToSend() {
@@ -613,8 +613,8 @@ export default class KvellApp extends LightningElement {
     }
 
     get printDayTitle() {
-        if (!this.plan) return this.isUnworkable ? this.unworkableNote : "This day's records aren't loaded yet.";
-        return `The day on one page, with no ${word('absence', this.words)} reason.`;
+        if (!this.plan) return this.isUnworkable ? this.unworkableNote : 'This day is still loading.';
+        return 'The day on one page.';
     }
 
     /** While Print day's summary is drawn, only it prints (the screen's own content is hidden on paper). */
@@ -868,7 +868,7 @@ export default class KvellApp extends LightningElement {
         if (this.phone) this.focusNext = 'menu-button';
         else if (this.focusNext === 'menu-button') this.focusNext = null;
         this.leavingTo = key;
-        this.leaveNote = `The import is still saving. Wait for it to finish, or choose ${label} again to leave and stop it part way.`;
+        this.leaveNote = `The import is still saving. Choosing ${label} again will stop it partway.`;
         return true;
     }
 

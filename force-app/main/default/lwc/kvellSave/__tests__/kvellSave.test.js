@@ -45,11 +45,18 @@ describe('HIST-1 HIST-3 the save sequence', () => {
         const saver = saveSequence(door);
         const saved = await saver.save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
         expect(saved).toMatchObject({ ok: true, entryIds: ['e1'] });
-        expect(saved.draftProblem).toBe("The change is saved, but Kvell couldn't read the records again (offline), so the screens may be behind and no messages were drafted for it. Reload the page to see it.");
+        expect(saved.draftProblem).toBe("Your change is saved, but no messages were drafted. Please reload the page to see the latest.");
         const sendDoor = adapter({ failReads: 2 }).door;
         const sent = await saveSequence(sendDoor).save({ type: 'sendMessages', ids: ['m1'] });
         expect(sent.ok).toBe(true);
-        expect(sent.draftProblem).toBe("The messages went, but Kvell couldn't read the records again (offline), so To send may be behind. Reload the page to see them.");
+        expect(sent.draftProblem).toBe("The messages were sent. Please reload the page to see the latest.");
+    });
+
+    test('a failed read\'s support code is passed on', async () => {
+        const { door } = adapter({ failReads: 2 });
+        door.reload = jest.fn().mockRejectedValue(new Error('Something went wrong. For support: K7Q-4MX.'));
+        const saved = await saveSequence(door).save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        expect(saved.draftProblem).toBe('Your change is saved, but no messages were drafted. Please reload the page to see the latest. For support: K7Q-4MX.');
     });
 
     test('one change at a time: a door that throws rejects only its own change, and the next still goes', async () => {

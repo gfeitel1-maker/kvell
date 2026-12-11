@@ -6,7 +6,7 @@ import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheet
 import { nameList } from 'c/kvellCalendarRules';
 import { handOff } from 'c/kvellAutosave';
 import { keep, kept, letGo } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, waiting } from 'c/kvellSaveTracker';
+import { NO_SAVES, failedWords, send, settle, waiting } from 'c/kvellSaveTracker';
 
 const CHOOSE_FILE = '[data-action="choose-file"]'; // the box's Choose a file, or the list's Choose another file
 export const FILE_KEY = 'calendar:file'; // a school-calendar file read and not added, held while the admin is away
@@ -14,11 +14,11 @@ const FILE_MAX = 2 * 1024 * 1024; // a school's calendar is a few kilobytes; any
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** "2 rows have no date Kvell could read (rows 4 and 9), and are not listed.": row numbers as in the file. */
+/** "2 rows have no readable date (rows 4 and 9).": row numbers as in the file. */
 function unreadRowsNote(numbers) {
     const n = numbers.length;
     const shown = n > 8 ? [...numbers.slice(0, 7), `${n - 7} more`] : numbers;
-    return `${plural(n, 'row has', 'rows have')} no date Kvell could read (${n === 1 ? 'row' : 'rows'} ${nameList(shown.map(String))}), and ${n === 1 ? 'is' : 'are'} not listed.`;
+    return `${plural(n, 'row has', 'rows have')} no readable date (${n === 1 ? 'row' : 'rows'} ${nameList(shown.map(String))}).`;
 }
 
 /**
@@ -200,7 +200,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
     /** Read the file here in the browser: it is never uploaded or sent anywhere (SETUP-43). */
     async takeFile(file) {
         if (this.addingDays) {
-            this.fileProblem = 'Wait until the days being added are saved.';
+            this.fileProblem = 'Still saving. Please try again in a moment.';
             return;
         }
         this.askingAdd = false;
@@ -215,7 +215,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         if (file.size > FILE_MAX) {
             if (this.readingName) this.say('', `Reading ${this.readingName}…`);
             this.readingName = '';
-            this.refuse(`${file.name} is too big to be a school calendar. Export just the school year's events.`);
+            this.refuse(`${file.name} is too big. Try exporting just this school year.`);
             return;
         }
         const saying = `Reading ${file.name}…`;
@@ -276,7 +276,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         this.edits = {};
         this.askingAdd = false;
         this.fileProblem = '';
-        this.say('The list was cleared; nothing was added.');
+        this.say('List cleared.');
         this.focusAfter = CHOOSE_FILE;
     }
 
@@ -297,7 +297,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
             hasTime: r.kind === 'early' || r.kind === 'late',
             timeLabel: r.kind === 'early' ? 'Closes at' : 'Opens at',
             kindId: `${r.key}-kind`,
-            said: r.edited ? 'Changed by you' : 'Read from the file, not checked yet',
+            said: r.edited ? 'Changed by you' : 'Not checked yet',
             saidId: `${r.key}-said`,
             className: r.kind === 'none' ? 'row_ignored' : ''
         };
@@ -312,7 +312,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         const days = view.rows.reduce((n, r) => n + r.adds.length, 0);
         const needTime = view.rows.filter((r) => r.problem).length;
         const notes = [...view.unread];
-        if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} outside this school year ${view.outside === 1 ? 'is' : 'are'} not listed. Switch the year to see ${view.outside === 1 ? 'it' : 'them'}.`);
+        if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} in other school years.`);
         if (view.unreadRows?.length) notes.unshift(unreadRowsNote(view.unreadRows));
         return {
             title: `From ${this.file.name}: ${plural(view.rows.length, 'event', 'events')} in this school year`,
@@ -321,13 +321,13 @@ export default class KvellCalendarFileDrop extends LightningElement {
             notes: notes.map((text, i) => ({ key: `n${i}`, text })),
             days,
             addLabel: `Add ${plural(days, 'day', 'days')} to the calendar`,
-            askText: `Add ${plural(days, 'day', 'days')} to the calendar? Each becomes a special day for the whole center.`,
+            askText: `Add ${plural(days, 'day', 'days')} for the whole center?`,
             yesLabel: `Add ${plural(days, 'day', 'days')}`,
             nothing: days === 0,
             // Said beside Add, so an unavailable Add always has its reason in view.
             needTime: needTime
-                ? `${plural(needTime, 'row needs', 'rows need')} a time before ${needTime === 1 ? 'its' : 'their'} days can be added.`
-                : days === 0 ? 'Nothing to add: every day listed is already on the calendar, or not a closure.' : ''
+                ? `${plural(needTime, 'row needs', 'rows need')} a time.`
+                : days === 0 ? 'Nothing new to add.' : ''
         };
     }
 
@@ -356,7 +356,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
 
     askAdd() {
         if (this.addDisabled) {
-            this.say(this.addingDays ? 'Still adding…' : 'No days to add: every day listed is already on the calendar, or not a closure.');
+            this.say(this.addingDays ? 'Still adding…' : 'Nothing new to add.');
             return;
         }
         this.askingAdd = true;
@@ -392,7 +392,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
                 this.dispatchEvent(new CustomEvent('focusyear'));
             },
             failed: (why) => {
-                this.say(`The days weren't all added: ${why}. The list is still here; any day that was added shows as already on the calendar.`);
+                this.say(failedWords('Not every day was added', why));
             }
         }, 'year');
         this.saves = out.saves;

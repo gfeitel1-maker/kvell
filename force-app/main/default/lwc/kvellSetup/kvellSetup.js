@@ -1,13 +1,13 @@
 import { LightningElement, api } from 'lwc';
 import { checkTimes, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/coverageRules';
-import { DEFAULT_WORDS, word, Word, aWord, singularKey } from 'c/kvellWords';
+import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, specialDayDraft, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate } from 'c/kvellDateTime';
 import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, takeOrphans, undid } from 'c/kvellAutosave';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, waiting, merge, aboutFor, madeBy } from 'c/kvellSaveTracker';
+import { NO_SAVES, send, settle, waiting, merge, aboutFor, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords, emailError } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
@@ -17,7 +17,6 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
 const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
 const KVELL_EMAIL_LENGTH = 255; // the center's Kvell_Email__c is Text(255)
-const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
 // Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
 // the list of screens, the Time off screen and the home to take them; offered before then, renaming
 // one would change nothing.
@@ -192,7 +191,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     sectionLabel(key) {
-        return { center: 'The center', words: 'The words', reasons: this.reasonsTitle, channels: this.channelsTitle }[key];
+        return { center: 'The center', words: 'The list of words', reasons: `The list of ${word('reasons', this.words)}`, channels: `The list of ${word('message', this.words)} settings` }[key];
     }
 
     /**
@@ -211,8 +210,8 @@ export default class KvellSetup extends LightningElement {
         if (!value?.token) return;
         if (value.token === this.locationToken) {
             this.locationToken = null;
-            this.status = /can't tell whether/i.test(String(value.error ?? ''))
-                ? `Kvell can't tell whether ${this.locationSent} was added. Look for it in the list at the top of the page; if it isn't there, try again.`
+            this.status = outcomeUnknown(value.error)
+                ? `${this.locationSent} may not have been added. Please check the list above before trying again.`
                 : `${this.locationSent} wasn't added.`;
             return;
         }
@@ -286,7 +285,7 @@ export default class KvellSetup extends LightningElement {
     overall(said) {
         if (said !== SAVED) return said;
         if (this.anyWaiting()) return SAVING;
-        if (SECTIONS.some((k) => heldReason(this.edits[k]) === 'refused') || heldReason(this.special) === 'refused') return NOT_SAVED;
+        if (SECTIONS.some((k) => heldReason(this.edits[k]) === 'refused') || heldReason(this.special) === 'refused') return NOT_SAVED_YET;
         return SAVED;
     }
 
@@ -502,7 +501,7 @@ export default class KvellSetup extends LightningElement {
         letGo(`setup:${key}`);
         if (key === 'words') this.askingDefaults = false;
         if (key === 'reasons') this.addErrors = {};
-        this.status = 'Your changes were dropped; nothing was saved.';
+        this.status = 'Changes discarded.';
         this.focusAfter = '[data-heading]';
     }
 
@@ -712,10 +711,9 @@ export default class KvellSetup extends LightningElement {
         if (!d.openWeekdays.length) errors.openWeekdays = 'Choose at least one day the center is open.';
         // Chosen from a list, so only a value the records already held can be wrong.
         if (!typedZone) errors.timeZone = "Choose the center's time zone.";
-        else if (!timeZone) errors.timeZone = `"${typedZone}" isn't a time zone Kvell recognises. Choose the center's time zone from the list.`;
-        // A short form such as EST stands for a place without daylight saving: "today" would be an hour off half the year.
+        // One the browser doesn't know, or a short form: a short form such as EST stands for a place without daylight saving: "today" would be an hour off half the year.
         // So does a fixed offset such as Etc/GMT+5, though it has a slash (Etc/UTC is UTC, and fine).
-        else if ((!typedZone.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = `"${typedZone}" is a short form, which can get daylight saving wrong. Choose the center's time zone from the list.`;
+        else if (!timeZone || (!typedZone.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = 'Choose a time zone from the list.';
         // Kvell's own email address (ACCESS-36): optional, since it exists only once someone makes it in
         // Salesforce; when typed, it must look like an address, or forwarding to it would go nowhere.
         const kvellEmail = (d.kvellEmail ?? '').trim();
@@ -757,14 +755,14 @@ export default class KvellSetup extends LightningElement {
 
     /**
      * A plural box left blank while its singular is renamed: the screens use a plural made from the
-     * center's singular (kvellWords' one plural rule), so the hint says which, and from what. Only
+     * center's singular (kvellWords' one plural rule), so the hint says which. Only
      * said, never saved: the box stays blank.
      */
     madePlural(key, value) {
         const one = singularKey(key);
         if (!one || value.trim()) return '';
         const made = word(key, this.wordsDraft);
-        return made === DEFAULT_WORDS[key] ? '' : `. Left blank, the screens say "${made}", from your "${word(one, this.wordsDraft)}"`;
+        return made === DEFAULT_WORDS[key] ? '' : `Shown as "${made}"`;
     }
 
     get wordRows() {
@@ -773,17 +771,19 @@ export default class KvellSetup extends LightningElement {
             const value = this.wordsDraft[key] ?? '';
             // Marked when the center's word is in use, so the admin sees at a glance what differs from Kvell's.
             const changed = Boolean(value.trim()) && value.trim() !== DEFAULT_WORDS[key];
+            // What the word means, where its label alone doesn't say, and the plural made for a blank box.
+            const meaning = WORD_HINTS[key] ? WORD_HINTS[key].charAt(0).toUpperCase() + WORD_HINTS[key].slice(1) : '';
+            const hint = [meaning, this.madePlural(key, value)].filter(Boolean).join('. ');
             return {
                 key,
                 label: DEFAULT_WORDS[key].charAt(0).toUpperCase() + DEFAULT_WORDS[key].slice(1),
-                // Kvell's own word under every box, so a blank box never looks like a typed word (U17).
-                hint: `Kvell's word: ${DEFAULT_WORDS[key]}${WORD_HINTS[key] ? ` (${WORD_HINTS[key]})` : ''}${this.madePlural(key, value)}`,
+                hint,
                 inputId: `${key}-word`,
                 hintId: `${key}-hint`,
                 changed,
                 changedId: `${key}-changed`,
                 errorId: `${key}-error`,
-                describedBy: [changed ? `${key}-changed` : null, `${key}-hint`, this.errors[key] ? `${key}-error` : null].filter(Boolean).join(' '),
+                describedBy: [changed ? `${key}-changed` : null, hint ? `${key}-hint` : null, this.errors[key] ? `${key}-error` : null].filter(Boolean).join(' '),
                 value,
                 error: this.errors[key] ?? '',
                 invalid: this.errors[key] ? 'true' : null
@@ -808,7 +808,7 @@ export default class KvellSetup extends LightningElement {
     /** "Back to Kvell's words" asks first, since it empties every box the center filled in; Undo brings them back. */
     get defaultsQuestion() {
         const n = this.changedWordCount;
-        return `Put ${n === 1 ? "the center's 1 word" : `all ${n} of the center's words`} back to Kvell's? Undo brings ${n === 1 ? 'it' : 'them'} back.`;
+        return `Replace your ${n === 1 ? 'word' : `${n} words`} with Kvell's?`;
     }
 
     askDefaultWords() {
@@ -848,7 +848,7 @@ export default class KvellSetup extends LightningElement {
 
     /** Words are saved on the center, so it must exist first (SETUP-4). */
     needsCenter() {
-        return this.centerId ? null : { errors: { center: "Save the center's details first (under The center)." }, record: null };
+        return this.centerId ? null : { errors: { center: "Save the center's details first." }, record: null };
     }
 
     checkWords() {
@@ -908,8 +908,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get reasonsNote() {
-        const w = (k) => word(k, this.words);
-        return `The choices offered for each ${w('absence')}. Renaming one doesn't change ${w('absence')} records already made.`;
+        return `${Plural('absence', this.words)} already recorded won't change.`;
     }
 
     /** The list changed as a whole (a reason added, moved or removed). */
@@ -965,7 +964,7 @@ export default class KvellSetup extends LightningElement {
         this.setReasons([...texts, text]);
         this.newReason = '';
         this.finishSection('reasons');
-        if (this.edits.reasons.status !== SAVING) this.status = `Added ${text}. It saves once the list can be saved.`;
+        if (this.edits.reasons.status !== SAVING) this.status = `Added ${text}, but not saved yet.`;
     }
 
     moveReason(event) {
@@ -1011,7 +1010,7 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('reasons');
         const next = texts.length ? `reason-${Math.min(at, texts.length - 1)}` : null;
         this.focusAfter = next ? `.reason-input[data-key="${next}"]` : '.new-reason';
-        if (this.edits.reasons.status !== SAVING) this.status = `Removed ${gone.trim() || word('reason', this.words)}. It saves once the list can be saved.`;
+        if (this.edits.reasons.status !== SAVING) this.status = `Removed ${gone.trim() || word('reason', this.words)}, but not saved yet.`;
     }
 
     checkReasons() {
@@ -1039,8 +1038,16 @@ export default class KvellSetup extends LightningElement {
         return `How ${word('messages', this.words)} go to ${word('teachers', this.words)}`;
     }
 
+    get defaultChannelLabel() {
+        return `Used unless ${aWord('teacher', this.words)} has their own (required)`;
+    }
+
+    get reasonsEmpty() {
+        return `No ${word('reasons', this.words)} yet.`;
+    }
+
     get channelsNote() {
-        return `Kvell drafts a ${word('message', this.words)} when a change moves ${aWord('teacher', this.words)}; you check it and send it (To send). Choose the ways this center sends them, and the one used when ${aWord('teacher', this.words)} has no way of their own.`;
+        return `You review every ${word('message', this.words)} before it's sent.`;
     }
 
     /** Each channel: Email and Copy can be chosen; Outlook, Vonage and Teams are listed as not set up yet (integrations). */
@@ -1055,10 +1062,10 @@ export default class KvellSetup extends LightningElement {
                 disabled: !built,
                 hintId: `channel-${key}-hint`,
                 hint: key === 'email'
-                    ? "Salesforce email to each teacher's address, from this Salesforce. Salesforce limits how many emails it sends a day."
+                    ? 'Sent through Salesforce, which has a daily limit.'
                     : key === 'copy'
-                        ? 'You copy the text and send it your own way, then mark it sent. Always available.'
-                        : 'Not set up yet. It can be connected when the center has it in Salesforce.'
+                        ? 'Copy the text and send it yourself.'
+                        : 'Not set up yet'
             };
         });
     }
@@ -1103,7 +1110,7 @@ export default class KvellSetup extends LightningElement {
         if (missing) return missing;
         const { channels, defaultChannel } = this.channelsDraft;
         const errors = {};
-        if (!channels.length) errors.channels = `Choose at least one way to send ${word('messages', this.words)}. Copy needs nothing set up.`;
+        if (!channels.length) errors.channels = `Choose at least one way to send ${word('messages', this.words)}.`;
         else if (!channels.includes(defaultChannel)) errors.defaultChannel = 'Choose the default from the ways ticked above.';
         if (hasErrors(errors)) return { errors, record: null };
         return {
@@ -1142,7 +1149,7 @@ export default class KvellSetup extends LightningElement {
                 removeLabel: `Remove ${label}`,
                 asking: isAsked(this.removing, d.id),
                 // SETUP-72: removing a repeat here removes every day of it, and says how many.
-                ask: again ? `Remove all ${days} days? To take off one day, choose it on the Calendar.` : 'Remove it?',
+                ask: again ? `Remove all ${days} days? You can remove just one on the Calendar.` : 'Remove it?',
                 confirmLabel: again ? `Yes, remove ${label} on all ${days} days` : `Yes, remove ${label}`
             };
         });
@@ -1171,19 +1178,14 @@ export default class KvellSetup extends LightningElement {
 
     /**
      * D101: Kvell's email address is a placeholder until someone makes it: "Not set up yet." in the box,
-     * and help that says only what it is for (how to make it is in skills/deploy-to-org, not here).
+     * and help that says only what it is for, once there is one (how to make it is in skills/deploy-to-org, not here).
      */
     get kvellEmailHint() {
-        const when = this.source?.center?.kvellEmail?.trim() ? 'forward' : 'will forward';
-        return `Where admins ${when} ${aWord('teacher', this.words)}'s email so it arrives on Time off as a request.`;
+        return this.source?.center?.kvellEmail?.trim() ? 'Admins can forward time-off emails here.' : '';
     }
 
     get roomsLegend() {
         return Word('rooms', this.words);
-    }
-
-    get roomsWord() {
-        return word('rooms', this.words);
     }
 
     /** The Calendar is where the school year is set up (D91, SETUP-50): a link, since it goes to another screen. */
@@ -1227,7 +1229,7 @@ export default class KvellSetup extends LightningElement {
             return;
         }
         this.special = followSpecial(openSpecial(held, ''), this.source);
-        this.status = made.lost ? "The new special day isn't in the list. Check the list before you press Add special day again." : '';
+        this.status = made.lost ? "The new special day may not have been added. Please check before adding it again." : '';
         // A draft kept from before is checked again: its errors show, or it is sent.
         if (hasChanges(this.special.ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
     }
@@ -1304,7 +1306,7 @@ export default class KvellSetup extends LightningElement {
             this.special = st;
             this.editorFocus = 'first';
         }
-        this.status = 'Your changes were dropped; nothing was saved.';
+        this.status = 'Changes discarded.';
     }
 
     closeSpecial() {
@@ -1373,7 +1375,7 @@ export default class KvellSetup extends LightningElement {
      * its name.
      */
     get described() {
-        const hinted = ['timeZone', 'kvellEmail'];
+        const hinted = this.kvellEmailHint ? ['kvellEmail'] : [];
         // Times and dates are Kvell's own fields (U5), which hold their hint and error themselves.
         const fields = ['name', 'openWeekdays', 'timeZone', 'kvellEmail', 'newReason', 'channels', 'defaultChannel'];
         return Object.fromEntries(fields.map((k) => {

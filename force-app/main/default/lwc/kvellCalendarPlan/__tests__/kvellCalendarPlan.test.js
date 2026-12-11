@@ -34,7 +34,7 @@ describe('SETUP-47 which days a file adds', () => {
         const plan = importPlan(read, { data, from: FROM, to: TO });
         expect([plan.outside, plan.unreadRows, plan.unread]).toEqual([1, [4], []]);
         expect(plan.rows.map((r) => [r.key, r.name, r.when, r.kind, r.facts, r.adds])).toEqual([
-            ['ev-0', 'Thanksgiving break', 'Thu, Nov 26 to Sun, Nov 29', 'closed', '2 days (and 2 the center is closed anyway) · 1 already on the calendar', ['2026-11-27']],
+            ['ev-0', 'Thanksgiving break', 'Thu, Nov 26 to Sun, Nov 29', 'closed', '2 days, plus 2 already closed · 1 already on the calendar', ['2026-11-27']],
             ['ev-1', 'Teacher planning day', 'Fri, Nov 27', 'closed', '1 day · already added from this file', []],
             ['ev-2', 'Labor Day', 'Mon, Sep 7', 'closed', '1 day', ['2026-09-07']],
             ['ev-3', 'Summer camp kickoff', 'Thu, Sep 3', 'none', '1 day', []],
@@ -91,7 +91,7 @@ describe('SETUP-73 a school calendar\'s weekly events become repeats', () => {
         expect(eventRecords(weekly, ['2026-12-04'], record)).toEqual([{ ...record, date: '2026-12-04' }]);
         expect(eventRecords(ev('Break', '2026-12-21', '2026-12-22'), ['2026-12-21', '2026-12-22'], record)).toEqual([{ ...record, date: '2026-12-21' }, { ...record, date: '2026-12-22' }]);
         const plan = importPlan({ events: [{ ...weekly, name: 'Early release at 3:30' }] }, { data: center(), from: '2026-12-01', to: '2026-12-31' });
-        expect(plan.rows[0].facts).toBe('4 days · added as one weekly repeat');
+        expect(plan.rows[0].facts).toBe('4 days · repeats weekly');
         expect(plan.rows[0].records).toEqual([{ label: 'Early release at 3:30', closed: false, openTime: null, closeTime: '15:30', roomIds: [], date: '2026-12-04', repeatUntil: '2026-12-25' }]);
     });
 });

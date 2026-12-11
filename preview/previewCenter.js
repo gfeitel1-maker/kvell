@@ -19,7 +19,7 @@ import { recordsOf } from './asRecords';
  */
 export function sendInPreview(message, teacher) {
     if (message.Channel__c === 'Copy') return { status: 'Sent', result: 'Copied and sent by the admin.' };
-    if (!teacher?.Email__c?.trim()) return { status: 'Failed', result: 'No email address for this teacher. Add one on Teachers, or copy the message.' };
+    if (!teacher?.Email__c?.trim()) return { status: 'Failed', result: 'This teacher has no email address.' };
     return { status: 'Sent', result: 'Preview only: nothing was really sent.' };
 }
 

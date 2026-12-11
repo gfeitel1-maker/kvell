@@ -5,7 +5,6 @@
 
         <section class="part" data-list="kinds" aria-labelledby="kinds-title">
             <div class="kv-list-head"><h3 class="kv-title" id="kinds-title">{wordingTitle}</h3></div>
-            <p class="kv-label intro">{wordingNote}</p>
             <template for:each={kindRows} for:item="row">
                 <button key={row.key} class={row.className} aria-pressed={row.pressed} data-kind={row.key} onclick={chooseKind}>
                     <span class="kv-row-what"><b>{row.title}</b><span>{row.line}</span></span>

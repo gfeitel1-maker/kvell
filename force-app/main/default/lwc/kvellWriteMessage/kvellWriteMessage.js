@@ -7,7 +7,7 @@ import {
 import { readyMade } from 'c/kvellChangeWords';
 import { sortPlaces } from 'c/coveragePlaces';
 import { keep, kept, letGo } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, waiting } from 'c/kvellSaveTracker';
+import { NO_SAVES, send, settle, waiting, failedWords } from 'c/kvellSaveTracker';
 import { hasErrors, summaryWords } from 'c/kvellFieldErrors';
 
 const KEY = 'write:message';
@@ -73,12 +73,12 @@ export default class KvellWriteMessage extends LightningElement {
         if (!settled) return;
         this.saves = saves;
         if (!settled.ok) {
-            this.status = `The ${word('messages', this.words)} weren't created: ${settled.why}. What you wrote is still here.`;
+            this.status = failedWords(`The ${word('messages', this.words)} weren't created`, settled.why);
             return;
         }
         const n = settled.count;
         // Said of the ones just made, never as Waiting's total, which may hold others.
-        const status = `Created ${count(n, 'message', this.words)}. ${n === 1 ? 'It waits' : 'They wait'} in Waiting until you send ${n === 1 ? 'it' : 'them'}.`;
+        const status = `Created ${count(n, 'message', this.words)}, ready to send.`;
         letGo(KEY);
         this.form = this.blank();
         this.status = status;
@@ -190,7 +190,7 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get chipsLabel() {
-        return 'Fill-in fields: choose one to put it where the cursor is. Type {Any name} for a field of your own.';
+        return 'Fill-in fields, or type {Any name} for your own';
     }
 
     err(key) {
@@ -219,10 +219,6 @@ export default class KvellWriteMessage extends LightningElement {
         return this.errors.day ? 'true' : 'false';
     }
 
-    get teachersWord() {
-        return word('teachers', this.words);
-    }
-
     get errorSummary() {
         return summaryWords(this.errors);
     }
@@ -237,13 +233,12 @@ export default class KvellWriteMessage extends LightningElement {
         const first = this.teachers.find((t) => f.teacherIds.includes(t.id));
         const teacher = first ?? { name: 'Ana Example' };
         const values = { ...f.values, ...standardValues(this.records, teacher, f.date) };
-        const who = first ? `For ${String(first.name).trim()}` : `An example, until you choose a ${word('teacher', this.words)}`;
-        return { who, subject: fillLine(f.subject, values), body: fill(f.body, values) };
+        return { who: first ? String(first.name).trim() : '', subject: fillLine(f.subject, values), body: fill(f.body, values) };
     }
 
     get previewLabel() {
-        const more = this.form.teacherIds.length - 1;
-        return `Preview: ${this.preview.who}${more > 0 ? ` (and ${more} more, each with their own name)` : ''}`;
+        const { who } = this.preview;
+        return who ? `Preview for ${who}` : 'Preview';
     }
 
     get createLabel() {
@@ -256,7 +251,7 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get sendNote() {
-        return `Nothing is sent: each one waits in To send for you to check and send.`;
+        return 'You can review before sending.';
     }
 
     // ---------- writing ----------
@@ -308,7 +303,7 @@ export default class KvellWriteMessage extends LightningElement {
         const when = day ? ` on ${longDate(day)}` : '';
         this.status = ids.length
             ? `Added ${count(added.length, 'teacher', this.words)} from ${room}${when}.`
-            : `No ${word('teachers', this.words)} work in ${room}${when} on their ${word('usualSchedule', this.words)}.`;
+            : `No ${word('teachers', this.words)} are usually in ${room}${when}.`;
         event.target.value = '';
     }
 
@@ -395,10 +390,6 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get dayLabel() {
-        return 'Day (required: the text says {Day})';
-    }
-
-    get dayHint() {
-        return this.form.date ? `{Day} reads "${longDate(this.form.date)}".` : '';
+        return 'Day (required)';
     }
 }

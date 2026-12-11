@@ -19,13 +19,13 @@ describe('R15 HIST-7 HIST-9 Undo in the frame', () => {
         const el = render();
         await flush();
         expect(undoButton(el).getAttribute('aria-disabled')).toBe('true');
-        expect(undoButton(el).getAttribute('title')).toBe('Undo: nothing to undo since you opened Kvell');
+        expect(undoButton(el).getAttribute('title')).toBe('Undo: nothing to undo');
         const saves = jest.fn();
         el.addEventListener('save', saves);
         undoButton(el).click();
         await flush();
         expect(saves).not.toHaveBeenCalled();
-        expect(note(el)).toBe('Nothing to undo since you opened Kvell.');
+        expect(note(el)).toBe('Nothing to undo.');
         el.undoable = { label: 'Added a cover, Ana Example in Pre-K' };
         await flush();
         expect(undoButton(el).getAttribute('aria-disabled')).toBe('false');
@@ -113,13 +113,13 @@ describe('R15 HIST-7 HIST-9 Undo in the frame', () => {
 describe('HIST-11 HIST-12 D93 notices and the History screen in the frame', () => {
     test('changes made elsewhere are said in the frame until the next screen', async () => {
         const el = render();
-        el.notice = { text: "Jordan's changes are in: 2 covers added." };
+        el.notice = { text: 'Updated by Jordan: 2 covers added.' };
         await flush();
-        expect(note(el)).toBe("Jordan's changes are in: 2 covers added.");
-        expect(el.notice).toEqual({ text: "Jordan's changes are in: 2 covers added." });
+        expect(note(el)).toBe('Updated by Jordan: 2 covers added.');
+        expect(el.notice).toEqual({ text: 'Updated by Jordan: 2 covers added.' });
         el.notice = null;
         await flush();
-        expect(note(el)).toBe("Jordan's changes are in: 2 covers added.");
+        expect(note(el)).toBe('Updated by Jordan: 2 covers added.');
         go(el, 'tosend');
         await flush();
         expect(note(el)).toBe('');

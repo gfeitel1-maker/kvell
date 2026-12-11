@@ -4,5 +4,5 @@
     <active>true</active>
     <errorConditionFormula>NOT(ISBLANK(Open_Time__c)) &amp;&amp; NOT(ISBLANK(Close_Time__c)) &amp;&amp; Close_Time__c &lt;= Open_Time__c</errorConditionFormula>
     <errorDisplayField>Close_Time__c</errorDisplayField>
-    <errorMessage>Closes must be after Opens.</errorMessage>
+    <errorMessage>Closing must be after opening.</errorMessage>
 </ValidationRule>

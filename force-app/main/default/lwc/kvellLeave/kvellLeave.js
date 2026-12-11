@@ -7,7 +7,7 @@ import { isHeld } from 'c/coverageHeld';
 import { acceptPlan, draftOf, isNew, shortDate } from 'c/kvellAcceptPlan';
 import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, cancel as cancelEditor, follow, handOff, takeOrphans, SAVING, undid } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
-import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy } from 'c/kvellSaveTracker';
+import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy, outcomeUnknown, failedWords, reasonOf } from 'c/kvellSaveTracker';
 import { clearField } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
@@ -26,15 +26,13 @@ import {
     withReason,
     requestsCount,
     requestsEmpty,
-    notBuilt,
     requestCheck,
     relatedAnswer,
     requestDetail,
     setAsideChange,
     addView,
     fileProblem,
-    textProblem,
-    fileNote
+    textProblem
 } from './leaveRequests';
 import {
     earlierDate,
@@ -58,6 +56,9 @@ import {
     recordFormView,
     filterNoMatches
 } from './leaveAbsences';
+
+/** Said while a pasted request saves; it goes once the request opens. */
+const ADDING = 'Adding the request…';
 
 /**
  * Time off (D84): time-off requests and absences (D65, D66, D25, D37). Two sections, each a list on the left with its
@@ -246,7 +247,7 @@ export default class KvellLeave extends LightningElement {
         if (!made) return;
         letGo(this.recordKey(null));
         const values = this.absenceValues(made);
-        this.tell(`${this.absenceName(values)} is recorded after all; nothing more is recorded for it.`, made.date);
+        this.tell(`${this.absenceName(values)} was recorded.`, made.date);
         if (!this.recording) {
             this.rec = start({ ...this.emptyForm(), date: d.date || this._today || '' });
             return;
@@ -369,9 +370,11 @@ export default class KvellLeave extends LightningElement {
     /** A decision answered: said in words, a refusal with Salesforce's own words for what went wrong. */
     settleAction(a) {
         const why = a.why;
+        // An outcome that can't be told is said in the host's own words alone: it may have saved (SHOW-134).
+        const unknown = outcomeUnknown(why);
         if (a.kind === 'accept') {
             if (!a.ok) {
-                this.say(`Not accepted: ${a.why === 'it could not be saved' ? 'not everything could be saved' : why}. Any days that did save are in the ${word('absence', this.words)} records; Accept again records the rest.`);
+                this.say(unknown ? `${why}.` : `Not accepted: ${why === reasonOf('') ? 'not everything could be saved' : why}. Some days may have saved; accept again to finish.`);
                 if (a.id === this.chosenId) this.finishRequest(); // a change finished while the Accept saved goes now
                 return;
             }
@@ -385,15 +388,19 @@ export default class KvellLeave extends LightningElement {
             return;
         }
         if (a.kind === 'add') {
-            if (a.ok) return; // it opens here once it arrives (see `data`)
+            if (a.ok) {
+                // It opens here once it arrives (see `data`).
+                if (this.note?.text === ADDING) this.note = null;
+                return;
+            }
             this.pendingText = null;
             this.adding = true;
             this.add = { text: a.text, source: a.source, fileName: a.fileName, error: '', errorField: 'text' };
-            this.say(`The request wasn't added: ${why}. What you pasted is still here.`);
+            this.say(failedWords("The request wasn't added", why));
             return;
         }
         if (!a.ok) {
-            this.say(`${a.refusal}: ${why}.`);
+            this.say(failedWords(a.refusal, why));
             return;
         }
         this.say(a.saying);
@@ -568,15 +575,6 @@ export default class KvellLeave extends LightningElement {
 
     get requestsEmpty() {
         return requestsEmpty(this.statusFilter, withReason(this.shownReasonFilter, this.words));
-    }
-
-    get notBuilt() {
-        return notBuilt(this.kvellEmail, this.words);
-    }
-
-    /** The same note inside New request, where the message is pasted or its file added. */
-    get notBuiltHere() {
-        return this.notBuilt.replace(' in Add request.', ' here.');
     }
 
     get kvellEmail() {
@@ -795,14 +793,6 @@ export default class KvellLeave extends LightningElement {
         return !this.draft.wholeDay;
     }
 
-    get absenceWord() {
-        return word('absence', this.words);
-    }
-
-    get reasonWord() {
-        return word('reason', this.words);
-    }
-
     /** A field of the request picked or changed (each of them is finished as it changes): saved when it can be (SHOW-134). */
     editDraft(event) {
         this.pickDraft(event);
@@ -852,7 +842,7 @@ export default class KvellLeave extends LightningElement {
     startPlan(cancel) {
         // Another request's Accept is still saving: one at a time, said in words.
         if (this.acceptWaiting()) {
-            this.say('Still saving the last Accept. Press Accept again once it says it is done.');
+            this.say('Still saving. Please try again in a moment.');
             return;
         }
         const plan = this.acceptPlan(cancel);
@@ -881,7 +871,7 @@ export default class KvellLeave extends LightningElement {
         }
         if (JSON.stringify(plan.changes) !== JSON.stringify(shown.changes)) {
             this.plan = plan;
-            this.say('The records changed since this was shown. Check what will happen now.');
+            this.say('The records have changed. Please review this again.');
             return;
         }
         this.plan = null;
@@ -1005,10 +995,6 @@ export default class KvellLeave extends LightningElement {
         );
     }
 
-    get fileNote() {
-        return fileNote(this.add);
-    }
-
     saveRequest() {
         const text = this.add.text.trim();
         const problem = textProblem(text);
@@ -1025,7 +1011,7 @@ export default class KvellLeave extends LightningElement {
         this.chosenId = null;
         this.statusFilter = 'new';
         this.reasonFilter = 'all';
-        this.say('Request added. It opens here when it has saved; check what was read from it.');
+        this.say(ADDING);
     }
 
     // ---------- absences (their views and checks: leaveAbsences.js) ----------
@@ -1056,7 +1042,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get rangeText() {
-        return rangeText(this._data?.range, this.rangeAsked, this.words);
+        return rangeText(this._data?.range, this.rangeAsked);
     }
 
     get rangeMoves() {
@@ -1161,7 +1147,7 @@ export default class KvellLeave extends LightningElement {
         const made = madeFrom(left, this._data?.absences, (a) => a.teacherId === left.draft.teacherId && a.date === left.draft.date);
         if (!made) {
             this.rec = resume({ draft: left.draft, baseline: left.baseline, refused: true });
-            this.tell(`The new ${word('absence', this.words)} isn't in the list. Check the ${word('absences', this.words)} before you press ${this.recordLabel} again.`);
+            this.tell(`The new ${word('absence', this.words)} may not have been added. Please check before adding it again.`);
             return true;
         }
         this.putAway(this.rec);
@@ -1452,7 +1438,7 @@ export default class KvellLeave extends LightningElement {
             if (!made) {
                 // Saved, but not found: the editor starts afresh rather than make it a second time.
                 this.openRecord(null, { ...this.emptyForm(), date: settled.date });
-                this.tell(`Saved: ${settled.what}. Choose it in the list to change it.`, settled.date);
+                this.tell(`Saved: ${settled.what}.`, settled.date);
                 return;
             }
             this.editingId = made.id;

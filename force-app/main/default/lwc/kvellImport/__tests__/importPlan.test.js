@@ -22,7 +22,7 @@ describe('IMPORT-4 the template', () => {
         const read = await readSpreadsheet('template.xlsx', writeWorkbook(sheets));
         const p = planImport({ files: [read], data: empty(), today: MONDAY, answers: {} });
         expect(p.toSave).toBe(0);
-        const example = (row) => `Row ${row} is the template's example, so Kvell left it out.`;
+        const example = (row) => `Row ${row}: template example, skipped.`;
         expect(p.sections.map((s) => texts(s.same))).toEqual([[example(2)], [example(2)], [example(2), example(3)], [example(2)]]);
         // The second Teachers example is a substitute, with no row on the Usual week sheet (TEACH-50).
         expect(sheets[2].rows.map((r) => r[1])).toEqual(['lead', 'substitute']);
@@ -36,7 +36,7 @@ describe('IMPORT-4 the template', () => {
         expect(levels.columns.map((c) => c.header)).toEqual(['Level', 'Children per educator', 'Children per educator at rest']);
         expect(classrooms.columns.map((c) => c.header).slice(0, 4)).toEqual(['Classroom', 'Levels', 'Children', 'Rest starts']);
         const p = plan({ Classrooms: [['Classroom', 'Levels', 'Children'], ['Robins', 'Bluebirds', 4]] }, { words, data: empty() });
-        expect(texts(section(p, 'rooms').problems)).toEqual([`Row 2: "Robins" has no level Kvell knows: "Bluebirds" isn't on the Levels sheet or in Kvell. Kvell will add the classroom without one; add its level in Classrooms.`]);
+        expect(texts(section(p, 'rooms').problems)).toEqual([`Row 2: "Bluebirds" isn't one of your levels. Please choose one for "Robins" in Classrooms.`]);
         expect(phaseLabel('rooms', words)).toBe('Classrooms and their levels');
         expect(templateSheets(words)[3].columns[0].header).toBe('Educator');
     });
@@ -61,10 +61,10 @@ describe('IMPORT-5 finding each sheet and its header row', () => {
 
     test('IMPORT-5 a sheet missing a column it needs says which, and reads nothing from it', () => {
         const p = plan({ 'Age groups': [['Age group', 'Notes'], ['Twos', 'x']], Rooms: [['Room', 'Children']] });
-        expect(texts(section(p, 'ageGroups').problems)).toEqual(['Kvell found no "Children per teacher" column on this sheet, so it read nothing from it. Name the columns as the template does.']);
+        expect(texts(section(p, 'ageGroups').problems)).toEqual(['This sheet has no "Children per teacher" column, so it was skipped.']);
         expect(section(p, 'rooms').problems).toEqual([]);
         const named = plan({ Teachers: [['Something else']] });
-        expect(texts(section(named, 'teachers').problems)).toEqual(['Kvell found no "Name" column on this sheet, so it read nothing from it. Name the columns as the template does.']);
+        expect(texts(section(named, 'teachers').problems)).toEqual(['This sheet has no "Name" column, so it was skipped.']);
     });
 
     test('IMPORT-5 the sheets are listed in the order Kvell saves them', () => {
@@ -81,8 +81,8 @@ describe('IMPORT-6 rows match by name; a new name is added, a known one updated 
         const s = section(p, 'ageGroups');
         expect(texts(s.adds)).toEqual(['Row 4: add Twos, 1 to 6, at nap 1 to 12.']);
         expect(texts(s.changes)).toEqual(['Row 2: Toddlers: children per teacher from 4 to 5.', 'Row 6: Infants: at nap from 3 to 4.']);
-        expect(texts(s.same)).toEqual(['Row 3: Pre-K is already in Kvell as the file has it.']);
-        expect(texts(s.problems)).toEqual(['Row 5: "Twos" is also on row 4, so Kvell used row 4.', 'Row 7: no name for the age group, so Kvell left the row out.']);
+        expect(texts(s.same)).toEqual(['Row 3: Pre-K']);
+        expect(texts(s.problems)).toEqual(['Row 5: "Twos" is also on row 4, so Kvell used row 4.', 'Row 7: no age group name, so it was skipped.']);
         expect(p.steps.ageGroups.map((x) => x.record)).toEqual([{ id: 'tod', childrenPerTeacher: 5 }, { name: 'Twos', childrenPerTeacher: 6, napChildrenPerTeacher: 12 }, { id: 'inf', napChildrenPerTeacher: 4 }]);
     });
 
@@ -115,7 +115,7 @@ describe('IMPORT-6 rows match by name; a new name is added, a known one updated 
         const s = section(p, 'teachers');
         expect(texts(s.changes)).toEqual(['Row 2: Ana Example: mobile from 555-0100 to 555-0199.', 'Row 3: Ben Sample: role from assistant to lead; qualified as lead from no to yes; active from yes to no.']);
         expect(texts(s.adds)).toEqual(['Row 4: add Eli Newman, float, qualified as lead.']);
-        expect(texts(s.same)).toEqual(['Row 5: Cara Float is already in Kvell as the file has it.']);
+        expect(texts(s.same)).toEqual(['Row 5: Cara Float']);
         expect(p.steps.teachers.map((x) => x.record)).toEqual([
             { id: 't-ana', mobile: '555-0199' },
             { id: 't-ben', role: 'lead', qualifiedLead: true, active: false },
@@ -128,10 +128,10 @@ describe('IMPORT-7 nothing is removed; a teacher\'s week that differs is a quest
     test('IMPORT-7 blocks already there are the same; new ones are added from today; nothing the file leaves out is touched', () => {
         const p = plan({ 'Usual week': [WEEK, ['Ana Example', 'Monday', 'Room', 'Toddlers', '07:00', '18:00'], ['Ana Example', 'Tuesday', 'Room', 'Toddlers', '07:00', '18:00'], ['Dov Test', 'Mon', 'Planning', null, '13:00', '14:00']] });
         const s = section(p, 'usualWeek');
-        expect(texts(s.same)).toEqual(["Row 2: Ana Example's Monday, Toddlers 7:00 AM to 6:00 PM, is already in Kvell."]);
+        expect(texts(s.same)).toEqual(["Row 2: Ana Example's Monday, Toddlers 7:00 AM to 6:00 PM"]);
         expect(texts(s.adds)).toEqual(["Row 3: add Ana Example's Tuesday, Toddlers 7:00 AM to 6:00 PM."]);
         // Dov's Monday planning time sits inside his Pre-K day: a different day of his week, so Kvell asks.
-        expect(p.questions.map((q) => q.text)).toEqual(["Dov Test's usual schedule in Kvell is different from the file on Monday. Which should Kvell keep?"]);
+        expect(p.questions.map((q) => q.text)).toEqual(["The file has a different usual schedule for Dov Test on Monday. Which one is right?"]);
         expect(p.steps.ends).toEqual([]);
         const { changes } = phaseChanges('blocks', p, smallCenter());
         expect(changes.map((c) => c.record)).toEqual([{ teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 2, start: '07:00', end: '18:00', effectiveFrom: MONDAY, effectiveUntil: null }]);
@@ -146,7 +146,7 @@ describe('IMPORT-7 nothing is removed; a teacher\'s week that differs is a quest
         const replace = plan(sheets, { data, answers: { [id]: 'replace' } });
         expect(texts(section(replace, 'usualWeek').changes)).toEqual([
             "Row 2: Ana Example's Monday Toddlers 7:00 AM to 6:00 PM ends yesterday.",
-            "Row 2: Ana Example's Monday break 12:00 PM to 12:30 PM is removed (it hadn't started)."
+            "Row 2: Ana Example's Monday break 12:00 PM to 12:30 PM is removed."
         ]);
         const { changes } = phaseChanges('blocks', replace, data);
         expect(changes.map((c) => ({ ...c, row: undefined }))).toEqual([
@@ -157,7 +157,7 @@ describe('IMPORT-7 nothing is removed; a teacher\'s week that differs is a quest
         const both = plan(sheets, { data, answers: { [id]: 'add' } });
         expect([both.steps.blocks.length, both.steps.ends.length]).toEqual([1, 0]);
         const keep = plan(sheets, { data, answers: { [id]: 'keep' } });
-        expect([keep.steps.blocks.length, texts(section(keep, 'usualWeek').same)]).toEqual([0, ["Row 2: Ana Example's Monday left as Kvell has it."]]);
+        expect([keep.steps.blocks.length, texts(section(keep, 'usualWeek').same)]).toEqual([0, ["Row 2: Ana Example's Monday"]]);
     });
 });
 
@@ -165,7 +165,7 @@ describe('IMPORT-8 what it will do, per sheet, before anything saves', () => {
     test('IMPORT-8 counts and lines per sheet, each naming its row; the overall counts add them up', () => {
         const p = plan({ 'Age groups': [AGE, ['Twos', 6]], Rooms: [ROOMS, ['Toddler 3', 'Threes', 12]] });
         expect(p.counts).toEqual({ adds: 2, changes: 0, same: 0, problems: 1 });
-        expect(texts(section(p, 'rooms').problems)).toEqual([`Row 2: "Toddler 3" has no age group Kvell knows: "Threes" isn't on the Age groups sheet or in Kvell. Kvell will add the room without one; add its age group in Rooms.`]);
+        expect(texts(section(p, 'rooms').problems)).toEqual([`Row 2: "Threes" isn't one of your age groups. Please choose one for "Toddler 3" in Rooms.`]);
         expect(p.toSave).toBe(2);
         expect(p.unanswered).toBe(0);
     });
@@ -178,7 +178,7 @@ describe('IMPORT-9 questions instead of guesses, each asked once and remembered 
         const sheets = { Teachers: [TEACHERS, ['Ana Example', 'Lead', null, null, '555-0101']], 'Usual week': [WEEK, ['Ana Example', 'Friday', 'Room', 'Toddlers', '07:00', '12:00']] };
         const asked = plan(sheets, { data });
         expect(asked.questions.map((q) => [q.text, q.choices.map((c) => c.label), q.rows])).toEqual([
-            ['Kvell has 2 teachers called "Ana Example". Which one does the file mean?', ['The first: Lead', 'The second: Assistant, other@example.invalid, inactive', 'Neither: add a new one'], [2]]
+            ['There are 2 teachers called "Ana Example". Which one is this?', ['The first: Lead', 'The second: Assistant, other@example.invalid, inactive', 'Add a new one'], [2]]
         ]);
         expect([section(asked, 'teachers').waiting, section(asked, 'usualWeek').waiting, asked.toSave]).toEqual([[2], [2], 0]);
         const second = plan(sheets, { data, answers: { 'same:teachers:ana example': 't-ana2' } });
@@ -196,8 +196,8 @@ describe('IMPORT-9 questions instead of guesses, each asked once and remembered 
         data.rooms.push({ id: 'r-pre2', name: 'Pre-K', childCount: 3, ageGroupIds: [] });
         const p = plan({ 'Age groups': [AGE, ['Toddlers', 4]], Rooms: [ROOMS, ['Pre-K', null, 11]] }, { data });
         expect(p.questions.map((q) => q.choices.map((c) => c.label))).toEqual([
-            ['The first: 1 to 4', 'The second: 1 to 5', 'Neither: add a new one'],
-            ['The first: 10 children', 'The second: 3 children', 'Neither: add a new one']
+            ['The first: 1 to 4', 'The second: 1 to 5', 'Add a new one'],
+            ['The first: 10 children', 'The second: 3 children', 'Add a new one']
         ]);
         const answered = plan({ 'Age groups': [AGE, ['Toddlers', 4]], Rooms: [ROOMS, ['Pre-K', null, 11]] }, { data, answers: { 'same:age groups:toddlers': 'tod2', 'same:rooms:pre-k': 'r-pre2' } });
         expect(answered.steps.ageGroups.map((x) => x.record)).toEqual([{ id: 'tod2', childrenPerTeacher: 4 }]);
@@ -266,10 +266,10 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
             'Row 6: "later" isn\'t a time for the nap\'s end. Write it like 12:30 PM.',
             "Row 7: the nap's times must be on 5-minute marks (12:30, not 12:32).",
             'Row 8: the nap must end after it starts.',
-            'Row 9: "H" has no age group Kvell knows: "Infants" isn\'t on the Age groups sheet or in Kvell. Kvell will add the room without one; add its age group in Rooms.',
+            'Row 9: "Infants" isn\'t one of your age groups. Please choose one for "H" in Rooms.',
             'Row 9: "H" has no number of children, so Kvell can\'t add it.',
-            'Row 10: no name for the room, so Kvell left the row out.',
-            "Row 11: \"I\" has no age group, so Kvell can't tell how many teachers it needs until one is added in Rooms."
+            'Row 10: no room name, so it was skipped.',
+            "Row 11: \"I\" has no age group. Add one in Rooms."
         ]);
     });
 
@@ -281,7 +281,7 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
             'Row 4: "gil at example" isn\'t an email address Kvell can use, so it was left out.',
             'Row 4: the mobile number is longer than 40 characters, so it was left out.',
             "Row 5: the name is longer than 80 characters, which Kvell can't hold.",
-            'Row 6: no name for the teacher, so Kvell left the row out.',
+            'Row 6: no teacher name, so it was skipped.',
             'Row 7: "maybe" in Active isn\'t yes or no.',
             'Row 8: "Eli Newman" is also on row 2, so Kvell used row 2.'
         ]);
@@ -314,15 +314,15 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
             'Row 2: "Someday" isn\'t a day Kvell can read. Write a day such as Monday, or days such as Monday to Friday.',
             'Row 3: say what it is (room, break, planning time or on shift), or name a room.',
             'Row 4: a room block needs a room.',
-            'Row 5: "Attic" isn\'t on the Rooms sheet or in Kvell, so Kvell left the row out.',
+            'Row 5: "Attic" isn\'t one of your rooms, so it was skipped.',
             'Row 6: a break isn\'t in a room, so Kvell left out "Toddlers".',
             'Row 7: "soon" isn\'t a time. Write it like 7:30 AM.',
             'Row 8: Ends is empty.',
             'Row 9: times must be on 5-minute marks (7:30, not 7:32).',
             'Row 10: it must end after it starts.',
-            'Row 11: "Zed Nobody" isn\'t on the Teachers sheet or in Kvell, so Kvell left the row out.',
-            'Row 12: "Eli Newman" wasn\'t added (see row 2 on the Teachers sheet), so Kvell left the row out.',
-            'Row 13: no teacher named, so Kvell left the row out.',
+            'Row 11: "Zed Nobody" isn\'t one of your teachers, so it was skipped.',
+            'Row 12: skipped, because "Eli Newman" wasn\'t added (Teachers, row 2).',
+            'Row 13: no teacher name, so it was skipped.',
             'Row 15: Thursday repeats row 14, so Kvell used it once.'
         ]);
         expect(texts(s.adds)).toEqual(["Row 6: add Ana Example's Wednesday, break 12:00 PM to 12:30 PM.", "Row 14: add Ana Example's Thursday and Friday, Toddlers 7:00 AM to 8:00 AM."]);
@@ -400,7 +400,7 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
         expect(said('Mon, Wed, Fri', '08:00')).toEqual(["Row 2: add Eli Newman's Monday, Wednesday and Friday, break 8:00 AM to 11:55 PM."]);
         expect(said('Tue', '08:00')).toEqual(["Row 2: add Eli Newman's Tuesday, break 8:00 AM to 11:55 PM."]);
         // A name matches ignoring case and extra spaces.
-        expect(texts(section(plan({ Teachers: [TEACHERS, ['  Ana   EXAMPLE ', 'Lead']] }), 'teachers').same)).toEqual(['Row 2: Ana   EXAMPLE is already in Kvell as the file has it.']);
+        expect(texts(section(plan({ Teachers: [TEACHERS, ['  Ana   EXAMPLE ', 'Lead']] }), 'teachers').same)).toEqual(['Row 2: Ana   EXAMPLE']);
     });
 });
 

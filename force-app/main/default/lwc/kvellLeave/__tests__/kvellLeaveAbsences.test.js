@@ -66,7 +66,7 @@ describe('LEAVE-15 the absences list', () => {
         await setField(el.shadowRoot, '[data-filter="teacher"]', 'cara f', 'input');
         expect($$(el, 'tbody tr')).toHaveLength(3);
         await setField(el.shadowRoot, '[data-filter="teacher"]', 'zzz', 'input');
-        expect(text(filterPicker(el).shadowRoot.querySelector('[role="status"]'))).toBe('No teacher with an absence here is called that.');
+        expect(text(filterPicker(el).shadowRoot.querySelector('[role="status"]'))).toBe('No teachers match.');
         filterBox(el).dispatchEvent(new CustomEvent('blur'));
         await flush();
         expect([filterBox(el).value, filterBox(el).getAttribute('aria-expanded')]).toEqual(['', 'false']);
@@ -98,7 +98,7 @@ describe('LEAVE-15 the absences list', () => {
         data.teachers.push({ id: 't-blank', name: '', active: true });
         const el = render(data);
         await showAbsences(el);
-        expect(text($(el, '.range-row .kv-status'))).toBe('Showing what is held from Tue, Dec 1 to Thu, Dec 31.');
+        expect(text($(el, '.range-row .kv-status'))).toBe('Tue, Dec 1 to Thu, Dec 31');
         expect($$(el, 'tbody tr').map((tr) => [...tr.querySelectorAll('td')].slice(0, 4).map(text))).toEqual([
             ['not a date', '(no name)', 'Whole day', '—'],
             ['Wed, Dec 2', '(no name) (inactive)', '9am to ?', '—'],
@@ -131,19 +131,19 @@ describe('LEAVE-15 every absence can be reached: Earlier and Later move the date
         await click(el, '[data-action="earlier"]');
         // A load around Oct 30 holds up to Nov 30, the day before those held now.
         expect(asked()).toEqual([{ date: '2026-10-30' }]);
-        expect(text($(el, '.range-row .kv-status'))).toBe('Loading the absence records before Tue, Dec 1…');
+        expect(text($(el, '.range-row .kv-status'))).toBe('Loading…');
         // Other records arriving for the same dates (a save's reload) don't end the wait.
         el.data = { ...data };
         await flush();
-        expect(text($(el, '.range-row .kv-status'))).toBe('Loading the absence records before Tue, Dec 1…');
+        expect(text($(el, '.range-row .kv-status'))).toBe('Loading…');
         el.data = { ...data, range: { from: '2026-10-01', to: '2026-11-30' }, absences: [{ id: 'old', teacherId: 't-ana', date: '2026-10-14', start: null, end: null, reason: 'Sick' }] };
         await flush();
-        expect(text($(el, '.range-row .kv-status'))).toBe('Showing what is held from Thu, Oct 1 to Mon, Nov 30.');
+        expect(text($(el, '.range-row .kv-status'))).toBe('Thu, Oct 1 to Mon, Nov 30');
         expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['old']);
         await click(el, '[data-action="later"]');
         // A load around Dec 8 starts by Dec 1, the day after those held now.
         expect(asked()[1]).toEqual({ date: '2026-12-08' });
-        expect(text($(el, '.range-row .kv-status'))).toBe('Loading the absence records after Mon, Nov 30…');
+        expect(text($(el, '.range-row .kv-status'))).toBe('Loading…');
     });
 
     test('with no dates held (the preview) there is nothing to move', async () => {
@@ -229,7 +229,7 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         expect(sent()).toHaveLength(1);
         expect($(el, '[data-panel="record"] .errors')).toBeNull();
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toMatch(/^Saved: Ana Example, Tue, Dec 8, 11:00 AM to 12:00 PM\. /);
+        expect(text($(el, '.note span'))).toBe('Saved: Ana Example, Tue, Dec 8, 11:00 AM to 12:00 PM.');
     });
 
     test('with no reasons set up it says where they are kept, and saves with none', async () => {
@@ -239,12 +239,12 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         const el = render(data);
         const sent = saves(el);
         await showAbsences(el);
-        expect(text($(el, '[data-panel="record"] select[data-field="reason"] + *') ?? $$(el, '[data-panel="record"] p.kv-label')[0])).toBe('No reason list is set up yet; it is kept in Setup.');
+        expect(text($(el, '[data-panel="record"] select[data-field="reason"] + *') ?? $$(el, '[data-panel="record"] p.kv-label')[0])).toBe('You can add reasons in Setup.');
         await pickTeacher(panel(el, 'record'), 't-dov');
         await click(el, '[data-action="save-absence"]');
         expect(sent()[0].record).toEqual({ teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null });
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toMatch(/^Saved: Dov Test, Mon, Dec 7, whole day\. /);
+        expect(text($(el, '.note span'))).toBe('Saved: Dov Test, Mon, Dec 7, whole day.');
         // SHOW-134: a refused Undo leaves the line; one that goes through takes it away.
         el.saved = { token: 'undo-1', ok: false, error: 'Someone changed it since.' };
         await flush();
@@ -262,7 +262,7 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         expect(await offered(panel(el, 'record'))).toEqual(['Ana Example', 'Ben Sample', 'Cara Float']);
         // Typed in full, an inactive teacher's name chooses no one.
         await setField(panel(el, 'record'), '[data-field="teacherId"]', 'Dov Test', 'input');
-        expect([chosenTeacher(panel(el, 'record')), await offered(panel(el, 'record')), text(inTeacher(panel(el, 'record'), '[role="status"]'))]).toEqual(['', [], 'No active teacher is called that.']);
+        expect([chosenTeacher(panel(el, 'record')), await offered(panel(el, 'record')), text(inTeacher(panel(el, 'record'), '[role="status"]'))]).toEqual(['', [], 'No active teachers match.']);
     });
 });
 
@@ -284,7 +284,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         await pickTeacher(form, 't-ana');
         expect(sent()).toEqual([]);
         await click(el, '[data-action="save-absence"]');
-        expect(problems(el, '[data-panel="record"]')).toEqual(['Kvell is loading the absence records for Wed, Jan 20 to check it against what is already recorded. It saves once they are here.']);
+        expect(problems(el, '[data-panel="record"]')).toEqual(['Checking Wed, Jan 20 before saving…']);
         expect([sent(), asked()]).toEqual([[], ['2027-01-20']]);
         // Its records arrive, holding an absence that day: the clash is now seen, by itself.
         el.data = { ...data, range: { from: '2027-01-01', to: '2027-02-20' }, absences: [{ id: 'j1', teacherId: 't-ana', date: '2027-01-20', start: null, end: null }] };
@@ -305,7 +305,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         const asked = asks(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        expect(problems(el)).toEqual(['Kvell is loading the absence records for Mon, Jan 11 to Tue, Jan 12 to check them against what is already recorded. Press Accept again in a moment.']);
+        expect(problems(el)).toEqual(['Still loading Mon, Jan 11 to Tue, Jan 12. Please try again in a moment.']);
         expect([sent(), asked()]).toEqual([[], ['2027-01-11 to 2027-01-12']]);
         el.data = { ...data, range: { from: '2027-01-01', to: '2027-02-11' }, absences: [{ id: 'j1', teacherId: 't-ana', date: '2027-01-11', start: null, end: null }] };
         await flush();

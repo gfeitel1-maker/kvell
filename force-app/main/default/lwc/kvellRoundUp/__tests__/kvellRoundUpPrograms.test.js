@@ -22,7 +22,7 @@ describe('special programs on Today', () => {
         const data = programCenter({ covers: [gymCover('09:00', '12:00')], absences: [{ id: 'a1', teacherId: 't-ana', date: SATURDAY }] });
         const view = roundUp({ data, today: SATURDAY });
         const row = view.groups.find((g) => g.key === 'coverage').rows.find((r) => r.id === 'absent-cover-cg');
-        expect([row.title, row.detail, row.actions[0].roomId]).toEqual(['Ana Example', 'Covering Saturday Family Gym, 9:00 AM to 12:00 PM, while absent: it fills nothing', 'p-gym']);
+        expect([row.title, row.detail, row.actions[0].roomId]).toEqual(['Ana Example', 'Covering Saturday Family Gym, 9:00 AM to 12:00 PM, but absent', 'p-gym']);
         expect(view.roomsShort).toBe(1);
     });
 
@@ -81,14 +81,14 @@ describe('special programs on Today', () => {
 
     test('SHOW-123 a special program prints: said in the plan\'s choices, and on a closed day only it, with the closed-day sentence', () => {
         const monday = roundUp({ data: programCenter(), today: MONDAY }).plan;
-        expect(monday.choices.find((c) => c.value === 'all')).toEqual({ value: 'all', label: 'All rooms', note: 'One page per room or special program, with no absence reason.' });
+        expect(monday.choices.find((c) => c.value === 'all')).toEqual({ value: 'all', label: 'All rooms', note: 'One page per room or special program.' });
         const data = programCenter({ covers: [gymCover('09:00', '10:00')] });
         const saturday = roundUp({ data, today: SATURDAY });
         expect(saturday.nothingToPrint).toBe('');
         expect(saturday.plan.disabled).toBe(false);
         expect(saturday.plan.choices.map((c) => [c.label, c.note])).toEqual([
-            ['All special programs', 'One page per special program, with no absence reason.'],
-            ['Daily summary', 'The day on one page, with no absence reason.']
+            ['All special programs', 'One page per special program.'],
+            ['Daily summary', 'The day on one page.']
         ]);
         expect(planText(data, SATURDAY, 'summary').text).toContain('Saturday Family Gym runs today in the Gym');
         const sheet = daySheet(data, SATURDAY);
@@ -97,17 +97,17 @@ describe('special programs on Today', () => {
         expect(sheet.rooms.map((r) => [r.name, r.needs])).toEqual([['Saturday Family Gym', 'Needs 2']]);
         expect(sheet.covers.map((c) => c.text)).toEqual(['Ana Example in Saturday Family Gym, 9:00 AM to 10:00 AM']);
         // A closed day with no program still has nothing to print.
-        expect(roundUp({ data: programCenter({ programDays: [] }), today: SATURDAY }).nothingToPrint).toBe('There is nothing to print, email or text today.');
+        expect(roundUp({ data: programCenter({ programDays: [] }), today: SATURDAY }).nothingToPrint).toBe('No plan today.');
     });
 
     test('SHOW-124 a special program whose need can\'t be worked out is a setup need fixed on the Calendar, and never a no-lead setup need', () => {
         const programs = (change) => programCenter().programs.map((p) => (p.id === 'p-gym' ? { ...p, ...change } : p));
         const both = roundUp({ data: programCenter({ programs: programs({ ageGroupId: 'pre', childCount: 5 }) }), today: SATURDAY });
         const need = both.groups.find((g) => g.key === 'setup').rows.find((r) => r.id === 'unknown-p-gym');
-        expect(need.detail).toBe("Its need can't be worked out: give it either how many staff it needs or an age group with how many children");
+        expect(need.detail).toBe("Enter a number of staff, or an age group and its number of children");
         expect(need.actions[0]).toMatchObject({ label: 'Fix it on the Calendar', screen: 'calendar' });
         const ratio = programCenter({ ageGroups: programCenter().ageGroups.map((g) => (g.id === 'pre' ? { ...g, childrenPerTeacher: 0 } : g)) });
-        expect(roundUp({ data: ratio, today: MONDAY }).groups.find((g) => g.key === 'setup').rows.find((r) => r.id === 'unknown-p-club').detail).toBe("Its need can't be worked out: the ratio needs fixing");
+        expect(roundUp({ data: ratio, today: MONDAY }).groups.find((g) => g.key === 'setup').rows.find((r) => r.id === 'unknown-p-club').detail).toBe("The ratio needs fixing");
         // R28: why comes from the plan, so Today and Coverage agree: a missing age group is said as missing on both
         // (Coverage once said the ratio), and a bad child count as the child count (Today once said the ratio).
         const club = (change) => {
@@ -116,9 +116,9 @@ describe('special programs on Today', () => {
             const [stretch] = problemStretches(planned, { start: 15.5 * 60, end: 18 * 60 });
             return [roundUp({ data, today: MONDAY }).groups.find((g) => g.key === 'setup').rows.find((r) => r.id === 'unknown-p-club').detail, problemWords(stretch, planned)];
         };
-        expect(club({ ageGroupId: 'gone' })).toEqual(["Its need can't be worked out: its age group isn't on the list; choose another", "Need unknown: its age group isn't on the list"]);
-        expect(club({ childCount: 'many' })).toEqual(["Its need can't be worked out: the child count needs fixing", "Need unknown: the child count can't be worked out"]);
-        expect(club({ ageGroupId: null, staffNeeded: -1 })).toEqual(["Its need can't be worked out: the number of staff it needs must be a whole number", "Need unknown: the staff it needs can't be worked out"]);
+        expect(club({ ageGroupId: 'gone' })).toEqual(["Its age group isn't on the list; choose another", "Need unknown: its age group isn't on the list"]);
+        expect(club({ childCount: 'many' })).toEqual(["The child count needs fixing", "Need unknown: the child count can't be worked out"]);
+        expect(club({ ageGroupId: null, staffNeeded: -1 })).toEqual(["The number of staff it needs must be a whole number", "Need unknown: the staff it needs can't be worked out"]);
         // The lead check on: the club has no usual schedule, and that isn't a setup need.
         const lead = programCenter();
         lead.center = { ...lead.center, leadRequired: true };
@@ -152,15 +152,15 @@ describe('special programs on Today', () => {
         const data = programCenter({ covers: [stranded, both, past], programDays: [...programCenter().programDays, lost] });
         const setup = roundUp({ data, today: MONDAY }).groups.find((g) => g.key === 'setup');
         expect(setup.rows.map((r) => [r.id, r.title, r.detail])).toEqual([
-            ['program-cover-cb', 'Ben Sample', 'Their cover on Mon, Dec 7, 3:30 PM to 4:00 PM names both Toddlers and After-School Club, so it staffs neither'],
-            ['program-cover-cs', 'Cara Float', "Covering Saturday Family Gym on Sat, Dec 26, 9:00 AM to 12:00 PM, a day it doesn't run, so it staffs nothing"],
-            ['program-day-pd-lost', 'Special program on Tue, Dec 15', "It names a special program that isn't there, so it doesn't run"]
+            ['program-cover-cb', 'Ben Sample', 'Covering both Toddlers and After-School Club on Mon, Dec 7, 3:30 PM to 4:00 PM'],
+            ['program-cover-cs', 'Cara Float', "Covering Saturday Family Gym on Sat, Dec 26, 9:00 AM to 12:00 PM, but it isn't running"],
+            ['program-day-pd-lost', 'Special program on Tue, Dec 15', 'This special program no longer exists']
         ]);
         expect(setup.rows.every((r) => r.actions[0].screen === 'calendar' && r.tag === 'Setup')).toBe(true);
         expect(roundUp({ data, today: MONDAY }).needs).toBeGreaterThanOrEqual(3);
         // Placed twice on one date: said once, as the program placed twice.
         const twice = programCenter({ programDays: [...programCenter().programDays, { id: 'pd-club-2', programId: 'p-club', date: MONDAY, repeatUntil: null, skippedDates: [] }] });
-        expect(roundUp({ data: twice, today: MONDAY }).groups.find((g) => g.key === 'setup').rows.map((r) => [r.title, r.detail])).toEqual([['After-School Club', 'Placed twice on Mon, Dec 7; it counts once']]);
+        expect(roundUp({ data: twice, today: MONDAY }).groups.find((g) => g.key === 'setup').rows.map((r) => [r.title, r.detail])).toEqual([['After-School Club', 'Placed twice on Mon, Dec 7']]);
         // The teacher's own week says it too, on the day.
         const week = buildWeek({ data: programCenter({ covers: [{ ...stranded, date: '2026-12-08', start: '15:30', end: '16:00', programId: 'p-club' }] }), today: MONDAY, teacherId: 't-cara', offset: 0 });
         expect(week.columns.find((d) => d.date === '2026-12-08').problems.map((p) => p.text)).toEqual(["Their cover in After-School Club doesn't count: the special program doesn't run that day."]);

@@ -12,16 +12,16 @@ describe('SETUP-94 Today\'s plan: All rooms or Daily summary', () => {
         const plan = roundUp({ data: smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }), today: MONDAY }).plan;
         expect(plan).toEqual({
             choices: [
-                { value: 'all', label: 'All rooms', note: 'One page per room, with no absence reason.' },
-                { value: 'summary', label: 'Daily summary', note: 'The day on one page, with no absence reason.' }
+                { value: 'all', label: 'All rooms', note: 'One page per room.' },
+                { value: 'summary', label: 'Daily summary', note: 'The day on one page.' }
             ],
             defaultChoice: 'all',
             disabled: false
         });
         const words = { rooms: 'classes', room: 'class', absence: 'out day' };
         expect(roundUp({ data: smallCenter({ words }), today: MONDAY }).plan.choices.map((c) => [c.label, c.note])).toEqual([
-            ['All classes', 'One page per class, with no out day reason.'],
-            ['Daily summary', 'The day on one page, with no out day reason.']
+            ['All classes', 'One page per class.'],
+            ['Daily summary', 'The day on one page.']
         ]);
         expect(roundUp({ data: { ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } }, today: MONDAY }).plan.disabled).toBe(true);
         expect(roundUp({ data: smallCenter(), today: SATURDAY }).plan.disabled).toBe(true);
@@ -78,7 +78,7 @@ describe('SETUP-95 the plan as plain text, for Email and Text', () => {
 
     test('SETUP-95 a closed day, a day not loaded and no data say so or give nothing', () => {
         expect(planText(smallCenter(), SATURDAY, 'all').text).toBe("Daily plan · Saturday, December 12\nSaturday, December 12, 2026\n\nToday is a closed day. The center doesn't open on Saturdays.");
-        expect(planText({ ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } }, MONDAY, 'summary').text).toBe("Day summary · Monday, December 7\nMonday, December 7, 2026\n\nToday's records aren't loaded yet.");
+        expect(planText({ ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } }, MONDAY, 'summary').text).toBe("Day summary · Monday, December 7\nMonday, December 7, 2026\n\nToday is still loading.");
         expect([planText(null, MONDAY, 'all'), planText(smallCenter(), null, 'summary'), dailyPlan(null, MONDAY), summarySheet(smallCenter(), null)]).toEqual([null, null, null, null]);
     });
 });
@@ -175,7 +175,7 @@ describe('SETUP-97 the Daily summary for a day other than today', () => {
         expect(summarySheet(programCenter(), SATURDAY, MONDAY).dayNote).toBe("Saturday, December 12 is a closed day. The center doesn't open on Saturdays. Saturday Family Gym runs that day in the Gym, 9:00 AM to 12:00 PM.");
         expect(summarySheet(programCenter(), SATURDAY).dayNote).toContain('Saturday Family Gym runs today in the Gym');
         const notHeld = { ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } };
-        expect(summarySheet(notHeld, MONDAY, TUESDAY).note).toBe("The records for Monday, December 7 aren't loaded yet.");
-        expect(summarySheet(notHeld, MONDAY).note).toBe("Today's records aren't loaded yet.");
+        expect(summarySheet(notHeld, MONDAY, TUESDAY).note).toBe('Monday, December 7 is still loading.');
+        expect(summarySheet(notHeld, MONDAY).note).toBe('Today is still loading.');
     });
 });

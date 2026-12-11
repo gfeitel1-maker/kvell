@@ -1,5 +1,5 @@
 import { weekdayOf, programDayDates, programDayOccurs } from 'c/coverageRules';
-import { word, Word, count } from 'c/kvellWords';
+import { word, Plural, count } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
 import { clock, shortDate, shortDateYear, fullDate } from 'c/kvellDateTime';
 import { NO_NAME, nameOf, compareNames } from 'c/coveragePlaces';
@@ -119,10 +119,10 @@ export function chosenProgramRows({ data, words, chosen, placed, removingPlaced,
         // ACT-75: the covers that go with each way of removing it, named in the question.
         const only = coversTakenOff(data, p.day, [chosen]);
         const every = coversTakenOff(data, p.day, placedDates(p.day));
-        const takes = (label, covers) => (covers.length ? `${label} takes its ${coversCount(covers, words)} with it: ${coversList(covers)}.` : '');
+        const takes = (when, covers) => (covers.length ? `${coversCount(covers, words)} on ${when}: ${coversList(covers)}.` : '');
         const coversNote = again
-            ? [takes(`Only ${short}`, only), takes(`Every ${weekday}`, every)].filter(Boolean).join(' ')
-            : every.length ? `Its ${coversCount(every, words)} ${every.length === 1 ? 'goes' : 'go'} with it: ${coversList(every)}.` : '';
+            ? [takes(short, only), takes(`every ${weekday}`, every)].filter(Boolean).join(' ')
+            : every.length ? `${coversCount(every, words)} will be removed too: ${coversList(every)}.` : '';
         return {
             id: p.day.id,
             name,
@@ -138,6 +138,7 @@ export function chosenProgramRows({ data, words, chosen, placed, removingPlaced,
             confirmLabel: `Yes, remove ${name} from ${fullDate(chosen)}`,
             changeLabel: `Change ${name} on ${fullDate(chosen)}`,
             removeLabel: `Remove ${name} from ${fullDate(chosen)}`,
+            coversHead: again && coversNote ? `${Plural('cover', words)} that will be removed` : '',
             coversNote
         };
     });
@@ -160,18 +161,18 @@ export function placingTitle(placing, program, placeLabel) {
 
 /** A start or end left blank takes the program's own time. */
 export function usualHint(time) {
-    return minutesOf(time) !== null ? `Blank: ${clock(time)}, its usual time` : 'Blank: its usual time';
+    return minutesOf(time) !== null ? `Leave blank for ${clock(time)}.` : 'Leave blank for the usual time.';
 }
 
 export function placingRepeatNote(data, placing) {
     const held = (data?.programDays ?? []).find((d) => d.id === placing.id);
-    return held && repeats(held) ? `Changes it on every day it repeats, from ${shortDate(held.date)}.` : '';
+    return held && repeats(held) ? `Changes every repeat from ${shortDate(held.date)}.` : '';
 }
 
 export function noProgramsToPlace(hasPrograms, words) {
     return hasPrograms
-        ? `Every ${word('program', words)} is inactive. Tick Active on one under ${Word('programs', words)} to place it.`
-        : `No ${word('programs', words)} yet. Add one under ${Word('programs', words)} first, then place it here.`;
+        ? `No active ${word('programs', words)}.`
+        : `No ${word('programs', words)} yet.`;
 }
 
 /** SETUP-86: what a placing's draft saves, as kind 'programDay': a new one's program and date, then its hours and repeat. */

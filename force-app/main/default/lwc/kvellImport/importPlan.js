@@ -375,7 +375,7 @@ export function planImport({ files, data, today, words, answers = {} }) {
             const section = { key: `${file.fileName}|${sheet.name}`, kind: found.kind, title: defs[found.kind].title, file: file.fileName, sheet: sheet.name, adds: [], changes: [], same: [], problems: [], waiting: [] };
             plan.sections.push(section);
             if (found.missing.length) {
-                section.problems.push({ text: `Kvell found no ${found.missing.map((c) => quoted(c.header)).join(' or ')} column on this sheet, so it read nothing from it. Name the columns as the template does.` });
+                section.problems.push({ text: `This sheet has no ${found.missing.map((c) => quoted(c.header)).join(' or ')} column, so it was skipped.` });
                 continue;
             }
             sources[found.kind].push({ section, rows: sheet.rows, date1904: Boolean(sheet.date1904), ...found });
@@ -410,7 +410,7 @@ const isExampleText = (text) => /\(example\)\s*$/i.test(text);
 /** The template's example rows are left out, said once per sheet. */
 function isExample(r, key) {
     if (!isExampleText(r.text(key))) return false;
-    r.section.same.push({ row: r.row, text: `Row ${r.row} is the template's example, so Kvell left it out.` });
+    r.section.same.push({ row: r.row, text: `Row ${r.row}: template example, skipped.` });
     return true;
 }
 
@@ -439,8 +439,8 @@ function matchHeld(ctx, list, name, r, label, facts) {
     const held = list.filter((x) => nameKey(x.name) === nameKey(name));
     if (held.length <= 1) return held[0] ? { id: held[0].id, record: held[0] } : { new: true };
     const choices = held.map((x, i) => ({ value: x.id, label: `The ${['first', 'second', 'third', 'fourth', 'fifth'][i] ?? `number ${i + 1}`}: ${facts(x)}` }));
-    choices.push({ value: 'new', label: `Neither: add a new one` });
-    const answer = ask(ctx, `same:${label}:${nameKey(name)}`, `Kvell has ${held.length} ${label} called "${name.trim()}". Which one does the file mean?`, choices, r.row, r.section);
+    choices.push({ value: 'new', label: 'Add a new one' });
+    const answer = ask(ctx, `same:${label}:${nameKey(name)}`, `There are ${held.length} ${label} called "${name.trim()}". Which one is this?`, choices, r.row, r.section);
     if (answer === undefined) return undefined;
     return answer === 'new' ? { new: true } : { id: answer, record: held.find((x) => x.id === answer) };
 }
@@ -470,7 +470,7 @@ function planRecords(ctx, sources, list, kind) {
             if (isExample(r, 'name')) continue;
             const name = r.text('name');
             if (!name) {
-                problem(r.section, r.row, `no name for the ${ctx.w(kind.one)}, so Kvell left the row out.`);
+                problem(r.section, r.row, `no ${ctx.w(kind.one)} name, so it was skipped.`);
                 continue;
             }
             const key = nameKey(name);
@@ -513,7 +513,7 @@ function planRecords(ctx, sources, list, kind) {
             }
             const extra = kind.changed?.(row, x, changes, said) ?? {};
             if (!said.length) {
-                r.section.same.push({ row: r.row, text: `Row ${r.row}: ${name} is already in Kvell as the file has it.` });
+                r.section.same.push({ row: r.row, text: `Row ${r.row}: ${name}` });
                 continue;
             }
             ctx.plan.steps[list].push({ row: r.row, record: { id: x.id, ...changes }, ...extra });
@@ -604,7 +604,7 @@ function planRooms(ctx, sources) {
             }
             const { groupIds, unknown } = row;
             if (unknown.length) {
-                problem(r.section, r.row, `"${name}" has no ${ctx.w('ageGroup')} Kvell knows: ${unknown.map(quoted).join(', ')} ${unknown.length === 1 ? "isn't" : "aren't"} on the ${Word('ageGroups', ctx.words)} sheet or in Kvell. ${groupIds.length ? `Kvell will use the others.` : `Kvell will add the ${ctx.w('room')} without one; add its ${ctx.w('ageGroup')} in ${Word('rooms', ctx.words)}.`}`);
+                problem(r.section, r.row, `${unknown.map(quoted).join(', ')} ${unknown.length === 1 ? "isn't one" : "aren't any"} of your ${ctx.w('ageGroups')}.${groupIds.length ? '' : ` Please choose one for "${name}" in ${Word('rooms', ctx.words)}.`}`);
             }
             row.groupsSaid = andList(groupIds.map((g) => g.name ?? groupName(g.id)));
             row.step = { groups: groupIds };
@@ -615,7 +615,7 @@ function planRooms(ctx, sources) {
             Object.assign(record, { napStart: nap.start ?? null, napEnd: nap.end ?? null });
         },
         added: ({ r, name, groupIds, unknown }) => {
-            if (!groupIds.length && !unknown.length) problem(r.section, r.row, `"${name}" has no ${ctx.w('ageGroup')}, so Kvell can't tell how many ${ctx.w('teachers')} it needs until one is added in ${Word('rooms', ctx.words)}.`);
+            if (!groupIds.length && !unknown.length) problem(r.section, r.row, `"${name}" has no ${ctx.w('ageGroup')}. Add one in ${Word('rooms', ctx.words)}.`);
         },
         addSaid: ({ name, groupsSaid, nap }, x) => `${name}${groupsSaid ? `, ${groupsSaid}` : ''}, ${x.childCount} children${nap.start ? `, ${ctx.w('nap')} ${clock(nap.start)} to ${clock(nap.end)}` : ''}`,
         changed: ({ nap, groupNames, groupIds, groupsSaid }, x, changes, said) => {
@@ -727,7 +727,7 @@ function planBlocks(ctx, sources) {
             if (isExample(r, 'teacher')) continue;
             const name = r.text('teacher');
             if (!name) {
-                problem(r.section, r.row, `no ${ctx.w('teacher')} named, so Kvell left the row out.`);
+                problem(r.section, r.row, `no ${ctx.w('teacher')} name, so it was skipped.`);
                 continue;
             }
             const teacher = ctx.teachers.get(nameKey(name));
@@ -786,7 +786,7 @@ function planBlocks(ctx, sources) {
         const inFile = (b) => list.some((x) => sameBlock(x.block, heldBlock(b)));
         const fresh = list.filter((x) => !held.some((b) => sameBlock(x.block, heldBlock(b))));
         const said = (x) => `${KIND_SAID(ctx, x.block.kind, roomName(x.block.room))} ${clock(x.block.start)} to ${clock(x.block.end)}`;
-        byRow(list.filter((y) => !fresh.includes(y)), (x, days) => x.section.same.push({ row: x.row, text: `Row ${x.row}: ${x.name}'s ${days}, ${said(x)}, is already in Kvell.` }));
+        byRow(list.filter((y) => !fresh.includes(y)), (x, days) => x.section.same.push({ row: x.row, text: `Row ${x.row}: ${x.name}'s ${days}, ${said(x)}` }));
         // Days where the file's week and Kvell's differ: use the file's from today on, keep both, or keep Kvell's.
         const daysDiffer = [...new Set(fresh.map((x) => x.block.weekday))].filter((d) => held.some((b) => b.weekday === d && !inFile(b)));
         let answer = 'add';
@@ -794,11 +794,11 @@ function planBlocks(ctx, sources) {
             answer = ask(
                 ctx,
                 `week:${teacherId}`,
-                `${list[0].name}'s ${ctx.w('usualSchedule')} in Kvell is different from the file on ${daysPhrase(daysDiffer)}. Which should Kvell keep?`,
+                `The file has a different ${ctx.w('usualSchedule')} for ${list[0].name} on ${daysPhrase(daysDiffer)}. Which one is right?`,
                 [
-                    { value: 'replace', label: `The file's, from today on (Kvell's ends yesterday; past weeks stay as they were)` },
-                    { value: 'add', label: `Both: add the file's beside Kvell's` },
-                    { value: 'keep', label: `Kvell's: leave those days as they are` }
+                    { value: 'replace', label: "The file's, starting today" },
+                    { value: 'add', label: 'Both' },
+                    { value: 'keep', label: 'The current one' }
                 ],
                 list[0].row,
                 list[0].section
@@ -806,14 +806,14 @@ function planBlocks(ctx, sources) {
             if (answer === undefined) continue;
         }
         const kept = fresh.filter((x) => answer === 'keep' && daysDiffer.includes(x.block.weekday));
-        byRow(kept, (x, days) => x.section.same.push({ row: x.row, text: `Row ${x.row}: ${x.name}'s ${days} left as Kvell has it.` }));
+        byRow(kept, (x, days) => x.section.same.push({ row: x.row, text: `Row ${x.row}: ${x.name}'s ${days}` }));
         const adding = fresh.filter((x) => !kept.includes(x));
         for (const x of adding) ctx.plan.steps.blocks.push({ row: x.row, block: x.block });
         byRow(adding, (x, days) => x.section.adds.push({ row: x.row, text: `Row ${x.row}: add ${x.name}'s ${days}, ${said(x)}.` }));
         if (answer !== 'replace') continue;
         for (const b of held.filter((h) => daysDiffer.includes(h.weekday) && !inFile(h))) {
             ctx.plan.steps.ends.push({ row: list[0].row, block: b });
-            list[0].section.changes.push({ row: list[0].row, text: `Row ${list[0].row}: ${list[0].name}'s ${WEEKDAYS[b.weekday - 1]} ${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)} ${b.effectiveFrom && b.effectiveFrom >= today ? 'is removed (it hadn\'t started)' : 'ends yesterday'}.` });
+            list[0].section.changes.push({ row: list[0].row, text: `Row ${list[0].row}: ${list[0].name}'s ${WEEKDAYS[b.weekday - 1]} ${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)} ${b.effectiveFrom && b.effectiveFrom >= today ? 'is removed' : 'ends yesterday'}.` });
         }
     }
 }
@@ -851,8 +851,8 @@ function notFound(ctx, r, list, name) {
         if (!r.section.waiting.includes(r.row)) r.section.waiting.push(r.row);
         return;
     }
-    if (other) problem(r.section, r.row, `"${name}" wasn't added (see row ${other.row} on the ${other.section.title} sheet), so Kvell left the row out.`);
-    else problem(r.section, r.row, `"${name}" isn't on the ${Word(list, ctx.words)} sheet or in Kvell, so Kvell left the row out.`);
+    if (other) problem(r.section, r.row, `skipped, because "${name}" wasn't added (${other.section.title}, row ${other.row}).`);
+    else problem(r.section, r.row, `"${name}" isn't one of your ${ctx.w(list)}, so it was skipped.`);
 }
 
 function sameBlock(a, b) {

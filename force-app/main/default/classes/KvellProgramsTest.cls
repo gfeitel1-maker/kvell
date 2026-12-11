@@ -140,7 +140,7 @@ private class KvellProgramsTest {
         Kvell_Change__c entry = [SELECT Records__c FROM Kvell_Change__c WHERE Id = :(Id) saved.get('entryId')];
         Map<String, Object> record = (Map<String, Object>) ((List<Object>) JSON.deserializeUntyped(entry.Records__c))[0];
         Assert.areEqual('Avery Example in Saturday Family Gym, 9:00 AM to 12:00 PM', record.get('name'));
-        Assert.areEqual('A cover is for one room or one special program, not both.', both.get('message'));
+        Assert.areEqual('Choose a room or a special program, not both.', both.get('message'));
         Assert.areEqual('Choose a room.', neither.get('message'));
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c]);
         // The program changed after the admin read it: refused, naming it (HIST-16).
@@ -344,7 +344,7 @@ private class KvellProgramsTest {
         }
         Assert.areEqual('refused', refused.get('kind'));
         Assert.areEqual(
-            'Saturday Family Gym has covers on its days, so it can\'t be removed. Make it inactive instead, or remove its covers first.',
+            'Saturday Family Gym still has covers. Remove them first, or make it inactive.',
             refused.get('message')
         );
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Program_Day__c]);

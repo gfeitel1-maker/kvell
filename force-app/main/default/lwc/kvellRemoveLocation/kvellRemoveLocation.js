@@ -57,7 +57,7 @@ export default class KvellRemoveLocation extends LightningElement {
 
     start() {
         const { id, name } = this.data.center;
-        this.asking = ask(id, `Remove ${name}? Everything set up there goes with it, its history too. Undo can't bring it back.`);
+        this.asking = ask(id, `Remove ${name}, everything set up there and its history? This can't be undone.`);
         this.focusAfter = '[data-action="keep-location"]';
     }
 

@@ -91,7 +91,6 @@
                         <c-kvell-time-field data-field="closeTime" label={fields.closeTime.label} hint={fields.closeTime.hint} value={fields.closeTime.value}
                             error={fields.closeTime.error} data-invalid={fields.closeTime.invalid} onchange={finishField}></c-kvell-time-field>
                     </div>
-                    <p class="kv-label note" data-note="hours">{hoursNote}</p>
                     <div class="kv-pair">
                         <c-kvell-time-field data-field="napStart" label={fields.napStart.label} hint={fields.napStart.hint} value={fields.napStart.value}
                             error={fields.napStart.error} data-invalid={fields.napStart.invalid} onchange={finishField}></c-kvell-time-field>
@@ -113,7 +112,7 @@
                         <input type="checkbox" class="kv-focus" data-field="active" checked={draftActive} aria-describedby="hint-active" onchange={finishField} />
                         <span>Active</span>
                     </label>
-                    <span class="kv-label" id="hint-active">{activeHint}</span>
+                    <span class="kv-label" id="hint-active">Past days are kept.</span>
                 </template>
                 <template lwc:else>
                     <div class="kv-field">

@@ -122,7 +122,7 @@ function layOut({ data, today, roomId, weeks }) {
     const words = data.words;
     const backLabel = `All ${word('rooms', words)}`;
     const room = (data.rooms ?? []).find((r) => r.id === roomId);
-    if (!room) return { ready: true, backLabel, missing: `This ${word('room', words)} doesn't exist. It may have been removed, or the link is out of date.` };
+    if (!room) return { ready: true, backLabel, missing: `This ${word('room', words)} isn't on the list.` };
 
     const name = nameOf(room);
     const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
@@ -134,7 +134,7 @@ function layOut({ data, today, roomId, weeks }) {
     // Named by the days it shows, first to last ("December 7 to 11, 2026"), as one teacher's week (U17).
     const base = { ready: true, backLabel, header, monday, changeLabel: `Change the ${word('room', words)}`, weekLabel: weekLabel(dates[0], dates[dates.length - 1]) };
     if (room.active === false) {
-        return { ...base, inactive: `This ${word('room', words)} is inactive, so it isn't planned. Make it active on the ${Word('rooms', words)} screen to see its week.` };
+        return { ...base, inactive: `This ${word('room', words)} is inactive.` };
     }
 
     const held = dates.map((date) => heldDay(data, date));

@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { readSpreadsheet, fileBytes, writeWorkbook, toBase64, SheetError } from 'c/kvellSheets';
-import { word, Word, aWord } from 'c/kvellWords';
+import { word, Word } from 'c/kvellWords';
 import { hold, kept, letGo } from 'c/kvellDraft';
+import { failedWords, outcomeUnknown } from 'c/kvellSaveTracker';
 import { planImport, templateSheets, phaseChanges, phaseOutcome, phaseLabel, sortedSections, PHASES } from './importPlan';
 
 let tokens = 0; // each phase's own token, so only the answer to it settles it
@@ -74,7 +75,7 @@ export default class KvellImport extends LightningElement {
         this.expanded = held.expanded;
         this.stage = 'review';
         if (this.source) this.replan();
-        this.status = `The list from ${this.fileNames} is still here; nothing from it is saved yet.`;
+        this.status = `${this.fileNames} ${this.files.length === 1 ? "hasn't" : "haven't"} been saved yet.`;
     }
 
     disconnectedCallback() {
@@ -137,15 +138,6 @@ export default class KvellImport extends LightningElement {
         return this.stage === 'reading' ? 'true' : null;
     }
 
-    get intro() {
-        const w = (k) => word(k, this.words);
-        return `Fill in Kvell's template (or your own sheet with the same column names): ${w('ageGroups')}, each with its ${w('ratio')}; ${w('rooms')}; ${w('teachers')}; and each ${w('teacher')}'s usual week. Kvell matches each row to what it already holds by name: a name it doesn't know is added, one it knows is updated. Nothing is removed, and a blank cell never clears anything. You see everything it will do before it saves.`;
-    }
-
-    get sheetsHint() {
-        return `The template has four sheets: ${templateSheets(this.words).map((s) => s.name).join(', ')}. Leave out any you don't need.`;
-    }
-
     // ---------- the template ----------
 
     /** The template workbook, made here (no file is kept anywhere), saved by the browser as a download. */
@@ -155,7 +147,7 @@ export default class KvellImport extends LightningElement {
         link.href = `data:${XLSX};base64,${toBase64(bytes)}`;
         link.download = 'Kvell import template.xlsx';
         link.click();
-        this.status = 'The template is downloading. Fill it in, then choose it here.';
+        this.status = 'The template is downloading.';
     }
 
     // ---------- reading ----------
@@ -177,7 +169,7 @@ export default class KvellImport extends LightningElement {
                  
                 files.push(await readSpreadsheet(file.name, await fileBytes(file)));
             } catch (e) {
-                fileErrors.push({ key: file.name, text: `Kvell couldn't read ${file.name}: ${e instanceof SheetError ? e.message : 'the file may be damaged. Open it in Excel, save it again, and choose it.'}` });
+                fileErrors.push({ key: file.name, text: e instanceof SheetError ? `${file.name}: ${e.message}` : `${file.name} couldn't be read. Try saving it again in Excel.` });
             }
         }
         this.files = files;
@@ -211,22 +203,21 @@ export default class KvellImport extends LightningElement {
     }
 
     get nothingFoundText() {
-        return `Kvell found none of its sheets in ${this.fileNames}. Name the sheets and columns as the template does (${templateSheets(this.words).map((s) => s.name).join(', ')}), or download the template and copy your rows into it.`;
+        return `Nothing to import in ${this.fileNames}. Please copy your rows into the template.`;
     }
 
     get ignored() {
-        return (this.plan?.ignored ?? []).map((x) => ({ key: `${x.file}|${x.sheet}`, text: `Kvell didn't read the sheet "${x.sheet}"${this.files.length > 1 ? ` in ${x.file}` : ''}: it isn't one of its sheets.` }));
+        return (this.plan?.ignored ?? []).map((x) => ({ key: `${x.file}|${x.sheet}`, text: `Skipped the sheet "${x.sheet}" in ${x.file}.` }));
     }
 
     get summary() {
         const p = this.plan;
         if (!p) return '';
-        const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-        const parts = [p.counts.adds && `add ${p.counts.adds}`, p.counts.changes && `change ${p.counts.changes}`].filter(Boolean);
-        const will = parts.length ? `Kvell will ${parts.join(' and ')}.` : 'Kvell has nothing to add or change.';
-        const same = p.counts.same ? ` ${p.counts.same} ${p.counts.same === 1 ? 'is' : 'are'} already the same or left out.` : '';
-        const problems = p.counts.problems ? ` ${n(p.counts.problems, 'problem needs', 'problems need')} a look.` : '';
-        return `${will}${same}${problems} Each sheet's list is below.`;
+        const { adds, changes, same, problems } = p.counts;
+        const doing = [adds && `${adds} to add`, changes && `${changes} to change`].filter(Boolean);
+        const rest = [same && `${same} unchanged`, problems && `${problems} ${problems === 1 ? 'problem' : 'problems'}`].filter(Boolean);
+        if (!doing.length) return `Nothing to add or change.${rest.length ? ` ${rest.join(', ')}.` : ''}`;
+        return `${[...doing, ...rest].join(', ')}.`;
     }
 
     get questions() {
@@ -234,7 +225,7 @@ export default class KvellImport extends LightningElement {
             id: q.id,
             text: q.text,
             legendId: `q-${q.id}`.replace(/[^\w-]/g, '_'),
-            rows: `${q.section}, ${q.rows.length === 1 ? 'row' : 'rows'} ${q.rows.join(', ')}${q.answer !== undefined ? '. Kvell uses this answer for the rest of this import.' : ''}`,
+            rows: `${q.section}, ${q.rows.length === 1 ? 'row' : 'rows'} ${q.rows.join(', ')}`,
             answered: q.answer !== undefined,
             choices: q.choices.map((c) => ({ key: `${q.id}|${c.value}`, value: c.value, label: c.label, checked: q.answer === c.value, name: q.id }))
         }));
@@ -294,9 +285,9 @@ export default class KvellImport extends LightningElement {
 
     get saveHint() {
         if (!this.plan) return '';
-        if (this.plan.unanswered) return `Answer the ${this.plan.unanswered === 1 ? 'question' : `${this.plan.unanswered} questions`} above first; Kvell doesn't guess.`;
+        if (this.plan.unanswered) return `Answer the ${this.plan.unanswered === 1 ? 'question' : `${this.plan.unanswered} questions`} above first.`;
         if (!this.plan.toSave) return 'There is nothing to add or change.';
-        return 'Nothing is saved until you press Save the import.';
+        return 'Not saved yet';
     }
 
     /** Whether saving now would be quiet: from the first setup, or while the center has no rooms or no teachers. */
@@ -310,13 +301,8 @@ export default class KvellImport extends LightningElement {
         const w = (k) => word(k, this.words);
         const quiet = this.stage === 'review' ? this.settingUp : this.quiet;
         return quiet
-            ? `No ${w('messages')} are drafted to ${w('teachers')} for this import: Kvell is being set up, so there is nothing to tell them.`
-            : `${Word('teachers', this.words)} whose day this import changes get ${aWord('message', this.words)} drafted in To send, for you to check and send.`;
-    }
-
-    get removedNote() {
-        const w = (k) => word(k, this.words);
-        return `${w('rooms')}, ${w('teachers')} and ${w('usualSchedule')} blocks the file leaves out stay as they are, and so does every ${w('absence')} and ${w('cover')}.`;
+            ? `${Word('teachers', this.words)} won't be messaged about this import.`
+            : `You can review ${w('messages')} to ${w('teachers')} in To send.`;
     }
 
     startOver() {
@@ -364,7 +350,8 @@ export default class KvellImport extends LightningElement {
     finish() {
         this.stage = 'done';
         const refused = this.results.some((r) => r.error || r.notSaved.length || r.skipped.length);
-        this.status = refused ? 'The import stopped part way. What was saved is listed below.' : 'Saved.';
+        const unknown = this.results.some((r) => outcomeUnknown(r.error));
+        this.status = unknown ? 'Some of the import may not have saved.' : refused ? "Some of the import wasn't saved." : 'Saved.';
         this.focusAfter = '.report-title';
         this.dispatchEvent(new CustomEvent('imported'));
     }
@@ -386,7 +373,7 @@ export default class KvellImport extends LightningElement {
             };
             const lines = [];
             if (r.saved.length) lines.push({ key: 'saved', text: `Saved ${r.saved.length}, from ${rows(r.saved)}.` });
-            if (r.error) lines.push({ key: 'error', warning: true, text: `Salesforce refused: ${r.error.replace(/[.!]*$/, '.')}` });
+            if (r.error) lines.push({ key: 'error', warning: true, text: failedWords("Couldn't save", r.error) });
             if (r.notSaved.length) lines.push({ key: 'not', warning: true, text: `Not saved: ${rows(r.notSaved)}.` });
             if (r.skipped.length) lines.push({ key: 'skipped', warning: true, text: `Left out, since what they need wasn't saved: ${rows(r.skipped)}.` });
             return { key: r.name, label, lines: lines.map((l) => ({ ...l, className: l.warning ? 'kv-warning' : '' })) };
@@ -395,8 +382,8 @@ export default class KvellImport extends LightningElement {
 
     get reportAgain() {
         return this.results.some((r) => r.error || r.notSaved.length || r.skipped.length)
-            ? 'Fix what was refused and import the same file again: what was saved is matched by name, so nothing is added twice.'
-            : `Kvell now holds what the file gave. Check ${Word('rooms', this.words)} and ${Word('teachers', this.words)} to see it.`;
+            ? 'Please check those rows and import the file again. Nothing will be added twice.'
+            : '';
     }
 
     renderedCallback() {

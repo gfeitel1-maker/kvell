@@ -86,7 +86,7 @@ describe('TEACH-41 a move or copy refused in words, nothing to send', () => {
         ['no day', 'move', 'm1', { weekday: 0, start: '08:00', end: '12:00' }, { weekday: 'Choose a day.' }],
         ['a time TEACH-8 refuses', 'copy', 'm1', { weekday: 2, start: '08:00', end: '07:00' }, { times: 'The end time must be after the start time.' }],
         ['outside the center\'s usual hours', 'move', 'm1', { weekday: 2, start: '06:00', end: '12:00' },
-            { times: "That reaches outside the center's hours, 7:00 AM to 6:00 PM. Change on the usual schedule can set times outside them." }],
+            { times: "That's outside the center's hours, 7:00 AM to 6:00 PM." }],
         ['over another of the same layer', 'copy', 'm1', { weekday: 2, start: '12:00', end: '14:00' }, { times: 'That overlaps Pre-K, 1:00 PM to 5:00 PM, on Tuesday.' }],
         ['a copy over the block itself', 'copy', 'm1', { weekday: 1, start: '09:00', end: '13:00' }, { times: 'That overlaps Toddlers, 8:00 AM to 12:00 PM, on Monday.' }]
     ])('TEACH-41 %s', (_, action, blockId, to, errors) => {
@@ -151,9 +151,9 @@ describe('TEACH-11 copying the first open weekday to the others', () => {
         ['a block that needs fixing', [{ id: 'x', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:03', end: '09:00' }],
             'Monday has a block that needs fixing first: Use times on 5-minute marks, such as 7:30 or 7:35.'],
         ['a block in an inactive room', [{ id: 'x', teacherId: 't-ana', kind: 'room', roomId: 'r-shut', weekday: 1, start: '08:00', end: '09:00' }],
-            'Monday has a block in Shut room, which is inactive: change it first.'],
+            "Shut room is inactive. Please change Monday's block first."],
         ['a block whose room is not on the list', [{ id: 'x', teacherId: 't-ana', kind: 'room', roomId: 'r-gone', weekday: 1, start: '08:00', end: '09:00' }],
-            "Monday has a block whose room isn't on the list: change it first."]
+            'Monday has a block with a missing room. Please change it first.']
     ])('TEACH-11 refused, nothing sent: %s', (_, monday, why) => {
         const data = smallCenter({ usualBlocks: monday });
         data.rooms = [...data.rooms, { id: 'r-shut', name: 'Shut room', active: false, childCount: 0, ageGroupIds: ['tod'] }];

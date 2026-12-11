@@ -44,8 +44,8 @@ describe('assign cover panel', () => {
 
     test('SHOW-27 a teacher absent for the stretch is flagged: choosing them fills nothing, in the center\'s word', () => {
         const effectsOf = (el) => all(el, '.option[data-teacher-id="t-dov"] .effects li').map((li) => li.textContent);
-        expect(effectsOf(render(data, request))).toEqual(['Choosing them fills nothing while they are absent']);
-        expect(effectsOf(render(data, request, { absent: 'out' }))).toEqual(['Choosing them fills nothing while they are out']);
+        expect(effectsOf(render(data, request))).toEqual(["Absent then, so this won't count"]);
+        expect(effectsOf(render(data, request, { absent: 'out' }))).toEqual(["Out then, so this won't count"]);
         expect(all(render(data, request), '.option[data-teacher-id="t-cara"] .effects li')).toEqual([]);
     });
 
@@ -138,7 +138,7 @@ describe('ACT-19 each Assign button carries its teacher\'s facts and effects for
     test('the button is described by where the teacher is and what choosing them would do', () => {
         const el = render(data, request);
         expect(description(el, 't-ana')).toEqual(['In Toddlers, 9:00 AM to 10:00 AM', 'Toddlers would be 1 under, 9:00 AM to 10:00 AMToddlers would have no lead, 9:00 AM to 10:00 AM']);
-        expect(description(el, 't-dov')).toEqual(['Absent, 9:00 AM to 10:00 AM', 'Choosing them fills nothing while they are absent']);
+        expect(description(el, 't-dov')).toEqual(['Absent, 9:00 AM to 10:00 AM', "Absent then, so this won't count"]);
         // No effects: only the facts, never a reference to nothing.
         expect(description(el, 't-cara')).toEqual(['On shift, not in a room, 9:00 AM to 10:00 AM']);
         expect(el.shadowRoot.querySelector('button[data-teacher-id="t-ana"]').getAttribute('aria-label')).toBe('Assign Ana Example');
@@ -274,24 +274,29 @@ describe('SHOW-32 Assign cover as in the approved Option B (D80, U2)', () => {
     const request = { roomId: 'r-pre', start: '09:00', end: '10:00' };
     const flush = () => Promise.resolve();
 
-    test('a line says where the stretch stands and what one more teacher does, in the center\'s words', () => {
+    test('a line says where the stretch stands, in the center\'s words', () => {
         const el = render(data, request, { teacher: 'educator', teachers: 'educators' });
         const summary = () => el.shadowRoot.querySelector('[data-summary]');
         expect(summary()).toBeNull();
         el.staffing = { have: 1, need: 2 };
         return flush()
             .then(() => {
-                expect(summary().textContent).toBe('1 of 2 now. One more educator makes it 2 of 2.');
+                expect(summary().textContent).toBe('1 of 2 educators');
                 el.staffing = { have: 0, need: 2 };
                 return flush();
             })
             .then(() => {
-                expect(summary().textContent).toBe('0 of 2 now. 2 more educators make it 2 of 2.');
+                expect(summary().textContent).toBe('0 of 2 educators');
                 el.staffing = { have: 2, need: 2 };
                 return flush();
             })
             .then(() => {
-                expect(summary().textContent).toBe('2 of 2 now.');
+                expect(summary().textContent).toBe('2 of 2 educators');
+                el.staffing = { have: 0, need: 1 };
+                return flush();
+            })
+            .then(() => {
+                expect(summary().textContent).toBe('0 of 1 educator');
                 el.staffing = { have: 1, need: null };
                 return flush();
             })
@@ -323,7 +328,7 @@ describe('SHOW-32 Assign cover as in the approved Option B (D80, U2)', () => {
                 return flush();
             })
             .then(() => {
-                expect([names(), shown(), el.shadowRoot.querySelector('.no-match').textContent]).toEqual([[], '0 teachers shown', 'No teacher matches. Clear the search to see everyone.']);
+                expect([names(), shown(), el.shadowRoot.querySelector('.no-match').textContent]).toEqual([[], '0 teachers shown', 'No teachers match.']);
             });
     });
 

@@ -1,5 +1,5 @@
 import { openWeekdays } from 'c/coverageRules';
-import { word, Word, aWord } from 'c/kvellWords';
+import { word, Word } from 'c/kvellWords';
 import { readRequest, requestReason } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';
 import { isDate } from 'c/kvellDateTime';
@@ -19,8 +19,8 @@ import { STATUSES, sourceLabel, statusLabel, errorsOf, teacherName, errorView, h
 
 export const MAX_TEXT = 32000;
 export const MAX_FILE_BYTES = 1024 * 1024;
-export const UNCHECKED = 'Read from the message, not checked yet';
-export const SCATTERED = 'More than one day is mentioned, not all in a row. Only the first is filled in; check the days.';
+export const UNCHECKED = 'From the message. Please check.';
+export const SCATTERED = 'The message mentions other days too. Only the first is filled in.';
 
 /** How a filter's status reads in the count line above the list ("2 new requests", "1 request set aside"; All: "5 requests"). */
 const STATUS_COUNT = { all: ['', ''], new: ['new ', ''], setAside: ['', ' set aside'], accepted: ['accepted ', ''], replaced: ['replaced ', ''] };
@@ -125,17 +125,6 @@ export function requestsEmpty(statusFilter, reasonWords) {
     return `No ${[status, 'requests'].filter(Boolean).join(' ')}${reasonWords}.`;
 }
 
-/**
- * What is true about the other ways in (LEAVE-53): forwarding emails to Kvell isn't set up yet (D101)
- * and the teacher form isn't turned on yet (D100), so for now a message is pasted or its file added.
- * Once Setup holds Kvell's address it is shown under this note with a Copy button (LEAVE-61).
- */
-export function notBuilt(kvellEmail, words) {
-    const form = `The ${word('teacher', words)} form isn't turned on yet.`;
-    if (kvellEmail) return `Forward ${aWord('teacher', words)}'s email to Kvell's own address, below, and it arrives here as a new request. ${form}`;
-    return `Forwarding emails to Kvell isn't set up yet, and the ${word('teacher', words)} form isn't turned on yet. For now, paste a message or add its file in Add request.`;
-}
-
 /** The request as its form has it, or the problems; its status is left as it is (only Accept and Set aside change it). */
 export function requestCheck(draft, id, words, draftSearch) {
     const list = checkDraft(draft, { forAccept: false, words });
@@ -179,8 +168,8 @@ export function relatedView(r, d, ctx) {
     const button = (key, label, primary) => ({ key, label, className: `kv-button${primary ? '' : ' kv-button_secondary'} kv-focus kv-button_small` });
     if (r.replacesId) {
         const earlier = ctx.requests.find((x) => x.id === r.replacesId);
-        const what = earlier ? `${teacherName(ctx.teachers, earlier.teacherId)}'s ${earlierText(earlier, ctx.timeZone)}` : 'an earlier request that is not in the records held';
-        return { text: `This changes ${what}. Accept shows what will change before anything is saved.`, actions: [button('unlink', "It's a separate request")] };
+        const what = earlier ? `${teacherName(ctx.teachers, earlier.teacherId)}'s ${earlierText(earlier, ctx.timeZone)}` : 'an earlier request';
+        return { text: `This changes ${what}.`, actions: [button('unlink', "It's a separate request")] };
     }
     if (r.separate || !isNew(r)) return null;
     const found = relatedRequest(r, ctx.requests, d.teacherId);
@@ -202,7 +191,7 @@ export function relatedView(r, d, ctx) {
 function replacedText(r, requests) {
     const by = requests.find((x) => x.replacesId === r.id && x.status === 'accepted');
     const later = by ? ` (${by.startDate || by.endDate ? datesText(by.startDate, by.endDate) : 'a cancellation'})` : '';
-    return `Replaced by a later request${later}. Nothing more to do here.`;
+    return `Replaced by a later request${later}.`;
 }
 
 /** The admin's answer to the note, as the change it sends and what is said once it is answered (or refused). */
@@ -210,13 +199,13 @@ export function relatedAnswer(action, id, earlierId) {
     if (action === 'link') {
         return {
             record: { id, replacesId: earlierId },
-            about: { saying: 'Linked as a change to the earlier request. Accept shows what will change before anything is saved.', refusal: 'Not linked' }
+            about: { saying: 'Linked to the earlier request.', refusal: 'Not linked' }
         };
     }
     const record = action === 'unlink' ? { id, replacesId: null, separate: true } : { id, separate: true };
     return {
         record,
-        about: { saying: action === 'unlink' ? "Kept as a separate request. Accept records only this request's days." : 'Kept as a request of its own.', refusal: 'Not saved' }
+        about: { saying: 'Kept as a separate request.', refusal: 'Not saved' }
     };
 }
 
@@ -226,13 +215,12 @@ export function relatedAnswer(action, id, earlierId) {
  * there is none.
  */
 function reasonView(r, d, reasonNames, words) {
-    const reason = word('reason', words);
     const shown = requestReason(r, reasonNames);
     let reasonWas = '';
     if (shown.was && d.reason === shown.reason) {
         reasonWas = shown.reason
-            ? `It came as "${shown.was}". Kvell chose the closest ${reason} on the center's list; check it.`
-            : `It came as "${shown.was}", which isn't on the center's ${reason} list. Choose one.`;
+            ? `Requested as "${shown.was}". Please check.`
+            : `Requested as "${shown.was}", which isn't on your list.`;
     }
     return {
         reasonLabel: Word('reason', words),
@@ -240,7 +228,7 @@ function reasonView(r, d, reasonNames, words) {
         noReasonSelected: !d.reason,
         reasonWas,
         noReasons: reasonNames.length === 0,
-        noReasonsText: `No ${reason} list is set up yet; it is kept in Setup.`
+        noReasonsText: `You can add ${word('reasons', words)} in Setup.`
     };
 }
 
@@ -271,18 +259,19 @@ export function requestDetail(r, d, ctx, { req, plan, checked, teacher, saving, 
         accepted: status === 'accepted',
         acceptedText:
             r.replacesId && !r.startDate && !r.endDate
-                ? 'Accepted: it cancelled the earlier request.'
-                : `Accepted: ${datesText(r.startDate, r.endDate)}, ${timesPhrase(r.start, r.end)}. Its days are in the ${word('absence', words)} records.`,
+                ? 'Accepted: it canceled the earlier request.'
+                : `Accepted: ${datesText(r.startDate, r.endDate)}, ${timesPhrase(r.start, r.end)}.`,
         replaced: status === 'replaced',
         replacedText: replacedText(r, ctx.requests),
         related: editable && !plan ? relatedView(r, d, ctx) : null,
         plan: plan?.id === r.id ? plan : null,
+        planHasLines: plan?.id === r.id && plan.lines.length > 0,
         showActions: editable && plan?.id !== r.id,
         cancelsEarlier,
         offersAccept: !cancelsEarlier,
         guessed,
         unmatched: !d.teacherId && Boolean(r.from?.trim()),
-        unmatchedText: `No active ${word('teacher', words)} has the address ${r.from?.trim()}. Choose who it is from.`,
+        unmatchedText: `No active ${word('teacher', words)} has the address ${r.from?.trim()}.`,
         teacherLabel: `${Word('teacher', words)} it is from (required)`,
         teacher,
         ...reasonView(r, d, ctx.reasonNames, words),
@@ -307,7 +296,7 @@ export function setAsideChange(id, current, duplicate) {
     return {
         record: { id, status },
         about: {
-            saying: status === 'new' ? 'Moved back to new.' : `Set aside${duplicate ? ' as a duplicate' : ''}. Find it under Set aside.`,
+            saying: status === 'new' ? 'Moved back to new.' : `Set aside${duplicate ? ' as a duplicate' : ''}.`,
             refusal: status === 'new' ? 'Not moved back to new' : 'Not set aside'
         }
     };
@@ -338,8 +327,4 @@ export function textProblem(text) {
     if (!text) return 'Paste the message, or choose its file.';
     if (text.length > MAX_TEXT) return `The message is longer than ${MAX_TEXT.toLocaleString('en-US')} characters. Paste only the part about the time off.`;
     return null;
-}
-
-export function fileNote(add) {
-    return add.fileName ? `Read from ${add.fileName}. You can change the text before adding it.` : '';
 }

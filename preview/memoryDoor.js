@@ -145,8 +145,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const chosen = new Set(); // `${location} ${person}`: the people chosen (ACCESS-43)
     const opens = (person, c) => !c.Only_People_Chosen__c || overseers.includes(person) || c.OwnerId === person || chosen.has(`${c.Id} ${person}`);
     const open = () => records.centers.filter((c) => opens(actor, c));
-    const NONE = `There is nothing in Kvell you can open. Ask whoever looks after Kvell to let you in.`;
-    const GONE = () => `That ${word('location', 'location')} isn't in Kvell any more, or isn't one you can open. Reload the page.`;
+    const NONE = `You don't have access to Kvell. Please ask whoever manages it at your center.`;
+    const GONE = () => `That ${word('location', 'location')} isn't available. Please reload the page.`;
     const byName = () => open().sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? '') || (a.Id < b.Id ? -1 : 1));
     /** The location a record of `list` belongs to, or undefined when it doesn't say. */
     function locationOf(list, r) {
@@ -161,8 +161,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const found = named ? all.find((c) => c.Id === named) : all.length === 1 ? all[0] : null;
         if (!found && named) throw refused(`${GONE()} ${nothing}`);
         if (!all.length && records.centers.length) throw refused(`${NONE} ${nothing}`);
-        if (!found && !records.centers.length) throw refused(`Set up the center first, in Setup: its name, hours and time zone. ${nothing}`);
-        if (!found) throw refused(`Kvell couldn't tell which ${word('location', 'location')} that change is for. Reload the page and try again. ${nothing}`);
+        if (!found && !records.centers.length) throw refused(`Please set up your center first, in Setup. ${nothing}`);
+        if (!found) throw refused(`That didn't go through. Please reload the page and try again. ${nothing}`);
         here = found.Id;
     }
 
@@ -170,7 +170,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function mayBegin(named) {
         const all = open();
         if (named ? all.some((c) => c.Id === named) : !records.centers.length) return;
-        throw refused(!all.length && records.centers.length ? `${NONE} Nothing was saved.` : `Kvell couldn't tell which ${word('location', 'location')} that change is for. Reload the page and try again. Nothing was saved.`);
+        throw refused(!all.length && records.centers.length ? `${NONE} Nothing was saved.` : `That didn't go through. Please reload the page and try again. Nothing was saved.`);
     }
 
     /** ACCESS-43: who may open a location. */
@@ -186,7 +186,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             after.everyone = step.everyone;
             write('Kvell_Center__c', step.id, { Only_People_Chosen__c: !step.everyone });
         } else if (step.add) {
-            if (!(step.add in users) || left.includes(step.add)) throw refused('That person isn\'t a Kvell admin now, so they can\'t be chosen. Nothing was saved.');
+            if (!(step.add in users) || left.includes(step.add)) throw refused('That person isn\'t a Kvell admin. Nothing was saved.');
             chosen.add(`${step.id} ${step.add}`);
             after.added = step.add;
         } else {
@@ -253,20 +253,20 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     function resolve(value, made) {
         if (typeof value === 'string' && value.startsWith('@')) {
-            if (!(value.slice(1) in made)) throw refused('Kvell couldn\'t put that change together. Reload the page and try again.');
+            if (!(value.slice(1) in made)) throw refused('That didn\'t go through. Please reload the page and try again.');
             return made[value.slice(1)];
         }
         return value;
     }
 
     function objectOf(step) {
-        if (!LISTS[step.o]) throw refused('Kvell doesn\'t save that kind of record.');
+        if (!LISTS[step.o]) throw refused('That change couldn\'t be made. Nothing was saved.');
         return step.o;
     }
 
     /** HIST-19: a cover is made only by a cover step, and never changed in place. */
     function notACover(o) {
-        if (o === 'Kvell_Cover__c') throw refused(`Kvell adds a ${word('cover', 'cover')} only through Assign cover. To change one, remove it and add it again. Nothing was saved.`);
+        if (o === 'Kvell_Cover__c') throw refused(`To change a ${word('cover', 'cover')}, remove it and assign a new one. Nothing was saved.`);
     }
 
     function held(o, id, label, nothing = 'Nothing was saved.') {
@@ -302,7 +302,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 touched.push(whoOpens(step, seen));
                 if (touched.at(-1).after.owner) label += ', and took over as its owner';
             }
-            else throw refused('Kvell doesn\'t know how to make that change.');
+            else throw refused('That change couldn\'t be made. Nothing was saved.');
         }
         stay(touched); // what the steps took with them, too
         const entryId = log(label, change.area, change.action, change.group, touched, null);
@@ -313,7 +313,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function cover(step, seen, made) {
         const { teacherId, roomId, programId, date } = step;
         if (!teacherId) throw refused('Choose a teacher.');
-        if (roomId && programId) throw refused('A cover is for one room or one special program, not both.');
+        if (roomId && programId) throw refused('Choose a room or a special program, not both.');
         if (!roomId && !programId) throw refused('Choose a room.');
         if (!date) throw refused('Choose a date.');
         if (!step.start) throw refused('Choose a start time.');
@@ -334,22 +334,22 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             if (!same) continue;
             const otherPlace = other.Program__c ? nameOf('Kvell_Program__c', other.Program__c) : nameOf('Kvell_Room__c', other.Room__c);
             if (other.Teacher__c === teacherId) {
-                throw changed(`${teacher.Name} is already ${word('covering', 'covering')} ${otherPlace}, ${spoken(other.Start_Time__c, other.End_Time__c)}: ${who(other)} placed that ${word('cover', 'cover')} ${when(modified(other))} since you opened it. Nothing was saved.`);
+                throw changed(`${teacher.Name} is already ${word('covering', 'covering')} ${otherPlace}, ${spoken(other.Start_Time__c, other.End_Time__c)}. ${who(other)} added it ${when(modified(other))}. Nothing was saved.`);
             }
-            throw changed(`${who(other)} placed ${nameOf('Kvell_Teacher__c', other.Teacher__c)} in ${place.Name}, ${spoken(other.Start_Time__c, other.End_Time__c)}, ${when(modified(other))} since you opened it. Nothing was saved.`);
+            throw changed(`${nameOf('Kvell_Teacher__c', other.Teacher__c)} is now in ${place.Name}, ${spoken(other.Start_Time__c, other.End_Time__c)}. ${who(other)} added it ${when(modified(other))}. Nothing was saved.`);
         }
         const weekday = WEEKDAY_NAMES[new Date(`${date}T12:00:00Z`).getUTCDay()];
         for (const b of records.usualBlocks) {
             const inEffect = (!b.Effective_From__c || b.Effective_From__c <= date) && (!b.Effective_Until__c || b.Effective_Until__c >= date);
             if (b.Teacher__c !== teacherId || b.Weekday__c !== weekday || !inEffect || !overlaps(b.Start_Time__c, b.End_Time__c) || modified(b) <= seen) continue;
             const at = b.Kind__c === 'Room' && b.Room__c ? `in ${nameOf('Kvell_Room__c', b.Room__c)}` : `on ${b.Kind__c === 'Break' ? word('break', 'break') : b.Kind__c === 'Planning' ? word('planning', 'planning time') : 'shift'}`;
-            throw changed(`${who(b)} changed ${teacher.Name}'s ${word('usualSchedule', 'usual schedule')} ${when(modified(b))} since you opened it: they are now ${at} then. Nothing was saved.`);
+            throw changed(`${who(b)} changed ${teacher.Name}'s ${word('usualSchedule', 'usual schedule')} ${when(modified(b))}. ${teacher.Name} is now ${at} at that time. Nothing was saved.`);
         }
         for (const a of records.absences) {
             const whole = !a.Start_Time__c;
             if (a.Teacher__c !== teacherId || a.Date__c !== date || (!whole && !overlaps(a.Start_Time__c, a.End_Time__c)) || modified(a) <= seen) continue;
             // Never the reason (D25).
-            throw changed(`${who(a)} recorded ${teacher.Name} as ${word('absent', 'absent')} then, ${when(modified(a))}, since you opened it. Nothing was saved.`);
+            throw changed(`${teacher.Name} is now ${word('absent', 'absent')} at that time. ${who(a)} recorded it ${when(modified(a))}. Nothing was saved.`);
         }
         const fields = { Teacher__c: teacherId, ...(programId ? { Program__c: programId } : { Room__c: roomId }), Date__c: date, Start_Time__c: start, End_Time__c: end };
         const c = insert('Kvell_Cover__c', fields);
@@ -414,12 +414,12 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     /** ACCESS-48, as KvellDoor.removeLocation. */
     function removeLocation([step, ...more], seen) {
         if (more.length || step.id !== here) throw refused(`A ${word('location', 'location')} is removed on its own. Nothing was saved.`);
-        if (open().length < 2) throw refused(`This is the only ${word('location', 'location')} you can open, so it isn't removed. Nothing was saved.`);
+        if (open().length < 2) throw refused(`You can't remove your only ${word('location', 'location')}.`);
         const label = step.name || 'It';
         const current = held('Kvell_Center__c', step.id, label);
         if (modified(current) > seen) throw changed(changedText(current, label));
         if (['teachers', 'rooms', 'requests'].some((list) => records[list]?.some((r) => locationOf(list, r) === step.id))) {
-            throw refused("This location has teachers, rooms or time-off requests, so it can't be removed: its history would go with it.");
+            throw refused("This location still has teachers, rooms or time-off requests, so it can't be removed.");
         }
         for (const list of OWN) records[list] = records[list]?.filter((r) => r.Center__c !== step.id);
         remove('Kvell_Center__c', step.id);
@@ -438,7 +438,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             // ACT-68: never a program a cover staffs; its days go with it.
             if (records.covers.some((c) => c.Program__c === step.id)) {
                 const cover = word('cover', 'cover');
-                throw refused(`${label} has ${cover}s on its days, so it can't be removed. Make it inactive instead, or remove its ${cover}s first.`);
+                throw refused(`${label} still has ${cover}s. Remove them first, or make it inactive.`);
             }
             for (const d of records.programDays.filter((x) => x.Program__c === step.id)) {
                 out.push(entry('Kvell_Program_Day__c', d.Id, 'delete', label, without(d), null));
@@ -507,7 +507,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     /** HIST-5, DATA-6, DATA-8: a room's age groups or a special day's rooms become exactly those wanted. */
     function links(step, seen, made) {
         const rooms = step.kind === 'specialDayRooms';
-        if (step.kind !== 'roomAgeGroups' && !rooms) throw refused('Kvell doesn\'t know how to make that change.');
+        if (step.kind !== 'roomAgeGroups' && !rooms) throw refused('That change couldn\'t be made. Nothing was saved.');
         const parent = resolve(step.parent, made);
         const o = rooms ? 'Kvell_Special_Day_Room__c' : 'Kvell_Room_Age_Group__c';
         const [parentField, childField] = rooms ? ['Special_Day__c', 'Room__c'] : ['Room__c', 'Age_Group__c'];
@@ -541,17 +541,17 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (done.location !== here) throw refused(`That belongs to another ${word('location', 'location')}. Nothing was undone.`);
         if (done.byId !== actor) throw refused('Only the admin who made a change can undo it.');
         if (done.action === 'Sent') throw refused(`Sent ${word('messages', 'messages')} can't be taken back.`);
-        if (done.undoes) throw refused('That was already an undo.');
+        if (done.undoes) throw refused('An undo can\'t be undone.');
         if (history.some((e) => e.undoes === done.id)) throw refused('That change was already undone.');
         if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Adding a ${word('location', 'location')} can't be undone. An empty one can be removed in Setup.`);
-        if (done.records.some((r) => r.op === 'whoOpens')) throw refused(`Who can open this ${word('location', 'location')} is changed in Setup, so that can't be undone.`);
+        if (done.records.some((r) => r.op === 'whoOpens')) throw refused('That can\'t be undone here. You can change it in Setup.');
         stay(done.records, 'Nothing was undone.');
         const since = Date.parse(done.at);
         const remade = {};
         const touched = [];
         const remapped = (v) => (typeof v === 'string' && v in remade ? remade[v] : v);
         for (const r of [...done.records].reverse()) {
-            if (!LISTS[r.o]) throw refused('Kvell doesn\'t know how to undo that change.');
+            if (!LISTS[r.o]) throw refused('That change can\'t be undone.');
             if (r.op === 'create' || r.op === 'update') {
                 const current = held(r.o, r.id, r.name, 'Nothing was undone.');
                 if (modified(current) > since) throw changed(changedText(current, r.name, 'Nothing was undone.'));
@@ -647,7 +647,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 try {
                     parsed = JSON.parse(change);
                 } catch {
-                    return { ok: false, kind: 'refused', message: 'Kvell couldn\'t read that change. Reload the page and try again.' };
+                    return { ok: false, kind: 'refused', message: 'That didn\'t go through. Please reload the page and try again.' };
                 }
             }
             words = parsed?.words && typeof parsed.words === 'object' ? parsed.words : {};
@@ -657,7 +657,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 return atomically(() => {
                     if (parsed.undo) return undo(parsed.undo, parsed.location);
                     const seen = Date.parse(parsed.seen ?? '');
-                    if (Number.isNaN(seen)) throw refused('Kvell couldn\'t tell when your records were read. Reload the page and try again.');
+                    if (Number.isNaN(seen)) throw refused('That didn\'t go through. Please reload the page and try again.');
                     return run(parsed, Math.floor(seen / 1000) * 1000);
                 });
             } finally {
@@ -684,7 +684,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                     const outcome = deliver?.(m, teacher)
                         ?? (m.Channel__c === 'Copy' ? { status: 'Sent', result: 'Copied and sent by the admin.' }
                             : teacher?.Email__c?.trim() ? { status: 'Sent', result: 'Sent by email.' }
-                                : { status: 'Failed', result: 'No email address for this teacher. Add one on Teachers, or copy the message.' });
+                                : { status: 'Failed', result: 'This teacher has no email address.' });
                     write('Kvell_Message__c', id, { Status__c: outcome.status, Result__c: outcome.result, Sent_At__c: now(), Sent_By__r: { Name: users[by] ?? null } });
                     results.push({ teacher: teacher?.Name ?? '(no name)', date: m.Date__c, status: outcome.status, result: outcome.result });
                 }

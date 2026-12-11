@@ -174,7 +174,7 @@ describe('LEAVE-10 an unmatched sender: the admin chooses who it is from', () =>
         const sent = saves(el);
         await choose(el, 'rq-2');
         expect(text($(el, '[data-panel="request"] h2'))).toBe('stranger@else.test (no teacher matched)');
-        expect(text(panel(el, 'request').querySelectorAll('fieldset > p.kv-label')[0])).toBe('No active teacher has the address stranger@else.test. Choose who it is from.');
+        expect(text(panel(el, 'request').querySelectorAll('fieldset > p.kv-label')[0])).toBe('No active teacher has the address stranger@else.test.');
         // The same type-ahead as Record absence (U9): empty, it offers every active teacher by name.
         expect([teacherBox(panel(el, 'request')).value, await offered(panel(el, 'request'))]).toEqual(['', ['Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']]);
         await click(el, '[data-action="accept"]');
@@ -248,7 +248,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await answer(el, { token: 'other' });
         expect($(el, '.note')).toBeNull();
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Set aside. Find it under Set aside.');
+        expect(text($(el, '.note span'))).toBe('Set aside.');
         await click(el, '[data-filter="status"][data-key="setAside"]');
         await choose(el, 'rq-3');
         expect(text($(el, '[data-action="set-aside"]'))).toBe('Move back to new');
@@ -317,7 +317,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await flush();
         expect([chosenTeacher(el.shadowRoot), $(el, '[data-field="endDate"]').value]).toEqual(['t-cara', '2026-12-22']);
         await answer(el, sent()[0], false, 'Insufficient access to change requests.');
-        expect(text($(el, '[data-status="request"]'))).toBe("The request wasn't saved. What you typed is still here.");
+        expect(text($(el, '[data-status="request"]'))).toBe("The request wasn't saved.");
         expect(text(el.shadowRoot)).not.toContain('Insufficient access');
         expect([chosenTeacher(el.shadowRoot), $(el, '[data-field="endDate"]').value]).toEqual(['t-cara', '2026-12-22']);
         expect($(el, '[data-note="unchecked"]')).toBeNull();
@@ -381,7 +381,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await choose(el, 'rq-1');
         await answer(el, sent()[1], false, 'Record locked');
         expect([text($(el, '.note')), text($(el, '[data-status="request"]')), text(panel(el, 'request').querySelector('h2'))])
-            .toEqual(["The request wasn't saved. What you typed is kept; open it again to finish.", '', 'Ana Example']);
+            .toEqual(["The request wasn't saved. Open it again to finish.", '', 'Ana Example']);
         // Chosen again: back as typed, still refused, nothing sent until Try again.
         await choose(el, 'rq-2');
         expect($(el, 'select[data-field="reason"]').value).toBe('Sick');
@@ -509,7 +509,7 @@ describe('LEAVE-12 Set aside waits for Accept and keeps unsaved changes in mind'
             { id: 'rq-2', status: 'setAside' }
         ]);
         await answer(el, sent()[1]);
-        expect([note(el), end()]).toEqual(['Set aside. Find it under Set aside.', '2026-12-24']);
+        expect([note(el), end()]).toEqual(['Set aside.', '2026-12-24']);
         // Move back to new goes the same way, leaving a change that can't be saved held on the form.
         await click(el, '[data-filter="status"][data-key="setAside"]');
         await choose(el, 'rq-3');
@@ -535,7 +535,7 @@ describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s
         const sent = saves(el);
         await choose(el, 'rq-2');
         expect(panel(el, 'request').querySelector('select[data-field="reason"]').value).toBe('Planned leave');
-        expect(text($(el, '[data-note="reason-was"]'))).toBe('It came as "Vacation". Kvell chose the closest reason on the center\'s list; check it.');
+        expect(text($(el, '[data-note="reason-was"]'))).toBe('Requested as "Vacation". Please check.');
         expect($(el, 'select[data-field="reason"]').getAttribute('aria-describedby')).toBe($(el, '[data-note="reason-was"]').id);
         // Shown only: no change sent, and Save changes not offered.
         expect([sent(), $(el, '[data-action="save-changes"]')]).toEqual([[], null]);
@@ -550,7 +550,7 @@ describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s
         await click(el, '[data-filter="status"][data-key="setAside"]');
         await choose(el, 'rq-3');
         expect(panel(el, 'request').querySelector('select[data-field="reason"]').value).toBe('');
-        expect(text($(el, '[data-note="reason-was"]'))).toBe('It came as "Other", which isn\'t on the center\'s reason list. Choose one.');
+        expect(text($(el, '[data-note="reason-was"]'))).toBe('Requested as "Other", which isn\'t on your list.');
         expect(text(panel(el, 'request').querySelector('.kv-panel-kind'))).toBe('Request · No reason yet · Set aside');
         // A request held only with its old kind (the form's sick) reads the same way.
         const old = render(center({ requests: [{ id: 'q', teacherId: 't-ana', source: 'form', kind: 'sick', status: 'new', startDate: '2026-12-09' }] }));
@@ -566,7 +566,7 @@ describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s
         const bare = render(none);
         await choose(bare, 'rq-1');
         expect([...$(bare, 'select[data-field="reason"]').options].map((o) => o.textContent)).toEqual(['None given']);
-        expect(text($(bare, '[data-note="no-reasons"]'))).toBe('No reason list is set up yet; it is kept in Setup.');
+        expect(text($(bare, '[data-note="no-reasons"]'))).toBe('You can add reasons in Setup.');
     });
 
     test('LEAVE-72 with no reason list there is no reason filter; a reason taken out of the list filters by All again', async () => {
@@ -593,7 +593,7 @@ describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s
         const sick = mail('From: ana@center.test\n\nSick on Dec 9');
         expect(text($(sick, '.kv-row .kv-tag'))).toBe('Sick');
         await choose(sick, 'rq-mail');
-        expect([$(sick, 'select[data-field="reason"]').value, text($(sick, '[data-note="unchecked"]'))]).toEqual(['Sick', '?Read from the message, not checked yet']);
+        expect([$(sick, 'select[data-field="reason"]').value, text($(sick, '[data-note="unchecked"]'))]).toEqual(['Sick', '?From the message. Please check.']);
         // Nothing close among the center's reasons: left empty for the admin.
         expect(text($(mail('From: ana@center.test\n\nDentist on Dec 9'), '.kv-row .kv-tag'))).toBe('No reason yet');
     });

@@ -86,7 +86,7 @@ export function programRows({ data, from, to, today, chosenId }) {
             const next = dates.find((d) => d >= today);
             const placed = dates.length
                 ? `${plural(dates.length, 'day', 'days')} this school year${next ? (next === today ? ', the next is today' : `, next ${shortDate(next)}`) : ''}`
-                : 'Not placed on any day this school year';
+                : 'No days this school year';
             const chosen = chosenId === p.id;
             return {
                 id: p.id,
@@ -112,10 +112,10 @@ export function groupOptions(data, ageGroupId) {
         .map((g) => ({ id: g.id, name: g.name?.trim() || NO_NAME, selected: g.id === ageGroupId }));
 }
 
-/** Each field's hint and error, by id, for aria-describedby. */
+/** Each field's error (and Active's hint), by id, for aria-describedby. */
 export function programDescribed(errors) {
-    const ids = (k, hint) => [hint ? `program-${k}-hint` : null, errors[k] ? `program-${k}-error` : null].filter(Boolean).join(' ') || null;
-    return { name: ids('name'), place: ids('place'), roomId: ids('roomId'), where: ids('where'), who: ids('who'), ageGroupId: ids('ageGroupId'), childCount: ids('childCount'), staffNeeded: ids('staffNeeded', true), active: 'program-active-hint' };
+    const ids = (k) => (errors[k] ? `program-${k}-error` : null);
+    return { name: ids('name'), place: ids('place'), roomId: ids('roomId'), where: ids('where'), who: ids('who'), ageGroupId: ids('ageGroupId'), childCount: ids('childCount'), staffNeeded: ids('staffNeeded'), active: 'program-active-hint' };
 }
 
 /** aria-invalid for every field with an error. */
@@ -144,11 +144,11 @@ export function programCovers(data, programId) {
 /** SETUP-85: removing a program asks first, naming the days it takes with it. */
 export function removeProgramAsk(data, programId, title) {
     const n = (data?.programDays ?? []).filter((d) => d.programId === programId).reduce((sum, d) => sum + placedCount(d), 0);
-    return `Remove ${title}${n ? ` and the ${plural(n, 'day', 'days')} it is placed on` : ''}? Undo brings ${n ? 'them' : 'it'} back.`;
+    return `Remove ${title}${n ? ` and its ${plural(n, 'day', 'days')}` : ''}?`;
 }
 
 export function programCoversNote(covers, words) {
-    return covers.length ? `It has ${count(covers.length, 'cover', words)} placed, so it can't be removed. Untick Active to stop it running.` : '';
+    return covers.length ? `It can't be removed while it has ${count(covers.length, 'cover', words)}.` : '';
 }
 
 /** SETUP-85: the program's placed days, first date first: "Sat, Dec 12, every Saturday until Sat, Dec 19, 2026". */
@@ -164,10 +164,10 @@ export function programPlacedRows(data, programId, program) {
 
 /** A new one pressed before the admin left that isn't in the records: check before pressing again. */
 export function lostWords(what) {
-    return `The new ${what} isn't in the list. Check the list before you press Add ${what} again.`;
+    return `The new ${what} may not have been added. Please check before adding it again.`;
 }
 
 /** "No special programs yet…": the list with none. */
 export function programsEmpty(words) {
-    return `No ${word('programs', words)} yet. Add one, such as a weekend family gym, then place it on days.`;
+    return `No ${word('programs', words)} yet.`;
 }

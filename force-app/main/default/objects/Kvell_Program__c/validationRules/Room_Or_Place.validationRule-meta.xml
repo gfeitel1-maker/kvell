@@ -4,5 +4,5 @@
     <active>true</active>
     <errorConditionFormula>ISBLANK(Room__c) = ISBLANK(Place__c)</errorConditionFormula>
     <errorDisplayField>Place__c</errorDisplayField>
-    <errorMessage>Choose a room or type a place, one of the two.</errorMessage>
+    <errorMessage>Choose either a room or a place.</errorMessage>
 </ValidationRule>

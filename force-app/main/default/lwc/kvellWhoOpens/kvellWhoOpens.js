@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { word } from 'c/kvellWords';
 
 let tokens = 0;
-const NOTES = { overseer: 'Kvell overseer', owner: 'Owner', other: 'Through Salesforce', gone: 'Not a Kvell admin any more' };
+const NOTES = { overseer: 'Kvell overseer', owner: 'Owner', other: 'Through Salesforce', gone: 'No longer a Kvell admin' };
 const FIXED = ['overseer', 'other']; // who open it whatever is chosen
 
 /**
@@ -83,11 +83,11 @@ export default class KvellWhoOpens extends LightningElement {
     }
 
     get openLabel() {
-        return `Open this ${word('location', this.words)} to every Kvell admin`;
+        return 'Open to every Kvell admin';
     }
 
     get openText() {
-        return `They could then see and change everything here, ${word('absence', this.words)} ${word('reasons', this.words)} too. Undo can't take it back.`;
+        return `They'll be able to see and change everything here, including ${word('absence', this.words)} ${word('reasons', this.words)}.`;
     }
 
     get whoLabel() {

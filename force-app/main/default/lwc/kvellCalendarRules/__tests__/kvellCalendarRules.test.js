@@ -51,33 +51,33 @@ describe('SETUP-41 the checks the Calendar shares with Setup (SETUP-6, SETUP-13)
 
     test('SETUP-41 a date on a weekday the center never opens is refused; one before the dates held is fine (SETUP-13)', () => {
         expect(check(day1({ date: '2026-11-02', closed: true })).date).toBeUndefined();
-        expect(check(day1({ date: '2026-12-12', closed: true })).date).toBe('The center is closed on Saturdays already: a special day must change something.');
+        expect(check(day1({ date: '2026-12-12', closed: true })).date).toBe('The center is already closed on Saturdays.');
         expect(check(day1({ date: 'soon', closed: true })).date).toBe('Choose a date.');
         expect(check(day1({ closed: true, label: 'x'.repeat(81) })).label).toBe('Use 80 characters or fewer.');
     });
 
     test('SETUP-41 rooms other special days already close, alone or between them, are refused', () => {
-        expect(check(day1({ closed: true, roomIds: ['r-pre'] }), [pre]).date).toBe('Trip already closes those classes that day: a special day must change something.');
+        expect(check(day1({ closed: true, roomIds: ['r-pre'] }), [pre]).date).toBe('Trip already closes those classes that day.');
         const tod = { id: 'b', label: 'Paint', closed: true, roomIds: ['r-tod'] };
-        expect(check(day1({ closed: true, roomIds: ['r-pre', 'r-tod'] }), [pre, tod]).date).toBe('Trip and Paint already close those classes that day: a special day must change something.');
+        expect(check(day1({ closed: true, roomIds: ['r-pre', 'r-tod'] }), [pre, tod]).date).toBe('Trip and Paint already close those classes that day.');
         expect(check(day1({ closed: true, roomIds: ['r-pre', 'r-tod'] }), [pre]).date).toBeUndefined();
         expect(check(day1({ closed: true }), [pre]).date).toBeUndefined();
     });
 
     test('SETUP-41 hours other special days already shorten as much, or the usual hours, change nothing', () => {
         const early = { id: 'c', label: 'Early', closed: false, closeTime: '12:00', roomIds: [] };
-        expect(check(day1({ closeTime: '13:00' }), [early]).change).toBe("Early already shortens the center's hours that day at least as much: a special day must change something.");
+        expect(check(day1({ closeTime: '13:00' }), [early]).change).toBe("Early already shortens the center's hours that day at least as much.");
         expect(check(day1({ closeTime: '11:00' }), [early]).change).toBeUndefined();
         const late = { id: 'd', label: 'Late', closed: false, openTime: '10:00', roomIds: [] };
-        expect(check(day1({ openTime: '09:00' }), [late]).change).toBe("Late already shortens the center's hours that day at least as much: a special day must change something.");
-        expect(check(day1({ closeTime: '13:00', roomIds: ['r-pre', 'r-tod'] }), [pre, early]).change).toBe('Trip and Early already close or shorten the hours of those classes that day at least as much: a special day must change something.');
-        expect(check(day1({ openTime: '07:00', closeTime: '18:00' })).change).toBe('Those are the usual hours: a special day must change something.');
+        expect(check(day1({ openTime: '09:00' }), [late]).change).toBe("Late already shortens the center's hours that day at least as much.");
+        expect(check(day1({ closeTime: '13:00', roomIds: ['r-pre', 'r-tod'] }), [pre, early]).change).toBe('Trip and Early already close or shorten the hours of those classes that day at least as much.');
+        expect(check(day1({ openTime: '07:00', closeTime: '18:00' })).change).toBe('Those are already the usual hours.');
     });
 
     test('SETUP-41 times that leave no open hours are refused', () => {
         expect(check(day1({ openTime: '12:00', closeTime: '11:00' })).closeTime).toBe('Closing must be after opening.');
         expect(check(day1({ closeTime: '07:00' })).closeTime).toBe('That leaves no open hours. To close for the day, choose "Closed all day".');
-        expect(check(day1({ openTime: '06:00' })).openTime).toBe('The center usually opens at 7:00 AM. A special day can open later, not earlier.');
+        expect(check(day1({ openTime: '06:00' })).openTime).toBe("This can't be earlier than the usual 7:00 AM.");
         expect(check(day1({ closed: true, roomIds: ['gone', 'r-x'] })).rooms).toBe(`${NO_NAME}, ${NO_NAME} are no longer in use: untick them to save.`);
     });
 });
@@ -103,10 +103,10 @@ describe('SETUP-6 R25 a special day stays within the usual hours of what it appl
         expect(usualHours(repeatsCenter(rooms), ['r-pre'])).toEqual({ open: 420, close: 1080 });
         expect(usualHours(repeatsCenter(rooms), ['r-tod'])).toEqual({ open: 390, close: 1110 });
         expect(check({ closeTime: '18:15', roomIds: ['r-tod'] })).toEqual({});
-        expect(check({ closeTime: '18:15', roomIds: ['r-pre'] }).closeTime).toBe('That room usually closes at 6:00 PM. A special day can close earlier, not later.');
-        expect(check({ openTime: '06:00' }).openTime).toBe('The center usually opens at 6:30 AM. A special day can open later, not earlier.');
-        expect(check({ openTime: '06:00', roomIds: ['r-tod', 'r-pre'] }).openTime).toBe('Those rooms usually open at 6:30 AM. A special day can open later, not earlier.');
-        expect(check({ closeTime: '19:00', roomIds: ['r-tod', 'r-pre'] }).closeTime).toBe('Those rooms usually close at 6:30 PM. A special day can close earlier, not later.');
+        expect(check({ closeTime: '18:15', roomIds: ['r-pre'] }).closeTime).toBe("This can't be later than the usual 6:00 PM.");
+        expect(check({ openTime: '06:00' }).openTime).toBe("This can't be earlier than the usual 6:30 AM.");
+        expect(check({ openTime: '06:00', roomIds: ['r-tod', 'r-pre'] }).openTime).toBe("This can't be earlier than the usual 6:30 AM.");
+        expect(check({ closeTime: '19:00', roomIds: ['r-tod', 'r-pre'] }).closeTime).toBe("This can't be later than the usual 6:30 PM.");
         // A room whose own hours can't be used counts with the center's.
         const odd = smallCenter().rooms.map((r) => (r.id === 'r-tod' ? { ...r, openTime: '06:32' } : r));
         expect(usualHours(repeatsCenter(odd))).toEqual({ open: 420, close: 1080 });
@@ -181,7 +181,7 @@ describe('SETUP-7 a new special day sent and not yet saved counts among the othe
         expect(otherSpecialDays({ date: '2026-12-25' }, data)).toEqual([]);
         const sent = [{ ...snow, id: 'sent:a:0' }];
         const again = { ...snow, repeats: false };
-        expect(specialDayProblems(again, { data, words: {}, others: otherSpecialDays(again, data, sent) }).date).toBe('Snow already closes the center that day: a special day must change something.');
+        expect(specialDayProblems(again, { data, words: {}, others: otherSpecialDays(again, data, sent) }).date).toBe('Snow already closes the center that day.');
         expect(specialDayProblems(again, { data, words: {}, others: otherSpecialDays(again, data) })).toEqual({});
     });
 });

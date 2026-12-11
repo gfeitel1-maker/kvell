@@ -61,7 +61,7 @@ global with sharing class KvellApi {
             return refused(e.getMessage());
         } catch (Exception e) {
             if (KvellAnswers.isAccess(e)) return refused(KvellAnswers.NO_ACCESS);
-            return problem('Reading ' + what, e, 'Kvell couldn\'t read that, and nothing was changed.');
+            return problem('Reading ' + what, e, 'Something went wrong, and nothing was changed.');
         }
     }
 
@@ -111,8 +111,8 @@ global with sharing class KvellApi {
             String noun = word('location', 'location');
             String nouns = plural('location');
             String which = 'The ' + nouns + ' are: ' + String.join(names, ', ') + '. Nothing was done.';
-            if (String.isBlank(asked)) throw refusal('Kvell holds more than one ' + noun + ', so say which one. ' + which);
-            if (found.size() > 1) throw refusal('More than one ' + noun + ' is called "' + asked + '", so Kvell can\'t tell which. Change one of their names on Kvell\'s own screen first. Nothing was done.');
+            if (String.isBlank(asked)) throw refusal('Which ' + noun + '? ' + which);
+            if (found.size() > 1) throw refusal('More than one ' + noun + ' is called "' + asked + '". Please rename one in Kvell first. Nothing was done.');
             throw refusal('No ' + noun + ' is called "' + asked + '" in Kvell. ' + (all.isEmpty() ? 'There are none yet. Nothing was done.' : which));
         }
         KvellAnswers.at(one?.Id);
@@ -163,7 +163,7 @@ global with sharing class KvellApi {
     private static Map<String, Object> change(Map<String, Object> body) {
         if (!(body.get('change') instanceof Map<String, Object>)) return refused('Kvell couldn\'t read that change, so nothing was done.');
         Map<String, Object> change = (Map<String, Object>) body.get('change');
-        if (change.get('undo') != null) return refused('Undo isn\'t offered through the connector. Use Undo on Kvell\'s own screen.');
+        if (change.get('undo') != null) return refused('Please use Undo in Kvell itself.');
         List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
         Id here = locationOf(body.get('location') != null ? body.get('location') : change.get('location'));
         change.put('location', here);
@@ -173,7 +173,7 @@ global with sharing class KvellApi {
             String label = String.isBlank((String) change.get('label')) ? 'Make this change' : (String) change.get('label');
             Map<String, Object> asked = askFirst(here,
                 'change|' + JSON.serialize(steps), body.get('confirm'),
-                'Kvell asks first: this saves ' + steps.size() + ' records (' + label + '). Go ahead?', stepLines(steps)
+                'This saves ' + steps.size() + ' records (' + label + '). Go ahead?', stepLines(steps)
             );
             if (asked != null) return asked;
         }
@@ -189,7 +189,7 @@ global with sharing class KvellApi {
             String o = String.valueOf(step.get('o'));
             if (op == 'cover') continue;
             if (!ALLOWED.containsKey(op) || !ALLOWED.get(op).contains(o)) {
-                return 'Kvell\'s connector doesn\'t make that kind of change. Make it on Kvell\'s own screen.';
+                return 'Please make that change in Kvell itself.';
             }
             Map<String, Object> fields = step.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) step.get('fields') : new Map<String, Object>();
             if (o == 'Kvell_Message__c' && (fields.containsKey('Sent_At__c') || fields.containsKey('Sent_By__c')
@@ -258,7 +258,7 @@ global with sharing class KvellApi {
             FROM Kvell_Message__c WHERE Id IN :ids AND Teacher__r.Center__c = :here WITH USER_MODE ORDER BY Date__c, Teacher__r.Name, Id
         ];
         if (found.size() != new Set<Id>(ids).size()) {
-            return refused('Some of those ' + word('messages', 'messages') + ' aren\'t in Kvell any more, so nothing was sent. Read the ' + word('messages', 'messages') + ' to send again.');
+            return refused('Nothing was sent: some of those ' + word('messages', 'messages') + ' are no longer available. Please read the list again.');
         }
         List<String> lines = new List<String>();
         List<String> marks = new List<String>();
@@ -274,7 +274,7 @@ global with sharing class KvellApi {
         String noun = n == 1 ? word('message', 'message') : word('messages', 'messages');
         Map<String, Object> asked = askFirst(here,
             'send|' + String.join(marks, ','), body.get('confirm'),
-            'Kvell asks first: send ' + n + ' ' + noun + '? Sent ' + word('messages', 'messages') + ' can\'t be taken back.', lines
+            'Send ' + n + ' ' + noun + '? This can\'t be undone.', lines
         );
         if (asked != null) return asked;
         List<Kvell_Message__c> sent = KvellController.sendMessages(ids, 'Sent ' + n + ' ' + noun);
@@ -310,7 +310,7 @@ global with sharing class KvellApi {
             }
         }
         String said = String.isBlank(typed) ? question
-            : 'That yes no longer matches: it is more than ' + CONFIRM_MINUTES + ' minutes old, or something changed since Kvell asked. Nothing was done. ' + question;
+            : 'Nothing was done: something changed, or more than ' + CONFIRM_MINUTES + ' minutes passed. ' + question;
         return new Map<String, Object>{
             'ok' => false, 'kind' => 'ask', 'message' => said, 'would' => lines, 'confirm' => codeFor(seed, minute, key), 'minutes' => CONFIRM_MINUTES
         };

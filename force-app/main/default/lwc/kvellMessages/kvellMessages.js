@@ -373,7 +373,7 @@ export function checkWording(draft, { kind, words, others = [] } = {}) {
     if (!errors.subject && kind !== 'back' && long.length) errors.subject = longWords(long);
     if (!errors.subject && kind !== 'back' && strange(subject).length) errors.subject = strangeWords(strange(subject), own);
     const body = String(draft.body ?? '');
-    if (!body.trim()) errors.body = own ? `Write the ${message}.` : `The text can't be empty. Write something, or go back to Kvell's wording.`;
+    if (!body.trim()) errors.body = own ? `Write the ${message}.` : "The text can't be empty.";
     else if (body.length > 32000) errors.body = 'Keep the text shorter.';
     else if (strange(body).length) errors.body = strangeWords(strange(body), own);
     return errors;
@@ -388,7 +388,7 @@ export const TEXT_MAX = 32768;
 
 function longWords(list) {
     const named = list.map((f) => `{${f}}`).join(' and ');
-    return `${named} can't go in a subject: it fills several lines. Use it in the text, and {First name}, {Day} or {Center} here.`;
+    return list.length === 1 ? `${named} is too long for a subject. Please use it in the text.` : `${named} are too long for a subject. Please use them in the text.`;
 }
 
 /** MSG-44: a filled subject on one line, cut to what Salesforce keeps, so one long subject never stops a batch of drafts. */
@@ -426,7 +426,7 @@ export function fieldsProblem(text) {
     if (taken) return `${taken} is already a fill-in field.`;
     // MSG-46: Kvell's own fields for its drafts about a change are never a ready-made message's.
     const kvells = list.find((f) => isField(f, LONG_FIELDS));
-    if (kvells) return `${kvells} is Kvell's own field for its messages about a change. Choose another name.`;
+    if (kvells) return `${kvells} is already in use. Choose another name.`;
     return '';
 }
 
@@ -459,8 +459,8 @@ export function checkWriting({ subject, body, teacherIds, date, values = {} }, w
     // MSG-49: Kvell's own fields for its drafts about a change have nothing to fill in a written message.
     const kvells = used.filter((f) => isField(f, LONG_FIELDS));
     if (!String(body ?? '').trim()) errors.body = `Write the ${word('message', words)}.`;
-    else if (kvells.length) errors.body = `${kvells.map((f) => `{${f}}`).join(' and ')} ${kvells.length === 1 ? 'is' : 'are'} filled only in Kvell's own messages about a change. Take ${kvells.length === 1 ? 'it' : 'them'} out, or use another name.`;
-    if (isField(FIELDS.day, used) && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) errors.day = 'Choose the day: the text says {Day}.';
+    else if (kvells.length) errors.body = `${kvells.map((f) => `{${f}}`).join(' and ')} can't be used here. Please remove ${kvells.length === 1 ? 'it' : 'them'}.`;
+    if (isField(FIELDS.day, used) && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) errors.day = 'Choose the day.';
     for (const f of formFields(subject, body)) {
         if (!String(values[f] ?? '').trim()) errors[`field:${f}`] = `Fill in ${f}.`;
     }
@@ -498,11 +498,11 @@ export function writeMessages({ data, subject, body, teacherIds, date, values = 
  */
 export function checkWritten(records, data, words) {
     const errors = {};
-    const name = (r) => String((data?.teachers ?? []).find((t) => t.id === r.teacherId)?.name ?? '').trim() || `One ${word('teacher', words)}`;
+    const name = (r) => String((data?.teachers ?? []).find((t) => t.id === r.teacherId)?.name ?? '').trim() || `one ${word('teacher', words)}`;
     const longSubject = records.find((r) => r.subject.length > SUBJECT_MAX);
-    if (longSubject) errors.subject = `${name(longSubject)}'s subject would be ${longSubject.subject.length} characters; Salesforce keeps ${SUBJECT_MAX}. Shorten the subject or what fills it.`;
+    if (longSubject) errors.subject = `The subject is too long for ${name(longSubject)}. Please shorten it.`;
     const longText = records.find((r) => r.body.length > TEXT_MAX);
-    if (longText) errors.body = `${name(longText)}'s ${word('message', words)} would be ${longText.body.length} characters; Salesforce keeps ${TEXT_MAX}. Shorten the text or what fills it.`;
+    if (longText) errors.body = `The ${word('message', words)} is too long for ${name(longText)}. Please shorten it.`;
     return errors;
 }
 
@@ -568,7 +568,7 @@ function times(s) {
 export function emailProblem(msg, teacher, center, words) {
     if (msg.channel !== 'email') return '';
     const name = (teacher?.name ?? '').trim() || `This ${word('teacher', words)}`;
-    if (!(center?.channels ?? []).includes('email')) return 'Email isn\'t set up for the center. Turn it on in Setup, or copy the message.';
-    if (!teacher?.email?.trim()) return `${name} has no email address. Add one on ${word('teachers', words)}, or copy the message.`;
+    if (!(center?.channels ?? []).includes('email')) return "Email isn't set up yet. You can turn it on in Setup.";
+    if (!teacher?.email?.trim()) return `${name} has no email address.`;
     return '';
 }

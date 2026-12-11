@@ -43,23 +43,22 @@ afterEach(() => {
 });
 
 describe('ROOMS-40 a room\'s own opening and closing time', () => {
-    test('the editor has Opens and Closes, blank meaning the center\'s, said with its time, and a plain note', async () => {
+    test('the editor has Opens and Closes, blank meaning the center\'s, said with its time', async () => {
         const el = render();
         await choose(el, 'r-tod');
         expect($(el, '[data-field="openTime"]').value).toBe('');
         // Kvell's own time field, one box with its hint read with it (U5, SETUP-77).
         expect($(el, '[data-field="openTime"]').tagName).toBe('C-KVELL-TIME-FIELD');
         expect([labelOf(timeField(el, 'openTime')), labelOf(timeField(el, 'closeTime'))]).toEqual(['Opens', 'Closes']);
-        expect(shownHint(timeField(el, 'openTime'))).toBe("Blank: the center's 7:00 AM");
-        expect(shownHint(timeField(el, 'closeTime'))).toBe("Blank: the center's 6:00 PM");
-        expect(descriptionOf(timeField(el, 'openTime'))).toEqual(["Blank: the center's 7:00 AM"]);
-        expect($(el, '[data-note="hours"]').textContent).toBe("Kvell judges this room's ratio only while it is open.");
+        expect(shownHint(timeField(el, 'openTime'))).toBe("Leave blank for the center's 7:00 AM.");
+        expect(shownHint(timeField(el, 'closeTime'))).toBe("Leave blank for the center's 6:00 PM.");
+        expect(descriptionOf(timeField(el, 'openTime'))).toEqual(["Leave blank for the center's 7:00 AM."]);
+        expect($(el, '[data-note="hours"]')).toBeNull();
         // A center with no hours set says so plainly.
         const bare = smallCenter();
         const other = render({ ...bare, center: { ...bare.center, openTime: null }, words: { room: 'classroom', ratio: 'ratio' } });
         await choose(other, 'r-tod');
-        expect(shownHint(timeField(other, 'openTime'))).toBe("Blank: the center's time");
-        expect($(other, '[data-note="hours"]').textContent).toBe("Kvell judges this classroom's ratio only while it is open.");
+        expect(shownHint(timeField(other, 'openTime'))).toBe("Leave blank for the center's time.");
     });
 
     test('saving sends the hours typed, and a blank one as blank', async () => {
@@ -103,7 +102,7 @@ describe('ROOMS-41 the rooms list says a room\'s own hours', () => {
     test('a room with its own hours says them; one on the center\'s says nothing; hours that can\'t be used say so', () => {
         const el = render(withRooms({ 'r-tod': { openTime: '06:30' }, 'r-pre': { openTime: '18:30', closeTime: '07:00' } }));
         expect(rowFacts(el, 'r-tod')).toBe('8 children · nap 12:30 to 2:30 PM · open 6:30 AM to 6:00 PM');
-        expect(rowFacts(el, 'r-pre')).toContain('hours not usable');
+        expect(rowFacts(el, 'r-pre')).toContain('check hours');
         const plain = render();
         expect(rowFacts(plain, 'r-tod')).not.toContain('open');
     });

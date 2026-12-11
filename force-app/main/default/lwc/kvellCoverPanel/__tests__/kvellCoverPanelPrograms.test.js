@@ -29,7 +29,7 @@ describe('ACT-71 Assign cover for a special program', () => {
     test('ACT-71 headed by the program, offers no "It\'s fine: fewer children", and a teacher already there is "in this special program"', () => {
         const el = render();
         expect(q(el, '.kv-panel-title').textContent).toBe('Saturday Family Gym');
-        expect(q(el, '.summary').textContent).toBe('0 of 2 now. 2 more teachers make it 2 of 2.');
+        expect(q(el, '.summary').textContent).toBe('0 of 2 teachers');
         expect(q(el, '[data-action="mark-fine"]')).toBeNull();
         const covered = render({ covers: [{ id: 'c1', teacherId: 't-ana', programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00' }] }, { have: 1, need: 2 });
         const titles = [...covered.shadowRoot.querySelectorAll('h3.kv-title')].map((h) => h.textContent);

@@ -21,7 +21,7 @@
                 <p lwc:if={fineNote} class="fine-note kv-label">{fineNote}</p>
                 <div class="fine-actions">
                     <template lwc:if={askingFine}>
-                        <span class="kv-label">{askFineQuestion}</span>
+                        <span class="kv-label">Remove the mark?</span>
                         <button class="kv-button kv-button_small kv-focus" data-action="remove-fine" onclick={handleRemoveFine}>Remove the mark</button>
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-fine" onclick={handleKeepFine}>Keep</button>
                     </template>
@@ -32,7 +32,7 @@
             <template lwc:elseif={canMarkFine}>
                 <form lwc:if={marking} class="fine" data-fine-form onsubmit={handleSaveFine} novalidate>
                     <p class="fine-title">{markTitle}</p>
-                    <p class="fine-hint kv-label">This day only. After the time it is marked fine until, Kvell judges the room again.</p>
+                    <p class="fine-hint kv-label">This day only.</p>
                     <div class="kv-pair">
                         <label class="kv-field">
                             <span>From</span>
@@ -47,7 +47,7 @@
                     <label class="kv-field">
                         <span>Note (optional)</span>
                         <input class="kv-input" type="text" maxlength="255" data-fine-field="note" value={fineDraft.note} aria-describedby="fine-note-hint" oninput={handleFineInput} />
-                        <span id="fine-note-hint" class="kv-label" data-fine-note-hint>Why it's fine, such as a field trip. Don't write children's names.</span>
+                        <span id="fine-note-hint" class="kv-label" data-fine-note-hint>For example, a field trip. Please leave out children's names.</span>
                     </label>
                     <div class="fine-actions">
                         <button type="submit" class="kv-button kv-button_small kv-focus" data-action="save-fine">Mark it fine</button>

@@ -27,7 +27,7 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
     test('a pasted, uploaded or emailed request is marked, in a quiet grey box headed by the words (not the dashed problem look, not the chosen blue, U23)', async () => {
         const el = render();
         await choose(el, 'rq-1');
-        expect(text($(el, '[data-note="unchecked"]'))).toBe('?Read from the message, not checked yet');
+        expect(text($(el, '[data-note="unchecked"]'))).toBe('?From the message. Please check.');
         expect($(el, 'fieldset').className).toBe('kv-fieldset kv-box fields fields_guessed');
         // The "?" line is the frame's first line, its header (U8).
         expect($(el, 'fieldset .guess')).toBe($(el, 'fieldset legend').nextElementSibling);
@@ -47,7 +47,6 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         const sent = saves(el);
         await choose(el, 'rq-1');
         expect([$(el, '[data-action="confirm"]'), el.shadowRoot.textContent.includes('These are right')]).toEqual([null, false]);
-        expect(text($(el, '[data-note="accept-checks"]'))).toBe('Accepting also marks what was read from the message as checked.');
         // Accept saves the check with the request; until its yes, and after a refusal, the mark stays.
         await click(el, '[data-action="accept"]');
         expect(sent()[0].changes.at(-1)).toMatchObject({ type: 'saveRecord', kind: 'request', record: { id: 'rq-1', status: 'accepted', checked: true } });
@@ -109,7 +108,7 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         expect($(el, '[data-note="unchecked"]')).toBeNull();
         expect($(el, 'fieldset')).toBeNull();
         expect($(el, '[data-action="accept"]')).toBeNull();
-        expect(text($(el, '[data-note="accepted"]'))).toBe('Accepted: Mon, Dec 14 to Tue, Dec 15, whole day. Its days are in the absence records.');
+        expect(text($(el, '[data-note="accepted"]'))).toBe('Accepted: Mon, Dec 14 to Tue, Dec 15, whole day.');
     });
 });
 
@@ -137,7 +136,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         expect(panel(el, 'add')).toBeNull();
         // SHOW-135: refused, it says why and opens Add request again with the message as pasted.
         await answer(el, sent()[0], false, 'Insufficient access.');
-        expect(text($(el, '.note span'))).toBe("The request wasn't added: Insufficient access. What you pasted is still here.");
+        expect(text($(el, '.note span'))).toBe("The request wasn't added: Insufficient access.");
         expect($(el, '[data-panel="add"] textarea').value).toBe('From: Ben <BEN@center.test>\n\nSick tomorrow');
         await click(el, '[data-action="save-request"]');
         // Once saved, it arrives with its id and opens to be checked.
@@ -228,7 +227,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         chooseFile(el, new File([eml], 'Away.EML', { type: 'message/rfc822' }));
         await settle(el);
         expect($(el, 'textarea').value).toBe('From: Dov <dov@center.test>\nDate: Fri, 4 Dec 2026 09:00:00 -0500\nSubject: Trip\n\nAway Dec 21-23.');
-        expect(text($(el, '[data-panel="add"] p.kv-label'))).toBe('Read from Away.EML. You can change the text before adding it.');
+        expect(text($(el, '[data-panel="add"] .file-row .kv-label'))).toBe('Away.EML');
         await click(el, '[data-action="save-request"]');
         expect(sent()[0].record).toMatchObject({ source: 'upload', teacherId: 't-dov', reason: 'Planned leave', startDate: '2026-12-21', endDate: '2026-12-23' });
     });
@@ -292,12 +291,12 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
     });
 });
 
-describe('LEAVE-53 the note says what is true: forwarding isn\'t set up and the teacher form isn\'t turned on yet (D100, D101)', () => {
+describe('LEAVE-53 until forwarding is set up, nothing offers it (D101)', () => {
     test('LEAVE-53 where requests are chosen and where one is added', async () => {
         const el = render();
-        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe("Forwarding emails to Kvell isn't set up yet, and the teacher form isn't turned on yet. For now, paste a message or add its file in Add request.");
+        expect(text($(el, '[data-panel="pick"]'))).toBe('Choose a request.');
         await click(el, '[data-action="add"]');
-        expect(text($(el, '[data-panel="add"] [data-note="not-built"]'))).toBe("Forwarding emails to Kvell isn't set up yet, and the teacher form isn't turned on yet. For now, paste a message or add its file here.");
+        expect(text($(el, '[data-panel="add"]'))).not.toMatch(/forward/i);
     });
 });
 
@@ -347,7 +346,7 @@ describe('LEAVE-13 only the latest file read fills the box', () => {
         await release(1, 'Second file: out Dec 10');
         await release(0, 'First file: out Dec 9');
         expect($(el, 'textarea').value).toBe('Second file: out Dec 10');
-        expect(text($(el, '[data-panel="add"] p.kv-label'))).toBe('Read from second.txt. You can change the text before adding it.');
+        expect(text($(el, '[data-panel="add"] .file-row .kv-label'))).toBe('second.txt');
         chooseFile(el, new File(['x'], 'third.txt'));
         await setField(panel(el, 'add'), 'textarea', 'Typed instead', 'input');
         await release(2, null);
@@ -452,7 +451,7 @@ describe('LEAVE-52 a forwarded email is read on the screen, as pasted text is wh
         expect(form.querySelector('[data-field="startDate"]').value).toBe('2026-12-08');
         expect(form.querySelector('[data-field="start"]').value).toBe('13:00');
         expect(form.querySelector('[data-field="end"]').value).toBe('17:00');
-        expect(text($(el, '[data-note="unchecked"]'))).toBe('?Read from the message, not checked yet');
+        expect(text($(el, '[data-note="unchecked"]'))).toBe('?From the message. Please check.');
         expect(text(form.querySelector('.kv-panel-head + .kv-label'))).toBe('Forwarded by email · From ana@center.test');
         await click(el, '[data-action="accept"]');
         expect(sent()[0].changes.at(-1)).toMatchObject({

@@ -2,6 +2,7 @@ import { toMinutes, toTime, coverOptions, openWeekdays, whyClosed } from 'c/cove
 import { clock, longDate, weekdayName } from 'c/kvellDateTime';
 import { word, Word, aWord, count, closedDaySentence, closedWeekdayReason } from 'c/kvellWords';
 import { NO_NAME, programWhere, placesById } from 'c/coveragePlaces';
+import { failedWords } from 'c/kvellSaveTracker';
 
 /**
  * Laying out the day grid, like a spreadsheet: one column per room showing only its coverage
@@ -349,10 +350,10 @@ export function closedDayText(data, date, today) {
  * times), said the same way on every screen, never as "Loading…" or "Not loaded yet". `who` names the
  * day ("Today", "This day"); without it, as a day's own line says it. UNWORKABLE_SHORT is a calendar cell's.
  */
-export const UNWORKABLE_SHORT = "Can't be worked out";
+export const UNWORKABLE_SHORT = 'Check hours';
 export function unworkableText(who) {
-    const why = "check the center's opening hours in Setup.";
-    return who ? `${who} can't be worked out: ${why}` : `${UNWORKABLE_SHORT}: ${why}`;
+    const why = "Check the center's opening hours in Setup.";
+    return who ? `${who} can't be planned yet. ${why}` : why;
 }
 
 // ---------- problem bands ----------
@@ -411,7 +412,7 @@ export function problemStretches(planned, range) {
 /**
  * Why a room's or program's need is unknown, in the center's words, from the plan's own reason
  * (planned.needUnknown, R6, R12, R28): `why` as Coverage says it after "Need unknown:", `fix` as
- * Today's setup need says it after "Its need can't be worked out:". The screens only word it.
+ * Today's setup need says it. The screens only word it.
  */
 export function needUnknownWords(planned, words) {
     const w = (k) => word(k, words);
@@ -421,7 +422,7 @@ export function needUnknownWords(planned, words) {
         case 'badStaffCount':
             return { why: "the staff it needs can't be worked out", fix: 'the number of staff it needs must be a whole number' };
         case 'unclearNeed':
-            return { why: "the staff it needs can't be worked out", fix: `give it either how many staff it needs or ${aWord('ageGroup', words)} with how many children` };
+            return { why: "the staff it needs can't be worked out", fix: `enter a number of staff, or ${aWord('ageGroup', words)} and its number of children` };
         case 'invalidRatio':
             return { why: `the ${w('ratio')} can't be worked out`, fix: `the ${w('ratio')} needs fixing` };
         case 'noAgeGroup':
@@ -456,8 +457,7 @@ export function problemWords(stretch, planned, words) {
  */
 export function coverRemovedText({ teacher, room, on = '', start, end }, answer, words) {
     if (answer.ok) return `Removed: ${teacher} is no longer ${word('covering', words)} ${room}${on}, ${spoken(start, end)}.`;
-    const why = (typeof answer.error === 'string' ? answer.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be removed';
-    return `${Word('cover', words)} for ${teacher} in ${room}${on} wasn't removed: ${why}.`;
+    return failedWords(`${Word('cover', words)} for ${teacher} in ${room}${on} wasn't removed`, answer.error);
 }
 
 /**

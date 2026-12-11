@@ -4,5 +4,5 @@
     <active>true</active>
     <errorConditionFormula>NOT(ISPICKVAL(Kind__c, "Room")) &amp;&amp; NOT(ISBLANK(Room__c))</errorConditionFormula>
     <errorDisplayField>Room__c</errorDisplayField>
-    <errorMessage>Only a Room block has a room.</errorMessage>
+    <errorMessage>Leave the room empty unless this is a Room block.</errorMessage>
 </ValidationRule>

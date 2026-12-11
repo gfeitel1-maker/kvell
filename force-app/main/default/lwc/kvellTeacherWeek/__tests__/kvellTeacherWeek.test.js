@@ -208,14 +208,14 @@ describe('one teacher\'s week', () => {
         expect(shown(el, '2026-12-10')).toEqual(['Not loaded yet']);
         expect(segs(el, '2026-12-10')[0].className).toBe('seg seg_whole kv-mark-unknown');
         const broken = render(smallCenter({ center: { ...smallCenter().center, openTime: 'early' } }), 't-ana');
-        expect(shown(broken, MONDAY)).toEqual(["Can't be worked out: check the center's opening hours in Setup."]);
+        expect(shown(broken, MONDAY)).toEqual(["Check the center's opening hours in Setup."]);
         expect($$(broken, '.hour')[0].textContent).toBe('7 AM');
     });
 
     test('TEACH-16 an unknown teacher says so and offers the way back', () => {
         const el = render(smallCenter(), 't-nobody');
         const moved = listen(el, 'navigate');
-        expect($(el, '.missing p').textContent).toBe("This teacher isn't on the list. They may have been removed from the records, or the link is out of date.");
+        expect($(el, '.missing p').textContent).toBe("This teacher isn't on the list.");
         expect($(el, '.scroller')).toBeNull();
         $(el, '[data-action="back"]').click();
         expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers' });
@@ -236,7 +236,7 @@ describe('one teacher\'s week', () => {
             absences: [{ id: 'x', teacherId: 't-i', date: MONDAY, start: '09:00', end: '10:00' }]
         });
         const el = render(data, 't-i');
-        expect($(el, '.inactive').textContent).toBe("Inactive: their usual schedule doesn't count.");
+        expect($(el, '.inactive').textContent).toBe('Inactive');
         expect($(el, '.facts').textContent).toBe('Coordinator');
         expect(shown(el, MONDAY)).toEqual(['Absent']);
         const n = render(data, 't-n');
@@ -423,7 +423,7 @@ describe('one teacher\'s week', () => {
         $(el, '[data-action="inactive"]').click();
         await flush();
         expect(saved).not.toHaveBeenCalled();
-        expect($(el, '.kv-ask p').textContent).toBe('Make Ben Sample inactive? Their usual schedule stops counting; their past days are kept and nobody is deleted.');
+        expect($(el, '.kv-ask p').textContent).toBe('Make Ben Sample inactive? Their usual schedule will no longer count. Past days are kept.');
         expect(focused().dataset.action).toBe('inactive-yes');
         $(el, '[data-action="inactive-no"]').click();
         await flush();

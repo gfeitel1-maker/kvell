@@ -33,8 +33,8 @@ describe('ACT-60 marking a room fine from Assign cover', () => {
         expect([from.value, until.value, from.type, from.step]).toEqual(['09:00', '11:00', 'time', '300']);
         expect(el.shadowRoot.activeElement).toBe(from);
         expect(q(el, '[data-fine-form] .fine-title').textContent).toBe('Mark Toddlers fine: fewer children');
-        expect(q(el, '[data-fine-form] .fine-hint').textContent).toBe('This day only. After the time it is marked fine until, Kvell judges the room again.');
-        expect(q(el, '[data-fine-note-hint]').textContent).toBe("Why it's fine, such as a field trip. Don't write children's names.");
+        expect(q(el, '[data-fine-form] .fine-hint').textContent).toBe('This day only.');
+        expect(q(el, '[data-fine-note-hint]').textContent).toBe("For example, a field trip. Please leave out children's names.");
         expect(q(el, '[data-fine-field="note"]').maxLength).toBe(255);
         expect(q(el, '[data-action="save-fine"]').textContent).toBe('Mark it fine');
     });
@@ -126,7 +126,7 @@ describe('ACT-61 SHOW-62 a stretch marked fine shows the mark in Assign cover, t
         expect([ask.textContent, ask.className]).toEqual(['Remove the mark', 'kv-button kv-button_text kv-focus']);
         ask.click();
         await flush();
-        expect(q(el, '.fine-actions .kv-label').textContent).toBe('Remove the mark? Toddlers shows under again.');
+        expect(q(el, '.fine-actions .kv-label').textContent).toBe('Remove the mark?');
         expect(el.shadowRoot.activeElement).toBe(q(el, '[data-action="remove-fine"]'));
         q(el, '[data-action="keep-fine"]').click();
         await flush();

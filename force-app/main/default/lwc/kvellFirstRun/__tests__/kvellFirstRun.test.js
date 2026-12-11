@@ -31,7 +31,7 @@ describe('SETUP-61 the steps of the first setup, and what each still lacks', () 
         expect($$(el, '.kv-row')[1].className).toBe('kv-row kv-focus kv-selected');
         expect([$(el, '.step-title').textContent, $(el, '.kv-panel-kind').textContent]).toEqual(['Age groups', 'Step 2 of 5']);
         expect(warnings(el)).toEqual(['No age groups yet.']);
-        expect($(el, '.lead-in').textContent).toBe("Kvell has no rooms or teachers yet, so it can't plan a day. These steps load your center, by hand or from a spreadsheet. Leave whenever you like: each step shows what Kvell already holds when you come back.");
+        expect($(el, '.lead-in').textContent).toBe('Add your rooms and teachers to start planning.');
         expect($(el, '.pane').getAttribute('aria-label')).toBe('Age groups');
         $(el, '[data-action="next"]').click();
         await flush();
@@ -42,7 +42,7 @@ describe('SETUP-61 the steps of the first setup, and what each still lacks', () 
     test('SETUP-61 the center step says plainly which of its details are missing', async () => {
         const el = render(empty({ name: ' ', openWeekdays: [], specialDays: [] }));
         expect(rows(el)[0]).toEqual(['The center', "Still missing: the center's name, opening and closing times, the days it opens and its time zone.", '', 'step']);
-        expect($(el, '.about').textContent).toContain('These are filled in on Setup.');
+        expect([$(el, '.about'), $(el, '[data-action="by-hand"]').textContent]).toEqual([null, 'Go to Setup']);
         expect($$(el, '.held li')).toHaveLength(0);
         const named = render(empty({ name: 'Maple Street', openTime: '07:00', closeTime: '18:00', openWeekdays: [1] }));
         expect(rows(named)[0][1]).toBe('Still missing: its time zone.');
@@ -96,7 +96,8 @@ describe('SETUP-61 the steps of the first setup, and what each still lacks', () 
             ['Educators and their week', 'No educators yet.'],
             ['Done', '3 steps still to do']
         ]);
-        expect($(el, '.lead-in').textContent).toContain('Kvell has no classrooms or educators yet');
+        expect($(el, '.lead-in').textContent).toBe('Add your classrooms and educators to start planning.');
+        expect($(el, '.about').textContent).toBe('How many children one educator may have in each level.');
     });
 });
 
@@ -109,7 +110,7 @@ describe('SETUP-62 each step is filled by hand or from the spreadsheet, and can 
         el.addEventListener('save', saves);
         $(el, '[data-action="by-hand"]').click();
         expect(moves.mock.calls[0][0].detail).toEqual({ screen: 'rooms' });
-        expect($(el, '[data-action="by-hand"]').textContent).toBe('Add them by hand in Rooms');
+        expect($(el, '[data-action="by-hand"]').textContent).toBe('Go to Rooms');
         $(el, '[data-action="import"]').click();
         await flush();
         const importer = $(el, 'c-kvell-import');
@@ -129,14 +130,14 @@ describe('SETUP-62 each step is filled by hand or from the spreadsheet, and can 
         await flush();
         expect($(el, 'c-kvell-import')).toBeNull();
         expect(el.isStillSaving()).toBe(false);
-        // The teachers step goes to Teachers; the center to Setup, saying the spreadsheet doesn't hold it.
+        // The teachers step goes to Teachers; the center to Setup, with no spreadsheet offered.
         $$(el, '.kv-row')[3].click();
         await flush();
         $(el, '[data-action="by-hand"]').click();
         $$(el, '.kv-row')[0].click();
         await flush();
         expect($(el, '[data-action="import"]')).toBeNull();
-        expect($(el, '.actions .kv-label').textContent).toBe("The spreadsheet doesn't hold the center's own details.");
+        expect($(el, '.actions .kv-label')).toBeNull();
         $(el, '[data-action="by-hand"]').click();
         expect(moves.mock.calls.map((c) => c[0].detail.screen)).toEqual(['rooms', 'teachers', 'setup']);
     });
@@ -157,7 +158,7 @@ describe('SETUP-63 the last step', () => {
         $$(el, '.kv-row')[4].click();
         await flush();
         expect($(el, '[data-action="finish"]')).toBeNull();
-        expect($(el, '.about').textContent).toBe('Kvell can open Today once it has at least one room and one teacher.');
+        expect($(el, '.about')).toBeNull();
         expect($$(el, '.held li').map((li) => li.textContent.replace(/\s+/g, ' ').trim())).toEqual(['Age groups No age groups yet.', 'Rooms No rooms yet.', 'Teachers and their week No teachers yet.']);
         expect($(el, '[data-action="next"]')).toBeNull();
         $$(el, '.held .kv-link')[1].click();
@@ -167,8 +168,8 @@ describe('SETUP-63 the last step', () => {
         data.center = CENTER;
         const ready = render(data);
         expect(rows(ready)[4]).toEqual(['Done', 'Ready', 'Done', 'step']);
-        expect($(ready, '.about').textContent).toBe('Kvell has rooms and teachers, so it can plan a day.');
-        expect($(ready, '.lead-in').textContent).toContain('Kvell now has rooms and teachers.');
+        expect($(ready, '.about')).toBeNull();
+        expect($(ready, '.lead-in').textContent).toBe('You can start planning.');
         const finished = jest.fn();
         ready.addEventListener('finish', finished);
         $(ready, '[data-action="finish"]').click();
@@ -181,10 +182,10 @@ describe('SETUP-63 the last step', () => {
         data.center = CENTER;
         data.teachers = [];
         const el = render(data);
-        expect($(el, '.lead-in').textContent).toContain('Kvell has no teachers yet');
+        expect($(el, '.lead-in').textContent).toBe('Add your teachers to start planning.');
         const rooms = smallCenter({ rooms: [] });
         rooms.center = CENTER;
-        expect($(render(rooms), '.lead-in').textContent).toContain('Kvell has no rooms yet');
+        expect($(render(rooms), '.lead-in').textContent).toBe('Add your rooms to start planning.');
         expect(render(undefined).shadowRoot.querySelector('.step-title').textContent).toBe('The center');
     });
 });
@@ -213,8 +214,8 @@ describe('TEACH-52 IMPORT-32 the first setup and substitutes, and its quiet impo
 test('SETUP-60 with several locations, what is missing is the one shown\'s, by name', () => {
     const locations = [{ id: 'a', name: 'New Center' }, { id: 'b', name: 'Maple Example' }];
     const lead = (data) => $(mount('c-kvell-first-run', KvellFirstRun, { data, today: MONDAY, locations }), '.lead-in').textContent;
-    expect(lead(empty())).toBe("New Center has no rooms or teachers yet, so Kvell can't plan a day there. These steps load it, by hand or from a spreadsheet. Leave whenever you like: each step shows what Kvell already holds when you come back.");
-    expect(lead({ ...smallCenter(), center: CENTER })).toMatch(/^New Center now has rooms and teachers\. /);
+    expect(lead(empty())).toBe('Add rooms and teachers for New Center to start planning.');
+    expect(lead({ ...smallCenter(), center: CENTER })).toBe('You can start planning for New Center.');
 });
 
 test('SETUP-103 the first setup offers to remove the location, but never while an import is open, which may be saving into it', async () => {

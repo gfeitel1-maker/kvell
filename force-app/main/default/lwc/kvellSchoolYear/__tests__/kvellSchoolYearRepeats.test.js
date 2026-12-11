@@ -111,14 +111,14 @@ describe('SETUP-72 removing a repeat on one day asks: that day only, or every da
         const sent = tokenedSaves(el);
         await click(el, '.day[data-date="2026-12-18"]');
         await click(el, '[data-remove="s-fri"]');
-        expect(text(el, '.row-actions .kv-label')).toBe('Remove it on this day only, or on every day it repeats?');
+        expect(text(el, '.row-actions .kv-label')).toBe('Remove it?');
         expect(text(el, '[data-confirm="s-fri"]')).toBe('Only Fri, Dec 18');
         expect(text(el, '[data-confirm-all="s-fri"]')).toBe('Every Friday');
         expect($(el, '[data-confirm="s-fri"]').getAttribute('aria-label')).toBe('Remove Friday early close on Friday, December 18, 2026 only; the rest of the repeat stays');
         await click(el, '[data-confirm="s-fri"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { id: 's-fri', skippedDates: ['2026-12-18', '2026-12-25'] } }]);
         await answer(el, center([{ ...FRIDAYS, skippedDates: ['2026-12-18', '2026-12-25'] }]));
-        expect(text(el, '.kv-status')).toBe('Removed Friday early close on Fri, Dec 18 only; the rest of the repeat stays.');
+        expect(text(el, '.kv-status')).toBe('Removed Friday early close on Fri, Dec 18.');
         expect(day(el, '2026-12-18').className).not.toContain('day_early');
         // Refused: said, and nothing taken off.
         await click(el, '.day[data-date="2027-01-08"]');
@@ -173,7 +173,7 @@ describe('SETUP-70 a special day can repeat every week until a chosen day', () =
         await click(el, '[data-change="s-fri"]');
         expect($(el, '[data-special="repeats"]').checked).toBe(true);
         expect($(el, '[data-special="repeatUntil"]').value).toBe('2027-01-29');
-        expect(text(el, '.repeat-note')).toBe('Changes it on every day it repeats, from Fri, Dec 4.');
+        expect(text(el, '.repeat-note')).toBe('Changes every repeat from Fri, Dec 4.');
         await tick($(el, '[data-special="repeats"]'), false);
         await click(el, '[data-save="special"]');
         expect(sent()[0].record).toMatchObject({ id: 's-fri', date: '2026-12-04', repeatUntil: null, skippedDates: [] });
@@ -210,8 +210,8 @@ describe('SETUP-73 a school calendar\'s weekly events become repeats', () => {
         await type($(el, 'tr[data-key="ev-2"] .guess-kind'), 'closed', 'change');
         await type($(el, 'tr[data-key="ev-3"] .guess-kind'), 'closed', 'change');
         const facts = $$(el, '.events .event .event-days').map((x) => x.textContent);
-        expect(facts[0]).toBe('8 days · 1 already on the calendar · added as one weekly repeat');
-        expect(facts[1]).toBe('4 days · added as 2 weekly repeats');
+        expect(facts[0]).toBe('8 days · 1 already on the calendar · repeats weekly');
+        expect(facts[1]).toBe('4 days · repeats weekly');
         expect(facts[2]).toBe('1 day');
         expect(facts[3]).toBe('2 days');
         await click(el, '[data-action="add-days"]');

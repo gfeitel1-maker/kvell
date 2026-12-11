@@ -157,12 +157,12 @@ describe('HIST-11 changes made elsewhere, said in the center\'s words', () => {
             { area: 'Elsewhere', action: 'Odd', by: 'Dana', byId: 'u1' }
         ];
         expect(noticeOf(entries, 'u1', { cover: 'sub', rooms: 'classes', room: 'class' })).toBe(
-            'Your changes from another window are in: 1 other change, 1 message sent. Someone\'s changes are in: 1 usual schedule undone. '
-            + "Sam's changes are in: 2 changes to setup, 1 class changed. Jordan's changes are in: 2 subs added, 1 absence recorded."
+            'Updated from your other window: 1 other change, 1 message sent. Updated by someone: 1 usual schedule undone. '
+            + "Updated by Sam: 2 changes to setup, 1 class changed. Updated by Jordan: 2 subs added, 1 absence recorded."
         );
-        expect(noticeOf([{ area: 'Teachers', action: 'Removed', by: 'Jordan', byId: 'u2' }, { area: 'Teachers', action: 'Removed', by: 'Jordan', byId: 'u2' }], 'u1')).toBe("Jordan's changes are in: 2 teachers removed.");
+        expect(noticeOf([{ area: 'Teachers', action: 'Removed', by: 'Jordan', byId: 'u2' }, { area: 'Teachers', action: 'Removed', by: 'Jordan', byId: 'u2' }], 'u1')).toBe("Updated by Jordan: 2 teachers removed.");
         // The one plural rule (kvellWords): a word whose plural isn't an added "s", as History's chips say it.
-        expect(noticeOf([{ area: 'Covers', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Covers', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Absences', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Absences', action: 'Added', by: 'Jordan', byId: 'u2' }], 'u1', { cover: 'switch', absence: 'leave day' })).toBe("Jordan's changes are in: 2 leave days recorded, 2 switches added.");
+        expect(noticeOf([{ area: 'Covers', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Covers', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Absences', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Absences', action: 'Added', by: 'Jordan', byId: 'u2' }], 'u1', { cover: 'switch', absence: 'leave day' })).toBe("Updated by Jordan: 2 leave days recorded, 2 switches added.");
         expect(noticeOf(undefined, 'u1')).toBe('');
     });
 });

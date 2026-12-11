@@ -254,8 +254,8 @@ describe('SETUP-45 reading a CSV file', () => {
     });
 
     test('SETUP-45 a sheet with no date column says so; a row with no name has an empty one', () => {
-        expect(fromCsv('Name,Kind\nLabor Day,Closed').problem).toMatch(/no date column/);
-        expect(fromCsv('').problem).toMatch(/no date column/);
+        expect(fromCsv('Name,Kind\nLabor Day,Closed').problem).toMatch(/^No date column found\. Add headings such as Date and Name\.$/);
+        expect(fromCsv('').problem).toMatch(/^No date column found\. Add headings such as Date and Name\.$/);
         expect(fromCsv('Date\n2026-09-07').events[0].name).toBe('');
     });
 });
@@ -273,15 +273,15 @@ describe('SETUP-43 which files Kvell reads', () => {
     });
 
     test('SETUP-43 a file of another kind says what Kvell reads', () => {
-        expect(readCalendarFile('year.pdf', { text: '%PDF' }).problem).toBe('Kvell reads calendar files (.ics, as Google Calendar and Outlook export them) and spreadsheets (.xlsx or .csv).');
+        expect(readCalendarFile('year.pdf', { text: '%PDF' }).problem).toBe('Choose a calendar file (.ics) or a spreadsheet (.xlsx or .csv).');
     });
 
     test('SETUP-43 a .ics that isn\'t a calendar, or one with no events, says so; a CSV with no dates says so', () => {
-        expect(readCalendarFile('a.ics', { text: 'hello' }).problem).toMatch(/isn't a calendar/);
-        expect(readCalendarFile('a.ics', { text: ics() }).problem).toMatch(/no events/);
-        expect(readCalendarFile('a.csv', csvFile('Date,Name\nsoon,X')).problem).toMatch(/no dates/);
-        expect(readCalendarFile('a.csv', csvFile('Name\nX')).problem).toMatch(/no date column/);
-        expect(readCalendarFile('a.xlsx', { sheets: [] }).problem).toMatch(/no date column/);
+        expect(readCalendarFile('a.ics', { text: 'hello' }).problem).toMatch(/^This calendar couldn't be read\. Try exporting it again as \.ics\.$/);
+        expect(readCalendarFile('a.ics', { text: ics() }).problem).toMatch(/^No events found\.$/);
+        expect(readCalendarFile('a.csv', csvFile('Date,Name\nsoon,X')).problem).toMatch(/^No dates found\.$/);
+        expect(readCalendarFile('a.csv', csvFile('Name\nX')).problem).toMatch(/^No date column found\. Add headings such as Date and Name\.$/);
+        expect(readCalendarFile('a.xlsx', { sheets: [] }).problem).toMatch(/^No date column found\. Add headings such as Date and Name\.$/);
     });
 
     test('SETUP-43 a readable file gives its events, in the center\'s zone, with CSV dates in the school year', () => {
@@ -406,7 +406,7 @@ describe('SETUP-43 SETUP-45 an Excel calendar (.xlsx) is read like a CSV one', (
         expect(read.events.map((e) => [e.name, e.start, e.endTime])).toEqual([['Early release', '2026-12-23', '12:00']]);
         // A title that itself names dates, or an event named like a heading ("Labor Day"), isn't the heading row.
         expect(readRows([['Important Dates 2026-27'], ['Date', 'Event'], ['9/7/2026', 'Labor Day']]).events.map((e) => e.name)).toEqual(['Labor Day']);
-        expect(readRows([['Name', 'Kind'], ['Labor Day', 'Closed']]).problem).toMatch(/no date column/);
+        expect(readRows([['Name', 'Kind'], ['Labor Day', 'Closed']]).problem).toMatch(/^No date column found\. Add headings such as Date and Name\.$/);
         // The first event's date not readable ("TBD") doesn't hide the headings under a title.
         const tbdFirst = [['Riverside School Calendar 2026-27'], [], ['Date', 'Event'], ['TBD', 'Field day'], ['9/7/2026', 'Labor Day']];
         expect(readRows(tbdFirst)).toMatchObject({ problem: null, unreadRows: [4] });
@@ -417,7 +417,7 @@ describe('SETUP-43 SETUP-45 an Excel calendar (.xlsx) is read like a CSV one', (
         const farDates = [['Date', 'Event'], ...Array.from({ length: 6 }, (_, i) => ['TBD', `Event ${i + 1}`]), ['9/7/2026', 'Labor Day']];
         expect(readRows(farDates)).toMatchObject({ problem: null, unreadRows: [2, 3, 4, 5, 6, 7] });
         const deep = [...Array.from({ length: 10 }, (_, i) => [`Note ${i + 1}`]), ['Date', 'Event'], ['9/7/2026', 'Labor Day']];
-        expect(readRows(deep).problem).toBe('Kvell found no date column. Name the columns in a row near the top, such as Date, Name and End date.');
+        expect(readRows(deep).problem).toBe('No date column found. Add headings such as Date and Name.');
     });
 
     test('SETUP-45 a Windows-1252 CSV keeps every row and reads its accented names', async () => {
@@ -427,8 +427,8 @@ describe('SETUP-43 SETUP-45 an Excel calendar (.xlsx) is read like a CSV one', (
     });
 
     test('SETUP-43 an older .xls, or a file that isn\'t really a workbook, is refused by the spreadsheet reader in words', async () => {
-        await expect(readSpreadsheet('Old.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]))).rejects.toThrow('older Excel file (.xls)');
-        await expect(readSpreadsheet('Broken.xlsx', new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]))).rejects.toThrow("couldn't read this file as an Excel workbook");
+        await expect(readSpreadsheet('Old.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]))).rejects.toThrow('This is an older Excel file. Save it as .xlsx and try again.');
+        await expect(readSpreadsheet('Broken.xlsx', new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]))).rejects.toThrow("This workbook couldn't be read. Try saving it again in Excel as .xlsx.");
     });
 });
 

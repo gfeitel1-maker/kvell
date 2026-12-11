@@ -202,7 +202,7 @@ export function demoCenter() {
         { id: 'ms-04', teacherId: t(94), date: '2026-12-04', status: 'failed', kind: 'new', channel: 'email', subject: 'A change to your day on Friday, December 4',
             body: `Hi Parker,\n\nThere's a change to your day on Friday, December 4.\n\nWhere you are that day:\n- 7:30 AM to 12:00 PM: covering Twos 2${sign}`,
             kvellText: '', before: '[]', edited: false, changedSinceEdit: false, sentAt: '2026-12-03T22:40:00.000Z', sentBy: 'Robin Admin',
-            result: "Salesforce's daily email limit for this org is used up, so nothing was sent. Try again tomorrow, or copy the message and send it yourself." }
+            result: "Nothing was sent: today's Salesforce email limit has been reached. Try again tomorrow, or copy the message." }
     ];
     // D116, DATA-38: two ready-made messages of the center's own, each with a field of its own; Kvell's
     // drafts keep Kvell's wording, so Setup shows both states. The words are invented.

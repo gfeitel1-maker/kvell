@@ -102,7 +102,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         await record(el, 't-ben');
         el.saved = { token: sent()[0].token, ok: false, error: 'Salesforce was busy.' };
         await flush();
-        expect(text($(el, '[data-status="record"]'))).toBe("Ben Sample's absence on Mon, Dec 7 wasn't saved. What you typed is still here.");
+        expect(text($(el, '[data-status="record"]'))).toBe("Ben Sample's absence on Mon, Dec 7 wasn't saved.");
         expect([$(el, '.note'), text(el.shadowRoot).includes('Salesforce was busy')]).toEqual([null, false]);
         const form = $(el, '[data-panel="record"]');
         expect([form.querySelector('[data-field="teacherId"]').dataset.chosen, text(form.querySelector('[data-note="held"]'))]).toEqual(['t-ben', 'Not saved yet']);
@@ -110,7 +110,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         expect(sent()).toHaveLength(2);
         el.saved = { token: sent()[1].token, ok: false };
         await flush();
-        expect(text($(el, '[data-status="record"]'))).toBe("Ben Sample's absence on Mon, Dec 7 wasn't saved. What you typed is still here.");
+        expect(text($(el, '[data-status="record"]'))).toBe("Ben Sample's absence on Mon, Dec 7 wasn't saved.");
     });
 
     test('LEAVE-16 SHOW-134 a new absence not recorded yet survives leaving the screen and coming back, and is never made until pressed', async () => {
@@ -206,7 +206,7 @@ describe('SHOW-134 a change made while a new absence is being recorded is never 
 
 describe('SHOW-134 a new absence whose answer is late, refused or unknown is adopted once it appears', () => {
     const MADE = { id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null };
-    const UNKNOWN = "Kvell can't tell whether that saved; check it, then Try again.";
+    const UNKNOWN = "That may not have saved. Please check before trying again.";
     const heading = (el) => text($(el, '[data-panel="record"] h2'));
 
     test('SHOW-134 LEAVE-16 a slow Record absence answered late becomes its Change editor: no second absence', async () => {
@@ -271,7 +271,7 @@ describe('SHOW-134 a new absence whose answer is late, refused or unknown is ado
         await flush();
         el.data = data({ absences: [MADE] });
         await flush();
-        expect(text($(el, '.note span'))).toMatch(/^Ben Sample's absence on Mon, Dec 7 is recorded after all/);
+        expect(text($(el, '.note span'))).toBe("Ben Sample's absence on Mon, Dec 7 was recorded.");
         // Record absence starts afresh: it never offers that absence to record again.
         await click(el, '[data-action="record"]');
         expect($(el, '[data-panel="record"] [data-field="teacherId"]').dataset.chosen ?? '').toBe('');
@@ -348,13 +348,13 @@ describe('SHOW-134 saves outlive the Time off screen; a new absence is never rec
 });
 
 describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and added', () => {
-    test('LEAVE-61 with the address set in Setup, the note says to forward to it, shows it and copies it', async () => {
+    test('LEAVE-61 with the address set in Setup, the note says to forward to it, showing it and copies it', async () => {
         const writeText = jest.fn(() => Promise.resolve());
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
         const d = data();
         d.center = { ...d.center, kvellEmail: ' kvell@requests.example.invalid ' };
         const el = render(d);
-        expect(text($(el, '[data-note="not-built"]'))).toBe("Forward a teacher's email to Kvell's own address, below, and it arrives here as a new request. The teacher form isn't turned on yet.");
+        expect(text($(el, '[data-note="forward-to"]'))).toBe('Forward time-off emails to');
         expect(text($(el, '[data-note="address"] .address'))).toBe('kvell@requests.example.invalid');
         await click(el, '[data-action="copy-address"]');
         await flush();
@@ -366,7 +366,7 @@ describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and adde
         expect(text($(el, '[data-panel="add"] [data-note="address"] .address'))).toBe('kvell@requests.example.invalid');
     });
 
-    test('LEAVE-61 when the browser won\'t copy it says to select it; with no address the note says forwarding isn\'t set up, and no address shows', async () => {
+    test('LEAVE-61 when the browser won\'t copy it says to select it; with no address, neither the note nor an address shows', async () => {
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('no')) }, configurable: true });
         const d = data();
         d.center = { ...d.center, kvellEmail: 'kvell@requests.example.invalid' };
@@ -376,7 +376,7 @@ describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and adde
         expect(text($(el, '[data-note="address"] [role="status"]'))).toBe("Couldn't copy here. Select the address and copy it.");
         const none = render(data());
         expect($(none, '[data-note="address"]')).toBeNull();
-        expect(text($(none, '[data-note="not-built"]'))).toMatch(/^Forwarding emails to Kvell isn't set up yet/);
+        expect($(none, '[data-note="forward-to"]')).toBeNull();
     });
 
     test('SHOW-134 an absence closed while it is being recorded is still answered: "Saved", or the form as typed back again', async () => {
@@ -396,7 +396,7 @@ describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and adde
         await click(no, '[data-panel="record"] [data-action="close-panel"]');
         no.saved = { token: noSent()[0].token, ok: false, error: 'Salesforce was busy.' };
         await flush();
-        expect(text($(no, '.note span'))).toBe("Cara Float's absence on Mon, Dec 7 wasn't saved. What you typed is kept; open it again to finish.");
+        expect(text($(no, '.note span'))).toBe("Cara Float's absence on Mon, Dec 7 wasn't saved. Open it again to finish.");
         await click(no, '[data-action="record"]');
         const form = $(no, '[data-panel="record"]');
         expect([form.querySelector('[data-field="teacherId"]').dataset.chosen, text(form.querySelector('[data-note="held"]'))]).toEqual(['t-cara', 'Not saved yet']);

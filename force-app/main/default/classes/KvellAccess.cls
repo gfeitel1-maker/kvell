@@ -38,7 +38,7 @@ public without sharing class KvellAccess {
         Boolean mayChange = isOverseer();
         Kvell_Center__c found = KvellLocations.named(KvellLocations.all(), locationId);
         if (found == null) {
-            throw KvellAnswers.refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t in Kvell any more, or isn\'t one you can open. Reload the page.');
+            throw KvellAnswers.refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t available. Please reload the page.');
         }
         Kvell_Center__c here = [SELECT Id, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c WHERE Id = :found.Id WITH SYSTEM_MODE];
         Set<Id> overseers = holders(OVERSEER_SET);
@@ -86,7 +86,7 @@ public without sharing class KvellAccess {
         } else if (step.get('add') != null) {
             Id person = personOf(step.get('add'));
             if (person == null || !holders(ADMIN_SET).contains(person) || [SELECT COUNT() FROM User WHERE Id = :person AND IsActive = true WITH SYSTEM_MODE] == 0) {
-                throw new KvellDoor.RefusalException('That person isn\'t a Kvell admin now, so they can\'t be chosen. Nothing was saved.');
+                throw new KvellDoor.RefusalException('That person isn\'t a Kvell admin. Nothing was saved.');
             }
             Database.insert(new Kvell_Center__Share(ParentId = location, UserOrGroupId = person, AccessLevel = 'Edit', RowCause = REASON), AccessLevel.SYSTEM_MODE);
             after.put('added', person);
@@ -101,7 +101,7 @@ public without sharing class KvellAccess {
             Database.delete([SELECT Id FROM Kvell_Center__Share WHERE ParentId = :location AND UserOrGroupId = :person AND RowCause = :REASON WITH SYSTEM_MODE], AccessLevel.SYSTEM_MODE);
             after.put('removed', person);
         } else {
-            throw new KvellDoor.RefusalException('Kvell doesn\'t know how to make that change.');
+            throw new KvellDoor.RefusalException('That change couldn\'t be made. Nothing was saved.');
         }
         return new Map<String, Object>{ 'before' => before, 'after' => after };
     }

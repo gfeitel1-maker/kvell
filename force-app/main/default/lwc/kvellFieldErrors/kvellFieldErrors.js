@@ -70,6 +70,6 @@ export function isEmail(text) {
 export function emailError(text, limit) {
     const email = String(text ?? '');
     if (email.length > limit) return `Keep the email address to ${limit} characters.`;
-    if (email && !isEmail(email)) return "That email address doesn't look right: it needs an @ and a domain, like name@example.org.";
+    if (email && !isEmail(email)) return 'Enter an email address like name@example.org.';
     return '';
 }

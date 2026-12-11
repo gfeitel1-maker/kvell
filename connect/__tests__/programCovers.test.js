@@ -42,7 +42,7 @@ describe('covering special programs through the connector', () => {
         const step = org.posts()[0].change.steps[0];
         expect(step).toMatchObject({ op: 'cover', teacherId: 't-cara', programId: 'p-gym', date: '2026-12-12' });
         expect(step.roomId).toBeUndefined();
-        expect(answer.text).toContain('A message to Cara Float is waiting in To send.');
+        expect(answer.text).toContain('A message to Cara Float is ready to send.');
 
         expect((await call('assign_cover', { teacher: 'Cara Float', room: 'Saturday Family Gym', date: '2026-12-08', start: '09:00', end: '10:00' })).text)
             .toBe("Saturday Family Gym doesn't run on Tue, Dec 8, so nobody can cover it then. Nothing was saved.");

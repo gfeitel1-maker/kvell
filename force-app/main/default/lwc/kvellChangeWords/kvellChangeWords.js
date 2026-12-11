@@ -226,14 +226,14 @@ const NOTICE_NOUNS = { Covers: 'cover', Absences: 'absence', Schedules: 'usualSc
 const NOTICE_VERBS = { Added: 'added', Changed: 'changed', Removed: 'removed', Sent: 'sent', Undone: 'undone' };
 
 /**
- * HIST-11: what is said when changes made elsewhere arrive: "Jordan's changes are in: 2 covers
+ * HIST-11: what is said when changes made elsewhere arrive: "Updated by Jordan: 2 covers
  * added." `entries` are history entries (newest first); `me` is the signed-in admin, whose changes
  * from another window are said as theirs.
  */
 export function noticeOf(entries, me, words) {
     const byWho = new Map();
     for (const e of [...(entries ?? [])].reverse()) {
-        const who = e.byId === me ? 'Your changes from another window' : `${e.by || 'Someone'}'s changes`;
+        const who = e.byId === me ? 'Updated from your other window' : `Updated by ${e.by || 'someone'}`;
         const counts = byWho.get(who) ?? new Map();
         byWho.set(who, counts);
         const key = `${e.area}|${e.action}`;
@@ -248,6 +248,6 @@ export function noticeOf(entries, me, words) {
             const verb = area === 'Absences' && action === 'Added' ? 'recorded' : NOTICE_VERBS[action] ?? 'changed';
             return `${count(n, noun, words)} ${verb}`;
         });
-        return `${who} are in: ${said.join(', ')}.`;
+        return `${who}: ${said.join(', ')}.`;
     }).join(' ');
 }
