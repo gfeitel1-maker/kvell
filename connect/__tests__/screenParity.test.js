@@ -40,7 +40,12 @@ async function screen(records) {
             el.shadowRoot.querySelector('c-kvell-app').dispatchEvent(new CustomEvent('save', { detail: { change } }));
             await settle();
         },
-        doors: () => applyChange.mock.calls.map((c) => withoutGroup(JSON.parse(c[0].change)))
+        // The location each carries is the connector's own to name (API-26).
+        doors: () => applyChange.mock.calls.map((c) => {
+            const { location, ...change } = withoutGroup(JSON.parse(c[0].change));
+            expect(location).toBe('c1');
+            return change;
+        })
     };
 }
 
