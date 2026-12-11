@@ -1,0 +1,23 @@
+<template>
+    <p class="kv-label kv-status status" role="status">{status}</p>
+    <p lwc:if={problem} class="kv-error problem" role="alert">{problem}</p>
+    <p lwc:if={isLoading} class="kv-label">Loading…</p>
+    <template lwc:if={isReady}>
+        <fieldset lwc:if={access.canChange} class="kv-fieldset" aria-label={title}>
+            <label class="kv-check"><input type="radio" class="kv-focus" name="who-opens" value="everyone" checked={everyone} onchange={chooseWho} />{everyoneLabel}</label>
+            <label class="kv-check"><input type="radio" class="kv-focus" name="who-opens" value="chosen" checked={onlyChosen} onchange={chooseWho} />{chosenLabel}</label>
+        </fieldset>
+        <p lwc:else class="who">{whoLabel}</p>
+        <fieldset lwc:if={choosing} class="kv-fieldset people" aria-label={chosenLabel}>
+            <template for:each={people} for:item="p">
+                <label key={p.id} class="kv-check"><input type="checkbox" class="kv-focus" data-id={p.id} checked={p.opens} disabled={p.fixed} onchange={choosePerson} />{p.name}<span lwc:if={p.note} class="kv-label">{p.note}</span></label>
+            </template>
+        </fieldset>
+        <ul lwc:else class="people">
+            <template for:each={people} for:item="p">
+                <li key={p.id}>{p.name}<span lwc:if={p.note} class="kv-label">{p.note}</span></li>
+            </template>
+        </ul>
+        <p lwc:if={access.more} class="kv-label">There are more Kvell admins than can be listed here.</p>
+    </template>
+</template>

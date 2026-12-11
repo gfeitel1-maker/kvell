@@ -125,6 +125,7 @@ const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
 export default class KvellSetup extends LightningElement {
     @api today;
     @api locations = []; // every location the admin can open: [{ id, name }]
+    @api access; // who can open this one (kvellWhoOpens)
     newLocation = null; // Add a location: the name being typed, or null while it isn't open
     locationError = '';
     locationToken = null; // the one sent, waiting for its answer
@@ -341,6 +342,8 @@ export default class KvellSetup extends LightningElement {
             { key: 'reasons', label: this.reasonsTitle },
             { key: 'special', label: 'Special days' },
             { key: 'channels', label: Word('messages', this.words) },
+            // SETUP-100: only where there are several to keep apart.
+            ...(this.hasLocations ? [{ key: 'whoOpens', label: `Who can open this ${word('location', this.words)}` }] : []),
             { key: 'import', label: 'Import from a spreadsheet', short: 'Import' }
         ].map((s) => {
             const current = s.key === this.section;
@@ -371,6 +374,18 @@ export default class KvellSetup extends LightningElement {
 
     get isChannels() {
         return this.section === 'channels';
+    }
+
+    get hasLocations() {
+        return (this.locations ?? []).length > 1;
+    }
+
+    get isWhoOpens() {
+        return this.section === 'whoOpens' && this.hasLocations;
+    }
+
+    passNeedAccess() {
+        this.dispatchEvent(new CustomEvent('needaccess'));
     }
 
     get isSpecial() {
@@ -749,8 +764,7 @@ export default class KvellSetup extends LightningElement {
 
     get wordRows() {
         // A center with one location never meets the word for it (SHOW-136).
-        const several = (this.locations ?? []).length > 1;
-        return SHOWN_WORDS.filter((key) => several || !LOCATION_WORDS.includes(key)).map((key) => {
+        return SHOWN_WORDS.filter((key) => this.hasLocations || !LOCATION_WORDS.includes(key)).map((key) => {
             const value = this.wordsDraft[key] ?? '';
             // Marked when the center's word is in use, so the admin sees at a glance what differs from Kvell's.
             const changed = Boolean(value.trim()) && value.trim() !== DEFAULT_WORDS[key];
@@ -1364,7 +1378,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get sectionTitle() {
-        return this.sections.find((s) => s.key === this.section).label;
+        return this.sections.find((s) => s.key === this.section)?.label;
     }
 
     get hasErrors() {

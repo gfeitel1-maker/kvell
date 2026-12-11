@@ -23,9 +23,9 @@ export function sendInPreview(message, teacher) {
     return { status: 'Sent', result: 'Preview only: nothing was really sent.' };
 }
 
-export function previewCenter(start, { me, users = {}, today, at = Date.now() }) {
+export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now() }) {
     // Several locations (D119) come as a list, one center's data each; nothing else changes.
-    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users });
+    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, ...(overseers ? { overseers } : {}) });
     let here = null; // the location shown
     let locations = [];
     let data = null;
@@ -72,8 +72,9 @@ export function previewCenter(start, { me, users = {}, today, at = Date.now() })
 /** Several locations' records in one Salesforce: each record of `locations` ([{ id, data }]) says which it belongs to. */
 export function recordsOfLocations(locations) {
     const all = {};
-    for (const { id, data } of locations) {
+    for (const { id, data, chosenOnly } of locations) {
         const records = recordsOf({ ...data, center: { ...data.center, id } });
+        if (chosenOnly) for (const c of records.centers) c.Only_People_Chosen__c = true;
         for (const [list, rows] of Object.entries(records)) (all[list] ??= []).push(...rows.map((r) => ({ ...r, ...(list === 'centers' ? {} : { Center__c: id }) })));
     }
     return all;

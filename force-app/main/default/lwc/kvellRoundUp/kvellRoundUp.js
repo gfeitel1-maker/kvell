@@ -9,7 +9,7 @@ import { datesText, isNew } from 'c/kvellAcceptPlan';
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function emptyView() {
-    return { needs: 0, roomsShort: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: { choices: [], defaultChoice: 'all', disabled: true }, week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
+    return { needs: 0, roomsShort: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, teachersOut: 0, drafts: 0, failed: 0, status: null, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: { choices: [], defaultChoice: 'all', disabled: true }, week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
 }
 
 /**
@@ -249,6 +249,11 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         roomsCount: setup.filter((i) => i.actions[0].screen === 'rooms').length,
         teachersCount: setup.filter((i) => i.actions[0].screen === 'teachers').length,
         requestsWaiting: requests.length,
+        // Who is out today, and To send's count: the drafts waiting and the failed sends (R18, R19).
+        teachersOut: out.length,
+        drafts: messages.drafts,
+        failed: messages.failed,
+        status: todayHeld.status === 'unworkable' ? 'unworkable' : status,
         // SHOW-121: a special program running on a closed day is said after the closed-day sentence.
         todayNote: todayHeld.status === 'unworkable' ? unworkableText('Today') : !plan ? 'Loading…' : status !== 'open' ? [closedDayText(data, today, today), programsOnly ? programsRunText(data, plan) : ''].filter(Boolean).join(' ') : '',
         // D104: on a closed day, the next day the center opens, to open in Coverage (R34).
@@ -266,6 +271,23 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     };
 }
 
+
+/**
+ * SHOW-141: one location's line in the list of all of them, from Today's own round-up: what is to cover
+ * now, the teachers out, the new requests and the messages to send, each { key, text, some } in that
+ * location's words, never a name or a reason.
+ */
+export function atAGlance({ data, today }) {
+    const { words } = data;
+    const r = roundUp({ data, today });
+    const cover = r.status === 'closed' ? 'Closed today' : r.status === 'unworkable' ? UNWORKABLE_SHORT : `${r.shortSaid} to cover`;
+    return [
+        { key: 'cover', text: cover, some: r.roomsShort > 0 || r.status === 'unworkable' },
+        { key: 'out', text: `${count(r.teachersOut, 'teacher', words)} ${word('absent', words)}`, some: r.teachersOut > 0 },
+        { key: 'requests', text: `${r.requestsWaiting} new ${word(r.requestsWaiting === 1 ? 'request' : 'requests', words)}`, some: r.requestsWaiting > 0 },
+        { key: 'send', text: [`${r.drafts} to send`, r.failed && `${r.failed} failed`].filter(Boolean).join(', '), some: r.drafts + r.failed > 0 }
+    ];
+}
 
 /**
  * SHOW-90: Record absence on Today, for the sick call that starts most mornings: it opens Time off's
@@ -354,7 +376,7 @@ function messageRows(data, teacherName) {
     const parts = [];
     if (drafts.length) parts.push(`${drafts.length} to send`);
     if (failed.length) parts.push(`${failed.length} failed`);
-    return { rows, count: parts.join(', '), empty: `None to send. Kvell drafts one when a change moves ${aWord('teacher', words)}.` };
+    return { rows, drafts: drafts.length, failed: failed.length, count: parts.join(', '), empty: `None to send. Kvell drafts one when a change moves ${aWord('teacher', words)}.` };
 }
 
 /** The month `n` months after the one `date` is in, as "2026-12". */

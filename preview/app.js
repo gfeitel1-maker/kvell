@@ -12,7 +12,6 @@ import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import KvellTimeOffForm from 'c/kvellTimeOffForm';
-import { toDoorSteps } from 'c/kvellRecords';
 import { describeChange, noticeOf } from 'c/kvellChangeWords';
 import { DEMO_DATE } from './syntheticCenter';
 import { showLocation as keepDraftsApart } from 'c/kvellAutosave';
@@ -20,9 +19,12 @@ import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
 import { LOCATIONS_KEY, exampleLocations } from './centers/locations';
 import { previewCenter } from './previewCenter';
 import { newLocationChange } from 'c/kvellLocations';
+import { toCenterData, toDoorSteps } from 'c/kvellRecords';
+import { atAGlance } from 'c/kvellRoundUp';
 
 const ME = 'preview-you';
 const JORDAN = 'preview-jordan';
+const PEOPLE = { [ME]: 'You (preview)', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
 const several = new URLSearchParams(window.location.search).get('center') === LOCATIONS_KEY;
 const key = centerKey(new URLSearchParams(window.location.search).get('center'));
 showPicker(key);
@@ -45,7 +47,7 @@ if (alone) {
         document.getElementById('status').textContent = `Would open ${e.detail.screen} (the Calendar is shown on its own here).`;
     });
 }
-const center = previewCenter(places ?? data, { me: ME, users: { [ME]: 'You (preview)', [JORDAN]: 'Jordan' }, today: DEMO_DATE });
+const center = previewCenter(places ?? data, { me: ME, users: PEOPLE, today: DEMO_DATE });
 const { door, saver } = center;
 const status = document.getElementById('status');
 const firstLocation = center.location();
@@ -70,6 +72,13 @@ function listen() {
         // The synthetic center's usual weeks cover every date already.
         status.textContent = `Showing ${e.detail.date}.`;
     });
+    app.addEventListener('needaccess', () => {
+        app.access = door.whoCanOpen(center.location());
+    });
+    app.addEventListener('shown', (e) => {
+        if (e.detail.screen !== 'locations') return;
+        app.overview = center.locations().map(({ id, name }) => ({ id, name, counts: atAGlance({ data: toCenterData(door.load(null, null, id).records), today: DEMO_DATE }) }));
+    });
     app.addEventListener('needhistory', (e) => {
         const { day, area } = e.detail;
         const entries = history().filter((h) => h.day === day && (!area || h.area === area));
@@ -84,6 +93,7 @@ function listen() {
             return;
         }
         app.data = center.data();
+        if (change.type === 'whoOpens') app.access = door.whoCanOpen(center.location());
         app.undoable = saver.undoable();
         // Refused or saved, said in the banner as Kvell in Salesforce says it above the screens.
         const said = change.type === 'undo'

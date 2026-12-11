@@ -92,6 +92,8 @@ export default class KvellApp extends LightningElement {
 
     @api location; // the id of the location shown (D119)
     @api locations = []; // every location the admin can open: [{ id, name }]; its name and the switch show only with several
+    @api overview; // each location's counts today, for All locations (SHOW-140): [{ id, name, loading, failed, counts }]
+    @api access; // who can open the one shown, for Setup (SETUP-100)
     @api arrived = false; // shown by switching: focus starts on the title
     _leaving = false;
 
@@ -128,12 +130,12 @@ export default class KvellApp extends LightningElement {
             this.searchKey(event);
         };
         window.addEventListener('keydown', this.onKey);
-        // A click anywhere else closes the list of locations.
-        this.onClick = () => {
-            if (!this.clickedLocations) this.locationsOpen = false;
-            this.clickedLocations = false;
+        // A press anywhere else closes the list of locations: a press, since a tap on nothing in iOS clicks nothing (SHOW-139).
+        this.onPress = () => {
+            if (!this.pressedLocations) this.locationsOpen = false;
+            this.pressedLocations = false;
         };
-        window.addEventListener('click', this.onClick);
+        window.addEventListener('pointerdown', this.onPress);
         this.phoneQuery = window.matchMedia?.(PHONE);
         this.phone = Boolean(this.phoneQuery?.matches);
         this.onPhone = (event) => {
@@ -147,7 +149,7 @@ export default class KvellApp extends LightningElement {
     disconnectedCallback() {
         clearInterval(this.clockTimer);
         window.removeEventListener('keydown', this.onKey);
-        window.removeEventListener('click', this.onClick);
+        window.removeEventListener('pointerdown', this.onPress);
         window.removeEventListener('afterprint', this.afterPrint);
         this.phoneQuery?.removeEventListener?.('change', this.onPhone);
     }
@@ -226,18 +228,20 @@ export default class KvellApp extends LightningElement {
 
     get locationChoices() {
         return this.locations.map((l) => {
-            const here = l.id === this.location;
+            const here = l.id === this.location && !this.isOverview;
             return { ...l, current: here ? 'true' : null, className: `location-choice kv-focus${here ? ' kv-selected' : ''}` };
         });
     }
 
-    toggleLocations() {
+    /** Focus goes on the button as the list opens, which Safari leaves to us, so Escape is heard (SHOW-139). */
+    toggleLocations(event) {
         this.locationsOpen = !this.locationsOpen;
+        if (this.locationsOpen) event.currentTarget.focus();
     }
 
-    /** A click on the list or its button isn't one elsewhere. */
-    noteLocationClick() {
-        this.clickedLocations = true;
+    /** A press on the list or its button isn't one elsewhere. */
+    noteLocationPress() {
+        this.pressedLocations = true;
     }
 
     locationKey(event) {
@@ -246,7 +250,7 @@ export default class KvellApp extends LightningElement {
         this.closeLocations();
     }
 
-    /** Focus gone elsewhere (a Tab); to nowhere is a press Safari gives no focus, which the click answers. */
+    /** Focus gone elsewhere (a Tab); to nowhere is a press, which is heard itself. */
     leaveLocations(event) {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) this.locationsOpen = false;
     }
@@ -260,12 +264,56 @@ export default class KvellApp extends LightningElement {
     chooseLocation(event) {
         const { id } = event.currentTarget.dataset;
         const label = this.locations.find((l) => l.id === id)?.name ?? '';
+        if (id === this.location && this.isOverview) {
+            this.locationsOpen = false;
+            this.show({ screen: 'home' });
+            return;
+        }
         if (id === this.location || this.mustStay(`location:${id}`, label)) {
             this.closeLocations();
             return;
         }
         this.locationsOpen = false;
         this.dispatchEvent(new CustomEvent('switchlocation', { detail: { id } }));
+    }
+
+    // ---------- every location (SHOW-140) ----------
+
+    get isOverview() {
+        return this.screen === 'locations';
+    }
+
+    get overviewLabel() {
+        return `All ${word('locations', this.words)}`;
+    }
+
+    get overviewCurrent() {
+        return this.isOverview ? 'true' : null;
+    }
+
+    get overviewClass() {
+        return `location-choice location-all kv-focus${this.isOverview ? ' kv-selected' : ''}`;
+    }
+
+    openOverview() {
+        if (this.isOverview || this.mustStay('locations', this.overviewLabel)) {
+            this.closeLocations();
+            return;
+        }
+        this.locationsOpen = false;
+        this.show({ screen: 'locations' });
+    }
+
+    /** One chosen there: shown on Today, as from the list. */
+    openLocation(event) {
+        const { id } = event.detail;
+        if (id === this.location) this.show({ screen: 'home' });
+        else this.dispatchEvent(new CustomEvent('switchlocation', { detail: { id } }));
+    }
+
+    /** Setup's Who can open this location asks who can (SETUP-100). */
+    passNeedAccess() {
+        this.dispatchEvent(new CustomEvent('needaccess'));
     }
 
     /** Setup's Add a location, passed on as asked (SETUP-98). */
@@ -690,9 +738,7 @@ export default class KvellApp extends LightningElement {
         const words = this.words;
         const counts = this.state.data && this.state.today ? roundUp({ data: this.state.data, today: this.state.today }) : {};
         const current = screenOf(this.screen);
-        const messages = this.state.data?.messages ?? [];
-        const drafts = messages.filter((m) => m.status === 'draft').length;
-        const failed = messages.filter((m) => m.status === 'failed').length;
+        const { drafts = 0, failed = 0 } = counts;
         const badge = (n, said) => (n ? { badge: String(n), badgeWords: `, ${n} ${said}` } : {});
         const badges = {
             // Today's count holds rooms and setup needs, so it is said as what Today asks: "3 to check" (U19).

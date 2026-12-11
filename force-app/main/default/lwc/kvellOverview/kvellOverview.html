@@ -1,0 +1,18 @@
+<template>
+    <section class="overview kv-card kv-surface kv-enter" aria-label={label}>
+        <ul class="rows">
+            <template for:each={shown} for:item="r">
+                <li key={r.id}>
+                    <button class="kv-row kv-focus row" data-id={r.id} onclick={choose}>
+                        <b class="name">{r.name}</b>
+                        <span lwc:if={r.loading} class="note">Loading…</span>
+                        <span lwc:elseif={r.failed} class="note some">Couldn't be read</span>
+                        <template lwc:else for:each={r.counts} for:item="c">
+                            <span key={c.key} class={c.className} data-count={c.key}>{c.text}</span>
+                        </template>
+                    </button>
+                </li>
+            </template>
+        </ul>
+    </section>
+</template>

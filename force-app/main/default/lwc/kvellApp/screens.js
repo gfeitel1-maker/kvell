@@ -1,10 +1,10 @@
-import { Word } from 'c/kvellWords';
+import { word, Word } from 'c/kvellWords';
 
 /**
  * Kvell's screens, described once. Each: `key` (what `navigate` names), `label` (its name in the
  * list of screens and its title; a function of the center's words where they name it), `group`
  * (where it sits in the list of screens, a line between groups; none for a screen reached only
- * from another, which marks `within` as current), `component` (the screen's component, given the
+ * from elsewhere, which may mark `within` as current), `component` (the screen's component, given the
  * navigation fields), `takes` (the navigation fields it is given: a field another screen sends
  * that its screen doesn't take is dropped), `editor` (the component that can hold an import still
  * saving, the one thing leaving asks about, SHOW-35) and `title` (when the title isn't the label).
@@ -23,6 +23,8 @@ export const SCREENS = [
     { key: 'tosend', label: 'To send', group: 2, component: 'c-kvell-to-send', takes: ['messageId', 'write'] },
     { key: 'history', label: 'History', group: 2, takes: [] },
     { key: 'setup', label: 'Setup', group: 3, editor: 'c-kvell-setup', takes: [] },
+    // Reached from the list of locations (SHOW-140), so it isn't in the list of screens.
+    { key: 'locations', label: (words) => `All ${word('locations', words)}`, takes: [] },
     {
         key: 'room',
         within: 'rooms',

@@ -55,6 +55,7 @@
 .location {
     position: relative;
     max-width: 260px;
+    outline: none; /* it takes focus only from a press on it, never a Tab */
 }
 
 /* Quiet: where you are, not something to do. */
@@ -112,6 +113,13 @@
 
 .location-choice:hover {
     background-color: var(--kv-grey);
+}
+
+/* All of them, under a line. */
+.location-list > li:last-child {
+    margin-top: var(--kv-space-1);
+    padding-top: var(--kv-space-1);
+    border-top: 1px solid var(--kv-line-faint);
 }
 
 .location-choice.kv-selected {

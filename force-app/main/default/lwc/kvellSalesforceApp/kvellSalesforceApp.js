@@ -4,17 +4,22 @@ import applyChange from '@salesforce/apex/KvellController.applyChange';
 import changesSince from '@salesforce/apex/KvellController.changesSince';
 import loadHistory from '@salesforce/apex/KvellController.loadHistory';
 import sendMessages from '@salesforce/apex/KvellController.sendMessages';
+import whoCanOpen from '@salesforce/apex/KvellAccess.whoCanOpen';
 import USER_ID from '@salesforce/user/Id';
 import { toCenterData } from 'c/kvellRecords';
 import { noticeOf } from 'c/kvellChangeWords';
 import { saveSequence } from 'c/kvellSave';
 import { showLocation } from 'c/kvellAutosave';
 import { newLocationChange } from 'c/kvellLocations';
+import { atAGlance } from 'c/kvellRoundUp';
 import { word, aWord } from 'c/kvellWords';
 import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
 import { todayIn } from 'c/coverageRules';
 
 const LOOK_EVERY = 20000; // how often to look for changes made elsewhere while the tab is in view (HIST-11)
+const READ_ALL_EVERY = 120000; // how often All locations is read again while it is on screen (SHOW-141)
+// ACCESS-47, as KvellLocations.NONE_TO_OPEN.
+const NONE_TO_OPEN = 'There is nothing in Kvell you can open. Ask whoever looks after Kvell to let you in.';
 const LAST_LOCATION = 'kvell.location'; // where this browser remembers the location last shown (SHOW-138)
 
 /**
@@ -58,6 +63,12 @@ export default class KvellSalesforceApp extends LightningElement {
     leaving = false; // on the way to another location: the screens have gone, their saves are finishing
     visit = { key: 1, moved: false }; // one for each location shown, so the frame starts afresh at each
     lost = null; // the `here` that can't be opened any more, while its screens go
+    shut = ''; // why nothing more can be saved: the last location the admin had can't be opened any more (ACCESS-47)
+    nowhere = false; // Kvell opened with nothing the admin can open: no screens, nothing to create
+    access = null; // who can open this location, once Setup asks (SETUP-100)
+    overview = null; // All locations' lines, while it is on screen (SHOW-140)
+    reading = null; // the reading of them under way
+    readAt = 0; // when the last one began
     announced = ''; // the location now shown, once its records are there, for screen readers
     unsure = false; // whether a location was added can't be told: the locations are read again before another is
     unsaid = []; // what was refused on the way to another location, said there
@@ -84,8 +95,11 @@ export default class KvellSalesforceApp extends LightningElement {
     connectedCallback() {
         this.gone = false;
         this.openOnToday();
-        this.timer = setInterval(() => this.lookForChanges(), LOOK_EVERY);
-        this.onFocus = () => this.lookForChanges();
+        this.onFocus = () => {
+            this.lookForChanges();
+            this.readAllAgain();
+        };
+        this.timer = setInterval(this.onFocus, LOOK_EVERY);
         window.addEventListener('focus', this.onFocus);
         document.addEventListener('visibilitychange', this.onFocus);
     }
@@ -125,7 +139,7 @@ export default class KvellSalesforceApp extends LightningElement {
     // ---------- locations (D119) ----------
 
     get visits() {
-        return [this.visit];
+        return this.nowhere ? [] : [this.visit];
     }
 
     /** An event from a frame since replaced (another location is shown now): dropped. */
@@ -146,6 +160,7 @@ export default class KvellSalesforceApp extends LightningElement {
     async goTo(id, why = '') {
         if (!id || this.leaving || this.gone || id === this.here.id) return;
         const from = this.nameOf(this.here.id);
+        const name = this.nameOf(id); // before a read on the way may say it can't be opened
         this.leaving = true;
         this.error = undefined;
         this.unsaid = [];
@@ -160,7 +175,7 @@ export default class KvellSalesforceApp extends LightningElement {
             await drawn();
         } while (last !== this.queue || added !== this.adding);
         const refused = [...new Set(this.unsaid)].join(' ');
-        this.open(id, [why, refused && `${from ? `${from}: ` : ''}${refused}`].filter(Boolean).join(' '));
+        this.open(id, [why, refused && `${from ? `${from}: ` : ''}${refused}`].filter(Boolean).join(' '), name);
     }
 
     nameOf(id) {
@@ -174,8 +189,8 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     /** The location shown from now on, loaded from scratch. */
-    open(id, said = '') {
-        this.here = { id };
+    open(id, said = '', name = this.nameOf(id)) {
+        this.here = { id, name };
         this.location = id;
         this.visit = { key: this.visit.key + 1, moved: true };
         this.leaving = false;
@@ -195,6 +210,11 @@ export default class KvellSalesforceApp extends LightningElement {
         this.known = new Set();
         this.undoable = null;
         this.history = null;
+        this.shut = '';
+        this.nowhere = false;
+        this.access = null;
+        this.overview = null;
+        this.reading = null;
         this.error = undefined;
         this.notice = said ? { text: said } : null;
         this.announced = '';
@@ -205,6 +225,10 @@ export default class KvellSalesforceApp extends LightningElement {
     async handleAddLocation(event) {
         if (this.isStale(event) || this.leaving) return;
         const { name, token } = event.detail;
+        if (this.shut) {
+            this.notAdded(token, this.shut);
+            return;
+        }
         const { here } = this;
         let made = null;
         this.adding = Promise.all([this.queue, this.adding]).then(async () => {
@@ -278,7 +302,13 @@ export default class KvellSalesforceApp extends LightningElement {
             const answer = await loadCenter({ fromDate: from, toDate: to, locationId: here.id });
             if (ticket !== this.latest) return;
             const arrived = answer?.location ?? undefined;
-            const last = this.nameOf(here.id);
+            const last = this.nameOf(here.id) ?? here.name;
+            if (!arrived && (answer?.noneToOpen || (here.id && this.data))) {
+                this.letOut(last, { from, to });
+                return;
+            }
+            this.shut = '';
+            this.nowhere = false;
             this.locations = answer?.locations ?? [];
             const data = toCenterData(answer?.records ?? {});
             const another = here.id && arrived && arrived !== here.id;
@@ -298,7 +328,8 @@ export default class KvellSalesforceApp extends LightningElement {
             }
             if (this.visit.moved && !this.visit.said) {
                 this.visit = { ...this.visit, said: true };
-                if (why) this.notice = { text: why };
+                // With what was refused on the way here, if anything was (SHOW-137).
+                if (why) this.notice = { text: [why, this.notice?.text].filter(Boolean).join(' ') };
                 this.announced = `Now showing ${this.nameOf(arrived) ?? data.center.name}.`;
             }
             this.error = undefined;
@@ -316,6 +347,22 @@ export default class KvellSalesforceApp extends LightningElement {
         } finally {
             if (ticket === this.latest) this.loading = null;
         }
+    }
+
+    /**
+     * ACCESS-47: there is a location, but none the admin can open. What is on screen stays as it was
+     * and saves nothing more; with nothing on screen, that is all there is. Never the first setup.
+     */
+    letOut(last, range) {
+        this.locations = [];
+        if (this.data) {
+            this.shut = `${last ?? this.data.center.name} can't be opened any more, so nothing more can be saved there.`;
+            this.error = this.shut;
+            this.failed = range;
+            return;
+        }
+        this.nowhere = true;
+        this.error = [NONE_TO_OPEN, this.notice?.text].filter(Boolean).join(' ');
     }
 
     /** Today at the center. A time zone Salesforce's browser doesn't know is shown, not hidden. */
@@ -341,8 +388,74 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     /** A screen was chosen: today is worked out again. */
-    handleShown() {
+    handleShown(event) {
+        if (this.isStale(event)) return;
         this.refreshToday();
+        if (event.detail?.screen === 'locations') this.readAll();
+        else this.overview = this.reading = null;
+    }
+
+    // ---------- every location (SHOW-140, SHOW-141) ----------
+
+    /** Every location's counts today, read one at a time as its own screens read them; nothing read is kept but the counts. */
+    async readAll() {
+        const reading = {};
+        this.reading = reading;
+        this.readAt = Date.now();
+        const last = this.overview ?? [];
+        const all = this.locations;
+        this.overview = all.map(({ id, name }) => ({ id, name, loading: true, ...last.find((r) => r.id === id) }));
+        for (const { id, name } of all) {
+            let row;
+            try {
+                row = { id, name, counts: atAGlance(await this.readOne(id)) };
+            } catch {
+                row = { id, name, failed: true };
+            }
+            if (reading !== this.reading) return; // left, or begun again
+            this.overview = this.overview.map((r) => (r.id === id ? row : r));
+        }
+    }
+
+    readAllAgain() {
+        if (this.reading && document.visibilityState !== 'hidden' && Date.now() - this.readAt >= READ_ALL_EVERY) this.readAll();
+    }
+
+    /** One location's records and its today, read over the dates its own screens open with (openOnToday). */
+    async readOne(id) {
+        const read = async (date) => {
+            const { from, to } = windowAround(date);
+            const answer = await loadCenter({ fromDate: from, toDate: to, locationId: id });
+            if (answer?.location !== id) throw new Error('another location answered');
+            return { ...toCenterData(answer.records), range: { from, to } };
+        };
+        let data = await read(todayIn(undefined, Date.now()));
+        let today;
+        try {
+            today = todayIn(data.center.timeZone, Date.now());
+        } catch {
+            today = todayIn(undefined, Date.now());
+        }
+        const needed = neededForToday(today);
+        if (!holdsAll(data.range, needed.from, needed.to)) data = await read(today);
+        return { data, today };
+    }
+
+    // ---------- who can open this location (SETUP-100) ----------
+
+    handleNeedAccess(event) {
+        if (!this.isStale(event)) this.readAccess();
+    }
+
+    async readAccess() {
+        const { here } = this;
+        let access;
+        try {
+            access = await whoCanOpen({ locationId: here.id });
+        } catch (e) {
+            access = { ...this.access, error: messageOf(e) };
+        }
+        if (here === this.here) this.access = access;
     }
 
     /**
@@ -377,6 +490,14 @@ export default class KvellSalesforceApp extends LightningElement {
         if (this.isStale(event)) return undefined;
         const { change } = event.detail;
         const { here } = this;
+        if (this.shut) {
+            // ACCESS-47: said, and kept where it was typed.
+            this.queue = this.queue.then(() => {
+                this.refused(this.shut);
+                if (change.token) this.saved = { token: change.token, ok: false, error: this.shut, said: null };
+            });
+            return this.queue;
+        }
         let begun = false;
         const begin = () => {
             begun = true;
@@ -386,7 +507,11 @@ export default class KvellSalesforceApp extends LightningElement {
             if (here === this.here) this.saidAfter(change, result);
         };
         this.queue = this.saver.save(change, { begin, seen: this.seen }).then(
-            (result) => said(result),
+            async (result) => {
+                // Read again before the answer, so the screen goes from one to the other (SETUP-101).
+                if (change.type === 'whoOpens' && here === this.here) await this.readAccess();
+                said(result);
+            },
             // Whatever went wrong is said and answered, and the tab goes on looking for changes.
             (e) => said(begun ? { ok: false, unknown: outcomeUnknown(e), message: messageOf(e), entryIds: [] } : null)
         );
@@ -418,7 +543,7 @@ export default class KvellSalesforceApp extends LightningElement {
         this.undoable = this.saver.undoable();
         // A change whose outcome can't be told says so, in words of its own (SHOW-134, MSG-42).
         const unknown = !result.ok && (result.unknown || result.answer?.unknown);
-        const failed = result.ok ? null : unknown ? unknownWords(change) : result.message || messageOf(null);
+        const failed = result.ok ? null : unknown ? unknownWords(change) : this.shut || result.message || messageOf(null);
         // An undo refused is said beside Undo, unless that frame is going.
         if (failed && (change.type !== 'undo' || this.leaving)) this.refused(failed);
         if (result.draftProblem) {
@@ -426,6 +551,7 @@ export default class KvellSalesforceApp extends LightningElement {
             this.refused(result.draftProblem);
             if (error) this.error = `${error} ${result.draftProblem}`;
         }
+        if (this.shut) this.error = this.shut;
         this.saving--;
         if (change.token) this.saved = { token: change.token, ok: !failed, error: failed, said: result.said };
     }
@@ -490,7 +616,7 @@ export default class KvellSalesforceApp extends LightningElement {
      * 2 covers added."). A failed look is tried again next time, unsaid.
      */
     async lookForChanges() {
-        if (document.visibilityState === 'hidden' || !this.data || !this.since || this.saving || this.loading || this.looking) return;
+        if (document.visibilityState === 'hidden' || !this.data || this.shut || !this.since || this.saving || this.loading || this.looking) return;
         this.looking = true;
         const { here } = this;
         try {
@@ -505,6 +631,7 @@ export default class KvellSalesforceApp extends LightningElement {
             await this.settled();
             if (here !== this.here) return;
             this.notice = { text: noticeOf(elsewhere, answer.me, this.data?.words) };
+            if (this.access) this.readAccess();
         } catch {
             // Looked for again in 20 seconds; a screen's own save says any real problem.
         } finally {

@@ -19,7 +19,10 @@
  * - a change happens at one location: the one it names, or the only one. What it makes belongs there,
  *   and one touching or naming another location's record is refused (HIST-21, HIST-22). With one
  *   center (or none) the records needn't say which they belong to: there is only the one.
- * Not modelled: field types and validation rules, sharing and field access, support codes, and the
+ * - a location kept to the people chosen (Only_People_Chosen__c) is open to its owner, to overseers and
+ *   to those; nobody else is answered anything of it, and only an overseer changes who (ACCESS-42 to
+ *   ACCESS-47); no location is deleted;
+ * Not modelled: field types and validation rules, any other sharing and field access, support codes, and the
  * loader's date limits other than absences, covers and marked-fine rooms in range.
  *
  * Time is a clock that moves one second with each change, so `seen` from a read is never before a
@@ -85,9 +88,10 @@ export function runsOn(d, day) {
 
 /**
  * A door over `records` (changed in place, so a test can add to them between calls).
- * `start`: the clock's first time (ms); `me`: the signed-in admin's id; `users`: { id: first name }.
+ * `start`: the clock's first time (ms); `me`: the signed-in admin's id; `users`: { id: first name }, every
+ * Kvell admin there is; `overseers`: the ids of those who open every location.
  */
-export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {} } = {}) {
+export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me] } = {}) {
     for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
     let time = start;
     let n = 0;
@@ -137,7 +141,12 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     // ---------- locations (D119, D126) ----------
 
-    const byName = () => [...records.centers].sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? '') || (a.Id < b.Id ? -1 : 1));
+    const chosen = new Set(); // `${location} ${person}`: the people chosen (ACCESS-43)
+    const opens = (person, c) => !c.Only_People_Chosen__c || overseers.includes(person) || c.OwnerId === person || chosen.has(`${c.Id} ${person}`);
+    const open = () => records.centers.filter((c) => opens(actor, c));
+    const NONE = `There is nothing in Kvell you can open. Ask whoever looks after Kvell to let you in.`;
+    const GONE = () => `That ${word('location', 'location')} isn't in Kvell any more, or isn't one you can open. Reload the page.`;
+    const byName = () => open().sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? '') || (a.Id < b.Id ? -1 : 1));
     /** The location a record of `list` belongs to, or undefined when it doesn't say. */
     function locationOf(list, r) {
         if (list === 'centers') return r.Id;
@@ -147,12 +156,48 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     }
 
     function arrive(named, nothing) {
-        const found = named ? records.centers.find((c) => c.Id === named) : records.centers.length === 1 ? records.centers[0] : null;
-        if (!found && named) throw refused(`That ${word('location', 'location')} isn't in Kvell any more, or isn't one you can open. Reload the page. ${nothing}`);
+        const all = open();
+        const found = named ? all.find((c) => c.Id === named) : all.length === 1 ? all[0] : null;
+        if (!found && named) throw refused(`${GONE()} ${nothing}`);
+        if (!all.length && records.centers.length) throw refused(`${NONE} ${nothing}`);
         if (!found && !records.centers.length) throw refused(`Set up the center first, in Setup: its name, hours and time zone. ${nothing}`);
         if (!found) throw refused(`Kvell couldn't tell which ${word('location', 'location')} that change is for. Reload the page and try again. ${nothing}`);
         here = found.Id;
     }
+
+    /** ACCESS-47, HIST-22: a location is begun from one that can be opened, or when there is none at all. */
+    function mayBegin(named) {
+        const all = open();
+        if (named ? all.some((c) => c.Id === named) : !records.centers.length) return;
+        throw refused(!all.length && records.centers.length ? `${NONE} Nothing was saved.` : `Kvell couldn't tell which ${word('location', 'location')} that change is for. Reload the page and try again. Nothing was saved.`);
+    }
+
+    /** ACCESS-43: who may open a location. */
+    function whoOpens(step, seen) {
+        if (step.id !== here) throw refused(`That belongs to another ${word('location', 'location')}. Nothing was saved.`);
+        const current = held('Kvell_Center__c', step.id, step.name || 'It');
+        if (modified(current) > seen) throw changed(changedText(current, step.name || 'It'));
+        if (!overseers.includes(actor)) throw refused(`Only a Kvell overseer can change who can open this ${word('location', 'location')}. Nothing was saved.`);
+        const before = {};
+        const after = {};
+        if (typeof step.everyone === 'boolean') {
+            before.everyone = !current.Only_People_Chosen__c;
+            after.everyone = step.everyone;
+            write('Kvell_Center__c', step.id, { Only_People_Chosen__c: !step.everyone });
+        } else if (step.add) {
+            if (!(step.add in users)) throw refused('That person isn\'t a Kvell admin now, so they can\'t be chosen. Nothing was saved.');
+            chosen.add(`${step.id} ${step.add}`);
+            after.added = step.add;
+        } else {
+            chosen.delete(`${step.id} ${step.remove}`);
+            after.removed = step.remove;
+        }
+        return entry('Kvell_Center__c', step.id, 'whoOpens', step.name || 'It', before, after);
+    }
+
+    const notWhoOpens = (o, field) => {
+        if (o === 'Kvell_Center__c' && (field === 'OwnerId' || field === 'Only_People_Chosen__c')) throw refused(`Who can open this ${word('location', 'location')} is changed in Setup. Nothing was saved.`);
+    };
 
     /** HIST-21: every record `named` touches or points at (any id anywhere in it) must belong here. */
     function stay(named, nothing = 'Nothing was saved.') {
@@ -231,6 +276,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         here = null;
         // A change that begins by adding a location happens at the new one (create).
         if (steps[0].op !== 'create' || steps[0].o !== 'Kvell_Center__c') arrive(change.location, 'Nothing was saved.');
+        else mayBegin(change.location);
         stay(steps);
         const touched = [];
         const made = {};
@@ -243,6 +289,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 touched.push(update(step, seen, made));
             } else if (step.op === 'delete') touched.push(...del(step, seen, takenOff));
             else if (step.op === 'links') touched.push(...links(step, seen, made));
+            else if (step.op === 'whoOpens') touched.push(whoOpens(step, seen));
             else throw refused('Kvell doesn\'t know how to make that change.');
         }
         stay(touched); // what the steps took with them, too
@@ -316,7 +363,13 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         notACover(o);
         if (o === 'Kvell_Center__c' && here) throw refused(`A new ${word('location', 'location')} is added on its own. Nothing was saved.`);
         const fields = {};
-        for (const [field, value] of Object.entries(step.fields ?? {})) if (field !== 'Id') fields[field] = resolve(value, made);
+        for (const [field, value] of Object.entries(step.fields ?? {})) {
+            if (field === 'Id') continue;
+            notWhoOpens(o, field);
+            fields[field] = resolve(value, made);
+        }
+        // ACCESS-44: one added while another exists is kept to the people chosen; its adder owns it.
+        if (o === 'Kvell_Center__c') Object.assign(fields, { Only_People_Chosen__c: records.centers.length > 0, OwnerId: actor });
         if (ownsField(o)) fields.Center__c = here;
         // The first of several: what was there before belonged to the only one there was.
         if (o === 'Kvell_Center__c' && records.centers.length === 1) {
@@ -338,6 +391,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const after = {};
         for (const [field, value] of Object.entries(step.fields ?? {})) {
             if (field === 'Id' || field === 'Center__c') continue;
+            notWhoOpens(o, field);
             before[field] = current[field] ?? null;
             after[field] = resolve(value, made);
         }
@@ -347,6 +401,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     function del(step, seen, takenOff) {
         const o = objectOf(step);
+        if (o === 'Kvell_Center__c') throw refused(`Kvell doesn't remove ${word('locations', 'locations')}. Nothing was saved.`);
         if (takenOff.has(step.id)) return []; // a cover this change already took off with its program day (ACT-75)
         const label = step.name || o;
         const current = held(o, step.id, label);
@@ -462,6 +517,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (done.undoes) throw refused('That was already an undo.');
         if (history.some((e) => e.undoes === done.id)) throw refused('That change was already undone.');
         if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Kvell doesn't remove ${word('locations', 'locations')}, so that can't be undone.`);
+        if (done.records.some((r) => r.op === 'whoOpens')) throw refused(`Who can open this ${word('location', 'location')} is changed in Setup, so that can't be undone.`);
         stay(done.records, 'Nothing was undone.');
         const since = Date.parse(done.at);
         const remade = {};
@@ -543,9 +599,18 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             const locations = byName().map((c) => ({ id: c.Id, name: c.Name }));
             const mine = (locations.find((l) => l.id === location) ?? locations[0])?.id ?? null;
             const out = clone(records);
-            if (locations.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
+            if (records.centers.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
             if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => r.Date__c >= from && r.Date__c <= to);
-            return { now: at, me, location: mine, locations, records: out };
+            return { now: at, me, location: mine, locations, noneToOpen: !locations.length && records.centers.length > 0, records: out };
+        },
+        /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */
+        whoCanOpen(location) {
+            const c = open().find((x) => x.Id === location);
+            if (!c) throw new Error(GONE());
+            const canChange = overseers.includes(me);
+            const how = (id) => (overseers.includes(id) ? 'overseer' : c.OwnerId === id ? 'owner' : chosen.has(`${c.Id} ${id}`) ? 'chosen' : null);
+            const people = Object.entries(users).map(([id, name]) => ({ id, name, opens: opens(id, c), how: how(id) })).filter((p) => canChange || p.opens);
+            return { location, everyone: !c.Only_People_Chosen__c, canChange, more: false, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
         },
         /** One change through the door, as KvellDoor.apply answers it; `by` plays another admin. */
         apply(change, { by = me } = {}) {

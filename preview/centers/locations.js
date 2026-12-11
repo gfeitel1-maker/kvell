@@ -2,7 +2,7 @@
  * Three locations in one Salesforce (D119, D126), of different shapes: Birch, a small center with
  * part-timers; Maple, split shifts, other hours, ratios and time zone; and Willow, just added, with
  * one room and nobody yet (it opens on the first setup). Birch and Maple each have teachers of the
- * same names, who are different people (D128). Every name is invented.
+ * same names, who are different people (D128). Willow is kept to the people chosen (ACCESS-44). Every name is invented.
  */
 import { smallExampleCenter } from './small.js';
 import { splitExampleCenter } from './split.js';
@@ -31,7 +31,7 @@ function withOwnIds(data, prefix) {
     return rename(data);
 }
 
-/** [{ id, data }], each location's id and records in the rules' shape. */
+/** [{ id, data, chosenOnly? }], each location's id and records in the rules' shape. */
 export function exampleLocations(day) {
     const birch = withOwnIds(smallExampleCenter(day), 'birch');
     const maple = withOwnIds(splitExampleCenter(day), 'maple');
@@ -48,6 +48,7 @@ export function exampleLocations(day) {
         },
         {
             id: 'willow',
+            chosenOnly: true,
             data: {
                 ...willow,
                 center: { ...willow.center, name: 'Willow Example', openTime: '09:00', closeTime: '13:00', openWeekdays: [1, 3, 5], timeZone: 'America/Chicago' },
