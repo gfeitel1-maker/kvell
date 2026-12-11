@@ -256,7 +256,7 @@ private class KvellAccessTest {
         update new Kvell_Center__c(Id = cedarId, OwnerId = who('Blake').Id);
         Kvell_Age_Group__c toddlers = new Kvell_Age_Group__c(Center__c = cedarId, Name = 'Toddlers', Children_Per_Teacher__c = 4);
         insert toddlers;
-        Kvell_Program__c gym = new Kvell_Program__c(Center__c = cedarId, Name = 'Gym', Active__c = true, Place__c = 'Gym', Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0), Age_Group__c = toddlers.Id, Staff_Needed__c = 1);
+        Kvell_Program__c gym = new Kvell_Program__c(Center__c = cedarId, Name = 'Gym', Active__c = true, Place__c = 'Gym', Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0), Age_Group__c = toddlers.Id, Child_Count__c = 8);
         insert gym;
         insert new Kvell_Program_Day__c(Center__c = cedarId, Program__c = gym.Id, Date__c = MONDAY);
         Map<String, Object> removal = new Map<String, Object>{ 'op' => 'removeLocation', 'o' => 'Kvell_Center__c', 'id' => cedarId, 'name' => 'Cedar Example' };
@@ -292,7 +292,7 @@ private class KvellAccessTest {
     static void theOnlyLocationAnAdminCanOpenIsNeverRemoved() {
         walls();
         Id birchId = birch();
-        System.runAs(who('Dana')) {
+        System.runAs(who('Blake')) {
             Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Center__c WITH USER_MODE]);
             Assert.areEqual('This is the only location you can open, so it isn\'t removed. Nothing was saved.', refusal(change(birchId, new List<Object>{
                 new Map<String, Object>{ 'op' => 'removeLocation', 'o' => 'Kvell_Center__c', 'id' => birchId, 'name' => 'Birch Example' }
