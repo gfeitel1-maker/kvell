@@ -68,6 +68,6 @@ apart (`docs/data.md`, Locations), so a wall doesn't rest on Kvell's own code as
 What this doesn't cover: a Salesforce administrator (or anyone with View All Data) sees everything, as
 in any Salesforce; a location's owner can share it from Salesforce's own pages; and if the org uses roles,
 people above an owner see the owner's locations ("Grant Access Using Hierarchies", which a custom object
-has ticked unless someone unticks it). "Who can open this location" lists whoever that lets in. Salesforce
-doesn't apply sharing rules of this kind in Apex tests, so that the rule lets every Kvell admin into an
-ordinary location is checked in the org (`skills/deploy-to-org/private-locations`), not by a test.
+has ticked unless someone unticks it). "Who can open this location" lists whoever that lets in. An
+ordinary location is shared with everyone inside the org, by Kvell's own Apex; without Kvell Admin that
+opens nothing.

@@ -380,8 +380,8 @@ describe('Salesforce files', () => {
         expect(apex.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Everywhere']);
         const [inside, beyond] = apex.split('without sharing class Everywhere');
         expect(inside).not.toMatch(/SYSTEM_MODE/);
-        expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([6, false]);
-        expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Boolean any() {', 'Set<Id> openTo(Set<Id> people) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
+        expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([7, false]);
+        expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Boolean any() {', 'Set<Id> openTo(Set<Id> people) {', 'Set<Id> limited(List<Kvell_Center__c> locations) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
     });
 
     test('DATA-5 the loader only reads', () => {
@@ -444,16 +444,22 @@ describe('Salesforce files', () => {
             e.isDirectory() ? everything(path.join(dir, e.name)) : [e.name]);
         const grants = everything(path.join(root, '..', '..', '..', 'force-app'))
             .filter((f) => /\.(profile|permissionset|permissionsetgroup|mutingpermissionset|sharingRules|role)-meta\.xml$/.test(f));
-        expect(grants.sort()).toEqual(['Kvell_Admin.permissionset-meta.xml', 'Kvell_Center__c.sharingRules-meta.xml', 'Kvell_Overseer.permissionset-meta.xml', 'Kvell_Time_Off_Form.permissionset-meta.xml']);
+        expect(grants.sort()).toEqual(['Kvell_Admin.permissionset-meta.xml', 'Kvell_Overseer.permissionset-meta.xml', 'Kvell_Time_Off_Form.permissionset-meta.xml']);
     });
 
-    test('ACCESS-42 ACCESS-44 the one sharing rule: a location not kept to the people chosen is every internal user\'s to save at, and nobody outside\'s', () => {
-        const rules = parse(path.join(root, 'sharingRules/Kvell_Center__c.sharingRules-meta.xml'));
-        expect([...rules.documentElement.children].map((e) => e.tagName)).toEqual(['sharingCriteriaRules']);
-        const rule = rules.documentElement.children[0];
-        expect(['accessLevel', 'field', 'operation', 'value'].map((t) => text(rule, t))).toEqual(['Edit', 'Only_People_Chosen__c', 'equals', 'False']);
-        expect([...rule.getElementsByTagName('sharedTo')[0].children].map((e) => e.tagName)).toEqual(['allInternalUsers']);
-        // So a location there before the box was, its box unticked, stays everyone's.
+    test('ACCESS-42 ACCESS-44 a location not kept to the people chosen is shared by Kvell\'s own trigger, with everyone inside the org and nobody outside, and a share that fails is never passed over', () => {
+        expect(fs.existsSync(path.join(root, 'sharingRules'))).toBe(false); // an unmanaged package may not carry one
+        const trigger = fs.readFileSync(path.join(root, 'triggers/KvellCenter.trigger'), 'utf8');
+        expect(trigger).toMatch(/on Kvell_Center__c \(before insert, after insert, after update, before delete\)/);
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellAccess.cls'), 'utf8');
+        const share = apex.slice(apex.indexOf('static void share('), apex.indexOf('/** Text as a person'));
+        expect(share).toContain("[SELECT Id FROM Group WHERE Type = 'Organization' WITH SYSTEM_MODE]");
+        expect(share).not.toMatch(/\bcatch\b|,\s*false\s*[,)]/);
+        // The script for locations there before the trigger shares them just the same, and stops when refused.
+        const script = fs.readFileSync(path.join(__dirname, '../skills/deploy-to-org/private-locations/share-locations.apex'), 'utf8');
+        for (const part of ["Type = 'Organization'", 'RowCause.Every_Kvell_Admin__c', "AccessLevel = 'Edit'"]) expect(script).toContain(part);
+        expect(script).not.toMatch(/\bcatch\b|Database\./);
+        // A location there before the box was, its box unticked, stays everyone's.
         const center = objects.find((o) => o.api === 'Kvell_Center__c');
         expect(text(center.fields.find((f) => f.file === 'Only_People_Chosen__c.field-meta.xml').doc, 'defaultValue')).toBe('false');
         expect([text(center.doc, 'sharingModel'), text(center.doc, 'externalSharingModel')]).toEqual(['Private', 'Private']);
@@ -463,7 +469,9 @@ describe('Salesforce files', () => {
         const set = parse(path.join(root, 'permissionsets/Kvell_Overseer.permissionset-meta.xml'));
         expect([...set.getElementsByTagName('objectPermissions')].map((p) => [text(p, 'object'), text(p, 'viewAllRecords'), text(p, 'modifyAllRecords')])).toEqual([['Kvell_Center__c', 'true', 'true']]);
         expect([...set.getElementsByTagName('customPermissions')].map((p) => [text(p, 'name'), text(p, 'enabled')])).toEqual([['Kvell_Overseer', 'true']]);
-        for (const tag of ['fieldPermissions', 'classAccesses', 'userPermissions', 'pageAccesses']) expect(set.getElementsByTagName(tag)).toHaveLength(0);
+        // It reads the box saying which are limited, so its holder can run the script that shares the rest.
+        expect([...set.getElementsByTagName('fieldPermissions')].map((p) => [text(p, 'field'), text(p, 'editable')])).toEqual([['Kvell_Center__c.Only_People_Chosen__c', 'false']]);
+        for (const tag of ['classAccesses', 'userPermissions', 'pageAccesses']) expect(set.getElementsByTagName(tag)).toHaveLength(0);
         for (const other of ['Kvell_Admin', 'Kvell_Time_Off_Form']) {
             const doc = parse(path.join(root, `permissionsets/${other}.permissionset-meta.xml`));
             for (const p of doc.getElementsByTagName('objectPermissions')) expect([other, text(p, 'object'), text(p, 'viewAllRecords'), text(p, 'modifyAllRecords')]).toEqual([other, text(p, 'object'), 'false', 'false']);
@@ -478,6 +486,7 @@ describe('Salesforce files', () => {
         expect(apex.match(/@AuraEnabled\s+public static \S+ \S+ \w+/g).join()).toMatch(/whoCanOpen$/);
         const calls = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls') && /KvellAccess\.change\(/.test(fs.readFileSync(path.join(root, 'classes', f), 'utf8')));
         expect(calls).toEqual(['KvellDoor.cls']);
+        expect(apex.match(/\bcatch\b/g)).toHaveLength(1); // text that isn't an Id
         expect(apex.slice(apex.indexOf('> change(Id location')).trimStart().split('\n')[1]).toContain('if (!isOverseer())');
     });
 

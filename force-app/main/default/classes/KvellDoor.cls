@@ -167,9 +167,9 @@ public with sharing class KvellDoor {
     }
 
     /** ACCESS-43: what says who may open a location is never set as a plain field, by anyone. */
-    private static void notWhoOpens(String o, Schema.DescribeFieldResult f) {
+    private static void notWhoOpens(String o, Schema.DescribeFieldResult f, String nothing) {
         if (o == 'Kvell_Center__c' && (f.getName() == 'OwnerId' || f.getName() == 'Only_People_Chosen__c')) {
-            throw new RefusalException('Who can open this ' + word('location', 'location') + ' is changed in Setup. Nothing was saved.');
+            throw new RefusalException('Who can open this ' + word('location', 'location') + ' is changed in Setup. ' + nothing);
         }
     }
 
@@ -401,7 +401,7 @@ public with sharing class KvellDoor {
             if (field == 'Id') continue;
             Object value = resolve(given.get(field), made);
             Schema.DescribeFieldResult f = describe(fieldMap, o, field);
-            notWhoOpens(o, f);
+            notWhoOpens(o, f, 'Nothing was saved.');
             record.put(field, typed(f, value));
             after.put(field, plain(record.get(field)));
         }
@@ -428,7 +428,7 @@ public with sharing class KvellDoor {
         List<String> names = new List<String>();
         for (String field : given.keySet()) {
             if (field == 'Id' || field == 'Center__c') continue; // nothing moves to another location (D126)
-            notWhoOpens(o, describe(fieldMap, o, field));
+            notWhoOpens(o, describe(fieldMap, o, field), 'Nothing was saved.');
             names.add(field);
         }
         SObject current = locked(o, id, names, name(step, o), 'Nothing was saved.');
@@ -744,6 +744,7 @@ public with sharing class KvellDoor {
                 touched.add(entry(o, id, 'delete', label, was, null));
             } else if (op == 'update') {
                 List<String> names = new List<String>(before == null ? new Set<String>() : before.keySet());
+                for (String field : names) notWhoOpens(o, describe(fieldMap, o, field), 'Nothing was undone.');
                 SObject current = locked(o, id, names, label, 'Nothing was undone.');
                 if ((Datetime) current.get('LastModifiedDate') > since) throw new ChangedSinceException(changedText(current, label, 'Nothing was undone.'));
                 SObject record = Schema.getGlobalDescribe().get(o).newSObject(id);
@@ -759,6 +760,7 @@ public with sharing class KvellDoor {
                 Map<String, Object> made = new Map<String, Object>();
                 for (String field : before.keySet()) {
                     Schema.DescribeFieldResult f = describe(fieldMap, o, field);
+                    notWhoOpens(o, f, 'Nothing was undone.');
                     if (!f.isCreateable()) continue;
                     record.put(field, typed(f, remapped(before.get(field), remade)));
                 }

@@ -57,7 +57,7 @@ private class KvellAccessTest {
         User stranger = who('Sam');
         System.runAs(stranger) {
             Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Center__c WITH USER_MODE],
-                'Salesforce doesn\'t keep locations private here yet: deploy skills/deploy-to-org/private-locations, step 1, first');
+                'Salesforce doesn\'t keep locations private here yet: deploy skills/deploy-to-org/private-locations, step 2, first');
         }
         choose('Dana', maple());
         choose('Blake', birch());
@@ -103,6 +103,7 @@ private class KvellAccessTest {
     @IsTest
     static void aDirectorLoadsTheirLocationAndNothingOfTheOtherNotEvenItsName() {
         walls();
+        Test.startTest();
         Id mapleId = maple();
         Id birchId = birch();
         System.runAs(who('Blake')) {
@@ -270,6 +271,9 @@ private class KvellAccessTest {
         insert new List<Kvell_Center__c>{ bare('One'), bare('Two') };
         Assert.isFalse([SELECT Only_People_Chosen__c FROM Kvell_Center__c WHERE Name = 'One'].Only_People_Chosen__c);
         Assert.isTrue([SELECT Only_People_Chosen__c FROM Kvell_Center__c WHERE Name = 'Two'].Only_People_Chosen__c);
+        System.runAs(who('Sam')) {
+            Assert.areEqual('One', [SELECT Name FROM Kvell_Center__c WITH USER_MODE].Name);
+        }
     }
 
     private static Kvell_Center__c bare(String name) {
@@ -394,6 +398,7 @@ private class KvellAccessTest {
     @IsTest
     static void anOverseerSeesEveryKvellAdminAndWhichOfThemCanOpenIt() {
         walls();
+        Test.startTest();
         Map<String, Map<String, Object>> people = listed(who('Oakley'), maple());
         Assert.areEqual(new Set<String>{ 'Dana', 'Blake', 'Sam', 'Oakley' }, people.keySet(), 'Kvell admins only');
         Assert.areEqual('chosen', people.get('Dana').get('how'));
@@ -427,6 +432,153 @@ private class KvellAccessTest {
                     Assert.areEqual(GONE, e.getMessage());
                 }
             }
+        }
+    }
+
+    // ACCESS-44 ACCESS-42
+    @IsTest
+    static void unlimitedItIsEveryAdminsToSaveAtAndLimitedAgainItIsNot() {
+        walls();
+        Id mapleId = maple();
+        for (Boolean everyone : new List<Boolean>{ true, true, false, false, true }) {
+            Assert.areEqual(true, sent(who('Oakley'), mapleId, new Map<String, Object>{ 'everyone' => everyone }).get('ok'));
+            Assert.areEqual(everyone ? 1 : 0, everyoneShares(mapleId), 'one share, never two');
+            System.runAs(who('Sam')) {
+                Assert.areEqual(everyone ? 1 : 0, [SELECT COUNT() FROM Kvell_Center__c WITH USER_MODE]);
+                if (everyone) update as user new Kvell_Room__c(Id = KvellTestLocations.one('Kvell_Room__c', mapleId), Child_Count__c = 9);
+            }
+        }
+        System.runAs(who('Dana')) {
+            Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Center__c WITH USER_MODE], 'someone chosen all along');
+        }
+    }
+
+    // ACCESS-44
+    @IsTest
+    static void aShareSalesforceRefusesStopsTheSave() {
+        walls();
+        Id mapleId = maple();
+        Kvell_Center__c here = new Kvell_Center__c(Id = birch(), Only_People_Chosen__c = false);
+        try {
+            KvellAccess.share(new List<Kvell_Center__c>{ here, new Kvell_Center__c(Id = mapleId.to15().left(12) + 'zzz', Only_People_Chosen__c = false) });
+            Assert.fail('swallowed');
+        } catch (DmlException e) {
+            Assert.areEqual(0, everyoneShares(birch()), 'all or nothing');
+        }
+    }
+
+    private static Integer everyoneShares(Id location) {
+        Id inside = [SELECT Id FROM Group WHERE Type = 'Organization'].Id;
+        return [SELECT COUNT() FROM Kvell_Center__Share WHERE ParentId = :location AND UserOrGroupId = :inside AND AccessLevel = 'Edit'];
+    }
+
+    // ACCESS-46
+    @IsTest
+    static void whoCanOpenItIsWhatSalesforceHasNotWhatTheBoxSays() {
+        walls();
+        Id mapleId = maple();
+        Assert.areEqual(true, sent(who('Oakley'), mapleId, new Map<String, Object>{ 'everyone' => true }).get('ok'));
+        Id inside = [SELECT Id FROM Group WHERE Type = 'Organization'].Id;
+        delete [SELECT Id FROM Kvell_Center__Share WHERE ParentId = :mapleId AND UserOrGroupId = :inside];
+        System.runAs(who('Oakley')) {
+            Assert.areEqual(false, KvellAccess.whoCanOpen(mapleId).get('everyone'));
+        }
+        Map<String, Map<String, Object>> people = listed(who('Oakley'), mapleId);
+        for (String name : people.keySet()) Assert.areEqual(name == 'Dana' || name == 'Oakley', people.get(name).get('opens'), name);
+        // Said again, it is shared again.
+        Assert.areEqual(true, sent(who('Oakley'), mapleId, new Map<String, Object>{ 'everyone' => true }).get('ok'));
+        for (Map<String, Object> p : listed(who('Oakley'), mapleId).values()) Assert.areEqual(true, p.get('opens'), String.valueOf(p));
+    }
+
+    // ACCESS-43
+    @IsTest
+    static void theOwnerCanBePutOutAndItPassesToTheOverseerWhoDidIt() {
+        walls();
+        Id mapleId = maple();
+        Id sam = who('Sam').Id;
+        update new Kvell_Center__c(Id = mapleId, OwnerId = sam);
+        choose('Sam', mapleId);
+        Map<String, Object> done = sent(who('Oakley'), mapleId, new Map<String, Object>{ 'remove' => sam });
+        Assert.areEqual(true, done.get('ok'), String.valueOf(done));
+        Assert.areEqual(who('Oakley').Id, [SELECT OwnerId FROM Kvell_Center__c WHERE Id = :mapleId].OwnerId);
+        System.runAs(who('Sam')) {
+            Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Center__c WITH USER_MODE]);
+        }
+        System.runAs(who('Dana')) {
+            Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Center__c WITH USER_MODE], 'someone chosen stays');
+        }
+        Assert.areEqual(null, listed(who('Oakley'), mapleId).get('Sam').get('how'));
+        // Putting out anyone else leaves the owner.
+        choose('Sam', mapleId);
+        sent(who('Oakley'), mapleId, new Map<String, Object>{ 'remove' => sam });
+        Assert.areEqual(who('Oakley').Id, [SELECT OwnerId FROM Kvell_Center__c WHERE Id = :mapleId].OwnerId);
+    }
+
+    // ACCESS-46 ACCESS-43
+    @IsTest
+    static void someoneChosenWhoIsNoLongerAKvellAdminIsListedToBeTakenOff() {
+        walls();
+        Id mapleId = maple();
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            delete [SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :who('Dana').Id AND PermissionSet.Name = 'Kvell_Admin'];
+        }
+        choose('Sam', mapleId);
+        Map<String, Object> dana = listed(who('Oakley'), mapleId).get('Dana');
+        Assert.areEqual('gone', dana.get('how'));
+        Assert.areEqual(false, dana.get('opens'));
+        Assert.isFalse(listed(who('Sam'), mapleId).containsKey('Dana'), 'only to whoever can take them off');
+        Assert.areEqual(true, sent(who('Oakley'), mapleId, new Map<String, Object>{ 'remove' => who('Dana').Id }).get('ok'));
+        Assert.isFalse(listed(who('Oakley'), mapleId).containsKey('Dana'));
+    }
+
+    // ACCESS-43 ACCESS-46 ACCESS-25
+    @IsTest
+    static void kvellAdminAndOverseerThroughAPermissionSetGroupCount() {
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            PermissionSetGroup g = new PermissionSetGroup(DeveloperName = 'Kvell_Example', MasterLabel = 'Kvell Example');
+            insert g;
+            for (PermissionSet s : [SELECT Id FROM PermissionSet WHERE Name IN ('Kvell_Admin', 'Kvell_Overseer')]) insert new PermissionSetGroupComponent(PermissionSetGroupId = g.Id, PermissionSetId = s.Id);
+            Test.calculatePermissionSetGroup(g.Id);
+            insert new PermissionSetAssignment(AssigneeId = who('Nobody').Id, PermissionSetGroupId = g.Id);
+        }
+        Id nobody = who('Nobody').Id;
+        Assert.isTrue(KvellAccess.holders('Kvell_Admin').contains(nobody));
+        Assert.areEqual(new Set<Id>{ nobody }, KvellRequestEmail.admins(who('Nobody').Email));
+        Assert.areEqual('overseer', listed(who('Oakley'), maple()).get('Nobody').get('how'));
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            update new User(Id = nobody, IsActive = false);
+        }
+        Assert.isFalse(KvellAccess.holders('Kvell_Admin').contains(nobody));
+    }
+
+    // ACCESS-43 HIST-8
+    @IsTest
+    static void undoNeverSetsWhoCanOpenALocation() {
+        walls();
+        Id mapleId = maple();
+        System.runAs(who('Oakley')) {
+            for (Map<String, Object> was : new List<Map<String, Object>>{ new Map<String, Object>{ 'OwnerId' => who('Sam').Id }, new Map<String, Object>{ 'Only_People_Chosen__c' => false } }) {
+                Kvell_Change__c entry = new Kvell_Change__c(Center__c = mapleId, Label__c = 'Renamed it', Area__c = 'Setup', Action__c = 'Changed', Records__c = JSON.serialize(new List<Object>{
+                    new Map<String, Object>{ 'o' => 'Kvell_Center__c', 'id' => mapleId, 'op' => 'update', 'name' => 'It', 'before' => was, 'after' => was }
+                }));
+                insert entry;
+                Test.setCreatedDate(entry.Id, Datetime.now().addMinutes(5));
+                Assert.areEqual('Who can open this location is changed in Setup. Nothing was undone.',
+                    refusal(KvellController.applyChange(JSON.serialize(new Map<String, Object>{ 'undo' => entry.Id, 'location' => mapleId }))));
+            }
+        }
+    }
+
+    // SETUP-100
+    @IsTest
+    static void theScreensAreToldWhichLocationsAreLimited() {
+        walls();
+        System.runAs(who('Blake')) {
+            Assert.areEqual(true, ((List<Map<String, Object>>) KvellController.loadCenter(MONDAY, MONDAY, birch()).get('locations'))[0].get('limited'));
+        }
+        sent(who('Oakley'), birch(), new Map<String, Object>{ 'everyone' => true });
+        System.runAs(who('Blake')) {
+            Assert.areEqual(false, ((List<Map<String, Object>>) KvellController.loadCenter(MONDAY, MONDAY, birch()).get('locations'))[0].get('limited'));
         }
     }
 

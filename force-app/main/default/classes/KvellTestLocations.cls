@@ -13,7 +13,6 @@ public without sharing class KvellTestLocations {
         if (mine == null) {
             List<Kvell_Center__c> found = [SELECT Id FROM Kvell_Center__c ORDER BY CreatedDate, Id LIMIT 1];
             mine = found.isEmpty() ? add('Example Center', 'America/New_York') : found[0].Id;
-            forEveryAdmin();
         }
         return mine;
     }
@@ -22,7 +21,6 @@ public without sharing class KvellTestLocations {
     public static Id add(String name, String zone) {
         Id made = forPeopleChosen(name, zone);
         update new Kvell_Center__c(Id = made, Only_People_Chosen__c = false);
-        forEveryAdmin();
         return made;
     }
 
@@ -34,21 +32,6 @@ public without sharing class KvellTestLocations {
         );
         insert c;
         return c.Id;
-    }
-
-    /**
-     * Stands in for the sharing rule "Every Kvell admin" (sharingRules/Kvell_Center__c), which Salesforce
-     * doesn't apply in Apex tests: every location that isn't kept to the people chosen is shared with all
-     * internal users, as the rule does. What the rule itself says is checked in scripts/metadata.test.js.
-     * Where locations aren't private yet there is nothing to share, and Salesforce's refusal is passed over.
-     */
-    public static void forEveryAdmin() {
-        Id everyone = [SELECT Id FROM Group WHERE Type = 'Organization' LIMIT 1].Id;
-        List<Kvell_Center__Share> shares = new List<Kvell_Center__Share>();
-        for (Kvell_Center__c c : [SELECT Id FROM Kvell_Center__c WHERE Only_People_Chosen__c = false]) {
-            shares.add(new Kvell_Center__Share(ParentId = c.Id, UserOrGroupId = everyone, AccessLevel = 'Edit'));
-        }
-        Database.insert(shares, false);
     }
 
     private static Time at(Integer h) {

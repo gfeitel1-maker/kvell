@@ -20,8 +20,6 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     /** The most text a request keeps, as Add request allows (LEAVE-13). */
     @TestVisible
     private static final Integer MAX_TEXT = 32000;
-    /** The permission set whose active holders may forward to Kvell (ACCESS-1, ACCESS-25). */
-    private static final String ADMIN_SET = 'Kvell_Admin';
     private static final Pattern ADDRESS = Pattern.compile('[^\\s<>()\\[\\],;:"]+@[^\\s<>()\\[\\],;:"]+');
 
     @TestVisible
@@ -115,19 +113,16 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
 
     /**
      * The active Salesforce users holding Kvell Admin whose address sent it (compared without case):
-     * none, and it isn't taken. Read in system mode: who holds the set is a check, never shown, and
-     * the user the address runs as need not be able to read other users' assignments.
+     * none, and it isn't taken. Read in system mode: who holds the set (ACCESS-1, ACCESS-25) is a check,
+     * never shown, and the user the address runs as need not be able to read other users' assignments.
      */
     @TestVisible
     private static Set<Id> admins(String address) {
         Set<Id> found = new Set<Id>();
         if (String.isBlank(address)) return found;
         String wanted = address.trim();
-        for (PermissionSetAssignment a : [
-            SELECT AssigneeId FROM PermissionSetAssignment
-            WHERE PermissionSet.Name = :ADMIN_SET AND Assignee.IsActive = true AND Assignee.Email = :wanted
-            WITH SYSTEM_MODE
-        ]) found.add(a.AssigneeId);
+        Set<Id> holders = KvellAccess.holders(KvellAccess.ADMIN_SET);
+        for (User u : [SELECT Id FROM User WHERE Id IN :holders AND Email = :wanted WITH SYSTEM_MODE]) found.add(u.Id);
         return found;
     }
 

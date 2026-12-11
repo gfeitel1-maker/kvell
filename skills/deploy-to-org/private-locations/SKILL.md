@@ -1,48 +1,75 @@
 ---
 name: private-locations
-description: Make the locations in a Salesforce org that already has Kvell private (ACCESS-42), once, without locking anybody out. Use for the first deploy that makes Kvell_Center__c Private, or when that deploy's KvellAccessTest fails saying Salesforce doesn't keep locations private yet.
+description: Make the locations in a Salesforce org that already has Kvell private (ACCESS-42), once, without locking anybody out. Use for the first deploy that makes Kvell_Center__c Private, or when a deploy's tests fail saying Salesforce doesn't keep locations private yet, or with "trivial share level".
 ---
 
 # Make locations private in an org that already has Kvell
 
-Two deploys, not one. Salesforce runs a deploy's tests before its sharing changes take hold, so a
-single deploy of everything is refused by Kvell's own tests (safely: nothing changes). A dry run of
-everything is refused the same way, for good, until step 1 has really been deployed.
+**An org with no Kvell needs none of this**, a center's live ("production") one included: its locations
+are private from the start and Kvell shares the first as it is made, so `deploy-to-org` steps 1 to 5 are all.
+
+Where Kvell is already, it takes two deploys. Salesforce runs a deploy's tests before its sharing
+changes take hold, and Kvell's tests need them: one deploy of everything is refused, harmlessly, with
+"trivial share level Edit, for organization with default level Edit". A dry run of everything is refused
+the same way until step 2 has really been deployed.
 
 Plain steps for any agent with a shell and the Salesforce CLI (`sf`), run from the repository. Only
-whoever coordinates the deploy runs these. Nobody should use Kvell from step 1 until step 2 is
-done: for the few minutes Salesforce takes to work the sharing out, an admin may see no location,
-and the Kvell already there would offer its first setup.
+whoever coordinates the deploy runs these. Between step 2 and step 5 nobody should use Kvell: after
+step 2 nobody but its owner (and Salesforce's own administrators) sees a location until step 3, and
+the Kvell already there would offer its first setup.
 
-1. **The sharing alone.** In one command, first with `--dry-run`, then without:
+1. **Switch forwarded mail off**, if the org has an address for it (`deploy-to-org` step 4a); it would be
+   refused or misfiled meanwhile. A person does it: Setup (the gear, top right), **Email Services**, the
+   Kvell service, **Edit** beside its address, untick **Active**, **Save**.
+2. **The sharing alone.** In one command, first with `--dry-run`, then without:
 
    ```sh
-   sf project deploy start --target-org kvell --test-level NoTestRun --wait 20 \
+   sf project deploy start --target-org kvell --wait 20 \
      --source-dir force-app/main/default/objects/Kvell_Center__c \
-     --source-dir force-app/main/default/sharingRules \
      --source-dir force-app/main/default/customPermissions \
      --source-dir force-app/main/default/permissionsets/Kvell_Overseer.permissionset-meta.xml
    ```
 
-   Every location already there is left open to every Kvell admin: the new box is unticked.
-2. **Check that nobody is locked out, before going on.**
-   `sf data query --target-org kvell --query "SELECT Parent.Name, RowCause, AccessLevel, UserOrGroup.Name FROM Kvell_Center__Share"`
-   must list, for every location, a row with RowCause `Rule`, AccessLevel `Edit` and All Internal Users.
-   If it doesn't after a few minutes, a person recalculates: Setup (the gear, top right), **Sharing
-   Settings**, **Manage sharing settings for** Kvell Center, **Recalculate**. Check again. To go back,
-   the person sets Kvell Center to **Public Read/Write** on that same page (**Edit**), which puts it as
-   it was.
-3. **The rest**, as `deploy-to-org` steps 2 and 3 say, dry run first. Every test should pass now.
-4. **Give somebody Kvell Overseer.** Until someone holds it, nobody can change who opens a location.
-   `sf org assign permset --name Kvell_Overseer --target-org kvell` gives it to the logged-in user; for
-   another, add `--on-behalf-of <their username>`. They must hold Kvell Admin too. Give it also to the user
-   Kvell's email address runs as (`deploy-to-org` step 4a), if there is more than one location.
-5. **Check by eye.** Someone with Kvell Admin and not Kvell Overseer opens Kvell: their locations are
-   there. With several locations, Setup lists "Who can open this location".
+   It holds no Apex, so Salesforce runs no tests for it, in production either; don't add
+   `--test-level NoTestRun`, which production refuses. Every location stays open to every Kvell admin as
+   far as Kvell goes: the new box on it is unticked.
+3. **Share the locations already there, straight away.** As a Salesforce administrator:
 
-In an org with no Kvell yet, the first deploy has nobody to lock out but the same refusal: do step 1,
-then step 3. Step 1 then needs the fields, classes and triggers the object names, so deploy everything
-with `--test-level NoTestRun` instead, then run the tests on their own.
+   ```sh
+   sf org assign permset --name Kvell_Overseer --target-org kvell
+   sf apex run --target-org kvell --file skills/deploy-to-org/private-locations/share-locations.apex
+   ```
 
-Checked: step 1's dry run, and the tests against a copy of Kvell with private locations, check-only.
-Not yet checked: the real deploy, how long Salesforce takes to share, and steps 4 and 5.
+   The first lets whoever runs the second see every location, and the new box. Done means the output says
+   `Shared now:` with the number of locations. "trivial share level" means Salesforce is still making
+   locations private: wait a few minutes and run it again. Running it again is always harmless.
+4. **Check that nobody is locked out, before going on.** Three questions:
+
+   ```sh
+   sf data query --target-org kvell --query "SELECT Id FROM Group WHERE Type = 'Organization'"
+   sf data query --target-org kvell --query "SELECT ParentId, AccessLevel, UserOrGroupId FROM Kvell_Center__Share WHERE RowCause = 'Every_Kvell_Admin__c'"
+   sf data query --target-org kvell --query "SELECT Id, Name FROM Kvell_Center__c WHERE Only_People_Chosen__c = false"
+   ```
+
+   Every location the third lists must be a `ParentId` in the second, with AccessLevel `Edit` and a
+   `UserOrGroupId` that is the Id the first gives (All Internal Users; compare the Ids, since Salesforce may
+   leave that group's name blank). If one is missing, do step 3 again. If that doesn't put it right, stop
+   and go back: a person opens Setup, **Sharing Settings**, **Edit**, sets Kvell Center to **Public
+   Read/Write** and presses **Save**, which puts it as it was; then switch forwarded mail back on.
+5. **The rest**, as `deploy-to-org` steps 2 and 3 say, dry run first. Every test should pass now. From
+   here on Kvell shares each location itself.
+6. **Say who looks after all the locations.** Until somebody holds Kvell Overseer, nobody can change who
+   opens one. Step 3 gave it to the logged-in user; to give it to another,
+   `sf org assign permset --name Kvell_Overseer --target-org kvell --on-behalf-of <their username>`. They must hold
+   Kvell Admin too. Give both to the user Kvell's email address runs as, if there is more than one
+   location. Take it from the logged-in user if they shouldn't keep it (Setup, **Users**, their name,
+   **Permission Set Assignments**, **Del**).
+7. **Check by eye, then switch forwarded mail back on** (step 1, ticking **Active**). Someone with
+   Kvell Admin and not Kvell Overseer opens Kvell: their locations are there. With several locations,
+   Setup lists "Who can open this location".
+
+What has been checked, all of it check-only: step 2's deploy; and everything else, the script in step 3
+too, as tests against a copy of Kvell whose locations were new and so private from the start, which is
+also what an org with no Kvell meets. Not checked: any of it for real; how long Salesforce takes in step
+2; that the script may run in step 3 as anyone but a Salesforce administrator; a production org; and
+installing Kvell as an unmanaged package.

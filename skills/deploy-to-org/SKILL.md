@@ -11,8 +11,9 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
 1. **Connect once.** `sf org login web --alias kvell --instance-url <the org's My Domain URL>`. A
    person logs in in the browser; never type their password. Check with
    `sf org display --target-org kvell`.
-2. **Dry run first.** (In an org whose locations aren't private yet, `private-locations` comes before
-   this, once.) `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 20`.
+2. **Dry run first.** (An org that already has Kvell, its locations not private yet, takes
+   `private-locations/SKILL.md` instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
+   `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 20`.
    It changes nothing. Fix every component failure it lists, then repeat.
 3. **Deploy.** The same command without `--dry-run`. Then run the Apex tests on their own:
    `sf apex run test --target-org kvell --test-level RunLocalTests --wait 20`. A deploy once
@@ -24,6 +25,8 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    locally, and untested Apex has failed at deploy.
 4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
+   Whoever says who may open each location needs Kvell Overseer too, given the same way
+   (`--name Kvell_Overseer`); until somebody holds it, nobody can change that.
 4a. **Kvell's email address, once per org (D65).** The deploy creates the email service
    `Kvell_Requests` (`force-app/main/default/emailservices/`), but not its address: an address is an
    org setting, so a person makes it (Greg, or the center's Salesforce admin). An agent never does.
@@ -93,8 +96,14 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    Not yet checked in a real org: the page and site have passed a check-only deploy, but nobody has
    opened the form through an active site, so step 5 is its first real test. Report what it showed.
 
-8. **Adding locations to an org that already has Kvell records** (D119) takes its own steps, once:
-   `add-locations/SKILL.md`. A new org needs nothing but steps 1 to 5.
+8. **An org that already has Kvell** may need one of these first, once. A new org needs neither: steps
+   1 to 5 are all.
+   - Its locations aren't private yet (`sf data query --target-org kvell --query "SELECT
+     InternalSharingModel FROM EntityDefinition WHERE QualifiedApiName = 'Kvell_Center__c'"` says anything
+     but `Private`): `private-locations/SKILL.md`, instead of steps 2 and 3.
+   - Its records don't belong to a location yet (D119; a deploy says "Cannot add master-detail relationship
+     due to existing data rows"): `private-locations/SKILL.md` steps 1 to 4, then `add-locations/SKILL.md`,
+     whose step 4 is that skill's step 5, then its steps 6 and 7. The two have never been run together.
 
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
 

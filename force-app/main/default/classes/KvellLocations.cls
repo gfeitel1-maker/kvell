@@ -61,6 +61,11 @@ public with sharing class KvellLocations {
         return new Everywhere().openTo(people);
     }
 
+    /** Which of these are kept to the people chosen (SETUP-100). */
+    public static Set<Id> limited(List<Kvell_Center__c> locations) {
+        return new Everywhere().limited(locations);
+    }
+
     /**
      * ACCESS-44: a location added while another exists is kept to the people chosen, so nobody gets it
      * by accident; the first one is every Kvell admin's. Whoever adds it owns it, so always opens it.
@@ -150,6 +155,10 @@ public with sharing class KvellLocations {
                 open.retainAll(theirs);
             }
             return people.isEmpty() ? new Set<Id>() : open;
+        }
+
+        Set<Id> limited(List<Kvell_Center__c> locations) {
+            return new Map<Id, Kvell_Center__c>([SELECT Id FROM Kvell_Center__c WHERE Id IN :locations AND Only_People_Chosen__c = true WITH SYSTEM_MODE]).keySet();
         }
 
         Set<Id> inUse(List<Kvell_Center__c> locations) {

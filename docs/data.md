@@ -34,16 +34,18 @@ that does, so each reaches exactly one location (DATA-40). It is master-detail s
 sharing is its location's, and `Kvell_Center__c` is private: so Salesforce itself decides who sees
 what, in Kvell, reports and lists alike (ACCESS-42). An admin opens a location when
 
-- it isn't kept to the people chosen (`Only_People_Chosen__c` unticked): the sharing rule
-  `Every_Kvell_Admin` gives every internal user Read/Write, which is nothing without Kvell Admin; or
-- they own it, or were chosen: a `Kvell_Center__Share` row with Kvell's own sharing reason, `Chosen__c`,
+- it isn't kept to the people chosen (`Only_People_Chosen__c` unticked): a
+  `Kvell_Center__Share` row with the sharing reason `Every_Kvell_Admin__c` gives everyone inside the org
+  (the All Internal Users group) Read/Write, which is nothing without Kvell Admin; or
+- they own it, or were chosen: a `Kvell_Center__Share` row with the sharing reason `Chosen__c`,
   which Salesforce keeps when the owner changes. It is Read/Write because saving a detail needs Edit on
   its master; or
 - they hold Kvell Overseer (View All and Modify All on locations, so every location); or
 - Salesforce's own settings say so (a manual share, a role above the owner's, a wider permission). Kvell
   can't stop those, and shows them in "Who can open this location".
 
-The `KvellCenter` trigger ticks the box on a location added while another exists (ACCESS-44).
+The `KvellCenter` trigger ticks the box on a location added while another exists, and adds or removes
+that row as a location is saved (ACCESS-44): a sharing rule may not travel in an unmanaged package.
 `KvellAccess` (Apex, without sharing, checking for itself) reads and changes who (ACCESS-43, ACCESS-46).
 
 - `KvellLocations` (Apex) is the one place that knows which locations an admin can open and which one
