@@ -190,6 +190,9 @@ private class KvellApiTest {
             Assert.areEqual(elsewhere, post(new Map<String, Object>{ 'action' => 'change', 'change' => change(new List<Object>{
                 new Map<String, Object>{ 'op' => 'links', 'kind' => 'roomAgeGroups' }
             }) }).get('message'));
+            Assert.areEqual(elsewhere, post(new Map<String, Object>{ 'action' => 'change', 'change' => change(new List<Object>{
+                new Map<String, Object>{ 'op' => 'removeLocation', 'o' => 'Kvell_Center__c', 'id' => centerId }
+            }) }).get('message'), 'ACCESS-48');
             Assert.areEqual('Only Send marks a message sent. Nothing was saved.', post(new Map<String, Object>{ 'action' => 'change', 'change' => change(new List<Object>{
                 new Map<String, Object>{ 'op' => 'update', 'o' => 'Kvell_Message__c', 'id' => messageId, 'fields' => new Map<String, Object>{ 'Status__c' => 'Sent' } }
             }) }).get('message'));

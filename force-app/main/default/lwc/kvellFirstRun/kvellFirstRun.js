@@ -12,7 +12,7 @@ const STEPS = ['center', 'ageGroups', 'rooms', 'teachers', 'done'];
  * is kept, or from the spreadsheet (kvellImport). Every step reads what the records hold, so it can
  * be left at any time and picks up where it was; each says plainly what is still missing.
  *
- * Inputs: `data`, `today`, `saved` (passed to the import). Events: `save` (the import's changes),
+ * Inputs: `data`, `today`, `saved` (passed to the import), `locations`. Events: `save` (the import's changes),
  * `navigate` { screen } (to fill a step by hand), `finish` (Open Today, once there are rooms and
  * teachers).
  */
@@ -20,6 +20,7 @@ export default class KvellFirstRun extends LightningElement {
     @api data;
     @api today;
     @api saved;
+    @api locations = []; // every location the admin can open; with several, this one is named
     chosen = null; // the step chosen; until then the first one not done
     importing = false; // the spreadsheet import shown in place of the step
     focusAfter = null;
@@ -53,11 +54,21 @@ export default class KvellFirstRun extends LightningElement {
         return rooms ? this.w('rooms') : this.w('teachers');
     }
 
+    /** No import open: one may still be saving into this location. */
+    get idle() {
+        return !this.importing;
+    }
+
+    /** Who lacks or holds them: Kvell, or, with several locations, the one shown by name (SETUP-60). */
+    get holder() {
+        return ((this.locations ?? []).length > 1 && this.data?.center?.name?.trim()) || 'Kvell';
+    }
+
     get leadIn() {
         const leave = 'Leave whenever you like: each step shows what Kvell already holds when you come back.';
         return this.ready
-            ? `Kvell now has ${this.w('rooms')} and ${this.w('teachers')}. Check what each step still lacks, then open Today. ${leave}`
-            : `Kvell has no ${this.lacking} yet, so it can't plan a day. These steps load your center, by hand or from a spreadsheet. ${leave}`;
+            ? `${this.holder} now has ${this.w('rooms')} and ${this.w('teachers')}. Check what each step still lacks, then open Today. ${leave}`
+            : `${this.holder} has no ${this.lacking} yet, so ${this.holder === 'Kvell' ? 'it' : 'Kvell'} can't plan a day${this.holder === 'Kvell' ? '' : ' there'}. These steps load ${this.holder === 'Kvell' ? 'your center' : 'it'}, by hand or from a spreadsheet. ${leave}`;
     }
 
     // ---------- what each step holds and lacks ----------

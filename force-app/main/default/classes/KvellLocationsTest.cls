@@ -287,7 +287,7 @@ private class KvellLocationsTest {
         Id cedarId = location('Cedar Example');
         Assert.isTrue([SELECT Only_People_Chosen__c FROM Kvell_Center__c WHERE Id = :cedarId].Only_People_Chosen__c, 'kept to the people chosen');
         Assert.areEqual(cedarId, [SELECT Center__c FROM Kvell_Change__c WHERE Id = :(String) added.get('entryId')].Center__c);
-        Assert.areEqual('Kvell doesn\'t remove locations, so that can\'t be undone.', undone.get('message'));
+        Assert.areEqual('Adding a location can\'t be undone. An empty one can be removed in Setup.', undone.get('message'));
     }
 
     // HIST-23
@@ -396,7 +396,7 @@ private class KvellLocationsTest {
     @IsTest
     static void aLocationWithTeachersOrRoomsCanNotBeDeleted() {
         Id birchId = birch();
-        String why = 'This location has teachers or rooms, so it can\'t be deleted: its history would go with it.';
+        String why = 'This location has teachers, rooms or time-off requests, so it can\'t be removed: its history would go with it.';
         Assert.isTrue(Database.delete(birchId, false).getErrors()[0].getMessage().contains(why));
         delete [SELECT Id FROM Kvell_Cover__c];
         delete [SELECT Id FROM Kvell_Usual_Block__c];

@@ -21,6 +21,9 @@ public with sharing class KvellLocations {
     /** What someone is told when there are locations but none they can open (ACCESS-47). */
     public static final String NONE_TO_OPEN = 'There is nothing in Kvell you can open. Ask whoever looks after Kvell to let you in.';
 
+    /** Why a location isn't removed (DATA-41). */
+    public static final String IN_USE = 'This location has teachers, rooms or time-off requests, so it can\'t be removed: its history would go with it.';
+
     private static final Pattern AN_ID = Pattern.compile('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?');
 
     /** Every location the signed-in admin can open, by name. */
@@ -110,15 +113,25 @@ public with sharing class KvellLocations {
         return new Everywhere().of(ids);
     }
 
-    /** DATA-41: a location with teachers or rooms isn't deleted, since everything in it, its history too, would go. */
+    /** DATA-41: a location with teachers, rooms or time-off requests isn't deleted, since everything in it, its history too, would go. */
     public static void keep(List<Kvell_Center__c> going) {
         Set<Id> inUse = new Everywhere().inUse(going);
         for (Kvell_Center__c c : going) {
-            if (inUse.contains(c.Id)) c.addError('This location has teachers or rooms, so it can\'t be deleted: its history would go with it.');
+            if (inUse.contains(c.Id)) c.addError(IN_USE);
         }
     }
 
-    /** The only code here that looks past what the signed-in person can open: it answers ids, never shown to anyone. */
+    /**
+     * ACCESS-48: a location and everything set up there, deleted past what the admin's own
+     * permissions allow, so only after the door's checks (KvellDoor.removeLocation). DATA-41's
+     * trigger refuses one that isn't empty.
+     */
+    public static void remove(Id location) {
+        if (!new Everywhere().inUse(new List<Kvell_Center__c>{ new Kvell_Center__c(Id = location) }).isEmpty()) throw new KvellDoor.RefusalException(IN_USE);
+        new Everywhere().remove(location);
+    }
+
+    /** The only code here that looks past what the signed-in person can open: it answers ids, never shown to anyone, and removes an empty location. */
     private without sharing class Everywhere {
         Map<Id, Id> of(Set<Id> ids) {
             Map<String, Set<Id>> byKind = new Map<String, Set<Id>>();
@@ -161,9 +174,17 @@ public with sharing class KvellLocations {
             return new Map<Id, Kvell_Center__c>([SELECT Id FROM Kvell_Center__c WHERE Id IN :locations AND Only_People_Chosen__c = true WITH SYSTEM_MODE]).keySet();
         }
 
+        void remove(Id location) {
+            // Salesforce won't take a program with its location while a day names it, nor an age group while a program does.
+            delete as system [SELECT Id FROM Kvell_Program_Day__c WHERE Center__c = :location WITH SYSTEM_MODE];
+            delete as system [SELECT Id FROM Kvell_Program__c WHERE Center__c = :location WITH SYSTEM_MODE];
+            delete as system new Kvell_Center__c(Id = location);
+        }
+
         Set<Id> inUse(List<Kvell_Center__c> locations) {
             Set<Id> found = new Set<Id>();
             for (AggregateResult r : [SELECT Center__c c FROM Kvell_Teacher__c WHERE Center__c IN :locations WITH SYSTEM_MODE GROUP BY Center__c]) found.add((Id) r.get('c'));
+            for (AggregateResult r : [SELECT Center__c c FROM Kvell_Request__c WHERE Center__c IN :locations WITH SYSTEM_MODE GROUP BY Center__c]) found.add((Id) r.get('c'));
             for (AggregateResult r : [SELECT Center__c c FROM Kvell_Room__c WHERE Center__c IN :locations WITH SYSTEM_MODE GROUP BY Center__c]) found.add((Id) r.get('c'));
             return found;
         }

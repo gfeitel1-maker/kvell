@@ -21,7 +21,7 @@
  *   center (or none) the records needn't say which they belong to: there is only the one.
  * - a location kept to the people chosen (Only_People_Chosen__c) is open to its owner, to overseers and
  *   to those; nobody else is answered anything of it, and only an overseer changes who (ACCESS-42 to
- *   ACCESS-47); no location is deleted;
+ *   ACCESS-47); only an empty location is removed (ACCESS-48);
  * Not modelled: field types and validation rules, any other sharing and field access, support codes, and the
  * loader's date limits other than absences, covers and marked-fine rooms in range.
  *
@@ -285,6 +285,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (steps[0].op !== 'create' || steps[0].o !== 'Kvell_Center__c') arrive(change.location, 'Nothing was saved.');
         else mayBegin(change.location);
         stay(steps);
+        if (steps[0].op === 'removeLocation') return removeLocation(steps, seen);
         const touched = [];
         const made = {};
         const takenOff = new Set();
@@ -410,9 +411,24 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return entry(o, step.id, 'update', label, before, after);
     }
 
+    /** ACCESS-48, as KvellDoor.removeLocation. */
+    function removeLocation([step, ...more], seen) {
+        if (more.length || step.id !== here) throw refused(`A ${word('location', 'location')} is removed on its own. Nothing was saved.`);
+        if (open().length < 2) throw refused(`This is the only ${word('location', 'location')} you can open, so it isn't removed. Nothing was saved.`);
+        const label = step.name || 'It';
+        const current = held('Kvell_Center__c', step.id, label);
+        if (modified(current) > seen) throw changed(changedText(current, label));
+        if (['teachers', 'rooms', 'requests'].some((list) => records[list]?.some((r) => locationOf(list, r) === step.id))) {
+            throw refused("This location has teachers, rooms or time-off requests, so it can't be removed: its history would go with it.");
+        }
+        for (const list of OWN) records[list] = records[list]?.filter((r) => r.Center__c !== step.id);
+        remove('Kvell_Center__c', step.id);
+        return { ok: true, ids: {} };
+    }
+
     function del(step, seen, takenOff) {
         const o = objectOf(step);
-        if (o === 'Kvell_Center__c') throw refused(`Kvell doesn't remove ${word('locations', 'locations')}. Nothing was saved.`);
+        if (o === 'Kvell_Center__c') throw refused(`A ${word('location', 'location')} is removed in Setup, on its own. Nothing was saved.`);
         if (takenOff.has(step.id)) return []; // a cover this change already took off with its program day (ACT-75)
         const label = step.name || o;
         const current = held(o, step.id, label);
@@ -527,7 +543,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (done.action === 'Sent') throw refused(`Sent ${word('messages', 'messages')} can't be taken back.`);
         if (done.undoes) throw refused('That was already an undo.');
         if (history.some((e) => e.undoes === done.id)) throw refused('That change was already undone.');
-        if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Kvell doesn't remove ${word('locations', 'locations')}, so that can't be undone.`);
+        if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Adding a ${word('location', 'location')} can't be undone. An empty one can be removed in Setup.`);
         if (done.records.some((r) => r.op === 'whoOpens')) throw refused(`Who can open this ${word('location', 'location')} is changed in Setup, so that can't be undone.`);
         stay(done.records, 'Nothing was undone.');
         const since = Date.parse(done.at);

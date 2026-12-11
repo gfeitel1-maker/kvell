@@ -50,8 +50,9 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
 
 - `KvellLocations` (Apex) is the one place that knows which locations an admin can open and which one
   a record belongs to. `KvellDoor.stay` is the one check that a change keeps to its location.
-- A location removed would take everything in it, its history too. No permission set can, Kvell never
-  offers it, and Salesforce refuses while it has teachers or rooms (DATA-41, the `KvellCenter` trigger).
+- A location removed would take everything in it, its history too. Kvell removes only an
+  empty one, through its door (ACCESS-48), and Salesforce refuses while it has teachers, rooms or
+  time-off requests (DATA-41, the `KvellCenter` trigger).
 - A save holds its location's record for a moment, as any detail does its master.
 - To add locations to an org that has records already: `skills/deploy-to-org/add-locations/`; to make
   them private in one that has them: `skills/deploy-to-org/private-locations/`.
@@ -71,8 +72,8 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
 - **Validation rules refuse what R11 refuses:** an end not after its start, and times off a
   5-minute mark. They also refuse a room block with no room, an effective-until before
   effective-from, and a special day that changes nothing.
-- **Teachers, rooms and the center can't be deleted by the admin permission set.** They are
-  deactivated instead, so a teacher's past usual weeks, absences and covers survive. Age groups
+- **Teachers, rooms and the center can't be deleted by the admin permission set.** Teachers and rooms
+  are deactivated instead, so a teacher's past usual weeks, absences and covers survive. Age groups
   can be deleted by any admin, whoever made them (D114, ACCESS-3), through the door as above.
 - **A cover is never moved to another teacher**, so none leaves its location (DATA-40): it is removed
   and added again (HIST-19).
