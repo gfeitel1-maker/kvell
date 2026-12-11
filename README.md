@@ -48,7 +48,7 @@ Kvell's own org has the CLI alias `kvell`. Repeatable steps are skill folders in
 - `visual-design`: the design rules, steps and review checklist, with `shoot.mjs` to screenshot every screen.
 - `styling-conventions`: the catalogue of tokens, shared classes and layout patterns to use.
 - `morning-test`: measure a real sick-call morning end to end in the preview.
-- `change-kvell`: for a center's own AI tool: understand its copy of Kvell, change it, and take a newer version keeping its changes.
+- `change-kvell`: for a center's own AI tool: understand its copy of Kvell, change it, take a newer version keeping its changes, and back it up or move it to another vendor.
 - `operate-kvell`: operate Kvell as the admin through the AI connector.
 
 ## Sending messages from Salesforce

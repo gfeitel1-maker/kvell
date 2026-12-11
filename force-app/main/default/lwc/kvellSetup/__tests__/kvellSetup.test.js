@@ -140,10 +140,11 @@ describe('setup', () => {
             ['reasons', 'Absence reasons'],
             ['special', 'Special days'],
             ['channels', 'Messages'],
-            ['import', 'Import from a spreadsheet']
+            ['import', 'Import from a spreadsheet'],
+            ['file', 'Back up or move']
         ]);
-        // U15: only the long name has a short one, for the narrow row.
-        expect(sections.map((s) => s.querySelector('.section-short')?.textContent ?? null)).toEqual([null, null, null, null, null, 'Import']);
+        // U15: only a long name has a short one, for the narrow row.
+        expect(sections.map((s) => s.querySelector('.section-short')?.textContent ?? null)).toEqual([null, null, null, null, null, 'Import', 'Back up']);
         expect([sections[0].className, sections[0].getAttribute('aria-current')]).toEqual(['section kv-focus kv-selected', 'true']);
         expect(sections[1].getAttribute('aria-current')).toBeNull();
         expect($(el, '.form').getAttribute('aria-label')).toBe('The center');
@@ -156,9 +157,21 @@ describe('setup', () => {
         expect(css).not.toMatch(/border-left|inset \d+px 0 0/);
     });
 
+    test('FILE-9 SETUP-1 Back up or move holds the Kvell file, its work passed in and what it asks passed out', async () => {
+        const el = render();
+        const asked = jest.fn();
+        el.addEventListener('kvellfile', asked);
+        el.fileWork = { doing: 'save', done: 0, total: 0 };
+        await open(el, 'file');
+        const panel = $(el, 'c-kvell-file-panel');
+        expect([$(el, '.form h2').textContent, panel.work, panel.data]).toEqual(['Back up or move', el.fileWork, el.data]);
+        panel.dispatchEvent(new CustomEvent('kvellfile', { detail: { do: 'save', id: 'x' } }));
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ do: 'save', id: 'x' }]);
+    });
+
     test('SETUP-1 with nothing set yet: no center, no words, no reasons, no special days', async () => {
         const el = render({ rooms: [] });
-        expect($$(el, '.sections .section-name').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet']);
+        expect($$(el, '.sections .section-name').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet', 'Back up or move']);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'timeZone').value]).toEqual(['', '', '']);
         // No days set reads as Monday to Friday, as the rules read it (R2).
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, true, true, true, true, false, false]);

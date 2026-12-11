@@ -232,7 +232,7 @@ describe('Salesforce files', () => {
         }
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
         // The screens' Apex, who can open a location among it (ACCESS-46), and the connector's REST door (API-2) so an admin, not only a system administrator, can use it.
-        expect(access).toEqual(['KvellAccess', 'KvellApi', 'KvellController']);
+        expect(access).toEqual(['KvellAccess', 'KvellApi', 'KvellController', 'KvellFile']);
         const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
         expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['update', true]]); // sendMessages' results; a cover is saved only by the door (HIST-19)
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
@@ -383,6 +383,19 @@ describe('Salesforce files', () => {
         expect(inside).not.toMatch(/SYSTEM_MODE/);
         expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([10, false]);
         expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Boolean any() {', 'Set<Id> openTo(Set<Id> people) {', 'Set<Id> limited(List<Kvell_Center__c> locations) {', 'void remove(Id location) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
+    });
+
+    test('FILE-1 FILE-3 a Kvell file holds every field the loader reads, in user mode, and its class only reads', () => {
+        const file = fs.readFileSync(path.join(root, 'classes/KvellFile.cls'), 'utf8');
+        expect(file).toMatch(/public with sharing class KvellFile/);
+        expect(file).toContain('AccessLevel.USER_MODE');
+        expect(file).not.toMatch(/SYSTEM_MODE|without sharing|\b(insert|update|upsert|delete|merge)\b/);
+        const fieldsOf = (list) => list.split(',').map((f) => f.trim()).filter((f) => f !== 'Id' && f !== 'Kvell_Email__c' && !f.endsWith('CreatedById') && f !== 'Edited_By__c');
+        const held = new Map([...file.matchAll(/new List<String>\{ '(\w+)', '([^']+)' \}/g)].map((m) => [m[1], fieldsOf(m[2])]));
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
+        const loads = [...apex.slice(apex.indexOf('records(Date fromDate'), apex.indexOf('applyChange(')).matchAll(/SELECT ([\s\S]+?)\s+FROM (Kvell_\w+)/g)];
+        expect(loads.length).toBe(17);
+        for (const [, fields, api] of loads) expect([api, fieldsOf(fields).filter((f) => !held.get(api).includes(f))]).toEqual([api, []]);
     });
 
     test('DATA-5 the loader only reads', () => {

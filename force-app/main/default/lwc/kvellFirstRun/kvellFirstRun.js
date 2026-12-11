@@ -25,6 +25,8 @@ export default class KvellFirstRun extends LightningElement {
     chosen = null; // the step chosen; until then the first one not done
     centerHeld = false; // the center was left with something typed and not saved
     importing = false; // the spreadsheet import shown in place of the step
+    openingFile = false; // a Kvell file's opening shown in place of the step
+    @api fileWork; // how that is going (kvellFilePanel)
     focusAfter = null;
 
     get words() {
@@ -58,7 +60,7 @@ export default class KvellFirstRun extends LightningElement {
 
     /** No import open: one may still be saving into this location. */
     get idle() {
-        return !this.importing;
+        return !this.importing && !this.openingFile;
     }
 
     /** With several locations, the name of the one being set up (SETUP-60); else ''. */
@@ -162,6 +164,7 @@ export default class KvellFirstRun extends LightningElement {
         this.leaveCenter();
         this.chosen = event.currentTarget.dataset.step;
         this.importing = false;
+        this.openingFile = false;
         this.focusAfter = '.step-title';
     }
 
@@ -217,12 +220,31 @@ export default class KvellFirstRun extends LightningElement {
         this.focusAfter = '.step-title';
     }
 
+    /** FILE-9: only while there is no center yet; with one, a file is opened from Setup. */
+    get canOpenFile() {
+        return this.current === 'center' && !this.data?.center?.id;
+    }
+
+    startFile() {
+        this.leaveCenter();
+        this.openingFile = true;
+        this.focusAfter = '.step-title';
+    }
+
+    passFile(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('kvellfile', { detail: event.detail }));
+        if (event.detail.do === 'go') this.finish(); // it is the location shown, set up already
+    }
+
     stopImport() {
         this.importing = false;
+        this.openingFile = false;
         this.focusAfter = '.step-title';
     }
 
     get paneLabel() {
+        if (this.openingFile) return 'Open a Kvell file';
         return this.importing ? 'Import from a spreadsheet' : this.step.title;
     }
 

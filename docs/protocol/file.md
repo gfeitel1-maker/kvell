@@ -1,0 +1,35 @@
+# FILE: the Kvell file
+
+Part of [Kvell's protocol](README.md). Everything one location holds, in one file that belongs to no
+vendor (D138): a center keeps it as a backup, or moves with it from one Kvell to another. Opening one
+adds a new location, so it never touches what is already there.
+
+Where it lives: `force-app/main/default/lwc/kvellFile` makes, reads, opens and checks a file, in plain
+JavaScript with no Salesforce import, so another Kvell can use it; the screen is `kvellFilePanel`, and
+Salesforce's side is `KvellFile` (Apex, which only reads) and the door's `fill` step (`KvellDoor`).
+A Kvell on another backend gives `kvellFile` the same four things: `part`, `look`, `soFar`, `apply`.
+
+## The file
+
+JSON, named "Cedar Example 2026-12-11.kvell":
+
+```json
+{ "kvellFile": 1, "id": "…32 letters and digits…", "savedAt": "2026-12-11T15:00:00.000Z", "location": "Cedar Example",
+  "counts": { "rooms": 30 }, "records": { "center": {}, "words": {}, "rooms": [{ "ref": "rooms-1", "name": "…", "ageGroupIds": ["ageGroups-2"] }] },
+  "history": [{ "at": "…", "by": "…", "label": "Changed Toddlers 1", "area": "Rooms", "action": "Changed" }] }
+```
+
+A record's fields are the rules' own ([data.md](../data.md), "Rules input"). A record names another by
+its `ref`. A changed shape that an older Kvell couldn't read gets the next `kvellFile` number.
+
+| ID | Statement | Status |
+| --- | --- | --- |
+| FILE-1 | A Kvell file MUST hold everything at one location, whatever its date: the center's settings and words, age groups, rooms, teachers, usual weeks, absences, time-off requests, covers, special days, special programs, rooms marked fine, messages and their wording, and the history's lines (what, who and when, never what a change touched, D25); in the rules' own names, with no vendor's ids or field names; and MUST NOT hold the address Kvell receives mail at or the support log, which belong to that copy of Kvell. | in force |
+| FILE-2 | A file MUST be of one moment: when anything changed while it was being made it MUST be made again, and when that keeps happening Kvell MUST say so and make none. | in force |
+| FILE-3 | A file MUST be read as the signed-in admin, from a location they can open and no other; someone who can't see everything there MUST be refused, never given a file with holes. | in force |
+| FILE-4 | A file MUST be checked whole before anything is saved: one that isn't a Kvell file, is from a newer Kvell, holds fewer or more records than it says, names one twice or names one that isn't in it MUST be refused in plain words. | in force |
+| FILE-5 | A file MUST open as a new location, under a name no other there has, and MUST NOT change anything already there. Its records MUST come in through the door (HIST-1), each part all or nothing, up to 200 of a kind at once, and only into the location that file made, with nothing else done there since; covers and sent messages among them, as no other change may make (HIST-19). A refusal MUST name the record. The history MUST say they came from a Kvell file, with nothing of what is in them; opening one can't be undone. | in force |
+| FILE-6 | When all of it is in, Kvell MUST read it back, compare every record with the file, and say that everything arrived, with how many of each, or name what didn't or isn't the same, never with a private detail (D25). | in force |
+| FILE-7 | Who made, sent or edited a record and when it was made MUST stay in the file, not be brought in as if it happened here, except when a message was sent: that comes with it, so it stays sent. Nothing is sent to a teacher by opening a file. | in force |
+| FILE-8 | An opening that stopped part way MUST go on from there when the same file is opened again, into the location it made and under the name it has there, with nothing brought in twice. | in force |
+| FILE-9 | Setup's "Back up or move" MUST save the file to the computer and open one, saying before saving that it holds private details, and before opening that nothing already there changes; how far it is, on whatever screen the admin looks at meanwhile; and why when it fails, with Try again. One at a time. The first setup, before there is a center, MUST offer to open one. | in force |

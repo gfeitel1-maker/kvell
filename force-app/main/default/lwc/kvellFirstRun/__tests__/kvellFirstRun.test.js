@@ -232,3 +232,25 @@ test('SETUP-103 the first setup offers to remove the location, but never while a
     await flush();
     expect($(el, 'c-kvell-remove-location')).toBeNull();
 });
+
+test('FILE-9 the first setup, before there is a center, offers to open a Kvell file, and going to what it made is Today', async () => {
+    const el = render(empty({}));
+    const asked = jest.fn();
+    const finished = jest.fn();
+    el.addEventListener('kvellfile', asked);
+    el.addEventListener('finish', finished);
+    $(el, '[data-action="open-file"]').click();
+    await flush();
+    expect([$(el, '.step-title').textContent, $(el, '.pane').getAttribute('aria-label')]).toEqual(['Open a Kvell file', 'Open a Kvell file']);
+    expect($(el, 'c-kvell-remove-location')).toBeNull();
+    el.fileWork = { doing: 'open', done: 1, total: 9 };
+    await flush();
+    const panel = $(el, 'c-kvell-file-panel');
+    expect([panel.openOnly, panel.work]).toEqual([true, el.fileWork]);
+    for (const detail of [{ do: 'open', file: {}, name: 'x' }, { do: 'go', location: 'l' }]) panel.dispatchEvent(new CustomEvent('kvellfile', { detail }));
+    expect([asked.mock.calls.map((c) => c[0].detail.do), finished.mock.calls.length]).toEqual([['open', 'go'], 1]);
+    $(el, '[data-action="back"]').click();
+    await flush();
+    expect($(el, 'c-kvell-file-panel')).toBeNull();
+    expect($(render(empty({ ...CENTER, id: 'a' })), '[data-action="open-file"]')).toBeNull();
+});

@@ -1,0 +1,52 @@
+<template>
+    <div class="file-panel">
+        <section lwc:if={showSave} class="kv-box file-panel" aria-label="Save a Kvell file">
+            <h3 class="kv-title">Save a Kvell file</h3>
+            <p>{saveAbout}</p>
+            <p class="kv-label">It includes private details, such as why someone was {absentWord}. Keep it somewhere safe.</p>
+            <div class="kv-actions">
+                <button class="kv-button kv-focus" data-action="save-file" aria-disabled={busyNow} onclick={save}>Save a Kvell file</button>
+            </div>
+            <p class="kv-status kv-label" data-note="save" role="status">{saveStatus}</p>
+            <p lwc:if={saveError} class="kv-warning" role="alert">{saveError}</p>
+        </section>
+
+        <section class="kv-box file-panel" aria-label="Open a Kvell file">
+            <h3 class="kv-title">Open a Kvell file</h3>
+            <p>{openAbout}</p>
+            <template lwc:if={showChosen}>
+                <p data-note="chosen"><b>{chosenName}</b>, saved {chosenDate}</p>
+                <p class="kv-label">{chosenCounts}</p>
+                <div class="kv-field">
+                    <label for="file-name">{nameLabel}</label>
+                    <input id="file-name" class="kv-input" value={name} maxlength="80" disabled={isOpening} aria-required="true" aria-invalid={nameInvalid} aria-describedby={nameDescribed} oninput={typeName} />
+                    <span lwc:if={nameError} id="file-name-error" class="kv-error">{nameError}</span>
+                </div>
+                <div class="kv-actions">
+                    <button class="kv-button kv-focus" data-action="open-file" aria-disabled={busyNow} onclick={open}>{openLabel}</button>
+                    <button lwc:if={canCancel} class="kv-button kv-button_secondary kv-focus" data-action="cancel-file" onclick={cancel}>Cancel</button>
+                </div>
+            </template>
+            <div lwc:else class="kv-actions">
+                <button class="kv-button kv-button_secondary kv-focus" data-action="choose-file" aria-disabled={busyNow} onclick={choose}>Choose a file</button>
+            </div>
+            <input type="file" accept=".kvell" hidden onchange={read} />
+            <p class="kv-status kv-label" data-note="open" role="status">{openStatus}</p>
+            <p lwc:if={openError} class="kv-warning" role="alert">{openError}</p>
+
+            <div lwc:if={report} class="file-panel" data-note="report">
+                <p class="kv-title" tabindex="-1">{reportTitle}</p>
+                <ul class="lines">
+                    <template for:each={reportLines} for:item="l"><li key={l.key}>{l.text}</li></template>
+                </ul>
+                <ul lwc:if={hasProblems} class="lines">
+                    <template for:each={problemLines} for:item="l"><li key={l.key} class="kv-warning">{l.text}</li></template>
+                </ul>
+                <p class="kv-label">Earlier history stays in the file. History here starts now.</p>
+                <div class="kv-actions">
+                    <button class="kv-button kv-focus" data-action="go" onclick={go}>{goLabel}</button>
+                </div>
+            </div>
+        </section>
+    </div>
+</template>

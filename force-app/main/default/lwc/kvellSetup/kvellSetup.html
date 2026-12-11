@@ -239,6 +239,11 @@
                 <p lwc:else class="kv-empty">No special days yet.</p>
             </template>
 
+            <template lwc:if={isFile}>
+                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>Back up or move</h2></div>
+                <c-kvell-file-panel data={data} work={fileWork} onkvellfile={passFile}></c-kvell-file-panel>
+            </template>
+
             <div lwc:if={showAll} class="import-section" hidden={importHidden}>
                 <div class="kv-list-head"><h2 class="kv-title">Import from a spreadsheet</h2></div>
                 <c-kvell-import data={data} today={today} saved={saved} onsave={passImportSave}></c-kvell-import>

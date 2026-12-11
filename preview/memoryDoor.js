@@ -294,6 +294,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             const already = touched.length;
             if (step.op === 'cover') touched.push(cover(step, seen, made));
             else if (step.op === 'create') touched.push(create(step, made));
+            else if (step.op === 'fill') touched.push(...fill(step, change.group, made));
             else if (step.op === 'update') {
                 if (step.o === 'Kvell_Program_Day__c') touched.push(...programDayChanged(step, seen, made, takenOff));
                 touched.push(update(step, seen, made));
@@ -394,6 +395,27 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (o === 'Kvell_Center__c') here = r.Id;
         if (step.ref) made[step.ref] = r.Id;
         return entry(o, r.Id, 'create', step.name || o, null, fields);
+    }
+
+    /** As KvellDoor.onlyFrom: nothing done at this location but this admin opening this file. */
+    function onlyFrom(location, group) {
+        const there = history.filter((e) => e.location === location);
+        return there.length > 0 && there.every((e) => e.group === group && e.byId === actor);
+    }
+
+    /** FILE-5, as KvellDoor.fill: one kind of record from a Kvell file, only into the location it made. */
+    function fill(step, group, made) {
+        if (!group?.startsWith('file:') || !onlyFrom(here, group)) {
+            throw refused(`This ${word('location', 'location')} has been changed since, so the file can't be added to it. Nothing was saved.`);
+        }
+        const o = objectOf(step);
+        const given = Array.isArray(step.records) ? step.records : [];
+        if (o === 'Kvell_Center__c' || !given.length || given.length > 200) throw refused('That change couldn\'t be made. Nothing was saved.');
+        return given.map(({ ref, name, fields }) => {
+            const r = insert(o, { ...fields, ...(ownsField(o) ? { Center__c: here } : {}) });
+            made[ref] = r.Id;
+            return { ...entry(o, r.Id, 'create', name || o, null, null), from: ref };
+        });
     }
 
     function update(step, seen, made) {
@@ -545,6 +567,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (done.byId !== actor) throw refused('Only the admin who made a change can undo it.');
         if (done.action === 'Sent') throw refused(`Sent ${word('messages', 'messages')} can't be taken back.`);
         if (done.undoes) throw refused('An undo can\'t be undone.');
+        if (done.group?.startsWith('file:')) throw refused('Opening a Kvell file can\'t be undone.');
         if (history.some((e) => e.undoes === done.id)) throw refused('That change was already undone.');
         if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Adding a ${word('location', 'location')} can't be undone. An empty one can be removed in Setup.`);
         if (done.records.some((r) => r.op === 'whoOpens')) throw refused('That can\'t be undone here. You can change it in Setup.');
@@ -633,6 +656,22 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             if (records.centers.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
             if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => r.Date__c >= from && r.Date__c <= to);
             return { now: at, me, location: mine, locations, noneToOpen: !locations.length && records.centers.length > 0, records: out };
+        },
+        /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
+        file: {
+            part: async (location, list) => {
+                if (!open().some((c) => c.Id === location)) throw new Error(GONE());
+                if (list !== 'changes') return { records: clone(records[list].filter((r) => records.centers.length < 2 || locationOf(list, r) === location)), more: false };
+                const entries = history.filter((e) => e.location === location);
+                return { records: entries.map((e) => ({ Id: e.id, Label__c: e.label, Area__c: e.area, Action__c: e.action, From_File__c: e.from, CreatedDate: e.at, CreatedBy: { Name: e.by } })), more: false };
+            },
+            look: async (location, since) => ({ now: now(), entries: since ? history.filter((e) => e.location === location && e.at > since) : [] }),
+            soFar: async (group) => {
+                const entries = history.filter((e) => e.group === group && e.byId === me && records.centers.some((c) => c.Id === e.location));
+                const location = entries.at(-1)?.location;
+                if (!location || !onlyFrom(location, group)) return null;
+                return { location, refs: Object.fromEntries(entries.flatMap((e) => e.records).filter((r) => r.from).map((r) => [r.from, r.id])) };
+            }
         },
         /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */
         whoCanOpen(location) {

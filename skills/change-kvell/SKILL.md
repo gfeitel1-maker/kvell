@@ -1,9 +1,9 @@
 ---
 name: change-kvell
-description: Understand a center's own copy of Kvell and change it safely. Use when someone at a center asks how their Kvell works, what they have changed in it, for a change of their own, or for a newer version of Kvell that keeps their changes.
+description: Understand a center's own copy of Kvell, change it safely, and move it between vendors. Use when someone at a center asks how their Kvell works, what they have changed in it, for a change of their own, for a newer version of Kvell that keeps their changes, for a backup, or to move their Kvell and its data to another Salesforce, backend or host.
 ---
 
-# Understand and change a center's own Kvell
+# Understand, change and move a center's own Kvell
 
 For any AI tool with a shell, working for a center on its own copy of Kvell. The person may not be
 a programmer: say what a change means for the people planning the day, and leave the code out of it
@@ -109,11 +109,58 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
 5. Check and deploy as above. Every `OURS` test must still pass: that is what says their changes
    came through.
 
+## 7. Back up, or move to another vendor
+
+What moves is three things, kept apart: what Kvell does (the protocol, `docs/protocol`), the
+center's own changes (`OUR-CHANGES.md` and the `OURS` statements), and its data (a **Kvell file**,
+`docs/protocol/file.md`: everything at one location, in no vendor's format).
+
+**You run the move without reading what's in it.** A Kvell file says why people were absent. The
+person saves it and opens it, in Kvell, on their own computer. Never open, print, copy, upload or
+commit one, or ask for one in the chat. To help with a problem, go by what Kvell says on the screen.
+
+To back up: in Kvell, **Setup**, **Back up or move**, **Save a Kvell file**. One for each location.
+
+To move:
+1. Say what will move and what won't. Won't: sign-ins and who may open each location; the email
+   address Kvell receives time-off requests at, and the time-off form's link (both are set up
+   again); who changed what before the move (the old history stays in the file). Find out who may
+   sign in at the new place and what it costs. Those are the person's to agree to, accounts and
+   terms included.
+2. Put Kvell in the new place. Another Salesforce: `skills/deploy-to-org`, with its alias, then give
+   each admin the Kvell Admin permission set. Anywhere else: see "Another backend" below.
+3. Bring the center's own changes: deploy their copy, not Kvell as it comes, and run the checks
+   (section 4, step 5). Every `OURS` test must pass there.
+4. Choose a quiet time, and ask everyone to stop changing things in the old Kvell. What is changed
+   there after the file is saved doesn't move.
+5. The person saves a Kvell file for each location in the old Kvell, and opens each in the new one:
+   in a new Kvell's first setup, **Already use Kvell? Open a Kvell file**; after that, **Setup**,
+   **Back up or move**, **Open a Kvell file**. If it stops part way, the same file again goes on.
+6. Kvell checks, and says **Everything arrived** or lists what didn't. Anything listed: stop, and
+   find out why before anyone uses it. Then have the person look at today and one teacher's week in both.
+7. Set up what doesn't move: who can open each location, the email address, the form's link.
+8. Keep the old Kvell as it was until the person says they are done with it. Never delete it, or the
+   file, yourself.
+
+**Another backend.** Kvell comes with Salesforce only. Nearly all of it doesn't know that:
+`coverageRules` and the screens have no Salesforce code, and the two pieces that touch it are
+`kvellSalesforceApp` and `kvellTimeOffPage`. Moving to another means building what they talk to:
+- **Reading and saving:** `preview/memoryDoor.js` shows all of it in JavaScript, and is the one to
+  follow. `scripts/doorCases.json` is the test: the new one must answer every case the same.
+- **The Kvell file:** give `kvellFile` the four things its first comment lists, and the center's own
+  file opens there.
+- **Sign-in, and who may see what:** `docs/protocol/access.md`. Salesforce does much of this
+  today, so it is the part most easily lost. Nothing may be reachable without signing in but the
+  time-off form.
+
+Every statement in `docs/protocol` still has to be true there. Say plainly which ones you couldn't
+prove. Keep the data where the center controls it, and say where that is.
+
 ## Never
 
 - Type or ask for a password or a key, or put one in a file. The person signs in themselves
   (`sf org login web --alias <alias>`).
-- Put real staff, children or families in a test, an example, the preview or a commit.
+- Put real staff, children or families in a test, an example, the preview or a commit, or read a Kvell file.
 - Show why somebody is absent anywhere but Time off. It is private, and tests guard it.
 - Have Kvell pick or rank who should cover. It gives the facts; a person decides. If they ask for
   this, say why Kvell doesn't, and that it is theirs to choose.
