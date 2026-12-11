@@ -1260,7 +1260,7 @@ export default class KvellSetup extends LightningElement {
 
     /**
      * D101: Kvell's email address is a placeholder until someone makes it: "Not set up yet." in the box,
-     * and help that says only what it is for, once there is one (how to make it is in skills/deploy-to-org, not here).
+     * and help that says only what it is for, once there is one (how to make it is in skills/vendors/salesforce/deploy-to-org, not here).
      */
     get kvellEmailHint() {
         return this.source?.center?.kvellEmail?.trim() ? 'Admins can forward time-off emails here.' : '';

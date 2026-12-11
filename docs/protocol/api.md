@@ -9,7 +9,7 @@ connector in `connect/`, which runs the screens' own plain JavaScript, so an act
 exactly what the same action on a screen leaves. Kvell, not the assistant, decides what needs the
 admin's yes. The ideas (one door for screens and AI, ask-first enforced by the server, golden rules,
 tool descriptions that say what an answer is and is not) come from a review of Shoresh's methods
-(D96); no Shoresh code is used. How an agent operates it: `skills/operate-kvell/SKILL.md`.
+(D96); no Shoresh code is used. How an agent operates it: `skills/use/operate-kvell/SKILL.md`.
 
 | ID | Statement | Status |
 | --- | --- | --- |

@@ -1,7 +1,7 @@
 <!--
     The teacher's time-off form (D65, docs/protocol/form.md, docs/SECURITY.md). A public page for a
     Salesforce Site's guest user. Kvell ships no site (FORM-11): turning one on is Greg's decision
-    (skills/deploy-to-org). It shows the form and nothing else; search engines are asked not to list it.
+    (skills/vendors/salesforce/deploy-to-org). It shows the form and nothing else; search engines are asked not to list it.
 -->
 <apex:page showHeader="false" sidebar="false" standardStylesheets="false" applyHtmlTag="false" applyBodyTag="false"
     docType="html-5.0" cache="false" title="Ask for time off">

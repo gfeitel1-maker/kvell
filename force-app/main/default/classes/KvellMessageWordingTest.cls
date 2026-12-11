@@ -1,7 +1,7 @@
 /**
  * Tests for the center's message wording and its ready-made messages (D116), and messages the admin
  * writes, through Kvell's door (KvellController.applyChange) and its loader. Every record here is
- * invented. They run in Kvell's org (skills/deploy-to-org). The comment above each test names the
+ * invented. They run in Kvell's org (skills/vendors/salesforce/deploy-to-org). The comment above each test names the
  * protocol statements it proves.
  */
 @IsTest

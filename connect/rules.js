@@ -1,6 +1,6 @@
 /**
  * The golden rules every assistant connecting to Kvell is given as the MCP server's instructions
- * (API-17), and that skills/operate-kvell/SKILL.md repeats.
+ * (API-17), and that skills/use/operate-kvell/SKILL.md repeats.
  */
 export const GOLDEN_RULES = `You are operating Kvell, an early childhood center's teacher coverage planner, as the signed-in admin. Kvell never suggests who should cover; the admin decides.
 

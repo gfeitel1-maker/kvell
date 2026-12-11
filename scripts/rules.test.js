@@ -16,7 +16,7 @@ describe('every problem kind is explained', () => {
 });
 
 describe('the coverage rules stand alone', () => {
-    // Plain Node (scripts/load-demo.mjs, skills/morning-test) and the Windows version load the rules
+    // Plain Node (scripts/load-demo.mjs, skills/test/morning-test) and the Windows version load the rules
     // by their path, where `c/...` names mean nothing: so the rules import nothing at all.
     test('coverageRules.js has no import or require', () => {
         const source = fs.readFileSync(path.join(root, 'force-app/main/default/lwc/coverageRules/coverageRules.js'), 'utf8');

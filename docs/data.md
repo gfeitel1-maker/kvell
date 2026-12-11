@@ -54,8 +54,8 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
   empty one, or one opened from a Kvell file and not changed since (FILE-10), through its door (ACCESS-48), and Salesforce refuses while it has teachers, rooms or
   time-off requests (DATA-41, the `KvellCenter` trigger).
 - A save holds its location's record for a moment, as any detail does its master.
-- To add locations to an org that has records already: `skills/deploy-to-org/add-locations/`; to make
-  them private in one that has them: `skills/deploy-to-org/private-locations/`.
+- To add locations to an org that has records already: `skills/vendors/salesforce/add-locations/`; to make
+  them private in one that has them: `skills/vendors/salesforce/private-locations/`.
 
 ## Choices made while building (for review)
 

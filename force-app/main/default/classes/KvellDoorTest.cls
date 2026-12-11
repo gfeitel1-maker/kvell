@@ -1,7 +1,7 @@
 /**
  * Tests for Kvell's one door for changes (KvellDoor, through KvellController.applyChange), its
  * history and undo, the history reads, and a cover's plain refusals (ACT-7). Every record here is invented. They run in Kvell's org
- * (skills/deploy-to-org). The comment above each test names the protocol statements it proves.
+ * (skills/vendors/salesforce/deploy-to-org). The comment above each test names the protocol statements it proves.
  */
 @IsTest
 private class KvellDoorTest {

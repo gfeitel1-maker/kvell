@@ -1,7 +1,7 @@
 /**
  * Tests for removing an age group through Kvell's door (D114, ROOMS-47): its room links go with it,
  * the special programs naming it are cleared, all in one change kept in the history, and Undo brings
- * everything back. Every record here is invented. They run in Kvell's org (skills/deploy-to-org).
+ * everything back. Every record here is invented. They run in Kvell's org (skills/vendors/salesforce/deploy-to-org).
  * The comment above each test names the protocol statements it proves.
  */
 @IsTest

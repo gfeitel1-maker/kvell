@@ -65,4 +65,4 @@ static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
 
 The check reads text, so it can't tell a meaningful test from an empty one: that is review's job.
 The Jest tests (including the connector's, in `connect/__tests__`) run on every pull request (on the Mac for now, D107); the Apex tests run in Kvell's org on every deploy
-(`skills/deploy-to-org`).
+(`skills/vendors/salesforce/deploy-to-org`).

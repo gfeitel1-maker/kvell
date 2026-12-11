@@ -957,7 +957,7 @@ input[type='radio'] {
 }
 
 /*
- * The side panel and its narrow-window drawer (the side-panel rule in skills/visual-design/SKILL.md,
+ * The side panel and its narrow-window drawer (the side-panel rule in skills/design/visual-design/SKILL.md,
  * D68, D72). One pattern for every list screen's details:
  *   .kv-panel        the right-hand panel: at 1180px and up it sits beside the list, sticky, with its
  *                    own scroll; below 1180px it becomes a drawer over the right side, shown only
