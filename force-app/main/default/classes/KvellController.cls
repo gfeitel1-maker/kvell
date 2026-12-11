@@ -1,5 +1,5 @@
 /**
- * Loads a center's records for the Kvell screens. It only queries: kvellRecords (JavaScript) turns
+ * Loads one location's records (D119: a Kvell_Center__c and everything that belongs to it) for the Kvell screens. It only queries: kvellRecords (JavaScript) turns
  * the records into what the coverage rules take, so the rules and their translation are tested
  * without an org. Runs as the signed-in admin: sharing and field access apply (user mode).
  */
@@ -12,78 +12,89 @@ public with sharing class KvellController {
      * beyond the dates held (SETUP-13), with any that repeat into the range from before it (R23).
      * Daily child counts are not read: ratio is judged by each room's set child count (R26, D92).
      *
-     * Answers { now, me, records }: Salesforce's time is read first, then the records, so every
+     * The location is the one asked for; with none asked for, or one the admin can't open, it is the
+     * first by name (DATA-39). Nothing of any other location is read but its name.
+     *
+     * Answers { now, me, location, locations, records }: `location` is the one loaded (null when
+     * there is none yet) and `locations` every one the admin can open, { id, name }, by name. Salesforce's time is read first, then the records, so every
      * record saved after `now` is one the admin hasn't seen; a change made from these records carries
      * `now` as when they were read (D93, HIST-3). `me` is the signed-in admin.
      */
     @AuraEnabled(cacheable=false)
-    public static Map<String, Object> loadCenter(Date fromDate, Date toDate) {
+    public static Map<String, Object> loadCenter(Date fromDate, Date toDate, String locationId) {
         if (fromDate == null || toDate == null || toDate < fromDate || fromDate.daysBetween(toDate) > 62) {
             throw refusal('Choose a date range of up to two months.');
         }
-        Map<String, Object> stamp = changesSince(null);
-        return new Map<String, Object>{ 'now' => stamp.get('now'), 'me' => stamp.get('me'), 'records' => records(fromDate, toDate) };
+        Map<String, Object> stamp = changesSince(null, null);
+        List<Kvell_Center__c> all = KvellLocations.all();
+        Id here = KvellLocations.toOpen(all, locationId)?.Id;
+        List<Map<String, Object>> locations = new List<Map<String, Object>>();
+        for (Kvell_Center__c c : all) locations.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name });
+        return new Map<String, Object>{
+            'now' => stamp.get('now'), 'me' => stamp.get('me'), 'location' => here, 'locations' => locations, 'records' => records(fromDate, toDate, here)
+        };
     }
 
-    /** The records loadCenter answers with, read as the signed-in admin (user mode). */
-    private static Map<String, List<SObject>> records(Date fromDate, Date toDate) {
+    /** The records loadCenter answers with, all of one location, read as the signed-in admin (user mode). */
+    private static Map<String, List<SObject>> records(Date fromDate, Date toDate, Id here) {
         Map<String, List<SObject>> result = new Map<String, List<SObject>>();
         result.put('centers', [
             SELECT Id, Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c,
                 Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c
-            FROM Kvell_Center__c WITH USER_MODE ORDER BY Id
+            FROM Kvell_Center__c WHERE Id = :here WITH USER_MODE
         ]);
         result.put('ageGroups', [
             SELECT Id, Name, Children_Per_Teacher__c, Nap_Children_Per_Teacher__c
-            FROM Kvell_Age_Group__c WITH USER_MODE ORDER BY Id
+            FROM Kvell_Age_Group__c WHERE Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
         result.put('rooms', [
             SELECT Id, Name, Display_Order__c, Active__c, Child_Count__c, Nap_Start__c, Nap_End__c, Open_Time__c, Close_Time__c
-            FROM Kvell_Room__c WITH USER_MODE ORDER BY Id
+            FROM Kvell_Room__c WHERE Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
         result.put('roomAgeGroups', [
-            SELECT Id, Room__c, Age_Group__c FROM Kvell_Room_Age_Group__c WITH USER_MODE ORDER BY Id
+            SELECT Id, Room__c, Age_Group__c FROM Kvell_Room_Age_Group__c WHERE Room__r.Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
         result.put('teachers', [
             SELECT Id, Name, Role__c, Active__c, Qualified_As_Lead__c, Email__c, Mobile__c, Preferred_Channel__c
-            FROM Kvell_Teacher__c WITH USER_MODE ORDER BY Id
+            FROM Kvell_Teacher__c WHERE Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
         result.put('usualBlocks', [
             SELECT Id, Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c,
                 Effective_From__c, Effective_Until__c
             FROM Kvell_Usual_Block__c
-            WHERE (Effective_From__c = null OR Effective_From__c <= :toDate)
+            WHERE Teacher__r.Center__c = :here
+                AND (Effective_From__c = null OR Effective_From__c <= :toDate)
                 AND (Effective_Until__c = null OR Effective_Until__c >= :fromDate)
             WITH USER_MODE ORDER BY Id
         ]);
         result.put('absences', [
             SELECT Id, Teacher__c, Date__c, Start_Time__c, End_Time__c, Reason__c, Request__c FROM Kvell_Absence__c
-            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+            WHERE Teacher__r.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         result.put('covers', [
             SELECT Id, Teacher__c, Room__c, Program__c, Date__c, Start_Time__c, End_Time__c FROM Kvell_Cover__c
-            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+            WHERE Teacher__r.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         // Rooms the admin marked fine for a time (D92, R20), with who marked them and when.
         result.put('overrides', [
             SELECT Id, Room__c, Date__c, Start_Time__c, End_Time__c, Note__c, CreatedDate, CreatedById, CreatedBy.FirstName, CreatedBy.Name
             FROM Kvell_Override__c
-            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+            WHERE Room__r.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         List<Kvell_Special_Day__c> specialDays = [
             SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c FROM Kvell_Special_Day__c
-            WHERE Date__c >= :fromDate OR Repeat_Until__c >= :fromDate WITH USER_MODE ORDER BY Id
+            WHERE Center__c = :here AND (Date__c >= :fromDate OR Repeat_Until__c >= :fromDate) WITH USER_MODE ORDER BY Id
         ];
         result.put('specialDays', specialDays);
         // Special programs (D106, DATA-29): every program, and the days they are placed on from
         // fromDate onward, with any that repeat into the range from before it, as special days are.
         result.put('programs', [
             SELECT Id, Name, Active__c, Room__c, Place__c, Start_Time__c, End_Time__c, Age_Group__c, Child_Count__c, Staff_Needed__c
-            FROM Kvell_Program__c WITH USER_MODE ORDER BY Id
+            FROM Kvell_Program__c WHERE Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
         result.put('programDays', [
             SELECT Id, Program__c, Date__c, Repeat_Until__c, Skipped_Dates__c, Start_Time__c, End_Time__c FROM Kvell_Program_Day__c
-            WHERE Date__c >= :fromDate OR Repeat_Until__c >= :fromDate WITH USER_MODE ORDER BY Id
+            WHERE Center__c = :here AND (Date__c >= :fromDate OR Repeat_Until__c >= :fromDate) WITH USER_MODE ORDER BY Id
         ]);
         // Every request not yet accepted, new or set aside, whatever its dates (or none), so one set
         // aside can always be found and moved back; others in the range (D65); and accepted ones
@@ -93,8 +104,8 @@ public with sharing class KvellController {
             SELECT Id, Teacher__c, Source__c, Kind__c, Status__c, Text__c, From__c, Start_Date__c, End_Date__c,
                 Start_Time__c, End_Time__c, Checked__c, Replaces__c, Separate__c, CreatedDate
             FROM Kvell_Request__c
-            WHERE Status__c IN ('New', 'Set aside') OR (Start_Date__c >= :fromDate AND Start_Date__c <= :toDate)
-                OR (Status__c = 'Accepted' AND (Start_Date__c > :toDate OR End_Date__c >= :fromDate))
+            WHERE Center__c = :here AND (Status__c IN ('New', 'Set aside') OR (Start_Date__c >= :fromDate AND Start_Date__c <= :toDate)
+                OR (Status__c = 'Accepted' AND (Start_Date__c > :toDate OR End_Date__c >= :fromDate)))
             WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 2000
         ];
         // The earlier requests these change, whatever their status or dates, so each change can say
@@ -108,7 +119,7 @@ public with sharing class KvellController {
             requests.addAll([
                 SELECT Id, Teacher__c, Source__c, Kind__c, Status__c, Text__c, From__c, Start_Date__c, End_Date__c,
                     Start_Time__c, End_Time__c, Checked__c, Replaces__c, Separate__c, CreatedDate
-                FROM Kvell_Request__c WHERE Id IN :linked WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC
+                FROM Kvell_Request__c WHERE Center__c = :here AND Id IN :linked WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC
             ]);
         }
         result.put('requests', requests);
@@ -120,12 +131,12 @@ public with sharing class KvellController {
             SELECT Id, Teacher__c, Date__c, Subject__c, Body__c, Kvell_Text__c, Before__c, Status__c, Channel__c, Kind__c,
                 Edited__c, Edited_By__c, Edited_By__r.FirstName, Changed_Since_Edit__c, Sent_At__c, Sent_By__r.Name, Result__c
             FROM Kvell_Message__c
-            WHERE Status__c = 'Draft' OR (Status__c IN ('Sent', 'Failed') AND Sent_At__c >= :monthAgo)
+            WHERE Teacher__r.Center__c = :here AND (Status__c = 'Draft' OR (Status__c IN ('Sent', 'Failed') AND Sent_At__c >= :monthAgo))
             WITH USER_MODE ORDER BY Date__c, Id LIMIT 2000
         ]);
         // The center's wording for Kvell's drafts and its ready-made messages, with fill-in fields (D116, MSG-44, MSG-46).
         result.put('messageTemplates', [
-            SELECT Id, Name, Kind__c, Subject__c, Body__c, Fields__c FROM Kvell_Message_Template__c WITH USER_MODE ORDER BY Name, Id
+            SELECT Id, Name, Kind__c, Subject__c, Body__c, Fields__c FROM Kvell_Message_Template__c WHERE Center__c = :here WITH USER_MODE ORDER BY Name, Id
         ]);
         result.put('specialDayRooms', [
             SELECT Id, Special_Day__c, Room__c FROM Kvell_Special_Day_Room__c
@@ -146,23 +157,24 @@ public with sharing class KvellController {
     }
 
     /**
-     * What changed since `since` (an ISO date and time from an earlier answer), newest first, at most
+     * What changed at one location since `since` (an ISO date and time from an earlier answer), newest first, at most
      * 50, and the server's time now, which a screen hands back as `seen` with its next change and as
      * `since` with its next ask (D93, HIST). Cheap: one query. With no `since`, only the time now.
      */
     @AuraEnabled
-    public static Map<String, Object> changesSince(String since) {
+    public static Map<String, Object> changesSince(String since, String locationId) {
         if (!Schema.SObjectType.Kvell_Change__c.isAccessible()) throw refusal(KvellAnswers.NO_ACCESS);
         Datetime now = Datetime.now();
         List<Map<String, Object>> entries = new List<Map<String, Object>>();
         if (String.isNotBlank(since)) {
             Datetime after = whenGiven(since);
+            Id here = String.isBlank(locationId) ? KvellLocations.toOpen(KvellLocations.all(), null)?.Id : KvellLocations.idOf(locationId);
             // Whole seconds, as Salesforce keeps them, so an entry made in the same second is never
             // missed (the screen skips the ones it has already seen).
             Datetime fromAt = Datetime.newInstanceGmt(after.dateGmt(), Time.newInstance(after.hourGmt(), after.minuteGmt(), after.secondGmt(), 0));
             for (Kvell_Change__c c : [
                 SELECT Id, Label__c, Area__c, Action__c, CreatedById, CreatedBy.FirstName, CreatedBy.Name, CreatedDate
-                FROM Kvell_Change__c WHERE CreatedDate >= :fromAt WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 50
+                FROM Kvell_Change__c WHERE Center__c = :here AND CreatedDate >= :fromAt WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 50
             ]) {
                 entries.add(historyEntry(c, null));
             }
@@ -174,12 +186,12 @@ public with sharing class KvellController {
     private static final Integer HISTORY_LIMIT = 200;
 
     /**
-     * The history of one day on the center's clock (R16), newest first, of one area or all, at most
+     * One location's history of one day on its clock (R16), newest first, of one area or all, at most
      * 200 (`more` says when older ones weren't shown). Labels only: what each change touched stays
      * in Salesforce, so no absence reason ever reaches a screen from here (D25).
      */
     @AuraEnabled
-    public static Map<String, Object> loadHistory(String day, String area) {
+    public static Map<String, Object> loadHistory(String day, String area, String locationId) {
         Date onDay;
         try {
             onDay = Date.valueOf(day);
@@ -189,16 +201,20 @@ public with sharing class KvellController {
         if (onDay == null) throw refusal('Choose a day.');
         if (String.isNotBlank(area) && !HISTORY_AREAS.contains(area)) throw refusal('Choose what to show.');
         if (!Schema.SObjectType.Kvell_Change__c.isAccessible()) throw refusal(KvellAnswers.NO_ACCESS);
-        List<Kvell_Center__c> centers = [SELECT Id, Time_Zone__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
-        String zoneId = centers.isEmpty() || String.isBlank(centers[0].Time_Zone__c) ? UserInfo.getTimeZone().getID() : centers[0].Time_Zone__c;
-        TimeZone zone = TimeZone.getTimeZone(zoneId);
+        List<Kvell_Center__c> all = KvellLocations.all();
+        Kvell_Center__c location = String.isBlank(locationId) ? KvellLocations.toOpen(all, null) : KvellLocations.named(all, locationId);
+        if (location == null && String.isNotBlank(locationId)) {
+            throw refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t in Kvell any more, or isn\'t one you can open. Reload the page.');
+        }
+        Id here = location?.Id;
+        TimeZone zone = TimeZone.getTimeZone(KvellLocations.zoneOf(location));
         Datetime startAt = midnightIn(zone, onDay);
         Datetime endAt = midnightIn(zone, onDay.addDays(1));
         Set<String> areas = String.isBlank(area) ? HISTORY_AREAS : new Set<String>{ area };
         List<Kvell_Change__c> found = [
             SELECT Id, Label__c, Area__c, Action__c, Undoes__c, CreatedById, CreatedBy.FirstName, CreatedBy.Name, CreatedDate
             FROM Kvell_Change__c
-            WHERE CreatedDate >= :startAt AND CreatedDate < :endAt AND Area__c IN :areas
+            WHERE Center__c = :here AND CreatedDate >= :startAt AND CreatedDate < :endAt AND Area__c IN :areas
             WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 201
         ];
         Boolean more = found.size() > HISTORY_LIMIT;
@@ -247,7 +263,8 @@ public with sharing class KvellController {
      * Sends messages the admin reviewed (R18, R19; never on its own, D30). Email goes by Salesforce
      * email to the teacher's address, from the org; a Copy message was sent by the admin their own
      * way, so it is only marked sent. Each result is recorded on its message: Sent, or Failed with a
-     * reason an admin can act on. A message already sent is never sent again. Returns the messages
+     * reason an admin can act on. All of them are of one location (D126), whose name they go out under
+     * and whose history keeps the send. A message already sent is never sent again. Returns the messages
      * as they now are. Salesforce limits how many emails an org sends a day (an edition's own
      * figure); when the batch wouldn't fit, none is sent and each says so (MSG-13).
      */
@@ -258,16 +275,21 @@ public with sharing class KvellController {
             throw refusal(KvellAnswers.NO_ACCESS);
         }
         List<Kvell_Message__c> messages = [
-            SELECT Id, Teacher__c, Status__c, Channel__c, Kind__c, Subject__c, Body__c FROM Kvell_Message__c
+            SELECT Id, Teacher__c, Status__c, Channel__c, Kind__c, Subject__c, Body__c, Teacher__r.Center__c, Teacher__r.Center__r.Name FROM Kvell_Message__c
             WHERE Id IN :messageIds WITH USER_MODE ORDER BY Id
         ];
         Set<Id> teacherIds = new Set<Id>();
-        for (Kvell_Message__c m : messages) teacherIds.add(m.Teacher__c);
+        Id here = messages.isEmpty() ? null : messages[0].Teacher__r.Center__c;
+        for (Kvell_Message__c m : messages) {
+            if (m.Teacher__r.Center__c != here) {
+                throw refusal('Those ' + KvellAnswers.word('messages', 'messages') + ' are from more than one ' + KvellAnswers.word('location', 'location') + ', so nothing was sent.');
+            }
+            teacherIds.add(m.Teacher__c);
+        }
         Map<Id, Kvell_Teacher__c> teachers = new Map<Id, Kvell_Teacher__c>([
             SELECT Id, Email__c FROM Kvell_Teacher__c WHERE Id IN :teacherIds WITH USER_MODE ORDER BY Id
         ]);
-        List<Kvell_Center__c> centers = [SELECT Id, Name FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
-        String sender = centers.isEmpty() ? 'Kvell' : centers[0].Name;
+        String sender = messages.isEmpty() ? 'Kvell' : messages[0].Teacher__r.Center__r.Name;
         Datetime now = Datetime.now();
         Id me = UserInfo.getUserId();
         List<Kvell_Message__c> changed = new List<Kvell_Message__c>();
@@ -333,7 +355,7 @@ public with sharing class KvellController {
         try {
             update as user results;
             // The send is kept in the history (HIST); it can't be undone.
-            if (!results.isEmpty()) KvellDoor.log(label, 'Messages', 'Sent', null, sentRecords(messages, results), null);
+            if (!results.isEmpty()) KvellDoor.log(here, label, 'Messages', 'Sent', null, sentRecords(messages, results), null);
         } catch (DmlException e) {
             throw refusal(e.getDmlMessage(0));
         } catch (SecurityException e) {

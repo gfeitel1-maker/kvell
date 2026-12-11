@@ -9,7 +9,8 @@
  * - Every field is checked here, whatever the page did (FORM-4). A filled hidden field or a form
  *   sent too fast is dropped silently (FORM-7, FORM-8); a limit per email and per day (FORM-9,
  *   FORM-10) bounds what spam can do.
- * - Only the inner Guarded class steps outside the guest's access, for three narrow jobs: find the
+ * - Only the inner Guarded class steps outside the guest's access, for four narrow jobs: check the
+ *   location the link names, find its
  *   one active teacher with this email (an Id, never shown), count today's form requests, and save
  *   the checked request with its teacher (the guest can't see the teacher it links to).
  */
@@ -44,11 +45,12 @@ public with sharing class KvellTimeOffForm {
     /**
      * Sends one request. outcome is "sent" (also for a dropped bot, so a bot learns nothing),
      * "check" (fix the fields in errors), "tooMany" (this email's limit today), "full" (the
-     * center's limit today) or "closed" (the form isn't turned on for this site).
+     * location's limit today) or "closed" (the form isn't turned on for this site, or the link doesn't say
+     * which location it is for: the same answer, so it never says which there are, FORM-22).
      */
     @AuraEnabled(cacheable=false)
     public static Answer send(String email, String kind, String firstDay, String lastDay, Boolean wholeDay,
-            String startTime, String endTime, String note, String extra, Integer elapsedMs) {
+            String startTime, String endTime, String note, String extra, Integer elapsedMs, String location) {
         // FORM-7, FORM-8: a bot filled the hidden field or sent faster than a person can. Said to be
         // sent, saved nowhere.
         if (String.isNotEmpty(extra) || elapsedMs == null || elapsedMs < MIN_FILL_MS) return new Answer('sent');
@@ -90,8 +92,10 @@ public with sharing class KvellTimeOffForm {
         if (!check.errors.isEmpty()) return check;
 
         Guarded guarded = new Guarded();
-        if (guarded.formRequestsToday(null) >= PER_CENTER_PER_DAY) return new Answer('full');
-        if (guarded.formRequestsToday(address) >= PER_EMAIL_PER_DAY) return new Answer('tooMany');
+        Id here = guarded.location(location);
+        if (here == null) return new Answer('closed');
+        if (guarded.formRequestsToday(here, null) >= PER_CENTER_PER_DAY) return new Answer('full');
+        if (guarded.formRequestsToday(here, address) >= PER_EMAIL_PER_DAY) return new Answer('tooMany');
 
         Kvell_Request__c request = new Kvell_Request__c(
             Source__c = 'Form', Status__c = 'New', From__c = address, Kind__c = kindValue,
@@ -107,8 +111,9 @@ public with sharing class KvellTimeOffForm {
         } catch (NoAccessException e) {
             return new Answer('closed');
         }
-        // FORM-6: linked only to the one active teacher with this address; otherwise saved unmatched.
-        request.Teacher__c = guarded.activeTeacher(address);
+        request.Center__c = here;
+        // FORM-6: linked only to the location's one active teacher with this address; otherwise saved unmatched.
+        request.Teacher__c = guarded.activeTeacher(here, address);
         guarded.save(request);
         return new Answer('sent');
     }
@@ -140,18 +145,29 @@ public with sharing class KvellTimeOffForm {
      * or an Id that never leaves this class's caller, so nothing read reaches the page.
      */
     private without sharing class Guarded {
-        /** Today's form requests, from this address, or from anyone when address is null. */
-        Integer formRequestsToday(String address) {
-            if (address == null) {
-                return [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Form' AND CreatedDate = TODAY WITH SYSTEM_MODE];
+        /** FORM-22: the location the link names; with none named, the only one; null otherwise. */
+        Id location(String named) {
+            if (String.isBlank(named)) {
+                List<Kvell_Center__c> all = [SELECT Id FROM Kvell_Center__c WITH SYSTEM_MODE LIMIT 2];
+                return all.size() == 1 ? all[0].Id : null;
             }
-            return [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Form' AND From__c = :address AND CreatedDate = TODAY WITH SYSTEM_MODE];
+            Id wanted = KvellLocations.idOf(named.trim());
+            List<Kvell_Center__c> found = [SELECT Id FROM Kvell_Center__c WHERE Id = :wanted WITH SYSTEM_MODE];
+            return found.isEmpty() ? null : found[0].Id;
         }
 
-        /** The one active teacher with this address, or null when none or more than one has it. */
-        Id activeTeacher(String address) {
+        /** The location's form requests today, from this address, or from anyone when address is null. */
+        Integer formRequestsToday(Id here, String address) {
+            if (address == null) {
+                return [SELECT COUNT() FROM Kvell_Request__c WHERE Center__c = :here AND Source__c = 'Form' AND CreatedDate = TODAY WITH SYSTEM_MODE];
+            }
+            return [SELECT COUNT() FROM Kvell_Request__c WHERE Center__c = :here AND Source__c = 'Form' AND From__c = :address AND CreatedDate = TODAY WITH SYSTEM_MODE];
+        }
+
+        /** The location's one active teacher with this address, or null when none or more than one has it. */
+        Id activeTeacher(Id here, String address) {
             List<Kvell_Teacher__c> found = [
-                SELECT Id FROM Kvell_Teacher__c WHERE Email__c = :address AND Active__c = true WITH SYSTEM_MODE LIMIT 2
+                SELECT Id FROM Kvell_Teacher__c WHERE Center__c = :here AND Email__c = :address AND Active__c = true WITH SYSTEM_MODE LIMIT 2
             ];
             return found.size() == 1 ? found[0].Id : null;
         }

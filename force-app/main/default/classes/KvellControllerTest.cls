@@ -22,7 +22,7 @@ private class KvellControllerTest {
 
     /** The records loadCenter answers with. */
     private static Map<String, List<SObject>> loaded(Date fromDate, Date toDate) {
-        return (Map<String, List<SObject>>) KvellController.loadCenter(fromDate, toDate).get('records');
+        return (Map<String, List<SObject>>) KvellController.loadCenter(fromDate, toDate, null).get('records');
     }
 
     /** A Salesforce user without Kvell Admin. */
@@ -48,12 +48,12 @@ private class KvellControllerTest {
             Name = 'Test Center', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0),
             Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c = 'America/New_York'
         );
-        Kvell_Age_Group__c toddlers = new Kvell_Age_Group__c(Name = 'Toddlers', Children_Per_Teacher__c = 4);
+        Kvell_Age_Group__c toddlers = new Kvell_Age_Group__c(Center__c = KvellTestLocations.here(), Name = 'Toddlers', Children_Per_Teacher__c = 4);
         insert toddlers;
-        Kvell_Room__c room = new Kvell_Room__c(Name = 'Toddlers 1', Active__c = true, Child_Count__c = 8);
+        Kvell_Room__c room = new Kvell_Room__c(Center__c = KvellTestLocations.here(), Name = 'Toddlers 1', Active__c = true, Child_Count__c = 8);
         insert room;
         insert new Kvell_Room_Age_Group__c(Room__c = room.Id, Age_Group__c = toddlers.Id);
-        Kvell_Teacher__c ana = new Kvell_Teacher__c(Name = 'Ana Example', Role__c = 'Lead', Active__c = true);
+        Kvell_Teacher__c ana = new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Ana Example', Role__c = 'Lead', Active__c = true);
         insert ana;
         insert new Kvell_Usual_Block__c(
             Teacher__c = ana.Id, Kind__c = 'Room', Room__c = room.Id, Weekday__c = 'Monday',
@@ -61,7 +61,7 @@ private class KvellControllerTest {
         );
         insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY);
         insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY.addDays(30));
-        Kvell_Special_Day__c trip = new Kvell_Special_Day__c(Name = 'Trip', Date__c = MONDAY, Closed__c = true);
+        Kvell_Special_Day__c trip = new Kvell_Special_Day__c(Center__c = KvellTestLocations.here(), Name = 'Trip', Date__c = MONDAY, Closed__c = true);
         insert trip;
         insert new Kvell_Special_Day_Room__c(Special_Day__c = trip.Id, Room__c = room.Id);
     }
@@ -109,7 +109,7 @@ private class KvellControllerTest {
         Assert.areEqual(new Set<String>{ 'Room Monday', 'Planning Wednesday', 'Planning Thursday' }, blocks,
             'usual blocks ended before the first date or starting after the last are left out');
         System.runAs(kvellAdmin) {
-            Assert.isNotNull(KvellController.loadCenter(MONDAY, MONDAY.addDays(62)), '62 days apart is allowed');
+            Assert.isNotNull(KvellController.loadCenter(MONDAY, MONDAY.addDays(62), null), '62 days apart is allowed');
         }
     }
 
@@ -123,10 +123,10 @@ private class KvellControllerTest {
             update new Kvell_Room__c(Id = room.Id, Open_Time__c = at(6, 30), Close_Time__c = at(18, 30));
             insert new List<Kvell_Special_Day__c>{
                 // began three weeks before and repeats into the dates asked for
-                new Kvell_Special_Day__c(Name = 'Friday early close', Date__c = MONDAY.addDays(-17), Close_Time__c = at(15, 30),
+                new Kvell_Special_Day__c(Center__c = KvellTestLocations.here(), Name = 'Friday early close', Date__c = MONDAY.addDays(-17), Close_Time__c = at(15, 30),
                     Repeat_Until__c = MONDAY.addDays(60), Skipped_Dates__c = String.valueOf(MONDAY.addDays(4))),
                 // ended before them
-                new Kvell_Special_Day__c(Name = 'Old repeat', Date__c = MONDAY.addDays(-30), Closed__c = true, Repeat_Until__c = MONDAY.addDays(-2))
+                new Kvell_Special_Day__c(Center__c = KvellTestLocations.here(), Name = 'Old repeat', Date__c = MONDAY.addDays(-30), Closed__c = true, Repeat_Until__c = MONDAY.addDays(-2))
             };
             // Daily counts may sit in Salesforce, harmless: they are never loaded.
             insert new Kvell_Daily_Count__c(Room__c = room.Id, Date__c = MONDAY, Count__c = 6);
@@ -155,12 +155,12 @@ private class KvellControllerTest {
         Map<String, List<SObject>> result;
         System.runAs(kvellAdmin) {
             insert new List<Kvell_Request__c>{
-                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Can I have a day off?'),
-                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Out in spring', Start_Date__c = MONDAY.addDays(120)),
-                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out next year', Start_Date__c = MONDAY.addDays(300)),
-                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out this week', Start_Date__c = MONDAY.addDays(1)),
-                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out last month', Start_Date__c = MONDAY.addDays(-30)),
-                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Replaced', Text__c = 'Out in spring, first try', Start_Date__c = MONDAY.addDays(120))
+                new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Can I have a day off?'),
+                new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Out in spring', Start_Date__c = MONDAY.addDays(120)),
+                new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out next year', Start_Date__c = MONDAY.addDays(300)),
+                new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out this week', Start_Date__c = MONDAY.addDays(1)),
+                new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out last month', Start_Date__c = MONDAY.addDays(-30)),
+                new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Replaced', Text__c = 'Out in spring, first try', Start_Date__c = MONDAY.addDays(120))
             };
             result = loaded(MONDAY, MONDAY.addDays(6));
         }
@@ -178,10 +178,10 @@ private class KvellControllerTest {
         Map<String, List<SObject>> result;
         System.runAs(kvellAdmin) {
             insert new List<Kvell_Request__c>{
-                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out in spring', Start_Date__c = MONDAY.addDays(120)),
-                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out since last week',
+                new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out in spring', Start_Date__c = MONDAY.addDays(120)),
+                new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out since last week',
                     Start_Date__c = MONDAY.addDays(-5), End_Date__c = MONDAY.addDays(1)),
-                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out the week before',
+                new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out the week before',
                     Start_Date__c = MONDAY.addDays(-9), End_Date__c = MONDAY.addDays(-1))
             };
             result = loaded(MONDAY, MONDAY.addDays(6));
@@ -202,11 +202,11 @@ private class KvellControllerTest {
         User kvellAdmin = admin();
         Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
         Map<String, List<SObject>> result;
-        Kvell_Request__c earlier = new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Replaced',
+        Kvell_Request__c earlier = new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Replaced',
             Text__c = 'Out last month', Start_Date__c = MONDAY.addDays(-30));
         System.runAs(kvellAdmin) {
             insert earlier;
-            insert new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Make that a week later',
+            insert new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Make that a week later',
                 Replaces__c = earlier.Id);
             insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY.addDays(2), Request__c = earlier.Id);
             result = loaded(MONDAY, MONDAY.addDays(6));
@@ -251,8 +251,8 @@ private class KvellControllerTest {
         Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
         Map<String, List<SObject>> result;
         System.runAs(kvellAdmin) {
-            Kvell_Special_Day__c winterBreak = new Kvell_Special_Day__c(Name = 'Winter break', Date__c = MONDAY.addDays(120), Closed__c = true);
-            Kvell_Special_Day__c lastWeek = new Kvell_Special_Day__c(Name = 'Last week', Date__c = MONDAY.addDays(-7), Closed__c = true);
+            Kvell_Special_Day__c winterBreak = new Kvell_Special_Day__c(Center__c = KvellTestLocations.here(), Name = 'Winter break', Date__c = MONDAY.addDays(120), Closed__c = true);
+            Kvell_Special_Day__c lastWeek = new Kvell_Special_Day__c(Center__c = KvellTestLocations.here(), Name = 'Last week', Date__c = MONDAY.addDays(-7), Closed__c = true);
             insert new List<Kvell_Special_Day__c>{ winterBreak, lastWeek };
             insert new Kvell_Special_Day_Room__c(Special_Day__c = winterBreak.Id, Room__c = room.Id);
             result = loaded(MONDAY, MONDAY.addDays(6));
@@ -276,7 +276,7 @@ private class KvellControllerTest {
         }) {
             try {
                 System.runAs(kvellAdmin) {
-                    KvellController.loadCenter(range[0], range[1]);
+                    KvellController.loadCenter(range[0], range[1], null);
                 }
                 Assert.fail('expected a refusal for ' + range);
             } catch (AuraHandledException e) {
@@ -292,7 +292,7 @@ private class KvellControllerTest {
         Datetime before = Datetime.now();
         Map<String, Object> answer;
         System.runAs(kvellAdmin) {
-            answer = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+            answer = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null);
         }
         Datetime now = (Datetime) answer.get('now');
         Assert.isTrue(now >= before && now <= Datetime.now(), 'the time is Salesforce\'s, read with the records');
@@ -307,7 +307,7 @@ private class KvellControllerTest {
         Boolean loaded = true;
         System.runAs(outsider) {
             try {
-                KvellController.loadCenter(MONDAY, MONDAY);
+                KvellController.loadCenter(MONDAY, MONDAY, null);
             } catch (QueryException e) {
                 loaded = false; // user mode: no access to Kvell's objects
             } catch (AuraHandledException e) {
@@ -329,7 +329,7 @@ private class KvellControllerTest {
 
     /** A teacher with an (unreachable) email address. */
     private static Kvell_Teacher__c bea() {
-        return new Kvell_Teacher__c(Name = 'Bea Example', Role__c = 'Assistant', Active__c = true, Email__c = 'bea@example.invalid');
+        return new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Bea Example', Role__c = 'Assistant', Active__c = true, Email__c = 'bea@example.invalid');
     }
 
     /** What sendMessages refused with, as the admin sees it; null if it ran. */
@@ -383,7 +383,7 @@ private class KvellControllerTest {
         System.runAs(kvellAdmin) {
             // Kvell Admin may type Kvell's address in Setup and change it (user mode).
             update as user new Kvell_Center__c(Id = center.Id, Kvell_Email__c = 'kvell@requests.example.invalid');
-            insert as user new Kvell_Teacher__c(Name = 'Sam Example', Role__c = 'Substitute', Active__c = true);
+            insert as user new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Sam Example', Role__c = 'Substitute', Active__c = true);
             Kvell_Message__c edited = draft(ana.Id, 'Copy');
             edited.Edited__c = true;
             edited.Edited_By__c = kvellAdmin.Id;

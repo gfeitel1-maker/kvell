@@ -8,6 +8,9 @@
  * lines ("From:", "Date:") as they came, and the Time off screen reads the teacher, days and times
  * from that text when it is shown, marked unchecked, as it does for pasted text (LEAVE-50).
  *
+ * A request belongs to one location (D126): the only one, else the one whose active teacher the email
+ * is from or names, else the first by name (LEAVE-76); a teacher at two is a separate person in each (D128).
+ *
  * The email service runs as the user its address names ("Context User" in Setup); the request is
  * saved as that user (user mode, ACCESS-5), so that user must hold Kvell Admin.
  */
@@ -17,6 +20,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     private static final Integer MAX_TEXT = 32000;
     /** The permission set whose active holders may forward to Kvell (ACCESS-1, ACCESS-25). */
     private static final String ADMIN_SET = 'Kvell_Admin';
+    private static final Pattern ADDRESS = Pattern.compile('[^\\s<>()\\[\\],;:"]+@[^\\s<>()\\[\\],;:"]+');
 
     @TestVisible
     private static final String NOT_ALLOWED = 'Kvell did not take this email: it only takes requests forwarded by the center\'s Kvell admins, '
@@ -45,7 +49,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         if (refusal == null) {
             try {
                 Database.insert(new Kvell_Request__c(
-                    Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = sender.trim().left(255)
+                    Center__c = locationFor(text), Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = sender.trim().left(255)
                 ), AccessLevel.USER_MODE);
             } catch (Exception e) {
                 refusal = NOT_SAVED;
@@ -55,6 +59,37 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         result.success = refusal == null;
         result.message = refusal;
         return result;
+    }
+
+    /**
+     * The location the email is for, among those the user this runs as can open; null when there is
+     * none yet, so nothing is saved. Which location an admin forwards for isn't known yet: who may
+     * open which location comes next, and belongs here.
+     */
+    private static Id locationFor(String text) {
+        List<Kvell_Center__c> all = KvellLocations.all();
+        if (all.size() < 2) return KvellLocations.only(all)?.Id;
+        // Its own "From:" lines first, as the Time off screen reads them, then a teacher's whole name anywhere.
+        Set<String> addresses = new Set<String>();
+        for (String line : text.split('\n')) {
+            if (!line.trim().toLowerCase().startsWith('from:')) continue;
+            Matcher m = ADDRESS.matcher(line);
+            while (m.find()) addresses.add(m.group());
+        }
+        Set<Id> byAddress = new Set<Id>();
+        Set<Id> byName = new Set<Id>();
+        for (Kvell_Teacher__c t : [SELECT Name, Email__c, Center__c FROM Kvell_Teacher__c WHERE Active__c = true WITH USER_MODE]) {
+            for (String a : addresses) if (a.equalsIgnoreCase(t.Email__c)) byAddress.add(t.Center__c);
+            if (named(text, t.Name)) byName.add(t.Center__c);
+        }
+        Set<Id> matched = byAddress.isEmpty() ? byName : byAddress;
+        for (Kvell_Center__c c : all) if (matched.contains(c.Id)) return c.Id;
+        return all[0].Id;
+    }
+
+    /** A whole name in the text ("Ana Li", never inside "Dana Lin"). */
+    private static Boolean named(String text, String name) {
+        return String.isNotBlank(name) && Pattern.compile('(?is)(^|.*\\W)' + Pattern.quote(name.trim()) + '(\\W.*|$)').matcher(text).matches();
     }
 
     /**

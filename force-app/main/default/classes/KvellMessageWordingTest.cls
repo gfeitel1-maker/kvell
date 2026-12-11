@@ -34,8 +34,8 @@ private class KvellMessageWordingTest {
             Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c = 'America/New_York'
         );
         insert new List<Kvell_Teacher__c>{
-            new Kvell_Teacher__c(Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana@example.invalid'),
-            new Kvell_Teacher__c(Name = 'Ben Sample', Role__c = 'Assistant', Active__c = true)
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana@example.invalid'),
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Ben Sample', Role__c = 'Assistant', Active__c = true)
         };
     }
 
@@ -114,7 +114,7 @@ private class KvellMessageWordingTest {
                 'op' => 'create', 'o' => 'Kvell_Message_Template__c', 'ref' => 'r0', 'name' => 'A change',
                 'fields' => new Map<String, Object>{ 'Name' => 'A change', 'Kind__c' => 'Change', 'Subject__c' => '{Day}', 'Body__c' => 'Hello {First name}\n{What changed}' }
             }));
-            loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+            loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null);
             putBack = send(change('Put back Kvell\'s wording for messages about a change', 'Removed', new Map<String, Object>{
                 'op' => 'delete', 'o' => 'Kvell_Message_Template__c', 'id' => made.get('ids') == null ? null : ((Map<String, Object>) made.get('ids')).get('r0'), 'name' => 'A change'
             }));
@@ -149,7 +149,7 @@ private class KvellMessageWordingTest {
         Map<String, Object> loaded;
         System.runAs(dana) {
             written = send(new Map<String, Object>{ 'label' => 'Wrote 2 messages', 'area' => 'Messages', 'action' => 'Added', 'seen' => fresh(), 'steps' => steps });
-            loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+            loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null);
         }
         Assert.areEqual(true, written.get('ok'), String.valueOf(written));
         List<SObject> messages = ((Map<String, List<SObject>>) loaded.get('records')).get('messages');

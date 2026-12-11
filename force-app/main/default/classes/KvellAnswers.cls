@@ -15,6 +15,7 @@ public with sharing class KvellAnswers {
     private static final Integer LOGS_PER_HOUR = 50;
 
     private static Map<String, Object> centerWords;
+    private static Id wordsOf; // the location whose words are used
     private static Map<String, Object> sentWords = new Map<String, Object>();
 
     // ---------- answers ----------
@@ -88,6 +89,12 @@ public with sharing class KvellAnswers {
 
     // ---------- the center's words ----------
 
+    /** The location whose words are used from here on (D119); none: the only one's, or Kvell's own when there are several. */
+    public static void at(Id location) {
+        if (location != wordsOf) centerWords = null;
+        wordsOf = location;
+    }
+
     /** The words a screen sent with a change, used only for a term the center record has no word for. */
     public static void wordsSent(Map<String, Object> words) {
         sentWords = words == null ? new Map<String, Object>() : words;
@@ -113,9 +120,11 @@ public with sharing class KvellAnswers {
         if (centerWords == null) {
             centerWords = new Map<String, Object>();
             // Someone who can't read the center gets Salesforce's refusal, answered as no access (isAccess).
-            List<Kvell_Center__c> centers = [SELECT Words__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
+            List<Kvell_Center__c> centers = wordsOf == null
+                ? [SELECT Words__c FROM Kvell_Center__c WITH USER_MODE LIMIT 2]
+                : [SELECT Words__c FROM Kvell_Center__c WHERE Id = :wordsOf WITH USER_MODE];
             try {
-                if (!centers.isEmpty() && String.isNotBlank(centers[0].Words__c)) centerWords = (Map<String, Object>) JSON.deserializeUntyped(centers[0].Words__c);
+                if (centers.size() == 1 && String.isNotBlank(centers[0].Words__c)) centerWords = (Map<String, Object>) JSON.deserializeUntyped(centers[0].Words__c);
             } catch (Exception e) {
                 centerWords = new Map<String, Object>(); // unreadable words: Kvell's own
             }

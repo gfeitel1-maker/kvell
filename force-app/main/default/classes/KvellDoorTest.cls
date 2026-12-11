@@ -34,18 +34,18 @@ private class KvellDoorTest {
             Name = 'Test Center', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0),
             Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c = 'America/New_York'
         );
-        Kvell_Age_Group__c toddlers = new Kvell_Age_Group__c(Name = 'Toddlers', Children_Per_Teacher__c = 4);
-        Kvell_Age_Group__c infants = new Kvell_Age_Group__c(Name = 'Infants', Children_Per_Teacher__c = 3);
+        Kvell_Age_Group__c toddlers = new Kvell_Age_Group__c(Center__c = KvellTestLocations.here(), Name = 'Toddlers', Children_Per_Teacher__c = 4);
+        Kvell_Age_Group__c infants = new Kvell_Age_Group__c(Center__c = KvellTestLocations.here(), Name = 'Infants', Children_Per_Teacher__c = 3);
         insert new List<Kvell_Age_Group__c>{ toddlers, infants };
-        Kvell_Room__c room = new Kvell_Room__c(Name = 'Toddlers 1', Active__c = true, Child_Count__c = 8);
-        Kvell_Room__c other = new Kvell_Room__c(Name = 'Infants 3', Active__c = true, Child_Count__c = 6);
+        Kvell_Room__c room = new Kvell_Room__c(Center__c = KvellTestLocations.here(), Name = 'Toddlers 1', Active__c = true, Child_Count__c = 8);
+        Kvell_Room__c other = new Kvell_Room__c(Center__c = KvellTestLocations.here(), Name = 'Infants 3', Active__c = true, Child_Count__c = 6);
         insert new List<Kvell_Room__c>{ room, other };
         insert new Kvell_Room_Age_Group__c(Room__c = room.Id, Age_Group__c = toddlers.Id, Unique_Key__c = room.Id + ':' + toddlers.Id);
         insert new List<Kvell_Teacher__c>{
-            new Kvell_Teacher__c(Name = 'Ana Example', Role__c = 'Lead', Active__c = true),
-            new Kvell_Teacher__c(Name = 'Avery Example', Role__c = 'Float', Active__c = true)
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Ana Example', Role__c = 'Lead', Active__c = true),
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Avery Example', Role__c = 'Float', Active__c = true)
         };
-        Kvell_Special_Day__c trip = new Kvell_Special_Day__c(Name = 'Trip', Date__c = MONDAY, Closed__c = true);
+        Kvell_Special_Day__c trip = new Kvell_Special_Day__c(Center__c = KvellTestLocations.here(), Name = 'Trip', Date__c = MONDAY, Closed__c = true);
         insert trip;
         insert new Kvell_Special_Day_Room__c(Special_Day__c = trip.Id, Room__c = room.Id, Unique_Key__c = trip.Id + ':' + room.Id);
     }
@@ -345,8 +345,8 @@ private class KvellDoorTest {
         User dana = admin('Dana');
         Kvell_Teacher__c ana = teacher('Ana Example');
         Kvell_Room__c toddlers = room('Toddlers 1');
-        Kvell_Teacher__c gone = new Kvell_Teacher__c(Name = 'Bea Example', Role__c = 'Assistant', Active__c = true);
-        Kvell_Room__c goneRoom = new Kvell_Room__c(Name = 'Toddlers 2', Active__c = true, Child_Count__c = 8);
+        Kvell_Teacher__c gone = new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Bea Example', Role__c = 'Assistant', Active__c = true);
+        Kvell_Room__c goneRoom = new Kvell_Room__c(Center__c = KvellTestLocations.here(), Name = 'Toddlers 2', Active__c = true, Child_Count__c = 8);
         System.runAs(dana) {
             insert gone;
             insert goneRoom;
@@ -655,13 +655,13 @@ private class KvellDoorTest {
             Assert.areEqual('refused', result.get('kind'));
             Assert.areEqual('You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.', result.get('message'));
             try {
-                KvellController.changesSince(null);
+                KvellController.changesSince(null, null);
                 Assert.fail('changesSince should refuse');
             } catch (AuraHandledException e) {
                 Assert.isTrue(e.getMessage().startsWith('You don\'t have access to Kvell.'));
             }
             try {
-                KvellController.loadHistory('2026-12-07', null);
+                KvellController.loadHistory('2026-12-07', null, null);
                 Assert.fail('loadHistory should refuse');
             } catch (AuraHandledException e) {
                 Assert.isTrue(e.getMessage().startsWith('You don\'t have access to Kvell.'));
@@ -677,7 +677,7 @@ private class KvellDoorTest {
         User jordan = admin('Jordan');
         Map<String, Object> first;
         System.runAs(dana) {
-            first = KvellController.changesSince(null);
+            first = KvellController.changesSince(null, null);
         }
         Assert.areEqual(0, ((List<Object>) first.get('entries')).size());
         Assert.areEqual(dana.Id, first.get('me'));
@@ -687,7 +687,7 @@ private class KvellDoorTest {
         }
         Map<String, Object> later;
         System.runAs(dana) {
-            later = KvellController.changesSince(since);
+            later = KvellController.changesSince(since, null);
         }
         List<Object> entries = (List<Object>) later.get('entries');
         Assert.areEqual(1, entries.size());
@@ -710,8 +710,8 @@ private class KvellDoorTest {
             Map<String, Object> made = send(coverChange(teacher('Avery Example').Id, room('Infants 3').Id, fresh()));
             send(new Map<String, Object>{ 'undo' => made.get('entryId') });
             send(roomChange(room('Toddlers 1').Id, 9, fresh()));
-            all = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), null);
-            rooms = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), 'Rooms');
+            all = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), null, null);
+            rooms = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), 'Rooms', null);
         }
         List<Object> entries = (List<Object>) all.get('entries');
         Assert.areEqual(3, entries.size());
@@ -729,20 +729,20 @@ private class KvellDoorTest {
         Assert.areEqual(1, ((List<Object>) rooms.get('entries')).size());
         // More than 200 that day: the newest 200, and `more` says older ones weren't shown.
         List<Kvell_Change__c> many = new List<Kvell_Change__c>();
-        for (Integer i = 0; i < 201; i++) many.add(new Kvell_Change__c(Label__c = 'Entry ' + i, Area__c = 'Setup', Action__c = 'Changed'));
+        for (Integer i = 0; i < 201; i++) many.add(new Kvell_Change__c(Center__c = KvellTestLocations.here(), Label__c = 'Entry ' + i, Area__c = 'Setup', Action__c = 'Changed'));
         System.runAs(dana) {
             insert many;
-            Map<String, Object> lots = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), 'Setup');
+            Map<String, Object> lots = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), 'Setup', null);
             Assert.areEqual(200, ((List<Object>) lots.get('entries')).size());
             Assert.areEqual(true, lots.get('more'));
             try {
-                KvellController.loadHistory('not a day', null);
+                KvellController.loadHistory('not a day', null, null);
                 Assert.fail('a day that isn\'t one is refused');
             } catch (AuraHandledException e) {
                 Assert.areEqual('Choose a day.', e.getMessage());
             }
             try {
-                KvellController.loadHistory(today, 'Payroll');
+                KvellController.loadHistory(today, 'Payroll', null);
                 Assert.fail('an area that isn\'t one is refused');
             } catch (AuraHandledException e) {
                 Assert.areEqual('Choose what to show.', e.getMessage());

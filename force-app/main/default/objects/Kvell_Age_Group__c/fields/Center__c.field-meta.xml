@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Center__c</fullName>
+    <description>The location this belongs to (D119, D126). Never moved to another; who can open the location can open this.</description>
+    <inlineHelpText>The location this belongs to.</inlineHelpText>
+    <label>Location</label>
+    <referenceTo>Kvell_Center__c</referenceTo>
+    <relationshipLabel>Age Groups</relationshipLabel>
+    <relationshipName>Age_Groups</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <trackHistory>false</trackHistory>
+    <type>MasterDetail</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

@@ -35,12 +35,12 @@ private class KvellAgeGroupRemovalTest {
             Name = 'Test Center (synthetic)', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0),
             Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c = 'America/New_York'
         );
-        Kvell_Age_Group__c preK = new Kvell_Age_Group__c(Name = 'Pre-K', Children_Per_Teacher__c = 10, Nap_Children_Per_Teacher__c = 20);
-        Kvell_Age_Group__c toddlers = new Kvell_Age_Group__c(Name = 'Toddlers', Children_Per_Teacher__c = 4);
+        Kvell_Age_Group__c preK = new Kvell_Age_Group__c(Center__c = KvellTestLocations.here(), Name = 'Pre-K', Children_Per_Teacher__c = 10, Nap_Children_Per_Teacher__c = 20);
+        Kvell_Age_Group__c toddlers = new Kvell_Age_Group__c(Center__c = KvellTestLocations.here(), Name = 'Toddlers', Children_Per_Teacher__c = 4);
         insert new List<Kvell_Age_Group__c>{ preK, toddlers };
-        Kvell_Room__c one = new Kvell_Room__c(Name = 'Pre-K 1', Active__c = true, Child_Count__c = 16);
-        Kvell_Room__c two = new Kvell_Room__c(Name = 'Pre-K 2', Active__c = true, Child_Count__c = 14);
-        Kvell_Room__c tod = new Kvell_Room__c(Name = 'Toddlers 1', Active__c = true, Child_Count__c = 8);
+        Kvell_Room__c one = new Kvell_Room__c(Center__c = KvellTestLocations.here(), Name = 'Pre-K 1', Active__c = true, Child_Count__c = 16);
+        Kvell_Room__c two = new Kvell_Room__c(Center__c = KvellTestLocations.here(), Name = 'Pre-K 2', Active__c = true, Child_Count__c = 14);
+        Kvell_Room__c tod = new Kvell_Room__c(Center__c = KvellTestLocations.here(), Name = 'Toddlers 1', Active__c = true, Child_Count__c = 8);
         insert new List<Kvell_Room__c>{ one, two, tod };
         insert new List<Kvell_Room_Age_Group__c>{
             new Kvell_Room_Age_Group__c(Room__c = one.Id, Age_Group__c = preK.Id, Unique_Key__c = one.Id + ':' + preK.Id),
@@ -49,11 +49,11 @@ private class KvellAgeGroupRemovalTest {
             new Kvell_Room_Age_Group__c(Room__c = tod.Id, Age_Group__c = toddlers.Id, Unique_Key__c = tod.Id + ':' + toddlers.Id)
         };
         insert new List<Kvell_Program__c>{
-            new Kvell_Program__c(
+            new Kvell_Program__c(Center__c = KvellTestLocations.here(),
                 Name = 'Family Gym', Active__c = true, Place__c = 'Gym', Age_Group__c = preK.Id, Child_Count__c = 6,
                 Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0)
             ),
-            new Kvell_Program__c(
+            new Kvell_Program__c(Center__c = KvellTestLocations.here(),
                 Name = 'Story Hour', Active__c = true, Place__c = 'Library', Staff_Needed__c = 1,
                 Start_Time__c = Time.newInstance(10, 0, 0, 0), End_Time__c = Time.newInstance(11, 0, 0, 0)
             )
