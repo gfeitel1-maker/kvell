@@ -12,7 +12,7 @@ import { word, Word } from 'c/kvellWords';
  * Inputs: `heading`, `day`, `words`, `teachers`, `rooms`, `absence` (the search's Record absence, on
  * Today), `undoDisabled`, `undoTitle`, `note`, `locations`, `location`, `overview` (All locations is
  * shown), `leaving`, `lines` (the day at a glance: { key, text, sub?, label?, to? }).
- * Events: `choose` (the search's, passed on), `undo`, `location` { id }, `overview`, `glance` { to }.
+ * Events: `choose` and `query` (the search's, passed on), `undo`, `location` { id }, `overview`, `glance` { to }.
  */
 export default class KvellHeading extends LightningElement {
     @api heading = '';
@@ -58,6 +58,12 @@ export default class KvellHeading extends LightningElement {
         this.template.querySelector('c-kvell-search').focusInput();
     }
 
+    /** Empties the search (another screen shown, D155). */
+    @api
+    clearSearch() {
+        this.template.querySelector('c-kvell-search')?.clear();
+    }
+
     /** After a move to a screen, focus starts on its title. */
     @api
     focusTitle() {
@@ -76,6 +82,11 @@ export default class KvellHeading extends LightningElement {
 
     passChoose(event) {
         this.dispatchEvent(new CustomEvent('choose', { detail: event.detail }));
+    }
+
+    /** What the search holds, for Rooms and Teachers to narrow their lists to (D155). */
+    passQuery(event) {
+        this.dispatchEvent(new CustomEvent('query', { detail: event.detail }));
     }
 
     get hasLines() {

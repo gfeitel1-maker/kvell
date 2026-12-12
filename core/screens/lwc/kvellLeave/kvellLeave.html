@@ -3,15 +3,14 @@
         <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
         <div class="kv-head"><slot name="head"></slot></div>
         <div class="leave-main kv-main">
-            <!-- Two tabs switch the whole view (U5), in a card head at the top of the middle (D151). -->
+            <!-- D155, LEAVE-77: one switcher, New · Set aside · Done · Absences, switching the whole view (U5), in a card head at the top of the middle (D151). -->
             <div class="kv-card kv-surface views-card">
                 <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
-                    <button id="tab-requests" role="tab" class={requestsTab.className} aria-selected={requestsTab.selected} aria-controls="panel-requests" tabindex={requestsTab.tabIndex} data-section="requests" aria-label={requestsTab.name} onclick={showSection}>
-                        Requests<span lwc:if={requestsTab.count} class="kv-count" aria-hidden="true">{requestsTab.count}</span>
-                    </button>
-                    <button id="tab-absences" role="tab" class={absencesTab.className} aria-selected={absencesTab.selected} aria-controls="panel-absences" tabindex={absencesTab.tabIndex} data-section="absences" onclick={showSection}>
-                        {absencesTab.label}
-                    </button>
+                    <template for:each={tabs} for:item="t">
+                        <button key={t.key} id={t.id} role="tab" class={t.className} aria-selected={t.selected} aria-controls={t.controls} tabindex={t.tabIndex} data-section={t.section} data-tab={t.key} aria-label={t.name} onclick={chooseTab}>
+                            {t.label}<span lwc:if={t.count} class="kv-count" aria-hidden="true">{t.count}</span>
+                        </button>
+                    </template>
                 </div>
             </div>
 
@@ -25,32 +24,12 @@
                 Where details open (the side-panel rule): the sticky panel at 1180px and wider; below that a
                 drawer over the right side (kv-panel, kv-panel-open), the list keeping its full width.
             -->
-            <div lwc:if={isRequests} id="panel-requests" class="split" data-section="requests" role="tabpanel" aria-labelledby="tab-requests">
+            <div lwc:if={isRequests} id="panel-requests" class="split" data-section="requests" role="tabpanel" aria-labelledby={requestsTabId}>
                 <div class="kv-card kv-surface list">
                     <!-- The house list head (U8); Add request is in the right column's main buttons (D151). -->
                     <div class="kv-list-head">
                         <!-- LEAVE-75: the count is said once, in the line over the list ("1 new request"), not again here. -->
                         <h2 class="kv-title">Requests</h2>
-                    </div>
-                    <!-- Each filter row has its label in view and is one choice (a radio group) of shared filter chips, the chosen one shaded, outlined and ticked with the drawn tick (U17, D73). -->
-                    <div class="filters">
-                        <!-- The center's own reasons (D99, LEAVE-72); with no list set up there is nothing to filter by. -->
-                        <div lwc:if={hasReasonFilter} class="filter-row">
-                            <span id="filter-reason" class="filter-label">{reasonFilterLabel}</span>
-                            <div class="chips" role="radiogroup" aria-labelledby="filter-reason" onkeydown={moveChoice}>
-                                <template for:each={reasonChips} for:item="c">
-                                    <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="reason" onclick={filterReason}>{c.label}</button>
-                                </template>
-                            </div>
-                        </div>
-                        <div class="filter-row">
-                            <span id="filter-status" class="filter-label">Status</span>
-                            <div class="chips" role="radiogroup" aria-labelledby="filter-status" onkeydown={moveChoice}>
-                                <template for:each={statusChips} for:item="c">
-                                    <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="status" onclick={filterStatus}>{c.label}</button>
-                                </template>
-                            </div>
-                        </div>
                     </div>
                     <template lwc:if={hasRequestRows}>
                         <p class="kv-label list-count" data-note="count">{requestsCount}</p>
@@ -114,7 +93,7 @@
             </div>
         </div>
 
-        <!-- D151: the right column: the frame's heading card, the main buttons, then the summary or what is open. -->
+        <!-- D151: the right column: the frame's heading card, the main buttons, then what is open. -->
         <div class="kv-side">
             <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
                 <button class="kv-button kv-focus" data-action="add" onclick={addFromSide}>Add request</button>
@@ -127,15 +106,6 @@
                     <span class="kv-label" role="status">{addressCopied}</span>
                 </div>
             </div>
-            <!-- SHOW-152: with nothing open, time off at a glance, each count opening its list; never a reason (D25). -->
-            <section lwc:if={summaryShown} class="kv-card kv-surface kv-side-card kv-side-summary" data-panel="summary" aria-labelledby="leave-summary-title">
-                <div class="kv-list-head"><h2 id="leave-summary-title" class="kv-title">Time off at a glance</h2></div>
-                <ul class="kv-lines">
-                    <li><button class="kv-link kv-link_forward kv-focus" data-summary="new" data-status="new" onclick={openRequests}>{summary.fresh.text}</button></li>
-                    <li><button class="kv-link kv-link_forward kv-focus" data-summary="set-aside" data-status="setAside" onclick={openRequests}>{summary.aside.text}</button></li>
-                    <li><button class="kv-link kv-link_forward kv-focus" data-summary="soon" onclick={openAbsences}>{summary.soon.text}</button></li>
-                </ul>
-            </section>
             <template lwc:if={isRequests}>
 
                 <div lwc:if={adding} class={openPanelClass} data-panel="add" onkeydown={addKey}>

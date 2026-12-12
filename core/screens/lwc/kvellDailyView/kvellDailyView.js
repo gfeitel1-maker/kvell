@@ -30,8 +30,8 @@ const PROGRAMS_ONLY_SPAN = 6 * 60; // the least of the day drawn then, in minute
  * that way.
  *
  * For a screen reader each room is a list named by the room and what it needs, without the stretches
- * before opening and after closing. Above the grid, shown to everyone, a link goes to the rooms
- * under, and a day with rooms under opens on the first of them (SHOW-87). With more rooms than
+ * before opening and after closing. A day with rooms under opens on the first of them (SHOW-87);
+ * there is no link above the grid to them (D155). With more rooms than
  * fit, a note says which are in view ("Rooms 1–10 of 30") as the grid scrolls sideways.
  *
  * A room's head is its name only, with its day strip under it (D103): what it needs shows in each
@@ -308,11 +308,6 @@ export default class KvellDailyView extends LightningElement {
         return `frame kv-scroll-cue${this.moreRight ? ' kv-scroll-cue_right' : ''}`;
     }
 
-    /** The link above the grid goes to the first stretch that opens Assign cover, in the rooms' order. */
-    goToUnder() {
-        this.template.querySelector('button.seg[data-assign="true"]').focus();
-    }
-
     get hasPlan() {
         return Boolean(this.plan);
     }
@@ -432,7 +427,7 @@ function dayName(date) {
 }
 
 function emptyLayout() {
-    return { columns: [], lead: [], chosen: null, rest: [], widths: [], under: '', hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', expand: null, nowLine: null, firstUnder: null, start: null };
+    return { columns: [], lead: [], chosen: null, rest: [], widths: [], hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', expand: null, nowLine: null, firstUnder: null, start: null };
 }
 
 const MOVES = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
@@ -583,7 +578,6 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
     const marks = hourMarks(range);
     const nowAt = now ? (toMinutes(now) - range.start) * PX_PER_MINUTE : null;
     const nowLine = nowAt !== null && nowAt >= 0 && nowAt <= height ? { style: `top:${px(nowAt)}`, label: clock(now).replace(/ [AP]M$/, '') } : null;
-    const under = columns.filter((c) => c.segments.some((s) => s.actionable)).length;
     // SHOW-87: the first room under, in the rooms' order, and its first stretch under, for opening the day on.
     const firstAt = columns.findIndex((c) => c.segments.some((s) => s.actionable));
     let firstUnder = null;
@@ -601,7 +595,6 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
         chosen: chosenColumn,
         rest: chosenAt >= 0 ? columns.slice(chosenAt + 1) : [],
         widths,
-        under: under ? underLink(columns, words) : '',
         // An hour label the now pill would sit on is left out, so the two never overlap.
         hourLabels: marks.labels.map((h) => ({ ...h, className: nowLine && Math.abs(parseFloat(h.style.slice(4)) + 9 - nowAt) < 14 ? 'hour kv-label hour_hidden' : 'hour kv-label' })),
         hourLines: marks.lines,
@@ -614,17 +607,3 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
     };
 }
 
-/**
- * The link to the stretches under (SHOW-87), counting rooms and special programs apart in the
- * center's words (SHOW-118): "Go to the 3 rooms under", "Go to the 2 rooms and 1 special program
- * under", "Go to the 1 special program under".
- */
-function underLink(columns, words) {
-    const short = columns.filter((c) => c.segments.some((s) => s.actionable));
-    const programs = short.filter((c) => c.program).length;
-    const rooms = short.length - programs;
-    const parts = [];
-    if (rooms) parts.push(count(rooms, 'room', words));
-    if (programs) parts.push(count(programs, 'program', words));
-    return `Go to the ${parts.join(' and ')} ${word('under', words)}`;
-}

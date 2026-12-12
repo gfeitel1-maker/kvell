@@ -1,8 +1,7 @@
 @import 'c/kvellStyles';
 
-/* Beside the app's list of screens: the shared tabs (kv-tabs, kv-count) for the two sections, then a
-   list on the left and its details or form on the right (kv-split, D68, D72). The filters are the
-   shared filter chips (kv-chip); the chip chosen is shaded with a full outline and the drawn tick (D73). */
+/* Beside the app's list of screens: the shared tabs (kv-tabs, kv-count), New · Set aside · Done ·
+   Absences (D155), then a list on the left and its details or form on the right (kv-split, D68, D72). */
 .screen {
     padding: var(--kv-space-4);
 }
@@ -14,15 +13,9 @@
     min-width: 0;
 }
 
-/* The two tabs, alone in a card head at the top of the middle, level with the menu and the heading card (D151). */
+/* The tabs, alone in a card head at the top of the middle, level with the menu and the heading card (D151). */
 .views-card {
     padding: var(--kv-space-2);
-}
-
-.chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2);
 }
 
 .note {
@@ -50,7 +43,7 @@
     overflow-wrap: anywhere;
 }
 
-/* The filters sit in the card's body, under its head (U8). */
+/* The absences' teacher filter sits in the card's body, under its head (U8). */
 .filters {
     display: grid;
     gap: var(--kv-space-2);
@@ -59,21 +52,6 @@
 
 .filters > .filter {
     padding: 0 var(--kv-space-4);
-}
-
-/* A filter row: its label in view, then its choices (U5). */
-.filter-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2) var(--kv-space-3);
-    padding: 0 var(--kv-space-4);
-}
-
-.filter-label {
-    min-width: 3.5rem;
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
 }
 
 /* What the list is showing, just above it ("2 new requests"). */

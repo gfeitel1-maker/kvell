@@ -385,8 +385,9 @@ describe('Kvell app shell, home', () => {
         const el = render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
         expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'sep2', 'setup']);
-        expect(nav().items.find((i) => i.key === 'home')).toMatchObject({ badge: '1', badgeWords: ', 1 to check' });
-        expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['home', 'day']);
+        // The room short is counted beside Coverage only, not again beside Today (D155).
+        expect(nav().items.find((i) => i.key === 'home').badge).toBeFalsy();
+        expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['day']);
         const screens = [
             ['calendar', 'c-kvell-school-year', 'Calendar'],
             ['rooms', 'c-kvell-rooms', 'Rooms'],
@@ -617,7 +618,8 @@ describe('Kvell app shell, home', () => {
         await flush();
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY, ...TODAYS });
         const home = el.shadowRoot.querySelector('c-kvell-home');
-        expect(home.shadowRoot.querySelector('.kv-notice')).toBeNull();
+        // Today shown, not loading: nothing needs the admin, said once (SHOW-157).
+        expect([...home.shadowRoot.querySelectorAll('.kv-notice')].map((n) => n.dataset.note)).toEqual(['all-clear']);
         expect(el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === 'home').badge).toBeUndefined();
     });
 
@@ -686,7 +688,7 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('button.kv-row[aria-pressed="true"]')).toBeNull();
     });
 
-    test('SHOW-21 SHOW-112 D83 setup needs are counted on Rooms and Teachers, where they are fixed; Today counts the home\'s rooms, requests and setup needs; Coverage its rooms', async () => {
+    test('SHOW-21 SHOW-112 SHOW-158 D83 setup needs are counted on Rooms and Teachers, where they are fixed and shown; Today counts nothing; Coverage its rooms', async () => {
         const data = leadCenter({ ageGroups: [...smallCenter().ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }] });
         data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         const el = render(data);
@@ -696,43 +698,45 @@ describe('Kvell app shell, home', () => {
         const stretches = home.querySelectorAll('[data-group="coverage"] button.kv-row').length;
         const rooms = Number(home.querySelector('[data-group="coverage"] .count').textContent.replace(/\D/g, ''));
         expect(rooms).toBeLessThan(stretches);
-        const listed = rooms + home.querySelectorAll('[data-group="requests"] button.kv-row, [data-group="setup"] button.kv-row').length;
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
-            ['home', String(listed), `, ${listed} to check`],
             ['day', String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover today`],
             ['rooms', '1', ', 1 to fix'],
             ['teachers', '1', ', 1 to fix']
         ]);
-        const setup = [...home.querySelectorAll('[data-group="setup"] button.kv-row')].map((r) => r.querySelector('b').textContent);
-        expect(setup).toEqual(['Toddlers', 'Mixed']);
-        el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms' } }));
+        expect(home.querySelector('[data-group="setup"]')).toBeNull();
+        // Each shown where it is counted: Mixed on Rooms, Toddlers' missing lead on Teachers.
+        go(el, 'rooms');
         await flush();
-        expect(el.shadowRoot.querySelector('c-kvell-rooms')).not.toBeNull();
+        expect([...el.shadowRoot.querySelector('c-kvell-rooms').shadowRoot.querySelectorAll('[data-summary="setup"] button')].map((b) => b.textContent)).toEqual(['Mixed']);
+        go(el, 'teachers');
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-teachers').shadowRoot.querySelector('[data-summary="nolead"]').textContent).toContain('Toddlers');
     });
 
-    test('ROOMS-14 SHOW-17 the home\'s Fix it in Rooms opens Rooms with that room or age group chosen; from the list of screens nothing is', async () => {
+    test('ROOMS-14 SHOW-150 a screen asked to open on a room or age group chooses it, as Coverage\'s room week asks; from the list of screens nothing is chosen', async () => {
         const data = smallCenter({ ageGroups: [...smallCenter().ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }] });
         data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -1 } : r));
         const el = render(data);
-        const fix = async (name) => {
-            const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
-            [...home.querySelectorAll('[data-group="setup"] button.kv-row')].find((r) => r.querySelector('b').textContent === name).click();
-            await flush();
-            home.querySelector('[data-panel="chosen"] [data-action="rooms"]').click();
+        const open = async (detail) => {
+            el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms', ...detail } }));
             await flush();
             const rooms = el.shadowRoot.querySelector('c-kvell-rooms');
-            return [rooms.roomId, rooms.ageGroupId, rooms.shadowRoot.querySelector('form h2').textContent, el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')];
+            return [rooms.roomId, rooms.ageGroupId, rooms.shadowRoot.querySelector('form h2').textContent];
         };
-        expect(await fix('Pre-K')).toEqual(['r-pre', null, 'Pre-K', true]);
+        expect(await open({ roomId: 'r-pre' })).toEqual(['r-pre', null, 'Pre-K']);
         go(el, 'home');
         await flush();
-        expect(await fix('Mixed')).toEqual([null, 'bad', 'Mixed', true]);
+        expect(await open({ ageGroupId: 'bad' })).toEqual([null, 'bad', 'Mixed']);
         go(el, 'home');
         await flush();
         go(el, 'rooms');
         await flush();
         const rooms = el.shadowRoot.querySelector('c-kvell-rooms');
         expect([rooms.roomId, rooms.ageGroupId, rooms.shadowRoot.querySelector('form')]).toEqual([null, null, null]);
+        // Its needs card lists both, each opening its own.
+        rooms.shadowRoot.querySelector('[data-summary="setup"] button[data-id="bad"]').click();
+        await flush();
+        expect(rooms.shadowRoot.querySelector('form h2').textContent).toBe('Mixed');
     });
 
     test('LEAVE-23 from a teacher\'s week, focus lands in Record absence\'s date and the title doesn\'t take it back', async () => {

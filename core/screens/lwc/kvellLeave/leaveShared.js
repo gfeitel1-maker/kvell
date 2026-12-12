@@ -6,7 +6,7 @@ import { firstInError, summaryWords } from 'c/kvellFieldErrors';
 
 /**
  * What Time off's two parts (requests, and absence records) share: the request statuses, the
- * teachers, the fields' order and errors, and the tabs, chips and panels they sit in. Plain
+ * teachers, the fields' order and errors, and the tabs and panels they sit in. Plain
  * functions of what they are given; the screen (kvellLeave) holds the state.
  */
 
@@ -56,11 +56,6 @@ export function centerReasons(data) {
 /** A tab: the shared tabs show the chosen one by aria-selected (raised white), never kv-selected, the chosen-item look. */
 export function tabView(on) {
     return { selected: String(on), tabIndex: on ? '0' : '-1', className: 'kv-tab kv-focus' };
-}
-
-/** A filter in its row (a radio group): the shared filter chip (kv-chip), its tick drawn when chosen (D73), and only it is in the Tab order. */
-export function chipView(item, on) {
-    return { ...item, checked: String(on), tabIndex: on ? '0' : '-1', className: 'kv-chip kv-focus chip' };
 }
 
 /**

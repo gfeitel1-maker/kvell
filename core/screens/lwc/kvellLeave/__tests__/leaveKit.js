@@ -19,7 +19,6 @@ export function render(data = leaveCenter(), today = MONDAY) {
     return el;
 }
 
-export const CHIP = 'kv-chip kv-focus chip';
 export const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 export const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
 export const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();

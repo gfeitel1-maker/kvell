@@ -209,7 +209,8 @@ describe('SETUP-107 First setup in Setup', () => {
     test('SETUP-107 every item: one marked done tagged Done with what it holds and its link, the others still on Today', () => {
         const el = render(ready(['center', 'rooms']), { inSetup: true });
         expect($(el, '[data-group="setup-items"]')).toBeNull();
-        expect($(el, '.first-setup .part').textContent).toBe('First setup');
+        // Its title is Setup's section heading, so no second one here (D155).
+        expect([$(el, '.first-setup').dataset.part, $(el, '.first-setup h3')]).toEqual(['first-setup', null]);
         expect(rows(el)).toEqual([
             ['The center', 'New Center', 'Done', false],
             ['Age groups', 'Still on Today.', '', false],

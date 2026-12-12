@@ -79,7 +79,7 @@
 }
 
 /* D151: the heading card first in the page, set by the grid atop the right column, the screen beside it. */
-/* SHOW-133: the heading card stays in view below the host's header; Coverage's glance right under it (--kv-head-height). */
+/* SHOW-133: the heading card stays in view below the host's header. */
 .page_wide > .page-head,
 .coverage-page_wide > .coverage-head {
     grid-column: 2;
@@ -96,31 +96,24 @@
     grid-row: 1 / span 2;
 }
 
-.coverage-page_wide > .coverage-side {
-    grid-column: 2;
-    grid-row: 2;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + var(--kv-space-4));
-}
-
 .page-main {
     display: block;
     min-width: 0;
 }
 
 .page-head,
-.coverage-head,
-.coverage-side {
+.coverage-head {
     padding: var(--kv-space-4) var(--kv-space-4) 0 0;
 }
 
-/* Coverage, wide (D151): its grid takes the width, its right column the narrow one. */
+/* Coverage, wide (D151, D155): its right column holds only the heading card, so it is the narrow one at every width and the grid takes the rest. */
 .coverage-page {
     min-width: 0;
 }
 
 .coverage-page_wide {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
+    grid-template-columns: minmax(0, 1fr) 280px;
     grid-template-rows: auto 1fr;
     align-items: start;
 }
@@ -144,7 +137,7 @@
     gap: var(--kv-space-2);
 }
 
-/* In the heading card the three day links keep to one line; the right column is as wide as on every screen. */
+/* In the heading card the three day links keep to one line in the narrow right column. */
 .coverage-head .day-nav {
     gap: var(--kv-space-2);
 }

@@ -12,6 +12,7 @@ import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, ma
 import { summaryWords, firstInError, fieldAria, emailError } from 'c/kvellFieldErrors';
 import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 import { teachersSummary, listed } from 'c/kvellSummary';
+import { plain } from 'c/kvellSearch';
 
 export { kindLabel };
 
@@ -389,8 +390,13 @@ export default class KvellTeachers extends LightningElement {
 
     // ---------- the list ----------
 
-    search(event) {
-        this.update({ query: event.target.value });
+    /** What is typed in the screen's one search (D155): the list keeps the teachers it names (TEACH-3). */
+    @api
+    get query() {
+        return this.state.query;
+    }
+    set query(value) {
+        this.update({ query: value ?? '' });
     }
 
     choose(event) {
@@ -599,7 +605,7 @@ export default class KvellTeachers extends LightningElement {
             this.update({ chosenId: null, teacher: null, block: null, status: '' });
             return;
         }
-        // Back on their row in the list (first in the page's order), or on the name when a search hides the row.
+        // Back on their row in the list (first in the page's order), or on the name when the search hides the row.
         this.focusNext = `.kv-row[data-id="${draft.id}"], [data-field="name"]`;
         this.update({ teacher: cancel(this.state.teacher), status: '' });
     }
@@ -607,7 +613,7 @@ export default class KvellTeachers extends LightningElement {
     /**
      * Close (or Escape anywhere in the panel) puts the teacher away (D68: one panel pattern): a
      * change that can be saved is sent, one that can't is kept and said in words, and focus goes back
-     * to their row (or to the search when it hides the row, or to Add for a new teacher).
+     * to their row (or to Add when the search hides the row, or for a new teacher).
      */
     closePanel() {
         const { draft } = this.state.teacher.ed;
@@ -615,7 +621,7 @@ export default class KvellTeachers extends LightningElement {
         // A save still waiting goes on saying "Saving…", and its answer is said here when it comes.
         const left = status || this.state.status;
         const listed = this.view.groups.some((g) => g.rows.some((r) => r.id === draft.id));
-        this.focusNext = !draft.id ? '[data-action="add"]' : listed ? `.kv-row[data-id="${draft.id}"]` : '[data-search]';
+        this.focusNext = listed && draft.id ? `.kv-row[data-id="${draft.id}"]` : '[data-action="add"]';
         this.update({ chosenId: null, teacher: null, block: null, copying: false, status: left });
     }
 
@@ -1102,7 +1108,7 @@ export function buildView(state) {
     const roomsOf = (teacherId) => [...new Set(currentBlocks(data, teacherId, today).filter(counts).map((b) => b.roomId))].sort(roomOrder);
     const isActiveRoom = (id) => roomsById.get(id).active !== false;
 
-    const wanted = query.trim().toLowerCase();
+    const wanted = plain(query);
     const allRows = [...teachers]
         .sort((a, b) => compareNames(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
         .map((t) => {
@@ -1127,7 +1133,7 @@ export function buildView(state) {
                 className: `kv-row kv-focus teacher${chosen ? ' kv-selected' : ''}`
             };
         });
-    const rows = allRows.filter((r) => !wanted || r.name.toLowerCase().includes(wanted));
+    const rows = allRows.filter((r) => !wanted || plain(r.name).includes(wanted));
     // Headed "Placed in rooms · 90", as every list card is (U12), read as "Placed in rooms, 90 teachers".
     const group = (key, title, list) => ({ key, title, rows: list, count: String(list.length), spoken: `${title}, ${count(list.length, 'teacher', words)}` });
     const groups = [
@@ -1141,8 +1147,6 @@ export function buildView(state) {
 
     return {
         hasData: Boolean(data && today),
-        query,
-        searchLabel: 'Find by name',
         // Every list card says what it holds and how many: "Teachers · 95" (U21).
         listTitle: Word('teachers', words),
         listCount: String(teachers.length),
@@ -1159,21 +1163,27 @@ export function buildView(state) {
         // The shared side panel: beside the list when wide, a drawer over it below 1180px while one is chosen.
         panelClass: `side kv-panel${draft ? ' kv-panel-open' : ''}`,
         panelLabel: draft ? editorView(state, words, data?.center).title : 'Details',
-        // SHOW-151: with nothing chosen, the teachers at a glance (D151).
+        // SHOW-151: with nothing chosen, what is fixed here, only when there is any (D155).
         summary: draft ? null : summaryView(data, today, allRows, words)
     };
 }
 
-/** SHOW-151: the list's own "Not placed" teachers, then teachersSummary's absent, unreachable and substitutes. */
+/**
+ * SHOW-151 (D155): what Teachers fixes, each part only when it holds someone, the card only when one
+ * does: the teachers in no room (the list's own "Not placed" group), the rooms with no lead on their usual
+ * schedule today, and who has no way to be messaged (teachersSummary). A teacher's name opens them.
+ */
 function summaryView(data, today, rows, words) {
     const unplaced = rows.filter((r) => r.active && !r.substitute && !r.placed).map((r) => ({ id: r.id, text: r.name }));
-    return {
-        title: `${Word('teachers', words)} at a glance`,
-        unplaced: listed(unplaced),
-        unplacedTitle: `Not placed in ${word('rooms', words)} · ${unplaced.length}`,
-        unplacedEmpty: `Every ${word('teacher', words)} is placed.`,
-        ...teachersSummary(data, today)
-    };
+    const s = teachersSummary(data, today);
+    const parts = [
+        { key: 'unplaced', title: `Not placed in ${word('rooms', words)} · ${unplaced.length}`, opens: true, ...listed(unplaced) },
+        { key: 'nolead', title: s.noLeadTitle, opens: false, ...s.noLead },
+        { key: 'unreachable', title: s.unreachableTitle, opens: true, ...s.unreachable }
+    ]
+        .filter((p) => p.rows.length)
+        .map((p) => ({ ...p, listKey: `${p.key}-list` }));
+    return parts.length ? { parts } : null;
 }
 
 function editorView(state, words, center) {

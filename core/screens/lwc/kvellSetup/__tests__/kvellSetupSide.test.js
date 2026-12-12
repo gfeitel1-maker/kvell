@@ -17,23 +17,16 @@ const $ = (el, s) => el.shadowRoot.querySelector(s);
 
 afterEach(resetPage);
 
-describe('SHOW-155 D151 Setup: the chosen section takes the middle; the right column holds the heading card, the sections, then what still needs setting up', () => {
-    test('SHOW-133 the heading card first, then the right column (the sections, then Setup needs) that stays in view with it, then the form', () => {
+describe('SHOW-155 SHOW-158 D151 Setup: the chosen section takes the middle; the right column holds the heading card and the sections, nothing else', () => {
+    test('SHOW-133 the heading card first, then the right column (the sections only) that stays in view with it, then the form', () => {
         const el = render();
         expect([...$(el, '.setup').children].map((c) => c.className.split(' ')[0]).slice(0, 2)).toEqual(['kv-head', 'kv-side']);
-        expect([...$(el, '.setup > .kv-side').children].map((c) => c.className.split(' ')[0])).toEqual(['sections', 'kv-card']);
+        expect([...$(el, '.setup > .kv-side').children].map((c) => c.className.split(' ')[0])).toEqual(['sections']);
     });
 
-    test('each setup need opens where it is fixed; with none, it says so', async () => {
+    test('no list of setup needs, even with one: it is on the screen where it is fixed (Rooms here)', () => {
         const el = render();
-        const summary = $(el, '[data-panel="summary"]');
-        expect([summary.parentElement.className, summary.querySelector('h2').textContent]).toEqual(['kv-side', 'Setup needs · 1']);
-        const went = jest.fn();
-        el.addEventListener('navigate', went);
-        summary.querySelector('button[data-screen="rooms"]').click();
-        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'rooms', roomId: 'r-new' });
-        const none = render(smallCenter());
-        expect(none.shadowRoot.querySelector('[data-summary="needs"]').textContent).toBe('Nothing missing.');
+        expect([$(el, '[data-panel="summary"]'), $(el, '[data-summary="needs"]'), el.shadowRoot.textContent.includes('New room')]).toEqual([null, null, false]);
     });
 });
 

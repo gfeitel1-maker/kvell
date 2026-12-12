@@ -11,18 +11,16 @@
                 <p role="status">{view.todayNote}</p>
                 <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={openNextDay}>Next open day</button>
             </div>
+            <!-- SHOW-157 (D155): nothing in the middle needs the admin, said once. -->
+            <p lwc:if={allClear} class="kv-card kv-surface kv-notice all-clear kv-focus" data-note="all-clear" tabindex="-1">Nothing needs you right now.</p>
             <!-- SHOW-147: on a phone, Record absence heads what needs the admin now (the search is inside Menu there). -->
             <div class="kv-card kv-surface panel record" data-panel="record">
                 <button class="kv-button kv-focus full-width" data-action="record-absence" onclick={recordAbsence}>{recordLabel}</button>
             </div>
             <template for:each={view.phoneBlocks} for:item="block">
                 <div key={block.key} class="kv-card kv-surface group" data-group={block.key}>
-                    <div lwc:if={block.hasRows} class="kv-list-head">
+                    <div class="kv-list-head">
                         <h2 class="kv-title" tabindex="-1" data-heading={block.key} aria-label={block.name}>{block.title}<span class="count kv-muted" aria-hidden="true">{block.count}</span></h2>
-                    </div>
-                    <div lwc:else class="kv-list-head group-head_empty">
-                        <h2 class="kv-title" tabindex="-1" data-heading={block.key}>{block.title}</h2>
-                        <span class="empty kv-label">{block.empty}</span>
                     </div>
                     <template for:each={block.rows} for:item="row">
                         <div key={row.id} data-item={row.id}>
@@ -58,15 +56,13 @@
                 <p role="status">{view.todayNote}</p>
                 <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={openNextDay}>Next open day</button>
             </div>
+            <!-- SHOW-157 (D155): nothing in the middle needs the admin, said once. -->
+            <p lwc:if={allClear} class="kv-card kv-surface kv-notice all-clear kv-focus" data-note="all-clear" tabindex="-1">Nothing needs you right now.</p>
             <template for:each={view.groups} for:item="group">
                 <div key={group.key} class="kv-card kv-surface group" data-group={group.key}>
-                    <!-- The count beside the title ("Coverage today · 2 rooms"), said in words in the heading's name; an empty group is one line with what it means. -->
-                    <div lwc:if={group.hasRows} class="kv-list-head">
+                    <!-- The count beside the title ("Coverage today · 2 rooms"), said in words in the heading's name; a group with nothing in it isn't drawn (D155, SHOW-157). -->
+                    <div class="kv-list-head">
                         <h2 class="kv-title" tabindex="-1" data-heading={group.key} aria-label={group.name}>{group.title}<span class="count kv-muted" aria-hidden="true">{group.count}</span></h2>
-                    </div>
-                    <div lwc:else class="kv-list-head group-head_empty">
-                        <h2 class="kv-title" tabindex="-1" data-heading={group.key}>{group.title}</h2>
-                        <span class="empty kv-label">{group.empty}</span>
                     </div>
                     <template lwc:if={group.hasRows}>
                         <template for:each={group.rows} for:item="row">
@@ -116,7 +112,7 @@
                         data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} data-teacher-id={action.teacherId} onclick={act}>{action.label}</button>
                 </template>
             </div>
-            <!-- SHOW-146: with nothing picked, the day at a glance, each count leading to its group in the middle. -->
+            <!-- SHOW-146: at 900px and narrower with nothing picked, the day at a glance (D155: the places fully staffed), leading to Coverage today. -->
             <div lwc:if={ownGlance} class="kv-card kv-surface panel" data-panel="glance">
                 <div class="kv-list-head"><h2 class="kv-title">Today at a glance</h2></div>
                 <ul class="lines">
@@ -129,12 +125,10 @@
                     </template>
                 </ul>
             </div>
-            <!-- SHOW-147: Today's actions in one place: Record absence (at the head of a phone's column instead), then Today's plan. -->
-            <div lwc:if={wide} class="kv-card kv-surface panel record" data-panel="record">
-                <button class="kv-button kv-focus full-width" data-action="record-absence" onclick={recordAbsence}>{recordLabel}</button>
-            </div>
-            <!-- Today's plan (D111): All rooms or Daily summary, then Print, Email and Text side by side, one hint saying what the chosen plan holds. -->
+            <!-- SHOW-147 (D155): Today's actions in one card: Record absence (at the head of a phone's column instead), then Today's plan.
+                 Today's plan (D111): All rooms or Daily summary, then Print, Email and Text side by side, one hint saying what the chosen plan holds. -->
             <div class="kv-card kv-surface panel" data-panel="plan">
+                <button lwc:if={wide} class="kv-button kv-focus full-width plan-record" data-action="record-absence" onclick={recordAbsence}>{recordLabel}</button>
                 <div class="kv-list-head"><h2 class="kv-title">Today's plan</h2></div>
                 <!-- D104: a closed day has nothing to print, email or text, said in one line. -->
                 <p lwc:if={view.nothingToPrint} class="kv-label hint" data-note="nothing-to-print">{view.nothingToPrint}</p>

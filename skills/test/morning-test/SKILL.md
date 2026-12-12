@@ -44,7 +44,7 @@ For each center it opens `?center=<key>` fresh and:
 1. **Picks who calls in sick.** Scenario setup, not counted: the teacher working in a room today whose
    whole-day absence leaves the most rooms short, worked out with the coverage rules
    (`coverageRules.planDay`).
-2. **Records the absence** as the admin would after the call: Time off, Absence records, Record
+2. **Records the absence** as the admin would after the call: Time off, Absences, Record
    absence, types the name until the teacher is among five matches, chooses them, picks Sick, Save.
 3. **Covers every short room.** It follows the way on the screen offers (the link after Save, then
    "Next room under" after each cover). It chooses a teacher **only from what each row of the cover

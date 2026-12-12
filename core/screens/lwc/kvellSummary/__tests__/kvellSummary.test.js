@@ -1,5 +1,6 @@
-import { listed, coverageGlance, roomsSummary, timeOffSummary, setupNeeds, teachersSummary, LISTED } from 'c/kvellSummary';
-import { smallCenter, MONDAY, TUESDAY, SATURDAY, PRIVATE_REASON } from 'kvell-test/testCenters';
+import { listed, roomsSummary, teachersSummary, calendarNeeds, LISTED } from 'c/kvellSummary';
+import { roundUp } from 'c/kvellRoundUp';
+import { smallCenter, programCenter, MONDAY, SATURDAY, PRIVATE_REASON } from 'kvell-test/testCenters';
 
 // Ben out 9 to 11 leaves the Toddlers one short (4 children per teacher, 8 children).
 const benOut = (extra = {}) => smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00', reason: PRIVATE_REASON }], ...extra });
@@ -12,48 +13,32 @@ describe('D151 the summaries never say who should cover, nor why anyone is out (
 
     test('no summary holds a reason or a suggestion', () => {
         const data = benOut();
-        const all = JSON.stringify([coverageGlance(data, MONDAY), roomsSummary(data, MONDAY), timeOffSummary(data, MONDAY), setupNeeds(data, MONDAY), teachersSummary(data, MONDAY)]);
+        const all = JSON.stringify([roomsSummary(data, MONDAY), teachersSummary(data, MONDAY), calendarNeeds(data, MONDAY)]);
         expect(all).not.toContain(PRIVATE_REASON);
         expect(all).not.toMatch(/suggest|best|could cover/i);
     });
 });
 
-describe('SHOW-154 Coverage\'s chosen day at a glance', () => {
-    test('fully staffed of how many, each room under with its first stretch, absent and covering', () => {
-        const g = coverageGlance(benOut(), MONDAY);
-        expect([g.closed, g.places.text, g.under.map((u) => [u.roomId, u.start, u.end, u.text]), g.out, g.covering.some]).toEqual([
-            false, '1 of 2 rooms fully staffed', [['r-tod', '09:00', '11:00', 'Toddlers']], { text: '1 teacher absent', some: true }, false
-        ]);
-    });
-
-    test('null while the day isn\'t held or can\'t be worked out; a closed day says so', () => {
-        const data = benOut({ range: { from: MONDAY, to: MONDAY } });
-        expect([coverageGlance(data, TUESDAY), coverageGlance(null, MONDAY), coverageGlance(data, '')]).toEqual([null, null, null]);
-        expect(coverageGlance(smallCenter({ center: { openTime: 'x', closeTime: 'y', openWeekdays: [1] } }), MONDAY)).toBeNull();
-        expect(coverageGlance(smallCenter(), SATURDAY).closed).toBe(true);
-    });
-});
-
-describe('SHOW-150 Rooms at a glance', () => {
-    test('setup needs fixed on Rooms, the rooms short today and how many are inactive', () => {
-        const data = benOut({ rooms: [...smallCenter().rooms, { id: 'r-new', name: 'New room', active: true, childCount: 6, ageGroupIds: [] }, { id: 'r-old', name: 'Old', active: false, childCount: 0, ageGroupIds: ['tod'] }] });
+describe('SHOW-150 SHOW-158 Rooms: only the setup needs fixed there', () => {
+    test('the rooms and age groups needing setup, each opening its room or age group; never rooms short today or how many are inactive', () => {
+        const data = benOut({
+            rooms: [...smallCenter().rooms, { id: 'r-new', name: 'New room', active: true, childCount: 6, ageGroupIds: [] }, { id: 'r-old', name: 'Old', active: false, childCount: 0, ageGroupIds: ['tod'] }],
+            ageGroups: [...smallCenter().ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }]
+        });
         const s = roomsSummary(data, MONDAY);
-        expect([s.setupCount, s.setup.rows[0].roomId, s.shortTitle, s.short.rows.map((r) => r.roomId), s.inactive]).toEqual([1, 'r-new', 'Short today · 1', ['r-tod'], '1 room inactive']);
+        expect([s.count, s.setup.rows.map((r) => [r.text, r.roomId, r.ageGroupId])]).toEqual([2, [['New room', 'r-new', null], ['Mixed', null, 'bad']]]);
+        expect(JSON.stringify(s)).not.toMatch(/Toddlers|inactive|short/i);
+        // The same needs Today's round-up works out, and counted beside Rooms.
+        expect(roundUp({ data, today: MONDAY }).roomsCount).toBe(2);
     });
 
-    test('SHOW-107 a special day closing the center keeps its name in the closed-day sentence', () => {
-        const base = smallCenter();
-        const data = { ...base, center: { ...base.center, specialDays: [{ id: 's', date: MONDAY, label: 'Snow day', closed: true, roomIds: [] }] } };
-        expect([roomsSummary(data, MONDAY).shortEmpty, teachersSummary(data, MONDAY).absentEmpty]).toEqual(['Not open today. Snow day.', 'Not open today. Snow day.']);
-    });
-
-    test('nothing to say is said in words; a closed day and no data too', () => {
-        expect([roomsSummary(smallCenter(), MONDAY).shortEmpty, roomsSummary(smallCenter(), SATURDAY).shortEmpty, roomsSummary(null, MONDAY).setupCount]).toEqual(['No room is short today.', 'Not open today.', 0]);
+    test('nothing to fix: a count of 0, so nothing is shown; no data too', () => {
+        expect([roomsSummary(smallCenter(), MONDAY).count, roomsSummary(smallCenter(), SATURDAY).count, roomsSummary(null, MONDAY).count]).toEqual([0, 0, 0]);
     });
 });
 
-describe('SHOW-151 Teachers at a glance', () => {
-    test('absent today with their times, no way to be messaged, and the substitutes', () => {
+describe('SHOW-151 SHOW-158 Teachers: only what is fixed there', () => {
+    test('rooms with no lead while the center asks for one, and no way to be messaged; never who is absent or the substitutes', () => {
         const teachers = [
             ...smallCenter().teachers.map((t) => ({ ...t, email: t.id === 't-ana' ? '' : 'x@example.invalid' })),
             { id: 't-sub', name: 'Sam Sub', role: 'substitute', active: true, email: 'sam@example.invalid' },
@@ -61,7 +46,12 @@ describe('SHOW-151 Teachers at a glance', () => {
         ];
         const data = benOut({ center: { ...smallCenter().center, channels: ['email', 'copy'], defaultChannel: 'email' }, teachers });
         const s = teachersSummary(data, MONDAY);
-        expect([s.absentTitle, s.absent.rows.map((r) => r.id), s.unreachableTitle, s.unreachable.rows.map((r) => r.text), s.substitutes]).toEqual(['Absent today · 1', ['t-ben'], 'No way to message · 1', ['Ana Example'], '1 substitute']);
+        expect([s.noLead.rows, s.unreachableTitle, s.unreachable.rows.map((r) => r.text)]).toEqual([[], 'No way to message · 1', ['Ana Example']]);
+        expect(JSON.stringify(s)).not.toMatch(/Ben Sample|substitute|absent/i);
+        const lead = smallCenter({ center: { ...smallCenter().center, leadRequired: true } });
+        lead.usualBlocks = lead.usualBlocks.filter((b) => b.teacherId !== 't-ana');
+        const withLead = teachersSummary(lead, MONDAY);
+        expect([withLead.noLeadTitle, withLead.noLead.rows.map((r) => r.text)]).toEqual(['Rooms with no lead · 1', [expect.any(String)]]);
     });
 
     test('no way to message follows how messages really go (channelFor, MSG-4): only those falling to Copy for want of an address', () => {
@@ -77,29 +67,18 @@ describe('SHOW-151 Teachers at a glance', () => {
         expect(teachersSummary(smallCenter({ center: copyOnly, teachers }), MONDAY).unreachable.rows).toEqual([]);
     });
 
-    test('empty and closed days say so', () => {
-        const s = teachersSummary(smallCenter(), SATURDAY);
-        expect([s.absentEmpty, s.unreachableEmpty, teachersSummary(smallCenter(), MONDAY).absentEmpty, teachersSummary(null, MONDAY).substitutes]).toEqual(['Not open today.', 'Every teacher can be messaged.', 'No teacher is absent today.', '0 substitutes']);
+    test('nothing to say, and no data, list no one', () => {
+        const s = teachersSummary(null, MONDAY);
+        expect([s.noLead.rows, s.unreachable.rows]).toEqual([[], []]);
     });
 });
 
-describe('SHOW-152 Time off at a glance', () => {
-    test('new requests, set aside, and absences in the next 7 days', () => {
-        const data = benOut({
-            requests: [{ id: 'q1', status: 'new' }, { id: 'q2', status: '' }, { id: 'q3', status: 'setAside' }, { id: 'q4', status: 'accepted' }],
-            absences: [{ id: 'a', teacherId: 't-ben', date: MONDAY }, { id: 'b', teacherId: 't-ben', date: '2026-12-13' }, { id: 'c', teacherId: 't-ben', date: '2026-12-14' }]
-        });
-        const s = timeOffSummary(data, MONDAY);
-        expect([s.fresh, s.aside, s.soon]).toEqual([{ n: 2, text: '2 new requests' }, { n: 1, text: '1 set aside' }, { n: 2, text: '2 absences in the next 7 days' }]);
-        expect(timeOffSummary(smallCenter({ requests: [{ id: 'q', status: 'new' }] }), '').fresh.text).toBe('1 new request');
-        expect(timeOffSummary(null, MONDAY).soon.n).toBe(0);
-    });
-});
-
-describe('SHOW-155 Setup needs', () => {
-    test('the setup needs Today lists, each opening where it is fixed', () => {
-        const data = smallCenter({ rooms: [...smallCenter().rooms, { id: 'r-new', name: '', active: true, childCount: 6, ageGroupIds: [] }] });
-        const s = setupNeeds(data, MONDAY);
-        expect([s.count, s.rows[0].screen, s.rows[0].roomId, setupNeeds(null, MONDAY).empty]).toEqual([1, 'rooms', 'r-new', 'Nothing missing.']);
+describe('SHOW-156 SHOW-158 the Calendar: the special programs\' setup needs', () => {
+    test('a program whose need can\'t be worked out is listed on the Calendar, and counted beside it', () => {
+        const data = programCenter({ programs: programCenter().programs.map((p) => (p.id === 'p-gym' ? { ...p, ageGroupId: 'pre', childCount: 5 } : p)) });
+        const s = calendarNeeds(data, SATURDAY);
+        expect([s.count, s.rows.map((r) => r.text), s.more]).toEqual([1, ['Saturday Family Gym'], '']);
+        expect(roundUp({ data, today: SATURDAY }).calendarCount).toBe(1);
+        expect([calendarNeeds(smallCenter(), MONDAY).count, calendarNeeds(null, MONDAY).count]).toEqual([0, 0]);
     });
 });

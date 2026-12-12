@@ -2,7 +2,7 @@
 
 /*
  * D151: wider than 900px, the chosen section's form takes the middle and the right column holds the
- * heading card, the sections under it, then what still needs setting up (SHOW-155), so the form stays
+ * heading card and the sections under it (SHOW-155), so the form stays
  * wide at every width. The sections are navigation, not a list of items (the skill's side-panel rule),
  * styled as the screens list is: names only, each on one line, one height; chosen is shaded with a
  * full outline (D73).
@@ -16,7 +16,7 @@
     padding: var(--kv-space-4);
 }
 
-/* SHOW-133: the heading card and the column under it (the sections, Setup needs) stay in view on a long section, the column right under the card (--kv-head-height, from the frame). */
+/* SHOW-133: the heading card and the column under it (the sections) stay in view on a long section, the column right under the card (--kv-head-height, from the frame). */
 .setup > .kv-head {
     grid-column: 2;
     grid-row: 1;

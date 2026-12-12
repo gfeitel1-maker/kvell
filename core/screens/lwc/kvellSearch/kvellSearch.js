@@ -45,8 +45,10 @@ export function findByName({ teachers = [], rooms = [], query, shown = SHOWN }) 
  * the box; otherwise it is said to a screen reader only and shown as the box's placeholder),
  * `shortcut` (the box answers Ctrl/Cmd+K, said to a screen reader), `absence` (on Today, "Record
  * absence": each teacher found is offered with it first, before the rooms and weeks, SHOW-90).
- * Event: `choose` { kind: 'teacher' | 'room', id, action? ('absence') }: the box empties and its list closes.
- * Method: `focusInput()` puts focus in the box.
+ * Events: `choose` { kind: 'teacher' | 'room', id, action? ('absence') }: the box empties and its list
+ * closes; `query` { text }: what the box holds, each time it changes (typed, emptied by Escape or by a
+ * choice), so Rooms and Teachers can narrow their lists to it (D155, ROOMS-15, TEACH-3).
+ * Methods: `focusInput()` puts focus in the box; `clear()` empties it.
  */
 export default class KvellSearch extends LightningElement {
     @api teachers = [];
@@ -63,6 +65,21 @@ export default class KvellSearch extends LightningElement {
     @api
     focusInput() {
         this.template.querySelector('input').focus();
+    }
+
+    /** Empties the box (another screen shown), saying nothing. */
+    @api
+    clear() {
+        this.query = '';
+        this.open = false;
+        this.active = 0;
+        const input = this.template.querySelector('input');
+        if (input) input.value = '';
+    }
+
+    /** D155: what the box holds now, for the screen to narrow its list to. */
+    tell() {
+        this.dispatchEvent(new CustomEvent('query', { detail: { text: this.query } }));
     }
 
     get found() {
@@ -161,6 +178,7 @@ export default class KvellSearch extends LightningElement {
         this.query = event.target.value;
         this.open = true;
         this.active = 0;
+        this.tell();
     }
 
     reopen() {
@@ -198,6 +216,7 @@ export default class KvellSearch extends LightningElement {
                 event.stopPropagation();
                 this.query = '';
                 event.target.value = '';
+                this.tell();
             }
         }
     }
@@ -218,6 +237,7 @@ export default class KvellSearch extends LightningElement {
         this.active = 0;
         const input = this.template.querySelector('input');
         input.value = '';
+        this.tell();
         this.dispatchEvent(new CustomEvent('choose', { detail: action ? { kind, id, action } : { kind, id } }));
     }
 }

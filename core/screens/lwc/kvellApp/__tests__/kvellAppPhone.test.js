@@ -309,3 +309,43 @@ describe('Today\'s Assign cover on a phone, marking a room fine', () => {
         expect(q(el, '.cover-sheet')).toBe(null);
     });
 });
+
+describe('SHOW-65 D155 on a phone the menu\'s search narrows Rooms and Teachers; the box shown and the list always agree', () => {
+    const roomRows = (el) => [...q(el, 'c-kvell-rooms').shadowRoot.querySelectorAll('[data-list="rooms"] button.kv-row')].map((r) => r.dataset.id);
+
+    test('typed in the menu, the list is narrowed once the menu is closed; the menu opened again, with its new empty box, shows all', async () => {
+        mockWidth(true);
+        const el = render();
+        await flush();
+        go(el, 'rooms');
+        await flush();
+        q(el, '[data-action="menu"]').click();
+        await flush();
+        q(el, 'c-kvell-search[data-search="menu"]').dispatchEvent(new CustomEvent('query', { detail: { text: 'pre' } }));
+        q(el, '[data-action="close-menu"]').click();
+        await flush();
+        expect([q(el, 'c-kvell-rooms').query, roomRows(el)]).toEqual(['pre', ['r-pre']]);
+        q(el, '[data-action="menu"]').click();
+        await flush();
+        expect([q(el, 'c-kvell-rooms').query, roomRows(el)]).toEqual(['', ['r-tod', 'r-pre']]);
+    });
+
+    test('crossing 900px or 600px empties the search, the box that takes its place being empty', async () => {
+        mockWidth(false);
+        const el = render();
+        await flush();
+        go(el, 'teachers');
+        await flush();
+        q(el, '.toolbar c-kvell-search.search, c-kvell-heading').dispatchEvent(new CustomEvent('query', { detail: { text: 'ben' } }));
+        await flush();
+        expect(q(el, 'c-kvell-teachers').query).toBe('ben');
+        phoneQuery.matches = true;
+        phoneQuery.listeners.forEach((fn) => fn({ matches: true }));
+        await flush();
+        expect(q(el, 'c-kvell-teachers').query).toBe('');
+        phoneQuery.matches = false;
+        phoneQuery.listeners.forEach((fn) => fn({ matches: false }));
+        await flush();
+        expect(q(el, 'c-kvell-teachers').query).toBe('');
+    });
+});

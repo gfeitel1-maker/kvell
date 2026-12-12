@@ -1341,8 +1341,8 @@ input[type='radio'] {
 }
 /*
  * D151: 900px and narrower, one column, no heading card (the title row is back) and no right column
- * of its own: its cards join the page, the main buttons above the list, the summary left out, so an
- * empty column never takes a row. A phone keeps its own layout, the main buttons where they fall (SHOW-149).
+ * of its own: its cards join the page, the main buttons above the list, the summary left out (what
+ * needs the admin, .kv-side-needs, first instead), so an empty column never takes a row. A phone keeps its own layout, the main buttons where they fall (SHOW-149).
  */
 @media (max-width: 900px) {
     .kv-split {
@@ -1367,6 +1367,10 @@ input[type='radio'] {
     }
     .kv-side-summary {
         display: none;
+    }
+    /* D155: what needs the admin on the screen (Rooms, Teachers, the Calendar) is never left out: it comes first. */
+    .kv-side-needs {
+        order: -1;
     }
 }
 @media (max-width: 599.98px) {

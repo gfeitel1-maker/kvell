@@ -66,23 +66,13 @@
                     </section>
                 </div>
             </div>
-            <!-- D151: the right column: the frame's heading card, Write a message, then the summary or the message open. On Today (`single`) only the card. -->
+            <!-- D151: the right column: the frame's heading card, Write a message, then the message open (no summary, D155). On Today (`single`) only the card. -->
             <div class={sideClass}>
                 <template lwc:if={listShown}>
                     <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
                         <!-- MSG-48: a message for anything to any teachers, written in the panel; the list's one main button stays Email N. -->
                         <button class="kv-button kv-button_secondary kv-focus" data-action="write" onclick={openWrite}>{writeLabel}</button>
                     </div>
-                    <!-- SHOW-153: with nothing open, the messages at a glance, each count opening its tab. -->
-                    <section lwc:if={summaryShown} class="kv-card kv-surface kv-side-card kv-side-summary" data-panel="summary" aria-labelledby="send-summary-title">
-                        <div class="kv-list-head"><h2 id="send-summary-title" class="kv-title">{summary.title}</h2></div>
-                        <ul class="kv-lines">
-                            <li><button class="kv-link kv-link_forward kv-focus" data-summary="waiting" data-section="drafts" onclick={showSection}>{summary.waiting}</button></li>
-                            <li><span class="kv-label" data-summary="copy">{summary.copy}</span></li>
-                            <li><span class="kv-label" data-summary="review">{summary.review}</span></li>
-                            <li><button class="kv-link kv-link_forward kv-focus" data-summary="failed" data-section="history" onclick={showSection}>{summary.failed}</button></li>
-                        </ul>
-                    </section>
                 </template>
                 <aside class={panelClass} role={panelRole} aria-label={panelLabel} onkeydown={panelKey}>
                     <p class="kv-label kv-status status" role="status">{status}</p>

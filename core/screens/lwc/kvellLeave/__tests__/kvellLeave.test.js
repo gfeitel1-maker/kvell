@@ -35,7 +35,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         expect(text($(el, '[data-panel="request"] h2'))).toBe('stranger@else.test (no educator matched)');
         expect(text(inTeacher(panel(el, 'request'), 'label'))).toBe('Educator it is from (required)');
         await showAbsences(el);
-        expect(text($(el, '[role="tab"][data-section="absences"]'))).toBe('Time off records');
+        expect(text($(el, '[role="tab"][data-section="absences"]'))).toBe('Time offs');
         expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Educator', 'Time', 'Why']);
         expect(text(panel(el, 'record').querySelector('h2'))).toBe('Record time off');
         expect(text(inTeacher(panel(el, 'record'), 'label'))).toBe('Educator (required)');
@@ -49,7 +49,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         const words = { teacher: 'educator', absence: 'time off' };
         const el = render(center({ words }));
         expect($(el, 'section').getAttribute('aria-label')).toBe('Time off: requests and time off records');
-        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await click(el, '[role="tab"][data-tab="setAside"]');
         expect([...rows(el)[0].querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Thu, Dec 10', 'Educator form']);
         await choose(el, 'rq-3');
         expect(text(panel(el, 'request').querySelector('.kv-panel-head + .kv-label'))).toBe('Educator form');
@@ -89,7 +89,7 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
     test('groups of toggles are named, and what was done is announced', async () => {
         const el = render();
         expect($$(el, '[role="tablist"]').map((g) => g.getAttribute('aria-label'))).toEqual(['Show']);
-        expect($$(el, '[role="radiogroup"]').map((g) => text($(el, `[id="${g.getAttribute('aria-labelledby')}"]`)))).toEqual(['Reason', 'Status']);
+        expect($$(el, '[role="radiogroup"]')).toEqual([]);
         await choose(el, 'rq-1');
         // The message is a named region that can be reached and scrolled by keyboard.
         expect([$(el, '.message').getAttribute('tabindex'), $(el, '.message').getAttribute('role'), $(el, '.message').getAttribute('aria-label')]).toEqual(['0', 'region', 'The message']);
@@ -122,7 +122,7 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         expect(panel(el, 'add')).not.toBeNull();
         await key(box, 'Escape');
         expect(panel(el, 'add')).toBeNull();
-        expect(panel(el, 'summary')).not.toBeNull();
+        expect($$(el, '.kv-panel-open')).toEqual([]);
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add"]'));
         await click(el, '[data-action="add"]');
         await click(el, '[data-panel="add"] [data-action="close-panel"]');
@@ -305,7 +305,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         el.data = {};
         await flush();
         expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No new requests.');
-        expect(text($(el, '[role="tab"][data-section="requests"]'))).toBe('Requests');
+        expect(text($(el, '[role="tab"][data-section="requests"]'))).toBe('New');
         el.today = MONDAY;
         await showAbsences(el);
         expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records in these dates.');
@@ -335,9 +335,6 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         // Saved as it was finished; its status is left as it is.
         expect(sent()[0].record.status).toBeUndefined();
         await answer(el, sent()[0]);
-        await click(el, '[data-filter="reason"][data-key="Sick"]');
-        expect(rows(el).map((r) => r.dataset.id)).toEqual(['q0', 'q2']);
-        await click(el, '[data-filter="reason"][data-key="all"]');
         await choose(el, 'q1');
         expect(text($(el, '.message'))).toBe('There is no message text.');
         expect(text(panel(el, 'request').querySelector('.kv-panel-kind'))).toBe('Request · No reason yet · New');
@@ -348,7 +345,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         // The request vanishing (removed elsewhere) goes back to choosing.
         el.data = { ...data, requests: [] };
         await flush();
-        expect(panel(el, 'summary')).not.toBeNull();
+        expect($$(el, '.kv-panel-open')).toEqual([]);
     });
 
     test('a chosen request removed elsewhere goes back to choosing; data and today read back as given', async () => {
@@ -358,7 +355,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         el.data = { ...data, requests: [] };
         await flush();
         expect(panel(el, 'request')).toBeNull();
-        expect(panel(el, 'summary')).not.toBeNull();
+        expect($$(el, '.kv-panel-open')).toEqual([]);
         expect([el.data.requests, el.today]).toEqual([[], MONDAY]);
         const blank = createElement('c-kvell-leave', { is: KvellLeave });
         blank.today = null;
@@ -371,7 +368,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
     test('SHOW-21 a request with a blank status is new: in the New list and its count, as on the home', () => {
         const el = render(center({ requests: [{ id: 'b', status: '', text: 'x' }, { id: 'u', status: 'odd', text: 'y' }, { id: 'n', text: 'z' }, { id: 'd', status: 'accepted', text: 'w' }] }));
         expect(rows(el).map((r) => r.dataset.id).sort()).toEqual(['b', 'n', 'u']);
-        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['Requests3', 'Requests, 3 new']);
+        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['New3', 'New, 3 requests']);
     });
 
     test('long names and long messages wrap instead of spilling', () => {
@@ -389,16 +386,16 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         jest.spyOn(window, 'getComputedStyle').mockImplementation((node) => (node.classList?.contains('kv-panel') ? { position: on ? 'fixed' : 'sticky' } : real(node)));
     }
 
-    test('every panel is the shared kv-panel in the right column, marked open while something is in it; with nothing open the summary shows instead (D151)', async () => {
+    test('every panel is the shared kv-panel in the right column, marked open while something is in it; with nothing open only the main buttons are there (D151, D155)', async () => {
         const el = render();
         const cls = (key) => panel(el, key).className;
-        expect([panel(el, 'summary').parentElement.className, panel(el, 'pick')]).toEqual(['kv-side', null]);
+        expect([panel(el, 'actions').parentElement.className, panel(el, 'summary'), panel(el, 'pick')]).toEqual(['kv-side', null, null]);
         await choose(el, 'rq-1');
         expect([cls('request'), panel(el, 'request').parentElement.className, panel(el, 'summary')]).toEqual(['kv-card kv-surface kv-panel kv-panel-open', 'kv-side', null]);
         await click(el, '[data-action="add"]');
         expect(cls('add')).toBe('kv-card kv-surface kv-panel kv-panel-open');
         await showAbsenceList(el);
-        expect([panel(el, 'summary') !== null, panel(el, 'record')]).toEqual([true, null]);
+        expect([$$(el, '.kv-panel-open').length, panel(el, 'record')]).toEqual([0, null]);
         await click(el, '[data-action="record"]');
         expect([cls('record'), panel(el, 'summary')]).toEqual(['kv-card kv-surface kv-panel kv-panel-open', null]);
         // The shared rule places the panel; this screen sets no position or display on it, and its list goes full width below 1180px (the shared kv-split).
@@ -440,7 +437,7 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         ]);
         close.click();
         await flush();
-        expect([panel(el, 'request'), Boolean(panel(el, 'summary')), el.shadowRoot.activeElement]).toEqual([null, true, $(el, '.kv-row[data-id="rq-1"]')]);
+        expect([panel(el, 'request'), $$(el, '.kv-panel-open').length, el.shadowRoot.activeElement]).toEqual([null, 0, $(el, '.kv-row[data-id="rq-1"]')]);
         expect(rows(el).filter((r) => r.getAttribute('aria-pressed') === 'true')).toEqual([]);
         // SHOW-134: with a change that can't be saved yet it still closes at once; chosen again, the change is there.
         await choose(el, 'rq-1');
@@ -470,7 +467,7 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         await showAbsences(el);
         expect([el.shadowRoot.activeElement, panel(el, 'record').querySelector('[data-action="close-panel"]').getAttribute('aria-label')]).toEqual([panel(el, 'record').querySelector('h2'), 'Close Record absence']);
         await click(el, '[data-panel="record"] [data-action="close-panel"]');
-        expect([panel(el, 'record'), Boolean(panel(el, 'summary')), el.shadowRoot.activeElement]).toEqual([null, true, $(el, '[data-action="record"]')]);
+        expect([panel(el, 'record'), $$(el, '.kv-panel-open').length, el.shadowRoot.activeElement]).toEqual([null, 0, $(el, '[data-action="record"]')]);
         await click(el, 'tr[data-id="a-2"] [data-action="change"]');
         expect(el.shadowRoot.activeElement).toBe(panel(el, 'record').querySelector('h2'));
         panel(el, 'record').querySelector('select[data-field="reason"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

@@ -9,13 +9,15 @@ import { datesText, isNew, timesText } from 'c/kvellAcceptPlan';
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function emptyView() {
-    return { glance: [], comingUp: null, needs: 0, roomsShort: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, teachersOut: 0, drafts: 0, failed: 0, status: null, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: { choices: [], defaultChoice: 'all', disabled: true }, week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
+    return { glance: [], comingUp: null, setup: [], allClear: false, roomsShort: 0, roomsCount: 0, teachersCount: 0, calendarCount: 0, requestsWaiting: 0, teachersOut: 0, drafts: 0, failed: 0, status: null, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: { choices: [], defaultChoice: 'all', disabled: true }, week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
 }
 
 /**
  * Today's round-up for the home (D64, D71, D72) and the counts beside the screens in the app's
- * list: what needs attention (coverage, time-off requests, setup), updates, today's plan, and the
- * calendar (D58). Each setup need is fixed on Rooms or Teachers, so its action goes there.
+ * list: what needs attention (coverage, who is absent, time-off requests, messages), updates, today's
+ * plan, and the calendar (D58). The setup needs are worked out here too (`setup`), but Today doesn't
+ * list them (D155): each is shown once, on the screen where it is fixed (Rooms, Teachers or the
+ * Calendar), and counted beside that screen.
  * Plain JavaScript over the rules' plan; the rules keep each day's plan per data set, so asking
  * again is cheap. `chosen` is the id of the item being worked on. The week and the month are
  * worked out only with `calendar` (Coverage's Week and Month): they plan every day of the month, which
@@ -209,7 +211,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         });
     }
 
-    const items = [...coverage, ...outRows, ...requests, ...messages.rows, ...setup];
+    const items = [...coverage, ...outRows, ...requests, ...messages.rows];
     // D102: nothing is chosen until the admin chooses it; an item no longer listed is no longer chosen.
     const chosenItem = items.find((i) => i.id === chosen) ?? null;
     const asRow = (i) => ({
@@ -221,19 +223,19 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         actionsKey: `${i.id}-actions`,
         markClass: `mark ${i.mark}`
     });
-    // On a closed day, or while today isn't loaded, only today's coverage gives way to one line:
-    // requests and setup needs aren't about today, so they stay, and every item counted is listed.
+    // On a closed day, or while today isn't loaded, today's coverage and who is absent give way to one
+    // line: requests and messages aren't about today, so they stay. A group with nothing in it
+    // (`hasRows` false) isn't drawn on Today at all (D155, SHOW-157).
     const program = (id) => isProgram(data, id);
     // SHOW-122: what today's coverage counts, rooms and special programs each named ("2 rooms and 1 special program").
     // On a closed day with only programs running, none short is "0 special programs" (SHOW-129).
     const shortSaid = placesSaid([...coverageRooms].filter((id) => !program(id)).length, [...coverageRooms].filter(program).length, words, programsOnly);
     const groups = [
-        open && { key: 'coverage', title: 'Coverage today', rows: coverage, empty: programsOnly ? `✓ Every ${w('program')} is fully staffed today.` : `✓ Every ${w('room')} is fully staffed today.` },
-        open && { key: 'out', title: `${Word('absent', words)} today`, rows: outRows, empty: `No ${w('teacher')} is ${w('absent')} today.`, said: String(outRows.length) },
-        { key: 'requests', title: 'Time off requests', rows: requests, empty: 'No new requests.' },
+        open && { key: 'coverage', title: 'Coverage today', rows: coverage },
+        open && { key: 'out', title: `${Word('absent', words)} today`, rows: outRows, said: String(outRows.length) },
+        { key: 'requests', title: 'Time off requests', rows: requests },
         // MSG-48: the group offers Write a message, which opens it in To send.
-        { key: 'messages', title: Word('messages', words), rows: messages.rows, empty: messages.empty, said: messages.count, write: `Write ${aWord('message', words)}` },
-        { key: 'setup', title: 'Setup needs', rows: setup, empty: 'Nothing missing.' }
+        { key: 'messages', title: Word('messages', words), rows: messages.rows, said: messages.count, write: `Write ${aWord('message', words)}` }
     ]
         .filter(Boolean)
         .map((g) => {
@@ -251,7 +253,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // Today's plan (D111): All rooms or Daily summary, to print, email or text, nothing else.
     const dayPlan = planChoices(data, open, ordered.filter((o) => o.planned.kind !== 'program').length, ordered.filter((o) => o.planned.kind === 'program').length);
 
-    // SHOW-146: the day at a glance, each count leading to its group in the middle (`to`), when it is shown.
+    // SHOW-146: the day at a glance (D155: only the places fully staffed), leading to Coverage today when it is shown.
     // Rooms and special programs are counted as Coverage today counts them (SHOW-17, SHOW-122): one short
     // at any time is short, even when its need can't be worked out at others; one whose staffing can't be
     // worked out at all (a setup need) is neither fully staffed nor short, so is said apart.
@@ -277,27 +279,26 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         }
         return unknownText ? { text: full, sub: unknownText, label: `${full}, ${unknownText}` } : { text: full };
     })();
-    const shown = new Set(groups.map((g) => g.key));
-    const glance = [
-        { key: 'rooms', ...places, to: 'coverage' },
-        { key: 'out', text: `${count(out.length, 'teacher', words)} ${w('absent')}`, to: 'out' },
-        // Counted as Updates counts them: the teachers covering today (a cover during its teacher's absence fills nothing, R3).
-        { key: 'covering', text: `${count(covering.length, 'teacher', words)} ${w('covering')}`, to: covering.length ? 'updates' : null },
-        { key: 'messages', text: [`${count(messages.drafts, 'message', words)} to send`, messages.failed && `${messages.failed} failed`].filter(Boolean).join(', '), to: 'messages' }
-    ].map((g) => ({ ...g, to: g.to === 'updates' || shown.has(g.to) ? g.to : null }));
+    const shown = new Set(groups.filter((g) => g.hasRows).map((g) => g.key));
+    const glance = [{ key: 'rooms', ...places, to: shown.has('coverage') ? 'coverage' : null }];
 
     return {
         glance,
         comingUp: comingUp(data, today),
-        // Today's count beside the screens (U7): the rooms in today's coverage (D83) and each setup need;
-        // requests are counted once, beside Time off, where they are dealt with.
-        needs: coverageRooms.size + setup.length,
+        // D155, SHOW-158: the setup needs, each shown and counted once, on the screen where it is fixed
+        // (its first action's screen: Rooms, Teachers or the Calendar); Today lists none of them.
+        setup,
+        // SHOW-157: nothing in the middle needs the admin (today held and workable), so Today says so once.
+        // SHOW-157: said only on an open day with nothing listed and no setup need anywhere (shown on its own screen, SHOW-158);
+        // a closed day's note is enough.
+        allClear: Boolean(plan) && todayHeld.status !== 'unworkable' && status === 'open' && shown.size === 0 && setup.length === 0,
         // Coverage's count beside the screens (D105): the rooms in today's coverage, each counted once,
         // special programs among them (SHOW-122), said in words as `shortSaid`.
         roomsShort: coverageRooms.size,
         shortSaid,
         roomsCount: setup.filter((i) => i.actions[0].screen === 'rooms').length,
         teachersCount: setup.filter((i) => i.actions[0].screen === 'teachers').length,
+        calendarCount: setup.filter((i) => i.actions[0].screen === 'calendar').length,
         requestsWaiting: requests.length,
         // Who is out today, and To send's count: the drafts waiting and the failed sends (R18, R19).
         teachersOut: out.length,
@@ -504,7 +505,7 @@ function messageRows(data, teacherName) {
     const parts = [];
     if (drafts.length) parts.push(`${drafts.length} to send`);
     if (failed.length) parts.push(`${failed.length} failed`);
-    return { rows, drafts: drafts.length, failed: failed.length, count: parts.join(', '), empty: `No ${word('messages', words)} to send.` };
+    return { rows, drafts: drafts.length, failed: failed.length, count: parts.join(', ') };
 }
 
 /** The month `n` months after the one `date` is in, as "2026-12". */

@@ -89,7 +89,7 @@ Line heights: body is the browser default. Titles use `--kv-leading-tight` and l
 - The side panel and drawer are **380px** wide: `--kv-panel-width` (D72), the one width token. Use it wherever that width is written (`kv-split`, the drawer, the frame keeping a note clear of the drawer).
 - The frame's screens list is **220px**, Setup's sections **220px**, and every screen's right column (`kv-side`) and the home's actions column `--kv-panel-width` (**380px**; 280px for `kv-side` and 260px for the home's below 1180px).
 - **1180px** is the main break. At 1180px and wider the panel sits beside the list. Write the narrow side as `@media (max-width: 1179.98px)`, the same as the shared `kv-panel`.
-- **900px**: the home drops to one column; wider, there is no title row and every screen's right column opens with its heading card (D151, SHOW-149); at 900px and below the title row comes back over the screen, `kv-split` is one column, the right column's main buttons come first and its summary (`kv-side-summary`) is left out. **720px** (`max-width: 720px`, or `min-width: 721px` for the side above): the frame stacks the screens list over the screen (WCAG 1.4.10 reflow). **599.98px** (`max-width: 599.98px`): the phone (D94, SHOW-68), where the screens list folds into a top bar.
+- **900px**: the home drops to one column; wider, there is no title row and every screen's right column opens with its heading card (D151, SHOW-149); at 900px and below the title row comes back over the screen, `kv-split` is one column, the right column's main buttons come first, what needs the admin there (`kv-side-needs`, D155) right after them, and the Calendar's year list (`kv-side-summary`) is left out. **720px** (`max-width: 720px`, or `min-width: 721px` for the side above): the frame stacks the screens list over the screen (WCAG 1.4.10 reflow). **599.98px** (`max-width: 599.98px`): the phone (D94, SHOW-68), where the screens list folds into a top bar.
 - Use `@media print` to hide the frame (`kvellApp`, `kvellHome`). `kvellPrintPlan` uses pt and `@page` because it is paper.
 
 ### Stacking order (z-index), so new layers fit
@@ -117,7 +117,7 @@ Never put a card inside a card. For an inner grouping inside a card, use a borde
 | `+ kv-button_small` | padding 4px 8px, `--kv-text-sm` | actions inside a row, a table cell, a panel head (Close), and toggles |
 | `kv-button kv-button_text` | blue words, no outline, no fill, underline on hover, at least 24px tall | a quiet action in a row: Remove, Don't send, "Add to Monday" |
 | `kv-button … kv-selected` | the chosen shade plus a 1px inset blue ring that completes the outline (D73) | a toggle that is on: Today, This week, This month. Pair it with `aria-pressed` or `aria-checked`. |
-| `kv-chip` | a small white chip (8px corners, sm 600 words, 1px line); chosen: blue-50, a full blue outline and the drawn tick, by `aria-checked` or `aria-pressed` (D73) | a filter's choice that narrows a list (Time off, History, choosing a message's teachers and wording). Carries its own focus ring. |
+| `kv-chip` | a small white chip (8px corners, sm 600 words, 1px line); chosen: blue-50, a full blue outline and the drawn tick, by `aria-checked` or `aria-pressed` (D73) | a filter's choice that narrows a list (History, choosing a message's teachers and wording). Carries its own focus ring. |
 | `[disabled]` or `[aria-disabled='true']` | white, grey border, muted words, no lift, default cursor | can't be used now. The reason goes in a hint (`kv-label`) or `title`. "You are here" is shown as chosen, not as disabled. |
 
 Every button also gets **`kv-focus`** (the keyboard ring). Labels are a verb plus an object. One `kv-button` without `_secondary` per card or panel.
@@ -150,13 +150,14 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 **`kv-tabs`** (the track) holds **`kv-tab`** buttons. It is a segmented control on the sunken well with no border. The chosen tab is raised white with ink words and `--kv-shadow-lift`, chosen **by `aria-selected="true"`, never by `kv-selected`**, so it never looks like a chosen item or filter chip. Use the ARIA tabs pattern with roving tabindex and arrow keys.
 ```html
 <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
-    <button id="tab-requests" role="tab" class="kv-tab kv-focus" aria-selected={requestsTab.selected}
-        aria-controls="panel-requests" tabindex={requestsTab.tabIndex} onclick={showSection}>
-        Requests<span lwc:if={requestsTab.count} class="kv-count" aria-hidden="true">{requestsTab.count}</span>
-    </button>
-    …
+    <template for:each={tabs} for:item="t">
+        <button key={t.key} id={t.id} role="tab" class={t.className} aria-selected={t.selected}
+            aria-controls={t.controls} tabindex={t.tabIndex} aria-label={t.name} data-tab={t.key} onclick={chooseTab}>
+            {t.label}<span lwc:if={t.count} class="kv-count" aria-hidden="true">{t.count}</span>
+        </button>
+    </template>
 </div>
-<div id="panel-requests" role="tabpanel" aria-labelledby="tab-requests">…</div>
+<div id="panel-requests" role="tabpanel" aria-labelledby={requestsTabId}>…</div>
 ```
 **`kv-count`** is the count on a tab: a small outline pill, `aria-hidden`, with the number said in the tab's name. The reference is `kvellLeave` (a tab's className from JS is `kv-tab`, never with `kv-selected`; the test checks).
 
@@ -343,7 +344,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 **List plus side panel plus drawer** (the house pattern: Rooms, Teachers, Time off, To send, Calendar): put **`kv-split`** on the element holding the list and the right column (a 1fr column and the 380px column, 24px apart; 280px below 1180px; one column at 900px and below). Don't write the grid locally.
 - Left: one or more `kv-card kv-surface list` sections (`display: grid; overflow: hidden; overflow-wrap: anywhere`).
-- Right: a `kv-side` column (D151): `<slot name="head">` for the frame's heading card, the main buttons in `kv-card kv-surface kv-side-actions`, the summary in `kv-card kv-surface kv-side-card kv-side-summary` while nothing is picked, then the `kv-panel` aside (above), which takes the summary's place. It lays out its own cards; don't add a `.side` rule.
+- Right: a `kv-side` column (D151): `<slot name="head">` for the frame's heading card, the main buttons in `kv-card kv-surface kv-side-actions`, then, only while nothing is picked and there is something, what needs the admin there in `kv-card kv-surface kv-side-card kv-side-needs` (Rooms, Teachers, the Calendar; never left out, D155), then the `kv-panel` aside (above), which takes its place. It lays out its own cards; don't add a `.side` rule.
 - Inside the panel card: `.panel { display: grid; gap: var(--kv-space-3); padding: var(--kv-space-4); }`.
 
 **A list card.**
@@ -352,7 +353,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 - Optional group heads: **`kv-group-head`**, a line above, an h3 `kv-title` and the count as a `kv-label` (number `aria-hidden`, words in `.sr` or the heading's `aria-label`), padding 12px 16px 8px.
 - Then `kv-row`s, or `kv-empty` when there are none.
 
-**Filters that narrow a list** (Time off). Each filter is a row with its label in view (`.filter-label`, sm 600). Its choices are a `role="radiogroup"` of `kv-chip`s that use `role="radio"`, `aria-checked` and roving tabindex. The chosen one shows the drawn tick from `aria-checked`; no tick is written in the template. Filters never open a panel, and they never look like tabs.
+**Filters that narrow a list** (History's areas). Each filter is a row with its label in view (`.filter-label`, sm 600). Its choices are a `role="radiogroup"` of `kv-chip`s that use `role="radio"`, `aria-checked` and roving tabindex. The chosen one shows the drawn tick from `aria-checked`; no tick is written in the template. Filters never open a panel, and they never look like tabs.
 
 **Forms.**
 - Fields are `kv-field`s in a grid. Two side by side go in `kv-pair`. Many go in an auto-fill grid (Setup `.fields`, minmax 200px). A field that spans the row is `.wide` (`grid-column: 1 / -1`).
@@ -382,7 +383,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 **Whole-screen messages** (closed today, no rooms yet, loading, unknown teacher). One `kv-card kv-surface kv-notice` paragraph, with `role="status"` when it changes. Loading text names the operation and ends in "…". The home and a teacher's week use it (the week's `.missing` only lays out its words and the way back). The frame's loading line is one too, placed by its own `.loading`.
 
-**The home** (D71, D72). A two-column grid (the list, then a `--kv-panel-width` sticky actions column) of `kv-card kv-surface group`s, each headed by a `kv-list-head` (a group with nothing in it adds the local `group-head_empty`), with `kv-row`s carrying a 28px `.mark` in the coverage marks. Today's plan's choice (All rooms, Daily summary) is a `kv-fieldset` of `kv-check` radios, its legend `sr`, over Print, Email and Text: small secondary buttons, Email and Text being `<a>` (mailto:, sms:) with the button's classes. The actions column (D150) holds the item picked (its `kv-link kv-link_back` "Back to the day" above its title) or "Today at a glance" (its counts `kv-link kv-link_forward` lines in a plain `.lines` list), a card holding only the full-width Record absence `kv-button`, Today's plan, then "Coming up" (small bold `.part` names over `.lines` of links). On a phone the Record absence card heads the middle instead, with no glance. A message chosen on Today shows To send's own card (`c-kvell-to-send single`) at the head of the actions column (D113).
+**The home** (D71, D72). A two-column grid (the list, then a `--kv-panel-width` sticky actions column) of `kv-card kv-surface group`s, each headed by a `kv-list-head` (a group with nothing in it isn't drawn; with none, one `kv-notice` line says "Nothing needs you right now.", D155), with `kv-row`s carrying a 28px `.mark` in the coverage marks. Today's plan's choice (All rooms, Daily summary) is a `kv-fieldset` of `kv-check` radios, its legend `sr`, over Print, Email and Text: small secondary buttons, Email and Text being `<a>` (mailto:, sms:) with the button's classes. The actions column (D150) holds the item picked (its `kv-link kv-link_back` "Back to the day" above its title) or "Today at a glance" (its one line a `kv-link kv-link_forward` in a plain `.lines` list), one card with the full-width Record absence `kv-button` (`.plan-record`) over Today's plan (D155), then "Coming up" (small bold `.part` names over `.lines` of links). On a phone the Record absence card heads the middle instead, with no glance. A message chosen on Today shows To send's own card (`c-kvell-to-send single`) at the head of the actions column (D113).
 
 **The calendar** (D58). Week and month cards. A day is a `kv-target kv-focus` button tile with the coverage marks; its facts are `kv-label`s on one `kv-on-mark` backing. Today is `kv-today` on Coverage's week and month tiles; on the Calendar (the school year) today is a bold blue number, never a filled tile, so it never looks chosen. On the school year, a special day other than a whole-center closure is a light blue fill with a blue dot under the number, and a special program placed on the day (D106, SETUP-88) is a short blue bar under it (the dot moves left and the bar right when both); a weekday the center never opens is a quiet number, and a button only when a special program runs on it.
 

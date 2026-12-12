@@ -89,8 +89,8 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         expect($$(el, '.kv-group-head').map((h) => [text(h.querySelector('h3')), h.querySelector('h3').getAttribute('aria-label'), text(h.querySelector('.kv-label'))])).toEqual([
             ['Monday, December 7', 'Monday, December 7, 3 messages', '3'], ['Tuesday, December 8', 'Tuesday, December 8, 1 message', '1']
         ]);
-        // SHOW-153: with nothing chosen the right column holds the messages at a glance (D151).
-        expect(text($('[data-panel="summary"] h2'))).toBe('Messages at a glance');
+        // MSG-53: no summary in the right column (D155): the tabs and the list's own line say what waits.
+        expect($('[data-panel="summary"]')).toBeNull();
         await choose(el, 'm1');
         expect($('[data-panel="none"]')).toBeNull();
     });
@@ -137,7 +137,6 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         render(data);
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 1 note');
-        expect([text($('[data-panel="summary"] h2')), text($('[data-summary="copy"]')), text($('[data-summary="review"]'))]).toEqual(['Notes at a glance', '2 to copy yourself', '1 to review first']);
         expect(text($('.intro'))).toBe('2 to copy yourself. 1 to review first.');
     });
 });
@@ -855,19 +854,12 @@ describe('MSG-16 Don\'t send asks first and marks the message discarded', () => 
     });
 });
 
-describe('SHOW-153 D151 To send: the tabs alone in a card, Write a message heads the right column, then the messages at a glance', () => {
-    test('waiting, to copy yourself, to review first and failed in the last 30 days; waiting and failed open their tab; a message chosen replaces the summary', async () => {
+describe('MSG-53 D155 To send: the tabs alone in a card, Write a message heads the right column, and no summary', () => {
+    test('nothing in the right column repeats what the tabs and the list say; a message chosen opens there', async () => {
         const el = render();
         await flush();
-        expect([Boolean($('.views-card [role="tablist"]')), text($('[data-panel="actions"] [data-action="write"]'))]).toEqual([true, 'Write a message']);
-        expect($$('[data-panel="summary"] [data-summary]').map(text)).toEqual(['4 messages waiting', '2 to copy yourself', '1 to review first', '1 failed in the last 30 days']);
-        $('[data-summary="failed"]').click();
-        await flush();
-        expect($('[role="tab"][data-section="history"]').getAttribute('aria-selected')).toBe('true');
-        $('[data-summary="waiting"]').click();
-        await flush();
-        expect($('[role="tab"][data-section="drafts"]').getAttribute('aria-selected')).toBe('true');
+        expect([Boolean($('.views-card [role="tablist"]')), text($('[data-panel="actions"] [data-action="write"]')), $('[data-panel="summary"]'), $('[data-summary]')]).toEqual([true, 'Write a message', null, null]);
         await choose(el, 'm1');
-        expect($('[data-panel="summary"]')).toBeNull();
+        expect([$('[data-panel="summary"]'), Boolean($('[data-panel="message"]'))]).toEqual([null, true]);
     });
 });

@@ -22,12 +22,6 @@
                 <div class="kv-list-head">
                     <h2 class="kv-title" id="rooms-title" aria-label={roomsName}>{roomsTitle} · {roomsCount}</h2>
                 </div>
-                <div class="find">
-                    <label class="kv-field">
-                        <span>Find by name</span>
-                        <input class="kv-input" type="search" data-search value={query} oninput={search} />
-                    </label>
-                </div>
                 <template lwc:if={hasRooms}>
                     <template for:each={roomGroups} for:item="group">
                         <div key={group.key} class="room-group" role="group" aria-labelledby={group.headingId}>
@@ -54,11 +48,10 @@
                 <button class={addRoomClass} data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
                 <button class={addAgeGroupClass} data-action="add-age-group" onclick={addAgeGroup}>{addAgeGroupLabel}</button>
             </div>
-            <!-- SHOW-150: with nothing chosen, the rooms at a glance: setup needs, rooms short today, inactive rooms. -->
-            <section lwc:if={summaryShown} class="kv-card kv-surface kv-side-card kv-side-summary" data-panel="summary" aria-labelledby="rooms-summary-title">
-                <div class="kv-list-head"><h2 id="rooms-summary-title" class="kv-title">{summaryTitle}</h2></div>
-                <h3 class="kv-part">Setup needs · {summary.setupCount}</h3>
-                <ul lwc:if={summary.setupCount} class="kv-lines" data-summary="setup">
+            <!-- SHOW-150 (D155): with nothing chosen, what is fixed here, only when there is any: the rooms and age groups whose setup keeps their staffing from being worked out. -->
+            <section lwc:if={summaryShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="summary" aria-labelledby="rooms-summary-title">
+                <div class="kv-list-head"><h2 id="rooms-summary-title" class="kv-title">Setup needs · {summary.count}</h2></div>
+                <ul class="kv-lines" data-summary="setup">
                     <template for:each={summary.setup.rows} for:item="n">
                         <li key={n.id}>
                             <button lwc:if={n.roomId} class="kv-link kv-link_forward kv-focus" data-id={n.roomId} onclick={chooseRoom}>{n.text}</button>
@@ -68,19 +61,6 @@
                     </template>
                     <li lwc:if={summary.setup.more} class="kv-label">{summary.setup.more}</li>
                 </ul>
-                <p lwc:else class="kv-label" data-summary="setup">{summary.setupEmpty}</p>
-                <h3 class="kv-part">{summary.shortTitle}</h3>
-                <ul lwc:if={summary.shortCount} class="kv-lines" data-summary="short">
-                    <template for:each={summary.short.rows} for:item="n">
-                        <li key={n.id}>
-                            <button class="kv-link kv-link_forward kv-focus" data-room-id={n.roomId} onclick={openShort}>{n.text}</button>
-                            <span class="kv-label">{n.detail}</span>
-                        </li>
-                    </template>
-                    <li lwc:if={summary.short.more} class="kv-label">{summary.short.more}</li>
-                </ul>
-                <p lwc:else class="kv-label" data-summary="short">{summary.shortEmpty}</p>
-                <p class="kv-label" data-summary="inactive">{summary.inactive}</p>
             </section>
         <aside class={panelClass} aria-label={panelLabel}>
             <p class="kv-status kv-label" role="status">{status}</p>

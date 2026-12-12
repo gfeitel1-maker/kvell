@@ -109,16 +109,6 @@
     font-weight: 400;
 }
 
-/* A group with nothing in it is one line: its title and what that means, side by side. */
-.group-head_empty {
-    justify-content: flex-start;
-    align-items: baseline;
-}
-
-.empty {
-    overflow-wrap: anywhere;
-}
-
 /* MSG-48: the Messages group's Write a message, a link at the card's foot, as wide as its words. */
 .write-link {
     justify-self: start;
@@ -193,9 +183,19 @@
     margin-top: var(--kv-space-3);
 }
 
-/* SHOW-147: the card holding Record absence is just the button, on the card's own padding. */
+/* SHOW-147: on a phone the card holding Record absence is just the button, on the card's own padding. */
 .record {
     padding-top: var(--kv-space-4);
+}
+
+/* D155: wider, Record absence heads Today's plan's card, on the card's own padding. */
+.plan-record {
+    margin-top: var(--kv-space-4);
+}
+
+/* SHOW-157: nothing needs the admin, said once. */
+.all-clear {
+    margin: 0;
 }
 
 /* A button as wide as its column (the chosen item's actions, today's plan, a phone's row actions). */

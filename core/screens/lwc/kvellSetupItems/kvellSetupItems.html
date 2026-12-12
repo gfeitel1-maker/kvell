@@ -25,9 +25,8 @@
         <p class="kv-status kv-label status" role="status">{status}</p>
     </div>
 
-    <!-- SETUP-107: Setup's "First setup", every item: one marked done tagged so, with its link; the others still on Today. -->
+    <!-- SETUP-107: Setup's "First setup" section (its heading is Setup's), every item: one marked done tagged so, with its link; the others still on Today. -->
     <div lwc:if={inSetup} class="first-setup" data-part="first-setup">
-        <h3 class="part">First setup</h3>
         <template for:each={setupRows} for:item="row">
             <div key={row.key} class="kv-row kv-row_still" data-item={row.key}>
                 <span class="kv-row-what"><b>{row.label}</b><span>{row.line}</span></span>

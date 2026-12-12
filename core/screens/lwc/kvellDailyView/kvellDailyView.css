@@ -121,18 +121,13 @@
     z-index: 3;
 }
 
-/* Above the grid: the link to the rooms under, shown to everyone (SHOW-87), on the left, and which
-   rooms are in view while some are off to the side, on the right. */
+/* Above the grid: which rooms are in view while some are off to the side, on the right. */
 .above {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--kv-space-1) var(--kv-space-4);
     padding-bottom: var(--kv-space-1);
-}
-
-.skip {
-    font-size: var(--kv-text-sm);
 }
 
 .shown {

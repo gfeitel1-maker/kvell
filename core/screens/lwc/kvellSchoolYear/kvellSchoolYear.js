@@ -2,6 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { weekdayOf, specialDayDates, openWeekdays, isOpenOn } from 'c/coverageRules';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { closedDayText } from 'c/kvellGrid';
+import { calendarNeeds } from 'c/kvellSummary';
 import { clock, shortDate, fullDate, monthDay, monthYear } from 'c/kvellDateTime';
 import { nameOf } from 'c/coveragePlaces';
 import { plusDays } from 'c/kvellCalendarFile';
@@ -575,6 +576,15 @@ export default class KvellSchoolYear extends LightningElement {
     /** U13, SHOW-156: with no day chosen, the year's special days and programs (D151: the Calendar's summary). */
     get yearNotesShown() {
         return !this.panelOpen;
+    }
+
+    /** SHOW-156, SHOW-158 (D155): the setup needs fixed on the Calendar (special programs), shown here once. */
+    get needs() {
+        return calendarNeeds(this.data, this.today);
+    }
+
+    get needsShown() {
+        return !this.panelOpen && this.needs.count > 0;
     }
 
     get panelClass() {

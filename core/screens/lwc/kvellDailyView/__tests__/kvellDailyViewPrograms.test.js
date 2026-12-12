@@ -139,17 +139,7 @@ describe('SHOW-114 SHOW-116 a closed day with a special program running', () => 
     });
 });
 
-describe('SHOW-117 SHOW-118 counting rooms and programs apart', () => {
-    test('SHOW-118 the link to the stretches under counts rooms and special programs apart, in the center\'s words', () => {
-        const monday = render(MONDAY, { absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });
-        expect(monday.shadowRoot.querySelector('.skip').textContent).toBe('Go to the 1 room and 1 special program under');
-        expect(render(SATURDAY).shadowRoot.querySelector('.skip').textContent).toBe('Go to the 1 special program under');
-        const renamed = render(SATURDAY, {}, { words: { program: 'event', programs: 'events' } });
-        expect(renamed.shadowRoot.querySelector('.skip').textContent).toBe('Go to the 1 event under');
-        const two = render(MONDAY, { programDays: [...programCenter().programDays, { id: 'pd-x', programId: 'p-gym', date: MONDAY, repeatUntil: null, skippedDates: [], start: null, end: null }] });
-        expect(two.shadowRoot.querySelector('.skip').textContent).toBe('Go to the 2 special programs under');
-    });
-
+describe('SHOW-117 counting rooms and programs apart', () => {
     test('SHOW-117 while some columns are out of view, the rooms are counted as rooms and the programs apart', async () => {
         // 2 rooms and the After-School Club; 2 columns fit.
         const el = render(MONDAY);

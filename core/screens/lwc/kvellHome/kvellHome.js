@@ -20,13 +20,15 @@ export const openApp = {
 /**
  * The home (D64, D71, D72): where the admin enters to know things and start; the grid is the crown
  * jewel. Beside the app's list of screens, two columns like an inbox: what needs attention today,
- * grouped (coverage, who is absent today, time-off requests, messages, setup), with quiet updates; and
+ * grouped (coverage, who is absent today, time-off requests, messages), with quiet updates, a group
+ * with nothing in it not drawn and, when none is, "Nothing needs you right now." (D155, SHOW-157); and
  * the actions column (D150). Nothing is chosen until the admin chooses an item (D102); the chosen item
  * is shaded with a full outline (D73), and choosing it again or Escape puts it back. No time grid here
  * (D71). The round-up itself is worked out in kvellRoundUp.
  *
  * The actions column (D150, SHOW-90) holds the item picked (SHOW-144) or, with nothing picked, the day at
- * a glance (SHOW-146); Record absence (SHOW-147); Today's plan; and Coming up (SHOW-148). A teacher who's
+ * a glance (SHOW-146, in the heading card when framed); Record absence and Today's plan in one card
+ * (SHOW-147, D155); and Coming up (SHOW-148). A teacher who's
  * out is also found with the search at the top, which on Today offers to record their absence (D149). Messages
  * waiting and those that failed to send are a group in the middle like the others (U3, U8). A message waiting,
  * chosen, is reviewed and sent here in To send's own card for it (D113, `c-kvell-to-send single`); more
@@ -37,15 +39,14 @@ export const openApp = {
  * phone too, until its items are marked done (D148, SETUP-104).
  *
  * On a phone (`phone`, SHOW-69) it is one column of what needs the admin now: Record absence (the
- * search being inside Menu there), the rooms under today, the messages, the time-off requests, setup needs, who is out and updates, each
+ * search being inside Menu there), the rooms under today, the messages, the time-off requests, who is out and updates, each
  * item with its actions right under it, a thumb's height.
  *
  * Inputs: `data` (the rules input with its `range`), `today`, `phone`, `saved` (the answer to a change
  * sent with a token, for the message being sent here, and Set up Kvell's Mark done), `locations`.
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
  * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId?, messageId?, recordAbsence?, teacherId? }:
- * a time-off request opens on the Time off screen, a setup need on the screen where it is fixed
- * (Rooms, with `roomId` or `ageGroupId` for the one to fix, or Teachers); "Review and send"
+ * a time-off request opens on the Time off screen; "Review and send"
  * opens To send, and a failed message opens there with its `messageId`; a teacher absent opens their week
  * (`teacher` with `teacherId`); Record absence opens Time off with `recordAbsence` { date, reason }; more
  * coming up than Coming up lists opens Time off. `save` { change }:
@@ -200,6 +201,11 @@ export default class KvellHome extends LightningElement {
     /** A wide screen (not a phone): the actions column holds Record absence and the day at a glance. */
     get wide() {
         return !this.phone;
+    }
+
+    /** SHOW-157 (D155): nothing in the middle needs the admin (and Set up Kvell isn't there), said once. */
+    get allClear() {
+        return this.view.allClear && !this.settingUp;
     }
 
     /** SHOW-146: the day at a glance, on a wide screen while nothing is picked. */
@@ -419,7 +425,7 @@ export default class KvellHome extends LightningElement {
 
     /**
      * An action on the chosen item: go to the screen where it is dealt with (a request on the leave
-     * screen, a setup need on Rooms or Teachers), open the day (with Assign cover for a stretch), or,
+     * screen, a teacher's week), open the day (with Assign cover for a stretch), or,
      * on a phone, open a message waiting to review and send it here (D113).
      */
     act(event) {
@@ -484,8 +490,10 @@ export default class KvellHome extends LightningElement {
         if (this.focusHeading) {
             const key = this.focusHeading;
             this.focusHeading = null;
-            // '*': Today's first heading, once Set up Kvell has gone (SETUP-106).
-            this.template.querySelector(key === '*' ? '[data-heading]' : `[data-heading="${key}"]`)?.focus();
+            // '*': Today's first heading, once Set up Kvell has gone (SETUP-106); a group no longer drawn
+            // (its last message sent, SHOW-157) gives focus to the first heading, or to "Nothing needs you right now."
+            const first = '[data-heading], [data-note="all-clear"]';
+            (this.template.querySelector(key === '*' ? first : `[data-heading="${key}"]`) ?? this.template.querySelector(first))?.focus();
         }
         if (!this.toPrint) return;
         this.toPrint = false;
@@ -517,7 +525,8 @@ export function smsLink(body) {
 function homeView(view) {
     const link = (a) => !a.primary && Boolean(a.screen || a.key === 'grid');
     // In a narrow window the chosen item's actions sit under its row; a message's card is in the actions column instead (D113).
-    const groups = view.groups.map((g) => ({
+    // SHOW-157 (D155): a group with nothing in it isn't drawn.
+    const groups = view.groups.filter((g) => g.hasRows).map((g) => ({
         ...g,
         rows: g.rows.map((r) => ({ ...r, hasMark: g.key === 'coverage', inlineShown: r.isChosen && !r.messageId, phoneActions: phoneActions(r, link) }))
     }));
@@ -546,12 +555,12 @@ function phoneActions(row, link) {
 }
 
 /**
- * The phone's order (SHOW-69): today's coverage, then the messages (only while one waits to be
- * checked or failed to send, R18, R19), then time-off requests and setup needs, then who is out today (SHOW-145).
+ * The phone's order (SHOW-69): today's coverage, then the messages, then time-off requests, then who
+ * is out today (SHOW-145); only the groups with something in them (SHOW-157).
  */
 function phoneBlocks(groups) {
     const coverage = groups.filter((g) => g.key === 'coverage');
-    const messages = groups.filter((g) => g.key === 'messages' && g.hasRows);
+    const messages = groups.filter((g) => g.key === 'messages');
     const rest = groups.filter((g) => !['coverage', 'messages', 'out'].includes(g.key));
     return [...coverage, ...messages, ...rest, ...groups.filter((g) => g.key === 'out')];
 }

@@ -5,8 +5,7 @@ import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
-import { weekLabel, fullDate, monthYear, longDate } from 'c/kvellDateTime';
-import { coverageGlance } from 'c/kvellSummary';
+import { weekLabel, fullDate, monthYear } from 'c/kvellDateTime';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
@@ -91,6 +90,7 @@ export default class KvellApp extends LightningElement {
     phone = false; // the window is a phone's width (SHOW-68): the menu, and Today's phone view
     wide = false; // wider than 900px (D151): each screen's heading card in its right column, no title row
     menuOpen = false; // the phone's menu sheet is open
+    query = ''; // what the screen's one search holds (D155): Rooms and Teachers narrow their lists to it
     printing = false; // Coverage's Daily summary is drawn, to print once it has rendered (SETUP-96)
     toPrint = false;
     afterPrint = () => {
@@ -149,12 +149,14 @@ export default class KvellApp extends LightningElement {
         this.onPhone = (event) => {
             this.phone = event.matches;
             if (!event.matches) this.menuOpen = false;
+            this.forgetSearch();
         };
         this.phoneQuery?.addEventListener?.('change', this.onPhone);
         this.narrowQuery = window.matchMedia?.(NARROW);
         this.wide = Boolean(this.narrowQuery) && !this.narrowQuery.matches;
         this.onNarrow = (event) => {
             this.wide = !event.matches;
+            this.forgetSearch();
         };
         this.narrowQuery?.addEventListener?.('change', this.onNarrow);
         window.addEventListener('afterprint', this.afterPrint);
@@ -221,7 +223,7 @@ export default class KvellApp extends LightningElement {
         return [this.leaveNote, this.frameNote].filter(Boolean).join(' ');
     }
 
-    /** SHOW-146: on Today the heading card is the day at a glance, each line leading to its group. */
+    /** SHOW-146: on Today the heading card holds the day at a glance (D155: the places fully staffed), leading to Coverage today. */
     get headLines() {
         if (!this.isHome || !this.state.data || !this.state.today) return [];
         return roundUp({ data: this.state.data, today: this.state.today }).glance;
@@ -230,6 +232,22 @@ export default class KvellApp extends LightningElement {
     /** A line of Today's glance: Today moves to its group. */
     headGlance(event) {
         this.template.querySelector('c-kvell-home')?.showGroup(event.detail.to);
+    }
+
+    /** D155: what is typed in the screen's one search, which Rooms and Teachers narrow their lists to (ROOMS-15, TEACH-3). */
+    typed(event) {
+        this.query = event.detail.text ?? '';
+    }
+
+    /**
+     * D155: empties the search and what it narrows, so the box shown and the list always agree: on every screen
+     * shown, when the window crosses 900px or 600px (another box takes the search's place), and when the phone's
+     * menu opens with its own empty box.
+     */
+    forgetSearch() {
+        this.query = '';
+        this.template.querySelector('c-kvell-search.search')?.clear();
+        this.template.querySelector('c-kvell-heading')?.clearSearch();
     }
 
     /** A screen with no right column of its own (a room's or teacher's week, All locations): the frame gives it one, wide. */
@@ -269,6 +287,8 @@ export default class KvellApp extends LightningElement {
     openMenu() {
         this.menuOpen = true;
         this.focusNext = 'menu';
+        // The menu's search is a new, empty box: the list it narrows shows all again (D155).
+        this.forgetSearch();
     }
 
     closeMenu() {
@@ -783,31 +803,6 @@ export default class KvellApp extends LightningElement {
         return this.wide ? 'view-bar view-card kv-card kv-surface' : 'view-bar';
     }
 
-    /** SHOW-154: the chosen day at a glance, worked out as Today's is; null while the day isn't held. */
-    get dayGlance() {
-        return coverageGlance(this.state.data, this.state.date) ?? { places: {}, under: [], out: {}, covering: {} };
-    }
-
-    get dayGlanceTitle() {
-        const { date, today } = this.state;
-        return date && date === today ? 'Today at a glance' : `${longDate(date)} at a glance`;
-    }
-
-    /** A closed day says so, a day not held says it is loading, instead of counts. */
-    get dayGlanceNote() {
-        const glance = coverageGlance(this.state.data, this.state.date);
-        if (!glance) return this.unworkable ? this.unworkableNote : 'Loading…';
-        return glance.closed ? closedDayText(this.state.data, this.state.date, this.state.today) : '';
-    }
-
-    /** A room under in the glance: Assign cover for its first stretch under, on the Rooms view. */
-    openGlanceUnder(event) {
-        const { roomId, start, end } = event.currentTarget.dataset;
-        this.setView('rooms');
-        this.cover = quiet(this.cover);
-        this.update({ request: { roomId, start, end }, focusRoom: roomId });
-    }
-
     /** A teacher's name on the Teachers view: their week. */
     openTeacher(event) {
         this.show({ screen: 'teacher', teacherId: event.detail.teacherId });
@@ -852,11 +847,12 @@ export default class KvellApp extends LightningElement {
         const { drafts = 0, failed = 0 } = counts;
         const badge = (n, said) => (n ? { badge: String(n), badgeWords: `, ${n} ${said}` } : {});
         const badges = {
-            // Today's count holds rooms and setup needs, so it is said as what Today asks: "3 to check" (U19).
-            home: badge(counts.needs, 'to check'),
+            // D155: Today has no count of its own: each thing it lists is counted on the screen where it is dealt with.
             // D105: a count of what needs the admin there, never a description; nothing when nothing does.
             // SHOW-122: special programs short today are counted too, and named ("1 room and 1 special program to cover today").
             day: counts.roomsShort ? { badge: String(counts.roomsShort), badgeWords: `, ${counts.shortSaid} to cover today` } : {},
+            // SHOW-158: each setup need counted once, beside the screen where it is fixed.
+            calendar: badge(counts.calendarCount, 'to fix'),
             rooms: badge(counts.roomsCount, 'to fix'),
             teachers: badge(counts.teachersCount, 'to fix'),
             leave: badge(counts.requestsWaiting, 'new'),
@@ -1007,6 +1003,8 @@ export default class KvellApp extends LightningElement {
         this.leavingTo = null;
         // Each screen is given the navigation fields it takes (screens.js), and only those.
         this.update({ screen, request: null, focusRoom: null, target: targetOf(shown, detail) });
+        // D155: the search starts empty on every screen shown, so no list opens narrowed.
+        this.forgetSearch();
         // Time off puts focus in Record absence itself when it is asked to record one, from Today
         // (SHOW-92, the teacher field) or from a teacher's week (LEAVE-23, the date); the title mustn't take it back.
         const focusTitle = !recordAbsence && !(screen === 'leave' && teacherId);

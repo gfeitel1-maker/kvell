@@ -905,3 +905,21 @@ describe('SHOW-134 round 4: a new program or placing made after all is adopted',
     });
 });
 
+
+describe('SHOW-156 SHOW-158 D155 the Calendar lists the special programs\' setup needs, once, only when there are any', () => {
+    test('a program whose need can\'t be worked out: "Setup needs · 1" in the right column, at every width; none: no card; a day chosen: in its place', async () => {
+        const data = center({ programs: programCenter().programs.map((p) => (p.id === 'p-gym' ? { ...p, ageGroupId: 'pre', childCount: 5 } : p)) });
+        const el = render(data, SATURDAY);
+        const needs = $(el, '[data-panel="needs"]');
+        expect([needs.querySelector('h2').textContent, $$(el, '[data-summary="needs"] li').map((li) => li.firstElementChild.textContent), needs.className]).toEqual([
+            'Setup needs · 1', ['Saturday Family Gym'], 'kv-card kv-surface kv-side-card kv-side-needs'
+        ]);
+        expect($(render(center(), SATURDAY), '[data-panel="needs"]')).toBeNull();
+        day(el, SATURDAY).click();
+        await flush();
+        expect($(el, '[data-panel="needs"]')).toBeNull();
+        // At 900px and narrower it comes first, never left out.
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(css).toMatch(/\.kv-side-needs \{\s*order: -1;/);
+    });
+});

@@ -20,18 +20,24 @@ const $ = (el, s) => el.shadowRoot.querySelector(s);
 
 afterEach(clearPage);
 
-describe('SHOW-150 D151 Rooms: Add room and Add age group head the right column, then the rooms at a glance', () => {
-    test('setup needs open their room, a room short today opens that day in Coverage at it; a room chosen replaces the summary', async () => {
+describe('SHOW-150 SHOW-158 D151 Rooms: Add room and Add age group head the right column, then only what needs setup there', () => {
+    test('setup needs open their room; never the rooms short today or how many are inactive (D155); a room chosen replaces them', async () => {
         const el = render();
         expect([...$(el, '[data-panel="actions"]').querySelectorAll('button')].map((b) => b.dataset.action)).toEqual(['add-room', 'add-age-group']);
         const summary = $(el, '[data-panel="summary"]');
-        expect(summary.textContent).toMatch(/Setup needs · 1.*New room.*Short today · 1.*Toddlers.*1 room inactive/s);
-        const opened = jest.fn();
-        el.addEventListener('openday', opened);
-        summary.querySelector('[data-room-id="r-tod"]').click();
-        expect(opened.mock.calls[0][0].detail).toEqual({ date: MONDAY, roomId: 'r-tod' });
+        expect(summary.textContent).toMatch(/^Setup needs · 1New room/);
+        expect(summary.textContent).not.toMatch(/Short today|Toddlers|inactive/);
+        expect(summary.className).toContain('kv-side-needs');
         summary.querySelector('button[data-id="r-new"]').click();
         await flush();
         expect([$(el, '[data-panel="summary"]'), $(el, '.kv-panel-open') !== null]).toEqual([null, true]);
+    });
+
+    test('nothing needing setup: no card at all', () => {
+        const el = createElement('c-kvell-rooms', { is: KvellRooms });
+        el.data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        expect($(el, '[data-panel="summary"]')).toBeNull();
     });
 });

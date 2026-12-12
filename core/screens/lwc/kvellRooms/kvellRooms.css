@@ -22,10 +22,6 @@
     overflow-wrap: anywhere;
 }
 
-.find {
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
-}
-
 .editor {
     display: grid;
     gap: var(--kv-space-3);

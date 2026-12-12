@@ -14,10 +14,6 @@
     overflow: hidden;
 }
 
-.find {
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
-}
-
 /* The usual schedule card's header: its title, then Copy at the right, wrapping under when too narrow. */
 .schedule-head {
     display: flex;
