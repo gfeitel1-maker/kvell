@@ -944,7 +944,7 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         expect(lines.map((l) => [l.dataset.glance, l.textContent, l.tagName, l.className, l.dataset.to])).toEqual([
             ['rooms', '1 of 2 rooms fully staffed', 'BUTTON', 'kv-link kv-link_forward kv-focus', 'coverage'],
             ['out', '1 teacher absent', 'BUTTON', 'kv-link kv-link_forward kv-focus', 'out'],
-            ['covers', '1 cover placed', 'BUTTON', 'kv-link kv-link_forward kv-focus', 'updates'],
+            ['covering', '1 teacher covering', 'BUTTON', 'kv-link kv-link_forward kv-focus', 'updates'],
             ['messages', '1 message to send, 1 failed', 'BUTTON', 'kv-link kv-link_forward kv-focus', 'messages']
         ]);
         const scrolled = jest.fn();
@@ -955,29 +955,58 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         }
         expect(scrolled).toHaveBeenCalledTimes(4);
         delete Element.prototype.scrollIntoView;
-        // Setting up: zeros, the card keeping its shape; covers with no one covering lead to Coverage.
+        // Setting up: zeros, the card keeping its shape; no one covering is words, Updates not being shown.
         const none = render(smallCenter({ rooms: [], teachers: [] }));
         expect([...panel(none, 'glance').querySelectorAll('li > *')].map((l) => [l.textContent, l.dataset.to])).toEqual([
-            ['No rooms open today', 'coverage'], ['0 teachers absent', 'out'], ['0 covers placed', 'coverage'], ['0 messages to send', 'messages']
+            ['No rooms open today', 'coverage'], ['0 teachers absent', 'out'], ['0 teachers covering', undefined], ['0 messages to send', 'messages']
         ]);
         // A closed day lists no coverage or absences, so those counts are words, not links; in the center's words.
         const closed = render(smallCenter({ words: { teacher: 'educator', absent: 'away' } }), '2026-12-12');
         expect([...panel(closed, 'glance').querySelectorAll('li > *')].map((l) => [l.tagName, l.textContent])).toEqual([
-            ['SPAN', 'No rooms open today'], ['SPAN', '0 educators away'], ['SPAN', '0 covers placed'], ['BUTTON', '0 messages to send']
+            ['SPAN', 'No rooms open today'], ['SPAN', '0 educators away'], ['SPAN', '0 educators covering'], ['BUTTON', '0 messages to send']
         ]);
         // Not loaded yet: said so.
         const loading = render(smallCenter({ range: { from: '2026-12-20', to: '2026-12-31' } }));
         expect(panel(loading, 'glance').querySelector('li').textContent).toBe('Loading…');
     });
 
-    test('SHOW-148 coming up: who is out tomorrow, later in the next 7 days and the next special day, each opening its day; never a reason', async () => {
+    test('SHOW-146 the glance counts as Coverage today counts: special programs with the rooms, a place that can\'t be worked out said apart, a cover that fills nothing not counted', () => {
+        const { roundUp } = require('c/kvellRoundUp');
+        const { programCenter, SATURDAY } = require('kvell-test/testCenters');
+        const line = (data, today = MONDAY, key = 'rooms') => roundUp({ data, today }).glance.find((g) => g.key === key);
+        // Monday: two rooms and the after-school club, which no one covers, so it is short (Coverage today "· 1 special program").
+        const club = programCenter();
+        expect([roundUp({ data: club, today: MONDAY }).shortSaid, line(club).text, line(club).to]).toEqual(['1 special program', '2 of 3 rooms and special programs fully staffed', 'coverage']);
+        // Saturday: the center closed, the gym running short.
+        expect(line(programCenter(), SATURDAY).text).toBe('0 of 1 special program fully staffed');
+        // A room whose ratio can't be used is neither fully staffed nor short: said apart.
+        const bad = smallCenter({ ageGroups: smallCenter().ageGroups.map((g) => (g.id === 'pre' ? { ...g, childrenPerTeacher: 0 } : g)), absences: [absent('t-ben', '09:00', '11:00')] });
+        expect(line(bad).text).toBe('0 of 1 room fully staffed, 1 not known');
+        const allBad = smallCenter({ ageGroups: smallCenter().ageGroups.map((g) => ({ ...g, childrenPerTeacher: 0 })) });
+        expect(line(allBad).text).toBe('2 not known');
+        // A cover during its teacher's absence fills nothing (R3): no one is counted covering.
+        const empty = smallCenter({ absences: [absent('t-cara', '09:00', '11:00')], covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] });
+        expect([line(empty, MONDAY, 'covering').text, line(empty, MONDAY, 'covering').to]).toEqual(['0 teachers covering', null]);
+    });
+
+    test('SHOW-148 coming up: who is out on the next open day and the next 7 days, as Absent today counts them, and the next special day, each opening its day; never a reason', async () => {
         const WED = '2026-12-09';
-        const data = smallCenter({
+        // Every teacher works every weekday as on Monday, except Ana, who works Mondays and Wednesdays only.
+        const everyDay = (extra = {}) => {
+            const data = smallCenter(extra);
+            data.usualBlocks = data.usualBlocks.flatMap((b) => [1, 2, 3, 4, 5].filter((d) => b.teacherId !== 't-ana' || d === 1 || d === 3).map((weekday) => ({ ...b, id: `${b.id}-${weekday}`, weekday })));
+            return data;
+        };
+        const data = everyDay({
             absences: [
                 absent('t-ben', null, null, { date: TUESDAY, reason: 'PRIVATE-REASON' }),
-                absent('t-ana', '13:00', '14:00', { date: TUESDAY }),
-                absent('t-ana', '09:00', '11:00', { date: TUESDAY }),
+                absent('t-cara', '13:00', '14:00', { date: TUESDAY }),
+                absent('t-cara', '09:00', '11:00', { date: TUESDAY }),
+                absent('t-dov', '06:00', '08:00', { date: TUESDAY }),
+                // Time off accepted for the whole week records every open day (LEAVE-11): Ana only works Wednesday of these.
+                ...[TUESDAY, WED, '2026-12-10'].map((date) => absent('t-ana', null, null, { date })),
                 absent('t-dov', null, null, { date: '2026-12-10' }),
+                absent('t-ben', null, null, { date: '2026-12-12' }), // a Saturday: closed
                 absent('t-cara', null, null, { date: '2026-12-14' }),
                 absent('t-cara', null, null, { date: '2026-12-15' }),
                 absent('t-gone', null, null, { date: WED }),
@@ -985,18 +1014,24 @@ describe('Today\'s actions: the plan to print, email or text', () => {
             ]
         });
         data.teachers = [...data.teachers, { id: 't-gone', name: 'Gone Away', role: 'assistant', active: false }];
+        data.usualBlocks = [...data.usualBlocks, { id: 'b-gone', teacherId: 't-gone', kind: 'room', roomId: 'r-pre', weekday: 3, start: '07:00', end: '18:00' }];
         data.center = { ...data.center, specialDays: [{ id: 's1', date: '2026-12-01', label: 'Old day', closed: true }, { id: 's2', date: '2026-12-11', label: 'Family night', closed: false, openTime: '07:00', closeTime: '20:00' }] };
         const el = render(data);
         const soon = panel(el, 'coming-up');
-        expect([soon.querySelector('h2').textContent, [...soon.querySelectorAll('h3')].map((h) => h.textContent)]).toEqual(['Coming up', ['Tomorrow', 'Later this week', 'Next special day']]);
-        const texts = (key) => [...soon.querySelectorAll(`[data-soon="${key}"] button`)].map((b) => [b.textContent, b.dataset.date, b.className]);
+        expect([soon.querySelector('h2').textContent, [...soon.querySelectorAll('h3')].map((h) => h.textContent)]).toEqual(['Coming up', ['Tomorrow', 'Next 7 days', 'Next special day']]);
+        const texts = (key, of = soon) => [...of.querySelectorAll(`[data-soon="${key}"] button[data-date]`)].map((b) => [b.textContent, b.dataset.date]);
+        // Times trimmed to the day's hours (Dov's 6 AM start to the 7 AM opening), in order of the day.
         expect(texts('tomorrow')).toEqual([
-            ['Ana Example, 9:00 AM to 11:00 AM and 1:00 PM to 2:00 PM', TUESDAY, 'kv-link kv-link_forward kv-focus'],
-            ['Ben Sample, Whole day', TUESDAY, 'kv-link kv-link_forward kv-focus']
+            ['Ben Sample, Whole day', TUESDAY],
+            ['Cara Float, 9:00 AM to 11:00 AM and 1:00 PM to 2:00 PM', TUESDAY],
+            ['Dov Test, 7:00 AM to 8:00 AM', TUESDAY]
         ]);
+        expect(soon.querySelector('[data-soon="tomorrow"] button').className).toBe('kv-link kv-link_forward kv-focus');
+        // Ana only on the day she works; the closed Saturday and the 8th day after today left out.
         expect(texts('later')).toEqual([
-            ['Dov Test, Thu, Dec 10', '2026-12-10', 'kv-link kv-link_forward kv-focus'],
-            ['Cara Float, Mon, Dec 14', '2026-12-14', 'kv-link kv-link_forward kv-focus']
+            ['Ana Example, Wed, Dec 9', WED],
+            ['Dov Test, Thu, Dec 10', '2026-12-10'],
+            ['Cara Float, Mon, Dec 14', '2026-12-14']
         ]);
         const special = soon.querySelector('[data-soon="special"]');
         expect([special.textContent, special.dataset.date]).toEqual(['Family night, Fri, Dec 11', '2026-12-11']);
@@ -1005,15 +1040,25 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         soon.querySelector('[data-soon="tomorrow"] button').click();
         special.click();
         expect(days.mock.calls.map((c) => c[0].detail)).toEqual([{ date: TUESDAY }, { date: '2026-12-11' }]);
+        // On a Friday the next open day is Monday, named; the next 7 days run to the next Friday.
+        const friday = render(data, '2026-12-11');
+        const fri = panel(friday, 'coming-up');
+        expect([fri.querySelector('h3').textContent, texts('tomorrow', fri), texts('later', fri)]).toEqual(['Monday, December 14', [['Cara Float, Whole day', '2026-12-14']], [['Cara Float, Tue, Dec 15', '2026-12-15']]]);
         // Nothing coming up: each part says so; a closed special day says so.
-        const quiet = render(smallCenter({ center: { ...smallCenter().center, specialDays: [{ id: 's', date: '2026-12-25', label: ' ', closed: true }] } }));
-        expect([...panel(quiet, 'coming-up').querySelectorAll('[data-soon]')].map((p) => p.textContent)).toEqual(['No one absent tomorrow.', 'No one else absent in the next 7 days.', '(no name), Fri, Dec 25, closed']);
+        const quiet = render(everyDay({ center: { ...smallCenter().center, specialDays: [{ id: 's', date: '2026-12-25', label: ' ', closed: true }] } }));
+        expect([...panel(quiet, 'coming-up').querySelectorAll('[data-soon]')].map((p) => p.textContent)).toEqual(['No one absent.', 'No one else absent in the next 7 days.', '(no name), Fri, Dec 25, closed']);
         expect(panel(render(smallCenter()), 'coming-up').querySelector('[data-soon="special"]').textContent).toBe('None in the next month.');
+        // No open day in the month held.
+        const never = render({ ...smallCenter(), center: { ...smallCenter().center, openWeekdays: [] } });
+        expect([never.shadowRoot.querySelector('[data-panel="coming-up"] h3').textContent, never.shadowRoot.querySelector('[data-soon="tomorrow"]').textContent]).toEqual(['Next open day', 'Not in the next month.']);
+        // An absence whose times can't be read counts for nothing, as in the rules.
+        const odd = render(everyDay({ absences: [absent('t-ben', 'soon', '10:00', { date: TUESDAY }), absent('t-dov', null, '10:00', { date: TUESDAY })] }));
+        expect(texts('tomorrow', panel(odd, 'coming-up'))).toEqual([['Dov Test, 7:00 AM to 10:00 AM', TUESDAY]]);
         // More than five later: the rest on Time off.
-        const busy = smallCenter({ absences: ['t-ana', 't-ben', 't-cara', 't-dov'].flatMap((id) => [WED, '2026-12-10'].map((date) => absent(id, null, null, { date }))) });
+        const busy = everyDay({ absences: ['t-ben', 't-cara', 't-dov'].flatMap((id) => [WED, '2026-12-10', '2026-12-11'].map((date) => absent(id, null, null, { date }))) });
         const many = render(busy);
         const more = panel(many, 'coming-up').querySelector('[data-action="more-time-off"]');
-        expect([panel(many, 'coming-up').querySelectorAll('[data-soon="later"] button[data-date]').length, more.textContent]).toEqual([5, '3 more in Time off']);
+        expect([panel(many, 'coming-up').querySelectorAll('[data-soon="later"] button[data-date]').length, more.textContent]).toEqual([5, '4 more in Time off']);
         const went = jest.fn();
         many.addEventListener('navigate', went);
         more.click();

@@ -1,4 +1,4 @@
-import { addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOpenDay, isUsableRatio } from 'c/coverageRules';
+import { addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, usualDay } from 'c/coverageRules';
 import { heldDay, isHeld } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
@@ -50,6 +50,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // stretch. No lead alone is one item for all rooms.
     const coverage = [];
     const coverageRooms = new Set();
+    const unknownPlaces = new Set(); // rooms and programs whose staffing can't be worked out (SHOW-146)
     const noLeadRooms = [];
     const setup = [];
     // Fixing a setup need opens Rooms with the room or age group to fix chosen.
@@ -86,6 +87,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             coverageRooms.add(planned.roomId);
         }
         if (stretches.some((s) => s.unknown)) {
+            unknownPlaces.add(planned.roomId);
             setup.push({
                 id: `unknown-${planned.roomId}`,
                 mark: 'kv-mark-unknown',
@@ -250,14 +252,24 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const dayPlan = planChoices(data, open, ordered.filter((o) => o.planned.kind !== 'program').length, ordered.filter((o) => o.planned.kind === 'program').length);
 
     // SHOW-146: the day at a glance, each count leading to its group in the middle (`to`), when it is shown.
-    const roomsToday = ordered.filter((o) => o.planned.kind !== 'program').map((o) => o.planned.roomId);
-    const roomsShortToday = roomsToday.filter((id) => coverageRooms.has(id)).length;
-    const coversToday = open ? (data.covers ?? []).filter((c) => c.date === today).length : 0;
+    // Rooms and special programs are counted as Coverage today counts them (SHOW-17, SHOW-122); one whose
+    // staffing can't be worked out (a setup need) is neither fully staffed nor short, so is said apart.
+    const known = ordered.filter((o) => !unknownPlaces.has(o.planned.roomId));
+    const knownPrograms = known.filter((o) => o.planned.kind === 'program').length;
+    const fine = known.filter((o) => !coverageRooms.has(o.planned.roomId)).length;
+    const placesNoun = (n, programs) =>
+        programs && programs < n ? `${n} ${plural('room', words)} and ${plural('program', words)}` : count(n, programs ? 'program' : 'room', words);
+    const placesText = !plan
+        ? 'Loading…'
+        : !ordered.length
+          ? `No ${plural('room', words)} open today`
+          : [known.length && `${fine} of ${placesNoun(known.length, knownPrograms)} fully staffed`, unknownPlaces.size && `${unknownPlaces.size} not known`].filter(Boolean).join(', ');
     const shown = new Set(groups.map((g) => g.key));
     const glance = [
-        { key: 'rooms', text: !plan ? 'Loading…' : roomsToday.length ? `${roomsToday.length - roomsShortToday} of ${count(roomsToday.length, 'room', words)} fully staffed` : `No ${plural('room', words)} open today`, to: 'coverage' },
+        { key: 'rooms', text: placesText, to: 'coverage' },
         { key: 'out', text: `${count(out.length, 'teacher', words)} ${w('absent')}`, to: 'out' },
-        { key: 'covers', text: `${count(coversToday, 'cover', words)} placed`, to: covering.length ? 'updates' : 'coverage' },
+        // Counted as Updates counts them: the teachers covering today (a cover during its teacher's absence fills nothing, R3).
+        { key: 'covering', text: `${count(covering.length, 'teacher', words)} ${w('covering')}`, to: covering.length ? 'updates' : null },
         { key: 'messages', text: [`${count(messages.drafts, 'message', words)} to send`, messages.failed && `${messages.failed} failed`].filter(Boolean).join(', '), to: 'messages' }
     ].map((g) => ({ ...g, to: g.to === 'updates' || shown.has(g.to) ? g.to : null }));
 
@@ -298,9 +310,12 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
 
 /**
  * SHOW-148: what is coming up, from the records already held for today's screens (ACT-1 holds the 31
- * days after today in every part): who is out tomorrow, who is out later in the next 7 days, and the
- * next special day, each with the date it opens. Absences only, so approved time off (recorded as
- * absences by its Accept, LEAVE-27) is among them; never a reason (D25). Null while those days aren't held.
+ * days after today in every part): who is out on the next day the center opens, who is out on the
+ * open days after it up to 7 days from today, and the next special day, each with the date it opens.
+ * Who is out is worked out as Absent today does (SHOW-145): a teacher the usual plan schedules that day
+ * (usualDay, which plans no coverage, ACT-15), their times trimmed to the day's hours, so a part-timer's
+ * time off recorded on every open day (LEAVE-11) shows only on their own days. Never a reason (D25).
+ * Null while those days aren't held.
  */
 export function comingUp(data, today) {
     const words = data.words;
@@ -309,34 +324,61 @@ export function comingUp(data, today) {
     if (!isHeld(data.range, addDays(today, 1)) || !isHeld(data.range, week)) return null;
     const teachers = new Map((data.teachers ?? []).map((t) => [t.id, t]));
     const name = (id) => teachers.get(id)?.name?.trim() || NO_NAME;
-    // One line per teacher and day, their times on it.
+    const dayOf = (date) => {
+        try {
+            return usualDay(data, date);
+        } catch {
+            return null; // hours that can't be read: the day can't be told, so nothing is said for it
+        }
+    };
+    // The first day the center opens after today, in the month held.
+    let first = null;
+    for (let date = addDays(today, 1); date <= addDays(today, 31) && isHeld(data.range, date); date = addDays(date, 1)) {
+        if (dayOf(date)) {
+            first = date;
+            break;
+        }
+    }
+    // One line per teacher and day, their times on it, from the first open day to 7 days from today.
+    const last = first && first > week ? first : week;
     const byDay = new Map();
     for (const a of data.absences ?? []) {
-        if (!a?.date || a.date <= today || a.date > week || teachers.get(a.teacherId)?.active === false) continue;
+        if (!first || !a?.date || a.date < first || a.date > last) continue;
+        const day = dayOf(a.date);
+        if (!day?.scheduled.has(a.teacherId)) continue;
+        const open = toMinutes(day.hours.open);
+        const close = toMinutes(day.hours.close);
+        const whole = !a.start && !a.end;
+        // Times that can't be read count for nothing, as the rules ignore such an absence (R11).
+        const from = whole ? open : Math.max(open, readTime(a.start, open));
+        const to = whole ? close : Math.min(close, readTime(a.end, close));
+        if (!(to > from)) continue;
         const key = `${a.date}|${a.teacherId}`;
         if (!byDay.has(key)) byDay.set(key, { id: `soon-${key}`, date: a.date, teacherId: a.teacherId, times: [] });
-        byDay.get(key).times.push({ start: a.start ?? '', text: timesText(a.start, a.end) });
+        byDay.get(key).times.push({ from, text: whole ? 'Whole day' : timesText(toTime(from), toTime(to)) });
     }
     const lines = [...byDay.values()]
         .map((x) => {
-            const times = x.times.sort((a, b) => a.start.localeCompare(b.start)).map((t) => t.text);
+            const times = x.times.sort((a, b) => a.from - b.from).map((t) => t.text);
             return { ...x, title: name(x.teacherId), times: times.includes('Whole day') ? 'Whole day' : times.join(' and ') };
         })
         .sort((a, b) => a.date.localeCompare(b.date) || compareNames(a.title, b.title));
-    const tomorrow = addDays(today, 1);
     const LATER = 5;
-    const later = lines.filter((l) => l.date !== tomorrow);
+    const later = lines.filter((l) => l.date !== first);
     let special = null;
-    for (let date = tomorrow; date <= addDays(today, 31) && isHeld(data.range, date); date = addDays(date, 1)) {
+    for (let date = addDays(today, 1); date <= addDays(today, 31) && isHeld(data.range, date); date = addDays(date, 1)) {
         const [d] = specialDaysOn(data.center?.specialDays, date);
         if (d) {
             special = { id: `special-${d.id}-${date}`, date, text: `${d.label?.trim() || NO_NAME}, ${shortDate(date, today)}${d.closed ? ', closed' : ''}` };
             break;
         }
     }
+    const tomorrow = addDays(today, 1);
     return {
-        tomorrow: lines.filter((l) => l.date === tomorrow).map((l) => ({ id: l.id, date: l.date, text: `${l.title}, ${l.times}` })),
-        tomorrowEmpty: `No one ${w('absent')} tomorrow.`,
+        // "Tomorrow" when the center opens tomorrow, else that day ("Monday, December 14").
+        firstTitle: !first ? 'Next open day' : first === tomorrow ? 'Tomorrow' : longDate(first, today),
+        tomorrow: lines.filter((l) => l.date === first).map((l) => ({ id: l.id, date: l.date, text: `${l.title}, ${l.times}` })),
+        tomorrowEmpty: !first ? 'Not in the next month.' : `No one ${w('absent')}.`,
         later: later.slice(0, LATER).map((l) => ({ id: l.id, date: l.date, text: `${l.title}, ${shortDate(l.date, today)}` })),
         laterMore: later.length > LATER ? `${later.length - LATER} more in Time off` : '',
         laterEmpty: `No one else ${w('absent')} in the next 7 days.`,
@@ -679,4 +721,14 @@ function programRecordNeeds(data, today, plan, planOf, teacherName, fixOnCalenda
         });
     }
     return needs;
+}
+
+/** A time as minutes after midnight, `blank` when none is given, NaN when it can't be read. */
+function readTime(time, blank) {
+    if (!time) return blank;
+    try {
+        return toMinutes(time);
+    } catch {
+        return NaN;
+    }
 }

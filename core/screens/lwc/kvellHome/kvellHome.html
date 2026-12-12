@@ -163,19 +163,19 @@
                     <textarea lwc:if={fallback} class="kv-textarea" readonly aria-label="The plan, to copy">{fallback}</textarea>
                 </template>
             </div>
-            <!-- SHOW-148: coming up, from the records held: tomorrow, the rest of the next 7 days, the next special day; each opens its day. -->
+            <!-- SHOW-148: coming up, from the records held: the next open day, the rest of the next 7 days, the next special day; each opens its day. -->
             <div class="kv-card kv-surface panel" data-panel="coming-up">
                 <div class="kv-list-head"><h2 class="kv-title">Coming up</h2></div>
                 <p lwc:if={soon.loading} class="kv-label">Loading…</p>
                 <template lwc:else>
-                    <h3 class="part">Tomorrow</h3>
+                    <h3 class="part">{soon.firstTitle}</h3>
                     <ul lwc:if={soon.hasTomorrow} class="lines" data-soon="tomorrow">
                         <template for:each={soon.tomorrow} for:item="l">
                             <li key={l.id}><button class="kv-link kv-link_forward kv-focus" data-date={l.date} onclick={openDate}>{l.text}</button></li>
                         </template>
                     </ul>
                     <p lwc:else class="kv-label" data-soon="tomorrow">{soon.tomorrowEmpty}</p>
-                    <h3 class="part">Later this week</h3>
+                    <h3 class="part">Next 7 days</h3>
                     <ul lwc:if={soon.hasLater} class="lines" data-soon="later">
                         <template for:each={soon.later} for:item="l">
                             <li key={l.id}><button class="kv-link kv-link_forward kv-focus" data-date={l.date} onclick={openDate}>{l.text}</button></li>

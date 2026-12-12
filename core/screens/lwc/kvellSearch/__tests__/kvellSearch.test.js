@@ -63,8 +63,7 @@ describe('search at the top', () => {
         expect(findByName({ teachers: TEACHERS, rooms: ROOMS, query: '  ' })).toEqual({ matches: [], more: { rooms: 0, teachers: 0 } });
         expect(findByName({ teachers: undefined, rooms: undefined, query: 'a' }).matches).toEqual([]);
         expect(findByName({ query: 'a' }).matches).toEqual([]);
-        // Teachers only, for Record absence; at most `shown` of each kind, with how many more.
-        expect(findByName({ teachers: TEACHERS, rooms: ROOMS, query: 'av', kinds: 'teachers' }).matches.every((m) => m.kind === 'teacher')).toBe(true);
+        // At most `shown` of each kind, with how many more.
         expect(findByName({ teachers: TEACHERS, rooms: ROOMS, query: 'a', shown: 1 })).toEqual({
             matches: [{ kind: 'room', id: 'r4', name: 'Cavern Room', starts: false }, { kind: 'teacher', id: 't1', name: 'Avery Brookfield', starts: true }],
             more: { rooms: 2, teachers: 2 }
@@ -205,17 +204,13 @@ describe('search at the top', () => {
         expect(status(el)).toBe('1 match');
     });
 
-    test('SHOW-69 for Record absence it finds teachers only, under a label shown above it, and takes focus when asked', async () => {
-        const el = render({ kinds: 'teachers', labelShown: true, words: { teacher: 'educator' } });
-        expect([el.shadowRoot.querySelector('label').className, el.shadowRoot.querySelector('label').textContent, box(el).placeholder]).toEqual(['label', 'Find an educator', '']);
+    test('SHOW-65 inside Menu its label is shown above it, with no placeholder; it says when nothing matches and takes focus when asked', async () => {
+        const el = render({ labelShown: true, words: { teacher: 'educator', room: 'class', rooms: 'classes', teachers: 'educators' } });
+        expect([el.shadowRoot.querySelector('label').className, el.shadowRoot.querySelector('label').textContent, box(el).placeholder]).toEqual(['label', 'Find educators and classes', '']);
         await type(el, 'zzq');
-        expect(el.shadowRoot.querySelector('.none').textContent).toBe('No educator matches "zzq".');
-        await type(el, 'av');
-        expect(options(el).every((o) => o.dataset.kind === 'teacher')).toBe(true);
+        expect(el.shadowRoot.querySelector('.none').textContent).toBe('No educator or class matches "zzq".');
         el.focusInput();
         expect(el.shadowRoot.activeElement).toBe(box(el));
-        const named = render({ label: 'Look up' });
-        expect(named.shadowRoot.querySelector('label').textContent).toBe('Look up');
     });
 
     test('SHOW-67 the frame\'s box says its shortcut, Ctrl+K or Cmd+K, to a screen reader and on hover', () => {

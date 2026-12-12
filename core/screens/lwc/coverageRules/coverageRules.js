@@ -862,6 +862,32 @@ export function usualRoomBlocks(data, date) {
     return kept.usual.get(date);
 }
 
+/**
+ * Read-only, for a screen looking days ahead without planning their coverage (SHOW-148): whether the
+ * center opens on a date, its hours that day (as the plan's, R25, R32) and the teachers its usual
+ * plan schedules (R1: an active teacher with a usual block for that weekday and its effective dates,
+ * a room block only in an active room open that day, R2a). { hours: { open, close }, scheduled: Set }
+ * or null on a closed day (R2, R34). Worked out from the day's records alone, once per data set and
+ * date (ACT-15), so it is shared and frozen.
+ */
+export function usualDay(data, date) {
+    const kept = keptFor(data);
+    if (!kept.usualDay) kept.usualDay = new Map();
+    if (!kept.usualDay.has(date)) kept.usualDay.set(date, findUsualDay(prepare(kept.plain, date)));
+    return kept.usualDay.get(date);
+}
+
+function findUsualDay(ctx) {
+    if (ctx.closed) return null;
+    const scheduled = new Set(
+        ctx.usualBlocks
+            .filter((b) => blockApplies(b, ctx) && ctx.teachersById.get(b.teacherId)?.active)
+            .filter((b) => b.kind !== 'room' || (ctx.roomsById.get(b.roomId)?.active && !hoursFor(ctx, b.roomId).closed))
+            .map((b) => b.teacherId)
+    );
+    return Object.freeze({ hours: Object.freeze(dayHours(ctx)), scheduled });
+}
+
 function findUsualRoomBlocks(ctx) {
     if (ctx.closed) return Object.freeze([]);
     return Object.freeze(

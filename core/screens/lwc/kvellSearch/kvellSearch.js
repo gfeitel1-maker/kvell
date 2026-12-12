@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { Word, word, aWord } from 'c/kvellWords';
+import { Word, word } from 'c/kvellWords';
 import { compareNames } from 'c/coveragePlaces';
 
 const SHOWN = 8; // at most this many of each kind in the list; typing more narrows it
@@ -19,7 +19,7 @@ export function plain(text) {
  * that start with what was typed come first, then the rest, each alphabetically; at most `shown` of
  * each kind, with how many more there are. Plain JavaScript, so the Windows version can reuse it.
  */
-export function findByName({ teachers = [], rooms = [], query, kinds = 'both', shown = SHOWN }) {
+export function findByName({ teachers = [], rooms = [], query, shown = SHOWN }) {
     const q = plain(query);
     if (!q) return { matches: [], more: { rooms: 0, teachers: 0 } };
     const pick = (list, kind) => {
@@ -29,7 +29,7 @@ export function findByName({ teachers = [], rooms = [], query, kinds = 'both', s
             .sort((a, b) => Number(b.starts) - Number(a.starts) || compareNames(a.name, b.name));
         return { list: found.slice(0, shown), more: Math.max(0, found.length - shown) };
     };
-    const r = kinds === 'teachers' ? { list: [], more: 0 } : pick(rooms, 'room');
+    const r = pick(rooms, 'room');
     const t = pick(teachers, 'teacher');
     return { matches: [...r.list, ...t.list], more: { rooms: r.more, teachers: t.more } };
 }
@@ -41,8 +41,7 @@ export function findByName({ teachers = [], rooms = [], query, kinds = 'both', s
  * box); how many match is said to a screen reader. It never ranks people for cover (D23): it only
  * finds names.
  *
- * Inputs: `teachers`, `rooms` (the rules' records), `words` (the center's words), `kinds` ('both',
- * or 'teachers' to find teachers only), `label` (the box's name), `labelShown` (show the label above
+ * Inputs: `teachers`, `rooms` (the rules' records), `words` (the center's words), `labelShown` (show the label above
  * the box; otherwise it is said to a screen reader only and shown as the box's placeholder),
  * `shortcut` (the box answers Ctrl/Cmd+K, said to a screen reader), `absence` (on Today, "Record
  * absence": each teacher found is offered with it first, before the rooms and weeks, SHOW-90).
@@ -53,8 +52,6 @@ export default class KvellSearch extends LightningElement {
     @api teachers = [];
     @api rooms = [];
     @api words;
-    @api kinds = 'both';
-    @api label;
     @api labelShown = false;
     @api shortcut = false;
     @api absence = ''; // on Today, "Record absence": each teacher found is offered with it, first (SHOW-90)
@@ -69,12 +66,11 @@ export default class KvellSearch extends LightningElement {
     }
 
     get found() {
-        return findByName({ teachers: this.teachers, rooms: this.rooms, query: this.query, kinds: this.kinds });
+        return findByName({ teachers: this.teachers, rooms: this.rooms, query: this.query });
     }
 
     get boxLabel() {
-        if (this.label) return this.label;
-        return this.kinds === 'teachers' ? `Find ${aWord('teacher', this.words)}` : `Find ${word('teachers', this.words)} and ${word('rooms', this.words)}`;
+        return `Find ${word('teachers', this.words)} and ${word('rooms', this.words)}`;
     }
 
     get labelClass() {
@@ -136,8 +132,7 @@ export default class KvellSearch extends LightningElement {
     }
 
     get noMatchText() {
-        const what = this.kinds === 'teachers' ? word('teacher', this.words) : `${word('teacher', this.words)} or ${word('room', this.words)}`;
-        return `No ${what} matches "${this.query.trim()}".`;
+        return `No ${word('teacher', this.words)} or ${word('room', this.words)} matches "${this.query.trim()}".`;
     }
 
     /** "4 more teachers", when there are more than the list shows. */

@@ -197,7 +197,7 @@
 }
 
 /*
- * A phone (SHOW-69): one column with less padding, the box for finding a teacher in its card, and
+ * A phone (SHOW-69): one column with less padding, Record absence heading it in its card (SHOW-147), and
  * each item's actions right under its line, the main one full width; nothing under 44px to press
  * (the shared phone rule).
  */
