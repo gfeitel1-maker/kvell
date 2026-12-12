@@ -6,7 +6,11 @@ import { key } from './apex';
 
 const root = document.getElementById('app');
 if (key()) {
-    root.appendChild(createElement('c-kvell-salesforce-app', { is: KvellSalesforceApp }));
+    // No Salesforce header over the page here, so nothing to keep clear of (SHOW-143): the frame's 138px
+    // for that header would push the list of screens and the side column below the first cards.
+    const frame = createElement('c-kvell-salesforce-app', { is: KvellSalesforceApp });
+    frame.style.setProperty('--kv-host-top', '0px');
+    root.appendChild(frame);
 } else {
     const p = document.createElement('p');
     p.id = 'closed';
