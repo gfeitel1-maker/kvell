@@ -35,7 +35,7 @@
                         <p id={q.legendId} class="kv-label">{q.rows}</p>
                         <div lwc:if={q.number} class="kv-field number">
                             <input class="kv-input kv-focus" inputmode="numeric" value={q.value} aria-labelledby={q.textId} aria-invalid={q.invalid} aria-describedby={q.describedBy} data-question={q.id} onchange={answer} />
-                            <div class="error-live" aria-live="polite">
+                            <div aria-live="polite">
                                 <p lwc:if={q.error} id={q.errorId} class="kv-error">{q.error}</p>
                             </div>
                         </div>
