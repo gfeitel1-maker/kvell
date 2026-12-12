@@ -117,10 +117,11 @@
             <div lwc:if={glanceShown} class="kv-card kv-surface panel" data-panel="glance">
                 <div class="kv-list-head"><h2 class="kv-title">Today at a glance</h2></div>
                 <ul class="lines">
-                    <template for:each={view.glance} for:item="g">
+                    <template for:each={glanceLines} for:item="g">
                         <li key={g.key}>
-                            <button lwc:if={g.to} class="kv-link kv-link_forward kv-focus" data-glance={g.key} data-to={g.to} onclick={goToGroup}>{g.text}</button>
+                            <button lwc:if={g.to} class="kv-link kv-link_forward kv-focus" aria-label={g.label} data-glance={g.key} data-to={g.to} onclick={goToGroup}>{g.text}</button>
                             <span lwc:else class="kv-label" data-glance={g.key}>{g.text}</span>
+                            <span lwc:if={g.sub} class="kv-label sub" aria-hidden={g.subHidden}>{g.sub}</span>
                         </li>
                     </template>
                 </ul>

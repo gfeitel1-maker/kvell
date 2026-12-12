@@ -1,6 +1,6 @@
 import { addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, usualDay } from 'c/coverageRules';
 import { heldDay, isHeld } from 'c/coverageHeld';
-import { word, Word, aWord, count, plural } from 'c/kvellWords';
+import { word, Word, aWord, count, plural, Plural } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear } from 'c/kvellDateTime';
@@ -252,21 +252,32 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const dayPlan = planChoices(data, open, ordered.filter((o) => o.planned.kind !== 'program').length, ordered.filter((o) => o.planned.kind === 'program').length);
 
     // SHOW-146: the day at a glance, each count leading to its group in the middle (`to`), when it is shown.
-    // Rooms and special programs are counted as Coverage today counts them (SHOW-17, SHOW-122); one whose
-    // staffing can't be worked out (a setup need) is neither fully staffed nor short, so is said apart.
-    const known = ordered.filter((o) => !unknownPlaces.has(o.planned.roomId));
-    const knownPrograms = known.filter((o) => o.planned.kind === 'program').length;
+    // Rooms and special programs are counted as Coverage today counts them (SHOW-17, SHOW-122): one short
+    // at any time is short, even when its need can't be worked out at others; one whose staffing can't be
+    // worked out at all (a setup need) is neither fully staffed nor short, so is said apart.
+    const isProgramPlace = (o) => o.planned.kind === 'program';
+    const notKnown = ordered.filter((o) => unknownPlaces.has(o.planned.roomId) && !coverageRooms.has(o.planned.roomId));
+    const known = ordered.filter((o) => !notKnown.includes(o));
     const fine = known.filter((o) => !coverageRooms.has(o.planned.roomId)).length;
-    const placesNoun = (n, programs) =>
-        programs && programs < n ? `${n} ${plural('room', words)} and ${plural('program', words)}` : count(n, programs ? 'program' : 'room', words);
-    const placesText = !plan
-        ? 'Loading…'
-        : !ordered.length
-          ? `No ${plural('room', words)} open today`
-          : [known.length && `${fine} of ${placesNoun(known.length, knownPrograms)} fully staffed`, unknownPlaces.size && `${unknownPlaces.size} not known`].filter(Boolean).join(', ');
+    const mixed = (list) => list.some(isProgramPlace) && !list.every(isProgramPlace);
+    // "3 rooms", "1 special program", or "3 rooms and special programs" when both are among them.
+    const placesNoun = (list) => (mixed(list) ? `${list.length} ${plural('room', words)} and ${plural('program', words)}` : count(list.length, list.length && list.every(isProgramPlace) ? 'program' : 'room', words));
+    const places = (() => {
+        if (!plan) return { text: 'Loading…' };
+        if (!ordered.length) return { text: `No ${plural('room', words)} open today` };
+        const unknownText = notKnown.length ? `${placesNoun(notKnown)} not known` : '';
+        if (!known.length) return { text: unknownText };
+        const full = `${fine} of ${placesNoun(known)} fully staffed`;
+        // A line too long for the column keeps its link short, what it counts said quietly under it.
+        if (mixed(known)) {
+            const what = `${Plural('room', words)} and ${plural('program', words)}`;
+            return { text: `${fine} of ${known.length} fully staffed`, sub: [what, unknownText].filter(Boolean).join(', '), label: [full, unknownText].filter(Boolean).join(', ') };
+        }
+        return unknownText ? { text: full, sub: unknownText, label: `${full}, ${unknownText}` } : { text: full };
+    })();
     const shown = new Set(groups.map((g) => g.key));
     const glance = [
-        { key: 'rooms', text: placesText, to: 'coverage' },
+        { key: 'rooms', ...places, to: 'coverage' },
         { key: 'out', text: `${count(out.length, 'teacher', words)} ${w('absent')}`, to: 'out' },
         // Counted as Updates counts them: the teachers covering today (a cover during its teacher's absence fills nothing, R3).
         { key: 'covering', text: `${count(covering.length, 'teacher', words)} ${w('covering')}`, to: covering.length ? 'updates' : null },

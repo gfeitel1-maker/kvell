@@ -138,6 +138,17 @@
     list-style: none;
 }
 
+/* SHOW-146: a link stays as wide as its words, so its arrow follows them; a quiet line may sit under it. */
+.lines li {
+    display: grid;
+    justify-items: start;
+}
+
+/* The quiet line under a glance link says what it counts, the link's padding being enough apart. */
+.sub {
+    line-height: 1.3;
+}
+
 /* SHOW-148: the parts of Coming up, named small and bold above their lines. */
 .part {
     margin: var(--kv-space-2) 0 0;

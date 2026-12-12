@@ -206,6 +206,11 @@ export default class KvellHome extends LightningElement {
         return this.wide && !this.view.chosen;
     }
 
+    /** SHOW-146: the glance's lines; a quiet line under a link is in the link's name already, so said once. */
+    get glanceLines() {
+        return this.view.glance.map((g) => ({ ...g, subHidden: g.to && g.sub ? 'true' : null }));
+    }
+
     /** SHOW-148: what is coming up, or that its days aren't held yet. */
     get soon() {
         const c = this.view.comingUp;

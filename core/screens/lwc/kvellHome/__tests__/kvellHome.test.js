@@ -965,6 +965,14 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         expect([...panel(closed, 'glance').querySelectorAll('li > *')].map((l) => [l.tagName, l.textContent])).toEqual([
             ['SPAN', 'No rooms open today'], ['SPAN', '0 educators away'], ['SPAN', '0 educators covering'], ['BUTTON', '0 messages to send']
         ]);
+        // The quiet line under a link is in the link's name, so said once; under words, it is read.
+        const { programCenter } = require('kvell-test/testCenters');
+        const mixed = render(programCenter());
+        const first = panel(mixed, 'glance').querySelector('li');
+        expect([first.querySelector('button').textContent, first.querySelector('button').getAttribute('aria-label'), first.querySelector('.sub').textContent, first.querySelector('.sub').getAttribute('aria-hidden')])
+            .toEqual(['2 of 3 fully staffed', '2 of 3 rooms and special programs fully staffed', 'Rooms and special programs', 'true']);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHome.css'), 'utf8');
+        expect(css).toMatch(/\.lines li \{\s*display: grid;\s*justify-items: start;/);
         // Not loaded yet: said so.
         const loading = render(smallCenter({ range: { from: '2026-12-20', to: '2026-12-31' } }));
         expect(panel(loading, 'glance').querySelector('li').textContent).toBe('Loading…');
@@ -974,16 +982,31 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         const { roundUp } = require('c/kvellRoundUp');
         const { programCenter, SATURDAY } = require('kvell-test/testCenters');
         const line = (data, today = MONDAY, key = 'rooms') => roundUp({ data, today }).glance.find((g) => g.key === key);
+        const said = (g) => [g.text, g.sub ?? '', g.label ?? ''];
         // Monday: two rooms and the after-school club, which no one covers, so it is short (Coverage today "· 1 special program").
+        // Rooms and programs together make a long line: the link stays short, what it counts said quietly under it.
         const club = programCenter();
-        expect([roundUp({ data: club, today: MONDAY }).shortSaid, line(club).text, line(club).to]).toEqual(['1 special program', '2 of 3 rooms and special programs fully staffed', 'coverage']);
+        expect([roundUp({ data: club, today: MONDAY }).shortSaid, ...said(line(club)), line(club).to]).toEqual([
+            '1 special program', '2 of 3 fully staffed', 'Rooms and special programs', '2 of 3 rooms and special programs fully staffed', 'coverage'
+        ]);
         // Saturday: the center closed, the gym running short.
-        expect(line(programCenter(), SATURDAY).text).toBe('0 of 1 special program fully staffed');
-        // A room whose ratio can't be used is neither fully staffed nor short: said apart.
+        expect(said(line(programCenter(), SATURDAY))).toEqual(['0 of 1 special program fully staffed', '', '']);
+        // A room whose ratio can't be used is neither fully staffed nor short: said apart, with its noun.
         const bad = smallCenter({ ageGroups: smallCenter().ageGroups.map((g) => (g.id === 'pre' ? { ...g, childrenPerTeacher: 0 } : g)), absences: [absent('t-ben', '09:00', '11:00')] });
-        expect(line(bad).text).toBe('0 of 1 room fully staffed, 1 not known');
+        expect(said(line(bad))).toEqual(['0 of 1 room fully staffed', '1 room not known', '0 of 1 room fully staffed, 1 room not known']);
         const allBad = smallCenter({ ageGroups: smallCenter().ageGroups.map((g) => ({ ...g, childrenPerTeacher: 0 })) });
-        expect(line(allBad).text).toBe('2 not known');
+        expect(said(line(allBad))).toEqual(['2 rooms not known', '', '']);
+        const badClub = programCenter({ programs: programCenter().programs.map((pr) => (pr.id === 'p-club' ? { ...pr, childCount: -1 } : pr)) });
+        expect(said(line(badClub))).toEqual(['2 of 2 rooms fully staffed', '1 special program not known', '2 of 2 rooms fully staffed, 1 special program not known']);
+        // A room Coverage today lists (here a cover in it during its teacher's absence) counts as short even when its need
+        // can't be worked out, as Coverage today counts it.
+        const listed = smallCenter({
+            ageGroups: smallCenter().ageGroups.map((g) => (g.id === 'pre' ? { ...g, childrenPerTeacher: 0 } : g)),
+            absences: [absent('t-cara', '09:00', '11:00')],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const listedView = roundUp({ data: listed, today: MONDAY });
+        expect([listedView.shortSaid, listedView.groups.find((g) => g.key === 'setup').rows.some((r) => r.id === 'unknown-r-pre'), said(line(listed))]).toEqual(['1 room', true, ['1 of 2 rooms fully staffed', '', '']]);
         // A cover during its teacher's absence fills nothing (R3): no one is counted covering.
         const empty = smallCenter({ absences: [absent('t-cara', '09:00', '11:00')], covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] });
         expect([line(empty, MONDAY, 'covering').text, line(empty, MONDAY, 'covering').to]).toEqual(['0 teachers covering', null]);

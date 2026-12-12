@@ -879,13 +879,24 @@ export function usualDay(data, date) {
 
 function findUsualDay(ctx) {
     if (ctx.closed) return null;
-    const scheduled = new Set(
-        ctx.usualBlocks
-            .filter((b) => blockApplies(b, ctx) && ctx.teachersById.get(b.teacherId)?.active)
-            .filter((b) => b.kind !== 'room' || (ctx.roomsById.get(b.roomId)?.active && !hoursFor(ctx, b.roomId).closed))
-            .map((b) => b.teacherId)
-    );
+    const scheduled = new Set();
+    for (const teacher of ctx.teachers.filter((t) => t.active)) {
+        const blocks = (ctx.blocksByTeacher.get(teacher.id) ?? []).filter((b) => blockApplies(b, ctx));
+        const ownHours = teacherHours(ctx, blocks);
+        if (blocks.some((b) => usualRange(ctx, b, blocks, ownHours))) scheduled.add(teacher.id);
+    }
     return Object.freeze({ hours: Object.freeze(dayHours(ctx)), scheduled });
+}
+
+/**
+ * R1, R2a, R11: the slots a usual block places its teacher in that day, as the plan places them: none
+ * for times that can't be read or a room that isn't there or isn't active, and only what is left
+ * after a special day's hours (null when nothing is). The plan (teacherSlots) and usualDay both ask it.
+ */
+function usualRange(ctx, block, blocks, ownHours) {
+    if (checkTimes(block.start, block.end)) return null;
+    if (block.kind === 'room' && !ctx.roomsById.get(block.roomId)?.active) return null;
+    return clipToSpecialHours(ctx, block, shrinkHours(ctx, block, blocks, ownHours));
 }
 
 function findUsualRoomBlocks(ctx) {
@@ -932,7 +943,7 @@ function locateTeacher(ctx, teacher) {
                 }
             }
             // R2a: on a special day, usual blocks shrink to the day's (or the room's) hours.
-            const range = clipToSpecialHours(ctx, block, shrinkHours(ctx, block, blocks, ownHours));
+            const range = usualRange(ctx, block, blocks, ownHours);
             if (!range) continue;
             for (let i = range[0]; i < range[1]; i++) (usual[i] ??= []).push(block);
             ctx.scheduled.add(teacher.id);
