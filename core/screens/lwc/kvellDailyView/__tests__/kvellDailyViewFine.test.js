@@ -39,11 +39,10 @@ describe('SHOW-60 SHOW-61 a stretch marked fine on the grid', () => {
 
     test('SHOW-61 it is not one of the rooms under; after the mark ends the room is under again', () => {
         const el = render();
-        expect(el.shadowRoot.querySelector('.skip').textContent).toBe('Go to the 1 room under');
         const after = segs(el, 'r-tod').find((s) => s.dataset.start === '10:15');
         expect([after.dataset.assign, after.className.includes('kv-mark-under')]).toEqual(['true', true]);
         const whole = render([{ ...mark, end: '11:00' }]);
-        expect(whole.shadowRoot.querySelector('.skip')).toBeNull();
+        expect(segs(whole, 'r-tod').some((s) => s.dataset.assign === 'true')).toBe(false);
         expect(whole.shadowRoot.querySelector('.kv-strip').getAttribute('aria-label')).toBe('Toddlers, whole day: Marked fine 9:00 AM to 11:00 AM.');
     });
 

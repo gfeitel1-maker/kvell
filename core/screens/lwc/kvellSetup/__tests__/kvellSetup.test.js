@@ -2069,11 +2069,20 @@ describe('SETUP-105 SETUP-107 FILE-9 Setup and Set up Kvell', () => {
         expect(other.shadowRoot.querySelector('.kv-selected').dataset.section).toBe('center');
     });
 
-    test('SETUP-107 the center section lists the first setup, its links passed on to the frame', async () => {
+    test('SETUP-1 SETUP-107 First setup is its own section once an item is marked done, its links passed on to the frame', async () => {
+        const sections = (el) => [...el.shadowRoot.querySelectorAll('.sections [data-section]')].map((b) => b.dataset.section);
+        const none = render(center());
+        await flush();
+        expect([sections(none).includes('firstSetup'), none.shadowRoot.querySelector('c-kvell-setup-items')]).toEqual([false, null]);
         const data = center();
         data.center = { ...data.center, id: 'ctr', setupDone: ['rooms'] };
         const el = render(data);
         await flush();
+        // Not under the center's section; listed just before History.
+        expect([el.shadowRoot.querySelector('c-kvell-setup-items'), sections(el).slice(-2)]).toEqual([null, ['firstSetup', 'history']]);
+        el.shadowRoot.querySelector('.sections [data-section="firstSetup"]').click();
+        await flush();
+        expect(el.shadowRoot.querySelector('[data-heading]').textContent).toBe('First setup');
         const items = el.shadowRoot.querySelector('c-kvell-setup-items');
         expect([items.inSetup, items.data]).toEqual([true, el.data]);
         const moves = jest.fn();

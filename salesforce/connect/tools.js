@@ -129,10 +129,10 @@ async function readDay(session, args) {
     const away = (data.absences ?? []).filter((a) => a.date === date).sort((a, b) => compareNames(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
     lines.push('', Word('absent', words));
     lines.push(...(away.length ? away.map((a) => `- ${nameOf(data.teachers, a.teacherId)}, ${timesText(a.start, a.end)}`) : ['- Nobody.']));
-    const setup = view.groups.find((g) => g.key === 'setup');
-    if (setup.rows.length) {
+    // The setup needs, as Rooms, Teachers and the Calendar show them (D155: Today no longer lists them).
+    if (view.setup.length) {
         lines.push('', 'Setup needs');
-        for (const r of setup.rows) lines.push(`- ${r.title}: ${r.detail}`);
+        for (const r of view.setup) lines.push(`- ${r.title}: ${r.detail}`);
     }
     const drafts = (data.messages ?? []).filter((m) => m.status === 'draft').length;
     lines.push('', `${Word('messages', words)} waiting in To send: ${drafts}. Time off ${w('requests')} waiting: ${view.requestsWaiting}.`);

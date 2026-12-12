@@ -2,8 +2,8 @@
     <div lwc:if={hasData} class="setup kv-enter">
         <!-- D151, SHOW-149: the frame's heading card, first in the page; wider than 900px the grid sets it atop the right column. -->
         <div class="kv-head"><slot name="head"></slot></div>
-        <!-- D151, SHOW-155: the right column under the heading card, staying in view with it (SHOW-133): the sections, then what
-             still needs setting up. At 900px and narrower it joins the page: the sections one line above the form, the summary left out. -->
+        <!-- D151, SHOW-155: the right column under the heading card, staying in view with it (SHOW-133): the sections (D155: no
+             summary; each setup need is on the screen where it is fixed). At 900px and narrower the sections are one line above the form. -->
         <div class="kv-side">
             <nav class="sections kv-card kv-surface" aria-label="Setup sections">
                 <template for:each={sections} for:item="s">
@@ -14,19 +14,6 @@
                     </button>
                 </template>
             </nav>
-            <section class="kv-card kv-surface kv-side-card kv-side-summary" data-panel="summary" aria-labelledby="setup-summary-title">
-                <div class="kv-list-head"><h2 id="setup-summary-title" class="kv-title">Setup needs · {needs.count}</h2></div>
-                <ul lwc:if={needs.count} class="kv-lines">
-                    <template for:each={needs.rows} for:item="n">
-                        <li key={n.id}>
-                            <button class="kv-link kv-link_forward kv-focus" data-screen={n.screen} data-room-id={n.roomId} data-age-group-id={n.ageGroupId} onclick={openNeed}>{n.text}</button>
-                            <span class="kv-label">{n.detail}</span>
-                        </li>
-                    </template>
-                    <li lwc:if={needs.more} class="kv-label">{needs.more}</li>
-                </ul>
-                <p lwc:else class="kv-label" data-summary="needs">{needs.empty}</p>
-            </section>
         </div>
 
         <!-- D151, HIST-12: History, Setup's last section: every change on one day, as the History screen was. -->
@@ -103,9 +90,13 @@
                         <button lwc:else class="kv-button kv-button_secondary kv-focus" data-action="open-location" onclick={openLocation}>{addLocationLabel}</button>
                     </div>
                     <c-kvell-remove-location data={data} locations={locations} saved={saved}></c-kvell-remove-location>
-                    <!-- SETUP-107: the items of the first setup, those marked done on Today kept here. -->
-                    <c-kvell-setup-items in-setup data={data} today={today} onnavigate={passNavigate}></c-kvell-setup-items>
                 </template>
+            </template>
+
+            <!-- SETUP-107 (D155): First setup, its own section once an item is marked done: the items marked done on Today kept here. -->
+            <template lwc:if={isFirstSetup}>
+                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>First setup</h2></div>
+                <c-kvell-setup-items in-setup data={data} today={today} onnavigate={passNavigate}></c-kvell-setup-items>
             </template>
 
             <template lwc:if={isWhoOpens}>

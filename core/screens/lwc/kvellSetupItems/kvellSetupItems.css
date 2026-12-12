@@ -42,19 +42,7 @@
     padding: 0 var(--kv-space-4) var(--kv-space-3);
 }
 
-/* Setup's "First setup": a small part of the center's section, its rows the same list rows. */
+/* Setup's "First setup" section (D155): its rows the same list rows, under the section's heading. */
 .first-setup {
     display: grid;
-    margin-top: var(--kv-space-5);
-}
-
-.part {
-    margin: 0 0 var(--kv-space-2);
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-}
-
-.first-setup .kv-row {
-    padding-left: 0;
-    padding-right: 0;
 }

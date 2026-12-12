@@ -14,10 +14,9 @@
         <template lwc:if={showsGrid}>
             <p lwc:if={hasNoRooms} class="kv-card kv-surface kv-notice">{noRoomsText}</p>
             <template lwc:else>
-                <div class="above">
-                    <!-- Shown to everyone, above the grid (SHOW-87): it goes to the first stretch under. -->
-                    <button lwc:if={layout.under} class="skip kv-link" onclick={goToUnder}>{layout.under}</button>
-                    <span lwc:if={shownText} class="shown kv-label" aria-hidden="true">{shownText}</span>
+                <!-- Which rooms are in view while some are off to the side (D155: no link to the rooms under; the day opens on the first, SHOW-87). -->
+                <div lwc:if={shownText} class="above">
+                    <span class="shown kv-label" aria-hidden="true">{shownText}</span>
                 </div>
                 <div class={frameClass}>
                     <div class={scrollerClass} onscroll={measure} onkeydown={handleKeydown} onfocusin={handleFocus}>

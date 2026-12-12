@@ -347,19 +347,13 @@ describe('SHOW-29 the grid for a screen reader, and with more rooms than fit', (
         expect(segs(el, 'r-tod').filter((s) => !s.hasAttribute('aria-hidden')).some((s) => marks(s).includes('kv-mark-closed'))).toBe(false);
     });
 
-    test('SHOW-87 a small link above the grid, shown to everyone, goes to the first stretch under, in the center\'s words; none when no room is under', () => {
+    test('SHOW-87 no link above the grid to the rooms under (D155): the grid\'s one Tab stop is the first stretch under', () => {
         const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }), { room: 'class', under: 'short' });
-        const skip = el.shadowRoot.querySelector('.skip');
-        expect([skip.tagName, skip.className, skip.textContent]).toEqual(['BUTTON', 'skip kv-link', 'Go to the 1 class short']);
-        // It comes before the grid, and nothing hides it until it has keyboard focus.
-        expect(skip.closest('.above').nextElementSibling.querySelector('.scroller')).not.toBeNull();
+        expect([el.shadowRoot.querySelector('.skip'), el.shadowRoot.textContent]).toEqual([null, expect.not.stringMatching(/Go to the/)]);
+        const first = segs(el, 'r-tod').find((s) => s.dataset.assign === 'true');
+        expect(first.getAttribute('tabindex')).toBe('0');
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellDailyView.css'), 'utf8');
-        expect(css).not.toMatch(/\.skip[^{]*\{[^}]*(opacity|position|clip)/);
-        skip.click();
-        expect(el.shadowRoot.activeElement).toBe(segs(el, 'r-tod').find((s) => s.dataset.assign === 'true'));
-        expect(render(data()).shadowRoot.querySelector('.skip')).toBeNull();
-        const two = data({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '09:00', '10:00')] });
-        expect(render(two).shadowRoot.querySelector('.skip').textContent).toBe('Go to the 2 rooms under');
+        expect(css).not.toMatch(/\.skip/);
     });
 
     test('SHOW-87 a day with rooms under opens on the first of them: sideways when it is out of sight, and down to its first stretch under, once a day', async () => {

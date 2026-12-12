@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { setupNeeds } from 'c/kvellSummary';
+import { setupDoneOf } from 'c/kvellSetupItems';
 import { checkTimes, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/coverageRules';
 import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
@@ -200,7 +200,7 @@ export default class KvellSetup extends LightningElement {
         return this.section;
     }
     set startSection(value) {
-        if (!value || value === this.section || ![...SECTIONS, 'special', 'import', 'file', 'history'].includes(value)) return;
+        if (!value || value === this.section || ![...SECTIONS, 'special', 'import', 'file', 'firstSetup', 'history'].includes(value)) return;
         // As choosing a section does: what can be saved in the one open is, the rest kept (SHOW-134).
         if (SECTIONS.includes(this.section) && heldReason(this.edits[this.section]) !== 'refused') this.finishSection(this.section);
         this.section = value;
@@ -361,6 +361,8 @@ export default class KvellSetup extends LightningElement {
             ...(this.hasWhoOpens ? [{ key: 'whoOpens', label: `Who can open this ${word('location', this.words)}` }] : []),
             { key: 'import', label: 'Import from a spreadsheet', short: 'Import' },
             { key: 'file', label: 'Back up or move', short: 'Back up' },
+            // SETUP-107 (D155): First setup, once an item of it is marked done on Today (or while it is open).
+            ...(this.hasFirstSetup ? [{ key: 'firstSetup', label: 'First setup' }] : []),
             // D151: History, moved here from the list of screens, last.
             { key: 'history', label: 'History' }
         ].map((s) => {
@@ -402,15 +404,13 @@ export default class KvellSetup extends LightningElement {
         this.dispatchEvent(new CustomEvent('needhistory', { detail: event.detail }));
     }
 
-    /** SHOW-155: what still needs setting up, as Today lists it (D151). */
-    get needs() {
-        return setupNeeds(this.data, this.today);
+    /** SETUP-107 (D155): First setup is a section once an item of it is marked done; it stays while open. */
+    get hasFirstSetup() {
+        return setupDoneOf(this.data).length > 0 || this.section === 'firstSetup';
     }
 
-    /** A setup need opens where it is fixed: Rooms (its room or age group), Teachers or the Calendar. */
-    openNeed(event) {
-        const { screen, roomId, ageGroupId } = event.currentTarget.dataset;
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen, ...(roomId ? { roomId } : {}), ...(ageGroupId ? { ageGroupId } : {}) } }));
+    get isFirstSetup() {
+        return this.section === 'firstSetup';
     }
 
     get isWords() {

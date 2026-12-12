@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { smallCenter, MONDAY, TUESDAY, SATURDAY } from 'kvell-test/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage } from 'kvell-test/testSupport';
 
 // Ben is out 9 to 11, so Toddlers is under then. Invented names only.
@@ -108,13 +108,15 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         for (const [file, head, under] of [
             ['kvellStyles', '.kv-split > .kv-head ', '.kv-split:has(> .kv-head) > .kv-side '],
             ['kvellHome', '.home_framed > .head ', '.home_framed > .right '],
-            ['kvellApp', '.coverage-page_wide > .coverage-head ', '.coverage-page_wide > .coverage-side '],
             ['kvellSetup', '.setup > .kv-head ', '.setup > .kv-side ']
         ]) {
             const text = css(file);
             const rule = (sel) => text.slice(text.indexOf(sel), text.indexOf('}', text.indexOf(sel)) + 1);
             expect([file, STICKY.test(rule(head)), UNDER.test(rule(under))]).toEqual([file, true, true]);
         }
+        // Coverage's right column is its heading card alone (D155): it sticks, with nothing under it.
+        const app = css('kvellApp');
+        expect([STICKY.test(app.slice(app.indexOf('.coverage-page_wide > .coverage-head '))), app.includes('.coverage-side')]).toEqual([true, false]);
         // While something picked is open the whole column scrolls with the page (TEACH-4).
         expect(css('kvellStyles')).toMatch(/\.kv-split:has\(\.kv-panel-open\) > \.kv-head \{\s*position: static;/);
     });
@@ -151,11 +153,11 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         expect(narrow.removeEventListener).toHaveBeenCalled();
     });
 
-    test('SHOW-146 on Today the day at a glance is in the heading card, each line leading to its group', async () => {
+    test('SHOW-146 on Today the day at a glance is in the heading card, one line leading to Coverage today (D155)', async () => {
         const el = render();
         await flush();
         const head = q(el, 'c-kvell-heading');
-        expect([head.lines.map((l) => l.key), q(el, 'c-kvell-home').framed]).toEqual([['rooms', 'out', 'covering', 'messages'], true]);
+        expect([head.lines.map((l) => l.key), q(el, 'c-kvell-home').framed]).toEqual([['rooms'], true]);
         head.dispatchEvent(new CustomEvent('glance', { detail: { to: 'coverage' } }));
         await flush();
         const home = q(el, 'c-kvell-home');
@@ -177,43 +179,41 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
     });
 });
 
-describe('SHOW-154 Coverage: the view switch alone in a card, the day\'s links in the heading card, the chosen day at a glance under it', () => {
-    test('the glance counts the day and opens Assign cover for a room under; the teachers\' counts open the Teachers view', async () => {
+describe('SHOW-154 Coverage: the view switch alone in a card, the day\'s links and Print day in the heading card, nothing else in the right column', () => {
+    test('no day at a glance under the heading card (D155): the grid and Today say its counts, and the grid takes the width', async () => {
         const el = render();
         await flush();
         go(el, 'day');
         await flush();
         expect([q(el, '.view-bar').className, Boolean(q(el, '.coverage-head c-kvell-heading [data-nav="next"]')), Boolean(q(el, '.coverage-head [data-action="print-day"]'))]).toEqual(['view-bar view-card kv-card kv-surface', true, true]);
-        const glance = q(el, '[data-panel="day-glance"]');
-        expect(glance.querySelector('h2').textContent).toBe('Today at a glance');
-        const under = glance.querySelector('[data-glance="under"]');
-        expect(under.textContent).toContain('Toddlers');
-        under.click();
-        await flush();
-        expect(q(el, 'c-kvell-daily-view c-kvell-cover-panel')).not.toBeNull();
-        glance.querySelector('[data-view="teachers"]').click();
-        await flush();
-        expect(q(el, 'c-kvell-teacher-day')).not.toBeNull();
-    });
-
-    test('another day is named; a closed day says so instead of counts; a day not held is loading', async () => {
-        const el = render();
-        await flush();
-        go(el, 'day');
-        await flush();
+        expect([q(el, '[data-panel="day-glance"]'), q(el, '.coverage-side'), q(el, '[data-glance]')]).toEqual([null, null, null]);
+        // Another day: still nothing beside the heading card.
         q(el, '[data-nav="next"]').click();
         await flush();
-        expect(q(el, '[data-panel="day-glance"] h2').textContent).toBe('Tuesday, December 8 at a glance');
-        const closed = render();
+        expect(q(el, '[data-panel="day-glance"]')).toBeNull();
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
+        expect(css).toMatch(/\.coverage-page_wide \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) 280px;/);
+    });
+});
+
+describe('SHOW-65 ROOMS-15 TEACH-3 D155 the screen\'s one search narrows Rooms and Teachers, and starts empty on every screen shown', () => {
+    test('what the heading card\'s search holds is handed to Rooms; another screen shown empties it', async () => {
+        const el = render();
         await flush();
-        closed.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: SATURDAY } }));
+        go(el, 'rooms');
         await flush();
-        expect(q(closed, '[data-panel="day-glance"]').textContent).toContain('Not open on Saturday, December 12.');
-        // A day past the records held: "Loading…", and no counts or links beside it.
-        const held = render(busy({ range: { from: MONDAY, to: MONDAY } }));
+        q(el, 'c-kvell-heading').dispatchEvent(new CustomEvent('query', { detail: { text: 'pre' } }));
         await flush();
-        held.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY } }));
+        const rooms = q(el, 'c-kvell-rooms');
+        expect([rooms.query, [...rooms.shadowRoot.querySelectorAll('[data-list="rooms"] button.kv-row')].map((r) => r.dataset.id)]).toEqual(['pre', ['r-pre']]);
+        go(el, 'teachers');
         await flush();
-        expect([q(held, '[data-note="day-glance"]').textContent, q(held, '[data-glance="out"]'), q(held, '[data-glance="places"]')]).toEqual(['Loading…', null, null]);
+        expect(q(el, 'c-kvell-teachers').query).toBe('');
+        q(el, 'c-kvell-heading').dispatchEvent(new CustomEvent('query', { detail: { text: 'ben' } }));
+        await flush();
+        expect([...q(el, 'c-kvell-teachers').shadowRoot.querySelectorAll('.kv-row b')].map((b) => b.textContent)).toEqual(['Ben Sample']);
+        go(el, 'rooms');
+        await flush();
+        expect([q(el, 'c-kvell-rooms').query, q(el, 'c-kvell-rooms').shadowRoot.querySelectorAll('[data-list="rooms"] button.kv-row').length]).toEqual(['', 2]);
     });
 });

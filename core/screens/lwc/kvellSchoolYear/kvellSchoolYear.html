@@ -81,6 +81,19 @@
 
             <!-- D151: the right column: the frame's heading card, then the year's special days or the day chosen. -->
             <div class="kv-side">
+            <!-- SHOW-156 (D155): with no day chosen, the setup needs fixed here, only when there are any: shown at every width. -->
+            <section lwc:if={needsShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="needs" aria-labelledby="calendar-needs-title">
+                <div class="kv-list-head"><h2 id="calendar-needs-title" class="kv-title">Setup needs · {needs.count}</h2></div>
+                <ul class="kv-lines" data-summary="needs">
+                    <template for:each={needs.rows} for:item="n">
+                        <li key={n.id}>
+                            <span>{n.text}</span>
+                            <span class="kv-label">{n.detail}</span>
+                        </li>
+                    </template>
+                    <li lwc:if={needs.more} class="kv-label">{needs.more}</li>
+                </ul>
+            </section>
             <!-- U13, SHOW-156: with no day chosen, the right column lists the year's special days and programs: the Calendar's summary (D151). -->
             <section lwc:if={yearNotesShown} class="kv-card kv-surface panel year-notes-card kv-side-summary" data-panel="summary" aria-labelledby="year-notes-title">
                 <h2 id="year-notes-title" class="kv-title">{yearNotesTitle}</h2>
