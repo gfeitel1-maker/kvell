@@ -10,7 +10,11 @@
             </template>
         </nav>
 
-        <section class="form kv-card kv-surface" aria-label={sectionTitle} onkeydown={sectionKey}>
+        <!-- D151, HIST-12: History, Setup's last section: every change on one day, as the History screen was. -->
+        <c-kvell-history lwc:if={isHistory} class="history" data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
+
+        <!-- The import stays on the page while another section shows (it may still be saving, SHOW-35), so the form is only put out of sight for History. -->
+        <section class={formClass} aria-label={sectionTitle} onkeydown={sectionKey}>
             <p class="kv-label kv-status status" role="status">{status}</p>
             <p lwc:if={hasErrors} class="kv-error summary" role="alert">{errorSummary}</p>
             <p lwc:if={errors.center} class="kv-error focus-error" tabindex="-1">{errors.center}</p>
@@ -251,5 +255,23 @@
                 <c-kvell-import data={data} today={today} saved={saved} onsave={passImportSave}></c-kvell-import>
             </div>
         </section>
+
+        <!-- D151: the right column: the frame's heading card, then what still needs setting up (SHOW-155). -->
+        <div class="kv-side">
+            <slot name="head"></slot>
+            <section class="kv-card kv-surface kv-side-card kv-side-summary" data-panel="summary" aria-labelledby="setup-summary-title">
+                <div class="kv-list-head"><h2 id="setup-summary-title" class="kv-title">Setup needs · {needs.count}</h2></div>
+                <ul lwc:if={needs.count} class="kv-lines">
+                    <template for:each={needs.rows} for:item="n">
+                        <li key={n.id}>
+                            <button class="kv-link kv-link_forward kv-focus" data-screen={n.screen} data-room-id={n.roomId} data-age-group-id={n.ageGroupId} onclick={openNeed}>{n.text}</button>
+                            <span class="kv-label">{n.detail}</span>
+                        </li>
+                    </template>
+                    <li lwc:if={needs.more} class="kv-label">{needs.more}</li>
+                </ul>
+                <p lwc:else class="kv-label" data-summary="needs">{needs.empty}</p>
+            </section>
+        </div>
     </div>
 </template>

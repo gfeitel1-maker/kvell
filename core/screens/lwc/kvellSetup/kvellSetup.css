@@ -7,7 +7,8 @@
  */
 .setup {
     display: grid;
-    grid-template-columns: 260px minmax(0, 1fr);
+    /* D151: the sections, the chosen one's form, then the right column (the heading card and setup needs). */
+    grid-template-columns: 220px minmax(0, 1fr) var(--kv-panel-width);
     gap: var(--kv-space-5);
     align-items: start;
     padding: var(--kv-space-4);
@@ -72,8 +73,14 @@
  * scrolls it sideways. The long "Import from a spreadsheet" is "Import" there.
  */
 @media (max-width: 1179.98px) {
+    /* The sections over the form, the right column beside both. */
     .setup {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) 260px;
+    }
+
+    .setup > .kv-side {
+        grid-column: 2;
+        grid-row: 1 / span 2;
     }
 
     .sections {
@@ -135,6 +142,28 @@
     gap: var(--kv-space-3);
     min-width: 0;
     padding: var(--kv-space-4) var(--kv-space-5) var(--kv-space-5);
+}
+
+/* History (D151) and the form take the same place; the form is out of sight while History shows. */
+.form_away {
+    display: none;
+}
+
+.history {
+    display: block;
+    min-width: 0;
+}
+
+/* 900px and narrower one column: the sections, then the form (D151: the right column's summary is left out). */
+@media (max-width: 900px) {
+    .setup {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .setup > .kv-side {
+        grid-column: auto;
+        grid-row: auto;
+    }
 }
 
 .summary,
