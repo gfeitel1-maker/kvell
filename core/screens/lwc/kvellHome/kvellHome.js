@@ -55,6 +55,7 @@ export default class KvellHome extends LightningElement {
     view = emptyView();
     input = { data: undefined, today: undefined, chosen: null };
     @api phone = false;
+    @api framed = false; // D151: the frame's heading card heads the actions column, holding the day at a glance (SHOW-149)
     @api saved;
     @api locations = []; // every location the admin can open; with several, "Set up Kvell" names this one
     planStatus = '';
@@ -218,9 +219,20 @@ export default class KvellHome extends LightningElement {
         return { ...c, loading: false, hasTomorrow: c.tomorrow.length > 0, hasLater: c.later.length > 0 };
     }
 
+    /** The day at a glance as its own card: only when the frame's heading card doesn't hold it (D151). */
+    get ownGlance() {
+        return this.glanceShown && !this.framed;
+    }
+
     /** SHOW-146: a count at a glance moves to its group in the middle, focus on its heading. */
     goToGroup(event) {
-        const heading = this.template.querySelector(`[data-heading="${event.currentTarget.dataset.to}"]`);
+        this.showGroup(event.currentTarget.dataset.to);
+    }
+
+    /** The heading card's glance line chosen (D151): the same move. */
+    @api
+    showGroup(to) {
+        const heading = this.template.querySelector(`[data-heading="${to}"]`);
         heading?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
         heading?.focus({ preventScroll: true });
     }

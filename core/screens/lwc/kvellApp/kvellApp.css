@@ -1,8 +1,8 @@
 @import 'c/kvellStyles';
 
 /*
- * One frame on every screen (D68): the list of screens on the left, the screen beside it. The title
- * row sits over the screen alone, and the list of screens starts below it, level with the screen's
+ * One frame on every screen (D68): the list of screens on the left, the screen beside it. 900px and
+ * narrower (D151) the title row sits over the screen alone, and the list of screens starts below it, level with the screen's
  * first cards (SHOW-143): the screen shares the frame's two rows (a subgrid), and the list starts in
  * the second, set in by the same space each screen leaves above its first card.
  */
@@ -47,6 +47,79 @@
 
 .screen {
     min-width: 0;
+}
+
+/*
+ * D151, SHOW-149: wider than 900px there is no title row: the list of screens, the screen's middle and
+ * its right column (headed by the screen's heading card) all start on one line at the top, the list
+ * set in by the same space each screen leaves above its first card.
+ */
+.app_wide .main {
+    display: block;
+    grid-row: 1 / span 2;
+}
+
+.app_wide .side {
+    grid-row: 1 / span 2;
+}
+
+/*
+ * A screen with no right column of its own (a room's or a teacher's week, All locations): the frame
+ * gives it one, wide, holding the heading card, beside the screen's own padding.
+ */
+.page {
+    min-width: 0;
+}
+
+.page_wide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
+    align-items: start;
+}
+
+.page-main {
+    display: block;
+    min-width: 0;
+}
+
+.page-side,
+.coverage-side {
+    padding: var(--kv-space-4) var(--kv-space-4) 0 0;
+}
+
+/* Coverage, wide (D151): its grid takes the width, its right column the narrow one. */
+.coverage-page {
+    min-width: 0;
+}
+
+.coverage-page_wide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
+    align-items: start;
+}
+
+.coverage-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+}
+
+/* Coverage's view switch in a card head at the top of the middle, level with the menu and the heading card. */
+.view-card {
+    margin: var(--kv-space-4) var(--kv-space-4) 0;
+    padding: var(--kv-space-2);
+}
+
+/* The heading card's day buttons: Previous / Today / Next on one line, Print day under them. */
+.coverage-side .day-end {
+    display: grid;
+    justify-items: start;
+    gap: var(--kv-space-2);
+}
+
+/* In the heading card the three day links keep to one line; the right column is as wide as on every screen. */
+.coverage-side .day-nav {
+    gap: var(--kv-space-2);
 }
 
 /*
@@ -267,6 +340,14 @@
 @media (min-width: 721px) and (max-width: 1179.98px) {
     .leave-status {
         margin-right: calc(var(--kv-panel-width) + var(--kv-space-4));
+    }
+}
+
+/* Below 1180px the right column narrows as every screen's does (kv-split), leaving the grid room. */
+@media (max-width: 1179.98px) {
+    .page_wide,
+    .coverage-page_wide {
+        grid-template-columns: minmax(0, 1fr) 280px;
     }
 }
 

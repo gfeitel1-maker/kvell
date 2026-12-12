@@ -1173,9 +1173,85 @@ input[type='radio'] {
     white-space: nowrap;
 }
 
+/*
+ * D151: every screen's right column, as Today's (SHOW-149): the screen's heading card (its title,
+ * day, location, the search and Undo, from the frame), then the screen's main buttons
+ * (.kv-side-actions), then a summary of the screen (.kv-side-summary) while nothing is picked, or the
+ * picked thing's details (a kv-panel) in its place. It stays in view below the host's header
+ * (SHOW-133); while something picked is open it scrolls with the page instead, so a long editor is
+ * reached and no scrollbar of its own takes width from the details (TEACH-4).
+ */
+.kv-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--kv-space-4);
+    position: sticky;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
+    min-width: 0;
+}
+.kv-side:has(.kv-panel-open) {
+    position: static;
+}
+/* Inside the right column the details card scrolls with it, never on its own. */
+.kv-side .kv-panel {
+    position: static;
+    max-height: none;
+    overflow: visible;
+}
+/* A right-column card: its head (kv-list-head) on the card's own padding, its lines under it. */
+.kv-side-card {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.kv-side-card > .kv-list-head {
+    padding: var(--kv-space-3) 0 0;
+}
+.kv-side-card .kv-link {
+    justify-self: start;
+}
+/* The screen's main buttons: one card, each as wide as the column, the first one main (blue). */
+.kv-side-actions {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-4);
+}
+.kv-side-actions > .kv-button {
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+}
+/* A summary's lines, each a link at the start of its line or a quiet fact, one under the other. */
+.kv-lines {
+    display: grid;
+    gap: var(--kv-space-2);
+    justify-items: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.kv-lines > li {
+    display: grid;
+    justify-items: start;
+}
+/* A summary's part, named small and bold above its lines. */
+.kv-part {
+    margin: var(--kv-space-2) 0 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+.kv-side-card p {
+    margin: 0;
+}
+
 @media (max-width: 1179.98px) {
+    /* D151: narrower, the right column narrows but stays beside the list, as Today's does (above 900px). */
     .kv-split {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) 280px;
+        gap: var(--kv-space-4);
     }
     .kv-panel {
         position: static;
@@ -1225,6 +1301,19 @@ input[type='radio'] {
     }
     .kv-panel-close {
         display: inline-block;
+    }
+}
+/* D151: 900px and narrower, one column: the main buttons above the list, the summary left out. */
+@media (max-width: 900px) {
+    .kv-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .kv-side {
+        position: static;
+        order: -1;
+    }
+    .kv-side-summary {
+        display: none;
     }
 }
 @keyframes kv-drawer {

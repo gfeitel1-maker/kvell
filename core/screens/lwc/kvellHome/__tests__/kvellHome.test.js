@@ -130,7 +130,7 @@ describe('home', () => {
         const el = render(leadCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-ana', '10:00', '10:30')],
             requests: [{ id: 'q1', teacherId: 't-ana', status: 'new', kind: 'sick', startDate: TUESDAY }] }));
         const rows = rowsOf(el, 'coverage');
-        const right = () => [...el.shadowRoot.querySelector('.right').children].map((c) => c.dataset.group ?? c.dataset.panel ?? c.dataset.note);
+        const right = () => [...el.shadowRoot.querySelector(".right").children].filter((c) => c.tagName !== "SLOT").map((c) => c.dataset.group ?? c.dataset.panel ?? c.dataset.note);
         // D102: Today opens with no item shaded and no chosen item's card: only Today's plan (its status line empty).
         expect([rows[0].className, rows[0].getAttribute('aria-pressed'), panel(el, 'chosen'), el.shadowRoot.querySelectorAll('.kv-selected').length]).toEqual(['kv-row kv-focus', 'false', null, 0]);
         expect(right()).toEqual(['message-status', 'glance', 'record', 'plan', 'coming-up']);
@@ -470,7 +470,7 @@ describe('home', () => {
         expect(card(el)).toBeNull();
         rowsOf(el, 'messages')[0].click();
         await flushTask();
-        const right = () => [...el.shadowRoot.querySelector('.right').children].map((c) => c.dataset.group ?? c.dataset.panel ?? c.dataset.note);
+        const right = () => [...el.shadowRoot.querySelector(".right").children].filter((c) => c.tagName !== "SLOT").map((c) => c.dataset.group ?? c.dataset.panel ?? c.dataset.note);
         // Its own card, not the chosen item's card; no tabs, list, drawer or "open next".
         expect(right()).toEqual(['message-status', 'message', 'record', 'plan', 'coming-up']);
         expect([card(el).single, rowsOf(el, 'messages')[0].className]).toEqual(['m1', 'kv-row kv-focus kv-selected']);
@@ -890,7 +890,7 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         data.center = { ...data.center, absenceReasons: ['Vacation', ' sick '] };
         const el = render(data);
         const right = el.shadowRoot.querySelector('.right');
-        expect([...right.children].map((c) => c.dataset.group ?? c.dataset.panel ?? c.dataset.note)).toEqual(['message-status', 'glance', 'record', 'plan', 'coming-up']);
+        expect([...right.children].filter((c) => c.tagName !== "SLOT").map((c) => c.dataset.group ?? c.dataset.panel ?? c.dataset.note)).toEqual(['message-status', 'glance', 'record', 'plan', 'coming-up']);
         expect([el.shadowRoot.querySelector('c-kvell-search'), el.shadowRoot.querySelector('[data-group="absence"]')]).toEqual([null, null]);
         const button = panel(el, 'record').querySelector('button');
         expect([button.textContent, button.className, panel(el, 'record').children.length]).toEqual(['Record absence', 'kv-button kv-focus full-width', 1]);

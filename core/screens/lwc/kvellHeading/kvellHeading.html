@@ -1,0 +1,40 @@
+<template>
+    <!-- D151, SHOW-149: the screen's heading card, at the top of its right column on a wide screen. -->
+    <section class="heading kv-card kv-surface" aria-labelledby="heading-title">
+        <div class="head-row">
+            <h1 id="heading-title" class="kv-panel-title kv-focus" data-heading-title tabindex="-1">{heading}</h1>
+            <!-- Undo, on every screen: this tab's own changes, one at a time (R15, HIST-7). -->
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="undo" aria-disabled={undoDisabled} aria-label={undoTitle} title={undoTitle} onclick={undo}>Undo</button>
+        </div>
+        <p lwc:if={day} class="day" aria-live="polite">{day}</p>
+        <!-- With several locations, the one shown and the way to another (SHOW-136, SHOW-139). -->
+        <div lwc:if={hasLocations} class="location" tabindex="-1" onpointerdown={notePress} onkeydown={locationKey} onfocusout={leaveLocations}>
+            <button class="kv-button kv-button_secondary kv-focus location-button" data-action="location" aria-label={locationLabel} aria-expanded={locationsExpanded} disabled={leaving} onclick={toggleLocations}>
+                <span class="location-name">{locationName}</span>
+                <svg class="location-mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <ul lwc:if={locationsOpen} class="location-list kv-popover">
+                <template for:each={locationChoices} for:item="l">
+                    <li key={l.id}><button class={l.className} data-id={l.id} aria-current={l.current} onclick={chooseLocation}>{l.name}</button></li>
+                </template>
+                <li><button class={overviewClass} data-action="all-locations" aria-current={overviewCurrent} onclick={openOverview}>{overviewLabel}</button></li>
+            </ul>
+        </div>
+        <!-- SHOW-146: on Today, the day at a glance under its heading, each line leading to its group. -->
+        <ul lwc:if={hasLines} class="kv-lines" data-lines>
+            <template for:each={shownLines} for:item="g">
+                <li key={g.key}>
+                    <button lwc:if={g.to} class="kv-link kv-link_forward kv-focus" aria-label={g.label} data-glance={g.key} data-to={g.to} onclick={chooseLine}>{g.text}</button>
+                    <span lwc:else class="kv-label" data-glance={g.key}>{g.text}</span>
+                    <span lwc:if={g.sub} class="kv-label sub" aria-hidden={g.subHidden}>{g.sub}</span>
+                </li>
+            </template>
+        </ul>
+        <!-- The screen's own ways through its days (Coverage's Previous / Today / Next and Print day). -->
+        <slot></slot>
+        <!-- One search, on every screen (SHOW-65); Ctrl/Cmd+K comes here (SHOW-67). On Today it offers Record absence (SHOW-90). -->
+        <c-kvell-search class="search" teachers={teachers} rooms={rooms} words={words} shortcut absence={absence} onchoose={passChoose}></c-kvell-search>
+        <!-- What Undo did, whose changes just arrived, or an import still saving (HIST-9, HIST-11, SHOW-35). -->
+        <p class="kv-status kv-label note" role="status" data-note="frame">{note}</p>
+    </section>
+</template>

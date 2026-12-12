@@ -280,7 +280,7 @@ describe('Today\'s Assign cover on a phone', () => {
         const wide = render();
         await flush();
         await openSheet(wide);
-        expect([q(wide, '.cover-sheet'), q(wide, '.title').textContent, q(wide, 'c-kvell-daily-view c-kvell-cover-panel') !== null]).toEqual([null, 'Coverage', true]);
+        expect([q(wide, '.cover-sheet'), q(wide, 'c-kvell-heading').heading, q(wide, 'c-kvell-daily-view c-kvell-cover-panel') !== null]).toEqual([null, 'Coverage', true]);
         document.body.removeChild(wide);
         mockWidth(true);
         const phone = render();

@@ -384,7 +384,7 @@ describe('Kvell app shell, home', () => {
     test('SHOW-21 the list of screens is on every screen; each screen opens with its title, and the current one is marked', async () => {
         const el = render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
-        expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'sep2', 'setup']);
+        expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'sep2', 'setup']);
         expect(nav().items.find((i) => i.key === 'home')).toMatchObject({ badge: '1', badgeWords: ', 1 to check' });
         expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['home', 'day']);
         const screens = [
@@ -393,7 +393,6 @@ describe('Kvell app shell, home', () => {
             ['teachers', 'c-kvell-teachers', 'Teachers'],
             ['leave', 'c-kvell-leave', 'Time off'],
             ['tosend', 'c-kvell-to-send', 'To send'],
-            ['history', 'c-kvell-history', 'History'],
             ['setup', 'c-kvell-setup', 'Setup']
         ];
         for (const [screen, tag, title] of screens) {

@@ -125,17 +125,18 @@ describe('HIST-11 HIST-12 D93 notices and the History screen in the frame', () =
         expect(note(el)).toBe('');
     });
 
-    test('History is a screen in the list; it asks for its day through the frame and is handed the answer', async () => {
+    test('HIST-12 D151 History is Setup\'s last section: asked for by name it opens Setup there, asks for its day through the frame and is handed the answer', async () => {
         const el = render();
         const asked = jest.fn();
         el.addEventListener('needhistory', asked);
         go(el, 'history');
         await flush();
-        expect(el.shadowRoot.querySelector('.title').textContent).toBe('History');
+        const setup = el.shadowRoot.querySelector('c-kvell-setup');
+        expect([el.shadowRoot.querySelector('.title').textContent, setup.startSection, el.shadowRoot.querySelector(':scope > * c-kvell-history')]).toEqual(['Setup', 'history', null]);
         expect(asked.mock.calls[0][0].detail).toEqual({ day: MONDAY, area: null });
         const history = { day: MONDAY, area: null, entries: [], more: false, me: 'u1', loading: false };
         el.history = history;
         await flush();
-        expect(el.shadowRoot.querySelector('c-kvell-history').history).toEqual(history);
+        expect(setup.shadowRoot.querySelector('c-kvell-history').history).toEqual(history);
     });
 });

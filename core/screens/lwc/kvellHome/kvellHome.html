@@ -95,6 +95,8 @@
         </section>
 
         <aside class="right" aria-label="Actions">
+            <!-- D151, SHOW-149: wider than 900px the frame's heading card heads the column: "Today", the day and the day at a glance, the search and Undo. -->
+            <slot name="head"></slot>
             <!-- D113: what happened to the message sent (or not to be sent) from here, once its card has gone; also that Kvell is set up (SETUP-106). -->
             <p class="kv-status kv-label" role="status" data-note="message-status">{messageStatus}</p>
             <!-- D113: a message chosen is reviewed and sent here, in To send's own card for it (`single`), never copied. A card
@@ -114,7 +116,7 @@
                 </template>
             </div>
             <!-- SHOW-146: with nothing picked, the day at a glance, each count leading to its group in the middle. -->
-            <div lwc:if={glanceShown} class="kv-card kv-surface panel" data-panel="glance">
+            <div lwc:if={ownGlance} class="kv-card kv-surface panel" data-panel="glance">
                 <div class="kv-list-head"><h2 class="kv-title">Today at a glance</h2></div>
                 <ul class="lines">
                     <template for:each={glanceLines} for:item="g">
