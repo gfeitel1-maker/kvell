@@ -58,7 +58,8 @@ Kvell file as everywhere (FILE-1 to FILE-10); that is the backup to keep, and ho
 
 MSG statements about email, FORM, API (the AI connector), and everything Salesforce's own pages do.
 It has run on Cloudflare for real once, with one admin signed in through Access; letting in single
-email addresses (Cloudflare's Zero Trust) hasn't been tried. A center with no time zone set is read in UTC. Two admins
+email addresses (Cloudflare's Zero Trust) hasn't been tried, nor putting a newer Kvell over one already
+there. A center with no time zone set is read in UTC. Two admins
 working at once has been tested with made-up calls, not yet by two people.
 
 ## Skills

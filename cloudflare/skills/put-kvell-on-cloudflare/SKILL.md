@@ -30,7 +30,7 @@ Access works; that is the center's to decide (above).
 3. **Sign the local tool in to the center's account,** on the center's yes: in `cloudflare/`,
    `npx wrangler login` opens Cloudflare in the browser, where the center's person signs in and allows
    it. Then `npx wrangler whoami` names the account: check it is the center's, never the builders'.
-   Note the center's account ID it shows: every `wrangler` command below starts with
+   Note the center's account ID it shows: every `deploy` and `secret put` below starts with
    `CLOUDFLARE_ACCOUNT_ID=<that id>`, so none falls back to another account the tool can reach.
 4. **Look before putting it there.** In the center's dashboard, Workers & Pages: if a Worker named
    `kvell` is already there, this is a newer Kvell going onto it: save a Kvell file from Setup, "Back
