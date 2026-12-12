@@ -68,7 +68,8 @@ Access works; that is the center's to decide (above).
    Today with "Set up Kvell" (or just their day, when Kvell was there before). If Kvell says "Sign in to Kvell
    to go on" after they signed in, a value in step 7 is wrong: send it again. Never sign in as one
    of them.
-   Then fill in "Set up Kvell" with them, or "Already use Kvell? Open a Kvell file" with the center's
+   Then work through Today's "Set up Kvell" card with them (each row links to where that item is
+   filled in), or its "Already use Kvell? Open a Kvell file" with the center's
    own file. Made-up records never go into a center's place.
 10. **Sign the local tool out.** `npx wrangler logout`, so the builder's computer keeps no way into
     the center's account.

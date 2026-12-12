@@ -327,15 +327,16 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('addlocation', { detail: event.detail }));
     }
 
-    /**
-     * A teacher or room chosen in the search (SHOW-65): their week, at once (changes save as the
-     * admin works, SHOW-134); only an import still saving says so and stays (SHOW-35).
-     */
-    /** On Today the search offers, first for each teacher found, to record their absence (SHOW-90). */
+    /** On Today the search offers each teacher found, first, to record their absence (SHOW-90). */
     get absenceOffer() {
         return this.isHome ? `Record ${word('absence', this.words)}` : '';
     }
 
+    /**
+     * A teacher or room chosen in the search (SHOW-65): their week, at once (changes save as the
+     * admin works, SHOW-134); only an import still saving says so and stays (SHOW-35). On Today, a
+     * teacher's Record absence opens Time off's Record absence instead (SHOW-90, SHOW-92).
+     */
     openFound(event) {
         const { kind, id, action } = event.detail;
         this.menuOpen = false;

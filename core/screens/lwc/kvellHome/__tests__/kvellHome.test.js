@@ -1071,4 +1071,20 @@ describe('SETUP-104 Set up Kvell on Today', () => {
         const done = render(smallCenter());
         expect(done.shadowRoot.querySelector('c-kvell-setup-items')).toBeNull();
     });
+
+    test('SETUP-106 once the last item is marked done and the card goes, Today says Kvell is set up and focus moves to its first heading', async () => {
+        const data = smallCenter();
+        data.center = { ...data.center, id: 'ctr', setupDone: ['center', 'ageGroups', 'rooms'] };
+        const el = render(data);
+        await flush();
+        const card = el.shadowRoot.querySelector('c-kvell-setup-items');
+        const text = 'Teachers and their week marked done. Kvell is set up; everything is in Setup now.';
+        card.dispatchEvent(new CustomEvent('finished', { detail: { text } }));
+        el.data = { ...data, center: { ...data.center, setupDone: ['center', 'ageGroups', 'rooms', 'teachers'] } };
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-setup-items')).toBeNull();
+        const status = el.shadowRoot.querySelector('[data-note="message-status"]');
+        expect([status.textContent, status.getAttribute('role')]).toEqual([text, 'status']);
+        expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('[data-heading]'));
+    });
 });

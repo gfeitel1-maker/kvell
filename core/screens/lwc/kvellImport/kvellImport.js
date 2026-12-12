@@ -3,7 +3,6 @@ import { readSpreadsheet, fileBytes, writeWorkbook, toBase64, SheetError } from 
 import { word, Word } from 'c/kvellWords';
 import { hold, kept, letGo } from 'c/kvellDraft';
 import { failedWords, outcomeUnknown } from 'c/kvellSaveTracker';
-import { setupUnfinished } from 'c/kvellSetupItems';
 import { planImport, templateSheets, phaseChanges, phaseOutcome, partSize, phaseLabel, sortedSections, PHASES } from './importPlan';
 
 let tokens = 0; // each save's own token, so only the answer to it settles it
@@ -35,9 +34,9 @@ export function forgetHeldImports() {
  *
  * It draws no card of its own, so it sits inside Setup's section.
  *
- * An import made while the center is being set up (while Today shows "Set up Kvell", SETUP-108) is
- * quiet: its changes carry `firstSetup`, so no message is drafted to teachers about a center being
- * set up (IMPORT-32); later imports draft as any change does (MSG-1).
+ * An import made while the center has no rooms or no teachers yet is quiet: its changes carry
+ * `firstSetup`, so no message is drafted to teachers about a center being set up (IMPORT-32); later
+ * imports draft as any change does (MSG-1).
  *
  * Inputs: `data` (the rules input), `today`, `saved` { token, ok, error }.
  * Events: `save` { change: { type: 'saveRecords', changes, token, firstSetup? } }; `imported` once a save ends.
@@ -296,9 +295,10 @@ export default class KvellImport extends LightningElement {
         return 'Not saved yet';
     }
 
-    /** Whether saving now would be quiet: while the center is being set up, as Today's "Set up Kvell" shows (SETUP-108). */
+    /** Whether saving now would be quiet: while the center has no rooms or no teachers (IMPORT-32). */
     get settingUp() {
-        return setupUnfinished(this.source ?? {});
+        const d = this.source ?? {};
+        return !(d.rooms ?? []).length || !(d.teachers ?? []).length;
     }
 
     /** What the import tells teachers, said beside Save and in the report (IMPORT-32). */

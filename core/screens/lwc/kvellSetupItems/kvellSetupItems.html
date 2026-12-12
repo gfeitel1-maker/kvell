@@ -12,7 +12,7 @@
                 <span class="row-actions" role="group" aria-label={row.label}>
                     <button class="kv-link kv-link_forward kv-focus" data-action="go" data-screen={row.go.screen} data-section={row.go.startSection} onclick={go}>{row.go.label}</button>
                     <!-- SETUP-106: only a complete item can be marked done; it then leaves Today for Setup. -->
-                    <button lwc:if={row.canMark} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="mark-done" data-key={row.key} aria-label={row.markLabel} onclick={mark}>Mark done</button>
+                    <button lwc:if={row.canMark} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="mark-done" data-key={row.key} aria-label={row.markLabel} aria-disabled={row.markDisabled} onclick={mark}>Mark done</button>
                 </span>
             </div>
         </template>

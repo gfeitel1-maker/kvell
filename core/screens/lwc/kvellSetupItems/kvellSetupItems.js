@@ -110,14 +110,16 @@ export function setupItemsOf(data, today) {
  *
  * Inputs: `data`, `today`, `saved` (the answer to a change sent with a token), `locations` (with
  * several, the one being set up is named), `inSetup` (Setup's list of all four instead of Today's card).
- * Events: `save` { change } (Mark done); `navigate` { screen, startSection? } (where an item is filled in).
+ * Events: `save` { change } (Mark done); `navigate` { screen, startSection? } (where an item is filled in);
+ * `finished` { text } once the last item is marked done and the card goes (SETUP-106).
  */
 export default class KvellSetupItems extends LightningElement {
     @api today;
     @api locations = [];
     @api inSetup = false;
     @api data;
-    marking = []; // [{ token, key }]: Mark done sent and not answered yet
+    marking = null; // { token, key, setupDone }: the Mark done sent and not answered yet; one at a time
+    confirmed = []; // items this card saw saved, kept until the records come back with them
     status = '';
     focusHeading = false;
     _saved;
@@ -129,11 +131,17 @@ export default class KvellSetupItems extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
-        const sent = this.marking.find((m) => m.token === value?.token);
-        if (!sent) return;
-        this.marking = this.marking.filter((m) => m !== sent);
+        const sent = this.marking;
+        if (!sent || sent.token !== value?.token) return;
+        this.marking = null;
         const { label } = this.items.find((i) => i.key === sent.key);
         if (value.ok) {
+            this.confirmed = [...this.confirmed, sent.key];
+            if (SETUP_ITEMS.every((k) => sent.setupDone.includes(k))) {
+                // The last one: the card goes, so Today says it and takes focus (SETUP-106).
+                this.dispatchEvent(new CustomEvent('finished', { detail: { text: `${label} marked done. Kvell is set up; everything is in Setup now.` } }));
+                return;
+            }
             this.status = `${label} marked done. It's in Setup now.`;
             this.focusHeading = true;
         } else {
@@ -145,13 +153,15 @@ export default class KvellSetupItems extends LightningElement {
         return this.data?.words;
     }
 
+    /** The items, with any this card saw saved counted as done before the records come back. */
     get items() {
-        return setupItemsOf(this.data, this.today);
+        return setupItemsOf(this.data, this.today).map((i) => (this.confirmed.includes(i.key) ? { ...i, done: true } : i));
     }
 
     /** SETUP-108: Today's card shows only while setting up isn't finished. */
     get shown() {
-        return !this.inSetup && setupUnfinished(this.data);
+        // Gone too once every item is saved, before the records come back with them.
+        return !this.inSetup && setupUnfinished(this.data) && this.rows.length > 0;
     }
 
     /** With several locations, the name of the one being set up (SETUP-104); else ''. */
@@ -178,13 +188,15 @@ export default class KvellSetupItems extends LightningElement {
 
     /** Today's rows: the items not marked done, a complete one ready to be marked (SETUP-105, SETUP-106). */
     get rows() {
-        const waiting = new Set(this.marking.map((m) => m.key));
+        const saving = Boolean(this.marking);
         return this.items
             .filter((i) => !i.done)
             .map((i) => ({
                 ...i,
                 tag: i.complete ? 'Ready' : '',
-                canMark: i.complete && this.canMark && !waiting.has(i.key),
+                canMark: i.complete && this.canMark,
+                // One Mark done at a time, so each press saves only what its answer then says (SETUP-106).
+                markDisabled: saving,
                 markLabel: `Mark ${i.label} done`
             }));
     }
@@ -222,11 +234,12 @@ export default class KvellSetupItems extends LightningElement {
     mark(event) {
         const key = event.currentTarget.dataset.key;
         const center = this.data.center;
-        const waiting = this.marking.map((m) => m.key);
-        const setupDone = SETUP_ITEMS.filter((k) => k === key || waiting.includes(k) || setupDoneOf(this.data).includes(k));
+        if (this.marking) return;
+        const done = this.items.filter((i) => i.done).map((i) => i.key);
+        const setupDone = SETUP_ITEMS.filter((k) => k === key || done.includes(k));
         sentCount += 1;
         const token = `setupDone-${sentCount}`;
-        this.marking = [...this.marking, { token, key }];
+        this.marking = { token, key, setupDone };
         this.status = '';
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'center', record: { id: center.id, setupDone }, token } } }));
     }

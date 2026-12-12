@@ -199,6 +199,15 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
+     * Set up Kvell's last item was marked done and its card has gone (SETUP-106): said in the actions
+     * column's status line, focus on Today's first heading.
+     */
+    setupFinished(event) {
+        this.messageStatus = event.detail.text;
+        this.focusHeading = '*';
+    }
+
+    /**
      * A teacher found in the phone's box (SHOW-69, SHOW-90, D110): Time off's Record absence with them
      * chosen, dated today, the center's own "Sick" reason handed on when its list has one (never shown, D25).
      */
@@ -411,7 +420,8 @@ export default class KvellHome extends LightningElement {
         if (this.focusHeading) {
             const key = this.focusHeading;
             this.focusHeading = null;
-            this.template.querySelector(`[data-heading="${key}"]`)?.focus();
+            // '*': Today's first heading, once Set up Kvell has gone (SETUP-106).
+            this.template.querySelector(key === '*' ? '[data-heading]' : `[data-heading="${key}"]`)?.focus();
         }
         if (!this.toPrint) return;
         this.toPrint = false;

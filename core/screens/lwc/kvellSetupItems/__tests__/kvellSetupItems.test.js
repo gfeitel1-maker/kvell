@@ -115,7 +115,7 @@ describe('SETUP-104 SETUP-105 Set up Kvell on Today', () => {
 });
 
 describe('SETUP-106 Mark done', () => {
-    test('SETUP-106 a complete item is saved as done on the center, with those marked before it; then it leaves Today', async () => {
+    test('SETUP-106 a complete item is saved as done on the center with those already saved, one at a time; then it leaves Today', async () => {
         const el = render(ready(['center']));
         const saves = jest.fn();
         el.addEventListener('save', saves);
@@ -123,20 +123,26 @@ describe('SETUP-106 Mark done', () => {
         expect($$(el, '[data-action="mark-done"]').map((b) => b.getAttribute('aria-label'))).toEqual(['Mark Age groups done', 'Mark Rooms done', 'Mark Teachers and their week done']);
         $(el, '[data-item="rooms"] [data-action="mark-done"]').click();
         await flush();
-        // Pressed together, the second keeps the first: the records haven't come back yet.
+        // While it is being saved, no other Mark done saves.
+        expect($$(el, '[data-action="mark-done"]').map((b) => b.getAttribute('aria-disabled'))).toEqual(['true', 'true', 'true']);
         $(el, '[data-item="ageGroups"] [data-action="mark-done"]').click();
         await flush();
-        const [first, second] = saves.mock.calls.map((c) => c[0].detail.change);
+        expect(saves).toHaveBeenCalledTimes(1);
+        const first = saves.mock.calls[0][0].detail.change;
         expect([first.type, first.kind, first.record]).toEqual(['saveRecord', 'center', { id: 'ctr', setupDone: ['center', 'rooms'] }]);
-        expect(second.record).toEqual({ id: 'ctr', setupDone: ['center', 'ageGroups', 'rooms'] });
-        expect(first.token).not.toBe(second.token);
-        expect($$(el, '[data-action="mark-done"]').map((b) => b.dataset.key)).toEqual(['teachers']);
-        el.data = ready(['center', 'rooms']);
+        // Saved: the row leaves at once, before the records come back with it.
         el.saved = { token: first.token, ok: true };
         await flush();
         expect(rows(el).map((r) => r[0])).toEqual(['Age groups', 'Teachers and their week']);
         expect($(el, '.status').textContent).toBe("Rooms marked done. It's in Setup now.");
         expect(el.shadowRoot.activeElement).toBe($(el, 'h2'));
+        expect($$(el, '[data-action="mark-done"]').map((b) => b.getAttribute('aria-disabled'))).toEqual(['false', 'false']);
+        // The next keeps the one saved, though the records haven't come back yet.
+        $(el, '[data-item="ageGroups"] [data-action="mark-done"]').click();
+        await flush();
+        const second = saves.mock.calls[1][0].detail.change;
+        expect(second.record).toEqual({ id: 'ctr', setupDone: ['center', 'ageGroups', 'rooms'] });
+        expect(first.token).not.toBe(second.token);
         // Refused: said, and the row stays to try again.
         el.saved = { token: second.token, ok: false, error: 'Nothing was saved.' };
         await flush();
@@ -146,6 +152,26 @@ describe('SETUP-106 Mark done', () => {
         el.saved = { token: 'other-1', ok: true };
         await flush();
         expect($(el, '.status').textContent).toBe("Age groups wasn't marked done. Please try again.");
+        // A refused item is never saved with the next one, so what is said is what was saved.
+        $(el, '[data-item="teachers"] [data-action="mark-done"]').click();
+        await flush();
+        expect(saves.mock.calls[2][0].detail.change.record).toEqual({ id: 'ctr', setupDone: ['center', 'rooms', 'teachers'] });
+    });
+
+    test('SETUP-106 the last item marked: the card goes and says Kvell is set up, for Today to say and take focus', async () => {
+        const el = render(ready(['center', 'ageGroups', 'rooms']));
+        const saves = jest.fn();
+        const finished = jest.fn();
+        el.addEventListener('save', saves);
+        el.addEventListener('finished', finished);
+        $(el, '[data-item="teachers"] [data-action="mark-done"]').click();
+        await flush();
+        const change = saves.mock.calls[0][0].detail.change;
+        expect(change.record.setupDone).toEqual(['center', 'ageGroups', 'rooms', 'teachers']);
+        el.saved = { token: change.token, ok: true };
+        await flush();
+        expect(finished.mock.calls[0][0].detail).toEqual({ text: 'Teachers and their week marked done. Kvell is set up; everything is in Setup now.' });
+        expect($(el, '[data-group="setup-items"]')).toBeNull();
     });
 
     test('SETUP-106 an item not complete offers no Mark done, its row saying what is missing', () => {

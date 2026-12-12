@@ -3,7 +3,7 @@
         <!-- A phone (SHOW-69): what needs the admin now first, each item with its actions right under it. -->
         <section lwc:if={phone} class="middle" aria-label="Needs attention">
             <!-- SETUP-104: while the center is being set up, "Set up Kvell" heads what needs attention (D148). -->
-            <c-kvell-setup-items lwc:if={settingUp} data={data} today={today} saved={saved} locations={locations} onsave={passSave} onnavigate={passNavigate}></c-kvell-setup-items>
+            <c-kvell-setup-items lwc:if={settingUp} data={data} today={today} saved={saved} locations={locations} onsave={passSave} onnavigate={passNavigate} onfinished={setupFinished}></c-kvell-setup-items>
             <div lwc:if={view.todayNote} class="kv-card kv-surface kv-notice today-note">
                 <p role="status">{view.todayNote}</p>
                 <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={openNextDay}>Next open day</button>
@@ -50,7 +50,7 @@
         </section>
         <section lwc:else class="middle" aria-label="Needs attention">
             <!-- SETUP-104: while the center is being set up, "Set up Kvell" heads what needs attention (D148). -->
-            <c-kvell-setup-items lwc:if={settingUp} data={data} today={today} saved={saved} locations={locations} onsave={passSave} onnavigate={passNavigate}></c-kvell-setup-items>
+            <c-kvell-setup-items lwc:if={settingUp} data={data} today={today} saved={saved} locations={locations} onsave={passSave} onnavigate={passNavigate} onfinished={setupFinished}></c-kvell-setup-items>
             <div lwc:if={view.todayNote} class="kv-card kv-surface kv-notice today-note">
                 <p role="status">{view.todayNote}</p>
                 <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={openNextDay}>Next open day</button>
@@ -95,7 +95,7 @@
         </section>
 
         <aside class="right" aria-label="Actions">
-            <!-- D113: what happened to the message sent (or not to be sent) from here, once its card has gone. -->
+            <!-- D113: what happened to the message sent (or not to be sent) from here, once its card has gone; also that Kvell is set up (SETUP-106). -->
             <p class="kv-status kv-label" role="status" data-note="message-status">{messageStatus}</p>
             <!-- D113: a message chosen is reviewed and sent here, in To send's own card for it (`single`), never copied. A card
                  put away while its Send or Don't send waits stays, out of sight, until the answer comes, which is said above. -->

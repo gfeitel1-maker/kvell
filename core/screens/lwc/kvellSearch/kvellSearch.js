@@ -45,7 +45,7 @@ export function findByName({ teachers = [], rooms = [], query, kinds = 'both', s
  * or 'teachers' to find teachers only), `label` (the box's name), `labelShown` (show the label above
  * the box; otherwise it is said to a screen reader only and shown as the box's placeholder),
  * `shortcut` (the box answers Ctrl/Cmd+K, said to a screen reader), `absence` (on Today, "Record
- * absence": each teacher found is offered first with it, then as their week, SHOW-90).
+ * absence": each teacher found is offered with it first, before the rooms and weeks, SHOW-90).
  * Event: `choose` { kind: 'teacher' | 'room', id, action? ('absence') }: the box empties and its list closes.
  * Method: `focusInput()` puts focus in the box.
  */
@@ -57,7 +57,7 @@ export default class KvellSearch extends LightningElement {
     @api label;
     @api labelShown = false;
     @api shortcut = false;
-    @api absence = ''; // on Today, "Record absence": each teacher found is offered first with it (SHOW-90)
+    @api absence = ''; // on Today, "Record absence": each teacher found is offered with it, first (SHOW-90)
 
     query = '';
     open = false;
@@ -94,8 +94,11 @@ export default class KvellSearch extends LightningElement {
     }
 
     get options() {
-        // On Today (`absence`), each teacher comes twice: first to record their absence, then their week.
-        const matches = this.found.matches.flatMap((m) => (this.absence && m.kind === 'teacher' ? [{ ...m, action: 'absence' }, m] : [m]));
+        // On Today (`absence`), each teacher found is offered first to record their absence, before every
+        // room and week, so typing a name and pressing Enter always records an absence (SHOW-90).
+        const found = this.found.matches;
+        const offers = this.absence ? found.filter((m) => m.kind === 'teacher').map((m) => ({ ...m, action: 'absence' })) : [];
+        const matches = [...offers, ...found];
         const at = Math.min(this.active, matches.length - 1);
         return matches.map((m, i) => ({
             ...m,
