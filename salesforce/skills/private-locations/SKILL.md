@@ -18,7 +18,7 @@ refused the same way until step 2 has really been deployed.
 Plain steps for any agent with a shell and the Salesforce CLI (`sf`), run from the repository. Only
 whoever coordinates the deploy runs these. Between step 2 and step 5 nobody should use Kvell: after
 step 2 nobody but its owner (and Salesforce's own administrators) sees a location until step 3, and
-the Kvell already there would offer its first setup.
+the Kvell already there would offer "Set up Kvell" on Today.
 
 1. **Switch forwarded mail off**, if the org has an address for it (`deploy-to-org` step 4a); it would be
    refused or misfiled meanwhile. A person does it: Setup (the gear, top right), **Email Services**, the

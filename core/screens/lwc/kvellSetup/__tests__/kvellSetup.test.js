@@ -2044,36 +2044,47 @@ describe('SHOW-134 round 4: a new special day made after all is adopted, never a
 });
 
 
-describe('SETUP-62 only the center, inside the first setup', () => {
-    function inside(record) {
+describe('SETUP-105 SETUP-107 FILE-9 Setup and Set up Kvell', () => {
+    test('SETUP-105 Setup opens on the section Today asked for; an unknown one leaves it on the center', async () => {
         const el = createElement('c-kvell-setup', { is: KvellSetup });
-        Object.assign(el, { centerOnly: true, today: MONDAY, data: { ...center(), center: { id: 'ctr', name: 'New Center', openWeekdays: [1, 2, 3, 4, 5], specialDays: [], ...record } } });
+        Object.assign(el, { today: MONDAY, data: center(), startSection: 'import' });
         document.body.appendChild(el);
-        return el;
-    }
-    const $in = (el, s) => el.shadowRoot.querySelector(s);
-
-    test('SETUP-62 its name, hours, days and time zone, and nothing else of Setup', () => {
-        const el = inside();
-        expect(['nav', '[data-heading]', '[data-field="kvellEmail"]', '[data-action="open-location"]', 'c-kvell-import'].map((s) => $in(el, s))).toEqual([null, null, null, null, null]);
-        expect(['name', 'openTime', 'closeTime', 'timeZone'].every((k) => $in(el, `[data-field="${k}"]`))).toBe(true);
+        await flush();
+        expect([el.shadowRoot.querySelector('.kv-selected').dataset.section, el.shadowRoot.querySelector('.import-section').hidden]).toEqual(['import', false]);
+        el.startSection = 'file';
+        await flush();
+        expect(el.shadowRoot.querySelector('.kv-selected').dataset.section).toBe('file');
+        const other = createElement('c-kvell-setup', { is: KvellSetup });
+        Object.assign(other, { today: MONDAY, data: center(), startSection: 'nowhere' });
+        document.body.appendChild(other);
+        await flush();
+        expect(other.shadowRoot.querySelector('.kv-selected').dataset.section).toBe('center');
     });
 
-    test('SETUP-62 a box still blank isn\'t wrong until Enter; the last one filled saves the center', async () => {
-        const el = inside();
-        const heard = jest.fn();
-        el.addEventListener('save', heard);
-        await type(field(el, 'openTime'), '07:00');
-        expect([...el.shadowRoot.querySelectorAll('.kv-error')].map((e) => e.textContent)).toEqual([]);
-        expect($in(el, '[data-action="cancel-section"]')).toBeNull();
-        expect([$in(el, '[data-field="closeTime"]').error ?? '', heard.mock.calls.length]).toEqual(['', 0]);
-        $in(el, '[data-field="name"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    test('SETUP-107 the center section lists the first setup, its links passed on to the frame', async () => {
+        const data = center();
+        data.center = { ...data.center, id: 'ctr', setupDone: ['rooms'] };
+        const el = render(data);
         await flush();
-        expect($in(el, '#timeZone-error, [id^="timeZone-error"]').textContent).toBe("Choose the center's time zone.");
-        await type(field(el, 'closeTime'), '18:00');
-        await choose(field(el, 'timeZone'), 'America/Chicago');
-        expect(heard).toHaveBeenCalledTimes(1);
-        expect(heard.mock.calls[0][0].detail.change).toMatchObject({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', name: 'New Center', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/Chicago' } });
+        const items = el.shadowRoot.querySelector('c-kvell-setup-items');
+        expect([items.inSetup, items.data]).toEqual([true, el.data]);
+        const moves = jest.fn();
+        el.addEventListener('navigate', moves);
+        items.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms' } }));
+        expect(moves.mock.calls[0][0].detail).toEqual({ screen: 'rooms' });
+    });
+
+    test('FILE-9 before there is a center, Back up or move only opens a Kvell file', async () => {
+        const el = createElement('c-kvell-setup', { is: KvellSetup });
+        Object.assign(el, { today: MONDAY, data: { ...center(), center: { absenceReasons: [], specialDays: [] } }, startSection: 'file' });
+        document.body.appendChild(el);
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-file-panel').openOnly).toBe(true);
+        const named = render({ ...center(), center: { ...center().center, id: 'ctr' } });
+        await flush();
+        named.shadowRoot.querySelector('[data-section="file"]').click();
+        await flush();
+        expect(named.shadowRoot.querySelector('c-kvell-file-panel').openOnly).toBe(false);
     });
 });
 

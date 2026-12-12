@@ -69,7 +69,7 @@ for (const object of KVELL_OBJECTS) {
 }
 
 if (empty) {
-    console.log(`Nothing to load: the ${key} center has no records, and the org has none, so Kvell opens on first-run setup.`);
+    console.log(`Nothing to load: the ${key} center has no records, and the org has none, so Kvell opens on Today with "Set up Kvell" to work through.`);
     process.exit(0);
 }
 

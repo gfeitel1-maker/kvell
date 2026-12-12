@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Setup_Done__c</fullName>
+    <description>The items of the first setup marked done on Today, which then live in Setup (D148, SETUP-106): center, ageGroups, rooms, teachers, separated by semicolons. Blank for a center that never marked one.</description>
+    <inlineHelpText>Marked in Kvell, on Today's Set up Kvell. Change it there, not here.</inlineHelpText>
+    <label>Setup Done</label>
+    <length>255</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

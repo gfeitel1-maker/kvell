@@ -15,10 +15,10 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 /**
  * A file read and not saved yet, held while the admin is away (D108, IMPORT-14): when the import
  * goes (another screen, another Setup section) its review is kept with the location's drafts, for the
- * tab, and comes back when the import shows again in the same place (Setup, or the first setup), also
- * once a center being set up has its name. Never dropped silently.
+ * tab, and comes back when the import shows again in Setup, also once a center being set up has its
+ * name. Never dropped silently.
  */
-const PLACES = { firstSetup: 'import:firstSetup', setup: 'import:setup' };
+const PLACES = { setup: 'import:setup' };
 
 /** Every held review gone (a test's fresh start). */
 export function forgetHeldImports() {
@@ -32,19 +32,17 @@ export function forgetHeldImports() {
  * in order (age groups, rooms with their age groups, teachers, usual blocks), each phase with its own
  * token, and the report says what was saved and what wasn't. Nothing is ever removed.
  *
- * It draws no card of its own, so it sits inside Setup's section or a step of the first setup.
+ * It draws no card of its own, so it sits inside Setup's section.
  *
- * An import made while the center is being set up (from the first setup, or while the center has no
- * rooms or no teachers yet) is quiet: its changes carry `firstSetup`, so no message is drafted to
- * teachers about a center being set up (IMPORT-32); later imports draft as any change does (MSG-1).
+ * An import made while the center has no rooms or no teachers yet is quiet: its changes carry
+ * `firstSetup`, so no message is drafted to teachers about a center being set up (IMPORT-32); later
+ * imports draft as any change does (MSG-1).
  *
- * Inputs: `data` (the rules input), `today`, `saved` { token, ok, error }, `firstSetup` (shown in
- * the first setup).
+ * Inputs: `data` (the rules input), `today`, `saved` { token, ok, error }.
  * Events: `save` { change: { type: 'saveRecords', changes, token, firstSetup? } }; `imported` once a save ends.
  */
 export default class KvellImport extends LightningElement {
     @api today;
-    @api firstSetup = false;
     quiet = false; // this import's changes draft no messages: decided when Save is pressed
     stage = 'choose'; // choose, reading, review, saving, done
     files = [];
@@ -88,7 +86,7 @@ export default class KvellImport extends LightningElement {
 
     /** Where this import is shown: its review comes back there. */
     get place() {
-        return this.firstSetup ? PLACES.firstSetup : PLACES.setup;
+        return PLACES.setup;
     }
 
     /** The answer to a phase's token: the records hold what that phase saved, so the next phase goes, or the import stops and says why. */
@@ -297,10 +295,10 @@ export default class KvellImport extends LightningElement {
         return 'Not saved yet';
     }
 
-    /** Whether saving now would be quiet: from the first setup, or while the center has no rooms or no teachers. */
+    /** Whether saving now would be quiet: while the center has no rooms or no teachers (IMPORT-32). */
     get settingUp() {
         const d = this.source ?? {};
-        return Boolean(this.firstSetup) || !(d.rooms ?? []).length || !(d.teachers ?? []).length;
+        return !(d.rooms ?? []).length || !(d.teachers ?? []).length;
     }
 
     /** What the import tells teachers, said beside Save and in the report (IMPORT-32). */

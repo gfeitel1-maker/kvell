@@ -1,10 +1,16 @@
 @import 'c/kvellStyles';
 
-/* One frame on every screen (D68): the list of screens on the left, the screen beside it. */
+/*
+ * One frame on every screen (D68): the list of screens on the left, the screen beside it. The title
+ * row sits over the screen alone, and the list of screens starts below it, level with the screen's
+ * first cards (SHOW-143): the screen shares the frame's two rows (a subgrid), and the list starts in
+ * the second, set in by the same space each screen leaves above its first card.
+ */
 .app {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
-    gap: var(--kv-space-4);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: var(--kv-space-4);
     align-items: start;
     padding: var(--kv-space-4);
     background: var(--kv-grey);
@@ -14,6 +20,9 @@
 .side {
     position: sticky;
     top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
+    grid-row: 2;
+    grid-column: 1;
+    margin-top: var(--kv-space-4);
 }
 
 /* Only on a phone (below 600px): the Menu button in the top bar, and the menu's own head. */
@@ -28,6 +37,15 @@
 }
 
 .main {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: stretch;
+    min-width: 0;
+}
+
+.screen {
     min-width: 0;
 }
 
@@ -259,11 +277,21 @@
 @media (max-width: 720px) {
     .app {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        row-gap: var(--kv-space-4);
         padding: var(--kv-space-2);
     }
 
     .side {
         position: static;
+        grid-row: auto;
+        margin-top: 0;
+    }
+
+    .main {
+        display: block;
+        grid-row: auto;
+        grid-column: auto;
     }
 }
 
@@ -404,6 +432,10 @@
         display: block;
         padding: 0;
         background: var(--kv-white);
+    }
+
+    .main {
+        display: block;
     }
 
     .side,

@@ -23,7 +23,7 @@ const fieldsOf = (kind, record) => {
 export function recordsOf(data, { link = (id) => id } = {}) {
     const { specialDays = [], ...center } = data.center ?? {};
     const records = { centers: [], rooms: [], roomAgeGroups: [], specialDays: [], specialDayRooms: [] };
-    // An empty center (the first run, SETUP-60) has no center record at all.
+    // An empty center (a new Kvell, Today showing Set up Kvell, SETUP-104) has no center record at all.
     if (center.name || center.openTime || center.timeZone) {
         const words = data.words && Object.keys(data.words).length ? { words: data.words } : {};
         records.centers.push(fieldsOf('center', { ...center, ...words, id: center.id ?? 'center' }));

@@ -402,13 +402,13 @@ describe('IMPORT-14 a file read and not saved', () => {
 describe('IMPORT-14 SHOW-137 a file read while a center is being set up', () => {
     test('is still there once the center has its name, and never shows at another location', async () => {
         const el = createElement('c-kvell-import', { is: KvellImport });
-        Object.assign(el, { data: smallCenter(), today: MONDAY, firstSetup: true });
+        Object.assign(el, { data: smallCenter(), today: MONDAY });
         document.body.appendChild(el);
         await choose(el, [['rooms.csv', utf8Encode('Room,Children\nRobins,12\n')]]);
         document.body.removeChild(el);
         const again = async () => {
             const next = createElement('c-kvell-import', { is: KvellImport });
-            Object.assign(next, { data: smallCenter(), today: MONDAY, firstSetup: true });
+            Object.assign(next, { data: smallCenter(), today: MONDAY });
             document.body.appendChild(next);
             await settle();
             const said = $(next, '.kv-status').textContent;

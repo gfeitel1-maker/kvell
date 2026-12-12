@@ -144,8 +144,17 @@ function partLabel(part, data) {
             if (taken.length === 1) return `Removed ${recordName(part, data)}${onDay(taken[0])} only`;
             return verb === 'Changed' ? `Changed ${recordName(part, data)}${onDay(r.date)}` : `${verb} a special day, ${recordName(part, data)}${onDay(r.date)}`;
         }
-        case 'center':
+        case 'center': {
+            // SETUP-106: an item of the first setup marked done on Today: "Marked Rooms done".
+            const record = part.record ?? {};
+            if (Array.isArray(record.setupDone) && Object.keys(record).every((k) => k === 'id' || k === 'setupDone')) {
+                const was = data?.center?.setupDone ?? [];
+                const added = record.setupDone.filter((k) => !was.includes(k));
+                const names = { center: 'the center', ageGroups: word('ageGroups', words), rooms: word('rooms', words), teachers: `${word('teachers', words)} and their week` };
+                if (added.length) return `Marked ${added.map((k) => names[k] ?? k).join(' and ')} done in setting up Kvell`;
+            }
             return "Changed the center's settings";
+        }
         case 'override': {
             // ACT-60, ACT-61: "Marked Infants 3 fine on Tuesday, December 8, 9:00 AM to 10:15 AM: fewer children".
             const room = nameOf(data?.rooms, r.roomId);

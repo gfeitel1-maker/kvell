@@ -6,7 +6,7 @@ let tokens = 0; // each removal's own token, so only the answer to it settles it
 
 /**
  * Remove this location (SETUP-103): offered only while the location shown is empty, or was opened
- * from a Kvell file and not changed since (FILE-10), and there is another to go to, and asked first. On Setup's center section and the first setup.
+ * from a Kvell file and not changed since (FILE-10), and there is another to go to, and asked first. On Setup's center section.
  *
  * Inputs: `data`, `locations` (every one the admin can open; `removable`: opened from a file), `saved` { token, ok, error }.
  * Events: `removelocation` { token }, which whatever holds the records hears wherever this is shown.

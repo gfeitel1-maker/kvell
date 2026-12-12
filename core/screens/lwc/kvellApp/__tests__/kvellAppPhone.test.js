@@ -165,6 +165,21 @@ describe('the frame on a phone', () => {
         expect([q(el, '.side').className, q(el, '.title').textContent, el.shadowRoot.activeElement]).toEqual(['side', 'Setup', q(el, '.menu-button')]);
     });
 
+    test('SHOW-143 wider than 720px the title row sits over the screen alone and the list of screens starts level with its first card; narrower it sits above', () => {
+        const el = render();
+        // The screen under the title row is held in one block, the frame's second row.
+        expect([...q(el, 'main').children].map((c) => c.className)).toEqual(['toolbar', 'screen']);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
+        const wide = css.slice(0, css.indexOf('@media'));
+        expect(wide).toMatch(/\.app \{[^}]*grid-template-rows: auto minmax\(0, 1fr\);/);
+        expect(wide).toMatch(/\.main \{[^}]*grid-template-rows: subgrid;\s*grid-row: 1 \/ span 2;/);
+        // Each screen leaves the same space above its first card as the list is set in by.
+        expect(wide).toMatch(/\.side \{[^}]*grid-row: 2;\s*grid-column: 1;\s*margin-top: var\(--kv-space-4\);/);
+        const narrow = css.slice(css.indexOf('@media (max-width: 720px)'));
+        expect(narrow).toMatch(/\.side \{\s*position: static;\s*grid-row: auto;\s*margin-top: 0;/);
+        expect(narrow).toMatch(/\.main \{\s*display: block;/);
+    });
+
     test('SHOW-71 the frame\'s phone layout: the top bar kept at the top, the menu a full-screen sheet, the search moved into it', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
         const phone = css.slice(css.indexOf('@media (max-width: 599.98px)'));

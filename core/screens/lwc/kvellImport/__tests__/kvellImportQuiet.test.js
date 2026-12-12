@@ -10,11 +10,10 @@ const $ = (el, s) => el.shadowRoot.querySelector(s);
 const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 const empty = () => ({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [] }, ageGroups: [], rooms: [], teachers: [], usualBlocks: [], absences: [], covers: [], messages: [] });
 
-function render(data, firstSetup = false) {
+function render(data) {
     const el = createElement('c-kvell-import', { is: KvellImport });
     el.data = data;
     el.today = MONDAY;
-    if (firstSetup) el.firstSetup = true;
     const sent = [];
     el.addEventListener('save', (e) => sent.push(e.detail.change));
     document.body.appendChild(el);
@@ -34,29 +33,30 @@ afterEach(() => {
 });
 
 describe('IMPORT-32 a quiet first import', () => {
-    test('IMPORT-32 from the first setup, every phase is marked first setup, the review and the report say no messages are drafted', async () => {
-        const data = smallCenter();
-        const { el, sent } = render(data, true);
+    test('IMPORT-32 while the center has no teachers yet, every phase is marked first setup, the review and the report say no messages are drafted', async () => {
+        const data = { ...smallCenter(), teachers: [] };
+        const { el, sent } = render(data);
         await choose(el, 'teachers.csv', 'Name,Role\nEli Newman,Assistant\n');
         expect($(el, '.messages-note').textContent).toBe("Teachers won't be messaged about this import.");
         $(el, '[data-action="save"]').click();
         await settle();
         expect(sent).toHaveLength(1);
         expect(sent[0].firstSetup).toBe(true);
-        el.data = { ...data, teachers: [...data.teachers, { id: 't-eli', name: 'Eli Newman', role: 'assistant', active: true }] };
+        el.data = { ...data, teachers: [{ id: 't-eli', name: 'Eli Newman', role: 'assistant', active: true }] };
         el.saved = { token: sent[0].token, ok: true };
         await settle();
         expect($$(el, '.messages-note').map((p) => p.textContent)).toEqual(["Teachers won't be messaged about this import."]);
     });
 
-    test('IMPORT-32 from Setup while the center has no rooms or no teachers it is quiet too; once it has both, imports draft as usual and say so', async () => {
-        const first = render({ ...smallCenter(), teachers: [] });
+    test('IMPORT-32 while the center has no rooms it is quiet too; once it has both, imports draft as usual and say so, even while Set up Kvell still shows', async () => {
+        const first = render({ ...smallCenter(), rooms: [] });
         await choose(first.el, 'rooms.csv', 'Room,Age groups,Children\nRobins,Toddlers,8\n');
         first.el.shadowRoot.querySelector('[data-action="save"]').click();
         await settle();
         expect(first.sent[0].firstSetup).toBe(true);
 
-        const later = render(smallCenter());
+        // Rooms and teachers, an item marked done and not all: Set up Kvell still shows, but teachers are messaged.
+        const later = render({ ...smallCenter(), center: { ...smallCenter().center, setupDone: ['center'] } });
         await choose(later.el, 'rooms.csv', 'Room,Age groups,Children\nRobins,Toddlers,8\n');
         expect($(later.el, '.messages-note').textContent).toBe('You can review messages to teachers in To send.');
         $(later.el, '[data-action="save"]').click();

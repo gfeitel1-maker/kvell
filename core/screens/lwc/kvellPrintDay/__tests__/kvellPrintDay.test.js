@@ -1,4 +1,4 @@
-import { roundUp } from 'c/kvellRoundUp';
+import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { daySheet, dailyPlan, summarySheet, planText } from 'c/kvellPrintDay';
 import { smallCenter, leadCenter, programCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
@@ -120,9 +120,9 @@ describe('SETUP-76 the day on one page', () => {
     });
 });
 
-describe('SHOW-90 the box for finding a teacher on Today, and a plan of print, email and text only', () => {
+describe('SHOW-90 recording an absence from Today, and a plan of print, email and text only', () => {
     test('SHOW-90 the center\'s own Sick reason is handed on when its list has one; today\'s plan holds only its two choices (U8, D111)', () => {
-        const reason = (data) => roundUp({ data, today: MONDAY }).absenceReason;
+        const reason = (data) => sickReason(data);
         expect(reason(smallCenter())).toBe('');
         const center = { ...smallCenter().center, absenceReasons: ['Vacation', ' sick ', 'Other'] };
         expect(reason(smallCenter({ center }))).toBe('sick');

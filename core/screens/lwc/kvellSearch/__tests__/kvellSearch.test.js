@@ -87,6 +87,41 @@ describe('search at the top', () => {
         expect([box(el).value, options(el).length, box(el).getAttribute('aria-expanded')]).toEqual(['', 0, 'false']);
     });
 
+    test('SHOW-90 on Today each teacher found is offered as Record absence before every room and week, so Enter records an absence even when a room matches too', async () => {
+        const el = render({ absence: 'Record leave' });
+        const chosen = jest.fn();
+        el.addEventListener('choose', chosen);
+        await type(el, 'av');
+        expect(options(el).map((o) => [o.querySelector('.name').textContent, o.querySelector('.kind').textContent, o.dataset.action ?? ''])).toEqual([
+            ['Avery Brookfield', 'Record leave', 'absence'],
+            ['Blair Avens', 'Record leave', 'absence'],
+            ['Zoë Ávila', 'Record leave', 'absence'],
+            ['Cavern Room', 'Room', ''],
+            ['Avery Brookfield', 'Teacher', ''],
+            ['Blair Avens', 'Teacher', ''],
+            ['Zoë Ávila', 'Teacher', '']
+        ]);
+        // Each name is counted once.
+        expect(status(el)).toBe('4 matches');
+        options(el)[1].click();
+        await flush();
+        // "av" matches a room and teachers: Enter records the first teacher's absence, never opens the room.
+        await type(el, 'av');
+        await press(el, 'Enter');
+        await type(el, 'blair');
+        await press(el, 'ArrowDown');
+        await press(el, 'Enter');
+        // Only rooms match: Enter opens the room, as on any screen.
+        await type(el, 'cavern');
+        await press(el, 'Enter');
+        expect(chosen.mock.calls.map((c) => c[0].detail)).toEqual([
+            { kind: 'teacher', id: 't2', action: 'absence' },
+            { kind: 'teacher', id: 't1', action: 'absence' },
+            { kind: 'teacher', id: 't2' },
+            { kind: 'room', id: 'r4' }
+        ]);
+    });
+
     test('SHOW-66 a combobox: its list is named and controlled, the arrow keys move the active match, Enter chooses it', async () => {
         const el = render();
         const chosen = jest.fn();

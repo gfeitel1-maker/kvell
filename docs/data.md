@@ -5,7 +5,7 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 
 | Object | Holds | Parent |
 |---|---|---|
-| `Kvell_Center__c` | A location (D119): hours, open weekdays, words (JSON), absence reasons (one per line), default channel | none |
+| `Kvell_Center__c` | A location (D119): hours, open weekdays, words (JSON), absence reasons (one per line), default channel, the first setup's items marked done (`Setup_Done__c`, keys separated by semicolons, SETUP-106) | none |
 | `Kvell_Age_Group__c` | Children per teacher, nap children per teacher | Location |
 | `Kvell_Room__c` | Display order, active, child count (upper limit), nap start and end | Location |
 | `Kvell_Room_Age_Group__c` | One age group of a room (several allowed, strictest wins) | Room |

@@ -3,7 +3,8 @@
 /*
  * Search at the top (D94): the shared input, with its matches in a popover under it on the overlay
  * plane (a popover, so --kv-shadow-overlay, and a working surface that never lifts). Details open
- * nowhere: choosing a match goes to that teacher's or room's week (a place, like a link).
+ * nowhere: choosing a match goes to that teacher's or room's week (a place, like a link), or on
+ * Today to Record absence for that teacher (SHOW-90).
  */
 :host {
     display: block;

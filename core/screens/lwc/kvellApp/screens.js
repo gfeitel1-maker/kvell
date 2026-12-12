@@ -12,7 +12,7 @@ import { word, Word } from 'c/kvellWords';
  * The template still needs one `lwc:if` per screen, each attribute reading `target`.
  */
 export const SCREENS = [
-    { key: 'home', label: 'Today', group: 1, editor: 'c-kvell-first-run', takes: [], title: ({ firstRun }) => (firstRun ? 'Set up Kvell' : 'Today') },
+    { key: 'home', label: 'Today', group: 1, takes: [] },
     { key: 'day', label: 'Coverage', group: 1, takes: [] },
     { key: 'calendar', label: 'Calendar', group: 1, takes: [] },
     { key: 'rooms', label: (words) => Word('rooms', words), group: 2, component: 'c-kvell-rooms', takes: ['roomId', 'ageGroupId'] },
@@ -22,7 +22,8 @@ export const SCREENS = [
     // Today's failed message asks To send to open it (MSG-14, U3).
     { key: 'tosend', label: 'To send', group: 2, component: 'c-kvell-to-send', takes: ['messageId', 'write'] },
     { key: 'history', label: 'History', group: 2, takes: [] },
-    { key: 'setup', label: 'Setup', group: 3, editor: 'c-kvell-setup', takes: [] },
+    // Today's "Set up Kvell" opens one of its sections: the center, the import or Back up or move (SETUP-105).
+    { key: 'setup', label: 'Setup', group: 3, component: 'c-kvell-setup', editor: 'c-kvell-setup', takes: ['startSection'] },
     // Reached from the list of locations (SHOW-140), so it isn't in the list of screens.
     { key: 'locations', label: (words) => `All ${word('locations', words)}`, takes: [] },
     {

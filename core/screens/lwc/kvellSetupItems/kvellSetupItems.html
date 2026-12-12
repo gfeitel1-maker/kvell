@@ -1,0 +1,41 @@
+<template>
+    <!-- SETUP-104, SETUP-105: Today's "Set up Kvell" card, one row for each item still on Today. -->
+    <div lwc:if={shown} class="kv-card kv-surface group" data-group="setup-items">
+        <div class="kv-list-head">
+            <h2 class="kv-title" tabindex="-1" data-heading aria-label={headingName}>Set up Kvell<span class="count kv-muted" aria-hidden="true">{countText}</span></h2>
+        </div>
+        <p class="kv-label lead-in">{leadIn}</p>
+        <template for:each={rows} for:item="row">
+            <div key={row.key} class="kv-row kv-row_still" data-item={row.key}>
+                <span class="kv-row-what"><b>{row.label}</b><span>{row.line}</span></span>
+                <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
+                <span class="row-actions" role="group" aria-label={row.label}>
+                    <button class="kv-link kv-link_forward kv-focus" data-action="go" data-screen={row.go.screen} data-section={row.go.startSection} onclick={go}>{row.go.label}</button>
+                    <!-- SETUP-106: only a complete item can be marked done; it then leaves Today for Setup. -->
+                    <button lwc:if={row.canMark} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="mark-done" data-key={row.key} aria-label={row.markLabel} aria-disabled={row.markDisabled} onclick={mark}>Mark done</button>
+                </span>
+            </div>
+        </template>
+        <div class="kv-actions ways">
+            <!-- IMPORT-32: the import, in Setup; while setting up it drafts no messages to teachers. -->
+            <button class="kv-link kv-link_forward kv-focus" data-action="import" data-screen="setup" data-section="import" onclick={go}>Import from a spreadsheet</button>
+            <!-- FILE-9: before there is a center, a center kept in another Kvell starts from its file. -->
+            <button lwc:if={canOpenFile} class="kv-link kv-link_forward kv-focus" data-action="open-file" data-screen="setup" data-section="file" onclick={go}>Already use Kvell? Open a Kvell file</button>
+        </div>
+        <p class="kv-status kv-label status" role="status">{status}</p>
+    </div>
+
+    <!-- SETUP-107: Setup's "First setup", every item: one marked done tagged so, with its link; the others still on Today. -->
+    <div lwc:if={inSetup} class="first-setup" data-part="first-setup">
+        <h3 class="part">First setup</h3>
+        <template for:each={setupRows} for:item="row">
+            <div key={row.key} class="kv-row kv-row_still" data-item={row.key}>
+                <span class="kv-row-what"><b>{row.label}</b><span>{row.line}</span></span>
+                <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
+                <span lwc:if={row.go} class="row-actions" role="group" aria-label={row.label}>
+                    <button class="kv-link kv-link_forward kv-focus" data-action="go" data-screen={row.go.screen} data-section={row.go.startSection} onclick={go}>{row.go.label}</button>
+                </span>
+            </div>
+        </template>
+    </div>
+</template>

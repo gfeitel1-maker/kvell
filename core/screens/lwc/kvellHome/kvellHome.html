@@ -2,11 +2,13 @@
     <div class="home kv-enter" lwc:if={hasData} onkeydown={homeKey}>
         <!-- A phone (SHOW-69): what needs the admin now first, each item with its actions right under it. -->
         <section lwc:if={phone} class="middle" aria-label="Needs attention">
+            <!-- SETUP-104: while the center is being set up, "Set up Kvell" heads what needs attention (D148). -->
+            <c-kvell-setup-items lwc:if={settingUp} data={data} today={today} saved={saved} locations={locations} onsave={passSave} onnavigate={passNavigate} onfinished={setupFinished}></c-kvell-setup-items>
             <div lwc:if={view.todayNote} class="kv-card kv-surface kv-notice today-note">
                 <p role="status">{view.todayNote}</p>
                 <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={openNextDay}>Next open day</button>
             </div>
-            <!-- D110: just the box for finding a teacher who's out; its name is said to a screen reader and shown as its placeholder. -->
+            <!-- D110: on a phone, where the search is inside Menu, just the box for finding a teacher who's out (SHOW-69); its name is said to a screen reader and shown as its placeholder. -->
             <div class="kv-card kv-surface group absence find" data-group="absence">
                 <c-kvell-search data-search="absence" teachers={teachers} words={words} kinds="teachers" label={findLabel} onchoose={recordAbsence}></c-kvell-search>
             </div>
@@ -47,6 +49,8 @@
             </div>
         </section>
         <section lwc:else class="middle" aria-label="Needs attention">
+            <!-- SETUP-104: while the center is being set up, "Set up Kvell" heads what needs attention (D148). -->
+            <c-kvell-setup-items lwc:if={settingUp} data={data} today={today} saved={saved} locations={locations} onsave={passSave} onnavigate={passNavigate} onfinished={setupFinished}></c-kvell-setup-items>
             <div lwc:if={view.todayNote} class="kv-card kv-surface kv-notice today-note">
                 <p role="status">{view.todayNote}</p>
                 <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={openNextDay}>Next open day</button>
@@ -91,7 +95,7 @@
         </section>
 
         <aside class="right" aria-label="Actions">
-            <!-- D113: what happened to the message sent (or not to be sent) from here, once its card has gone. -->
+            <!-- D113: what happened to the message sent (or not to be sent) from here, once its card has gone; also that Kvell is set up (SETUP-106). -->
             <p class="kv-status kv-label" role="status" data-note="message-status">{messageStatus}</p>
             <!-- D113: a message chosen is reviewed and sent here, in To send's own card for it (`single`), never copied. A card
                  put away while its Send or Don't send waits stays, out of sight, until the answer comes, which is said above. -->
@@ -99,7 +103,7 @@
                 <c-kvell-to-send key={card.key} class={card.className} data-panel={card.panel} data-card={card.key} data={data} today={today} saved={saved}
                     single={card.id} onsave={passSave} onnavigate={passNavigate} onclose={cardClosed} onanswer={cardAnswered}></c-kvell-to-send>
             </template>
-            <!-- D102: the chosen item's actions, only once the admin chooses one, above the box for finding a teacher and Today's plan. -->
+            <!-- D102: the chosen item's actions, only once the admin chooses one, above Today's plan. -->
             <div lwc:if={chosenShown} class="kv-card kv-surface panel" data-panel="chosen">
                 <div class="kv-list-head"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></div>
                 <p lwc:if={view.chosen.detail} class="kv-label detail">{view.chosen.detail}</p>
@@ -108,12 +112,6 @@
                         data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
                 </template>
             </div>
-            <!-- U8, D110: the box for finding a teacher who's out heads the side column until an item is chosen, the same card as on a phone (SHOW-69, SHOW-90). -->
-            <template lwc:if={wide}>
-                <div class="kv-card kv-surface group absence find" data-group="absence">
-                    <c-kvell-search data-search="absence" teachers={teachers} words={words} kinds="teachers" label={findLabel} onchoose={recordAbsence}></c-kvell-search>
-                </div>
-            </template>
             <!-- Today's plan (D111): All rooms or Daily summary, then Print, Email and Text side by side, one hint saying what the chosen plan holds. -->
             <div class="kv-card kv-surface panel" data-panel="plan">
                 <div class="kv-list-head"><h2 class="kv-title">Today's plan</h2></div>

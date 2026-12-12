@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
-import { roundUp, emptyView } from 'c/kvellRoundUp';
-import { aWord } from 'c/kvellWords';
+import { roundUp, emptyView, sickReason } from 'c/kvellRoundUp';
 import { planText } from 'c/kvellPrintDay';
+import { aWord } from 'c/kvellWords';
+import { setupUnfinished } from 'c/kvellSetupItems';
 
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
 export const LINK_LIMIT = 2000;
@@ -24,24 +25,28 @@ export const openApp = {
  * is shaded with a full outline (D73), and choosing it again or Escape puts it back. No time grid here
  * (D71). The round-up itself is worked out in kvellRoundUp.
  *
- * The box for finding a teacher who's out heads the actions column (U8, D110); messages waiting and
- * those that failed to send are a group in the middle like the others (U3, U8). A message waiting,
+ * The actions column holds the chosen item's actions and Today's plan; a teacher who's out is found
+ * with the search at the top, which on Today offers to record their absence (D149, SHOW-90). Messages
+ * waiting and those that failed to send are a group in the middle like the others (U3, U8). A message waiting,
  * chosen, is reviewed and sent here in To send's own card for it (D113, `c-kvell-to-send single`); more
  * than a few are one row for To send. Today's plan is All rooms or Daily summary, to print, email or
  * text (D111): Email and Text open the admin's own apps with the plan filled in; Kvell sends nothing.
  *
+ * While the center is being set up, "Set up Kvell" (kvellSetupItems) heads what needs attention, on a
+ * phone too, until its items are marked done (D148, SETUP-104).
+ *
  * On a phone (`phone`, SHOW-69) it is one column of what needs the admin now: the box for finding a
- * teacher, the rooms under today, the messages, the time-off requests, setup needs and updates, each
+ * teacher who's out (the search being inside Menu there), the rooms under today, the messages, the time-off requests, setup needs and updates, each
  * item with its actions right under it, a thumb's height.
  *
  * Inputs: `data` (the rules input with its `range`), `today`, `phone`, `saved` (the answer to a change
- * sent with a token, for the message being sent here).
+ * sent with a token, for the message being sent here, and Set up Kvell's Mark done), `locations`.
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
  * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId?, messageId?, recordAbsence?, teacherId? }:
  * a time-off request opens on the Time off screen, a setup need on the screen where it is fixed
  * (Rooms, with `roomId` or `ageGroupId` for the one to fix, or Teachers); "Review and send"
- * opens To send, and a failed message opens there with its `messageId`; a teacher found in the box
- * opens Time off's Record absence with `recordAbsence` { date, reason, teacherId }. `save` { change }:
+ * opens To send, and a failed message opens there with its `messageId`; on a phone a teacher found in
+ * the box opens Time off's Record absence with `recordAbsence` { date, reason, teacherId }. `save` { change }:
  * the message card's changes (its text, channel, Send, Don't send), passed on as To send sends them.
  */
 export default class KvellHome extends LightningElement {
@@ -49,6 +54,7 @@ export default class KvellHome extends LightningElement {
     input = { data: undefined, today: undefined, chosen: null };
     @api phone = false;
     @api saved;
+    @api locations = []; // every location the admin can open; with several, "Set up Kvell" names this one
     planStatus = '';
     fallback = '';
     // D113: To send's cards for messages: the one shown, and any put away while a decision sent from
@@ -86,24 +92,6 @@ export default class KvellHome extends LightningElement {
     change(changes) {
         this.input = { ...this.input, ...changes };
         this.view = homeView(roundUp(this.input));
-    }
-
-    get words() {
-        return this.input.data?.words;
-    }
-
-    get teachers() {
-        return this.input.data?.teachers ?? [];
-    }
-
-    /** D110: the box's name, said to a screen reader and shown in it as what to type. */
-    get findLabel() {
-        return `Find ${aWord('teacher', this.words)} who's out`;
-    }
-
-    /** Not a phone: the box for finding a teacher sits in the actions column (U8); on a phone it heads the one column. */
-    get wide() {
-        return !this.phone;
     }
 
     /**
@@ -197,12 +185,34 @@ export default class KvellHome extends LightningElement {
         openApp.go(href);
     }
 
+    get words() {
+        return this.input.data?.words;
+    }
+
+    get teachers() {
+        return this.input.data?.teachers ?? [];
+    }
+
+    /** D110: the phone's box's name, said to a screen reader and shown in it as what to type. */
+    get findLabel() {
+        return `Find ${aWord('teacher', this.words)} who's out`;
+    }
+
     /**
-     * A teacher found in the box (SHOW-69, SHOW-90, D110): Time off's Record absence with them chosen,
-     * dated today, the center's own "Sick" reason handed on when its list has one (never shown here, D25).
+     * Set up Kvell's last item was marked done and its card has gone (SETUP-106): said in the actions
+     * column's status line, focus on Today's first heading.
+     */
+    setupFinished(event) {
+        this.messageStatus = event.detail.text;
+        this.focusHeading = '*';
+    }
+
+    /**
+     * A teacher found in the phone's box (SHOW-69, SHOW-90, D110): Time off's Record absence with them
+     * chosen, dated today, the center's own "Sick" reason handed on when its list has one (never shown, D25).
      */
     recordAbsence(event) {
-        const recordAbsence = { date: this.input.today, reason: this.view.absenceReason, teacherId: event.detail.id };
+        const recordAbsence = { date: this.input.today, reason: sickReason(this.input.data ?? {}), teacherId: event.detail.id };
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', recordAbsence } }));
     }
 
@@ -219,6 +229,11 @@ export default class KvellHome extends LightningElement {
 
     get hasData() {
         return Boolean(this.input.data && this.input.today);
+    }
+
+    /** SETUP-104, SETUP-108: "Set up Kvell" heads the column while setting up the center isn't finished. */
+    get settingUp() {
+        return setupUnfinished(this.input.data);
     }
 
     /**
@@ -405,7 +420,8 @@ export default class KvellHome extends LightningElement {
         if (this.focusHeading) {
             const key = this.focusHeading;
             this.focusHeading = null;
-            this.template.querySelector(`[data-heading="${key}"]`)?.focus();
+            // '*': Today's first heading, once Set up Kvell has gone (SETUP-106).
+            this.template.querySelector(key === '*' ? '[data-heading]' : `[data-heading="${key}"]`)?.focus();
         }
         if (!this.toPrint) return;
         this.toPrint = false;

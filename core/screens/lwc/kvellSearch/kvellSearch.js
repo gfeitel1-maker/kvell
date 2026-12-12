@@ -44,8 +44,9 @@ export function findByName({ teachers = [], rooms = [], query, kinds = 'both', s
  * Inputs: `teachers`, `rooms` (the rules' records), `words` (the center's words), `kinds` ('both',
  * or 'teachers' to find teachers only), `label` (the box's name), `labelShown` (show the label above
  * the box; otherwise it is said to a screen reader only and shown as the box's placeholder),
- * `shortcut` (the box answers Ctrl/Cmd+K, said to a screen reader).
- * Event: `choose` { kind: 'teacher' | 'room', id }: the box empties and its list closes.
+ * `shortcut` (the box answers Ctrl/Cmd+K, said to a screen reader), `absence` (on Today, "Record
+ * absence": each teacher found is offered with it first, before the rooms and weeks, SHOW-90).
+ * Event: `choose` { kind: 'teacher' | 'room', id, action? ('absence') }: the box empties and its list closes.
  * Method: `focusInput()` puts focus in the box.
  */
 export default class KvellSearch extends LightningElement {
@@ -56,6 +57,7 @@ export default class KvellSearch extends LightningElement {
     @api label;
     @api labelShown = false;
     @api shortcut = false;
+    @api absence = ''; // on Today, "Record absence": each teacher found is offered with it, first (SHOW-90)
 
     query = '';
     open = false;
@@ -92,13 +94,17 @@ export default class KvellSearch extends LightningElement {
     }
 
     get options() {
-        const { matches } = this.found;
+        // On Today (`absence`), each teacher found is offered first to record their absence, before every
+        // room and week, so typing a name and pressing Enter always records an absence (SHOW-90).
+        const found = this.found.matches;
+        const offers = this.absence ? found.filter((m) => m.kind === 'teacher').map((m) => ({ ...m, action: 'absence' })) : [];
+        const matches = [...offers, ...found];
         const at = Math.min(this.active, matches.length - 1);
         return matches.map((m, i) => ({
             ...m,
-            key: `${m.kind}-${m.id}`,
+            key: `${m.action ?? m.kind}-${m.id}`,
             domId: `found-${i}`,
-            kindWord: Word(m.kind, this.words),
+            kindWord: m.action ? this.absence : Word(m.kind, this.words),
             selected: String(i === at),
             className: `option${i === at ? ' option_active' : ''}`
         }));
@@ -148,7 +154,7 @@ export default class KvellSearch extends LightningElement {
     get statusText() {
         if (!this.listOpen) return '';
         if (this.noMatches) return this.noMatchText;
-        const n = this.options.length;
+        const n = this.options.filter((o) => !o.action).length;
         return `${n} ${n === 1 ? 'match' : 'matches'}${this.moreText ? `. ${this.moreText}` : ''}`;
     }
 
@@ -207,16 +213,16 @@ export default class KvellSearch extends LightningElement {
     }
 
     pick(event) {
-        const { kind, id } = event.currentTarget.dataset;
-        this.choose({ kind, id });
+        const { kind, id, action } = event.currentTarget.dataset;
+        this.choose({ kind, id, action });
     }
 
-    choose({ kind, id }) {
+    choose({ kind, id, action }) {
         this.query = '';
         this.open = false;
         this.active = 0;
         const input = this.template.querySelector('input');
         input.value = '';
-        this.dispatchEvent(new CustomEvent('choose', { detail: { kind, id } }));
+        this.dispatchEvent(new CustomEvent('choose', { detail: action ? { kind, id, action } : { kind, id } }));
     }
 }

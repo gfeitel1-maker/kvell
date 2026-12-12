@@ -27,7 +27,7 @@ function everything() {
     });
     const room = data.rooms[0].id;
     data.overrides = [{ id: 'ov', roomId: room, date: '2026-12-07', start: '09:00', end: '10:00', note: 'Fine', by: 'Dana', byId: 'u1', at: '2026-12-06T10:00:00.000Z' }];
-    data.center = { ...data.center, name: 'Example Center', timeZone: 'America/New_York', kvellEmail: 'kvell@example.invalid', specialDays: [{ id: 'sd', date: '2026-12-24', label: 'Closed', closed: true, skippedDates: [], roomIds: [room] }] };
+    data.center = { ...data.center, name: 'Example Center', timeZone: 'America/New_York', kvellEmail: 'kvell@example.invalid', setupDone: ['center', 'rooms'], specialDays: [{ id: 'sd', date: '2026-12-24', label: 'Closed', closed: true, skippedDates: [], roomIds: [room] }] };
     return data;
 }
 
@@ -44,6 +44,8 @@ describe('saving a Kvell file', () => {
         const { file } = await saved();
         for (const [list, n] of Object.entries({ covers: 1, absences: 1, requests: 2, messages: 1, messageTemplates: 1, overrides: 1, specialDays: 1 })) expect([list, file.counts[list]]).toEqual([list, n]);
         expect(file).toMatchObject({ kvellFile: 1, id: ID, location: 'Example Center', records: { words: { room: 'class' } } });
+        // SETUP-106: the items of the first setup marked done travel with the center.
+        expect(file.records.center.setupDone).toEqual(['center', 'rooms']);
         expect(file.records.absences[0]).toEqual({ ref: 'absences-1', teacherId: expect.stringMatching(/^teachers-\d+$/), date: '2026-12-08', reason: 'Private reason', requestId: 'requests-1' });
         // A message's day as it was, which names its rooms, is in the file's names too.
         expect(JSON.parse(file.records.messages[0].before).map((s) => s.roomId ?? s.roomIds)).toEqual(['rooms-2', ['programs-1', 'gone']]);
@@ -146,6 +148,7 @@ describe('opening a Kvell file', () => {
         expect(door.records.centers).toEqual([expect.objectContaining({ Name: 'New Example' })]);
         // FILE-7: what this copy's own is isn't taken over, and a sent message stays sent, when it was.
         expect(door.records.centers[0].Kvell_Email__c).toBeUndefined();
+        expect(door.records.centers[0].Setup_Done__c).toBe('center;rooms');
         expect(door.records.messages[0]).toMatchObject({ Status__c: 'Sent', Sent_At__c: '2026-12-07T10:00:00.000Z' });
         expect(JSON.parse(door.records.messages[0].Before__c).map((s) => s.roomId ?? s.roomIds[0])).toEqual([door.records.rooms.find((r) => r.Name === 'Pre-K').Id, door.records.programs.find((p) => p.Name === 'Saturday Family Gym').Id]);
         // A file saved from the new one holds the same.
