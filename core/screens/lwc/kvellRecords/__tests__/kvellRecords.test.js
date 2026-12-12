@@ -43,6 +43,7 @@ describe('Salesforce records to rules input', () => {
             timeZone: 'America/New_York',
             channels: [],
             defaultChannel: null,
+            setupDone: [],
             specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], roomIds: ['r1'] }]
         });
         expect(data.words).toEqual({ room: 'classroom' });
@@ -55,6 +56,14 @@ describe('Salesforce records to rules input', () => {
         expect(data.usualBlocks.map((b) => [b.kind, b.weekday])).toEqual([['room', 1], ['room', 1], ['onShift', 1], ['break', 1]]);
         expect(data.usualBlocks[1].effectiveFrom).toBe('2026-09-01');
         expect(data.absences[0]).toEqual({ id: 'a1', teacherId: 't1', date: MONDAY, start: null, end: null, reason: 'Sick', requestId: undefined });
+    });
+
+    test('SETUP-106 the items marked done are read from the center and written back, a blank one clearing it', () => {
+        const raw = records();
+        raw.centers[0].Setup_Done__c = 'center; rooms;;';
+        expect(toCenterData(raw).center.setupDone).toEqual(['center', 'rooms']);
+        expect(toRecordFields('center', { id: 'c1', setupDone: ['center', 'rooms'] }).fields).toEqual({ Id: 'c1', Setup_Done__c: 'center;rooms' });
+        expect(toRecordFields('center', { id: 'c1', setupDone: [] }).fields).toEqual({ Id: 'c1', Setup_Done__c: null });
     });
 
     test('DATA-26 R26 daily child counts in Salesforce are left unread and unused', () => {

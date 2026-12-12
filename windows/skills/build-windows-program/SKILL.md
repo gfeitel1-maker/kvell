@@ -29,7 +29,7 @@ step 5.
    on a Mac, then `codesign --sign - --force <folder>/kvell-here`. Run it with
    `KVELL_DATA=<an empty folder> KVELL_NO_BROWSER=1 <folder>/kvell-here`, open the address in
    `<that empty folder>/running.json`,
-   and see the first setup. Run it again: it says Kvell is already open, and starts nothing.
+   and see Today with "Set up Kvell". Run it again: it says Kvell is already open, and starts nothing.
 5. **On Windows.** Copy Kvell.exe there and double-click it. Windows may say it protected the
    computer: "More info", then "Run anyway". A black window says Kvell is open, and the browser opens
    at Kvell. Closing that window stops Kvell, after saving. The file is in `%LOCALAPPDATA%\Kvell`.

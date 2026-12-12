@@ -28,7 +28,7 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
    their locations come with putting it there: who may sign in and who oversees are its steps 6 and 7.
 6. **Try it as the center will:** before handing over, do one morning's work on the same build in the
    preview or the builders' own place (record an absence, assign a cover, see the day). Then open
-   Kvell in the center's place and check it opens: the first setup when it is empty, or their day when
-   they brought a Kvell file. Made-up records never go into a center's place. Say what you saw.
+   Kvell in the center's place and check it opens on Today: with "Set up Kvell" when it is empty, or
+   their day when they brought a Kvell file. Made-up records never go into a center's place. Say what you saw.
 7. **Hand over:** what was built, from which commit, where it runs, how to back it up (Setup, "Back
    up or move"), and what the part's sheet says doesn't work there yet.

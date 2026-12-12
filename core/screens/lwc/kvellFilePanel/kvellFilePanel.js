@@ -23,7 +23,7 @@ const LARGEST = 50000000; // bytes: a center of a hundred teachers, years on, is
  * and a Kvell file opened as a new location. The frame does the work (kvellFile.fileWork), so it goes on
  * whatever screen is shown.
  *
- * Inputs: `data`, `work` (what fileWork last showed), `openOnly` (the first setup: nothing to save yet).
+ * Inputs: `data`, `work` (what fileWork last showed), `openOnly` (before there is a center: nothing to save yet, FILE-9).
  * Event: `kvellfile` with { do: 'save', id }, { do: 'open', file, name } or { do: 'go', location }.
  */
 export default class KvellFilePanel extends LightningElement {

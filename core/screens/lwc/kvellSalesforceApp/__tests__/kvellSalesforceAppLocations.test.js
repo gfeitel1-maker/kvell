@@ -472,7 +472,7 @@ describe('none to open', () => {
         expect([alertSaid(el), app(el).data.center.name]).toEqual([undefined, 'Maple Example']);
     });
 
-    test('ACCESS-47 losing the last one leaves what is shown, refuses every save and never begins the first setup', async () => {
+    test('ACCESS-47 losing the last one leaves what is shown, refuses every save and never shows Set up Kvell', async () => {
         onlyChosen('birch');
         const el = await opened();
         const { data } = app(el);
@@ -489,7 +489,7 @@ describe('none to open', () => {
         expect(applyChange).not.toHaveBeenCalled();
         expect([app(el).saved.ok, app(el).saved.error, alertSaid(el)]).toEqual([false, shut, shut]);
         await openScreen(el, 'home');
-        expect([inApp(el, 'c-kvell-first-run'), inApp(el, 'c-kvell-home') !== null]).toEqual([null, true]);
+        expect([inApp(el, 'c-kvell-home') !== null, inApp(el, 'c-kvell-home').shadowRoot.querySelector('c-kvell-setup-items')]).toEqual([true, null]);
         expect(door.records.centers).toHaveLength(3);
         expect(roomAt('birch-room-01').Child_Count__c).not.toBe(5);
     });
@@ -541,7 +541,7 @@ describe('none to open', () => {
         expect([app(el).location, setup(el).querySelector('[data-field="name"]').value]).toEqual(['birch', 'Birch Renamed']);
     });
 
-    test('ACCESS-47 a first setup left open makes no location, whether another is there to open or not', () => {
+    test('ACCESS-47 a new center left being set up in another tab makes no location, whether another is there to open or not', () => {
         onlyChosen();
         const first = { seen: door.now(), steps: [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Ours' } }] };
         expect(door.apply(first).message).toBe(`${NONE} Nothing was saved.`);
@@ -983,7 +983,7 @@ describe('SETUP-98 adding a location', () => {
     };
     const error = (el) => setup(el).querySelector('#location-error, [id^="location-error"]')?.textContent;
 
-    test('its name, then it is shown, on its first setup, with the last one\'s hours and time zone to start from', async () => {
+    test('SETUP-104 its name, then it is shown, Today saying Set up Kvell, with the last one\'s hours and time zone to start from', async () => {
         const el = await opened();
         await choose(el, 'maple');
         await start(el);
@@ -997,7 +997,7 @@ describe('SETUP-98 adding a location', () => {
         expect(pickerName(el)).toBe('Cedar Example');
         expect(app(el).data.center).toMatchObject({ name: 'Cedar Example', openTime: '06:30', closeTime: '18:30', timeZone: 'America/Los_Angeles' });
         expect(app(el).data.rooms).toEqual([]);
-        expect(inApp(el, 'c-kvell-first-run')).not.toBeNull();
+        expect([inApp(el, '.title').textContent, inApp(el, 'c-kvell-home').shadowRoot.querySelector('c-kvell-setup-items') !== null]).toEqual(['Today', true]);
         expect(door.history.at(-1)).toMatchObject({ label: 'Added Cedar Example', area: 'Setup', location: app(el).location });
         expect(app(el).undoable).toBeNull(); // HIST-23: never offered to Undo
     });
@@ -1133,12 +1133,12 @@ describe('SETUP-98 adding a location', () => {
 });
 
 describe('SETUP-103 ACCESS-48 removing an empty location', () => {
-    const tool = (el) => inApp(el, 'c-kvell-first-run').shadowRoot.querySelector('c-kvell-remove-location').shadowRoot;
+    const tool = (el) => setup(el).querySelector('c-kvell-remove-location').shadowRoot;
     const press = async (el, action, rounds = 30) => {
         tool(el).querySelector(`[data-action="${action}"]`).click();
         await settle(rounds);
     };
-    /** Cedar Example, just added and shown on its first setup. */
+    /** Cedar Example, just added, with Setup's center section open on it. */
     const onCedar = async () => {
         const el = await opened();
         await openScreen(el, 'setup');
@@ -1150,6 +1150,7 @@ describe('SETUP-103 ACCESS-48 removing an empty location', () => {
         setup(el).querySelector('[data-action="add-location"]').click();
         await settle(30);
         expect(pickerName(el)).toBe('Cedar Example');
+        await openScreen(el, 'setup');
         applyChange.mockClear();
         return el;
     };

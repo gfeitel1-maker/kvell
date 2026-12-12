@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { addDays, weekdayOf, dayStatus, nextOpenDay } from 'c/coverageRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
-import { roundUp } from 'c/kvellRoundUp';
+import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
@@ -331,9 +331,19 @@ export default class KvellApp extends LightningElement {
      * A teacher or room chosen in the search (SHOW-65): their week, at once (changes save as the
      * admin works, SHOW-134); only an import still saving says so and stays (SHOW-35).
      */
+    /** On Today the search offers, first for each teacher found, to record their absence (SHOW-90). */
+    get absenceOffer() {
+        return this.isHome ? `Record ${word('absence', this.words)}` : '';
+    }
+
     openFound(event) {
-        const { kind, id } = event.detail;
+        const { kind, id, action } = event.detail;
         this.menuOpen = false;
+        if (action === 'absence') {
+            // SHOW-92: Time off's Record absence, dated today, the center's own "Sick" reason handed on (never shown on Today, D25).
+            this.show({ screen: 'leave', recordAbsence: { date: this.today, reason: sickReason(this.data ?? {}), teacherId: id } });
+            return;
+        }
         const target = kind === 'room' ? { screen: 'room', roomId: id } : { screen: 'teacher', teacherId: id };
         const label = kind === 'room' ? this.roomName(id) : this.teacherName(id);
         if (this.mustStay(`${kind}:${id}`, label)) return;
@@ -386,9 +396,6 @@ export default class KvellApp extends LightningElement {
         event.preventDefault();
         this.undo();
     }
-
-    firstRun = false; // the first setup shows on Today: the center had no rooms or no teachers (SETUP-60)
-    firstRunFinished = false; // Open Today was pressed: the first setup doesn't come back in this tab
 
     leaveNote = ''; // said when a screen is chosen while an import is still saving (SHOW-35)
     leavingTo = null; // that screen: chosen again, the frame goes there, stopping the import part way
@@ -554,22 +561,6 @@ export default class KvellApp extends LightningElement {
 
     get isHome() {
         return this.screen === 'home';
-    }
-
-    /** Today shows the first setup while it is open, the round-up otherwise (SETUP-60). */
-    get isFirstRun() {
-        return this.isHome && this.firstRun;
-    }
-
-    get isRoundUp() {
-        return this.isHome && !this.firstRun;
-    }
-
-    /** Open Today in the first setup: the round-up from now on, with focus on its title. */
-    finishFirstRun() {
-        this.firstRun = false;
-        this.firstRunFinished = true;
-        this.focusNext = 'title';
     }
 
     get isDay() {
@@ -771,7 +762,7 @@ export default class KvellApp extends LightningElement {
 
     get title() {
         const screen = screenOf(this.screen);
-        return screen.title ? screen.title({ data: this.state.data, target: this.target, words: this.words, firstRun: this.firstRun }) : labelOf(screen, this.words);
+        return screen.title ? screen.title({ data: this.state.data, target: this.target, words: this.words }) : labelOf(screen, this.words);
     }
 
     /** The date shown: the day, or on Week and Month the week or month holding it (SHOW-41). */
@@ -865,7 +856,7 @@ export default class KvellApp extends LightningElement {
         this.show(event.detail);
     }
 
-    /** While an import is still saving (Today's first setup, Setup), the first choice of `key` says so and stays (SHOW-35). */
+    /** While an import is still saving (in Setup), the first choice of `key` says so and stays (SHOW-35). */
     mustStay(key, label) {
         const tag = screenOf(this.screen)?.editor;
         const editor = tag && this.template.querySelector(tag);
@@ -970,9 +961,6 @@ export default class KvellApp extends LightningElement {
         const { data, date, request, screen, view } = this.state;
         // Week and Month plan their own days (kvellCalendar), so only the day views plan here.
         const dayView = view === 'rooms' || view === 'teachers';
-        // A center with no rooms or no teachers opens on the first setup instead of an empty day; it
-        // stays open (as rooms and teachers arrive) until Open Today is pressed (SETUP-60).
-        if (data && data !== before.data && !this.firstRunFinished && (!(data.rooms ?? []).length || !(data.teachers ?? []).length)) this.firstRun = true;
         // The day is planned on Coverage's day views, and on Today while a phone's Assign cover is open (SHOW-70).
         const planned = (screen === 'day' && dayView) || (screen === 'home' && Boolean(request));
         // ACT-2: planned only when its records are held; asked again only when what it depends on changed.

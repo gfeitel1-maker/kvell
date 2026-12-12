@@ -766,11 +766,13 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('[data-panel="record"]')).toBeNull();
     });
 
-    test('SHOW-92 a teacher found in Today\'s Record absence opens Time off on its absences with Record absence open, them chosen, dated today, the Sick reason chosen and focus on the date', async () => {
+    test('SHOW-90 SHOW-92 on Today the search at the top offers Record absence; a teacher chosen so opens Time off on its absences with Record absence open, them chosen, dated today, the Sick reason chosen and focus on the date', async () => {
         const data = smallCenter();
         const el = render({ ...data, center: { ...data.center, absenceReasons: ['Planned leave', ' sick '] } });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-home').shadowRoot.querySelector('[data-group="absence"] c-kvell-search').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ben' } }));
+        const search = el.shadowRoot.querySelector('.toolbar c-kvell-search');
+        expect(search.absence).toBe('Record absence');
+        search.dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ben', action: 'absence' } }));
         await flush();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
@@ -793,6 +795,13 @@ describe('Kvell app shell, home', () => {
         await flush();
         const plain = el.shadowRoot.querySelector('c-kvell-leave');
         expect([plain.recordAbsence, plain.shadowRoot.querySelector('[data-panel="record"]'), el.shadowRoot.activeElement]).toEqual([null, null, el.shadowRoot.querySelector('.title')]);
+        // Only Today's search offers it; elsewhere a teacher found opens their week (SHOW-65).
+        expect(el.shadowRoot.querySelector('.toolbar c-kvell-search').absence).toBe('');
+        go(el, 'home');
+        await flush();
+        const words = render({ ...data, words: { absence: 'leave' } });
+        await flush();
+        expect(words.shadowRoot.querySelector('.toolbar c-kvell-search').absence).toBe('Record leave');
     });
 
     test('SHOW-24 moving to a screen focuses its title, from the list of screens as from inside another screen', async () => {
@@ -1237,56 +1246,50 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
     });
 });
 
-describe('SETUP-60 a center with no rooms or no teachers opens on the first setup', () => {
+describe('SETUP-104 Today is always Today, Set up Kvell on it while the center is being set up', () => {
     const q = (el, selector) => el.shadowRoot.querySelector(selector);
     const emptyCenter = () => ({
-        center: { name: 'New Center', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/New_York', specialDays: [] },
+        center: { id: 'ctr', name: 'New Center', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/New_York', specialDays: [] },
         ageGroups: [], rooms: [], teachers: [], usualBlocks: [], absences: [], covers: [], dailyCounts: []
     });
+    const card = (el) => q(q(el, 'c-kvell-home'), 'c-kvell-setup-items');
 
-    test('SETUP-60 Today shows the first setup, titled Set up Kvell, until Open Today, even once rooms and teachers arrive', async () => {
+    test('SETUP-104 SETUP-105 a new center opens on Today with Set up Kvell; its links open Setup at the section asked; it never takes Today over', async () => {
         const el = render(emptyCenter());
         await flush();
-        const first = () => q(el, 'c-kvell-first-run');
-        expect([q(el, '.title').textContent, Boolean(first()), q(el, 'c-kvell-home')]).toEqual(['Set up Kvell', true, null]);
-        // Its saves go where every screen's go, and the answers come back to it.
+        expect([q(el, '.title').textContent, Boolean(q(el, 'c-kvell-home')), Boolean(card(el))]).toEqual(['Today', true, true]);
+        // Mark done goes where every screen's saves go, and the answers come back to it.
         const saved = jest.fn();
         el.addEventListener('save', saved);
-        first().dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [], token: 'import-1' } } }));
-        expect(saved.mock.calls[0][0].detail.change.token).toBe('import-1');
-        el.saved = { token: 'import-1', ok: true };
+        card(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'center', record: { id: 'ctr', setupDone: ['center'] }, token: 'setupDone-1' } } }));
+        expect(saved.mock.calls[0][0].detail.change.token).toBe('setupDone-1');
+        el.saved = { token: 'setupDone-1', ok: true };
         await flush();
-        expect(first().saved).toEqual({ token: 'import-1', ok: true });
-        // Rooms and teachers arriving don't take the first setup away.
-        el.data = smallCenter();
+        expect(card(el).saved).toEqual({ token: 'setupDone-1', ok: true });
+        card(el).dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'setup', startSection: 'import' } }));
         await flush();
-        expect(Boolean(first())).toBe(true);
-        // A spreadsheet still saving there stops a move to another screen (SHOW-35).
-        first().isStillSaving = () => true;
-        go(el, 'rooms');
         await flush();
-        expect(q(el, '.leave-status').textContent).toBe('The import is still saving. Choosing Rooms again will stop it partway.');
-        first().isStillSaving = () => false;
-        first().dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
-        await flush();
-        expect(q(el, '.title').textContent).toBe('Teachers');
+        expect(q(el, '.title').textContent).toBe('Setup');
+        expect(q(el, 'c-kvell-setup').startSection).toBe('import');
         go(el, 'home');
         await flush();
-        expect(Boolean(first())).toBe(true);
-        first().dispatchEvent(new CustomEvent('finish'));
+        // Rooms and teachers arriving with nothing marked: Today as it always was, no card.
+        el.data = { ...smallCenter(), center: { ...smallCenter().center, id: 'ctr' } };
         await flush();
-        expect([q(el, '.title').textContent, first(), Boolean(q(el, 'c-kvell-home'))]).toEqual(['Today', null, true]);
-        expect(el.shadowRoot.activeElement).toBe(q(el, '.title'));
-        // Finished: records with no teachers later in the same visit don't bring it back.
-        el.data = { ...smallCenter(), teachers: [] };
+        expect([q(el, '.title').textContent, card(el)]).toEqual(['Today', null]);
+        // One marked, not all: it stays until every item is marked.
+        el.data = { ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', setupDone: ['center'] } };
         await flush();
-        expect(first()).toBeNull();
+        expect(Boolean(card(el))).toBe(true);
+        el.data = { ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', setupDone: ['center', 'ageGroups', 'rooms', 'teachers'] } };
+        await flush();
+        expect(card(el)).toBeNull();
     });
 
-    test('SETUP-60 a center with rooms and teachers opens on the round-up as before', async () => {
+    test('SETUP-108 a center with rooms and teachers that never marked anything opens on Today as before', async () => {
         const el = render();
         await flush();
-        expect([q(el, '.title').textContent, q(el, 'c-kvell-first-run')]).toEqual(['Today', null]);
+        expect([q(el, '.title').textContent, card(el)]).toEqual(['Today', null]);
     });
 });
 

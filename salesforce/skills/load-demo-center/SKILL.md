@@ -20,7 +20,7 @@ example center is invented (`core/preview/centers/`, DATA-20); never load real s
    | `split` | split shifts, a teacher in two rooms, a mixed-age room, a 6:30 AM room and a 6:30 PM room |
    | `large` | 60 rooms in two buildings, 140 teachers with 10 substitutes, short Fridays, one room shut on Wednesday afternoons (about 1,600 records) |
    | `messy` | missing emails, an inactive room still in use, overlapping blocks, a teacher leaving, one starting |
-   | `empty` | nothing: loads no records, so Kvell opens on first-run setup |
+   | `empty` | nothing: loads no records, so Today opens with "Set up Kvell" |
 2. **Choose the demo day.** It defaults to the coming Monday (today, if today is Monday). It must
    be a real date, Monday to Friday; the loader refuses anything else before it sends a record.
    Absences, covers, a daily count and a field trip land on that day; every other weekday shows the
@@ -42,7 +42,7 @@ example center is invented (`core/preview/centers/`, DATA-20); never load real s
    the partial records is deleting data, so ask the person first.
 6. **Check** in the Kvell tab: go to the demo day. The demo center shows 30 rooms, with short
    stretches marked where teachers are out; another center shows its own rooms (6, or 60 for
-   `large`), and `empty` opens on Setup's first-run screen.
+   `large`), and `empty` opens on Today with "Set up Kvell".
 
 How it works: `core/preview/demoRecords.js` turns a center into records for `sf data import tree`;
 `scripts/demoRecords.test.js` and `scripts/exampleCenters.test.js` prove the records, read back,

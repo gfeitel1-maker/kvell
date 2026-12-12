@@ -10,7 +10,7 @@ public with sharing class KvellFile {
 
     /** Each list of a file: the object, and the fields kvellRecords reads (salesforce/metadata.test.js checks them). */
     private static final Map<String, List<String>> LISTS = new Map<String, List<String>>{
-        'centers' => new List<String>{ 'Kvell_Center__c', 'Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c, Absence_Reasons__c, Channels__c, Default_Channel__c' },
+        'centers' => new List<String>{ 'Kvell_Center__c', 'Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c, Absence_Reasons__c, Channels__c, Default_Channel__c, Setup_Done__c' },
         'ageGroups' => new List<String>{ 'Kvell_Age_Group__c', 'Name, Children_Per_Teacher__c, Nap_Children_Per_Teacher__c' },
         'rooms' => new List<String>{ 'Kvell_Room__c', 'Name, Display_Order__c, Active__c, Child_Count__c, Nap_Start__c, Nap_End__c, Open_Time__c, Close_Time__c' },
         'roomAgeGroups' => new List<String>{ 'Kvell_Room_Age_Group__c', 'Room__c, Age_Group__c' },

@@ -87,6 +87,36 @@ describe('search at the top', () => {
         expect([box(el).value, options(el).length, box(el).getAttribute('aria-expanded')]).toEqual(['', 0, 'false']);
     });
 
+    test('SHOW-90 on Today each teacher found is offered first as Record absence, then as their week; rooms once; Enter on the first records the absence', async () => {
+        const el = render({ absence: 'Record leave' });
+        const chosen = jest.fn();
+        el.addEventListener('choose', chosen);
+        await type(el, 'av');
+        expect(options(el).map((o) => [o.querySelector('.name').textContent, o.querySelector('.kind').textContent, o.dataset.action ?? ''])).toEqual([
+            ['Cavern Room', 'Room', ''],
+            ['Avery Brookfield', 'Record leave', 'absence'],
+            ['Avery Brookfield', 'Teacher', ''],
+            ['Blair Avens', 'Record leave', 'absence'],
+            ['Blair Avens', 'Teacher', ''],
+            ['Zoë Ávila', 'Record leave', 'absence'],
+            ['Zoë Ávila', 'Teacher', '']
+        ]);
+        // Each name is counted once.
+        expect(status(el)).toBe('4 matches');
+        options(el)[3].click();
+        await flush();
+        await type(el, 'blair');
+        await press(el, 'Enter');
+        await type(el, 'blair');
+        await press(el, 'ArrowDown');
+        await press(el, 'Enter');
+        expect(chosen.mock.calls.map((c) => c[0].detail)).toEqual([
+            { kind: 'teacher', id: 't2', action: 'absence' },
+            { kind: 'teacher', id: 't2', action: 'absence' },
+            { kind: 'teacher', id: 't2' }
+        ]);
+    });
+
     test('SHOW-66 a combobox: its list is named and controlled, the arrow keys move the active match, Enter chooses it', async () => {
         const el = render();
         const chosen = jest.fn();

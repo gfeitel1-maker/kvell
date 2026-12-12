@@ -1,0 +1,60 @@
+@import 'c/kvellStyles';
+
+/*
+ * "Set up Kvell" on Today (D148): one of Today's own cards, its rows the shared list rows, each with
+ * its link and, once complete, a small secondary Mark done. Nothing here restyles Today itself.
+ */
+.group {
+    display: grid;
+    overflow: hidden;
+}
+
+/* The count sits beside the title, quieter than it, as on Today's other cards. */
+.count {
+    margin-left: var(--kv-space-1);
+    font-weight: 400;
+}
+
+.lead-in {
+    margin: 0;
+    padding: 0 var(--kv-space-4) var(--kv-space-3);
+    overflow-wrap: anywhere;
+}
+
+/* A row's link and Mark done sit at its end, wrapping under its words when the column is narrow. */
+.group .kv-row {
+    flex-wrap: wrap;
+}
+
+.row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+.ways {
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.status:not(:empty) {
+    padding: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+/* Setup's "First setup": a small part of the center's section, its rows the same list rows. */
+.first-setup {
+    display: grid;
+    margin-top: var(--kv-space-5);
+}
+
+.part {
+    margin: 0 0 var(--kv-space-2);
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.first-setup .kv-row {
+    padding-left: 0;
+    padding-right: 0;
+}

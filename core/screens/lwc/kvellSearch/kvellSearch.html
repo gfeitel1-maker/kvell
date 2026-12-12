@@ -26,7 +26,7 @@
         <div class="popup kv-card kv-surface" hidden={popupHidden}>
             <ul id="search-list" class="list" role="listbox" aria-label={listLabel} hidden={listHidden}>
                 <template for:each={options} for:item="o">
-                    <li key={o.key} id={o.domId} role="option" class={o.className} aria-selected={o.selected} data-kind={o.kind} data-id={o.id} onmousedown={holdFocus} onclick={pick}>
+                    <li key={o.key} id={o.domId} role="option" class={o.className} aria-selected={o.selected} data-kind={o.kind} data-id={o.id} data-action={o.action} onmousedown={holdFocus} onclick={pick}>
                         <span class="name">{o.name}</span>
                         <span class="kind kv-label">{o.kindWord}</span>
                     </li>

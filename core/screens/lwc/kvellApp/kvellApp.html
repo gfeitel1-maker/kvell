@@ -6,7 +6,7 @@
                 <h2 id="menu-title" class="kv-panel-title kv-focus" data-menu-title tabindex="-1">Menu</h2>
                 <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close-menu" onclick={closeMenu}>Close</button>
             </div>
-            <c-kvell-search lwc:if={menuOpen} data-search="menu" teachers={teachers} rooms={rooms} words={words} label-shown onchoose={openFound}></c-kvell-search>
+            <c-kvell-search lwc:if={menuOpen} data-search="menu" teachers={teachers} rooms={rooms} words={words} label-shown absence={absenceOffer} onchoose={openFound}></c-kvell-search>
             <c-kvell-nav class="nav" items={navItems} onnavigate={chooseScreen}></c-kvell-nav>
         </div>
         <main class={mainClass}>
@@ -30,10 +30,12 @@
                 <h1 class="title kv-focus" tabindex="-1">{title}</h1>
                 <span lwc:if={dateLabel} class="date" aria-live="polite">{dateLabel}</span>
                 <!-- Search at the top, on every screen (D94, SHOW-65); Ctrl/Cmd+K comes here (SHOW-67). -->
-                <c-kvell-search class="search" teachers={teachers} rooms={rooms} words={words} shortcut onchoose={openFound}></c-kvell-search>
+                <c-kvell-search class="search" teachers={teachers} rooms={rooms} words={words} shortcut absence={absenceOffer} onchoose={openFound}></c-kvell-search>
                 <!-- Undo, on every screen: this tab's own changes, one at a time (R15). -->
                 <button class="kv-button kv-button_secondary kv-button_small kv-focus undo" data-action="undo" aria-disabled={undoDisabled} aria-label={undoTitle} title={undoTitle} onclick={undo}>Undo</button>
             </header>
+            <!-- The screen under the title row: its first card lines up with the top of the list of screens beside it. -->
+            <div class="screen">
             <!-- Coverage: one view switch and one Previous / Today / Next in the view's unit, sharing one date (D90). -->
             <div lwc:if={isDay} class="view-bar">
                 <div class="kv-tabs" role="tablist" aria-label="Coverage view" onkeydown={moveView}>
@@ -62,8 +64,7 @@
             </div>
             <p lwc:if={isWaiting} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
             <template lwc:else>
-                <c-kvell-home lwc:if={isRoundUp} data={data} today={today} phone={phone} saved={saved} onsave={passSave} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
-                <c-kvell-first-run lwc:if={isFirstRun} data={data} file-work={fileWork} onkvellfile={passFile} locations={locations} today={today} saved={saved} onsave={passSave} onnavigate={navigate} onfinish={finishFirstRun}></c-kvell-first-run>
+                <c-kvell-home lwc:if={isHome} data={data} today={today} phone={phone} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
                 <div lwc:if={isDay} id="coverage-view" class="coverage" role="tabpanel" aria-label={panelLabel}>
                     <!-- What the Rooms view says about covers chosen, with the way on: the message waiting, the next room under (U12). -->
                     <div lwc:if={isRoomsView} class="day-status-row">
@@ -126,10 +127,11 @@
                 <c-kvell-to-send lwc:if={isToSend} data={data} today={today} saved={saved} message-id={target.messageId} write={target.write} onsave={passSave} onnavigate={navigate}></c-kvell-to-send>
                 <c-kvell-history lwc:if={isHistory} data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
                 <c-kvell-overview lwc:if={isOverview} rows={overview} label={overviewLabel} onopen={openLocation}></c-kvell-overview>
-                <c-kvell-setup lwc:if={isSetup} data={data} today={today} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay}></c-kvell-setup>
+                <c-kvell-setup lwc:if={isSetup} data={data} today={today} start-section={target.startSection} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay}></c-kvell-setup>
                 <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
                 <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>
+            </div>
             <!-- SETUP-96: Coverage's Print day draws the Daily summary for the day shown, only for printing. -->
             <c-kvell-print-plan lwc:if={printsDay} class="print-plan" data={data} today={today} date={date} which="summary"></c-kvell-print-plan>
         </main>

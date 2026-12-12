@@ -18,7 +18,7 @@ export const EXAMPLE_CENTERS = Object.freeze({
     split: { label: 'Split shifts', about: '6 rooms: split shifts, a teacher in two rooms, a Twos and Threes room, an early room and a late room.', build: splitExampleCenter },
     large: { label: 'Large center', about: '60 rooms in two buildings, 140 teachers with substitutes, short Fridays, one room shut on Wednesday afternoons.', build: largeExampleCenter },
     messy: { label: 'Messy records', about: 'Missing emails, an inactive room still in use, overlapping blocks, a teacher leaving and one starting.', build: messyExampleCenter },
-    empty: { label: 'Empty (first run)', about: 'No records at all, as a new org opens for the first time.', build: emptyExampleCenter }
+    empty: { label: 'Empty (new Kvell)', about: 'No records at all, as a new org opens for the first time: Today shows Set up Kvell.', build: emptyExampleCenter }
 });
 
 /** The key asked for, or the default when it is missing or unknown. */

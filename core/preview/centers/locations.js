@@ -1,7 +1,7 @@
 /**
  * Three locations in one Salesforce (D119, D126), of different shapes: Birch, a small center with
  * part-timers; Maple, split shifts, other hours, ratios and time zone; and Willow, just added, with
- * one room and nobody yet (it opens on the first setup). Birch and Maple each have teachers of the
+ * one room and nobody yet (Today shows Set up Kvell). Birch and Maple each have teachers of the
  * same names, who are different people (D128). Willow is kept to the people chosen (ACCESS-44). Every name is invented.
  */
 import { smallExampleCenter } from './small.js';

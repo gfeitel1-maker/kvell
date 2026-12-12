@@ -20,7 +20,7 @@ Cloudflare would, on this computer only; no account is needed and nothing leaves
 3. **Build and start.** `npm run cloudflare:build`, then, in `cloudflare/`, in the background:
    `npx wrangler dev --ip 127.0.0.1 --port 8787 --persist-to <an empty folder>`. Without
    `--persist-to` it keeps the center in `cloudflare/.wrangler/`.
-4. **Open it** at `http://localhost:8787`, and give it a made-up center: fill in the first setup, or
+4. **Open it** at `http://localhost:8787`, and give it a made-up center: fill in Today's "Set up Kvell", or
    "Already use Kvell? Open a Kvell file" with a test center's file (never a real center's).
 5. **Try the change.** Saving is real, in the folder from step 3. Email isn't sent; a message fails,
    saying to copy it (CLOUD-5).

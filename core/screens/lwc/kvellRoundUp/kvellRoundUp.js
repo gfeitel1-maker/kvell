@@ -269,7 +269,6 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         hasUpdates: updates.length > 0,
         chosen: chosenView,
         plan: dayPlan,
-        absenceReason: sickReason(data),
         ...(calendar ? calendarOf(data, today, (date) => heldDay(data, date), weeks, months, leadCheck) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
     };
 }
@@ -293,11 +292,11 @@ export function atAGlance({ data, today }) {
 }
 
 /**
- * SHOW-90: Record absence on Today, for the sick call that starts most mornings: it opens Time off's
- * Record absence dated today, with the center's own "Sick" reason chosen when its list has one
- * (spelled any way). The reason is only handed on to the form: the home never shows it (D25).
+ * SHOW-90: Record absence from Today's search, for the sick call that starts most mornings: it opens
+ * Time off's Record absence dated today, with the center's own "Sick" reason chosen when its list has
+ * one (spelled any way). The reason is only handed on to the form: Today never shows it (D25).
  */
-function sickReason(data) {
+export function sickReason(data) {
     const sick = (data.center?.absenceReasons ?? []).find((r) => typeof r === 'string' && r.trim().toLowerCase() === 'sick');
     return sick ? sick.trim() : '';
 }

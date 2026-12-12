@@ -180,7 +180,7 @@ describe('FILE-9 opening a Kvell file', () => {
         expect(text(el, '[role="alert"]')).toBe("That file couldn't be read. Please try again.");
     });
 
-    test('in the first setup there is nothing to save, only a file to open', async () => {
+    test('before there is a center there is nothing to save, only a file to open', async () => {
         const el = render({ openOnly: true, data: undefined });
         expect([$(el, '[data-action="save-file"]'), $(el, '[data-action="choose-file"]') !== null]).toEqual([null, true]);
         await choose(el, JSON.stringify({ ...file, savedAt: 'x' }));

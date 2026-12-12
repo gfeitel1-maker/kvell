@@ -65,10 +65,10 @@ Access works; that is the center's to decide (above).
    with `keys`. A `403` means Access isn't in front: go back to step 6. This doesn't check step 7's
    values; step 9 does.
 9. **The center signs in.** The center's person opens the address, signs in as Access asks, and sees
-   Kvell's first setup (or their day, when Kvell was there before). If Kvell says "Sign in to Kvell
+   Today with "Set up Kvell" (or just their day, when Kvell was there before). If Kvell says "Sign in to Kvell
    to go on" after they signed in, a value in step 7 is wrong: send it again. Never sign in as one
    of them.
-   Then fill in the first setup with them, or "Already use Kvell? Open a Kvell file" with the center's
+   Then fill in "Set up Kvell" with them, or "Already use Kvell? Open a Kvell file" with the center's
    own file. Made-up records never go into a center's place.
 10. **Sign the local tool out.** `npx wrangler logout`, so the builder's computer keeps no way into
     the center's account.

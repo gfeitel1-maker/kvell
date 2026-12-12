@@ -54,6 +54,8 @@ export function toCenterData(raw = {}) {
             defaultChannel: CHANNELS[center.Default_Channel__c] ?? center.Default_Channel__c ?? null,
             // Kvell's own email address, typed in Setup, so Time off can show where to forward (ACCESS-36, LEAVE-61).
             kvellEmail: center.Kvell_Email__c,
+            // The items of the first setup marked done on Today, which have moved to Setup (SETUP-106).
+            setupDone: (center.Setup_Done__c ?? '').split(';').map((k) => k.trim()).filter(Boolean),
             specialDays: list('specialDays').map((d) => ({
                 id: d.Id,
                 date: d.Date__c,
@@ -304,7 +306,8 @@ const FIELDS = {
         timeZone: ['Time_Zone__c'], words: ['Words__c', (w) => JSON.stringify(w)],
         absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null,
         channels: ['Channels__c', (list) => list.map(channelName).join(';')], defaultChannel: ['Default_Channel__c', channelName],
-        kvellEmail: ['Kvell_Email__c', (v) => v || null]
+        kvellEmail: ['Kvell_Email__c', (v) => v || null],
+        setupDone: ['Setup_Done__c', (list) => list.join(';') || null]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
     room: {

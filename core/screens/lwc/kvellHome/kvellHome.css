@@ -194,7 +194,7 @@
     display: none;
 }
 
-/* The box for finding a teacher's card lets the search's list of matches open over what follows, never clipped. */
+/* The phone's box for finding a teacher (SHOW-69): the search's list of matches opens over what follows, never clipped. */
 .absence {
     overflow: visible;
 }

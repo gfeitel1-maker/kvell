@@ -37,16 +37,16 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
    each admin the Kvell Admin permission set. One computer, without Salesforce:
    `windows/skills/build-windows-program`, then start Kvell.exe there; it has one admin,
    no email and no form (its sheet, `windows/skills/README.md`, says what else). Cloudflare:
-   `cloudflare/skills/put-kvell-on-cloudflare`, without its step 9's first setup (step 5 here opens the
-   files). Anywhere else: its part's sheet, listed in
+   `cloudflare/skills/put-kvell-on-cloudflare`, without filling in its step 9's "Set up Kvell" (step 5
+   here opens the files). Anywhere else: its part's sheet, listed in
    `MENU.md`, and "Another backend" below.
 3. Bring the center's own changes: deploy their copy, not Kvell as it comes, and run the checks
    (`skills/change/change-kvell`, section 4, step 5). Every `OURS` test must pass there.
 4. Choose a quiet time, and ask everyone to stop changing things in the old Kvell. What is changed
    there after the file is saved doesn't move.
 5. The person saves a Kvell file for each location in the old Kvell, and opens each in the new one:
-   in a new Kvell's first setup, **Already use Kvell? Open a Kvell file**; after that, **Setup**,
-   **Back up or move**, **Open a Kvell file**. Change nothing else there until it has finished. If it
+   in a new Kvell, Today's **Set up Kvell** card, **Already use Kvell? Open a Kvell file**; after that,
+   **Setup**, **Back up or move**, **Open a Kvell file**. Change nothing else there until it has finished. If it
    stops part way, the same person opening the same file again goes on.
 6. Kvell checks, and says **Everything arrived** or lists what didn't. Anything listed: stop, and
    find out why before anyone uses it. Then have the person look at today and one teacher's week in both.

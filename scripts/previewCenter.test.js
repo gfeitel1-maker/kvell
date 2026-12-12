@@ -57,6 +57,17 @@ describe('preview saves', () => {
         expect(byHand.data().messages.length).toBeGreaterThan(0);
     });
 
+    test('SETUP-106 an item marked done is saved on the center through the door, named in the history, and Undo puts it back on Today', async () => {
+        const center = open({ ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', name: 'Example Center', timeZone: 'America/New_York', setupDone: ['center'] } });
+        const marked = await center.saver.save({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', setupDone: ['center', 'rooms'] }, token: 'setupDone-1' });
+        expect([marked.ok, marked.drafted]).toEqual([true, []]);
+        expect(center.data().center.setupDone).toEqual(['center', 'rooms']);
+        expect(center.door.records.centers[0].Setup_Done__c).toBe('center;rooms');
+        expect(center.history()[0].label).toBe('Marked rooms done in setting up Kvell');
+        await center.saver.save({ type: 'undo' });
+        expect(center.data().center.setupDone).toEqual(['center']);
+    });
+
     test('LEAVE-25 a new request is stamped with when it was added; an edited one keeps its own', async () => {
         const center = open({ ...smallCenter(), requests: [{ id: 'q0', text: 'Earlier', added: '2026-12-04T15:00:00.000Z', status: 'new' }] });
         await center.saver.save({ type: 'saveRecord', kind: 'request', record: { text: 'Out Tuesday', status: 'new' } });

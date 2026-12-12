@@ -1,8 +1,8 @@
 @import 'c/kvellStyles';
 
 /*
- * Import from a spreadsheet. It draws no card of its own: it sits inside Setup's section card or a
- * step of the first setup, so each sheet's review is an inner box, never a card in a card (D46).
+ * Import from a spreadsheet. It draws no card of its own: it sits inside Setup's section card, so each
+ * sheet's review is an inner box, never a card in a card (D46).
  * Questions come first, then each sheet in the order Kvell saves them; nothing opens elsewhere.
  */
 .import {

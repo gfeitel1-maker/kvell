@@ -488,6 +488,30 @@ private class KvellDoorTest {
         Assert.areEqual(remade.Id + ':' + toddlers.Id, link.Unique_Key__c);
     }
 
+    // SETUP-106
+    @IsTest
+    static void anItemMarkedDoneIsSavedOnTheCenterThroughTheDoorReadBackAndUndone() {
+        User dana = admin('Dana');
+        Id center = KvellTestLocations.here();
+        Map<String, Object> marked;
+        Map<String, Object> undone;
+        Map<String, List<SObject>> loaded;
+        System.runAs(dana) {
+            marked = send(new Map<String, Object>{
+                'label' => 'Marked Rooms done', 'area' => 'Setup', 'action' => 'Changed', 'seen' => fresh(),
+                'steps' => new List<Object>{ new Map<String, Object>{
+                    'op' => 'update', 'o' => 'Kvell_Center__c', 'id' => center, 'name' => 'Test Center', 'fields' => new Map<String, Object>{ 'Setup_Done__c' => 'center;rooms' }
+                } }
+            });
+            loaded = (Map<String, List<SObject>>) KvellController.loadCenter(MONDAY, MONDAY, null).get('records');
+            undone = send(new Map<String, Object>{ 'undo' => marked.get('entryId') });
+        }
+        Assert.areEqual(true, marked.get('ok'), String.valueOf(marked));
+        Assert.areEqual('center;rooms', loaded.get('centers')[0].get('Setup_Done__c'), 'the loader reads what was marked');
+        Assert.areEqual(true, undone.get('ok'), String.valueOf(undone));
+        Assert.isNull([SELECT Setup_Done__c FROM Kvell_Center__c WHERE Id = :center].Setup_Done__c, 'Undo puts it back on Today');
+    }
+
     // HIST-8
     @IsTest
     static void undoNeverWritesOverANewerChangeAndOnlyTheAdminWhoMadeItCanUndo() {
