@@ -86,8 +86,11 @@ function apexCitations(source) {
 }
 
 /** id -> the tests that name it, as "file: title". */
+// Only tests that run: Jest's own (jest.config.js testMatch) and the Node files .mac-checks runs.
+const RUN_BY_NODE = [...fs.readFileSync(path.join(root, '.mac-checks'), 'utf8').matchAll(/^node .*--test (\S+)$/gm)].map((m) => m[1]);
 const JEST_FILES = ['core', 'salesforce', 'windows', 'cloudflare', 'scripts']
-    .flatMap((part) => filesUnder(part, (f) => /\.test\.m?js$/.test(f)));
+    .flatMap((part) => filesUnder(part, (f) => /__tests__\/.*\.test\.js$/.test(f) || /^scripts\/.*\.test\.js$/.test(f) || /^salesforce\/[^/]+\.test\.js$/.test(f)))
+    .concat(RUN_BY_NODE);
 
 function citations() {
     const byId = new Map();

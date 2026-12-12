@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const LWC = path.join(here, '..', 'salesforce/force-app', 'main', 'default', 'lwc');
+const LWC = path.join(here, '..', '..', 'core', 'screens', 'lwc');
 const MODULES = [pathToFileURL(LWC).href, pathToFileURL(here).href];
 
 export function resolve(specifier, context, next) {

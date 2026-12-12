@@ -3,7 +3,7 @@ const globals = require('globals');
 const babelParser = require('@babel/eslint-parser');
 
 module.exports = [
-    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'core/preview/dist/**', 'windows/dist/**', 'cloudflare/public/**', 'cloudflare/node_modules/**', 'cloudflare/.wrangler/**', '.claude/**'] },
+    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'core/preview/dist/**', 'windows/dist/**', 'cloudflare/public/**', 'cloudflare/node_modules/**', 'cloudflare/.wrangler/**', '.claude/**', 'preview/dist/**', 'desktop/dist/**', 'cloud/**'] },
     js.configs.recommended,
     {
         files: ['salesforce/force-app/**/*.js', 'core/screens/**/*.js'],
@@ -29,8 +29,21 @@ module.exports = [
         languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     },
     {
-        files: ['windows/**/*.js', 'windows/**/*.mjs', 'cloudflare/**/*.js', 'cloudflare/**/*.mjs', 'core/door/**/*.js', 'core/build/**/*.mjs'],
+        files: ['windows/**/*.js', 'windows/**/*.mjs', 'cloudflare/**/*.js', 'cloudflare/**/*.mjs', 'core/build/**/*.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
+    },
+    {
+        // The one door runs in the browser, in Node and in Cloudflare's Worker: only what all three have.
+        files: ['core/door/*.js'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.es2021, console: 'readonly' } }
+    },
+    {
+        files: ['core/door/__tests__/**/*.js'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.jest } }
+    },
+    {
+        files: ['salesforce/connect/*.test.mjs'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     },
     {
         files: ['windows/**/*.test.mjs', 'core/door/__tests__/**/*.js', 'cloudflare/**/*.test.mjs'],
