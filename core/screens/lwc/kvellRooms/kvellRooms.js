@@ -1,4 +1,5 @@
 import { LightningElement, api } from 'lwc';
+import { roomsSummary } from 'c/kvellSummary';
 import { word, Word, count } from 'c/kvellWords';
 import {
     nameOf, youngestFirst, ratioOf, childText, checkRoom, checkAgeGroup
@@ -521,8 +522,22 @@ export default class KvellRooms extends LightningElement {
         return `Open its week: ${nameOf(this.findRoom(this.chosen.id))}`;
     }
 
-    get emptyEditorText() {
-        return 'Choose a name from the lists.';
+    /** SHOW-150: the summary, with nothing chosen (D151). */
+    get summaryShown() {
+        return !this.hasEditor;
+    }
+
+    get summaryTitle() {
+        return `${Word('rooms', this.words)} at a glance`;
+    }
+
+    get summary() {
+        return roomsSummary(this.data, this.today);
+    }
+
+    /** A room short today: the day in Coverage, at that room. */
+    openShort(event) {
+        this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.today, roomId: event.currentTarget.dataset.roomId } }));
     }
 
     /** Each field's label, value, error and the ids that tie them together for screen readers. */

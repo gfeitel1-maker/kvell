@@ -11,6 +11,7 @@ import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameVal
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria, emailError } from 'c/kvellFieldErrors';
 import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
+import { teachersSummary, listed } from 'c/kvellSummary';
 
 export { kindLabel };
 
@@ -1102,8 +1103,7 @@ export function buildView(state) {
     const isActiveRoom = (id) => roomsById.get(id).active !== false;
 
     const wanted = query.trim().toLowerCase();
-    const rows = teachers
-        .filter((t) => !wanted || nameOf(t).toLowerCase().includes(wanted))
+    const allRows = [...teachers]
         .sort((a, b) => compareNames(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
         .map((t) => {
             const roomIds = roomsOf(t.id);
@@ -1127,6 +1127,7 @@ export function buildView(state) {
                 className: `kv-row kv-focus teacher${chosen ? ' kv-selected' : ''}`
             };
         });
+    const rows = allRows.filter((r) => !wanted || r.name.toLowerCase().includes(wanted));
     // Headed "Placed in rooms · 90", as every list card is (U12), read as "Placed in rooms, 90 teachers".
     const group = (key, title, list) => ({ key, title, rows: list, count: String(list.length), spoken: `${title}, ${count(list.length, 'teacher', words)}` });
     const groups = [
@@ -1157,7 +1158,21 @@ export function buildView(state) {
         status: state.status,
         // The shared side panel: beside the list when wide, a drawer over it below 1180px while one is chosen.
         panelClass: `side kv-panel${draft ? ' kv-panel-open' : ''}`,
-        panelLabel: draft ? editorView(state, words, data?.center).title : 'Details'
+        panelLabel: draft ? editorView(state, words, data?.center).title : 'Details',
+        // SHOW-151: with nothing chosen, the teachers at a glance (D151).
+        summary: draft ? null : summaryView(data, today, allRows, words)
+    };
+}
+
+/** SHOW-151: the list's own "Not placed" teachers, then teachersSummary's absent, unreachable and substitutes. */
+function summaryView(data, today, rows, words) {
+    const unplaced = rows.filter((r) => r.active && !r.substitute && !r.placed).map((r) => ({ id: r.id, text: r.name }));
+    return {
+        title: `${Word('teachers', words)} at a glance`,
+        unplaced: listed(unplaced),
+        unplacedTitle: `Not placed in ${word('rooms', words)} · ${unplaced.length}`,
+        unplacedEmpty: `Every ${word('teacher', words)} is placed.`,
+        ...teachersSummary(data, today)
     };
 }
 

@@ -435,8 +435,8 @@ describe('SETUP-89 the year\'s list says the special programs placed', () => {
     test('SETUP-89 under the special days, one line for each day placed and one for a repeat\'s days in the month', async () => {
         const el = render(center({ programDays: [{ ...GYM_DAYS, repeatUntil: '2027-01-09' }, CLUB_DAY] }));
         await flush();
-        expect(text(el, 'aside .year-programs-title')).toBe('Special programs, 2026 to 2027');
-        expect($$(el, 'aside .program-notes .note').map((n) => n.textContent)).toEqual([
+        expect(text(el, '.kv-side .year-programs-title')).toBe('Special programs, 2026 to 2027');
+        expect($$(el, '.kv-side .program-notes .note').map((n) => n.textContent)).toEqual([
             'Mon, Dec 7 After-School Club, 3:30 PM to 6:00 PM',
             'Saturdays, Dec 12 to 26 Saturday Family Gym, 9:00 AM to 12:00 PM',
             'Saturdays, Jan 2 to 9 Saturday Family Gym, 9:00 AM to 12:00 PM'
