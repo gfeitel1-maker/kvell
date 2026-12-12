@@ -128,6 +128,7 @@ describe('SETUP-106 Mark done', () => {
         $(el, '[data-item="ageGroups"] [data-action="mark-done"]').click();
         await flush();
         expect(saves).toHaveBeenCalledTimes(1);
+        expect($(el, '.status').textContent).toBe('Still saving Rooms…');
         const first = saves.mock.calls[0][0].detail.change;
         expect([first.type, first.kind, first.record]).toEqual(['saveRecord', 'center', { id: 'ctr', setupDone: ['center', 'rooms'] }]);
         // Saved: the row leaves at once, before the records come back with it.
@@ -156,6 +157,26 @@ describe('SETUP-106 Mark done', () => {
         $(el, '[data-item="teachers"] [data-action="mark-done"]').click();
         await flush();
         expect(saves.mock.calls[2][0].detail.change.record).toEqual({ id: 'ctr', setupDone: ['center', 'rooms', 'teachers'] });
+    });
+
+    test('SETUP-106 the card follows the records: after Undo the row is back, and the next Mark done saves only that item', async () => {
+        const el = render(ready(['center']));
+        const saves = jest.fn();
+        el.addEventListener('save', saves);
+        $(el, '[data-item="rooms"] [data-action="mark-done"]').click();
+        await flush();
+        const first = saves.mock.calls[0][0].detail.change;
+        el.data = ready(['center', 'rooms']);
+        el.saved = { token: first.token, ok: true };
+        await flush();
+        expect(rows(el).map((r) => r[0])).toEqual(['Age groups', 'Teachers and their week']);
+        // Undo: the records come back without Rooms, and its row is back on the card.
+        el.data = ready(['center']);
+        await flush();
+        expect([$(el, '[data-group="setup-items"]') !== null, rows(el).map((r) => r[0])]).toEqual([true, ['Age groups', 'Rooms', 'Teachers and their week']]);
+        $(el, '[data-item="ageGroups"] [data-action="mark-done"]').click();
+        await flush();
+        expect(saves.mock.calls[1][0].detail.change.record).toEqual({ id: 'ctr', setupDone: ['center', 'ageGroups'] });
     });
 
     test('SETUP-106 the last item marked: the card goes and says Kvell is set up, for Today to say and take focus', async () => {

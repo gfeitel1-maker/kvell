@@ -117,12 +117,22 @@ export default class KvellSetupItems extends LightningElement {
     @api today;
     @api locations = [];
     @api inSetup = false;
-    @api data;
+    source;
     marking = null; // { token, key, setupDone }: the Mark done sent and not answered yet; one at a time
-    confirmed = []; // items this card saw saved, kept until the records come back with them
+    confirmed = []; // items this card saw saved, kept only until the next records come
     status = '';
     focusHeading = false;
     _saved;
+
+    /** The records: each time they come, the card follows them alone (an Undo brings a row back). */
+    @api
+    get data() {
+        return this.source;
+    }
+    set data(value) {
+        this.source = value;
+        this.confirmed = [];
+    }
 
     /** The answer to a Mark done: refused, it is said and the row stays to try again (SETUP-106). */
     @api
@@ -150,28 +160,28 @@ export default class KvellSetupItems extends LightningElement {
     }
 
     get words() {
-        return this.data?.words;
+        return this.source?.words;
     }
 
     /** The items, with any this card saw saved counted as done before the records come back. */
     get items() {
-        return setupItemsOf(this.data, this.today).map((i) => (this.confirmed.includes(i.key) ? { ...i, done: true } : i));
+        return setupItemsOf(this.source, this.today).map((i) => (this.confirmed.includes(i.key) ? { ...i, done: true } : i));
     }
 
     /** SETUP-108: Today's card shows only while setting up isn't finished. */
     get shown() {
         // Gone too once every item is saved, before the records come back with them.
-        return !this.inSetup && setupUnfinished(this.data) && this.rows.length > 0;
+        return !this.inSetup && setupUnfinished(this.source) && this.rows.length > 0;
     }
 
     /** With several locations, the name of the one being set up (SETUP-104); else ''. */
     get locationName() {
-        return ((this.locations ?? []).length > 1 && this.data?.center?.name?.trim()) || '';
+        return ((this.locations ?? []).length > 1 && this.source?.center?.name?.trim()) || '';
     }
 
     /** What Today waits for: "rooms and teachers", or just the one missing; '' once there are both. */
     get lacking() {
-        const d = this.data ?? {};
+        const d = this.source ?? {};
         const rooms = !(d.rooms ?? []).length;
         const teachers = !(d.teachers ?? []).length;
         if (rooms && teachers) return `${word('rooms', this.words)} and ${word('teachers', this.words)}`;
@@ -222,19 +232,23 @@ export default class KvellSetupItems extends LightningElement {
 
     /** Marking is saved on the center, so there must be one. */
     get canMark() {
-        return Boolean(this.data?.center?.id);
+        return Boolean(this.source?.center?.id);
     }
 
     /** FILE-9: before there is a center, a Kvell file kept elsewhere can be opened instead. */
     get canOpenFile() {
-        return !this.data?.center?.id;
+        return !this.source?.center?.id;
     }
 
     /** Mark done, shown only once there is a center to save on (canMark). */
     mark(event) {
         const key = event.currentTarget.dataset.key;
-        const center = this.data.center;
-        if (this.marking) return;
+        const center = this.source.center;
+        if (this.marking) {
+            const { label } = this.items.find((i) => i.key === this.marking.key);
+            this.status = `Still saving ${label}…`;
+            return;
+        }
         const done = this.items.filter((i) => i.done).map((i) => i.key);
         const setupDone = SETUP_ITEMS.filter((k) => k === key || done.includes(k));
         sentCount += 1;
