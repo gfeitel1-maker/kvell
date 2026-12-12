@@ -128,6 +128,38 @@
     font-size: var(--kv-text-sm);
 }
 
+/* SHOW-146, SHOW-148: a card's lines of links, one under the other, each at the start of its line. */
+.lines {
+    display: grid;
+    gap: var(--kv-space-2);
+    justify-items: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* SHOW-148: the parts of Coming up, named small and bold above their lines. */
+.part {
+    margin: var(--kv-space-2) 0 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+/* SHOW-148: a part with nothing in it is one quiet line, as close under its name as a link would be. */
+[data-panel='coming-up'] p {
+    margin: 0;
+}
+
+/* SHOW-144: the way back to the day at a glance, above the picked item's title. */
+.back {
+    margin-top: var(--kv-space-3);
+}
+
+/* SHOW-147: the card holding Record absence is just the button, on the card's own padding. */
+.record {
+    padding-top: var(--kv-space-4);
+}
+
 /* A button as wide as its column (the chosen item's actions, today's plan, a phone's row actions). */
 .full-width {
     width: 100%;
@@ -192,16 +224,6 @@
 
 .card-settling {
     display: none;
-}
-
-/* The phone's box for finding a teacher (SHOW-69): the search's list of matches opens over what follows, never clipped. */
-.absence {
-    overflow: visible;
-}
-
-/* D110: the card is just the box, on the card's own padding, with no heading or hint. */
-.find {
-    padding: var(--kv-space-4);
 }
 
 .row-actions {

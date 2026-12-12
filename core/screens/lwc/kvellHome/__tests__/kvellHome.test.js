@@ -133,11 +133,12 @@ describe('home', () => {
         const right = () => [...el.shadowRoot.querySelector('.right').children].map((c) => c.dataset.group ?? c.dataset.panel ?? c.dataset.note);
         // D102: Today opens with no item shaded and no chosen item's card: only Today's plan (its status line empty).
         expect([rows[0].className, rows[0].getAttribute('aria-pressed'), panel(el, 'chosen'), el.shadowRoot.querySelectorAll('.kv-selected').length]).toEqual(['kv-row kv-focus', 'false', null, 0]);
-        expect(right()).toEqual(['message-status', 'plan']);
+        expect(right()).toEqual(['message-status', 'glance', 'record', 'plan', 'coming-up']);
         rows[0].click();
         await flush();
         expect([rows[0].className, rows[0].getAttribute('aria-pressed')]).toEqual(['kv-row kv-focus kv-selected', 'true']);
-        expect(right()).toEqual(['message-status', 'chosen', 'plan']);
+        // SHOW-144: the picked item takes the glance's place, above Today's actions.
+        expect(right()).toEqual(['message-status', 'chosen', 'record', 'plan', 'coming-up']);
         // Each count once, then its times; Assign cover opens the room's first stretch under (U7).
         expect(panel(el, 'chosen').querySelector('.detail').textContent).toBe('1 of 2 (1 under), 9:00 AM to 10:00 AM; 0 of 2 (2 under), no lead, 10:00 AM to 10:30 AM; 1 of 2 (1 under), 10:30 AM to 11:00 AM');
         expect(panel(el, 'chosen').querySelector('.kv-tag')).toBeNull();
@@ -188,7 +189,7 @@ describe('home', () => {
         const actionsOf = async (i) => {
             rowsOf(el, 'setup')[i].click();
             await flush();
-            return [...panel(el, 'chosen').querySelectorAll('button')].map((b) => [b.textContent, b.disabled, b.dataset.screen]);
+            return [...panel(el, 'chosen').querySelectorAll('button:not(.back)')].map((b) => [b.textContent, b.disabled, b.dataset.screen]);
         };
         expect(await actionsOf(0)).toEqual([['Fix it in Rooms', false, 'rooms'], ['Open in Coverage', false, undefined]]);
         panel(el, 'chosen').querySelector('[data-action="rooms"]').click();
@@ -246,7 +247,7 @@ describe('home', () => {
             .toEqual(['Covering Pre-K, 9:00 AM to 10:00 AM, but absent', '', 'mark kv-mark-cover']);
         row.click();
         await flush();
-        expect([...panel(el, 'chosen').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Open in Coverage']);
+        expect([...panel(el, 'chosen').querySelectorAll('button:not(.back)')].map((b) => b.textContent)).toEqual(['Open in Coverage']);
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
         // The plan by email keeps to the paper's facts, not Today's words about it.
         expect(decodeURIComponent(panel(el, 'plan').querySelector('[data-action="email"]').getAttribute('href'))).not.toMatch(/fills nothing/);
@@ -283,18 +284,42 @@ describe('home', () => {
         expect(panel(el, 'chosen')).toBeNull();
     });
 
-    test('SHOW-18 ACCESS-7 updates say who is absent and who is covering today, never the reason (D25)', () => {
+    test('SHOW-18 SHOW-145 ACCESS-7 who is absent today is a group of its own, one row each; updates say who is covering; never the reason (D25)', async () => {
         const data = smallCenter({
-            absences: [absent('t-ben', null, null, { reason: 'PRIVATE-REASON' }), absent('t-gone', null, null)],
+            absences: [absent('t-ben', null, null, { reason: 'PRIVATE-REASON' }), absent('t-gone', null, null), absent('t-ana', '13:00', '14:00')],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }]
         });
         data.teachers = [...data.teachers, { id: 't-gone', name: 'Gone Away', role: 'assistant', active: false }];
         const el = render(data);
+        expect([...el.shadowRoot.querySelectorAll('.middle [data-group]')].map((g) => g.dataset.group)).toEqual(['coverage', 'out', 'requests', 'messages', 'setup', 'updates']);
+        const head = group(el, 'out').querySelector('h2');
+        expect([head.textContent, head.getAttribute('aria-label')]).toEqual(['Absent today· 2', 'Absent today, 2']);
+        // One row each, by name with the times they are out (the day's hours for a whole day); never a mark.
+        expect(rowsOf(el, 'out').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, Boolean(r.querySelector('.mark'))])).toEqual([
+            ['Ana Example', '1:00 PM to 2:00 PM', false],
+            ['Ben Sample', '7:00 AM to 6:00 PM', false]
+        ]);
         expect(rowsOf(el, 'updates').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
-            ['1 teacher absent today', 'Ben Sample'],
             ['1 teacher covering today', 'Cara Float in Toddlers']
         ]);
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
+        // SHOW-144: picked, its week or the day in Coverage, on the right.
+        rowsOf(el, 'out')[1].click();
+        await flush();
+        const chosen = panel(el, 'chosen');
+        expect([chosen.querySelector('h2').textContent, chosen.querySelector('.detail').textContent, [...chosen.querySelectorAll('button:not(.back)')].map((b) => [b.textContent, b.className])]).toEqual([
+            'Ben Sample', '7:00 AM to 6:00 PM', [['Open their week', 'kv-link kv-link_forward kv-focus'], ['Open in Coverage', 'kv-link kv-link_forward kv-focus']]
+        ]);
+        const went = jest.fn();
+        el.addEventListener('navigate', went);
+        chosen.querySelector('[data-action="teacher"]').click();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'teacher', teacherId: 't-ben' });
+        const days = opened(el);
+        chosen.querySelector('[data-action="grid"]').click();
+        expect(days.mock.calls[0][0].detail).toEqual({ date: MONDAY });
+        // No one out: one line; a closed day has no such group.
+        expect(group(render(smallCenter()), 'out').querySelector('.empty').textContent).toBe('No teacher is absent today.');
+        expect(group(render(smallCenter(), '2026-12-12'), 'out')).toBeNull();
     });
 
     test('SETUP-94 SETUP-95 today\'s plan: Print, Email and Text side by side, one hint for the plan chosen; Email and Text links carry it encoded', async () => {
@@ -400,7 +425,7 @@ describe('home', () => {
 
     test('MSG-10 D113 each message waiting is a row on Today, after the requests: who, for which day and the start of its text', async () => {
         const el = render(withMessages([draft('m3', 't-cara', { date: TUESDAY }), draft('m1', 't-ana'), draft('m2', 't-ben', { body: '  ' }), draft('m4', 't-dov', { status: 'sent' })]));
-        expect([...el.shadowRoot.querySelectorAll('.middle [data-group]')].map((g) => g.dataset.group)).toEqual(['coverage', 'requests', 'messages', 'setup']);
+        expect([...el.shadowRoot.querySelectorAll('.middle [data-group]')].map((g) => g.dataset.group)).toEqual(['coverage', 'out', 'requests', 'messages', 'setup']);
         const messages = group(el, 'messages');
         expect([messages.querySelector('h2').textContent, messages.querySelector('h2').getAttribute('aria-label')]).toEqual(['Messages· 3 to send', 'Messages, 3 to send']);
         expect(rowsOf(el, 'messages').map((r) => [r.dataset.id, r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, r.querySelector('.mark')])).toEqual([
@@ -447,7 +472,7 @@ describe('home', () => {
         await flushTask();
         const right = () => [...el.shadowRoot.querySelector('.right').children].map((c) => c.dataset.group ?? c.dataset.panel ?? c.dataset.note);
         // Its own card, not the chosen item's card; no tabs, list, drawer or "open next".
-        expect(right()).toEqual(['message-status', 'message', 'plan']);
+        expect(right()).toEqual(['message-status', 'message', 'record', 'plan', 'coming-up']);
         expect([card(el).single, rowsOf(el, 'messages')[0].className]).toEqual(['m1', 'kv-row kv-focus kv-selected']);
         expect([inCard(el, '.kv-tabs'), inCard(el, '[data-list]'), inCard(el, '.kv-panel'), inCard(el, '[data-action="send-next"]')]).toEqual([null, null, null, null]);
         expect([inCard(el, 'h2').textContent, inCard(el, '.kv-panel-kind').textContent]).toEqual(['Ana Example', 'Message for Monday, December 7']);
@@ -748,7 +773,7 @@ describe('home', () => {
         const words = { absent: 'away', rooms: 'classes', room: 'class', under: 'short', cover: 'sub', teachers: 'educators', teacher: 'educator', lead: 'head teacher' };
         const short = render(smallCenter({ words, absences: [absent('t-ben', '09:00', '11:00')] }));
         expect(rowsOf(short, 'coverage')[0].querySelector('.kv-row-what span').textContent).toBe('1 of 2 (1 short), 9:00 AM to 11:00 AM');
-        expect(rowsOf(short, 'updates')[0].querySelector('b').textContent).toBe('1 educator away today');
+        expect([group(short, 'out').querySelector('h2').getAttribute('aria-label'), panel(short, 'glance').querySelector('[data-glance="out"]').textContent]).toEqual(['Away today, 1', '1 educator away']);
         rowsOf(short, 'coverage')[0].click();
         await flush();
         expect(panel(short, 'chosen').querySelector('[data-action="assign"]').textContent).toBe('Assign sub');
@@ -772,7 +797,7 @@ describe('home', () => {
         data.words = { absent: 'away', rooms: 'classes', room: 'class', under: 'short' };
         const el = render(data);
         expect(rowsOf(el, 'coverage').map((r) => r.querySelector('b').textContent)).toEqual(['(no name)', 'Pre-K']);
-        expect(rowsOf(el, 'updates')[0].querySelector('.kv-row-what span').textContent).toContain('(no name)');
+        expect(rowsOf(el, 'out')[0].querySelector('b').textContent).toBe('(no name)');
         expect(rowsOf(el, 'setup').at(-1).querySelector('b').textContent).toBe('(no name)');
         const noLists = { ...smallCenter(), rooms: undefined, teachers: undefined, ageGroups: undefined };
         expect(rowsOf(render(noLists), 'setup')).toHaveLength(0);
@@ -811,14 +836,14 @@ describe('home', () => {
     });
 
     test('SHOW-17 only Coverage rows start with a mark; requests, setup needs and updates start with their words (U6)', () => {
-        const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] });
+        const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')], covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' }] });
         data.requests = [{ id: 'q1', teacherId: 't-ben', status: 'new', kind: 'sick', startDate: TUESDAY, endDate: TUESDAY }];
         data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -1 } : r));
         const el = render(data);
         const marks = (key) => rowsOf(el, key).map((r) => Boolean(r.querySelector('.mark')));
         expect(marks('coverage').length).toBeGreaterThan(0);
         expect(marks('coverage').every(Boolean)).toBe(true);
-        expect([marks('requests'), marks('setup').some(Boolean), marks('updates').some(Boolean)]).toEqual([[false], false, false]);
+        expect([marks('requests'), marks('setup').some(Boolean), marks('updates').some(Boolean), marks('out')]).toEqual([[false], false, false, [false]]);
         expect(group(el, 'updates').querySelectorAll('.kv-row').length).toBeGreaterThan(0);
     });
 
@@ -827,7 +852,7 @@ describe('home', () => {
         rowsOf(el, 'coverage')[0].click();
         await flush();
         const classes = () => [...panel(el, 'chosen').querySelectorAll('button')].map((b) => [b.textContent, b.className]);
-        expect(classes()).toEqual([['Assign cover', 'kv-button kv-focus full-width'], ['Open in Coverage', 'kv-link kv-link_forward kv-focus']]);
+        expect(classes()).toEqual([['Back to the day', 'kv-link kv-link_back kv-focus back'], ['Assign cover', 'kv-button kv-focus full-width'], ['Open in Coverage', 'kv-link kv-link_forward kv-focus']]);
         const handler = opened(el);
         panel(el, 'chosen').querySelector('[data-action="grid"]').click();
         expect(handler).toHaveBeenCalledTimes(1);
@@ -860,43 +885,142 @@ describe('home', () => {
 });
 
 describe('Today\'s actions: the plan to print, email or text', () => {
-    test('SHOW-90 on a wide screen Today has no box of its own for finding a teacher (D149): the actions column holds Today\'s plan, the search at the top offering Record absence', () => {
-        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
-        const right = el.shadowRoot.querySelector('.right');
-        expect([...right.children].map((c) => c.dataset.group ?? c.dataset.panel ?? c.dataset.note)).toEqual(['message-status', 'plan']);
-        expect([el.shadowRoot.querySelector('c-kvell-search'), el.shadowRoot.querySelector('[data-group="absence"]')]).toEqual([null, null]);
-    });
-
-    test('SHOW-69 SHOW-90 the phone\'s box for finding a teacher has no heading or hint, opening Time off\'s Record absence dated today, the center\'s Sick reason handed on, never shown (D110)', async () => {
+    test('SHOW-90 SHOW-147 Today has no box of its own for finding a teacher (D149): its actions column holds Record absence, then Today\'s plan', () => {
         const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] });
         data.center = { ...data.center, absenceReasons: ['Vacation', ' sick '] };
-        const el = createElement('c-kvell-home', { is: KvellHome });
-        Object.assign(el, { phone: true, data, today: MONDAY });
-        document.body.appendChild(el);
-        const box = group(el, 'absence');
-        // D110: just the box: no heading, no explainer under it.
-        expect([box.querySelector('h2'), box.querySelector('.kv-label'), box.textContent.trim(), box.className]).toEqual([null, null, '', 'kv-card kv-surface group absence find']);
-        expect(el.shadowRoot.textContent).not.toMatch(/Record absence|Opens Time off/);
-        // Its accessible name, said to a screen reader and shown in the box as what to type.
-        const search = box.querySelector('c-kvell-search');
-        await flush();
-        const input = search.shadowRoot.querySelector('input');
-        const label = search.shadowRoot.querySelector(`label[for="${input.id}"]`);
-        expect([search.label, search.labelShown, label.textContent, label.className, input.placeholder]).toEqual(["Find a teacher who's out", false, "Find a teacher who's out", 'sr', "Find a teacher who's out"]);
+        const el = render(data);
+        const right = el.shadowRoot.querySelector('.right');
+        expect([...right.children].map((c) => c.dataset.group ?? c.dataset.panel ?? c.dataset.note)).toEqual(['message-status', 'glance', 'record', 'plan', 'coming-up']);
+        expect([el.shadowRoot.querySelector('c-kvell-search'), el.shadowRoot.querySelector('[data-group="absence"]')]).toEqual([null, null]);
+        const button = panel(el, 'record').querySelector('button');
+        expect([button.textContent, button.className, panel(el, 'record').children.length]).toEqual(['Record absence', 'kv-button kv-focus full-width', 1]);
+        // It opens Time off's Record absence dated today, the center's Sick reason handed on, never shown (D25).
         const went = jest.fn();
         el.addEventListener('navigate', went);
-        search.dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ben' } }));
-        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'leave', recordAbsence: { date: MONDAY, reason: 'sick', teacherId: 't-ben' } });
+        button.click();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'leave', recordAbsence: { date: MONDAY, reason: 'sick' } });
         expect(el.shadowRoot.textContent).not.toMatch(/sick/i);
-        const plain = createElement('c-kvell-home', { is: KvellHome });
-        Object.assign(plain, { phone: true, data: smallCenter({ words: { teacher: 'educator' } }), today: MONDAY });
-        document.body.appendChild(plain);
+        const renamed = render(smallCenter({ words: { absence: 'time out' } }));
         const other = jest.fn();
-        plain.addEventListener('navigate', other);
-        group(plain, 'absence').querySelector('c-kvell-search').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ana' } }));
-        expect([group(plain, 'absence').querySelector('c-kvell-search').label, other.mock.calls[0][0].detail.recordAbsence.reason]).toEqual(["Find an educator who's out", '']);
+        renamed.addEventListener('navigate', other);
+        panel(renamed, 'record').querySelector('button').click();
+        expect([panel(renamed, 'record').textContent, other.mock.calls[0][0].detail.recordAbsence.reason]).toEqual(['Record time out', '']);
+    });
+
+    test('SHOW-69 SHOW-147 on a phone Record absence heads Today, in place of a box for finding a teacher; there is no glance and no second Record absence', () => {
+        const el = createElement('c-kvell-home', { is: KvellHome });
+        Object.assign(el, { phone: true, data: smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }), today: MONDAY });
+        document.body.appendChild(el);
+        const middle = el.shadowRoot.querySelector('.middle');
+        expect([middle.firstElementChild.dataset.panel, el.shadowRoot.querySelectorAll('[data-action="record-absence"]').length, el.shadowRoot.querySelector('c-kvell-search'), panel(el, 'glance')]).toEqual(['record', 1, null, null]);
+        const went = jest.fn();
+        el.addEventListener('navigate', went);
+        middle.querySelector('[data-action="record-absence"]').click();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'leave', recordAbsence: { date: MONDAY, reason: '' } });
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHome.css'), 'utf8');
-        expect(css).toMatch(/\.find \{\s*padding: var\(--kv-space-4\);/);
+        expect(css).toMatch(/\.record \{\s*padding-top: var\(--kv-space-4\);/);
+    });
+
+    test('SHOW-144 the item picked shows on the right with Back to the day, which puts it back as Escape does, focus on its row', async () => {
+        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        const row = rowsOf(el, 'coverage')[0];
+        row.click();
+        await flush();
+        const back = panel(el, 'chosen').firstElementChild;
+        expect([back.textContent, back.dataset.action, panel(el, 'chosen').querySelector('h2').textContent, panel(el, 'glance')]).toEqual(['Back to the day', 'back', 'Toddlers', null]);
+        back.click();
+        await flush();
+        await flush();
+        expect([panel(el, 'chosen'), Boolean(panel(el, 'glance')), row.className, el.shadowRoot.activeElement]).toEqual([null, true, 'kv-row kv-focus', row]);
+    });
+
+    test('SHOW-146 with nothing picked, the day at a glance: each count a link to its group in the middle, focus on its heading', async () => {
+        const data = withMessages([draft('m1', 't-ana'), draft('m2', 't-cara', { status: 'failed', result: 'Bounced.' })]);
+        Object.assign(data, { absences: [absent('t-ben', '09:00', '11:00')], covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' }] });
+        const el = render(data);
+        const glance = panel(el, 'glance');
+        expect(glance.querySelector('h2').textContent).toBe('Today at a glance');
+        const lines = [...glance.querySelectorAll('li > *')];
+        expect(lines.map((l) => [l.dataset.glance, l.textContent, l.tagName, l.className, l.dataset.to])).toEqual([
+            ['rooms', '1 of 2 rooms fully staffed', 'BUTTON', 'kv-link kv-link_forward kv-focus', 'coverage'],
+            ['out', '1 teacher absent', 'BUTTON', 'kv-link kv-link_forward kv-focus', 'out'],
+            ['covers', '1 cover placed', 'BUTTON', 'kv-link kv-link_forward kv-focus', 'updates'],
+            ['messages', '1 message to send, 1 failed', 'BUTTON', 'kv-link kv-link_forward kv-focus', 'messages']
+        ]);
+        const scrolled = jest.fn();
+        Element.prototype.scrollIntoView = scrolled;
+        for (const [i, key] of [[0, 'coverage'], [1, 'out'], [2, 'updates'], [3, 'messages']]) {
+            lines[i].click();
+            expect([el.shadowRoot.activeElement, el.shadowRoot.activeElement?.tagName]).toEqual([el.shadowRoot.querySelector(`.middle [data-heading="${key}"]`), 'H2']);
+        }
+        expect(scrolled).toHaveBeenCalledTimes(4);
+        delete Element.prototype.scrollIntoView;
+        // Setting up: zeros, the card keeping its shape; covers with no one covering lead to Coverage.
+        const none = render(smallCenter({ rooms: [], teachers: [] }));
+        expect([...panel(none, 'glance').querySelectorAll('li > *')].map((l) => [l.textContent, l.dataset.to])).toEqual([
+            ['No rooms open today', 'coverage'], ['0 teachers absent', 'out'], ['0 covers placed', 'coverage'], ['0 messages to send', 'messages']
+        ]);
+        // A closed day lists no coverage or absences, so those counts are words, not links; in the center's words.
+        const closed = render(smallCenter({ words: { teacher: 'educator', absent: 'away' } }), '2026-12-12');
+        expect([...panel(closed, 'glance').querySelectorAll('li > *')].map((l) => [l.tagName, l.textContent])).toEqual([
+            ['SPAN', 'No rooms open today'], ['SPAN', '0 educators away'], ['SPAN', '0 covers placed'], ['BUTTON', '0 messages to send']
+        ]);
+        // Not loaded yet: said so.
+        const loading = render(smallCenter({ range: { from: '2026-12-20', to: '2026-12-31' } }));
+        expect(panel(loading, 'glance').querySelector('li').textContent).toBe('Loading…');
+    });
+
+    test('SHOW-148 coming up: who is out tomorrow, later in the next 7 days and the next special day, each opening its day; never a reason', async () => {
+        const WED = '2026-12-09';
+        const data = smallCenter({
+            absences: [
+                absent('t-ben', null, null, { date: TUESDAY, reason: 'PRIVATE-REASON' }),
+                absent('t-ana', '13:00', '14:00', { date: TUESDAY }),
+                absent('t-ana', '09:00', '11:00', { date: TUESDAY }),
+                absent('t-dov', null, null, { date: '2026-12-10' }),
+                absent('t-cara', null, null, { date: '2026-12-14' }),
+                absent('t-cara', null, null, { date: '2026-12-15' }),
+                absent('t-gone', null, null, { date: WED }),
+                absent('t-ben', '09:00', '10:00')
+            ]
+        });
+        data.teachers = [...data.teachers, { id: 't-gone', name: 'Gone Away', role: 'assistant', active: false }];
+        data.center = { ...data.center, specialDays: [{ id: 's1', date: '2026-12-01', label: 'Old day', closed: true }, { id: 's2', date: '2026-12-11', label: 'Family night', closed: false, openTime: '07:00', closeTime: '20:00' }] };
+        const el = render(data);
+        const soon = panel(el, 'coming-up');
+        expect([soon.querySelector('h2').textContent, [...soon.querySelectorAll('h3')].map((h) => h.textContent)]).toEqual(['Coming up', ['Tomorrow', 'Later this week', 'Next special day']]);
+        const texts = (key) => [...soon.querySelectorAll(`[data-soon="${key}"] button`)].map((b) => [b.textContent, b.dataset.date, b.className]);
+        expect(texts('tomorrow')).toEqual([
+            ['Ana Example, 9:00 AM to 11:00 AM and 1:00 PM to 2:00 PM', TUESDAY, 'kv-link kv-link_forward kv-focus'],
+            ['Ben Sample, Whole day', TUESDAY, 'kv-link kv-link_forward kv-focus']
+        ]);
+        expect(texts('later')).toEqual([
+            ['Dov Test, Thu, Dec 10', '2026-12-10', 'kv-link kv-link_forward kv-focus'],
+            ['Cara Float, Mon, Dec 14', '2026-12-14', 'kv-link kv-link_forward kv-focus']
+        ]);
+        const special = soon.querySelector('[data-soon="special"]');
+        expect([special.textContent, special.dataset.date]).toEqual(['Family night, Fri, Dec 11', '2026-12-11']);
+        expect(soon.textContent).not.toMatch(/PRIVATE-REASON|Gone Away|Old day/);
+        const days = opened(el);
+        soon.querySelector('[data-soon="tomorrow"] button').click();
+        special.click();
+        expect(days.mock.calls.map((c) => c[0].detail)).toEqual([{ date: TUESDAY }, { date: '2026-12-11' }]);
+        // Nothing coming up: each part says so; a closed special day says so.
+        const quiet = render(smallCenter({ center: { ...smallCenter().center, specialDays: [{ id: 's', date: '2026-12-25', label: ' ', closed: true }] } }));
+        expect([...panel(quiet, 'coming-up').querySelectorAll('[data-soon]')].map((p) => p.textContent)).toEqual(['No one absent tomorrow.', 'No one else absent in the next 7 days.', '(no name), Fri, Dec 25, closed']);
+        expect(panel(render(smallCenter()), 'coming-up').querySelector('[data-soon="special"]').textContent).toBe('None in the next month.');
+        // More than five later: the rest on Time off.
+        const busy = smallCenter({ absences: ['t-ana', 't-ben', 't-cara', 't-dov'].flatMap((id) => [WED, '2026-12-10'].map((date) => absent(id, null, null, { date }))) });
+        const many = render(busy);
+        const more = panel(many, 'coming-up').querySelector('[data-action="more-time-off"]');
+        expect([panel(many, 'coming-up').querySelectorAll('[data-soon="later"] button[data-date]').length, more.textContent]).toEqual([5, '3 more in Time off']);
+        const went = jest.fn();
+        many.addEventListener('navigate', went);
+        more.click();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'leave' });
+        // ACT-2: days not held yet aren't shown as empty.
+        const notHeld = render(smallCenter({ range: { from: '2026-12-01', to: TUESDAY } }));
+        expect(panel(notHeld, 'coming-up').textContent).toBe('Coming upLoading…');
     });
 
     test('SETUP-94 SETUP-76 two choices with no label on screen, All rooms first; each prints as chosen', async () => {
@@ -952,10 +1076,10 @@ describe('home on a phone', () => {
                 { id: 'm4', teacherId: 't-dov', date: MONDAY, status: 'failed', result: 'Bounced.' }]
         });
 
-    test('SHOW-69 what needs the admin now comes first: the box for finding a teacher, the rooms under, the messages waiting or failed, then requests, setup and updates', async () => {
-        const el = renderPhone(busy());
+    test('SHOW-69 what needs the admin now comes first: Record absence, the rooms under, the messages waiting or failed, then requests, setup, who is out and updates', async () => {
+        const el = renderPhone({ ...busy(), covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' }] });
         expect(el.shadowRoot.querySelector('.home').className).toBe('home kv-enter');
-        expect(blocks(el)).toEqual(['absence', 'coverage', 'messages', 'requests', 'setup', 'updates']);
+        expect(blocks(el)).toEqual(['coverage', 'messages', 'requests', 'setup', 'out', 'updates']);
         const messages = group(el, 'messages');
         // The same group as on a wide screen (U8), each row with its link under it (U3).
         expect([messages.querySelector('h2').textContent, messages.querySelector('h2').getAttribute('aria-label')]).toEqual(['Messages· 2 to send, 1 failed', 'Messages, 2 to send, 1 failed']);
@@ -978,7 +1102,7 @@ describe('home on a phone', () => {
         // One message is said as one; with none waiting or failed there is no block.
         const one = renderPhone({ ...busy(), messages: [{ id: 'm1', status: 'draft' }], words: { message: 'note', messages: 'notes' } });
         expect([group(one, 'messages').querySelector('h2').textContent, group(one, 'messages').querySelector('b').textContent]).toEqual(['Notes· 1 to send', '(no name)']);
-        expect(blocks(renderPhone(smallCenter()))).toEqual(['absence', 'coverage', 'requests', 'setup']);
+        expect(blocks(renderPhone(smallCenter()))).toEqual(['coverage', 'requests', 'setup', 'out']);
         expect(blocks(renderPhone({ ...smallCenter(), messages: undefined }))).not.toContain('messages');
     });
 
@@ -1004,20 +1128,6 @@ describe('home on a phone', () => {
         expect(went.mock.calls[0][0].detail).toEqual({ screen: 'leave', requestId: 'q1' });
         // An empty group is one line, as on a wide screen.
         expect(group(el, 'setup').querySelector('.empty').textContent).toBe('Nothing missing.');
-    });
-
-    test('SHOW-69 the box finds a teacher by name and opens Time off\'s Record absence with them chosen; no heading or hint (D110)', async () => {
-        const el = renderPhone(busy());
-        const box = group(el, 'absence');
-        expect([box.querySelector('h2'), box.querySelector('.kv-label')]).toEqual([null, null]);
-        const search = box.querySelector('c-kvell-search');
-        expect([search.kinds, search.labelShown, search.label, search.teachers.map((t) => t.id)]).toEqual(['teachers', false, "Find a teacher who's out", ['t-ana', 't-ben', 't-cara', 't-dov']]);
-        const went = jest.fn();
-        el.addEventListener('navigate', went);
-        search.dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ben' } }));
-        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'leave', recordAbsence: { date: MONDAY, reason: '', teacherId: 't-ben' } });
-        const renamed = renderPhone({ ...busy(), words: { teacher: 'educator' }, teachers: undefined });
-        expect([group(renamed, 'absence').querySelector('c-kvell-search').label, group(renamed, 'absence').querySelector('c-kvell-search').teachers]).toEqual(["Find an educator who's out", []]);
     });
 
     test('SHOW-70 focus can be put back on a room\'s Assign cover, or its row on a wide screen, and says when the room is gone', async () => {

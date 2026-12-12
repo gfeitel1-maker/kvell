@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView, sickReason } from 'c/kvellRoundUp';
 import { planText } from 'c/kvellPrintDay';
-import { aWord } from 'c/kvellWords';
+import { word } from 'c/kvellWords';
 import { setupUnfinished } from 'c/kvellSetupItems';
 
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
@@ -20,13 +20,14 @@ export const openApp = {
 /**
  * The home (D64, D71, D72): where the admin enters to know things and start; the grid is the crown
  * jewel. Beside the app's list of screens, two columns like an inbox: what needs attention today,
- * grouped (coverage, time-off requests, messages, setup), with quiet updates; and the chosen item's
- * actions with today's plan. Nothing is chosen until the admin chooses an item (D102); the chosen item
+ * grouped (coverage, who is absent today, time-off requests, messages, setup), with quiet updates; and
+ * the actions column (D150). Nothing is chosen until the admin chooses an item (D102); the chosen item
  * is shaded with a full outline (D73), and choosing it again or Escape puts it back. No time grid here
  * (D71). The round-up itself is worked out in kvellRoundUp.
  *
- * The actions column holds the chosen item's actions and Today's plan; a teacher who's out is found
- * with the search at the top, which on Today offers to record their absence (D149, SHOW-90). Messages
+ * The actions column (D150, SHOW-90) holds the item picked (SHOW-144) or, with nothing picked, the day at
+ * a glance (SHOW-146); Record absence (SHOW-147); Today's plan; and Coming up (SHOW-148). A teacher who's
+ * out is also found with the search at the top, which on Today offers to record their absence (D149). Messages
  * waiting and those that failed to send are a group in the middle like the others (U3, U8). A message waiting,
  * chosen, is reviewed and sent here in To send's own card for it (D113, `c-kvell-to-send single`); more
  * than a few are one row for To send. Today's plan is All rooms or Daily summary, to print, email or
@@ -35,8 +36,8 @@ export const openApp = {
  * While the center is being set up, "Set up Kvell" (kvellSetupItems) heads what needs attention, on a
  * phone too, until its items are marked done (D148, SETUP-104).
  *
- * On a phone (`phone`, SHOW-69) it is one column of what needs the admin now: the box for finding a
- * teacher who's out (the search being inside Menu there), the rooms under today, the messages, the time-off requests, setup needs and updates, each
+ * On a phone (`phone`, SHOW-69) it is one column of what needs the admin now: Record absence (the
+ * search being inside Menu there), the rooms under today, the messages, the time-off requests, setup needs, who is out and updates, each
  * item with its actions right under it, a thumb's height.
  *
  * Inputs: `data` (the rules input with its `range`), `today`, `phone`, `saved` (the answer to a change
@@ -45,8 +46,9 @@ export const openApp = {
  * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId?, messageId?, recordAbsence?, teacherId? }:
  * a time-off request opens on the Time off screen, a setup need on the screen where it is fixed
  * (Rooms, with `roomId` or `ageGroupId` for the one to fix, or Teachers); "Review and send"
- * opens To send, and a failed message opens there with its `messageId`; on a phone a teacher found in
- * the box opens Time off's Record absence with `recordAbsence` { date, reason, teacherId }. `save` { change }:
+ * opens To send, and a failed message opens there with its `messageId`; a teacher absent opens their week
+ * (`teacher` with `teacherId`); Record absence opens Time off with `recordAbsence` { date, reason }; more
+ * coming up than Coming up lists opens Time off. `save` { change }:
  * the message card's changes (its text, channel, Send, Don't send), passed on as To send sends them.
  */
 export default class KvellHome extends LightningElement {
@@ -189,13 +191,48 @@ export default class KvellHome extends LightningElement {
         return this.input.data?.words;
     }
 
-    get teachers() {
-        return this.input.data?.teachers ?? [];
+    /** SHOW-147: Record absence, in the center's words. */
+    get recordLabel() {
+        return `Record ${word('absence', this.words)}`;
     }
 
-    /** D110: the phone's box's name, said to a screen reader and shown in it as what to type. */
-    get findLabel() {
-        return `Find ${aWord('teacher', this.words)} who's out`;
+    /** A wide screen (not a phone): the actions column holds Record absence and the day at a glance. */
+    get wide() {
+        return !this.phone;
+    }
+
+    /** SHOW-146: the day at a glance, on a wide screen while nothing is picked. */
+    get glanceShown() {
+        return this.wide && !this.view.chosen;
+    }
+
+    /** SHOW-148: what is coming up, or that its days aren't held yet. */
+    get soon() {
+        const c = this.view.comingUp;
+        if (!c) return { loading: true };
+        return { ...c, loading: false, hasTomorrow: c.tomorrow.length > 0, hasLater: c.later.length > 0 };
+    }
+
+    /** SHOW-146: a count at a glance moves to its group in the middle, focus on its heading. */
+    goToGroup(event) {
+        const heading = this.template.querySelector(`[data-heading="${event.currentTarget.dataset.to}"]`);
+        heading?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+        heading?.focus({ preventScroll: true });
+    }
+
+    /** SHOW-148: a day coming up opens in Coverage. */
+    openDate(event) {
+        this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date } }));
+    }
+
+    /** SHOW-148: more absences than the card lists are on Time off. */
+    openTimeOff() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave' } }));
+    }
+
+    /** SHOW-144: Back to the day puts the picked item back, as Escape does. */
+    backToDay() {
+        this.putBack();
     }
 
     /**
@@ -208,11 +245,11 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
-     * A teacher found in the phone's box (SHOW-69, SHOW-90, D110): Time off's Record absence with them
-     * chosen, dated today, the center's own "Sick" reason handed on when its list has one (never shown, D25).
+     * SHOW-147: Record absence opens Time off's Record absence dated today, focus on its teacher field
+     * (SHOW-92), the center's own "Sick" reason handed on when its list has one (never shown, D25).
      */
-    recordAbsence(event) {
-        const recordAbsence = { date: this.input.today, reason: sickReason(this.input.data ?? {}), teacherId: event.detail.id };
+    recordAbsence() {
+        const recordAbsence = { date: this.input.today, reason: sickReason(this.input.data ?? {}) };
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', recordAbsence } }));
     }
 
@@ -256,6 +293,10 @@ export default class KvellHome extends LightningElement {
     /** D102: Escape puts the chosen item back, nothing chosen, and focus returns to its row. */
     homeKey(event) {
         if (event.key !== 'Escape' || !this.view.chosen) return;
+        this.putBack();
+    }
+
+    putBack() {
         const id = this.view.chosen.id;
         this.change({ chosen: null });
         this.showMessage(null);
@@ -360,7 +401,7 @@ export default class KvellHome extends LightningElement {
      * on a phone, open a message waiting to review and send it here (D113).
      */
     act(event) {
-        const { action, screen, requestId, roomId, ageGroupId, messageId, start, end } = event.currentTarget.dataset;
+        const { action, screen, requestId, roomId, ageGroupId, messageId, teacherId, start, end } = event.currentTarget.dataset;
         if (action === 'review') {
             this.chooseItem(`message-${messageId}`);
             return;
@@ -371,6 +412,7 @@ export default class KvellHome extends LightningElement {
             if (messageId) detail.messageId = messageId;
             if (roomId) detail.roomId = roomId;
             if (ageGroupId) detail.ageGroupId = ageGroupId;
+            if (teacherId) detail.teacherId = teacherId;
             this.dispatchEvent(new CustomEvent('navigate', { detail }));
             return;
         }
@@ -483,12 +525,12 @@ function phoneActions(row, link) {
 
 /**
  * The phone's order (SHOW-69): today's coverage, then the messages (only while one waits to be
- * checked or failed to send, R18, R19), then time-off requests and setup needs.
+ * checked or failed to send, R18, R19), then time-off requests and setup needs, then who is out today (SHOW-145).
  */
 function phoneBlocks(groups) {
     const coverage = groups.filter((g) => g.key === 'coverage');
     const messages = groups.filter((g) => g.key === 'messages' && g.hasRows);
-    const rest = groups.filter((g) => g.key !== 'coverage' && g.key !== 'messages');
-    return [...coverage, ...messages, ...rest];
+    const rest = groups.filter((g) => !['coverage', 'messages', 'out'].includes(g.key));
+    return [...coverage, ...messages, ...rest, ...groups.filter((g) => g.key === 'out')];
 }
 

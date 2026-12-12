@@ -1,15 +1,15 @@
 import { addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOpenDay, isUsableRatio } from 'c/coverageRules';
-import { heldDay } from 'c/coverageHeld';
-import { word, Word, aWord, count } from 'c/kvellWords';
+import { heldDay, isHeld } from 'c/coverageHeld';
+import { word, Word, aWord, count, plural } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear } from 'c/kvellDateTime';
-import { datesText, isNew } from 'c/kvellAcceptPlan';
+import { datesText, isNew, timesText } from 'c/kvellAcceptPlan';
 
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function emptyView() {
-    return { needs: 0, roomsShort: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, teachersOut: 0, drafts: 0, failed: 0, status: null, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: { choices: [], defaultChoice: 'all', disabled: true }, week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
+    return { glance: [], comingUp: null, needs: 0, roomsShort: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, teachersOut: 0, drafts: 0, failed: 0, status: null, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: { choices: [], defaultChoice: 'all', disabled: true }, week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
 }
 
 /**
@@ -178,17 +178,24 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // message that failed to send, never hidden (R19, MSG-14), each opening in To send.
     const messages = messageRows(data, teacherName);
 
-    // Updates: who's out and who's covering today, as one line each.
+    // SHOW-145: who's out today, one item each, by name with the times they are out, never why (D25);
+    // chosen, their week or the day in Coverage.
     const out = (open ? plan.teachers : []).filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent'));
+    const outRows = out
+        .map((t) => ({
+            id: `out-${t.teacherId}`,
+            mark: '',
+            title: teacherName(t.teacherId),
+            detail: t.segments.filter((s) => s.place === 'absent').map((s) => clip(s)).join(' and '),
+            actions: [
+                { key: 'teacher', label: 'Open their week', screen: 'teacher', teacherId: t.teacherId },
+                { key: 'grid', label: 'Open in Coverage' }
+            ]
+        }))
+        .sort((a, b) => compareNames(a.title, b.title));
+    // Updates: who's covering today, as one line.
     const covering = (open ? plan.teachers : []).filter((t) => t.segments.some((s) => s.coverId));
     const updates = [];
-    if (out.length) {
-        updates.push({
-            key: 'out',
-            title: `${count(out.length, 'teacher', words)} ${w('absent')} today`,
-            detail: out.map((t) => teacherName(t.teacherId)).sort(compareNames).join(', ')
-        });
-    }
     if (covering.length) {
         updates.push({
             key: 'covering',
@@ -200,7 +207,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         });
     }
 
-    const items = [...coverage, ...requests, ...messages.rows, ...setup];
+    const items = [...coverage, ...outRows, ...requests, ...messages.rows, ...setup];
     // D102: nothing is chosen until the admin chooses it; an item no longer listed is no longer chosen.
     const chosenItem = items.find((i) => i.id === chosen) ?? null;
     const asRow = (i) => ({
@@ -220,6 +227,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const shortSaid = placesSaid([...coverageRooms].filter((id) => !program(id)).length, [...coverageRooms].filter(program).length, words, programsOnly);
     const groups = [
         open && { key: 'coverage', title: 'Coverage today', rows: coverage, empty: programsOnly ? `✓ Every ${w('program')} is fully staffed today.` : `✓ Every ${w('room')} is fully staffed today.` },
+        open && { key: 'out', title: `${Word('absent', words)} today`, rows: outRows, empty: `No ${w('teacher')} is ${w('absent')} today.`, said: String(outRows.length) },
         { key: 'requests', title: 'Time off requests', rows: requests, empty: 'No new requests.' },
         // MSG-48: the group offers Write a message, which opens it in To send.
         { key: 'messages', title: Word('messages', words), rows: messages.rows, empty: messages.empty, said: messages.count, write: `Write ${aWord('message', words)}` },
@@ -241,7 +249,21 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // Today's plan (D111): All rooms or Daily summary, to print, email or text, nothing else.
     const dayPlan = planChoices(data, open, ordered.filter((o) => o.planned.kind !== 'program').length, ordered.filter((o) => o.planned.kind === 'program').length);
 
+    // SHOW-146: the day at a glance, each count leading to its group in the middle (`to`), when it is shown.
+    const roomsToday = ordered.filter((o) => o.planned.kind !== 'program').map((o) => o.planned.roomId);
+    const roomsShortToday = roomsToday.filter((id) => coverageRooms.has(id)).length;
+    const coversToday = open ? (data.covers ?? []).filter((c) => c.date === today).length : 0;
+    const shown = new Set(groups.map((g) => g.key));
+    const glance = [
+        { key: 'rooms', text: !plan ? 'Loading…' : roomsToday.length ? `${roomsToday.length - roomsShortToday} of ${count(roomsToday.length, 'room', words)} fully staffed` : `No ${plural('room', words)} open today`, to: 'coverage' },
+        { key: 'out', text: `${count(out.length, 'teacher', words)} ${w('absent')}`, to: 'out' },
+        { key: 'covers', text: `${count(coversToday, 'cover', words)} placed`, to: covering.length ? 'updates' : 'coverage' },
+        { key: 'messages', text: [`${count(messages.drafts, 'message', words)} to send`, messages.failed && `${messages.failed} failed`].filter(Boolean).join(', '), to: 'messages' }
+    ].map((g) => ({ ...g, to: g.to === 'updates' || shown.has(g.to) ? g.to : null }));
+
     return {
+        glance,
+        comingUp: comingUp(data, today),
         // Today's count beside the screens (U7): the rooms in today's coverage (D83) and each setup need;
         // requests are counted once, beside Time off, where they are dealt with.
         needs: coverageRooms.size + setup.length,
@@ -273,6 +295,55 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     };
 }
 
+
+/**
+ * SHOW-148: what is coming up, from the records already held for today's screens (ACT-1 holds the 31
+ * days after today in every part): who is out tomorrow, who is out later in the next 7 days, and the
+ * next special day, each with the date it opens. Absences only, so approved time off (recorded as
+ * absences by its Accept, LEAVE-27) is among them; never a reason (D25). Null while those days aren't held.
+ */
+export function comingUp(data, today) {
+    const words = data.words;
+    const w = (k) => word(k, words);
+    const week = addDays(today, 7);
+    if (!isHeld(data.range, addDays(today, 1)) || !isHeld(data.range, week)) return null;
+    const teachers = new Map((data.teachers ?? []).map((t) => [t.id, t]));
+    const name = (id) => teachers.get(id)?.name?.trim() || NO_NAME;
+    // One line per teacher and day, their times on it.
+    const byDay = new Map();
+    for (const a of data.absences ?? []) {
+        if (!a?.date || a.date <= today || a.date > week || teachers.get(a.teacherId)?.active === false) continue;
+        const key = `${a.date}|${a.teacherId}`;
+        if (!byDay.has(key)) byDay.set(key, { id: `soon-${key}`, date: a.date, teacherId: a.teacherId, times: [] });
+        byDay.get(key).times.push({ start: a.start ?? '', text: timesText(a.start, a.end) });
+    }
+    const lines = [...byDay.values()]
+        .map((x) => {
+            const times = x.times.sort((a, b) => a.start.localeCompare(b.start)).map((t) => t.text);
+            return { ...x, title: name(x.teacherId), times: times.includes('Whole day') ? 'Whole day' : times.join(' and ') };
+        })
+        .sort((a, b) => a.date.localeCompare(b.date) || compareNames(a.title, b.title));
+    const tomorrow = addDays(today, 1);
+    const LATER = 5;
+    const later = lines.filter((l) => l.date !== tomorrow);
+    let special = null;
+    for (let date = tomorrow; date <= addDays(today, 31) && isHeld(data.range, date); date = addDays(date, 1)) {
+        const [d] = specialDaysOn(data.center?.specialDays, date);
+        if (d) {
+            special = { id: `special-${d.id}-${date}`, date, text: `${d.label?.trim() || NO_NAME}, ${shortDate(date, today)}${d.closed ? ', closed' : ''}` };
+            break;
+        }
+    }
+    return {
+        tomorrow: lines.filter((l) => l.date === tomorrow).map((l) => ({ id: l.id, date: l.date, text: `${l.title}, ${l.times}` })),
+        tomorrowEmpty: `No one ${w('absent')} tomorrow.`,
+        later: later.slice(0, LATER).map((l) => ({ id: l.id, date: l.date, text: `${l.title}, ${shortDate(l.date, today)}` })),
+        laterMore: later.length > LATER ? `${later.length - LATER} more in Time off` : '',
+        laterEmpty: `No one else ${w('absent')} in the next 7 days.`,
+        special,
+        specialEmpty: 'None in the next month.'
+    };
+}
 
 /**
  * SHOW-141: one location's line in the list of all of them, from Today's own round-up: what is to cover
