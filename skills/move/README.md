@@ -1,9 +1,9 @@
-# Move: backups, and moving between vendors
+# Move: backups, and moving from one place to another
 
 ## What goes here
 
-Keeping a copy of a center's data, and taking Kvell and that data to another vendor. How one vendor
-works is on its shelf in [vendors](../vendors/README.md).
+Keeping a copy of a center's data, and taking Kvell and that data somewhere else. How each
+place works is on its part's sheet, listed in [MENU.md](../../MENU.md).
 
 ## Rules
 

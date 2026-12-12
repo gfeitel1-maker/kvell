@@ -11,12 +11,12 @@ You act as the signed-in admin, with exactly their access, through the Salesforc
 (alias `kvell` unless the person names another; set `KVELL_ORG` to change it). You never hold a
 token. Kvell's protocol for this is `docs/protocol/api.md`.
 
-The connector reaches Kvell in Salesforce only. Kvell on one computer (Kvell.exe) has no connector
-yet: say so, and that the person does it on Kvell's own screens there.
+The connector reaches Kvell in Salesforce only. Kvell on one computer (Kvell.exe) and Kvell on Cloudflare have no
+connector yet: say so, and that the person does it on Kvell's own screens there.
 
 ## Connect
 
-- **MCP:** add the server `node <Kvell's folder>/connect/kvell-mcp.mjs` (stdio). Its instructions
+- **MCP:** add the server `node <Kvell's folder>/salesforce/connect/kvell-mcp.mjs` (stdio). Its instructions
   carry the golden rules below.
 - **Command line:** `npm run -s kvell -- <tool> --input "value"` from Kvell's folder;
   `npm run -s kvell -- help` lists every tool. Same names and inputs as MCP (`first_day` is

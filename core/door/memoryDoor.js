@@ -1,0 +1,772 @@
+/**
+ * Kvell's door in memory: one stand-in for Salesforce behind KvellController.loadCenter, KvellDoor
+ * and sendMessages, for the preview and the tests (the connector's and the save sequence's). It holds
+ * Salesforce-shaped records ({ centers, rooms, covers, ... } as loadCenter returns them), takes a
+ * change as the door does ({ label, area, action, group, seen, words, steps } or { undo, words }),
+ * runs its steps all or nothing, keeps the history, and answers in the door's own words and kinds:
+ * { ok: true, entryId, ids, said?, touched? } or { ok: false, kind: 'refused' | 'changed', message }.
+ *
+ * What it checks, as KvellDoor does (scripts/doorCases.json holds the cases):
+ * - a change carries when its records were read (`seen`); a record saved after that is never
+ *   written over (D93, HIST-3), nor a cover placed over a change since (HIST-4, HIST-16);
+ * - a cover names one room or one special program, never both or neither (ACT-7, ACCESS-38);
+ * - a cover is made only by a cover step, never as a plain record (HIST-19);
+ * - a special program a cover staffs isn't removed (ACT-68), and one removed takes its days;
+ * - a placed day that stops running on a date takes that date's covers (ACT-75);
+ * - a special day removed takes its rooms; links become exactly those wanted (HIST-5);
+ * - an age group removed takes its room links and is cleared from programs naming it (ROOMS-47);
+ * - Undo by the admin who made the change only, once, never over a newer change (HIST-8);
+ * - a change happens at one location: the one it names, or the only one. What it makes belongs there,
+ *   and one touching or naming another location's record is refused (HIST-21, HIST-22). With one
+ *   center (or none) the records needn't say which they belong to: there is only the one.
+ * - a location kept to the people chosen (Only_People_Chosen__c) is open to its owner, to overseers and
+ *   to those; nobody else is answered anything of it, and only an overseer changes who (ACCESS-42 to
+ *   ACCESS-47); only an empty location is removed (ACCESS-48);
+ * Not modelled: field types and validation rules, any other sharing and field access, support codes, and the
+ * loader's date limits other than absences, covers and marked-fine rooms in range.
+ *
+ * Time is a clock that moves one second with each change, so `seen` from a read is never before a
+ * save made earlier. Every name in any example is invented. Plain JavaScript, no imports.
+ */
+const LISTS = {
+    Kvell_Center__c: 'centers', Kvell_Age_Group__c: 'ageGroups', Kvell_Room__c: 'rooms', Kvell_Room_Age_Group__c: 'roomAgeGroups',
+    Kvell_Daily_Count__c: 'dailyCounts', Kvell_Teacher__c: 'teachers', Kvell_Usual_Block__c: 'usualBlocks', Kvell_Absence__c: 'absences',
+    Kvell_Cover__c: 'covers', Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms', Kvell_Request__c: 'requests',
+    Kvell_Message__c: 'messages', Kvell_Override__c: 'overrides', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays',
+    Kvell_Message_Template__c: 'messageTemplates'
+};
+const DATED = ['absences', 'covers', 'overrides']; // read only in the dates asked for
+// The records that say their location themselves; every other hangs off a teacher, a room or a special day (docs/data.md).
+const OWN = new Set(['ageGroups', 'rooms', 'teachers', 'specialDays', 'programs', 'programDays', 'messageTemplates', 'requests']);
+const CREATED = ['Kvell_Request__c', 'Kvell_Override__c']; // read with who made them and when
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+class Answer extends Error {
+    constructor(kind, message) {
+        super(message);
+        this.kind = kind;
+    }
+}
+const refused = (message) => new Answer('refused', message);
+const changed = (message) => new Answer('changed', message);
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+/** "13:05:00.000Z" or "13:05" as minutes, for comparing times. */
+function minutes(value) {
+    const m = /^(\d{2}):(\d{2})/.exec(value ?? '');
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+function clock(value) {
+    const total = minutes(value);
+    if (total === null) return '';
+    const h = Math.floor(total / 60);
+    return `${h % 12 === 0 ? 12 : h % 12}:${String(total % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+const spoken = (start, end) => `${clock(start)} to ${clock(end)}`;
+
+/** ACT-7: hours and minutes on a 24-hour clock, maybe with Salesforce's zero seconds; as a Salesforce Time. */
+function wallClock(value) {
+    if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d(:00(\.0{1,3})?Z?)?$/.test(value)) {
+        throw refused(`"${value}" isn't a time. Use hours and minutes, like 09:30.`);
+    }
+    return `${value.slice(0, 5)}:00.000Z`;
+}
+
+const dayNumber = (date) => Date.parse(`${date}T00:00:00Z`) / 86400000;
+
+/** R27, as R23: a placed day runs on its date, and weekly until its last date, except the days taken off. */
+export function runsOn(d, day) {
+    if (!d || !day || !d.Date__c) return false;
+    const skipped = typeof d.Skipped_Dates__c === 'string' ? d.Skipped_Dates__c.split(/[,;\s]+/) : [];
+    if (skipped.some((s) => s.trim() === day)) return false;
+    if (day === d.Date__c) return true;
+    const until = d.Repeat_Until__c;
+    return Boolean(until) && day > d.Date__c && day <= until && (dayNumber(day) - dayNumber(d.Date__c)) % 7 === 0;
+}
+
+/**
+ * A door over `records` (changed in place, so a test can add to them between calls).
+ * `start`: the clock's first time (ms); `me`: the signed-in admin's id; `users`: { id: first name }, every
+ * Kvell admin there is; `overseers`: the ids of those who open every location; `left`: the ids in `users`
+ * of those who are Kvell admins no longer. `clock` (ms now, as Date.now) keeps the door's time with a real
+ * one, in whole seconds as Salesforce does; `saved` is what `state()` gave, for a door kept somewhere
+ * (windows/, cloudflare/), and its history. `users` and `overseers` may be added to later, as admins arrive.
+ */
+export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [], clock = null, saved = null } = {}) {
+    for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
+    let time = saved?.time ?? start;
+    let n = saved?.n ?? 0;
+    const touchedAt = new Map(saved?.touched ?? []); // record id -> { at (ms), by }
+    const history = saved?.history ?? []; // newest last: { id, label, area, action, group, records, byId, by, at, undoes }
+    /** The clock moved on by `step` ms, and never behind the real one when there is one. */
+    const tick = (step) => {
+        time = clock ? Math.max(time + step, Math.floor(clock() / 1000) * 1000) : time + step;
+    };
+    let words = {};
+    let actor = me;
+    let here = null; // the location the change under way is at
+
+    const now = () => new Date(time).toISOString();
+    const listOf = (o) => records[LISTS[o]];
+    const find = (o, id) => listOf(o).find((r) => r.Id === id);
+    const modified = (r) => touchedAt.get(r?.Id)?.at ?? 0;
+    const word = (key, fallback) => (typeof words[key] === 'string' && words[key].trim() ? words[key].trim() : fallback);
+    const nameOf = (o, id) => find(o, id)?.Name?.trim() || '(no name)';
+    const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : 'a change');
+
+    function zone() {
+        const center = records.centers.find((c) => c.Id === here);
+        try {
+            new Intl.DateTimeFormat('en-US', { timeZone: center?.Time_Zone__c });
+            return center?.Time_Zone__c || 'UTC';
+        } catch {
+            return 'UTC';
+        }
+    }
+
+    /** "at 9:12 AM" today on the center's clock, otherwise "on Tuesday, December 8 at 9:12 AM". */
+    function when(at) {
+        const timeZone = zone();
+        const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(ms));
+        const hour = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(at)).replace(/\s/g, ' ');
+        if (day(at) === day(time)) return `at ${hour}`;
+        return `on ${new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(at))} at ${hour}`;
+    }
+
+    function who(r) {
+        const by = touchedAt.get(r?.Id)?.by;
+        if (by === actor) return 'You';
+        return users[by] ?? 'Someone';
+    }
+
+    /** "Jordan changed Infants 3 at 9:12 AM since you opened it. Nothing was saved." */
+    function changedText(r, label, nothing = 'Nothing was saved.') {
+        return `${who(r)} changed ${label} ${when(modified(r))}${nothing === 'Nothing was undone.' ? ' after your change. ' : ' since you opened it. '}${nothing}`;
+    }
+
+    // ---------- locations (D119, D126) ----------
+
+    const chosen = new Set(saved?.chosen ?? []); // `${location} ${person}`: the people chosen (ACCESS-43)
+    const opens = (person, c) => !c.Only_People_Chosen__c || overseers.includes(person) || c.OwnerId === person || chosen.has(`${c.Id} ${person}`);
+    const open = () => records.centers.filter((c) => opens(actor, c));
+    const NONE = `You don't have access to Kvell. Please ask whoever manages it at your center.`;
+    const GONE = () => `That ${word('location', 'location')} isn't available. Please reload the page.`;
+    const byName = () => open().sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? '') || (a.Id < b.Id ? -1 : 1));
+    /** The location a record of `list` belongs to, or undefined when it doesn't say. */
+    function locationOf(list, r) {
+        if (list === 'centers') return r.Id;
+        if (OWN.has(list)) return r.Center__c;
+        const [parents, id] = r.Special_Day__c ? ['specialDays', r.Special_Day__c] : r.Teacher__c ? ['teachers', r.Teacher__c] : ['rooms', r.Room__c];
+        return records[parents].find((x) => x.Id === id)?.Center__c;
+    }
+
+    function arrive(named, nothing) {
+        const all = open();
+        const found = named ? all.find((c) => c.Id === named) : all.length === 1 ? all[0] : null;
+        if (!found && named) throw refused(`${GONE()} ${nothing}`);
+        if (!all.length && records.centers.length) throw refused(`${NONE} ${nothing}`);
+        if (!found && !records.centers.length) throw refused(`Please set up your center first, in Setup. ${nothing}`);
+        if (!found) throw refused(`That didn't go through. Please reload the page and try again. ${nothing}`);
+        here = found.Id;
+    }
+
+    /** ACCESS-47, HIST-22: a location is begun from one that can be opened, or when there is none at all. */
+    function mayBegin(named) {
+        const all = open();
+        if (named ? all.some((c) => c.Id === named) : !records.centers.length) return;
+        throw refused(!all.length && records.centers.length ? `${NONE} Nothing was saved.` : `That didn't go through. Please reload the page and try again. Nothing was saved.`);
+    }
+
+    /** ACCESS-43: who may open a location. */
+    function whoOpens(step, seen) {
+        if (step.id !== here) throw refused(`That belongs to another ${word('location', 'location')}. Nothing was saved.`);
+        const current = held('Kvell_Center__c', step.id, step.name || 'It');
+        if (modified(current) > seen) throw changed(changedText(current, step.name || 'It'));
+        if (!overseers.includes(actor)) throw refused(`Only a Kvell overseer can change who can open this ${word('location', 'location')}. Nothing was saved.`);
+        const before = {};
+        const after = {};
+        if (typeof step.everyone === 'boolean') {
+            before.everyone = !current.Only_People_Chosen__c;
+            after.everyone = step.everyone;
+            write('Kvell_Center__c', step.id, { Only_People_Chosen__c: !step.everyone });
+        } else if (step.add) {
+            if (!(step.add in users) || left.includes(step.add)) throw refused('That person isn\'t a Kvell admin. Nothing was saved.');
+            chosen.add(`${step.id} ${step.add}`);
+            after.added = step.add;
+        } else {
+            if (step.remove === current.OwnerId) {
+                // The overseer putting the owner out becomes it.
+                Object.assign(before, { owner: step.remove });
+                Object.assign(after, { owner: actor });
+                write('Kvell_Center__c', step.id, { OwnerId: actor });
+            }
+            chosen.delete(`${step.id} ${step.remove}`);
+            after.removed = step.remove;
+        }
+        return entry('Kvell_Center__c', step.id, 'whoOpens', step.name || 'It', before, after);
+    }
+
+    const notWhoOpens = (o, field, nothing = 'Nothing was saved.') => {
+        if (o === 'Kvell_Center__c' && (field === 'OwnerId' || field === 'Only_People_Chosen__c')) throw refused(`Who can open this ${word('location', 'location')} is changed in Setup. ${nothing}`);
+    };
+
+    /** HIST-21: every record `named` touches or points at (any id anywhere in it) must belong here. */
+    function stay(named, nothing = 'Nothing was saved.') {
+        if (records.centers.length < 2) return;
+        const said = new Set();
+        const gather = (v) => {
+            if (typeof v === 'string') said.add(v);
+            else if (v && typeof v === 'object') Object.values(v).forEach(gather);
+        };
+        gather(named);
+        for (const list of Object.values(LISTS)) {
+            for (const r of records[list]) {
+                if (said.has(r.Id) && locationOf(list, r) !== here) throw refused(`That belongs to another ${word('location', 'location')}. ${nothing}`);
+            }
+        }
+    }
+
+    const ownsField = (o) => OWN.has(LISTS[o]) && records.centers.length > 1;
+
+    function stamp(r) {
+        touchedAt.set(r.Id, { at: time, by: actor });
+    }
+
+    function insert(o, fields) {
+        const r = { Id: `new-${++n}`, ...fields };
+        if (CREATED.includes(o)) Object.assign(r, { CreatedDate: now(), CreatedById: actor, CreatedBy: { FirstName: users[actor] ?? null, Name: users[actor] ?? null } });
+        listOf(o).push(r);
+        stamp(r);
+        return r;
+    }
+
+    function remove(o, id) {
+        records[LISTS[o]] = listOf(o).filter((r) => r.Id !== id);
+    }
+
+    function write(o, id, fields) {
+        const list = listOf(o);
+        const at = list.findIndex((r) => r.Id === id);
+        list[at] = { ...list[at], ...fields };
+        stamp(list[at]);
+        return list[at];
+    }
+
+    const entry = (o, id, op, name, before, after) => ({ o, id, op, name, before, after });
+    const without = ({ Id, CreatedDate, CreatedById, CreatedBy, ...fields }) => fields; // eslint-disable-line no-unused-vars
+
+    function resolve(value, made) {
+        if (typeof value === 'string' && value.startsWith('@')) {
+            if (!(value.slice(1) in made)) throw refused('That didn\'t go through. Please reload the page and try again.');
+            return made[value.slice(1)];
+        }
+        return value;
+    }
+
+    function objectOf(step) {
+        if (!LISTS[step.o]) throw refused('That change couldn\'t be made. Nothing was saved.');
+        return step.o;
+    }
+
+    /** HIST-19: a cover is made only by a cover step, and never changed in place. */
+    function notACover(o) {
+        if (o === 'Kvell_Cover__c') throw refused(`To change a ${word('cover', 'cover')}, remove it and assign a new one. Nothing was saved.`);
+    }
+
+    function held(o, id, label, nothing = 'Nothing was saved.') {
+        const r = find(o, id);
+        if (!r) throw changed(`${label} was removed by someone else. ${nothing}`);
+        return r;
+    }
+
+    // ---------- a change ----------
+
+    function run(change, seen) {
+        const steps = Array.isArray(change.steps) ? change.steps : [];
+        if (!steps.length) throw refused('There was nothing to save.');
+        here = null;
+        // A change that begins by adding a location happens at the new one (create).
+        if (steps[0].op !== 'create' || steps[0].o !== 'Kvell_Center__c') arrive(change.location, 'Nothing was saved.');
+        else mayBegin(change.location);
+        stay(steps);
+        if (change.group?.startsWith('file:') && !steps.every((s) => s.op === 'fill' || (s.op === 'create' && s.o === 'Kvell_Center__c'))) {
+            throw refused('That change couldn\'t be made. Nothing was saved.'); // FILE-10, as KvellDoor.onlyOpening
+        }
+        if (steps[0].op === 'removeLocation') return removeLocation(steps, seen);
+        const touched = [];
+        const made = {};
+        const takenOff = new Set();
+        let { label } = change;
+        for (const step of steps) {
+            const already = touched.length;
+            if (step.op === 'cover') touched.push(cover(step, seen, made));
+            else if (step.op === 'create') touched.push(create(step, made));
+            else if (step.op === 'fill') touched.push(...fill(step, change.group, made));
+            else if (step.op === 'update') {
+                if (step.o === 'Kvell_Program_Day__c') touched.push(...programDayChanged(step, seen, made, takenOff));
+                touched.push(update(step, seen, made));
+            } else if (step.op === 'delete') touched.push(...del(step, seen, takenOff));
+            else if (step.op === 'links') touched.push(...links(step, seen, made));
+            else if (step.op === 'whoOpens') {
+                touched.push(whoOpens(step, seen));
+                if (touched.at(-1).after.owner) label += ', and took over as its owner';
+            }
+            else throw refused('That change couldn\'t be made. Nothing was saved.');
+            // IMPORT-15: what an import's row made or changed keeps the file and row it came from.
+            if (typeof step.from === 'string') for (const t of touched.slice(already)) t.from = step.from;
+        }
+        stay(touched); // what the steps took with them, too
+        const entryId = log(label, change.area, change.action, change.group, touched, null, change.from);
+        return { ok: true, entryId, ids: made };
+    }
+
+    /** ACT-7, ACCESS-38, HIST-4, HIST-16: a cover checked, then checked against what changed since. */
+    function cover(step, seen, made) {
+        const { teacherId, roomId, programId, date } = step;
+        if (!teacherId) throw refused('Choose a teacher.');
+        if (roomId && programId) throw refused('Choose a room or a special program, not both.');
+        if (!roomId && !programId) throw refused('Choose a room.');
+        if (!date) throw refused('Choose a date.');
+        if (!step.start) throw refused('Choose a start time.');
+        if (!step.end) throw refused('Choose an end time.');
+        const start = wallClock(step.start);
+        const end = wallClock(step.end);
+        const teacher = find('Kvell_Teacher__c', teacherId);
+        if (!teacher) throw refused('That teacher is no longer available.');
+        const o = programId ? 'Kvell_Program__c' : 'Kvell_Room__c';
+        const place = find(o, programId ?? roomId);
+        if (!place) throw refused(programId ? 'That special program is no longer available.' : 'That room is no longer available.');
+        if (modified(place) > seen) throw changed(changedText(place, place.Name));
+        if (programId) programDaysUnchanged(programId, place.Name, seen);
+        const overlaps = (s, e) => minutes(s) < minutes(end) && minutes(e) > minutes(start);
+        for (const other of records.covers) {
+            if (other.Date__c !== date || !overlaps(other.Start_Time__c, other.End_Time__c) || modified(other) <= seen) continue;
+            const same = other.Teacher__c === teacherId || (other.Room__c && other.Room__c === roomId) || (other.Program__c && other.Program__c === programId);
+            if (!same) continue;
+            const otherPlace = other.Program__c ? nameOf('Kvell_Program__c', other.Program__c) : nameOf('Kvell_Room__c', other.Room__c);
+            if (other.Teacher__c === teacherId) {
+                throw changed(`${teacher.Name} is already ${word('covering', 'covering')} ${otherPlace}, ${spoken(other.Start_Time__c, other.End_Time__c)}. ${who(other)} added it ${when(modified(other))}. Nothing was saved.`);
+            }
+            throw changed(`${nameOf('Kvell_Teacher__c', other.Teacher__c)} is now in ${place.Name}, ${spoken(other.Start_Time__c, other.End_Time__c)}. ${who(other)} added it ${when(modified(other))}. Nothing was saved.`);
+        }
+        const weekday = WEEKDAY_NAMES[new Date(`${date}T12:00:00Z`).getUTCDay()];
+        for (const b of records.usualBlocks) {
+            const inEffect = (!b.Effective_From__c || b.Effective_From__c <= date) && (!b.Effective_Until__c || b.Effective_Until__c >= date);
+            if (b.Teacher__c !== teacherId || b.Weekday__c !== weekday || !inEffect || !overlaps(b.Start_Time__c, b.End_Time__c) || modified(b) <= seen) continue;
+            const at = b.Kind__c === 'Room' && b.Room__c ? `in ${nameOf('Kvell_Room__c', b.Room__c)}` : `on ${b.Kind__c === 'Break' ? word('break', 'break') : b.Kind__c === 'Planning' ? word('planning', 'planning time') : 'shift'}`;
+            throw changed(`${who(b)} changed ${teacher.Name}'s ${word('usualSchedule', 'usual schedule')} ${when(modified(b))}. ${teacher.Name} is now ${at} at that time. Nothing was saved.`);
+        }
+        for (const a of records.absences) {
+            const whole = !a.Start_Time__c;
+            if (a.Teacher__c !== teacherId || a.Date__c !== date || (!whole && !overlaps(a.Start_Time__c, a.End_Time__c)) || modified(a) <= seen) continue;
+            // Never the reason (D25).
+            throw changed(`${teacher.Name} is now ${word('absent', 'absent')} at that time. ${who(a)} recorded it ${when(modified(a))}. Nothing was saved.`);
+        }
+        const fields = { Teacher__c: teacherId, ...(programId ? { Program__c: programId } : { Room__c: roomId }), Date__c: date, Start_Time__c: start, End_Time__c: end };
+        const c = insert('Kvell_Cover__c', fields);
+        made[step.ref ?? 'cover'] = c.Id;
+        return entry('Kvell_Cover__c', c.Id, 'create', step.name || `${teacher.Name} in ${place.Name}, ${spoken(start, end)}`, null, fields);
+    }
+
+    /** HIST-16: any day the program is placed on, placed, changed or removed since the records were read. */
+    function programDaysUnchanged(programId, programName, seen) {
+        const text = (by, at) => `${by} changed the days ${programName} is placed on ${when(at)} since you opened it. Nothing was saved.`;
+        const days = records.programDays.filter((d) => d.Program__c === programId);
+        for (const d of days) if (modified(d) > seen) throw changed(text(who(d), modified(d)));
+        const ids = new Set(days.map((d) => d.Id));
+        for (const e of history) {
+            if (Date.parse(e.at) <= seen || e.area !== 'Setup') continue;
+            const ours = e.records.some((r) => r.o === 'Kvell_Program_Day__c' && (ids.has(r.id) || r.before?.Program__c === programId || r.after?.Program__c === programId));
+            if (ours) throw changed(text(e.byId === actor ? 'You' : users[e.byId] ?? 'Someone', Date.parse(e.at)));
+        }
+    }
+
+    function create(step, made) {
+        const o = objectOf(step);
+        notACover(o);
+        if (o === 'Kvell_Center__c' && here) throw refused(`A new ${word('location', 'location')} is added on its own. Nothing was saved.`);
+        const fields = {};
+        for (const [field, value] of Object.entries(step.fields ?? {})) {
+            if (field === 'Id') continue;
+            notWhoOpens(o, field);
+            fields[field] = resolve(value, made);
+        }
+        // ACCESS-44: one added while another exists is kept to the people chosen; its adder owns it.
+        if (o === 'Kvell_Center__c') Object.assign(fields, { Only_People_Chosen__c: records.centers.length > 0, OwnerId: actor });
+        if (ownsField(o)) fields.Center__c = here;
+        // The first of several: what was there before belonged to the only one there was.
+        if (o === 'Kvell_Center__c' && records.centers.length === 1) {
+            for (const list of OWN) records[list] = records[list].map((r) => ({ Center__c: records.centers[0].Id, ...r }));
+        }
+        const r = insert(o, fields);
+        if (o === 'Kvell_Center__c') here = r.Id;
+        if (step.ref) made[step.ref] = r.Id;
+        return entry(o, r.Id, 'create', step.name || o, null, fields);
+    }
+
+    /** As KvellDoor.onlyFrom: nothing done at this location but this admin opening this file. */
+    function onlyFrom(location, group) {
+        const there = history.filter((e) => e.location === location);
+        return there.length > 0 && there.every((e) => e.group === group && e.byId === actor);
+    }
+
+    /** FILE-10, as KvellDoor.untouchedFromFile. */
+    function untouchedFromFile(location) {
+        const last = history.filter((e) => e.location === location).at(-1);
+        if (!last?.group?.startsWith('file:') || !onlyFrom(location, last.group)) return false;
+        const fromFile = new Set(history.filter((e) => e.location === location).flatMap((e) => e.records).map((r) => r.id));
+        // Here nothing but a request comes in any other way than this door.
+        return records.requests.every((r) => r.Center__c !== location || fromFile.has(r.Id));
+    }
+
+    /** FILE-5, as KvellDoor.fill: one kind of record from a Kvell file, only into the location it made. */
+    function fill(step, group, made) {
+        if (!group?.startsWith('file:') || !onlyFrom(here, group)) {
+            throw refused(`This ${word('location', 'location')} has been changed since, so the file can't be added to it. Nothing was saved.`);
+        }
+        const o = objectOf(step);
+        const given = Array.isArray(step.records) ? step.records : [];
+        if (o === 'Kvell_Center__c' || !given.length || given.length > 200) throw refused('That change couldn\'t be made. Nothing was saved.');
+        return given.map(({ ref, name, fields }) => {
+            const r = insert(o, { ...fields, ...(ownsField(o) ? { Center__c: here } : {}) });
+            made[ref] = r.Id;
+            return { ...entry(o, r.Id, 'create', name || o, null, null), from: ref };
+        });
+    }
+
+    function update(step, seen, made) {
+        const o = objectOf(step);
+        notACover(o);
+        const label = step.name || o;
+        const current = held(o, step.id, label);
+        if (modified(current) > seen) throw changed(changedText(current, label));
+        const before = {};
+        const after = {};
+        for (const [field, value] of Object.entries(step.fields ?? {})) {
+            if (field === 'Id' || field === 'Center__c') continue;
+            notWhoOpens(o, field);
+            before[field] = current[field] ?? null;
+            after[field] = resolve(value, made);
+        }
+        write(o, step.id, after);
+        return entry(o, step.id, 'update', label, before, after);
+    }
+
+    /** ACCESS-48, as KvellDoor.removeLocation. */
+    function removeLocation([step, ...more], seen) {
+        if (more.length || step.id !== here) throw refused(`A ${word('location', 'location')} is removed on its own. Nothing was saved.`);
+        if (open().length < 2) throw refused(`You can't remove your only ${word('location', 'location')}.`);
+        const label = step.name || 'It';
+        const current = held('Kvell_Center__c', step.id, label);
+        if (modified(current) > seen) throw changed(changedText(current, label));
+        const copy = untouchedFromFile(step.id);
+        if (!copy && ['teachers', 'rooms', 'requests'].some((list) => records[list]?.some((r) => locationOf(list, r) === step.id))) {
+            throw refused("This location still has teachers, rooms or time-off requests, so it can't be removed.");
+        }
+        const inside = Object.keys(records).filter((list) => list !== 'centers').map((list) => [list, records[list].filter((r) => locationOf(list, r) !== step.id)]);
+        for (const [list, left] of inside) records[list] = left;
+        remove('Kvell_Center__c', step.id);
+        return { ok: true, ids: {}, more: false };
+    }
+
+    function del(step, seen, takenOff) {
+        const o = objectOf(step);
+        if (o === 'Kvell_Center__c') throw refused(`A ${word('location', 'location')} is removed in Setup, on its own. Nothing was saved.`);
+        if (takenOff.has(step.id)) return []; // a cover this change already took off with its program day (ACT-75)
+        const label = step.name || o;
+        const current = held(o, step.id, label);
+        if (modified(current) > seen) throw changed(changedText(current, label));
+        const out = [];
+        if (o === 'Kvell_Program__c') {
+            // ACT-68: never a program a cover staffs; its days go with it.
+            if (records.covers.some((c) => c.Program__c === step.id)) {
+                const cover = word('cover', 'cover');
+                throw refused(`${label} still has ${cover}s. Remove them first, or make it inactive.`);
+            }
+            for (const d of records.programDays.filter((x) => x.Program__c === step.id)) {
+                out.push(entry('Kvell_Program_Day__c', d.Id, 'delete', label, without(d), null));
+                remove('Kvell_Program_Day__c', d.Id);
+            }
+        }
+        if (o === 'Kvell_Program_Day__c') out.push(...coversTakenOff(current, null, seen, label, takenOff));
+        if (o === 'Kvell_Special_Day__c') {
+            for (const l of records.specialDayRooms.filter((x) => x.Special_Day__c === step.id)) {
+                out.push(entry('Kvell_Special_Day_Room__c', l.Id, 'delete', label, without(l), null));
+                remove('Kvell_Special_Day_Room__c', l.Id);
+            }
+        }
+        if (o === 'Kvell_Age_Group__c') {
+            // ROOMS-47: its room links go with it and the programs naming it are cleared, each kept for Undo.
+            for (const l of records.roomAgeGroups.filter((x) => x.Age_Group__c === step.id)) {
+                if (modified(l) > seen) throw changed(changedText(l, nameOf('Kvell_Room__c', l.Room__c)));
+                out.push(entry('Kvell_Room_Age_Group__c', l.Id, 'delete', label, without(l), null));
+            }
+            for (const p of records.programs.filter((x) => x.Age_Group__c === step.id)) {
+                if (modified(p) > seen) throw changed(changedText(p, p.Name));
+                out.push(entry('Kvell_Program__c', p.Id, 'update', p.Name, { Age_Group__c: step.id }, { Age_Group__c: null }));
+            }
+            for (const r of out) {
+                if (r.op === 'delete') remove(r.o, r.id);
+                else write(r.o, r.id, r.after);
+            }
+        }
+        out.push(entry(o, step.id, 'delete', label, without(current), null));
+        remove(o, step.id);
+        return out;
+    }
+
+    /** ACT-75: a placed day changed so it runs on fewer dates takes those dates' covers with it. */
+    function programDayChanged(step, seen, made, takenOff) {
+        const o = 'Kvell_Program_Day__c';
+        const label = step.name || o;
+        const current = held(o, step.id, label);
+        if (modified(current) > seen) throw changed(changedText(current, label));
+        const after = { ...current };
+        for (const [field, value] of Object.entries(step.fields ?? {})) if (field !== 'Id') after[field] = resolve(value, made);
+        return coversTakenOff(current, after, seen, label, takenOff);
+    }
+
+    function coversTakenOff(before, after, seen, label, takenOff) {
+        const programId = before.Program__c;
+        const first = before.Date__c;
+        if (!programId || !first) return [];
+        const still = after && after.Program__c === programId ? after : null;
+        const last = before.Repeat_Until__c ?? first;
+        const others = records.programDays.filter((d) => d.Program__c === programId && d.Id !== before.Id);
+        const out = [];
+        for (const c of records.covers.filter((x) => x.Program__c === programId && x.Date__c >= first && x.Date__c <= last)) {
+            const day = c.Date__c;
+            if (!runsOn(before, day) || runsOn(still, day) || others.some((d) => runsOn(d, day))) continue;
+            const [y, m, d] = day.split('-').map(Number);
+            const coverLabel = `${nameOf('Kvell_Teacher__c', c.Teacher__c)}'s ${word('cover', 'cover')} in ${label} on ${m}/${d}/${y}`;
+            if (modified(c) > seen) throw changed(changedText(c, coverLabel));
+            out.push(entry('Kvell_Cover__c', c.Id, 'delete', coverLabel, without(c), null));
+            remove('Kvell_Cover__c', c.Id);
+            takenOff.add(c.Id);
+        }
+        return out;
+    }
+
+    /** HIST-5, DATA-6, DATA-8: a room's age groups or a special day's rooms become exactly those wanted. */
+    function links(step, seen, made) {
+        const rooms = step.kind === 'specialDayRooms';
+        if (step.kind !== 'roomAgeGroups' && !rooms) throw refused('That change couldn\'t be made. Nothing was saved.');
+        const parent = resolve(step.parent, made);
+        const o = rooms ? 'Kvell_Special_Day_Room__c' : 'Kvell_Room_Age_Group__c';
+        const [parentField, childField] = rooms ? ['Special_Day__c', 'Room__c'] : ['Room__c', 'Age_Group__c'];
+        const label = step.name || o;
+        const wanted = new Set((Array.isArray(step.wanted) ? step.wanted : []).map(String));
+        const kept = new Set();
+        const out = [];
+        for (const l of listOf(o).filter((x) => x[parentField] === parent)) {
+            if (modified(l) > seen) throw changed(changedText(l, label));
+            if (wanted.has(l[childField]) && !kept.has(l[childField])) {
+                kept.add(l[childField]);
+                continue;
+            }
+            out.push(entry(o, l.Id, 'delete', label, without(l), null));
+            remove(o, l.Id);
+        }
+        for (const child of wanted) {
+            if (kept.has(child)) continue;
+            const fields = { [parentField]: parent, [childField]: child, Unique_Key__c: `${parent}:${child}` };
+            out.push(entry(o, insert(o, fields).Id, 'create', label, null, fields));
+        }
+        return out;
+    }
+
+    // ---------- undo (R15, HIST-8) ----------
+
+    function undo(doneId, location) {
+        arrive(location, 'Nothing was undone.');
+        const done = history.find((e) => e.id === doneId);
+        if (!done) throw refused('That change isn\'t in the history any more, so it can\'t be undone.');
+        if (done.location !== here) throw refused(`That belongs to another ${word('location', 'location')}. Nothing was undone.`);
+        if (done.byId !== actor) throw refused('Only the admin who made a change can undo it.');
+        if (done.action === 'Sent') throw refused(`Sent ${word('messages', 'messages')} can't be taken back.`);
+        if (done.undoes) throw refused('An undo can\'t be undone.');
+        if (done.group?.startsWith('file:')) throw refused('Opening a Kvell file can\'t be undone.');
+        if (history.some((e) => e.undoes === done.id)) throw refused('That change was already undone.');
+        if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Adding a ${word('location', 'location')} can't be undone. An empty one can be removed in Setup.`);
+        if (done.records.some((r) => r.op === 'whoOpens')) throw refused('That can\'t be undone here. You can change it in Setup.');
+        stay(done.records, 'Nothing was undone.');
+        const since = Date.parse(done.at);
+        const remade = {};
+        const touched = [];
+        const remapped = (v) => (typeof v === 'string' && v in remade ? remade[v] : v);
+        for (const r of [...done.records].reverse()) {
+            if (!LISTS[r.o]) throw refused('That change can\'t be undone.');
+            if (r.op === 'create' || r.op === 'update') {
+                const current = held(r.o, r.id, r.name, 'Nothing was undone.');
+                if (modified(current) > since) throw changed(changedText(current, r.name, 'Nothing was undone.'));
+                if (r.op === 'create') {
+                    remove(r.o, r.id);
+                    touched.push(entry(r.o, r.id, 'delete', r.name, r.after ?? {}, null));
+                } else {
+                    const now = {};
+                    const back = {};
+                    for (const field of Object.keys(r.before ?? {})) {
+                        notWhoOpens(r.o, field, 'Nothing was undone.');
+                        now[field] = current[field] ?? null;
+                        back[field] = remapped(r.before[field]);
+                    }
+                    write(r.o, r.id, back);
+                    touched.push(entry(r.o, r.id, 'update', r.name, now, r.before));
+                }
+            } else if (r.op === 'delete') {
+                const fields = {};
+                for (const [field, value] of Object.entries(r.before ?? {})) fields[field] = remapped(value);
+                if (r.o === 'Kvell_Special_Day_Room__c') fields.Unique_Key__c = `${fields.Special_Day__c}:${fields.Room__c}`;
+                if (r.o === 'Kvell_Room_Age_Group__c') fields.Unique_Key__c = `${fields.Room__c}:${fields.Age_Group__c}`;
+                const made = insert(r.o, fields);
+                remade[r.id] = made.Id;
+                touched.push(entry(r.o, made.Id, 'create', r.name, null, fields));
+            }
+        }
+        const entryId = log(`Undid: ${lowerFirst(done.label)}`, done.area, 'Undone', done.group, touched, done.id);
+        return { ok: true, entryId, said: `Undone: ${lowerFirst(done.label)}.`, touched };
+    }
+
+    function log(label, area, action, group, touched, undoes, from) {
+        const id = `e${++n}`;
+        history.push({ id, location: here, label: label || 'A change', area: area || 'Setup', action: action || 'Changed', group: group ?? null, records: clone(touched), byId: actor, by: users[actor] ?? null, at: now(), undoes, from: from ?? null });
+        return id;
+    }
+
+    /** Runs `work` all or nothing: any refusal puts every list back as it was. */
+    function atomically(work) {
+        const lists = Object.fromEntries(Object.values(LISTS).map((k) => [k, records[k]]));
+        const copies = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, [...v]]));
+        const stamps = new Map(touchedAt);
+        const entries = history.length;
+        for (const [k, v] of Object.entries(copies)) records[k] = v;
+        try {
+            return work();
+        } catch (e) {
+            for (const [k, v] of Object.entries(lists)) records[k] = v;
+            touchedAt.clear();
+            for (const [k, v] of stamps) touchedAt.set(k, v);
+            history.length = entries;
+            if (e instanceof Answer) return { ok: false, kind: e.kind, message: e.message };
+            throw e;
+        }
+    }
+
+    return {
+        records,
+        history,
+        /** Salesforce's time now, as changesSince({ since: null }) gives it. */
+        now,
+        /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */
+        state() {
+            return { time, n, touched: [...touchedAt], chosen: [...chosen] };
+        },
+        /** CLOUD-3: the admin the next calls are from, where several share one door (cloudflare/). */
+        actAs(person) {
+            me = person;
+            actor = person;
+        },
+        /** Moves the clock on (ms), as time passes between a read and a change. */
+        wait(ms) {
+            time += ms;
+        },
+        /**
+         * HIST-3, as KvellController.loadCenter answers: Salesforce's time first, then the records
+         * (absences, covers and marked-fine rooms only in the dates asked for, when given), of one
+         * location: the one asked for, else the first by name (DATA-39).
+         */
+        load(from, to, location) {
+            tick(0);
+            const at = now();
+            const locations = byName().map((c) => ({ id: c.Id, name: c.Name, limited: Boolean(c.Only_People_Chosen__c), removable: false }));
+            const mine = (locations.find((l) => l.id === location) ?? locations[0])?.id ?? null;
+            actor = me;
+            for (const l of locations) l.removable = l.id === mine && locations.length > 1 && untouchedFromFile(mine);
+            const out = clone(records);
+            if (records.centers.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
+            if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => r.Date__c >= from && r.Date__c <= to);
+            return { now: at, me, location: mine, locations, noneToOpen: !locations.length && records.centers.length > 0, records: out };
+        },
+        /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
+        file: {
+            part: async (location, list) => {
+                if (!open().some((c) => c.Id === location)) throw new Error(GONE());
+                if (list !== 'changes') return { records: clone(records[list].filter((r) => records.centers.length < 2 || locationOf(list, r) === location)), more: false };
+                const entries = history.filter((e) => e.location === location);
+                return { records: entries.map((e) => ({ Id: e.id, Label__c: e.label, Area__c: e.area, Action__c: e.action, From_File__c: e.from, CreatedDate: e.at, CreatedBy: { Name: e.by } })), more: false };
+            },
+            look: async (location, since) => ({ now: (tick(0), now()), entries: since ? history.filter((e) => e.location === location && e.at > since) : [] }),
+            soFar: async (group) => {
+                const entries = history.filter((e) => e.group === group && e.byId === me && records.centers.some((c) => c.Id === e.location));
+                const location = entries.at(-1)?.location;
+                if (!location || !onlyFrom(location, group)) return null;
+                return { location, refs: Object.fromEntries(entries.flatMap((e) => e.records).filter((r) => r.from).map((r) => [r.from, r.id])) };
+            }
+        },
+        /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */
+        whoCanOpen(location) {
+            const c = open().find((x) => x.Id === location);
+            if (!c) throw new Error(GONE());
+            const canChange = overseers.includes(me);
+            const how = (id) => (left.includes(id) ? (chosen.has(`${c.Id} ${id}`) ? 'gone' : null) : overseers.includes(id) ? 'overseer' : c.OwnerId === id ? 'owner' : chosen.has(`${c.Id} ${id}`) ? 'chosen' : null);
+            const people = Object.entries(users).map(([id, name]) => ({ id, name, opens: !left.includes(id) && opens(id, c), how: how(id) })).filter((p) => (canChange ? p.how || !left.includes(p.id) : p.opens));
+            return { location, everyone: !c.Only_People_Chosen__c, canChange, more: false, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
+        },
+        /** One change through the door, as KvellDoor.apply answers it; `by` plays another admin. */
+        apply(change, { by = me } = {}) {
+            let parsed = change;
+            if (typeof change === 'string') {
+                try {
+                    parsed = JSON.parse(change);
+                } catch {
+                    return { ok: false, kind: 'refused', message: 'That didn\'t go through. Please reload the page and try again.' };
+                }
+            }
+            words = parsed?.words && typeof parsed.words === 'object' ? parsed.words : {};
+            actor = by;
+            tick(1000);
+            try {
+                return atomically(() => {
+                    if (parsed.undo) return undo(parsed.undo, parsed.location);
+                    const seen = Date.parse(parsed.seen ?? '');
+                    if (Number.isNaN(seen)) throw refused('That didn\'t go through. Please reload the page and try again.');
+                    return run(parsed, Math.floor(seen / 1000) * 1000);
+                });
+            } finally {
+                actor = me;
+            }
+        },
+        /**
+         * MSG-12, as KvellController.sendMessages: each draft or failed message sent, failed with words, or
+         * copied, kept in the history as one entry. `deliver(message, teacher)` may answer { status, result }
+         * in place of Salesforce's email (the preview sends nothing).
+         */
+        send(ids, label, { by = me, deliver } = {}) {
+            actor = by;
+            tick(1000);
+            const from = new Set(ids.map((id) => find('Kvell_Message__c', id)).filter(Boolean).map((m) => locationOf('messages', m)));
+            if (from.size > 1) return { ok: false, kind: 'refused', message: `Those ${word('messages', 'messages')} are from more than one ${word('location', 'location')}, so nothing was sent.` };
+            here = [...from][0] ?? (records.centers.length === 1 ? records.centers[0].Id : null);
+            try {
+                const results = [];
+                for (const id of ids) {
+                    const m = find('Kvell_Message__c', id);
+                    if (!m || (m.Status__c !== 'Draft' && m.Status__c !== 'Failed')) continue;
+                    const teacher = find('Kvell_Teacher__c', m.Teacher__c);
+                    const outcome = deliver?.(m, teacher)
+                        ?? (m.Channel__c === 'Copy' ? { status: 'Sent', result: 'Copied and sent by the admin.' }
+                            : teacher?.Email__c?.trim() ? { status: 'Sent', result: 'Sent by email.' }
+                                : { status: 'Failed', result: 'This teacher has no email address.' });
+                    write('Kvell_Message__c', id, { Status__c: outcome.status, Result__c: outcome.result, Sent_At__c: now(), Sent_By__r: { Name: users[by] ?? null } });
+                    results.push({ teacher: teacher?.Name ?? '(no name)', date: m.Date__c, status: outcome.status, result: outcome.result });
+                }
+                const entryId = log(label, 'Messages', 'Sent', null, [], null);
+                return { ok: true, entryId, results };
+            } finally {
+                actor = me;
+            }
+        }
+    };
+}

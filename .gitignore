@@ -4,10 +4,15 @@ coverage/
 .sfdx/
 .DS_Store
 *.log
-preview/dist/
+core/preview/dist/
 .claude/
-desktop/dist/
-cloud/node_modules/
-cloud/public/
-cloud/.wrangler/
-cloud/.dev.vars
+windows/dist/
+cloudflare/node_modules/
+cloudflare/public/
+cloudflare/.wrangler/
+cloudflare/.dev.vars
+.shots/
+# Left by builds before the four parts (D145); ignored so an old checkout stays clean.
+/preview/dist/
+/desktop/dist/
+/cloud/

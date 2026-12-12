@@ -1,9 +1,9 @@
 ---
 name: move-kvell
-description: Back up a center's Kvell, or move it and its data to another Salesforce, backend or host. Use when someone at a center asks for a backup, to keep a copy of their data, to leave a vendor, or to have their Kvell run somewhere else.
+description: Back up a center's Kvell, or move it and its data to another Salesforce, backend or host. Use when someone at a center asks for a backup, to keep a copy of their data, to leave where it is kept now, or to have their Kvell run somewhere else.
 ---
 
-# Back up a center's Kvell, or move it to another vendor
+# Back up a center's Kvell, or move it somewhere else
 
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
 
@@ -33,12 +33,12 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
    again); who changed what before the move (the old history stays in the file). Find out who may
    sign in at the new place and what it costs. Those are the person's to agree to, accounts and
    terms included.
-2. Put Kvell in the new place. Another Salesforce: `skills/vendors/salesforce/deploy-to-org`, with its alias, then give
+2. Put Kvell in the new place. Another Salesforce: `salesforce/skills/deploy-to-org`, with its alias, then give
    each admin the Kvell Admin permission set. One computer, without Salesforce:
-   `skills/vendors/this-computer/build-windows-program`, then start Kvell.exe there; it has one admin,
-   no email and no form (its `VENDOR.md` says what else). Several admins on Cloudflare: not ready
-   yet (`skills/vendors/cloudflare/VENDOR.md`). Anywhere else: its shelf in
-   `skills/vendors/`, and "Another backend" below.
+   `windows/skills/build-windows-program`, then start Kvell.exe there; it has one admin,
+   no email and no form (its sheet, `windows/skills/README.md`, says what else). Cloudflare: it can't yet be put on a
+   center's account (CLOUD-6, `cloudflare/skills/README.md`). Anywhere else: its part's sheet, listed in
+   `MENU.md`, and "Another backend" below.
 3. Bring the center's own changes: deploy their copy, not Kvell as it comes, and run the checks
    (`skills/change/change-kvell`, section 4, step 5). Every `OURS` test must pass there.
 4. Choose a quiet time, and ask everyone to stop changing things in the old Kvell. What is changed
@@ -56,20 +56,21 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
 
 ## Another backend
 
-Kvell comes with Salesforce, on one computer (`desktop/`), and, not yet ready, on Cloudflare (`cloud/`). Nearly all of it doesn't know which:
-`coverageRules` and the screens have no Salesforce code, and the pieces that know it are
-`kvellSalesforceApp` and `kvellTimeOffPage`, which talk to it, and `kvellRecords` and `kvellFile`, which
-know its field names. Moving to another means building what they talk to:
-- **Answering the screens:** `desktop/host.js` answers every call `kvellSalesforceApp` makes to
+Kvell comes with Salesforce, on one computer (`windows/`), and on Cloudflare (`cloudflare/`, not yet put on a center's account). Nearly all of it doesn't know which:
+`coverageRules` and the screens have no Salesforce code. The pieces in `core/screens/lwc/` that know
+it are `kvellSalesforceApp` and `kvellTimeOffPage`, which call it by name, and `kvellRecords` and
+`kvellFile`, which know its field names; every part answers those names itself (MENU.md, rule 3). Moving to another means building what they talk to:
+- **Answering the screens:** `core/door/host.js` answers every call `kvellSalesforceApp` makes to
   Salesforce, by name and in its shapes, without Salesforce (DESK-6); a new backend answers the same
   calls. Kvell on one computer and on Cloudflare run the screens unchanged that way.
-- **Reading and saving:** `preview/memoryDoor.js` shows all of it in JavaScript, and is the one to
+- **Reading and saving:** `core/door/memoryDoor.js` shows all of it in JavaScript, and is the one to
   follow; on one computer and on Cloudflare it is the door itself, saved to SQLite after each change
-  (`desktop/kept.js`, used by `desktop/store.mjs` and `cloud/place.js`).
+  (`core/door/kept.js`, used by `windows/store.mjs` and `cloudflare/place.js`).
   `scripts/doorCases.json` is the test: the new one must answer every case the same (the Kvell file's own are in `kvellFile`'s tests).
 - **The Kvell file:** give `kvellFile` the four things its first comment lists, and the center's own
   file opens there.
-- **Email and the form:** `KvellRequestEmail` and `KvellTimeOffForm` take in time-off requests. A move
+- **Email and the form:** `KvellRequestEmail` and `KvellTimeOffForm` (Apex, in
+  `salesforce/force-app/main/default/classes/`) take in time-off requests. A move
   without them is fine if the person agrees: they paste requests in instead.
 - **Sign-in, and who may see what:** `docs/protocol/access.md`. Salesforce does much of this
   today, so it is the part most easily lost. Nothing may be reachable without signing in but the
@@ -78,5 +79,5 @@ know its field names. Moving to another means building what they talk to:
 Every statement in `docs/protocol` still has to be true there. Say plainly which ones you couldn't
 prove. Keep the data where the center controls it, and say where that is.
 
-Write what you learn about the new vendor on its own shelf: copy
-[VENDOR-TEMPLATE.md](../../vendors/VENDOR-TEMPLATE.md) to `skills/vendors/<vendor>/VENDOR.md`.
+Write what you learn about the new place as a part of its own: copy
+[part-template.md](../../../docs/part-template.md) to `<part>/skills/README.md` (MENU.md, "Adding to the menu").

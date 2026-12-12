@@ -7,13 +7,15 @@
     "lint": "eslint .",
     "test": "sfdx-lwc-jest -- --maxWorkers=2",
     "test:coverage": "sfdx-lwc-jest --coverage -- --maxWorkers=2",
-    "preview:build": "rollup -c",
-    "kvell": "node connect/kvell.mjs",
-    "kvell:mcp": "node connect/kvell-mcp.mjs",
+    "preview:build": "rollup -c core/preview/rollup.config.mjs",
+    "kvell": "node salesforce/connect/kvell.mjs",
+    "kvell:mcp": "node salesforce/connect/kvell-mcp.mjs",
     "test:connect": "sfdx-lwc-jest -- --maxWorkers=1 connect",
-    "desktop:build": "rollup -c desktop/rollup.config.mjs && cp desktop/index.html desktop/dist/index.html && cp desktop/index.html cloud/public/index.html",
-    "desktop": "node desktop/server.mjs",
-    "cloud:dev": "npm run desktop:build && cd cloud && npx wrangler dev"
+    "windows:build": "rollup -c windows/rollup.config.mjs && cp core/build/page.html windows/dist/index.html",
+    "windows": "node windows/server.mjs",
+    "cloudflare:build": "rollup -c cloudflare/rollup.config.mjs && cp core/build/page.html cloudflare/public/index.html",
+    "cloudflare:dev": "npm run cloudflare:build && cd cloudflare && npx wrangler dev",
+    "build:all": "npm run -s preview:build && npm run -s windows:build && npm run -s cloudflare:build"
   },
   "devDependencies": {
     "@babel/core": "^8.1.5",

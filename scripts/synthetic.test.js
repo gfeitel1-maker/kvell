@@ -3,9 +3,9 @@
  * rules, plus a check that the fast "what would choosing them do" gives the same answer as planning
  * the whole day again with the cover added.
  */
-import { usualCenter, demoCenter, DEMO_DATE } from '../preview/syntheticCenter';
-import { awkwardCenter } from '../preview/testCenters';
-import { planDay, coverOptions } from '../force-app/main/default/lwc/coverageRules/coverageRules';
+import { usualCenter, demoCenter, DEMO_DATE } from '../core/preview/syntheticCenter';
+import { awkwardCenter } from '../core/preview/testCenters';
+import { planDay, coverOptions } from '../core/screens/lwc/coverageRules/coverageRules';
 
 /** The slow, obviously correct way: plan the day again with the trial cover in it. */
 function slowEffects(data, teacherId, roomId, start, end, date = DEMO_DATE) {

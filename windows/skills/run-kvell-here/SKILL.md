@@ -1,0 +1,33 @@
+---
+name: run-kvell-here
+description: Start Kvell on one computer from its source, with a made-up center, to see a change working or try a morning without Salesforce. Use when building or checking Kvell on one computer (windows/); a center uses Kvell.exe instead (build-windows-program).
+---
+
+# Run Kvell on this computer, from its source
+
+First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+For an agent or a builder with a shell and Node, in the kvell folder. What it promises is
+`docs/protocol/desktop.md`.
+
+1. **Build.** `npm run windows:build` (the screens and the server, into `windows/dist/`). Again after
+   any change to the screens or `windows/`.
+2. **Start it with a folder of its own**, never the person's real one:
+   `KVELL_DATA=<an empty folder> KVELL_NO_BROWSER=1 npm run windows`, in the background. It says
+   "Kvell is open", and where it keeps its file. Without `KVELL_DATA` it uses the person's own Kvell
+   folder (DESK-4), which may hold a real center.
+3. **Open it.** The address, with its key, is in `<folder>/running.json` (`url`). Open exactly that,
+   in one browser tab; the key is new each start, so restarting needs the new address. A page without
+   the key says to open Kvell from its own icon. Don't paste the address anywhere else.
+4. **Give it a made-up center.** The first setup offers "Already use Kvell? Open a Kvell file": open
+   one saved from the preview or a test center (never a real center's file), or fill in the first
+   setup by hand.
+5. **Try the change.** Saving is real: every change is in `<folder>/kvell.db`. Email isn't sent; a
+   message fails, saying to copy it (DESK-5).
+6. **Check it kept.** Stop it (Ctrl+C where it runs in front, or `kill` the `pid` in `<folder>/running.json`), start it again with the same folder,
+   open the new address, and see that everything is still there.
+7. **Clean up.** Stop it and delete the folder. Nothing else was written but what a browser keeps
+   for that address (the location last shown).
+
+Its automatic tests: `node --no-warnings --test windows/server.test.mjs` (the file and the server)
+and `npx sfdx-lwc-jest -- --maxWorkers=2 core/door` (each call the screens make).

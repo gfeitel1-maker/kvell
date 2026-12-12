@@ -1,0 +1,36 @@
+/**
+ * Where Kvell on one computer keeps everything (D141): one SQLite file, in the person's own folder
+ * (DESK-4), kept as core/door/kept.js keeps the door anywhere. After every change the server writes what
+ * is new or different, in one transaction, before it answers (DESK-2), so the file is always a whole
+ * save, never half of one.
+ *
+ * openStore(file) -> { read(), write(door), close() }
+ */
+import { DatabaseSync } from 'node:sqlite';
+import { keptIn } from '../core/door/kept.js';
+
+export function openStore(file) {
+    const db = new DatabaseSync(file);
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
+    const statements = new Map();
+    const prepared = (query) => {
+        if (!statements.has(query)) statements.set(query, db.prepare(query));
+        return statements.get(query);
+    };
+    const kept = keptIn({
+        all: (query, ...values) => prepared(query).all(...values),
+        run: (query, ...values) => prepared(query).run(...values),
+        transaction(fn) {
+            db.exec('BEGIN IMMEDIATE');
+            try {
+                fn();
+                db.exec('COMMIT');
+            } catch (e) {
+                if (db.isTransaction) db.exec('ROLLBACK');
+                throw e;
+            }
+            db.exec('PRAGMA wal_checkpoint(PASSIVE)'); // into kvell.db itself, not only its journal
+        }
+    });
+    return { read: kept.read, write: kept.write, close: () => db.close() };
+}

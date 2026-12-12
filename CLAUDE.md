@@ -50,10 +50,10 @@ Paths here are relative to the kvell repo (or the worktree you are in); run `mac
 - Branch and open a pull request for every change; never commit to `main`. The checks must pass
   and an independent review must be done before merging. For now the checks run on this Mac, not
   on GitHub (D107: no paid GitHub minutes): run `mac-checks` in this folder on the pull request's
-  latest commit (it runs the commands in `.mac-checks` on main: lint, the full Jest suite and the
-  desktop's Node tests), write the result on the pull request, and merge with `--match-head-commit`
+  latest commit (it runs the commands in `.mac-checks` on main: lint, the full Jest suite, the
+  Node tests of the Windows and Cloudflare parts and the connector, and `npm run build:all`), write the result on the pull request, and merge with `--match-head-commit`
   on that commit.
-- The coverage rules live in `force-app/main/default/lwc/coverageRules/` as plain JavaScript with
+- The coverage rules live in `core/screens/lwc/coverageRules/` as plain JavaScript with
   no Salesforce imports, so Part B (Windows) can reuse them. Keep it that way.
 - Kvell behaves by its protocol (`docs/protocol/README.md`): numbered statements of what happens,
   who is allowed where and what actions can be taken, with the coverage rules (`docs/rules.md`)
@@ -61,7 +61,12 @@ Paths here are relative to the kvell repo (or the worktree you are in); run `mac
   `scripts/protocol.test.js` fails the build otherwise. A new or changed behaviour updates the
   spec in the wiki, the protocol and its tests together.
 - Run tests with limited workers: `npx sfdx-lwc-jest -- --maxWorkers=2`. Lint: `npm run lint`.
-- How to deploy to the `kvell` org: `skills/vendors/salesforce/deploy-to-org/SKILL.md`.
-- Repeatable work is written down as a skill folder in its section of `skills/` (use, change, design,
-  move, test, vendors), so any agent system can use it. `skills/README.md` has the sections, the rules
-  every one keeps, and how to add to them; `scripts/skills.test.js` holds it to that.
+- How to deploy to the `kvell` org: `salesforce/skills/deploy-to-org/SKILL.md`.
+- Kvell is one repository in four parts (D145): `core/` (the same everywhere: screens, rules, the
+  door), then `salesforce/`, `windows/` and `cloudflare/`, each holding only what is true of it alone.
+  `MENU.md` lists the parts, what a center can pick, and the skill that builds each. A change reaches
+  every part it belongs in before its pull request (`skills/change/update-every-part`).
+- Repeatable work is written down as a skill folder, so any agent system can use it: for every part in
+  its section of `skills/` (use, change, design, move, test, deliver), for one part in `<part>/skills/`.
+  `skills/README.md` has the sections, the rules every one keeps, and how to add to them;
+  `scripts/skills.test.js` holds it to that.

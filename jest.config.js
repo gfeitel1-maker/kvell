@@ -5,12 +5,14 @@ module.exports = {
     // The shared style file is a style-only component; Salesforce resolves it, Jest needs a pointer.
     moduleNameMapper: {
         ...(jestConfig.moduleNameMapper ?? {}),
-        '^c/kvellStyles$': '<rootDir>/force-app/main/default/lwc/kvellStyles/kvellStyles.css',
+        '^c/kvellStyles$': '<rootDir>/core/screens/lwc/kvellStyles/kvellStyles.css',
         // The tests' own support (example centers, the in-memory door, the test host, the field
         // driver), by one name from any depth: `import { smallCenter } from 'kvell-test/testCenters'`.
-        '^kvell-test/(.*)$': '<rootDir>/preview/$1'
+        '^kvell-test/(.*)$': '<rootDir>/core/preview/$1',
+        // The one door every part keeps its records through.
+        '^kvell-door/(.*)$': '<rootDir>/core/door/$1'
     },
-    testMatch: ['**/__tests__/**/*.test.js', '<rootDir>/scripts/**/*.test.js'],
+    testMatch: ['**/__tests__/**/*.test.js', '<rootDir>/scripts/**/*.test.js', '<rootDir>/salesforce/*.test.js'],
     // Agents' worktrees live under .claude/worktrees; their copies must never run here.
     testPathIgnorePatterns: [...(jestConfig.testPathIgnorePatterns ?? []), '<rootDir>/.claude/'],
     // CI's shared machines run slowly at times; the 5-second default cut off passing tests there.

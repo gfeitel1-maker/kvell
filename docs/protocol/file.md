@@ -4,7 +4,7 @@ Part of [Kvell's protocol](README.md). Everything one location holds, in one fil
 vendor (D138): a center keeps it as a backup, or moves with it from one Kvell to another. Opening one
 adds a new location, so it never touches what is already there.
 
-Where it lives: `force-app/main/default/lwc/kvellFile` makes, reads, opens and checks a file, in plain
+Where it lives: `core/screens/lwc/kvellFile` makes, reads, opens and checks a file, in plain
 JavaScript with no Salesforce import, so another Kvell can use it; the screen is `kvellFilePanel`, and
 Salesforce's side is `KvellFile` (Apex, which only reads) and the door's `fill` step (`KvellDoor`).
 A Kvell on another backend gives `kvellFile` the same four things: `part`, `look`, `soFar`, `apply`.

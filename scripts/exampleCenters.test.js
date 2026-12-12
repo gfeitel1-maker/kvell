@@ -3,16 +3,16 @@
  * by the same path a real org does, and the coverage rules run over every day of its week with the
  * results a center admin would expect. Also the scale test: the large center over a month.
  */
-const { EXAMPLE_CENTERS, DEFAULT_CENTER, centerKey, exampleCenter } = require('../preview/centers/index');
-const { FIRST_NAMES, SURNAMES, personName } = require('../preview/centers/people');
-const { FIRST, LAST, DEMO_DATE, demoCenter } = require('../preview/syntheticCenter');
-const { demoTreeFiles, refOf } = require('../preview/demoRecords');
-const { exampleLocations } = require('../preview/centers/locations');
-const { recordsOfLocations } = require('../preview/previewCenter');
-const { memoryDoor } = require('../preview/memoryDoor');
-const { asLoaded, withRefIds } = require('../preview/testRecords');
-const { toCenterData } = require('../force-app/main/default/lwc/kvellRecords/kvellRecords');
-const { planDay, coverOptions, addDays } = require('../force-app/main/default/lwc/coverageRules/coverageRules');
+const { EXAMPLE_CENTERS, DEFAULT_CENTER, centerKey, exampleCenter } = require('../core/preview/centers');
+const { FIRST_NAMES, SURNAMES, personName } = require('../core/preview/centers/people');
+const { FIRST, LAST, DEMO_DATE, demoCenter } = require('../core/preview/syntheticCenter');
+const { demoTreeFiles, refOf } = require('../core/preview/demoRecords');
+const { exampleLocations } = require('../core/preview/centers/locations');
+const { recordsOfLocations } = require('../core/preview/previewCenter');
+const { memoryDoor } = require('../core/door/memoryDoor');
+const { asLoaded, withRefIds } = require('../core/preview/testRecords');
+const { toCenterData } = require('../core/screens/lwc/kvellRecords/kvellRecords');
+const { planDay, coverOptions, addDays } = require('../core/screens/lwc/coverageRules/coverageRules');
 
 const KEYS = Object.keys(EXAMPLE_CENTERS);
 const WEEK = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(DEMO_DATE, n)); // Monday to Sunday

@@ -2,14 +2,14 @@
 
 Part of [Kvell's protocol](README.md). Kvell without Salesforce, shared (D142): several admins use one
 Kvell, kept on the center's own Cloudflare account. Kvell's own screens run in each admin's browser,
-unchanged, as on one computer (DESK-6 holds here too: the same `desktop/host.js` answers every call).
+unchanged, as on one computer (DESK-6 holds here too: the same `core/door/host.js` answers every call).
 
-Where it lives: `cloud/`. `worker.js` hands two parts to Cloudflare: the front (`front.js`), a Worker
+Where it lives: `cloudflare/`. `worker.js` hands two parts to Cloudflare: the front (`front.js`), a Worker
 that answers the browser, and the place (`place.js`), one Durable Object that keeps the center in its
-own SQLite storage (`desktop/kept.js`, as on one computer) and answers every call through the one door
-(`preview/memoryDoor.js`). `signin.js` checks who is asking; `apex.js` and `app.js` build the screens
-with their calls sent here. Build with `npm run desktop:build`; run on the Mac with `npm run cloud:dev`.
-Its tests run with `node --test cloud/cloud.test.mjs`.
+own SQLite storage (`core/door/kept.js`, as on one computer) and answers every call through the one door
+(`core/door/memoryDoor.js`). `signin.js` checks who is asking; `apex.js` and `app.js` build the screens
+with their calls sent here. Build with `npm run cloudflare:build`; run on the Mac with `npm run cloudflare:dev`.
+Its tests run with `node --test cloudflare/cloud.test.mjs`.
 
 | ID | Statement | Status |
 | --- | --- | --- |

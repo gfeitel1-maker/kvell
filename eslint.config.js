@@ -3,10 +3,10 @@ const globals = require('globals');
 const babelParser = require('@babel/eslint-parser');
 
 module.exports = [
-    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'preview/dist/**', 'desktop/dist/**', 'cloud/public/**', 'cloud/node_modules/**', 'cloud/.wrangler/**', '.claude/**'] },
+    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'core/preview/dist/**', 'windows/dist/**', 'cloudflare/public/**', 'cloudflare/node_modules/**', 'cloudflare/.wrangler/**', '.claude/**', 'preview/dist/**', 'desktop/dist/**', 'cloud/**'] },
     js.configs.recommended,
     {
-        files: ['force-app/**/*.js'],
+        files: ['salesforce/force-app/**/*.js', 'core/screens/**/*.js'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',
@@ -17,27 +17,40 @@ module.exports = [
         }
     },
     {
-        files: ['**/__tests__/**/*.js', 'scripts/**/*.js'],
+        files: ['**/__tests__/**/*.js', 'scripts/**/*.js', 'salesforce/*.test.js'],
         languageOptions: { globals: { ...globals.jest, ...globals.node, DOMParser: 'readonly' } }
     },
     {
-        files: ['*.config.js', 'scripts/**/*.js'],
+        files: ['*.config.js', 'scripts/**/*.js', 'salesforce/*.test.js'],
         languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } }
     },
     {
-        files: ['scripts/**/*.mjs'],
+        files: ['scripts/**/*.mjs', 'salesforce/*.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     },
     {
-        files: ['desktop/**/*.js', 'desktop/**/*.mjs', 'cloud/**/*.js', 'cloud/**/*.mjs'],
+        files: ['windows/**/*.js', 'windows/**/*.mjs', 'cloudflare/**/*.js', 'cloudflare/**/*.mjs', 'core/build/**/*.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
     },
     {
-        files: ['desktop/**/*.test.mjs', 'desktop/__tests__/**/*.js', 'cloud/**/*.test.mjs'],
+        // The one door runs in the browser, in Node and in Cloudflare's Worker: only what all three have.
+        files: ['core/door/*.js'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.es2021, console: 'readonly' } }
+    },
+    {
+        files: ['core/door/__tests__/**/*.js'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.jest } }
+    },
+    {
+        files: ['salesforce/connect/*.test.mjs'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.node } }
+    },
+    {
+        files: ['windows/**/*.test.mjs', 'core/door/__tests__/**/*.js', 'cloudflare/**/*.test.mjs'],
         languageOptions: { globals: { ...globals.node, ...globals.jest } }
     },
     {
-        files: ['preview/**/*.js', 'scripts/synthetic.test.js', 'scripts/demoRecords.test.js', 'scripts/memoryDoor.test.js', 'scripts/previewCenter.test.js'],
+        files: ['core/preview/**/*.js', 'scripts/synthetic.test.js', 'scripts/demoRecords.test.js', 'scripts/memoryDoor.test.js', 'scripts/previewCenter.test.js'],
         languageOptions: { sourceType: 'module', globals: { ...globals.browser, ...globals.jest } }
     }
 ];

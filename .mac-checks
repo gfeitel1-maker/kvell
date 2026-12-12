@@ -1,7 +1,7 @@
 # Kvell's checks before a merge, run on the Mac by `mac-checks` (D107: no GitHub Actions).
 npm run lint
 npx sfdx-lwc-jest --coverage -- --maxWorkers=2
-# While Kvell moves into four parts (D145), the Node tests are found in either place; a line fails
-# when neither is there, so nothing passes by running no test.
-for f in desktop/server.test.mjs windows/server.test.mjs; do [ -f "$f" ] && exec node --no-warnings --test "$f"; done; exit 1
-for f in cloud/cloud.test.mjs cloudflare/cloud.test.mjs; do [ -f "$f" ] && exec node --no-warnings --test "$f"; done; exit 1
+node --no-warnings --test windows/server.test.mjs
+node --no-warnings --test cloudflare/cloud.test.mjs
+npm run -s build:all
+node --no-warnings --test salesforce/connect/hooks.test.mjs

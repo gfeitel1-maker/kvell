@@ -9,7 +9,7 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
 
 The rules come in this order of authority:
 1. Greg's decisions in `wiki/decisions.md`. For looks these are D15, D18, D20, D45-D47, D55-D56, D59, D61-D63, D67-D73, D79-D81, D89-D90 and D96.
-2. `force-app/main/default/lwc/kvellStyles/kvellStyles.css`, the one shared style file.
+2. `core/screens/lwc/kvellStyles/kvellStyles.css`, the one shared style file.
 3. `scripts/styles.test.js`, which enforces part of the rules.
 4. `skills/design/visual-design/SKILL.md`, the principles (why things look the way they do).
 5. This file, the catalogue (which class to use and how).
@@ -474,5 +474,5 @@ delete it once fixed.
 5. **If it is chosen, pressable or a problem**, reuse `kv-selected`, `kv-target` and the `kv-mark-*` set. Never an edge bar, never a new colour, never colour alone.
 6. **Give it every state**: hover (tint or lift, not both), `:focus-visible`, chosen, disabled with a reason, empty, error, and reduced motion.
 7. **Check it at 1440, 1180, 1179, 900, 720px and 200% zoom** with the demo center (visual-design step 7, `shoot.mjs`). Check that the panel sits beside the list at 1180 and is a drawer at 1179.
-8. **Run `npx jest scripts/styles.test.js`**, and the component's own tests if you changed class names that JS or tests look for (`.kv-row[data-id=…]`, `data-*` hooks).
+8. **Run `npx sfdx-lwc-jest -- --maxWorkers=2 scripts/styles.test.js`**, and the component's own tests if you changed class names that JS or tests look for (`.kv-row[data-id=…]`, `data-*` hooks).
 9. **Update this file** if you added, renamed or removed a shared class or token, or found a new convention. If you hit a mistake for the second time, propose a check in styles.test.js (visual-design step 9).

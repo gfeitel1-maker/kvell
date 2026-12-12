@@ -1,0 +1,117 @@
+---
+name: deploy-to-org
+description: Deploy Kvell to a Salesforce org and run its Apex tests. Use when a change needs checking in a real org, or when setting Kvell up in a new org.
+---
+
+# Deploy Kvell to an org
+
+First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+Plain steps for any agent with a shell and the Salesforce CLI (`sf`). Kvell's own org has the CLI
+alias `kvell`. Always name the org; the CLI's default org may belong to another project.
+
+1. **Connect once.** `sf org login web --alias kvell --instance-url <the org's My Domain URL>`. A
+   person logs in in the browser; never type their password. Check with
+   `sf org display --target-org kvell`.
+2. **Dry run first.** (An org that already has Kvell, its locations not private yet, takes
+   [private-locations](../private-locations/SKILL.md) instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
+   `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 20`.
+   It changes nothing. Fix every component failure it lists, then repeat.
+3. **Deploy.** The same command without `--dry-run`. Then run the Apex tests on their own:
+   `sf apex run test --target-org kvell --test-level RunLocalTests --wait 20`. A deploy once
+   reported every test passing while two failed when run alone, so done means `Status: Succeeded`
+   AND the separate run showing every test passing.
+   Before any of this, an agent that wrote or changed Apex runs a check-only deploy of the classes
+   with all their tests (`sf project deploy start --target-org kvell --dry-run --source-dir
+   salesforce/force-app/main/default/classes --test-level RunLocalTests --wait 20`): Apex can't be run
+   locally, and untested Apex has failed at deploy. Every class needs its tests' coverage, so naming
+   a few test classes no longer covers them all.
+4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
+   logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
+   Whoever says who may open each location needs Kvell Overseer too, given the same way
+   (`--name Kvell_Overseer`); until somebody holds it, nobody can change that.
+4a. **Kvell's email address, once per org (D65).** The deploy creates the email service
+   `Kvell_Requests` (`salesforce/force-app/main/default/emailservices/`), but not its address: an address is an
+   org setting, so a person makes it (Greg, or the center's Salesforce admin). An agent never does.
+   Hand them these steps:
+   1. In Salesforce, click the gear at the top right, then **Setup**. In **Quick Find** (top left),
+      type `Email Services` and click **Email Services**.
+   2. Click **Kvell_Requests**. The page should show Apex Class `KvellRequestEmail`, Accept
+      Attachments `None`, and Active ticked.
+   3. Near the bottom, under **Email Addresses**, click **New Email Address**.
+   4. Fill in: **Email Address** `kvell` (only the part before the @); **Active** ticked;
+      **Context User**: a person who holds Kvell Admin and, with more than one location, Kvell
+      Overseer, so a request can be saved at any of them (requests are saved as them, ACCESS-25; if
+      they lose Kvell Admin or are deactivated, forwarded mail is refused until this is changed);
+      **Accept Email From**: leave empty (Kvell itself takes mail only from active users holding
+      Kvell Admin, by the email address on their Salesforce user).
+   5. Click **Save**. The page shows the full address, long and ending in `apex.salesforce.com`.
+      Give it to the admins, who may save it as a contact named "Kvell". Then type it into Kvell:
+      **Setup**, **The center**, **Kvell's email address** (until then that box reads "Not set up
+      yet.", D101).
+   6. Refusals (mail from someone else, with no text, or too long) are answered by a reply from
+      Salesforce, sent only if **Setup > Deliverability** has Access level **All email**.
+   Check: an admin forwards an invented email ("Out tomorrow, sick") from the address on their
+   Salesforce user; within a minute it shows on Time off under New, "Forwarded by email", with its
+   teacher and days read and marked unchecked. Mail is dropped without a reply when the sender's
+   own mail server can't prove it sent it (the service requires sender authentication).
+5. **Fill link keys, once.** The first deploy that adds the links' Unique Key field (DATA-8), and
+   after loading the demo center (`salesforce/load-demo.mjs`, whose links arrive without keys), run
+   `sf apex run --target-org kvell --file salesforce/skills/deploy-to-org/backfill-link-keys.apex`. It fills
+   the key on links that have none and lists any copies (two links between the same room and age
+   group, or special day and room) it left blank; saving that room or special day in Kvell removes
+   the copy. Running it again is harmless. Done means the output's `Keys filled:` line and a
+   `Copies left blank:` count, which goes in the report.
+6. **Report** what deployed, the test count, and anything not checked (for example, the screens
+   were not opened by a person).
+
+7. **Turn on the teacher's time-off form (only on the owner's yes: Greg's for the builders' org, the center's for theirs).** The form (D65) is a public
+   page, so it ships turned off: a normal deploy adds its page, Apex and the Kvell Time Off Form
+   permission set, but no site, so nothing is online (FORM-11). Read `docs/SECURITY.md` first.
+   Never do these steps on your own: putting a public page online is Greg's decision (D88), and for
+   a center, that center's.
+   1. *Agent: create the site, inactive.* Make a folder in your scratchpad holding
+      `sites/Kvell_Time_Off.site` (a copy of `salesforce/skills/deploy-to-org/time-off-site/sites/Kvell_Time_Off.site-meta.xml`
+      with both `REPLACE_WITH_ADMIN_USERNAME` set to the admin's username from
+      `sf org display --target-org kvell`) and a `package.xml` listing `Kvell_Time_Off` as a
+      `CustomSite` (version 62.0). Never commit the username: the repository is public (D87). Run
+      `sf project deploy start --target-org kvell --metadata-dir <that folder> --dry-run --wait 20`,
+      then the same without `--dry-run`. The site exists but is not active.
+   2. *Greg: give the site's guest user the form's permission set.* In Salesforce, Setup (the gear,
+      top right), type **Sites** in Quick Find and open **Sites**. Click the label **Kvell Time Off**.
+      Click **Public Access Settings**, then **View Users**, then the one user listed (its name ends in
+      "Site Guest User"). Scroll to **Permission Set Assignments**, click **Edit Assignments**, move
+      **Kvell Time Off Form** to the right-hand list and click **Save**. That list should now show
+      only Kvell Time Off Form.
+   3. *Greg: check the site's owner.* Back on the Kvell Time Off site page, the **Guest Record
+      Default Owner** should be your own name. (A request belongs to its location, which the guest
+      can't open, so the guest can't read one back.)
+   4. *Greg: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
+      link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`). With several
+      locations, each has its own link: that address with `?location=` and the location's Salesforce
+      id after it (FORM-22); without it the form is for the first location. Share it
+      with staff only.
+   5. *Try it.* Open the link in a private browser window. The page should show "Ask for time off"
+      and nothing about the center. Send a request with an invented address such as
+      `test@example.invalid`; it should say "Thanks, your request was sent." In Kvell, Time off
+      should show a new request marked as from the teacher form, with no teacher matched.
+   6. *To turn it off,* edit the site and untick **Active**. Nothing else needs undoing.
+   Not yet checked in a real org: the page and site have passed a check-only deploy, but nobody has
+   opened the form through an active site, so step 5 is its first real test. Report what it showed.
+
+8. **An org that already has Kvell** may need one of these first, once. A new org needs neither: steps
+   1 to 5 are all.
+   - Its locations aren't private yet (`sf data query --target-org kvell --query "SELECT
+     InternalSharingModel FROM EntityDefinition WHERE QualifiedApiName = 'Kvell_Center__c'"` says anything
+     but `Private`): [private-locations](../private-locations/SKILL.md), instead of steps 2 and 3.
+   - Its records don't belong to a location yet (D119; a deploy says "Cannot add master-detail relationship
+     due to existing data rows"): [private-locations](../private-locations/SKILL.md) steps 1 to 4, then [add-locations](../add-locations/SKILL.md);
+     when it reaches its step 4, do private-locations step 5 as that step, then add-locations steps 6 and 7. The two have never been run together.
+
+Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
+
+Things an org refused that local checks missed, now guarded by `salesforce/metadata.test.js`:
+- `startingNumber` belongs inside `<nameField>`, not at the object level.
+- A new object that an Apex test queries in user mode must already be in the org: deploy
+  `salesforce/force-app/main/default/objects` and `salesforce/force-app/main/default/permissionsets` first
+  (`--source-dir` each), then the full deploy with tests.
