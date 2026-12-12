@@ -56,6 +56,13 @@ describe('SHOW-1 one visual system', () => {
         }
     });
 
+    test('SHOW-143 outside Salesforce (Cloudflare, one computer) nothing is kept clear at the top, so the columns line up with the first cards', () => {
+        for (const part of ['cloudflare', 'windows']) {
+            const app = fs.readFileSync(path.join(__dirname, '..', part, 'app.js'), 'utf8');
+            expect([part, app]).toEqual([part, expect.stringMatching(/frame\.style\.setProperty\('--kv-host-top', '0px'\);/)]);
+        }
+    });
+
     test('only the shared style file names colours', () => {
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             expect([path.basename(file), fs.readFileSync(file, 'utf8').match(COLOUR)]).toEqual([path.basename(file), null]);
