@@ -30,8 +30,8 @@ The same screens and rules, kept in one file on the admin's own computer instead
 
 The same screens and rules, shared by several admins on the center's own Cloudflare account, with
 Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`). Run it on this Mac with
-`npm run cloudflare:dev` (`cloudflare/skills/run-kvell-cloud-here`); putting it on a real account
-is still to come.
+`npm run cloudflare:dev` (`cloudflare/skills/run-kvell-cloud-here`), and put it on a center's account with
+`cloudflare/skills/put-kvell-on-cloudflare`.
 
 ## How the code fits together
 

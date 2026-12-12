@@ -95,8 +95,9 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
 
 - **One computer:** build Kvell.exe again (`windows/skills/build-windows-program`) and give the
   center the new one; their file stays where it is.
-- **Cloudflare:** there is no skill yet for putting Kvell on a center's account (CLOUD-6). Say so, and
-  try it on the Mac with `cloudflare/skills/run-kvell-cloud-here`.
+- **Cloudflare:** try it on the Mac with `cloudflare/skills/run-kvell-cloud-here`, then put the new
+  Kvell on the center's account with `cloudflare/skills/put-kvell-on-cloudflare`; its records and
+  settings stay.
 - **Salesforce:**
 
 1. Ask for a yes: it changes Kvell for everyone there.

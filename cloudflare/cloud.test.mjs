@@ -252,3 +252,32 @@ test('CLOUD-5 no email is sent yet: an email fails saying how to send it; a copi
     assert.match(NO_EMAIL, /choose Copy/);
     assert.equal(deliverCloud({ Channel__c: 'Copy' }).status, 'Sent');
 });
+
+test('CLOUD-6 a written skill puts Kvell on a center\'s account behind Access, on the free plan, with nothing secret in a file', () => {
+    const here = new URL('.', import.meta.url);
+    const skill = fs.readFileSync(new URL('../cloudflare/skills/put-kvell-on-cloudflare/SKILL.md', here), 'utf8');
+    // Every setting Kvell reads on Cloudflare is set by the skill, kept in Cloudflare, never in a file.
+    const read = new Set();
+    for (const file of fs.readdirSync(here).filter((f) => f.endsWith('.js'))) {
+        for (const m of fs.readFileSync(new URL(file, here), 'utf8').matchAll(/env\.([A-Z_]+)/g)) read.add(m[1]);
+    }
+    read.delete('KVELL_LOCAL_PERSON'); // only on the builder's own computer (CLOUD-1)
+    const config = JSON.parse(fs.readFileSync(new URL('wrangler.jsonc', here), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+    read.delete(config.assets.binding); // the screens and the place, named in wrangler.jsonc itself
+    for (const b of config.durable_objects.bindings) read.delete(b.name);
+    const set = new Set([...skill.matchAll(/wrangler secret put ([A-Z_]+)/g)].map((m) => m[1]));
+    assert.deepEqual([...set].sort(), [...read].sort());
+    assert.match(skill, /free plan/);
+    // Access goes in front, and is checked: nobody before it (403), its login after (302), then a real sign-in.
+    assert.match(skill, /Turn Access on/);
+    assert.match(skill, /`403`[\s\S]*`302`[\s\S]*The center signs in/);
+    assert.match(skill, /wrangler logout/); // the builder's computer keeps no way into the center's account
+    for (const m of skill.matchAll(/npx wrangler (deploy|secret put)(?! --dry-run)/g)) {
+        assert.match(skill.slice(Math.max(0, m.index - 40), m.index), /CLOUDFLARE_ACCOUNT_ID=/); // the center's account, named
+    }
+    assert.equal(config.vars, undefined); // no setting written in the file
+    assert.equal(config.keep_vars, true); // putting Kvell there again keeps the center's settings
+    assert.equal(config.preview_urls, false); // only the address Access stands in front of
+    assert.deepEqual(config.migrations.flatMap((m) => m.new_classes ?? []), []); // the free plan keeps records in SQLite
+    assert.deepEqual(config.migrations.flatMap((m) => m.new_sqlite_classes), ['KvellPlace']);
+});

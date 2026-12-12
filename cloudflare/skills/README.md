@@ -1,8 +1,9 @@
 # Cloudflare
 
 Kvell shared by several admins, on the center's own Cloudflare account (D142,
-`docs/protocol/cloud.md`). Checked 2026-12-11 on a Mac, with Cloudflare's local tool (wrangler 4.173.1);
-not yet put on a real account.
+`docs/protocol/cloud.md`). Checked 2026-12-11 on a Mac, with Cloudflare's local tool (wrangler 4.173.1),
+and put on a real account with Access in front of it on 2026-12-12 (the builders' own, at its
+`workers.dev` address).
 
 **Level:** Part.
 
@@ -16,8 +17,8 @@ builder's or an agent's.
 
 ## Putting Kvell there
 
-Not written yet (CLOUD-6, planned): a skill in this part will put Kvell on a center's account and
-turn Access on in front of it, once that has been done for real. Until then,
+[put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md) puts Kvell on a center's account and
+turns Access on in front of it (CLOUD-6). To try a change first,
 [run-kvell-cloud-here](run-kvell-cloud-here/SKILL.md) runs it on a Mac, with nothing sent to Cloudflare.
 Taken back by deleting the Worker (`kvell`) in the center's Cloudflare dashboard, which deletes what it
 keeps too: save a Kvell file first.
@@ -29,8 +30,8 @@ email is the simplest); Kvell checks Access's signed note on every request and a
 (CLOUD-1). Each admin is known by their email; their first name is its first part, up to a dot,
 dash, underscore or plus. The overseers are the emails in the `KVELL_OVERSEERS` setting, or every
 admin when it says `everyone`; when it is empty, nobody (CLOUD-4). The settings are kept in
-Cloudflare's dashboard, and putting Kvell there again keeps them (`keep_vars`). Kvell also answers at
-its `workers.dev` address, where it checks Access's note just the same. Locations kept to the people chosen work as in Salesforce (ACCESS-42 to ACCESS-48), among
+Cloudflare, sent there by [put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md), and putting
+Kvell there again keeps them. Kvell's address is its `workers.dev` one, with Access in front of it. Locations kept to the people chosen work as in Salesforce (ACCESS-42 to ACCESS-48), among
 the admins who have signed in at least once. Someone taken out of Access can't get in, but stays in
 Kvell's list of people.
 
@@ -55,9 +56,10 @@ Kvell file as everywhere (FILE-1 to FILE-10); that is the backup to keep, and ho
 
 ## What doesn't work here
 
-CLOUD-6 (putting it on a real account, with Access) isn't done yet, so nothing here has run on
-Cloudflare itself, only on the Mac. MSG statements about email, FORM, API (the AI connector), and
-everything Salesforce's own pages do. A center with no time zone set is read in UTC. Two admins
+MSG statements about email, FORM, API (the AI connector), and everything Salesforce's own pages do.
+It has run on Cloudflare for real once, with one admin signed in through Access; letting in single
+email addresses (Cloudflare's Zero Trust) hasn't been tried, nor putting a newer Kvell over one already
+there. A center with no time zone set is read in UTC. Two admins
 working at once has been tested with made-up calls, not yet by two people.
 
 ## Skills
@@ -66,4 +68,5 @@ First read [the rules for every part](../../MENU.md#rules-for-every-part).
 
 | Skill | Use it to |
 |---|---|
+| [put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md) | Put Kvell on a center's Cloudflare account, with Access signing its admins in |
 | [run-kvell-cloud-here](run-kvell-cloud-here/SKILL.md) | Run Kvell on Cloudflare on this Mac, with a made-up center |

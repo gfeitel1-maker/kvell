@@ -36,8 +36,9 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
 2. Put Kvell in the new place. Another Salesforce: `salesforce/skills/deploy-to-org`, with its alias, then give
    each admin the Kvell Admin permission set. One computer, without Salesforce:
    `windows/skills/build-windows-program`, then start Kvell.exe there; it has one admin,
-   no email and no form (its sheet, `windows/skills/README.md`, says what else). Cloudflare: it can't yet be put on a
-   center's account (CLOUD-6, `cloudflare/skills/README.md`). Anywhere else: its part's sheet, listed in
+   no email and no form (its sheet, `windows/skills/README.md`, says what else). Cloudflare:
+   `cloudflare/skills/put-kvell-on-cloudflare`, without its step 9's first setup (step 5 here opens the
+   files). Anywhere else: its part's sheet, listed in
    `MENU.md`, and "Another backend" below.
 3. Bring the center's own changes: deploy their copy, not Kvell as it comes, and run the checks
    (`skills/change/change-kvell`, section 4, step 5). Every `OURS` test must pass there.
@@ -56,7 +57,7 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
 
 ## Another backend
 
-Kvell comes with Salesforce, on one computer (`windows/`), and on Cloudflare (`cloudflare/`, not yet put on a center's account). Nearly all of it doesn't know which:
+Kvell comes with Salesforce, on one computer (`windows/`), and on Cloudflare (`cloudflare/`, so far run for real only on the builders' own account). Nearly all of it doesn't know which:
 `coverageRules` and the screens have no Salesforce code. The pieces in `core/screens/lwc/` that know
 it are `kvellSalesforceApp` and `kvellTimeOffPage`, which call it by name, and `kvellRecords` and
 `kvellFile`, which know its field names; every part answers those names itself (MENU.md, rule 3). Moving to another means building what they talk to:
