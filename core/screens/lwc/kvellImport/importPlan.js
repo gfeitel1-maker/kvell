@@ -873,12 +873,13 @@ function planBlocks(ctx, sources, rosterSources = []) {
         }
     }
     const heldOf = (teacher) => (teacher.id ? blocks.filter((b) => b.teacherId === teacher.id && current(b)) : []);
-    for (const { source, items } of rosterRows) placeRoster(ctx, source, items, place, heldOf);
+    for (const { source, items } of rosterRows) placeRoster(ctx, source, items, place, heldOf, wanted);
     for (const { r, dup, days } of repeats.values()) {
         const one = days.size === 1;
         problem(r.section, r.row, `${daysPhrase([...days])} ${one ? 'repeats' : 'repeat'} ${dup.section === r.section ? '' : `${dup.section.title}, `}row ${dup.row}, so Kvell used ${one ? 'it' : 'them'} once.`);
     }
     for (const list of wanted.values()) {
+        if (!list.length) continue;
         const teacherId = list[0].block.teacher.id;
         const held = teacherId ? blocks.filter((b) => b.teacherId === teacherId && current(b)) : [];
         const inFile = (b) => list.some((x) => sameBlock(x.block, heldBlock(b)));
@@ -975,37 +976,39 @@ function resolveRoster(ctx, source) {
  * - no days: the days Kvell already has them in that room, else the center's open weekdays;
  * - no times on a day Kvell already has them in that room: those blocks, so the row is the same;
  *   otherwise the room's own hours (R24), else the center's, said as such.
- * Days the center is closed and times outside the room's or center's hours are refused in words (as
- * TEACH-41 refuses them on screen); a teacher's rows that would put them in two places at once are
- * not placed, said in one line. A substitute given a room is placed as asked.
+ * Times outside the room's or center's hours, and days the center is closed, are placed as the usual
+ * week's are, with a warning (D39, R11). A teacher's rows that would put them in two places at once,
+ * on the roster or against the usual week in the same file, are not placed, said in one line. A
+ * substitute given a room is placed as asked.
  */
-function placeRoster(ctx, source, items, place, heldOf) {
+function placeRoster(ctx, source, items, place, heldOf, wanted) {
     const center = ctx.data.center ?? {};
     const open = openWeekdays(center);
     const room = ctx.w('room');
     const twelve = items.some(({ r }) => /\d\s*[ap]\.?m?\.?$/i.test(r.text('start')) || /\d\s*[ap]\.?m?\.?$/i.test(r.text('end')));
     const noHours = [];
-    const candidates = new Map(); // teacher key -> [{ item, weekday, start, end, source }]
+    const candidates = new Map(); // teacher key -> [{ item, weekday, start, end, source, room }]
     for (const item of items) {
         const { r, teacher } = item;
-        const inRoom = item.room.ref.id ? heldOf(teacher).filter((b) => b.kind === 'room' && b.roomId === item.room.ref.id) : [];
-        let days = item.days ?? (inRoom.length ? [...new Set(inRoom.map((b) => b.weekday))].sort() : open);
-        const closed = days.filter((d) => !open.includes(d));
-        if (closed.length) {
-            problem(r.section, r.row, `the center is closed on ${daysPhrase(closed)}, so Kvell left ${closed.length === 1 ? 'it' : 'them'} out.`);
-            days = days.filter((d) => open.includes(d));
-        }
+        const inRoom = item.room.ref.id
+            ? heldOf(teacher)
+                  .filter((b) => b.kind === 'room' && b.roomId === item.room.ref.id && hhmm(b.start) && hhmm(b.end))
+                  .map((b) => ({ weekday: b.weekday, start: hhmm(b.start), end: hhmm(b.end) }))
+            : [];
+        item.daysFrom = item.days ? 'file' : inRoom.length ? 'kvell' : 'open';
+        const days = item.days ?? (inRoom.length ? [...new Set(inRoom.map((b) => b.weekday))].sort() : open);
         const given = fileTimes(ctx, r, twelve);
         if (!given) continue;
         const own = item.room.hours.open || item.room.hours.close;
-        const hours = { start: item.room.hours.open || center.openTime || null, end: item.room.hours.close || center.closeTime || null };
+        const hours = { start: hhmm(item.room.hours.open || center.openTime), end: hhmm(item.room.hours.close || center.closeTime) };
         const whose = own ? `the ${room}` : 'the center';
         const mine = [];
         let refused = false;
+        let outside = null;
         for (const weekday of days) {
             const heldDay = inRoom.filter((b) => b.weekday === weekday).sort((a, b) => a.start.localeCompare(b.start));
             if (!given.start && !given.end && heldDay.length) {
-                for (const b of heldDay) mine.push({ item, weekday, start: b.start, end: b.end, source: 'kvell' });
+                for (const b of heldDay) mine.push({ item, weekday, start: b.start, end: b.end, source: 'kvell', room: item.room.ref });
                 continue;
             }
             const fill = heldDay.length ? { start: heldDay[0].start, end: heldDay[heldDay.length - 1].end } : hours;
@@ -1026,42 +1029,76 @@ function placeRoster(ctx, source, items, place, heldOf) {
                 refused = true;
                 break;
             }
-            if ((given.start || given.end) && hours.start && hours.end && (minutesOf(start) < minutesOf(hours.start) || minutesOf(end) > minutesOf(hours.end))) {
-                problem(r.section, r.row, `${clock(start)} to ${clock(end)} is outside ${whose}'s hours (${clock(hours.start)} to ${clock(hours.end)}), so it isn't placed.`);
-                refused = true;
-                break;
-            }
-            mine.push({ item, weekday, start, end, source: from });
+            if (!outside && (given.start || given.end) && hours.start && hours.end && (minutesOf(start) < minutesOf(hours.start) || minutesOf(end) > minutesOf(hours.end))) outside = { start, end };
+            mine.push({ item, weekday, start, end, source: from, room: item.room.ref });
         }
-        if (!refused) candidates.set(nameKey(teacher.name), [...(candidates.get(nameKey(teacher.name)) ?? []), ...mine]);
+        if (refused) continue;
+        // Allowed, with a warning (D39): Kvell shows it as outside opening hours, or planned on a closed day.
+        if (outside) problem(r.section, r.row, `${clock(outside.start)} to ${clock(outside.end)} is outside ${whose}'s hours (${clock(hours.start)} to ${clock(hours.end)}). It's placed; Kvell will show it as outside opening hours.`);
+        const closed = [...new Set(mine.map((x) => x.weekday))].filter((d) => !open.includes(d));
+        if (closed.length) problem(r.section, r.row, `the center is closed on ${daysPhrase(closed)}. It's placed, but nobody is planned on a day the center is closed.`);
+        candidates.set(nameKey(teacher.name), [...(candidates.get(nameKey(teacher.name)) ?? []), ...mine]);
     }
-    // Rows of one teacher that would put them in two places at once: the row with filled-in days or times
-    // gives way (both, when each gave its own); said in one line.
-    for (const list of candidates.values()) {
+    // Rows of one teacher that would put them in two places at once, on the roster or against the usual
+    // week's rows in the same file (one week per teacher): the row with filled-in days or times gives way
+    // (both, when each gave its own); said in one line, from what each row took.
+    const label = (x) => (x.section === source.section ? `row ${x.row}` : `${x.section.title}, row ${x.row}`);
+    const roomOf = (ref) => ref?.name ?? (ctx.data.rooms ?? []).find((x) => x.id === ref?.id)?.name ?? '?';
+    const refKey = (ref) => ref?.id ?? `name:${nameKey(ref?.name)}`;
+    for (const [key, list] of candidates) {
+        // The usual week's room blocks for this teacher, each row as one item.
+        const weekItems = new Map();
+        const week = (wanted.get(key) ?? [])
+            .filter((x) => x.block.kind === 'room')
+            .map((x) => {
+                const k = `${x.section.title}|${x.row}`;
+                if (!weekItems.has(k)) weekItems.set(k, { section: x.section, row: x.row, teacher: list[0].item.teacher, roomSaid: roomOf(x.block.room), week: true });
+                return { item: weekItems.get(k), weekday: x.block.weekday, start: x.block.start, end: x.block.end, source: 'file', room: x.block.room };
+            });
+        for (const x of list) Object.assign(x.item, { section: x.item.r.section, row: x.item.r.row, roomSaid: x.item.r.text('room') });
+        const all = [...list, ...week];
         const pairs = [];
-        for (let i = 0; i < list.length; i++) {
-            for (let j = i + 1; j < list.length; j++) {
-                const [a, b] = [list[i], list[j]];
-                const same = a.item.room.ref.id ? a.item.room.ref.id === b.item.room.ref.id : nameKey(a.item.room.ref.name) === nameKey(b.item.room.ref.name ?? '');
-                if (a.item === b.item || a.weekday !== b.weekday || (same && a.start === b.start && a.end === b.end)) continue;
+        for (let i = 0; i < all.length; i++) {
+            for (let j = i + 1; j < all.length; j++) {
+                const [a, b] = [all[i], all[j]];
+                if (a.item === b.item || (a.item.week && b.item.week) || a.weekday !== b.weekday) continue;
+                if (refKey(a.room) === refKey(b.room) && a.start === b.start && a.end === b.end) continue;
                 if (minutesOf(a.start) < minutesOf(b.end) && minutesOf(b.start) < minutesOf(a.end)) pairs.push([a, b]);
             }
         }
         const dropped = new Set();
         for (const [a, b] of pairs) {
-            const filled = [a, b].filter((x) => x.source !== 'file');
+            const filled = [a, b].filter((x) => x.source !== 'file' || (!x.item.week && x.item.daysFrom !== 'file'));
             for (const x of filled.length ? filled : [a, b]) dropped.add(x.item);
         }
         if (pairs.length) {
-            const involved = [...new Set(pairs.flat().map((x) => x.item))].sort((a, b) => a.r.row - b.r.row);
-            const rows = involved.map((x) => x.r.row);
-            const out = [...dropped].sort((a, b) => a.r.row - b.r.row).map((x) => x.r.row);
-            const roomsSaid = andList([...new Set(involved.map((x) => x.r.text('room')))]);
-            const r0 = involved[0].r;
-            r0.section.problems.push({
-                row: rows[0],
-                text: `Rows ${andList(rows.map(String))}: ${involved[0].teacher.name} would be in ${roomsSaid} at the same time${involved.some((x) => !x.days || !fileTimesGiven(x.r)) ? ' (a row with no days or times takes the whole day)' : ''}, so ${out.length === 1 ? `row ${out[0]} isn't` : `rows ${andList(out.map(String))} aren't`} placed. Add days or times to place them.`
+            const byRowOrder = (a, b) => (a.section === b.section ? 0 : a.section === source.section ? -1 : 1) || a.row - b.row;
+            const involved = [...new Set(pairs.flat().map((x) => x.item))].sort(byRowOrder);
+            const out = [...dropped].sort(byRowOrder);
+            const oneSheet = involved.every((x) => x.section === source.section);
+            const said = (xs) => (oneSheet ? `${xs.length === 1 ? 'row' : 'rows'} ${andList(xs.map((x) => String(x.row)))}` : andList(xs.map(label)));
+            // What each filled-in row took, from what actually happened; rows that took the same, together.
+            const tookBy = new Map();
+            involved
+                .filter((x) => !x.week)
+                .forEach((x) => {
+                    const sources = new Set(pairs.flat().filter((y) => y.item === x).map((y) => y.source));
+                    const parts = [];
+                    if (x.daysFrom === 'open') parts.push('every day the center is open');
+                    if (sources.has('kvell')) parts.push(`the times Kvell holds for them in ${x.roomSaid}`);
+                    if (sources.has('room')) parts.push(`the ${room}'s hours`);
+                    if (sources.has('center')) parts.push("the center's hours");
+                    if (parts.length) tookBy.set(andList(parts), [...(tookBy.get(andList(parts)) ?? []), x]);
+                });
+            const took = [...tookBy].map(([what, xs]) => `${said(xs)} took ${what}`);
+            const head = said(involved);
+            source.section.problems.push({
+                row: involved[0].section === source.section ? involved[0].row : list[0].item.row,
+                text: `${head[0].toUpperCase()}${head.slice(1)}: ${list[0].item.teacher.name} would be in ${andList([...new Set(involved.map((x) => x.roomSaid))])} at the same time${took.length ? ` (${took.join('; ')})` : ''}, so ${said(out)} ${out.length === 1 ? "isn't" : "aren't"} placed. Add days or times to place them.`
             });
+            // A usual-week row giving way is taken out of the teacher's week.
+            const outWeek = out.filter((x) => x.week);
+            if (outWeek.length) wanted.set(key, (wanted.get(key) ?? []).filter((x) => !outWeek.some((w) => w.section === x.section && w.row === x.row)));
         }
         // Each row's days with the same times go together, as the usual week's do.
         const byItem = new Map();
@@ -1080,7 +1117,13 @@ function placeRoster(ctx, source, items, place, heldOf) {
     }
 }
 
-const fileTimesGiven = (r) => Boolean(r.text('start') && r.text('end'));
+/** A time as HH:MM, however a part stores it ("7:00", "07:00:00.000"); null when it isn't one. */
+function hhmm(t) {
+    if (!t) return null;
+    const m = /^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?z?$/i.exec(String(t).trim());
+    if (m) return Number(m[1]) < 24 && Number(m[2]) < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+    return readTime(t, false).time ?? null;
+}
 
 /**
  * The times a roster's row gives, read as the usual week's are: { start, end } (either may be
@@ -1217,7 +1260,7 @@ function rosterRoom(ctx, r, name) {
 
 /** A block Kvell holds, in the shape of one read from the file, to compare them. */
 function heldBlock(b) {
-    return { teacher: { id: b.teacherId }, kind: b.kind, room: b.roomId ? { id: b.roomId } : null, weekday: b.weekday, start: b.start, end: b.end };
+    return { teacher: { id: b.teacherId }, kind: b.kind, room: b.roomId ? { id: b.roomId } : null, weekday: b.weekday, start: hhmm(b.start) ?? b.start, end: hhmm(b.end) ?? b.end };
 }
 
 /** One line per row for blocks alike but for their day: say(first, "Monday to Friday"). */
