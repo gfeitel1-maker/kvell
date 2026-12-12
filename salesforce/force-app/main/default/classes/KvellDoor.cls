@@ -343,22 +343,42 @@ public with sharing class KvellDoor {
     /**
      * R36 (D154), as the coverage rules' blockAppliesOn: whether a usual block found on the date's weekday,
      * or on chosen dates, within its effective dates, repeats onto the date: every week; every 2, 3 or 4
-     * weeks from its first date's week (weeks run Monday to Sunday), never before it; or on its chosen
-     * dates only. A repeat it doesn't know, or one missing its first date or dates, never applies.
+     * weeks from its first date's week (weeks run Monday to Sunday), never on a date before its first date;
+     * or on its chosen dates only. A repeat it doesn't know, one missing its first date or dates, or chosen
+     * dates with one that isn't a date, never applies.
      */
     @TestVisible
     private static Boolean repeatsOnto(Kvell_Usual_Block__c b, Date day) {
         String repeat = b.Repeats__c == null ? 'Every Week' : b.Repeats__c;
         if (repeat == 'On Chosen Dates') {
-            for (String d : (b.Dates__c == null ? '' : b.Dates__c).split(',')) if (d.trim() == String.valueOf(day)) return true;
-            return false;
+            // Split as every part splits (commas, semicolons, spaces, line breaks); one entry that isn't a
+            // date means the block never applies, as the rules flag it (R36, notADate).
+            Boolean onIt = false;
+            for (String d : (b.Dates__c == null ? '' : b.Dates__c.trim()).split('[\\s,;]+')) {
+                if (String.isBlank(d)) continue;
+                if (!isDateText(d)) return false;
+                if (d == String.valueOf(day)) onIt = true;
+            }
+            return onIt;
         }
         if (repeat == 'Every Week') return true;
         Integer every = repeat == 'Every 2 Weeks' ? 2 : repeat == 'Every 3 Weeks' ? 3 : repeat == 'Every 4 Weeks' ? 4 : null;
-        if (every == null || b.First_Date__c == null) return false;
+        // Never before its first date; the rhythm counts Monday-to-Sunday weeks from that date's week.
+        if (every == null || b.First_Date__c == null || day < b.First_Date__c) return false;
         Date aMonday = Date.newInstance(1900, 1, 1);
         Integer weeks = aMonday.daysBetween(day) / 7 - aMonday.daysBetween(b.First_Date__c) / 7;
         return weeks >= 0 && Math.mod(weeks, every) == 0;
+    }
+
+    /** A date written as Kvell writes it, yyyy-mm-dd, that is a real date (not February 30). */
+    @TestVisible
+    private static Boolean isDateText(String d) {
+        if (d == null || !Pattern.matches('\\d{4}-\\d{2}-\\d{2}', d)) return false;
+        try {
+            return String.valueOf(Date.valueOf(d)) == d;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**

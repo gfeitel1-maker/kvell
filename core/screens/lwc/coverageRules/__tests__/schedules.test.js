@@ -1,4 +1,4 @@
-import { planDay, coverOptions, groupCoverOptions, blockAppliesOn, blocksMeet, usualBlockRefusal, PROBLEM_KINDS } from 'c/coverageRules';
+import { planDay, coverOptions, groupCoverOptions, blockAppliesOn, blocksMeet, usualBlockRefusal, splitDates, repeatLanding, PROBLEM_KINDS } from 'c/coverageRules';
 import { smallCenter as center, MONDAY } from 'kvell-test/testCenters';
 
 // D154: schedules the center defines (R36) and availability (R37), plain JavaScript for every part.
@@ -14,10 +14,12 @@ describe('R36 a usual block repeats as the center sets it', () => {
         expect(blockAppliesOn(block({ effectiveFrom: '2026-12-14' }), MONDAY)).toBe(false);
     });
 
-    test('R36 every 2, 3 or 4 weeks counts Monday-to-Sunday weeks from the first date\'s week, never before it', () => {
-        // The first date is a Thursday: its week (from Monday Dec 7) is the first.
+    test('R36 every 2, 3 or 4 weeks counts Monday-to-Sunday weeks from the first date\'s week, never on a date before its first date', () => {
+        // The first date is a Thursday: the rhythm counts from its week (from Monday Dec 7), but that
+        // Monday is before the first date, so the first Monday it applies is Dec 21.
         const every2 = block({ repeats: 'every2', firstDate: '2026-12-10' });
-        expect(['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04'].map((d) => blockAppliesOn(every2, d))).toEqual([false, false, true, false, true, false, true]);
+        expect(['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04'].map((d) => blockAppliesOn(every2, d))).toEqual([false, false, false, false, true, false, true]);
+        expect(blockAppliesOn({ ...every2, weekday: 5 }, '2026-12-11')).toBe(true); // its Friday that week is after it
         const every3 = block({ repeats: 'every3', firstDate: MONDAY });
         expect(['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28'].map((d) => blockAppliesOn(every3, d))).toEqual([true, false, false, true]);
         const every4 = block({ repeats: 'every4', firstDate: MONDAY, effectiveUntil: '2027-01-03' });
@@ -59,6 +61,28 @@ describe('R36 a usual block repeats as the center sets it', () => {
         expect(segments(planDay(data, '2026-12-14'), 't-ana')).toEqual([]);
         const chosen = center({ usualBlocks: [block({ id: 'c', weekday: null, repeats: 'dates', dates: ['2026-12-08'] })] });
         expect(segments(planDay(chosen, '2026-12-08'), 't-ana')).toEqual([{ place: 'room', roomId: 'r-tod', start: '07:00', end: '18:00' }]);
+    });
+
+    test('R36 DATA-42 dates split the same way everywhere: commas, semicolons, spaces or line breaks; one entry that isn\'t a date keeps the block from ever applying', () => {
+        expect(splitDates('2026-12-08, 2026-12-09;2026-12-10\n2026-12-11  2026-12-14')).toEqual(['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14']);
+        expect([splitDates(''), splitDates(null), splitDates(['2026-12-08'])]).toEqual([[], [], ['2026-12-08']]);
+        const chosen = (dates) => block({ weekday: null, repeats: 'dates', dates });
+        expect(blockAppliesOn(chosen('2026-12-01;2026-12-07\n2026-12-14'), MONDAY)).toBe(true);
+        expect(usualBlockRefusal(chosen('2026-12-07, soon'))).toBe('notADate');
+        expect(blockAppliesOn(chosen('2026-12-07, soon'), MONDAY)).toBe(false);
+    });
+
+    test('R36 a block\'s repeat compares by the dates it lands on: a rotation by its rhythm and the first date it applies on', () => {
+        // Mondays every 2 weeks: a first date of Tuesday Dec 8 (its week's Monday is before it, so two weeks
+        // on) and one of Monday Dec 21 both land on Dec 21, then every other week: the same.
+        expect(repeatLanding(block({ repeats: 'every2', firstDate: '2026-12-08' }))).toBe('every2:2026-12-21');
+        expect(repeatLanding(block({ repeats: 'every2', firstDate: '2026-12-21' }))).toBe('every2:2026-12-21');
+        expect(repeatLanding(block({ repeats: 'every2', firstDate: '2026-12-14' }))).toBe('every2:2026-12-14');
+        // The same rhythm but starting two weeks later is a real change.
+        expect(repeatLanding(block({ repeats: 'every2', firstDate: '2027-01-04' }))).toBe('every2:2027-01-04');
+        expect(repeatLanding(block({ repeats: 'every2', firstDate: MONDAY }))).toBe('every2:2026-12-07');
+        expect(repeatLanding(block({}))).toBe('weekly');
+        expect(repeatLanding(block({ weekday: null, repeats: 'dates', dates: '2026-12-09,2026-12-08,2026-12-09' }))).toBe('dates:2026-12-08,2026-12-09');
     });
 
     test('R36 two blocks meet only on a date both apply: rotations on other weeks never do, chosen dates by their dates', () => {
@@ -106,5 +130,26 @@ describe('R37 availability places nobody and is shown as a fact', () => {
         const strip = (list) => list.map(({ available, ...o }) => o);
         expect(strip(options)).toEqual(strip(before));
         expect(groupCoverOptions(options).map((g) => [g.key, g.options.map((o) => o.teacherId)])).toEqual(groupCoverOptions(before).map((g) => [g.key, g.options.map((o) => o.teacherId)]));
+    });
+
+    test('R37 R3 SHOW-159 availability is never shown for time the teacher is absent: the absent part is taken off, a whole-day absence leaves none', () => {
+        const base = center();
+        const blocks = [...base.usualBlocks, available({}), available({ id: 'av2', teacherId: 't-dov', start: '13:00', end: '16:00' })];
+        const data = center({
+            usualBlocks: blocks,
+            absences: [
+                { id: 'a1', teacherId: 't-cara', date: MONDAY, start: '09:00', end: '10:00' },
+                { id: 'a2', teacherId: 't-dov', date: MONDAY, start: null, end: null }
+            ]
+        });
+        const byId = Object.fromEntries(coverOptions(data, MONDAY, 'r-tod', '15:00', '16:00').map((o) => [o.teacherId, o]));
+        expect(byId['t-cara'].available).toEqual([
+            { start: '08:00', end: '09:00' },
+            { start: '10:00', end: '12:00' }
+        ]);
+        expect(byId['t-dov'].available).toEqual([]);
+        // Absent over all of it: nothing said.
+        const gone = center({ usualBlocks: blocks, absences: [{ id: 'a3', teacherId: 't-cara', date: MONDAY, start: '07:00', end: '13:00' }] });
+        expect(coverOptions(gone, MONDAY, 'r-tod', '15:00', '16:00').find((o) => o.teacherId === 't-cara').available).toEqual([]);
     });
 });

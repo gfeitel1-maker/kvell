@@ -27,13 +27,14 @@ const DRAG_START_PX = 4; // a press that moves less than this is a click, not a 
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 // The order of the teacher's fields and a block's, for focus on the first in error.
 const TEACHER_ORDER = ['name', 'role', 'email', 'mobile'];
-const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats'];
-// A block's start and end share one error, "times".
-const BLOCK_ERROR_OF = { start: 'times', end: 'times', firstDate: 'repeats', dates: 'repeats' };
+const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats', 'firstDate', 'dates'];
+// A block's start and end share one error, "times". Choosing how it repeats shows what that choice
+// still needs, on the field at fault: the first date or the dates (TEACH-56).
+const BLOCK_ERROR_OF = { start: 'times', end: 'times', repeats: ['repeats', 'firstDate', 'dates'] };
 
 /** The errors worth showing while the admin is still filling a form in: only on the fields they have changed. */
 function touchedOnly(errors, ed, errorOf = {}) {
-    const touched = new Set(changedFields(ed).map((f) => errorOf[f] ?? f));
+    const touched = new Set(changedFields(ed).flatMap((f) => errorOf[f] ?? f));
     return Object.fromEntries(Object.entries(errors ?? {}).filter(([key]) => touched.has(key)));
 }
 
@@ -1462,6 +1463,11 @@ function repeatForm(block, errors, today) {
         repeatsError: errors.repeats ?? '',
         repeatsInvalid: errors.repeats ? 'true' : 'false',
         repeatsErrorId: 'block-repeats-error',
+        // The first date and the dates carry their own errors, so focus goes to the field at fault.
+        firstDateError: errors.firstDate ?? '',
+        firstDateInvalid: errors.firstDate ? 'true' : 'false',
+        datesError: errors.dates ?? '',
+        datesInvalid: errors.dates ? 'true' : 'false',
         showFirstDate: ['every2', 'every3', 'every4'].includes(repeat),
         showDates: onDates,
         chosenDates: chosen,

@@ -16,7 +16,7 @@
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, readDate, clock, monthDay } from 'c/kvellDateTime';
 import { emailError } from 'c/kvellFieldErrors';
-import { openWeekdays, blocksMeet } from 'c/coverageRules';
+import { openWeekdays, blocksMeet, repeatLanding } from 'c/coverageRules';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -1146,7 +1146,7 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
     const refKey = (ref) => ref?.id ?? `name:${nameKey(ref?.name)}`;
     // Two placements fall on one date (R36): the same weekday, every week, or the weeks or dates they share.
     const asBlock = (x) => ({ weekday: x.weekday, ...repeatPart(x.repeat) });
-    const meet = (a, b) => (a.weekday === b.weekday && repeatKey(a.repeat) === repeatKey(b.repeat)) || blocksMeet(asBlock(a), asBlock(b));
+    const meet = (a, b) => (a.weekday === b.weekday && repeatKey(asBlock(a)) === repeatKey(asBlock(b))) || blocksMeet(asBlock(a), asBlock(b));
     for (const [key, list] of candidates) {
         // The usual week's room blocks for this teacher, each row as one item.
         const weekItems = new Map();
@@ -1393,14 +1393,14 @@ function repeatPart(x) {
     return { repeats: x.repeats, firstDate: x.firstDate ?? null };
 }
 
-/** A block's repeat as one value, to compare two blocks. */
-const repeatKey = (b) => JSON.stringify(repeatPart(b));
+/** A block's repeat as one value, to compare two blocks: by the dates it lands on, not as typed (R36). */
+const repeatKey = (b) => repeatLanding({ weekday: b.weekday, ...repeatPart(b) });
 
 /** One line per row for blocks alike but for their day: say(first, "Monday to Friday"). */
 function byRow(items, say) {
     const groups = new Map();
     for (const x of items) {
-        const key = `${x.row}|${x.block.kind}|${x.block.room?.id ?? x.block.room?.name ?? ''}|${x.block.start}|${x.block.end}|${repeatKey(x.block)}`;
+        const key = `${x.row}|${x.block.kind}|${x.block.room?.id ?? x.block.room?.name ?? ''}|${x.block.start}|${x.block.end}|${JSON.stringify(repeatPart(x.block))}`;
         groups.set(key, [...(groups.get(key) ?? []), x]);
     }
     for (const g of groups.values()) say(g[0], daysPhrase(g.map((x) => x.block.weekday)));

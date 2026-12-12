@@ -1,4 +1,5 @@
 import { parseWords } from 'c/kvellWords';
+import { splitDates } from 'c/coverageRules';
 import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
 
 /**
@@ -242,11 +243,12 @@ function weekdayNumber(value) {
 }
 
 /**
- * DATA-25: the days taken off a repeat, held in Salesforce as dates separated by commas
- * ("2026-12-18,2027-01-01"). An odd entry passes through, so it matches no date and changes nothing.
+ * DATA-25, DATA-42: dates held in Salesforce as one text ("2026-12-18,2027-01-01"), split as every part
+ * splits them (splitDates: commas, semicolons, spaces or line breaks). An odd entry passes through: a
+ * day taken off a repeat then matches no date; a chosen date makes its block flagged, never applying.
  */
 function datesOf(value) {
-    return typeof value === 'string' ? value.split(/[\s,;]+/).filter(Boolean) : [];
+    return typeof value === 'string' ? splitDates(value) : [];
 }
 
 /**

@@ -146,12 +146,19 @@ export function repeatOf(block) {
     return r === undefined || r === null || r === '' ? 'weekly' : r;
 }
 
-/** A block's chosen dates as a list, however they arrive (a list, or dates separated by commas). */
+/**
+ * R36: a list of dates however it arrives: a list, or one text with the dates separated by commas,
+ * semicolons, spaces or line breaks (the one splitter for every part: kvellRecords, the doors and
+ * Apex's KvellDoor split the same way). An entry that isn't a date is kept, so the rules flag it.
+ */
+export function splitDates(value) {
+    if (Array.isArray(value)) return value;
+    return typeof value === 'string' ? value.split(/[\s,;]+/).filter(Boolean) : [];
+}
+
+/** A block's chosen dates as a list (splitDates). */
 export function datesOf(block) {
-    const d = block?.dates;
-    if (Array.isArray(d)) return d;
-    if (typeof d === 'string') return d.split(',').map((x) => x.trim()).filter(Boolean);
-    return [];
+    return splitDates(block?.dates);
 }
 
 /**
@@ -192,8 +199,8 @@ function weekStartOf(date) {
  * R1, R36: whether a usual block applies on a date: the one test every screen and every part uses
  * (Windows and Cloudflare through the door in memory). It applies within its effective dates (both
  * ends included) and, by its repeat: every week on its weekday; every 2, 3 or 4 weeks on its weekday,
- * in its first date's week (weeks run Monday to Sunday) and every 2, 3 or 4 weeks after, never before
- * that week; or on its chosen dates only. A block that can never apply (usualBlockRefusal) applies on
+ * in its first date's week (weeks run Monday to Sunday) and every 2, 3 or 4 weeks after, never on a
+ * date before its first date; or on its chosen dates only. A block that can never apply (usualBlockRefusal) applies on
  * no date. Its kind isn't read: whether it places anyone is the caller's (availability never does, R37).
  */
 export function blockAppliesOn(block, date) {
@@ -210,8 +217,29 @@ function repeatsOnto(block, date, weekday) {
     if (wholeNumber(block.weekday) !== weekday) return false;
     const every = EVERY_WEEKS[repeat];
     if (every === 1) return true;
+    // Never before its first date; the rhythm counts Monday-to-Sunday weeks from that date's week.
+    if (date < block.firstDate) return false;
     const weeks = (weekStartOf(date) - weekStartOf(block.firstDate)) / 7;
     return weeks >= 0 && weeks % every === 0;
+}
+
+/**
+ * R36: how a block repeats, as the dates it lands on rather than as typed, so two blocks that land on
+ * the same dates compare equal: 'weekly'; 'dates:' and its chosen dates, sorted, each once; a
+ * rotation's rhythm and the first date it applies on ("every2:2026-12-14": every 2 weeks from then),
+ * so first dates in the same week, or a whole number of rotations apart, are the same only when they
+ * also start applying on the same date. One that can't be read is kept as typed.
+ */
+export function repeatLanding(block) {
+    const repeat = repeatOf(block);
+    if (repeat === 'weekly') return 'weekly';
+    if (repeat === 'dates') return `dates:${[...new Set(datesOf(block))].sort().join(',')}`;
+    const every = EVERY_WEEKS[repeat];
+    const weekday = wholeNumber(block?.weekday);
+    if (!every || !isDate(block?.firstDate) || !(Number.isInteger(weekday) && weekday >= 1 && weekday <= 7)) return `${repeat}:${block?.firstDate ?? ''}`;
+    let first = addDays(block.firstDate, weekday - weekdayOf(block.firstDate));
+    if (first < block.firstDate) first = addDays(first, every * 7);
+    return `${repeat}:${first}`;
 }
 
 /**
@@ -1562,8 +1590,8 @@ export function coverOptions(data, date, roomId, start, end) {
 
 /**
  * R37 (D154): when a teacher is available that day, from their "available" blocks that repeat onto
- * it, as [{ start, end }] in time order, overlapping or touching times joined; [] when none. A plain
- * fact for Assign cover: it never moves anyone between groups, nor orders, filters or marks anyone (D23).
+ * it, as [{ start, end }] in time order, overlapping or touching times joined, less any time they are
+ * absent (R3: a whole-day absence leaves none); [] when none. A plain fact for Assign cover: it never moves anyone between groups, nor orders, filters or marks anyone (D23).
  */
 function availableTimes(ctx, teacherId) {
     const times = ctx.allBlocks
@@ -1576,7 +1604,14 @@ function availableTimes(ctx, teacherId) {
         if (last && from <= last[1]) last[1] = Math.max(last[1], to);
         else joined.push([from, to]);
     }
-    return joined.map(([from, to]) => ({ start: toTime(from), end: toTime(to) }));
+    let left = joined;
+    for (const a of ctx.absences.filter((x) => x.teacherId === teacherId)) {
+        if (!a.start && !a.end) return [];
+        if (checkTimes(a.start, a.end)) continue;
+        const [out, back] = [toMinutes(a.start), toMinutes(a.end)];
+        left = left.flatMap(([from, to]) => [[from, Math.min(to, out)], [Math.max(from, back), to]].filter(([s, e]) => e > s));
+    }
+    return left.map(([from, to]) => ({ start: toTime(from), end: toTime(to) }));
 }
 
 /**

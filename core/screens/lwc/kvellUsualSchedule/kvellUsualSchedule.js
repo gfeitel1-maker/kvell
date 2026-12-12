@@ -1,4 +1,4 @@
-import { addDays, checkTimes, toMinutes, openWeekdays, isDate, REPEATS, repeatOf, datesOf, blocksMeet } from 'c/coverageRules';
+import { addDays, checkTimes, toMinutes, openWeekdays, isDate, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding } from 'c/coverageRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
 import { monthDay, shortDate, timeWords } from 'c/kvellDateTime';
@@ -291,10 +291,10 @@ function blockErrors(b, words) {
         if (refused) errors.times = timeWords(refused);
     }
     if (!REPEATS.includes(repeat)) errors.repeats = 'Choose how it repeats.';
-    else if (EVERY[repeat] && !b.firstDate) errors.repeats = 'Choose the first date it happens.';
-    else if (EVERY[repeat] && !isDate(b.firstDate)) errors.repeats = `"${b.firstDate}" isn't a date. Choose the first date it happens.`;
-    else if (repeat === 'dates' && !datesOf(b).length) errors.repeats = 'Choose at least one date.';
-    else if (repeat === 'dates' && datesOf(b).some((d) => !isDate(d))) errors.repeats = `"${datesOf(b).find((d) => !isDate(d))}" isn't a date.`;
+    else if (EVERY[repeat] && !b.firstDate) errors.firstDate = 'Choose the first date it happens.';
+    else if (EVERY[repeat] && !isDate(b.firstDate)) errors.firstDate = `"${b.firstDate}" isn't a date. Choose the first date it happens.`;
+    else if (repeat === 'dates' && !datesOf(b).length) errors.dates = 'Choose at least one date.';
+    else if (repeat === 'dates' && datesOf(b).some((d) => !isDate(d))) errors.dates = `"${datesOf(b).find((d) => !isDate(d))}" isn't a date.`;
     return errors;
 }
 
@@ -306,7 +306,8 @@ function retireOf(b, today) {
 
 /** Two blocks the same: what, where, when and how they repeat (R36). */
 export function sameBlock(original, fields) {
-    const repeat = (x) => JSON.stringify({ repeats: repeatOf(x), ...repeatFields(x) });
+    // By the dates it lands on, not as typed: a rotation's rhythm and first applying date (repeatLanding).
+    const repeat = (x) => repeatLanding(x);
     const day = (x) => (repeatOf(x) === 'dates' ? null : weekdayNumber(x.weekday));
     return original.kind === fields.kind && (original.roomId ?? null) === (fields.roomId ?? null) && day(original) === day(fields)
         && original.start === fields.start && original.end === fields.end && repeat(original) === repeat(fields);

@@ -1,8 +1,9 @@
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
-import { planChange } from 'c/kvellUsualSchedule';
+import { planChange, sameBlock } from 'c/kvellUsualSchedule';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, listen, changes, resetPage } from 'kvell-test/testSupport';
+import { shownError, markedWrong } from 'kvell-test/fieldDriver';
 
 // D154: a usual block repeats as the center sets it (TEACH-56), and availability (TEACH-57). Every name is invented.
 function render(data) {
@@ -111,6 +112,49 @@ describe('TEACH-56 R36 how a block repeats, in the block\'s own form', () => {
         expect(dated.querySelector('.block-note').textContent).toContain('Dec 15');
         // Not on any weekday's list.
         expect([1, 2, 3, 4, 5].flatMap((d) => blocksOn(el, d)).map((b) => b[1])).not.toContain('Toddlers');
+    });
+});
+
+describe('TEACH-56 R36 a changed block is the same when it lands on the same dates', () => {
+    test('TEACH-56 a first date moved within the rotation\'s rhythm to the same first applying day changes nothing; another first Monday does', () => {
+        const held = block('r', 't-cara', 'room', 1, '08:00', '12:00', { roomId: 'r-pre', repeats: 'every2', firstDate: '2026-12-08' });
+        expect(sameBlock(held, { ...held, firstDate: '2026-12-21' })).toBe(true);
+        expect(sameBlock(held, { ...held, firstDate: '2026-12-14' })).toBe(false);
+        expect(sameBlock(held, { ...held, firstDate: '2027-01-04' })).toBe(false);
+        const dated = block('d', 't-cara', 'room', null, '08:00', '12:00', { roomId: 'r-pre', repeats: 'dates', dates: ['2026-12-09', '2026-12-08'] });
+        expect(sameBlock(dated, { ...dated, dates: '2026-12-08,2026-12-09' })).toBe(true);
+    });
+});
+
+describe('TEACH-56 SHOW-134 the first date and the dates carry their own errors', () => {
+    // The selector the form moves focus with when it shows what stops a save (retryBlock).
+    const firstWrong = (el) => $(el, '[data-form] [aria-invalid="true"], [data-form] [data-invalid="true"]');
+
+    test('TEACH-56 a rotation with no first date: the First date field says so and is the field marked wrong, not Repeats', async () => {
+        const el = render(smallCenter());
+        await choose(el, 't-cara');
+        const form = await addOn(el, 2);
+        await type(el, '[data-field="kind"]', 'break', form);
+        await type(el, '[data-field="start"]', '10:00', form);
+        await type(el, '[data-field="end"]', '10:15', form);
+        await type(el, '[data-field="repeats"]', 'every2', form);
+        const first = form.querySelector('[data-field="firstDate"]');
+        expect([shownError(first), markedWrong(first)]).toEqual(['Choose the first date it happens.', true]);
+        expect(form.querySelector('[data-field="repeats"]').getAttribute('aria-invalid')).toBe('false');
+        expect(firstWrong(el)).toBe(first);
+    });
+
+    test('TEACH-56 chosen dates with none: the Add a date field says so and is the field marked wrong', async () => {
+        const el = render(smallCenter());
+        await choose(el, 't-cara');
+        const form = await addOn(el, 2);
+        await type(el, '[data-field="kind"]', 'break', form);
+        await type(el, '[data-field="start"]', '10:00', form);
+        await type(el, '[data-field="end"]', '10:15', form);
+        await type(el, '[data-field="repeats"]', 'dates', form);
+        const add = form.querySelector('[data-field="addDate"]');
+        expect([shownError(add), markedWrong(add)]).toEqual(['Choose at least one date.', true]);
+        expect(firstWrong(el)).toBe(add);
     });
 });
 
