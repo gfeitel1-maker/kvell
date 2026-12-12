@@ -868,9 +868,9 @@ describe('IMPORT-37 how a row repeats, and availability (D154)', () => {
         ]);
         expect(texts(section(p, 'usualWeek').adds)).toEqual([
             "Row 2: add Ana Example's Monday, Toddlers 8:00 AM to 12:00 PM.",
-            "Row 3: add Ben Sample's Tuesday, Toddlers 8:00 AM to 12:00 PM, every 2 weeks from Dec 8.",
-            "Row 4: add Cara Float's Wednesday, Pre-K 8:00 AM to 12:00 PM, every 3 weeks from Dec 9.",
-            "Row 5: add Dov Test's chosen dates, Pre-K 1:00 PM to 3:00 PM, on Dec 15 and Dec 22."
+            "Row 3: add Ben Sample's Tuesday, Toddlers 8:00 AM to 12:00 PM, every 2 weeks from Tue, Dec 8.",
+            "Row 4: add Cara Float's Wednesday, Pre-K 8:00 AM to 12:00 PM, every 3 weeks from Wed, Dec 9.",
+            "Row 5: add Dov Test's chosen dates, Pre-K 1:00 PM to 3:00 PM, on Tue, Dec 15 and Tue, Dec 22."
         ]);
     });
 
@@ -931,13 +931,24 @@ describe('IMPORT-37 how a row repeats, and availability (D154)', () => {
         expect(texts(section(meet, 'roster').problems)).toEqual(["Rows 2 and 3: Eli Newman would be in Toddlers and Pre-K at the same time, so rows 2 and 3 aren't placed. Add days or times to place them."]);
     });
 
+    test('IMPORT-37 R36 a row\'s days of one rotation that first land in different weeks are said apart, each from the date it lands on, with the year when it isn\'t this one', () => {
+        // Monday to Friday every 2 weeks from Wednesday Dec 9: Wednesday to Friday land that week, Monday and Tuesday two weeks on.
+        const p = plan({ 'Usual week': [REPEAT_WEEK, ['Ben Sample', 'Mon to Fri', 'Room', 'Toddlers', '08:00', '12:00', 'Every 2 weeks', '12/9/2026']] }, { data: data() });
+        expect(texts(section(p, 'usualWeek').adds)).toEqual([
+            "Row 2: add Ben Sample's Monday and Tuesday, Toddlers 8:00 AM to 12:00 PM, every 2 weeks from Mon, Dec 21.",
+            "Row 2: add Ben Sample's Wednesday to Friday, Toddlers 8:00 AM to 12:00 PM, every 2 weeks from Wed, Dec 9."
+        ]);
+        const next = plan({ 'Usual week': [REPEAT_WEEK, ['Ben Sample', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', 'Every 3 weeks', '12/31/2026']] }, { data: data() });
+        expect(texts(section(next, 'usualWeek').adds)).toEqual(["Row 2: add Ben Sample's Monday, Toddlers 8:00 AM to 12:00 PM, every 3 weeks from Mon, Jan 18, 2027."]);
+    });
+
     test('IMPORT-37 R36 a rotation Kvell holds is the same when it lands on the same dates, whatever first date is typed; a different first Monday is a change', () => {
         const held = () => smallCenter({ usualBlocks: [{ id: 'k1', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:00', end: '12:00', repeats: 'every2', firstDate: '2026-12-08' }] });
         const row = (first) => ({ 'Usual week': [REPEAT_WEEK, ['Ben Sample', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', 'Every 2 weeks', first]] });
         // Held from Tuesday Dec 8: its first Monday is Dec 21, as a first date of Dec 21 says.
         const same = plan(row('12/21/2026'), { data: held() });
         expect([same.steps.blocks, same.questions]).toEqual([[], []]);
-        expect(texts(section(same, 'usualWeek').same)).toEqual(["Row 2: Ben Sample's Monday, Toddlers 8:00 AM to 12:00 PM, every 2 weeks from Dec 21"]);
+        expect(texts(section(same, 'usualWeek').same)).toEqual(["Row 2: Ben Sample's Monday, Toddlers 8:00 AM to 12:00 PM, every 2 weeks from Mon, Dec 21"]);
         // From Dec 14 it lands on the other weeks: a different week, asked about.
         const other = plan(row('12/14/2026'), { data: held() });
         expect(other.questions.map((q) => q.id)).toEqual(['week:t-ben']);

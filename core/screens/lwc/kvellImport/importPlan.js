@@ -14,9 +14,9 @@
  * before, since a new record's id is only known once it is saved.
  */
 import { word, Word } from 'c/kvellWords';
-import { readTime as readAnyTime, readDate, clock, monthDay } from 'c/kvellDateTime';
+import { readTime as readAnyTime, readDate, clock, shortDate } from 'c/kvellDateTime';
 import { emailError } from 'c/kvellFieldErrors';
-import { openWeekdays, blocksMeet, repeatLanding, splitDates } from 'c/coverageRules';
+import { openWeekdays, blocksMeet, repeatLanding, splitDates, isDate, addDays, weekdayOf } from 'c/coverageRules';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -868,13 +868,18 @@ function datesInCell(text) {
     return out;
 }
 
-/** How a block repeats, in words for a plan's line: '' every week, ", every 2 weeks from Sep 8", ", on Sep 8 and Sep 22". */
-function repeatWords(block) {
+/**
+ * How a block repeats, in words for a plan's line, its dates said as the Teachers screen says them
+ * (shortDate: the year added when it isn't today's): '' every week, ", every 2 weeks from Mon, Dec 21",
+ * ", on Tue, Dec 8 and Tue, Dec 22".
+ */
+function repeatWords(block, today) {
     if (!block.repeats || block.repeats === 'weekly') return '';
-    if (block.repeats === 'dates') return `, on ${andList(block.dates.map((d) => monthDay(d)))}`;
+    const day = (d) => (isDate(d) ? shortDate(d, today) : d);
+    if (block.repeats === 'dates') return `, on ${andList(block.dates.map(day))}`;
     // From the first date it lands on (R36), not the date as typed.
     const first = repeatLanding(block).split(':')[1];
-    return `, every ${EVERY_WEEKS[block.repeats]} weeks from ${monthDay(first || block.firstDate)}`;
+    return `, every ${EVERY_WEEKS[block.repeats]} weeks from ${day(first || block.firstDate)}`;
 }
 
 /**
@@ -979,7 +984,7 @@ function planBlocks(ctx, sources, rosterSources = []) {
         const inFile = (b) => list.some((x) => sameBlock(x.block, heldBlock(b)));
         const fresh = list.filter((x) => !held.some((b) => sameBlock(x.block, heldBlock(b))));
         const hoursSaid = (x) => (x.source === 'room' ? ` (the ${ctx.w('room')}'s hours)` : x.source === 'center' ? " (the center's hours)" : '');
-        const said = (x) => `${KIND_SAID(ctx, x.block.kind, roomName(x.block.room))} ${clock(x.block.start)} to ${clock(x.block.end)}${hoursSaid(x)}${repeatWords(x.block)}`;
+        const said = (x) => `${KIND_SAID(ctx, x.block.kind, roomName(x.block.room))} ${clock(x.block.start)} to ${clock(x.block.end)}${hoursSaid(x)}${repeatWords(x.block, today)}`;
         byRow(list.filter((y) => !fresh.includes(y)), (x, days) => x.section.same.push({ row: x.row, text: `Row ${x.row}: ${x.name}'s ${days}, ${said(x)}` }));
         // Days where the file's week and Kvell's differ: use the file's from today on, keep both, or keep Kvell's.
         // A roster speaks only of rooms: the breaks and planning time Kvell holds are kept, never asked about (IMPORT-34).
@@ -992,7 +997,7 @@ function planBlocks(ctx, sources, rosterSources = []) {
             // A roster's question shows both weeks, and says which times are the room's or center's hours (IMPORT-34).
             const shown = (items) => [...new Set(items)].join('; ');
             const detail = fresh.some((x) => x.section.kind === 'roster')
-                ? ` The file: ${shown(fresh.filter((x) => daysDiffer.includes(x.block.weekday)).map(said))}. Now: ${shown(against.filter((b) => daysDiffer.includes(dayOf(b)) && !inFile(b)).map((b) => `${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)}${repeatWords(heldBlock(b))}`))}.`
+                ? ` The file: ${shown(fresh.filter((x) => daysDiffer.includes(x.block.weekday)).map(said))}. Now: ${shown(against.filter((b) => daysDiffer.includes(dayOf(b)) && !inFile(b)).map((b) => `${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)}${repeatWords(heldBlock(b), today)}`))}.`
                 : '';
             answer = ask(
                 ctx,
@@ -1016,7 +1021,7 @@ function planBlocks(ctx, sources, rosterSources = []) {
         if (answer !== 'replace') continue;
         for (const b of against.filter((h) => daysDiffer.includes(dayOf(h)) && !inFile(h))) {
             ctx.plan.steps.ends.push({ ...fromRow(list[0].section, list[0].row), block: b });
-            list[0].section.changes.push({ row: list[0].row, text: `Row ${list[0].row}: ${list[0].name}'s ${daysPhrase([dayOf(b)])} ${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)}${repeatWords(heldBlock(b))} ${b.effectiveFrom && b.effectiveFrom >= today ? 'is removed' : 'ends yesterday'}.` });
+            list[0].section.changes.push({ row: list[0].row, text: `Row ${list[0].row}: ${list[0].name}'s ${daysPhrase([dayOf(b)])} ${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)}${repeatWords(heldBlock(b), today)} ${b.effectiveFrom && b.effectiveFrom >= today ? 'is removed' : 'ends yesterday'}.` });
         }
     }
     // A roster's row says its teacher and its placement together, in row order: an unchanged teacher
@@ -1398,11 +1403,24 @@ function repeatPart(x) {
 /** A block's repeat as one value, to compare two blocks: by the dates it lands on, not as typed (R36). */
 const repeatKey = (b) => repeatLanding({ weekday: b.weekday, ...repeatPart(b) });
 
-/** One line per row for blocks alike but for their day: say(first, "Monday to Friday"). */
+/**
+ * The Monday of the week a rotation first lands on (R36), or '': a row's days of one rotation that
+ * first land in different weeks (Mon to Fri from a Wednesday: Monday and Tuesday two weeks on) are said
+ * apart, each with the date it lands on.
+ */
+function landingWeek(b) {
+    const first = repeatKey(b).split(':')[1];
+    return EVERY_WEEKS[b.repeats] && isDate(first) ? addDays(first, 1 - weekdayOf(first)) : '';
+}
+
+/**
+ * One line per row for blocks alike but for their day: say(first, "Monday to Friday"). Rotations are
+ * grouped by the week they first land in, too (landingWeek).
+ */
 function byRow(items, say) {
     const groups = new Map();
     for (const x of items) {
-        const key = `${x.row}|${x.block.kind}|${x.block.room?.id ?? x.block.room?.name ?? ''}|${x.block.start}|${x.block.end}|${JSON.stringify(repeatPart(x.block))}`;
+        const key = `${x.row}|${x.block.kind}|${x.block.room?.id ?? x.block.room?.name ?? ''}|${x.block.start}|${x.block.end}|${JSON.stringify(repeatPart(x.block))}|${landingWeek(x.block)}`;
         groups.set(key, [...(groups.get(key) ?? []), x]);
     }
     for (const g of groups.values()) say(g[0], daysPhrase(g.map((x) => x.block.weekday)));
