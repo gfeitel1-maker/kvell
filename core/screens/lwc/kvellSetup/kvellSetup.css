@@ -1,25 +1,55 @@
 @import 'c/kvellStyles';
 
 /*
- * The sections on the left, the chosen one's form beside them (D68, D72). The sections are navigation,
- * not a list of items (the skill's side-panel rule), styled as the screens list is at every width:
- * names only, each on one line, one height; chosen is shaded with a full outline (D73).
+ * D151: wider than 900px, the chosen section's form takes the middle and the right column holds the
+ * heading card, the sections under it, then what still needs setting up (SHOW-155), so the form stays
+ * wide at every width. The sections are navigation, not a list of items (the skill's side-panel rule),
+ * styled as the screens list is: names only, each on one line, one height; chosen is shaded with a
+ * full outline (D73).
  */
 .setup {
     display: grid;
-    /* D151: the sections, the chosen one's form, then the right column (the heading card and setup needs). */
-    grid-template-columns: 220px minmax(0, 1fr) var(--kv-panel-width);
-    gap: var(--kv-space-5);
+    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
+    grid-template-rows: auto auto 1fr;
+    gap: var(--kv-space-4) var(--kv-space-5);
     align-items: start;
     padding: var(--kv-space-4);
 }
 
+.setup > .kv-head {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+}
+
+.setup > .sections {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.setup > .form,
+.setup > .history {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+}
+
+.setup > .kv-side {
+    grid-column: 2;
+    grid-row: 3;
+}
+
 .sections {
-    position: sticky;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
     display: grid;
     gap: 2px;
     padding: var(--kv-space-2);
+}
+
+/* Below 1180px the right column narrows, as on every screen. */
+@media (max-width: 1179.98px) {
+    .setup {
+        grid-template-columns: minmax(0, 1fr) 280px;
+        gap: var(--kv-space-4);
+    }
 }
 
 /* A section: its name, and "Not saved yet" at its right while it has changes not saved (SETUP-7). */
@@ -67,20 +97,28 @@
 }
 
 /*
- * Below 1180px the form takes the full width, so a table or a row of boxes is never squeezed: the
- * sections become one line above it with the look of the shared tabs (kv-tabs, U15): the sunken
- * track, muted names, the chosen one raised white. Never wrapping; a window too narrow for the line
- * scrolls it sideways. The long "Import from a spreadsheet" is "Import" there.
+ * At 900px and narrower the form takes the full width, so a table or a row of boxes is never
+ * squeezed: the sections become one line above it with the look of the shared tabs (kv-tabs, U15):
+ * the sunken track, muted names, the chosen one raised white. Never wrapping; a window too narrow for
+ * the line scrolls it sideways. The long "Import from a spreadsheet" is "Import" there. There is no
+ * heading card and no right column then (D151): the summary is left out, so nothing takes a row.
  */
-@media (max-width: 1179.98px) {
-    /* The sections over the form, the right column beside both. */
+@media (max-width: 900px) {
     .setup {
-        grid-template-columns: minmax(0, 1fr) 260px;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
     }
 
+    .setup > .kv-head,
     .setup > .kv-side {
-        grid-column: 2;
-        grid-row: 1 / span 2;
+        display: none;
+    }
+
+    .setup > .sections,
+    .setup > .form,
+    .setup > .history {
+        grid-column: auto;
+        grid-row: auto;
     }
 
     .sections {
@@ -152,18 +190,6 @@
 .history {
     display: block;
     min-width: 0;
-}
-
-/* 900px and narrower one column: the sections, then the form (D151: the right column's summary is left out). */
-@media (max-width: 900px) {
-    .setup {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .setup > .kv-side {
-        grid-column: auto;
-        grid-row: auto;
-    }
 }
 
 .summary,

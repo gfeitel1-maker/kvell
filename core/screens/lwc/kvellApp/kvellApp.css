@@ -74,7 +74,27 @@
 .page_wide {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
+    grid-template-rows: auto 1fr;
     align-items: start;
+}
+
+/* D151: the heading card first in the page, set by the grid atop the right column, the screen beside it. */
+.page_wide > .page-head,
+.coverage-page_wide > .coverage-head {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+}
+
+.page_wide > .page-main,
+.coverage-page_wide > .coverage-main {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+}
+
+.coverage-page_wide > .coverage-side {
+    grid-column: 2;
+    grid-row: 2;
 }
 
 .page-main {
@@ -82,7 +102,8 @@
     min-width: 0;
 }
 
-.page-side,
+.page-head,
+.coverage-head,
 .coverage-side {
     padding: var(--kv-space-4) var(--kv-space-4) 0 0;
 }
@@ -95,6 +116,7 @@
 .coverage-page_wide {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
+    grid-template-rows: auto 1fr;
     align-items: start;
 }
 
@@ -111,14 +133,14 @@
 }
 
 /* The heading card's day buttons: Previous / Today / Next on one line, Print day under them. */
-.coverage-side .day-end {
+.coverage-head .day-end {
     display: grid;
     justify-items: start;
     gap: var(--kv-space-2);
 }
 
 /* In the heading card the three day links keep to one line; the right column is as wide as on every screen. */
-.coverage-side .day-nav {
+.coverage-head .day-nav {
     gap: var(--kv-space-2);
 }
 

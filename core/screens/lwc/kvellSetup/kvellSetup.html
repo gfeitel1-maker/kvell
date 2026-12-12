@@ -1,5 +1,7 @@
 <template>
     <div lwc:if={hasData} class="setup kv-enter">
+        <!-- D151, SHOW-149: the frame's heading card, first in the page; wider than 900px the grid sets it atop the right column, the sections under it. -->
+        <div class="kv-head"><slot name="head"></slot></div>
         <nav class="sections kv-card kv-surface" aria-label="Setup sections">
             <template for:each={sections} for:item="s">
                 <button key={s.key} class={s.className} aria-current={s.current} data-section={s.key} onclick={chooseSection}>
@@ -256,9 +258,8 @@
             </div>
         </section>
 
-        <!-- D151: the right column: the frame's heading card, then what still needs setting up (SHOW-155). -->
+        <!-- D151: under the sections in the right column, what still needs setting up (SHOW-155). -->
         <div class="kv-side">
-            <slot name="head"></slot>
             <section class="kv-card kv-surface kv-side-card kv-side-summary" data-panel="summary" aria-labelledby="setup-summary-title">
                 <div class="kv-list-head"><h2 id="setup-summary-title" class="kv-title">Setup needs · {needs.count}</h2></div>
                 <ul lwc:if={needs.count} class="kv-lines">

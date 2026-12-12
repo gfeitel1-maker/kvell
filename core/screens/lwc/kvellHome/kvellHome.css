@@ -21,6 +21,28 @@
     }
 }
 
+/* D151: framed (wider than 900px), the heading card first in the page, set atop the actions column; the middle beside both. */
+.home_framed {
+    grid-template-rows: auto 1fr;
+    row-gap: var(--kv-space-4);
+}
+
+.home_framed > .head {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+}
+
+.home_framed > .middle {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+}
+
+.home_framed > .right {
+    grid-column: 2;
+    grid-row: 2;
+}
+
 .inline-actions {
     display: none;
 }
@@ -260,6 +282,7 @@
         padding: 0;
     }
 
+    .head,
     .middle,
     .right {
         display: none;

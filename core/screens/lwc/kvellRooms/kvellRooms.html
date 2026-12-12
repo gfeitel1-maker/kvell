@@ -1,6 +1,8 @@
 <template>
     <div class="rooms kv-split kv-enter" lwc:if={hasData}>
-        <div class="lists">
+        <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
+        <div class="kv-head"><slot name="head"></slot></div>
+        <div class="lists kv-main">
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
                 <div class="kv-list-head">
                     <h2 class="kv-title" id="groups-title" aria-label={ageGroupsName}>{ageGroupsTitle} · {ageGroupsCount}</h2>
@@ -48,7 +50,6 @@
 
         <!-- D151: the right column: the frame's heading card, the screen's main buttons, then the summary or the one chosen. -->
         <div class="kv-side">
-            <slot name="head"></slot>
             <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
                 <button class={addRoomClass} data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
                 <button class={addAgeGroupClass} data-action="add-age-group" onclick={addAgeGroup}>{addAgeGroupLabel}</button>

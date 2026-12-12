@@ -219,6 +219,11 @@ export default class KvellHome extends LightningElement {
         return { ...c, loading: false, hasTomorrow: c.tomorrow.length > 0, hasLater: c.later.length > 0 };
     }
 
+    /** D151: framed, the heading card's place first, set atop the actions column by the grid. */
+    get homeClass() {
+        return `home kv-enter${this.framed ? ' home_framed' : ''}`;
+    }
+
     /** The day at a glance as its own card: only when the frame's heading card doesn't hold it (D151). */
     get ownGlance() {
         return this.glanceShown && !this.framed;

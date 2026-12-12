@@ -1199,6 +1199,29 @@ input[type='radio'] {
     max-height: none;
     overflow: visible;
 }
+/*
+ * D151: the heading card's place (.kv-head, holding the frame's heading card) comes first in the page,
+ * so its title, search and Undo come before the middle when tabbing and reading headings; the grid sets
+ * it at the top of the right column, the middle (.kv-main) beside both, the rest of the column under it.
+ */
+.kv-split:has(> .kv-head) {
+    grid-template-rows: auto 1fr;
+    row-gap: var(--kv-space-4);
+}
+.kv-split > .kv-head {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+}
+.kv-split:has(> .kv-head) > .kv-main {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    min-width: 0;
+}
+.kv-split:has(> .kv-head) > .kv-side {
+    grid-column: 2;
+    grid-row: 2;
+}
 /* A right-column card: its head (kv-list-head) on the card's own padding, its lines under it. */
 .kv-side-card {
     display: grid;
@@ -1304,17 +1327,39 @@ input[type='radio'] {
         display: inline-block;
     }
 }
-/* D151: 900px and narrower, one column: the main buttons above the list, the summary left out. */
+/*
+ * D151: 900px and narrower, one column, no heading card (the title row is back) and no right column
+ * of its own: its cards join the page, the main buttons above the list, the summary left out, so an
+ * empty column never takes a row. A phone keeps its own layout, the main buttons where they fall (SHOW-149).
+ */
 @media (max-width: 900px) {
     .kv-split {
         grid-template-columns: minmax(0, 1fr);
     }
+    .kv-split:has(> .kv-head) {
+        grid-template-rows: none;
+    }
+    .kv-split > .kv-head {
+        display: none;
+    }
+    .kv-split:has(> .kv-head) > .kv-main,
+    .kv-split:has(> .kv-head) > .kv-side {
+        grid-column: auto;
+        grid-row: auto;
+    }
     .kv-side {
-        position: static;
+        display: contents;
+    }
+    .kv-side-actions {
         order: -1;
     }
     .kv-side-summary {
         display: none;
+    }
+}
+@media (max-width: 599.98px) {
+    .kv-side-actions {
+        order: 0;
     }
 }
 @keyframes kv-drawer {

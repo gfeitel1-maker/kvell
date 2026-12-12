@@ -197,12 +197,12 @@ describe('SETUP-40 the school year', () => {
         expect(notes('Jan')).toEqual(['Jan 1 to 4 Winter break · No-school day', 'Jan 11 Late start · Opens at 9:30 AM']);
         expect(notes('Oct')).toEqual([]);
         expect(text(el, '.kv-side .year-notes-card h2')).toBe('Special days, 2026 to 2027');
-        expect([$(el, '[data-panel="summary"]').parentElement.className, $(el, '.kv-side > slot[name="head"]') !== null]).toEqual(['kv-side', true]);
+        expect([$(el, '[data-panel="summary"]').parentElement.className, $(el, '.kv-split > .kv-head:first-child > slot[name="head"]') !== null]).toEqual(['kv-side', true]);
         // No month lists its own, so every month keeps the same height; the narrow card holds the same list.
         expect($$(el, '.month .note')).toHaveLength(0);
         expect([...$(el, '.year-notes-narrow').querySelectorAll('.note')].map((n) => n.textContent)).toEqual(all);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSchoolYear.css'), 'utf8');
-        expect(css).toMatch(/\.year-notes-narrow \{\s*display: none;\s*\}\s*@media \(max-width: 900px\) \{\s*\.year-notes-narrow \{\s*display: grid;/);
+        expect(css).toMatch(/\.year-notes-narrow \{\s*display: none;\s*\}\s*@media \(max-width: 900px\) \{\s*\.year-notes-narrow \{\s*display: grid;\s*\}\s*\.year-notes-card\.kv-side-summary \{\s*display: none;/);
         // A year with none says so.
         const empty = render(center({ specialDays: [] }));
         expect([$(empty, '.kv-side .year-notes'), text(empty, '.kv-side .year-notes-none')]).toEqual([null, 'No special days yet.']);

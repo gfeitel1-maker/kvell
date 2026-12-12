@@ -1,6 +1,8 @@
 <template>
     <section lwc:if={hasData} class="screen kv-split kv-enter" aria-label={screenLabel}>
-        <div class="leave-main">
+        <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
+        <div class="kv-head"><slot name="head"></slot></div>
+        <div class="leave-main kv-main">
             <!-- Two tabs switch the whole view (U5), in a card head at the top of the middle (D151). -->
             <div class="kv-card kv-surface views-card">
                 <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
@@ -114,7 +116,6 @@
 
         <!-- D151: the right column: the frame's heading card, the main buttons, then the summary or what is open. -->
         <div class="kv-side">
-            <slot name="head"></slot>
             <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
                 <button class="kv-button kv-focus" data-action="add" onclick={addFromSide}>Add request</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="record" onclick={recordFromSide}>{recordLabel}</button>

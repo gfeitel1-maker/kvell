@@ -1,6 +1,8 @@
 <template>
     <div class="teachers kv-split kv-enter" lwc:if={view.hasData}>
-        <section class="list kv-card kv-surface" aria-label={view.listLabel}>
+        <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
+        <div class="kv-head"><slot name="head"></slot></div>
+        <section class="list kv-card kv-surface kv-main" aria-label={view.listLabel}>
             <div class="kv-list-head">
                 <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} · {view.listCount}</h2>
             </div>
@@ -33,7 +35,6 @@
 
         <!-- D151: the right column: the frame's heading card, Add teacher, then the summary or the one chosen. -->
         <div class="kv-side">
-            <slot name="head"></slot>
             <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
                 <button class={view.addClass} data-action="add" onclick={addTeacher}>{view.addLabel}</button>
             </div>

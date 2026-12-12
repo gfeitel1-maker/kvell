@@ -213,9 +213,9 @@ describe('choosing and editing', () => {
         expect($(el, 'button.kv-row[data-id="r-pre"]').getAttribute('aria-pressed')).toBe('false');
         expect($(el, 'form h2').textContent).toBe('Toddlers');
         expect($(el, 'aside form')).not.toBeNull();
-        // Beside the lists: the screen is two columns, the lists first and the editor second; on a
+        // Beside the lists: the heading card's place first (D151), the lists, then the right column with the editor;
         // narrow screen one column, the editor below, and opening it moves focus to its heading.
-        expect([...$(el, '.rooms').children].map((c) => c.className.split(' ')[0])).toEqual(['lists', 'kv-side']);
+        expect([...$(el, '.rooms').children].map((c) => c.className.split(' ')[0])).toEqual(['kv-head', 'lists', 'kv-side']);
         const layout = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRooms.css'), 'utf8');
         // The editor column has the same width as on Teachers and Leave, and stays in view while the lists scroll.
         // Both are the shared list-and-panel layout (kv-split), so neither keeps a copy of its own.

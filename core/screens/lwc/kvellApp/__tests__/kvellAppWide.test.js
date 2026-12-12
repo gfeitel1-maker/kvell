@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { smallCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
+import { smallCenter, MONDAY, TUESDAY, SATURDAY } from 'kvell-test/testCenters';
 import { flush, clearPage } from 'kvell-test/testSupport';
 
 // Ben is out 9 to 11, so Toddlers is under then. Invented names only.
@@ -38,7 +38,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         expect([q(el, '.toolbar'), q(el, '.app').className]).toEqual([null, 'app app_wide']);
         const screens = [
             ['home', 'c-kvell-home', 'Today', 'Monday, December 7, 2026'],
-            ['day', '.coverage-side', 'Coverage', 'Monday, December 7, 2026'],
+            ['day', '.coverage-head', 'Coverage', 'Monday, December 7, 2026'],
             ['calendar', 'c-kvell-school-year', 'Calendar', ''],
             ['rooms', 'c-kvell-rooms', 'Rooms', ''],
             ['teachers', 'c-kvell-teachers', 'Teachers', ''],
@@ -54,10 +54,41 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         }
         go(el, 'room', { roomId: 'r-pre' });
         await flush();
-        expect([q(el, '.page_wide .page-side c-kvell-heading').heading, Boolean(q(el, '.page_wide c-kvell-room-week.page-main'))]).toEqual(['Pre-K', true]);
+        expect([q(el, '.page_wide > .page-head c-kvell-heading').heading, Boolean(q(el, '.page_wide c-kvell-room-week.page-main'))]).toEqual(['Pre-K', true]);
         go(el, 'teacher', { teacherId: 't-ana' });
         await flush();
-        expect(q(el, '.page-side c-kvell-heading').heading).toBe('Ana Example');
+        expect(q(el, '.page-head c-kvell-heading').heading).toBe('Ana Example');
+    });
+
+    test('the heading card comes first in the page, before the middle, so its title, search, Undo and day links come first when tabbing and reading headings; on Today it is not inside Actions', async () => {
+        const el = render();
+        await flush();
+        const home = q(el, 'c-kvell-home');
+        const homeHead = home.shadowRoot.querySelector('.home > .head');
+        expect([home.shadowRoot.querySelector('.home').firstElementChild, Boolean(homeHead.querySelector('slot[name="head"]')), home.shadowRoot.querySelector('aside[aria-label="Actions"] slot')]).toEqual([homeHead, true, null]);
+        for (const [screen, tag] of [['rooms', 'c-kvell-rooms'], ['teachers', 'c-kvell-teachers'], ['leave', 'c-kvell-leave'], ['tosend', 'c-kvell-to-send'], ['calendar', 'c-kvell-school-year'], ['setup', 'c-kvell-setup']]) {
+            go(el, screen);
+            await flush();
+            const root = q(el, tag).shadowRoot;
+            const head = root.querySelector('.kv-head');
+            const first = head.parentElement.firstElementChild;
+            expect([screen, first === head, Boolean(head.querySelector('slot[name="head"]')), root.querySelectorAll('slot[name="head"]').length]).toEqual([screen, true, true, 1]);
+        }
+        go(el, 'day');
+        await flush();
+        expect(q(el, '.coverage-page').firstElementChild.className).toBe('coverage-head');
+        go(el, 'room', { roomId: 'r-pre' });
+        await flush();
+        expect(q(el, '.page_wide').firstElementChild.className).toBe('page-head');
+    });
+
+    test('while loading or moving to another location the heading card stays, with its notices', async () => {
+        const el = render(null);
+        await flush();
+        expect([q(el, '.loading').textContent, q(el, '.page_wide > .page-head c-kvell-heading').heading, q(el, '.toolbar')]).toEqual(['Loading…', 'Today', null]);
+        el.data = busy();
+        await flush();
+        expect(q(el, '.loading')).toBeNull();
     });
 
     test('SHOW-67 Ctrl+K goes to the heading card\'s search; focus on a new screen starts on its title there', async () => {
@@ -115,7 +146,7 @@ describe('SHOW-154 Coverage: the view switch alone in a card, the day\'s links i
         await flush();
         go(el, 'day');
         await flush();
-        expect([q(el, '.view-bar').className, Boolean(q(el, '.coverage-side c-kvell-heading [data-nav="next"]')), Boolean(q(el, '.coverage-side [data-action="print-day"]'))]).toEqual(['view-bar view-card kv-card kv-surface', true, true]);
+        expect([q(el, '.view-bar').className, Boolean(q(el, '.coverage-head c-kvell-heading [data-nav="next"]')), Boolean(q(el, '.coverage-head [data-action="print-day"]'))]).toEqual(['view-bar view-card kv-card kv-surface', true, true]);
         const glance = q(el, '[data-panel="day-glance"]');
         expect(glance.querySelector('h2').textContent).toBe('Today at a glance');
         const under = glance.querySelector('[data-glance="under"]');
@@ -141,10 +172,11 @@ describe('SHOW-154 Coverage: the view switch alone in a card, the day\'s links i
         closed.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: SATURDAY } }));
         await flush();
         expect(q(closed, '[data-panel="day-glance"]').textContent).toContain('Not open on Saturday, December 12.');
-        const held = render(busy({ from: MONDAY, to: MONDAY }));
+        // A day past the records held: "Loading…", and no counts or links beside it.
+        const held = render(busy({ range: { from: MONDAY, to: MONDAY } }));
         await flush();
-        held.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: SATURDAY } }));
+        held.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY } }));
         await flush();
-        expect(q(held, '[data-panel="day-glance"]').textContent).toContain('Loading…');
+        expect([q(held, '[data-note="day-glance"]').textContent, q(held, '[data-glance="out"]'), q(held, '[data-glance="places"]')]).toEqual(['Loading…', null, null]);
     });
 });

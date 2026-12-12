@@ -47,13 +47,31 @@
             <div lwc:if={showHomeToSend} class="home-ways">
                 <button class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
             </div>
-            <p lwc:if={isWaiting} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
+            <div lwc:if={isWaiting} class={pageClass}>
+                <!-- D151: while loading or moving to another location, the heading card stays, as the title row did. -->
+                <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}></c-kvell-heading></div>
+                <p class="loading kv-card kv-surface kv-notice page-main" role="status">Loading…</p>
+            </div>
             <template lwc:else>
                 <c-kvell-home lwc:if={isHome} data={data} today={today} phone={phone} framed={wide} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate}>
                     <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}></c-kvell-heading>
                 </c-kvell-home>
                 <!-- Coverage (D90): its view switch and the chosen view; wider than 900px its day buttons and the day at a glance are in the right column (D151). -->
                 <div lwc:if={isDay} class={coverageClass}>
+                    <!-- D151, SHOW-149: the heading card first in the page (its day links included); the grid sets it atop the right column. -->
+                    <div lwc:if={wide} class="coverage-head">
+                        <c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}>
+                            <span class="day-end">
+                                <span class="day-nav" role="group" aria-label={navLabel}>
+                                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>{previousLabel}</button>
+                                    <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={backToToday}>Today</button>
+                                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>{nextLabel}</button>
+                                </span>
+                                <!-- SETUP-96: the Daily summary for the day shown, on the day views; unusable until that day is loaded, saying why (as Undo). -->
+                                <button lwc:if={isDayView} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="print-day" aria-disabled={printDayDisabled} aria-label={printDayLabel} title={printDayTitle} onclick={printDay}>Print day</button>
+                            </span>
+                        </c-kvell-heading>
+                    </div>
                     <div class="coverage-main">
                         <!-- One view switch and one Previous / Today / Next in the view's unit, sharing one date (D90); wide, the switch alone, in a card head. -->
                         <div class={viewBarClass}>
@@ -131,17 +149,6 @@
                     </div>
                     </div>
                     <div lwc:if={wide} class="kv-side coverage-side">
-                        <c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}>
-                            <span class="day-end">
-                                <span class="day-nav" role="group" aria-label={navLabel}>
-                                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>{previousLabel}</button>
-                                    <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={backToToday}>Today</button>
-                                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>{nextLabel}</button>
-                                </span>
-                                <!-- SETUP-96: the Daily summary for the day shown, on the day views; unusable until that day is loaded, saying why (as Undo). -->
-                                <button lwc:if={isDayView} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="print-day" aria-disabled={printDayDisabled} aria-label={printDayLabel} title={printDayTitle} onclick={printDay}>Print day</button>
-                            </span>
-                        </c-kvell-heading>
                         <!-- SHOW-154: the chosen day at a glance, each room under opening Assign cover, the teachers' counts the Teachers view. -->
                         <section class="kv-card kv-surface kv-side-card" data-panel="day-glance" aria-labelledby="day-glance-title">
                             <div class="kv-list-head"><h2 id="day-glance-title" class="kv-title">{dayGlanceTitle}</h2></div>
@@ -180,25 +187,19 @@
                     <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}></c-kvell-heading>
                 </c-kvell-to-send>
                 <div lwc:if={isOverview} class={pageClass}>
+                    <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}></c-kvell-heading></div>
                     <c-kvell-overview class="page-main" rows={overview} label={overviewLabel} onopen={openLocation}></c-kvell-overview>
-                    <div lwc:if={wide} class="kv-side page-side">
-                        <c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}></c-kvell-heading>
-                    </div>
                 </div>
                 <c-kvell-setup lwc:if={isSetup} data={data} today={today} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay}>
                     <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}></c-kvell-heading>
                 </c-kvell-setup>
                 <div lwc:if={isRoom} class={pageClass}>
+                    <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}></c-kvell-heading></div>
                     <c-kvell-room-week class="page-main" data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
-                    <div lwc:if={wide} class="kv-side page-side">
-                        <c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}></c-kvell-heading>
-                    </div>
                 </div>
                 <div lwc:if={isTeacher} class={pageClass}>
+                    <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}></c-kvell-heading></div>
                     <c-kvell-teacher-week class="page-main" data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
-                    <div lwc:if={wide} class="kv-side page-side">
-                        <c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance}></c-kvell-heading>
-                    </div>
                 </div>
             </template>
             </div>

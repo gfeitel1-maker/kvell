@@ -1,5 +1,8 @@
 <template>
-    <div class="home kv-enter" lwc:if={hasData} onkeydown={homeKey}>
+    <div class={homeClass} lwc:if={hasData} onkeydown={homeKey}>
+        <!-- D151, SHOW-149: wider than 900px the frame's heading card ("Today", the day and the day at a glance, the search and Undo),
+             first in the page and its own region, not inside Actions; the grid sets it atop the actions column. -->
+        <div lwc:if={framed} class="head"><slot name="head"></slot></div>
         <!-- A phone (SHOW-69): what needs the admin now first, each item with its actions right under it. -->
         <section lwc:if={phone} class="middle" aria-label="Needs attention">
             <!-- SETUP-104: while the center is being set up, "Set up Kvell" heads what needs attention (D148). -->
@@ -95,8 +98,6 @@
         </section>
 
         <aside class="right" aria-label="Actions">
-            <!-- D151, SHOW-149: wider than 900px the frame's heading card heads the column: "Today", the day and the day at a glance, the search and Undo. -->
-            <slot name="head"></slot>
             <!-- D113: what happened to the message sent (or not to be sent) from here, once its card has gone; also that Kvell is set up (SETUP-106). -->
             <p class="kv-status kv-label" role="status" data-note="message-status">{messageStatus}</p>
             <!-- D113: a message chosen is reviewed and sent here, in To send's own card for it (`single`), never copied. A card
