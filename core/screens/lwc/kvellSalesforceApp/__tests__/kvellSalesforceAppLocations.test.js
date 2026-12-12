@@ -630,8 +630,8 @@ describe('all locations', () => {
             expect([id, own.send]).toEqual([id, (badge('tosend') || ', 0 to send').slice(2)]);
             await openScreen(el, 'home');
             const home = inApp(el, 'c-kvell-home')?.shadowRoot.textContent ?? '';
-            if (parseInt(own.out, 10)) expect(home).toContain(`${own.out} today`);
-            else expect(home).not.toMatch(/absent today/);
+            // Today at a glance counts them as this line does (SHOW-146).
+            expect(home).toContain(parseInt(own.out, 10) ? own.out : '0 teachers absent');
         }
     });
 

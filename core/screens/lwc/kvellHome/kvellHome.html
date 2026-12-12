@@ -8,9 +8,9 @@
                 <p role="status">{view.todayNote}</p>
                 <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={openNextDay}>Next open day</button>
             </div>
-            <!-- D110: on a phone, where the search is inside Menu, just the box for finding a teacher who's out (SHOW-69); its name is said to a screen reader and shown as its placeholder. -->
-            <div class="kv-card kv-surface group absence find" data-group="absence">
-                <c-kvell-search data-search="absence" teachers={teachers} words={words} kinds="teachers" label={findLabel} onchoose={recordAbsence}></c-kvell-search>
+            <!-- SHOW-147: on a phone, Record absence heads what needs the admin now (the search is inside Menu there). -->
+            <div class="kv-card kv-surface panel record" data-panel="record">
+                <button class="kv-button kv-focus full-width" data-action="record-absence" onclick={recordAbsence}>{recordLabel}</button>
             </div>
             <template for:each={view.phoneBlocks} for:item="block">
                 <div key={block.key} class="kv-card kv-surface group" data-group={block.key}>
@@ -31,7 +31,7 @@
                             <div class="row-actions" role="group" aria-label={row.title}>
                                 <template for:each={row.phoneActions} for:item="action">
                                     <button key={action.key} class={action.className} aria-label={action.ariaLabel} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
-                                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
+                                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} data-teacher-id={action.teacherId} onclick={act}>{action.label}</button>
                                 </template>
                             </div>
                         </div>
@@ -40,7 +40,7 @@
                 </div>
             </template>
             <div lwc:if={view.hasUpdates} class="kv-card kv-surface group" data-group="updates">
-                <div class="kv-list-head"><h2 class="kv-title">Updates</h2></div>
+                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading="updates">Updates</h2></div>
                 <template for:each={view.updates} for:item="update">
                     <div key={update.key} class="kv-row kv-row_still">
                         <span class="kv-row-what"><b>{update.title}</b><span>{update.detail}</span></span>
@@ -75,7 +75,7 @@
                             <div lwc:if={row.inlineShown} key={row.actionsKey} class="inline-actions" data-panel="chosen-inline" role="group" aria-label={view.chosen.title}>
                                 <template for:each={view.chosen.actions} for:item="action">
                                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
-                                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
+                                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} data-teacher-id={action.teacherId} onclick={act}>{action.label}</button>
                                 </template>
                             </div>
                         </template>
@@ -85,7 +85,7 @@
                 </div>
             </template>
             <div lwc:if={view.hasUpdates} class="kv-card kv-surface group" data-group="updates">
-                <div class="kv-list-head"><h2 class="kv-title">Updates</h2></div>
+                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading="updates">Updates</h2></div>
                 <template for:each={view.updates} for:item="update">
                     <div key={update.key} class="kv-row kv-row_still">
                         <span class="kv-row-what"><b>{update.title}</b><span>{update.detail}</span></span>
@@ -103,14 +103,32 @@
                 <c-kvell-to-send key={card.key} class={card.className} data-panel={card.panel} data-card={card.key} data={data} today={today} saved={saved}
                     single={card.id} onsave={passSave} onnavigate={passNavigate} onclose={cardClosed} onanswer={cardAnswered}></c-kvell-to-send>
             </template>
-            <!-- D102: the chosen item's actions, only once the admin chooses one, above Today's plan. -->
+            <!-- D102, SHOW-144: the item picked in the middle, its detail and actions, with the way back to the day at a glance. -->
             <div lwc:if={chosenShown} class="kv-card kv-surface panel" data-panel="chosen">
+                <button class="kv-link kv-link_back kv-focus back" data-action="back" onclick={backToDay}>Back to the day</button>
                 <div class="kv-list-head"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></div>
                 <p lwc:if={view.chosen.detail} class="kv-label detail">{view.chosen.detail}</p>
                 <template for:each={view.chosen.actions} for:item="action">
                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
-                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
+                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} data-teacher-id={action.teacherId} onclick={act}>{action.label}</button>
                 </template>
+            </div>
+            <!-- SHOW-146: with nothing picked, the day at a glance, each count leading to its group in the middle. -->
+            <div lwc:if={glanceShown} class="kv-card kv-surface panel" data-panel="glance">
+                <div class="kv-list-head"><h2 class="kv-title">Today at a glance</h2></div>
+                <ul class="lines">
+                    <template for:each={glanceLines} for:item="g">
+                        <li key={g.key}>
+                            <button lwc:if={g.to} class="kv-link kv-link_forward kv-focus" aria-label={g.label} data-glance={g.key} data-to={g.to} onclick={goToGroup}>{g.text}</button>
+                            <span lwc:else class="kv-label" data-glance={g.key}>{g.text}</span>
+                            <span lwc:if={g.sub} class="kv-label sub" aria-hidden={g.subHidden}>{g.sub}</span>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+            <!-- SHOW-147: Today's actions in one place: Record absence (at the head of a phone's column instead), then Today's plan. -->
+            <div lwc:if={wide} class="kv-card kv-surface panel record" data-panel="record">
+                <button class="kv-button kv-focus full-width" data-action="record-absence" onclick={recordAbsence}>{recordLabel}</button>
             </div>
             <!-- Today's plan (D111): All rooms or Daily summary, then Print, Email and Text side by side, one hint saying what the chosen plan holds. -->
             <div class="kv-card kv-surface panel" data-panel="plan">
@@ -144,6 +162,31 @@
                     <p id="plan-hint" class="kv-label hint">{plan.note}</p>
                     <p class="kv-status kv-label hint" role="status" data-note="plan-status">{planStatus}</p>
                     <textarea lwc:if={fallback} class="kv-textarea" readonly aria-label="The plan, to copy">{fallback}</textarea>
+                </template>
+            </div>
+            <!-- SHOW-148: coming up, from the records held: the next open day, the rest of the next 7 days, the next special day; each opens its day. -->
+            <div class="kv-card kv-surface panel" data-panel="coming-up">
+                <div class="kv-list-head"><h2 class="kv-title">Coming up</h2></div>
+                <p lwc:if={soon.loading} class="kv-label">Loading…</p>
+                <template lwc:else>
+                    <h3 class="part">{soon.firstTitle}</h3>
+                    <ul lwc:if={soon.hasTomorrow} class="lines" data-soon="tomorrow">
+                        <template for:each={soon.tomorrow} for:item="l">
+                            <li key={l.id}><button class="kv-link kv-link_forward kv-focus" data-date={l.date} onclick={openDate}>{l.text}</button></li>
+                        </template>
+                    </ul>
+                    <p lwc:else class="kv-label" data-soon="tomorrow">{soon.tomorrowEmpty}</p>
+                    <h3 class="part">Next 7 days</h3>
+                    <ul lwc:if={soon.hasLater} class="lines" data-soon="later">
+                        <template for:each={soon.later} for:item="l">
+                            <li key={l.id}><button class="kv-link kv-link_forward kv-focus" data-date={l.date} onclick={openDate}>{l.text}</button></li>
+                        </template>
+                        <li lwc:if={soon.laterMore}><button class="kv-link kv-link_forward kv-focus" data-action="more-time-off" onclick={openTimeOff}>{soon.laterMore}</button></li>
+                    </ul>
+                    <p lwc:else class="kv-label" data-soon="later">{soon.laterEmpty}</p>
+                    <h3 class="part">Next special day</h3>
+                    <button lwc:if={soon.special} class="kv-link kv-link_forward kv-focus" data-soon="special" data-date={soon.special.date} onclick={openDate}>{soon.special.text}</button>
+                    <p lwc:else class="kv-label" data-soon="special">{soon.specialEmpty}</p>
                 </template>
             </div>
         </aside>

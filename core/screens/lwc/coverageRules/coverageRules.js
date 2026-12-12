@@ -862,6 +862,44 @@ export function usualRoomBlocks(data, date) {
     return kept.usual.get(date);
 }
 
+/**
+ * Read-only, for a screen looking days ahead without planning their coverage (SHOW-148): whether the
+ * center opens on a date, its hours that day (as the plan's, R25, R32) and the teachers its usual
+ * plan schedules (R1: an active teacher with a usual block for that weekday and its effective dates,
+ * a room block only in an active room open that day, R2a). { hours: { open, close }, scheduled: [teacher ids] }
+ * or null on a closed day (R2, R34). Worked out from the day's records alone, once per data set and
+ * date (ACT-15), so it is shared and frozen.
+ */
+export function usualDay(data, date) {
+    const kept = keptFor(data);
+    if (!kept.usualDay) kept.usualDay = new Map();
+    if (!kept.usualDay.has(date)) kept.usualDay.set(date, findUsualDay(prepare(kept.plain, date)));
+    return kept.usualDay.get(date);
+}
+
+function findUsualDay(ctx) {
+    if (ctx.closed) return null;
+    const scheduled = [];
+    for (const teacher of ctx.teachers.filter((t) => t.active)) {
+        const blocks = (ctx.blocksByTeacher.get(teacher.id) ?? []).filter((b) => blockApplies(b, ctx));
+        const ownHours = teacherHours(ctx, blocks);
+        if (blocks.some((b) => usualRange(ctx, b, blocks, ownHours))) scheduled.push(teacher.id);
+    }
+    // Frozen all through, so no screen can change the answer the others share.
+    return Object.freeze({ hours: Object.freeze(dayHours(ctx)), scheduled: Object.freeze(scheduled) });
+}
+
+/**
+ * R1, R2a, R11: the slots a usual block places its teacher in that day, as the plan places them: none
+ * for times that can't be read or a room that isn't there or isn't active, and only what is left
+ * after a special day's hours (null when nothing is). The plan (teacherSlots) and usualDay both ask it.
+ */
+function usualRange(ctx, block, blocks, ownHours) {
+    if (checkTimes(block.start, block.end)) return null;
+    if (block.kind === 'room' && !ctx.roomsById.get(block.roomId)?.active) return null;
+    return clipToSpecialHours(ctx, block, shrinkHours(ctx, block, blocks, ownHours));
+}
+
 function findUsualRoomBlocks(ctx) {
     if (ctx.closed) return Object.freeze([]);
     return Object.freeze(
@@ -906,7 +944,7 @@ function locateTeacher(ctx, teacher) {
                 }
             }
             // R2a: on a special day, usual blocks shrink to the day's (or the room's) hours.
-            const range = clipToSpecialHours(ctx, block, shrinkHours(ctx, block, blocks, ownHours));
+            const range = usualRange(ctx, block, blocks, ownHours);
             if (!range) continue;
             for (let i = range[0]; i < range[1]; i++) (usual[i] ??= []).push(block);
             ctx.scheduled.add(teacher.id);

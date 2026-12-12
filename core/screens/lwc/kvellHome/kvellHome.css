@@ -128,6 +128,49 @@
     font-size: var(--kv-text-sm);
 }
 
+/* SHOW-146, SHOW-148: a card's lines of links, one under the other, each at the start of its line. */
+.lines {
+    display: grid;
+    gap: var(--kv-space-2);
+    justify-items: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* SHOW-146: a link stays as wide as its words, so its arrow follows them; a quiet line may sit under it. */
+.lines li {
+    display: grid;
+    justify-items: start;
+}
+
+/* The quiet line under a glance link says what it counts, the link's padding being enough apart. */
+.sub {
+    line-height: 1.3;
+}
+
+/* SHOW-148: the parts of Coming up, named small and bold above their lines. */
+.part {
+    margin: var(--kv-space-2) 0 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+/* SHOW-148: a part with nothing in it is one quiet line, as close under its name as a link would be. */
+[data-panel='coming-up'] p {
+    margin: 0;
+}
+
+/* SHOW-144: the way back to the day at a glance, above the picked item's title. */
+.back {
+    margin-top: var(--kv-space-3);
+}
+
+/* SHOW-147: the card holding Record absence is just the button, on the card's own padding. */
+.record {
+    padding-top: var(--kv-space-4);
+}
+
 /* A button as wide as its column (the chosen item's actions, today's plan, a phone's row actions). */
 .full-width {
     width: 100%;
@@ -165,7 +208,7 @@
 }
 
 /*
- * A phone (SHOW-69): one column with less padding, the box for finding a teacher in its card, and
+ * A phone (SHOW-69): one column with less padding, Record absence heading it in its card (SHOW-147), and
  * each item's actions right under its line, the main one full width; nothing under 44px to press
  * (the shared phone rule).
  */
@@ -192,16 +235,6 @@
 
 .card-settling {
     display: none;
-}
-
-/* The phone's box for finding a teacher (SHOW-69): the search's list of matches opens over what follows, never clipped. */
-.absence {
-    overflow: visible;
-}
-
-/* D110: the card is just the box, on the card's own padding, with no heading or hint. */
-.find {
-    padding: var(--kv-space-4);
 }
 
 .row-actions {
