@@ -1,4 +1,5 @@
 import { parseWords } from 'c/kvellWords';
+import { splitDates } from 'c/coverageRules';
 import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
 
 /**
@@ -12,7 +13,9 @@ import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
  */
 
 const WEEKDAYS = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
-const KINDS = { Room: 'room', Break: 'break', Planning: 'planning', 'On Shift': 'onShift' };
+const KINDS = { Room: 'room', Break: 'break', Planning: 'planning', 'On Shift': 'onShift', Available: 'available' };
+// R36 (D154): how a usual block repeats.
+const REPEATS = { 'Every Week': 'weekly', 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 'Every 4 Weeks': 'every4', 'On Chosen Dates': 'dates' };
 const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float', Substitute: 'substitute' };
 const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form' };
 // A request's old kinds, from before it held one of the center's own reasons (D99). `kind` still reads
@@ -108,7 +111,11 @@ export function toCenterData(raw = {}) {
             start: wallClock(b.Start_Time__c),
             end: wallClock(b.End_Time__c),
             effectiveFrom: b.Effective_From__c,
-            effectiveUntil: b.Effective_Until__c
+            effectiveUntil: b.Effective_Until__c,
+            // R36, DATA-42 (D154): how it repeats (blank is every week), the first date of a rotation, the chosen dates.
+            repeats: REPEATS[b.Repeats__c] ?? b.Repeats__c ?? 'weekly',
+            firstDate: b.First_Date__c ?? null,
+            dates: datesOf(b.Dates__c)
         })),
         // The reason travels only for the absences table; the rules never read it (D25).
         absences: list('absences').map((a) => ({
@@ -236,11 +243,12 @@ function weekdayNumber(value) {
 }
 
 /**
- * DATA-25: the days taken off a repeat, held in Salesforce as dates separated by commas
- * ("2026-12-18,2027-01-01"). An odd entry passes through, so it matches no date and changes nothing.
+ * DATA-25, DATA-42: dates held in Salesforce as one text ("2026-12-18,2027-01-01"), split as every part
+ * splits them (splitDates: commas, semicolons, spaces or line breaks). An odd entry passes through: a
+ * day taken off a repeat then matches no date; a chosen date makes its block flagged, never applying.
  */
 function datesOf(value) {
-    return typeof value === 'string' ? value.split(/[\s,;]+/).filter(Boolean) : [];
+    return typeof value === 'string' ? splitDates(value) : [];
 }
 
 /**
@@ -283,6 +291,7 @@ const API_NAMES = {
 const invert = (table) => Object.fromEntries(Object.entries(table).map(([k, v]) => [v, k]));
 const WEEKDAY_NAMES = invert(WEEKDAYS);
 const KIND_NAMES = invert(KINDS);
+const REPEAT_NAMES = invert(REPEATS);
 const ROLE_NAMES = invert(ROLES);
 const SOURCE_NAMES = invert(SOURCES);
 const REQUEST_KIND_NAMES = invert(REQUEST_KINDS);
@@ -322,7 +331,9 @@ const FIELDS = {
     usualBlock: {
         teacherId: ['Teacher__c'], kind: ['Kind__c', (k) => KIND_NAMES[k] ?? k], roomId: ['Room__c'],
         weekday: ['Weekday__c', (d) => WEEKDAY_NAMES[d] ?? d], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
-        effectiveFrom: ['Effective_From__c'], effectiveUntil: ['Effective_Until__c']
+        effectiveFrom: ['Effective_From__c'], effectiveUntil: ['Effective_Until__c'],
+        repeats: ['Repeats__c', (r) => REPEAT_NAMES[r] ?? r], firstDate: ['First_Date__c', (v) => v || null],
+        dates: ['Dates__c', (list) => (datesOf(Array.isArray(list) ? list.join(',') : list).join(',') || null)]
     },
     absence: {
         teacherId: ['Teacher__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime], reason: ['Reason__c'],

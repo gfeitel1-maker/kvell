@@ -214,3 +214,25 @@
 .block-times {
     grid-column: 1 / -1;
 }
+
+/* TEACH-56: a block's chosen dates, each a small tag with its Remove, then the box to add another. */
+.block-dates {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: var(--kv-space-2);
+}
+
+.chosen-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chosen-date {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+}

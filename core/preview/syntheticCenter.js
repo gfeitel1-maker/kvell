@@ -215,5 +215,15 @@ export function demoCenter() {
     for (const [i, date] of ['2026-12-14', '2026-12-15', '2026-12-16'].entries()) {
         data.absences.push({ id: `ab-${String(8 + i).padStart(2, '0')}`, teacherId: t(20), date, start: null, end: null, reason: 'Planned leave', requestId: 'rq-03' });
     }
+    // D154: a substitute with a schedule the center set: Pre-K 1 every other Friday afternoon from the
+    // demo week, available Monday and Wednesday mornings (shown in Assign cover, R37), and available
+    // all day on two chosen dates. The name is invented.
+    data.teachers.push({ id: t(96), name: nameFor(95), role: 'substitute', active: true, qualifiedLead: false, email: emailFor(95) });
+    data.usualBlocks.push(
+        { id: 'ub-s01', teacherId: t(96), kind: 'room', roomId: 'room-24', weekday: 5, start: '12:30', end: '17:30', repeats: 'every2', firstDate: DEMO_DATE },
+        { id: 'ub-s02', teacherId: t(96), kind: 'available', weekday: 1, start: '07:30', end: '12:30' },
+        { id: 'ub-s03', teacherId: t(96), kind: 'available', weekday: 3, start: '07:30', end: '12:30' },
+        { id: 'ub-s04', teacherId: t(96), kind: 'available', weekday: null, start: '07:30', end: '17:30', repeats: 'dates', dates: ['2026-12-10', '2026-12-17'] }
+    );
     return data;
 }

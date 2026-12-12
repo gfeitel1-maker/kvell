@@ -63,7 +63,7 @@ public with sharing class KvellController {
         ]);
         result.put('usualBlocks', [
             SELECT Id, Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c,
-                Effective_From__c, Effective_Until__c
+                Effective_From__c, Effective_Until__c, Repeats__c, First_Date__c, Dates__c
             FROM Kvell_Usual_Block__c
             WHERE Teacher__r.Center__c = :here
                 AND (Effective_From__c = null OR Effective_From__c <= :toDate)

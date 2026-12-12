@@ -24,7 +24,7 @@ it, and a check fails the build when one doesn't.
 | CLOUD | Kvell on Cloudflare, shared by several admins: sign-in, what it keeps, and who oversees | [cloud.md](cloud.md) |
 | FORM | The teacher's public time-off form: what it asks, what it saves, and how it is kept safe | [form.md](form.md) |
 | API | The AI connector: an assistant or a command line operating Kvell as the admin, through the same door, with the admin's yes enforced by Kvell | [api.md](api.md) |
-| COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R35) |
+| COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R37) |
 
 COVER keeps its rule numbers as they are (`R6`, `R13a`).
 

@@ -863,4 +863,43 @@ private class KvellDoorTest {
         Assert.isTrue(KvellDoor.when(Datetime.newInstanceGmt(2020, 1, 6, 15, 0, 0)).startsWith('on Monday, January 6 at 10:00 AM'));
         Assert.isTrue(Pattern.matches('[34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3}', KvellAnswers.supportCode('Testing', new NullPointerException())));
     }
+
+    // DATA-42 R36
+    @IsTest
+    static void theCoverCheckReadsABlocksRepeatAsTheRulesDo() {
+        Kvell_Usual_Block__c weekly = new Kvell_Usual_Block__c();
+        Assert.isTrue(KvellDoor.repeatsOnto(weekly, MONDAY));
+        // Every 2 weeks from a Monday: that week, then every other week, never before it.
+        Kvell_Usual_Block__c every2 = new Kvell_Usual_Block__c(Repeats__c = 'Every 2 Weeks', First_Date__c = MONDAY);
+        Assert.isTrue(KvellDoor.repeatsOnto(every2, MONDAY));
+        Assert.isFalse(KvellDoor.repeatsOnto(every2, MONDAY.addDays(7)));
+        Assert.isTrue(KvellDoor.repeatsOnto(every2, MONDAY.addDays(14)));
+        Assert.isFalse(KvellDoor.repeatsOnto(every2, MONDAY.addDays(-14)));
+        Assert.isFalse(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Repeats__c = 'Every 3 Weeks'), MONDAY));
+        Kvell_Usual_Block__c chosen = new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-08, 2026-12-07');
+        Assert.isTrue(KvellDoor.repeatsOnto(chosen, MONDAY));
+        Assert.isFalse(KvellDoor.repeatsOnto(chosen, MONDAY.addDays(7)));
+    }
+
+    // DATA-42 R36
+    @IsTest
+    static void aRotationNeverAppliesBeforeItsFirstDateAndDatesSplitAsEveryPartSplitsThem() {
+        // Every 2 weeks on Mondays, first date Thursday: that week's Monday is before it, so the first is two weeks on.
+        Kvell_Usual_Block__c every2 = new Kvell_Usual_Block__c(Repeats__c = 'Every 2 Weeks', First_Date__c = MONDAY.addDays(3));
+        Assert.isFalse(KvellDoor.repeatsOnto(every2, MONDAY));
+        Assert.isFalse(KvellDoor.repeatsOnto(every2, MONDAY.addDays(7)));
+        Assert.isTrue(KvellDoor.repeatsOnto(every2, MONDAY.addDays(14)));
+        // Commas, semicolons, spaces and line breaks all separate dates.
+        Kvell_Usual_Block__c chosen = new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-01;2026-12-07\n2026-12-14 2026-12-21');
+        for (Integer w = 0; w < 3; w++) Assert.isTrue(KvellDoor.repeatsOnto(chosen, MONDAY.addDays(7 * w)));
+        Assert.isFalse(KvellDoor.repeatsOnto(chosen, MONDAY.addDays(1)));
+        // Non-breaking and other Unicode spaces separate dates too, as JavaScript's \s does.
+        Kvell_Usual_Block__c unicode = new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '\u00A02026-12-01\u00A02026-12-07\u2003,\u202F2026-12-14\uFEFF');
+        for (Integer d : new List<Integer>{ -6, 0, 7 }) Assert.isTrue(KvellDoor.repeatsOnto(unicode, MONDAY.addDays(d)));
+        // One entry that isn't a date: the block never applies, as the rules flag it.
+        Assert.isFalse(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-07, soon'), MONDAY));
+        Assert.isFalse(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-07,2026-02-30'), MONDAY));
+        Assert.isTrue(KvellDoor.isDateText('2026-12-07'));
+        Assert.isFalse(KvellDoor.isDateText('2026-2-07'));
+    }
 }

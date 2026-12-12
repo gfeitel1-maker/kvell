@@ -305,14 +305,16 @@ public with sharing class KvellDoor {
                 + spoken(other.Start_Time__c, other.End_Time__c) + '. ' + who(other) + ' added it ' + when(other.LastModifiedDate) + '. Nothing was saved.');
         }
         String weekday = Datetime.newInstanceGmt(c.Date__c, Time.newInstance(12, 0, 0, 0)).formatGmt('EEEE');
+        // R36, R37: a block on that weekday or on chosen dates that repeats onto the date; availability places nobody.
         for (Kvell_Usual_Block__c b : [
-            SELECT Id, Room__r.Name, Kind__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+            SELECT Id, Room__r.Name, Kind__c, Repeats__c, First_Date__c, Dates__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
             FROM Kvell_Usual_Block__c
-            WHERE Teacher__c = :c.Teacher__c AND Weekday__c = :weekday AND Start_Time__c < :c.End_Time__c AND End_Time__c > :c.Start_Time__c
+            WHERE Teacher__c = :c.Teacher__c AND (Weekday__c = :weekday OR Repeats__c = 'On Chosen Dates') AND Kind__c != 'Available'
+                AND Start_Time__c < :c.End_Time__c AND End_Time__c > :c.Start_Time__c
                 AND (Effective_From__c = null OR Effective_From__c <= :c.Date__c) AND (Effective_Until__c = null OR Effective_Until__c >= :c.Date__c)
             WITH USER_MODE
         ]) {
-            if (b.LastModifiedDate <= seen) continue;
+            if (b.LastModifiedDate <= seen || !repeatsOnto(b, c.Date__c)) continue;
             String at = b.Kind__c == 'Room' && b.Room__r != null ? 'in ' + b.Room__r.Name : 'on ' + (b.Kind__c == 'Break' ? word('break', 'break') : b.Kind__c == 'Planning' ? word('planning', 'planning time') : 'shift');
             throw new ChangedSinceException(who(b) + ' changed ' + teacher.Name + '\'s ' + word('usualSchedule', 'usual schedule') + ' ' + when(b.LastModifiedDate)
                 + '. ' + teacher.Name + ' is now ' + at + ' at that time. Nothing was saved.');
@@ -336,6 +338,50 @@ public with sharing class KvellDoor {
         if (c.Program__c != null) after.put('Program__c', c.Program__c);
         else after.put('Room__c', c.Room__c);
         return entry('Kvell_Cover__c', c.Id, 'create', name(step, teacher.Name + ' in ' + placeName + ', ' + spokenTimes), null, after);
+    }
+
+    /**
+     * R36 (D154), as the coverage rules' blockAppliesOn: whether a usual block found on the date's weekday,
+     * or on chosen dates, within its effective dates, repeats onto the date: every week; every 2, 3 or 4
+     * weeks from its first date's week (weeks run Monday to Sunday), never on a date before its first date;
+     * or on its chosen dates only. A repeat it doesn't know, one missing its first date or dates, or chosen
+     * dates with one that isn't a date, never applies.
+     */
+    @TestVisible
+    private static Boolean repeatsOnto(Kvell_Usual_Block__c b, Date day) {
+        String repeat = b.Repeats__c == null ? 'Every Week' : b.Repeats__c;
+        if (repeat == 'On Chosen Dates') {
+            // Split as every part splits (commas, semicolons, spaces, line breaks), as JavaScript's \s does:
+            // non-breaking and other Unicode spaces (and a byte-order mark) become plain spaces first, since
+            // Apex's \s is ASCII only. One entry that isn't a date means the block never applies, as the
+            // rules flag it (R36, notADate).
+            String text = b.Dates__c == null ? '' : b.Dates__c.replaceAll('[\\p{Z}\\uFEFF]', ' ');
+            Boolean onIt = false;
+            for (String d : text.trim().split('[\\s,;]+')) {
+                if (String.isBlank(d)) continue;
+                if (!isDateText(d)) return false;
+                if (d == String.valueOf(day)) onIt = true;
+            }
+            return onIt;
+        }
+        if (repeat == 'Every Week') return true;
+        Integer every = repeat == 'Every 2 Weeks' ? 2 : repeat == 'Every 3 Weeks' ? 3 : repeat == 'Every 4 Weeks' ? 4 : null;
+        // Never before its first date; the rhythm counts Monday-to-Sunday weeks from that date's week.
+        if (every == null || b.First_Date__c == null || day < b.First_Date__c) return false;
+        Date aMonday = Date.newInstance(1900, 1, 1);
+        Integer weeks = aMonday.daysBetween(day) / 7 - aMonday.daysBetween(b.First_Date__c) / 7;
+        return weeks >= 0 && Math.mod(weeks, every) == 0;
+    }
+
+    /** A date written as Kvell writes it, yyyy-mm-dd, that is a real date (not February 30). */
+    @TestVisible
+    private static Boolean isDateText(String d) {
+        if (d == null || !Pattern.matches('\\d{4}-\\d{2}-\\d{2}', d)) return false;
+        try {
+            return String.valueOf(Date.valueOf(d)) == d;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**
