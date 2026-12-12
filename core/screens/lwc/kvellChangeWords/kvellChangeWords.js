@@ -216,6 +216,13 @@ export function describeChange(change, data) {
         const recorded = n ? `, ${count(n, 'absence', words)} recorded` : '';
         return { label: `Accepted ${nameOf(data?.teachers, heldRecord(accepted, data).teacherId)}'s ${word('request', words)}${recorded}`, area: 'Requests', action: 'Changed' };
     }
+    if (change.how === 'notReturning') {
+        // SETUP-110 (D153): "Not returning from Tuesday, September 1: Ana Example and Ben Example".
+        const names = (change.teacherIds ?? []).map((id) => nameOf(data?.teachers, id));
+        const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? nameOf(data?.teachers, null);
+        const when = onDay(change.startDate).replace(/^ on /, ' from ');
+        return { label: `Not returning${when}: ${list}`, area: 'Teachers', action: 'Changed' };
+    }
     const area = AREAS[parts[0].kind] ?? 'Setup';
     if (parts.every((p) => p.kind === 'usualBlock')) {
         // A block not held (outside the dates loaded) names nobody; the others say whose schedule it is.

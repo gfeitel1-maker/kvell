@@ -141,12 +141,13 @@ describe('setup', () => {
             ['special', 'Special days'],
             ['channels', 'Messages'],
             ['import', 'Import from a spreadsheet'],
+            ['newYear', 'New school year'],
             ['file', 'Back up or move'],
             // D151: History, moved here from the list of screens, last.
             ['history', 'History']
         ]);
         // U15: only a long name has a short one, for the narrow row.
-        expect(sections.map((s) => s.querySelector('.section-short')?.textContent ?? null)).toEqual([null, null, null, null, null, 'Import', 'Back up', null]);
+        expect(sections.map((s) => s.querySelector('.section-short')?.textContent ?? null)).toEqual([null, null, null, null, null, 'Import', 'New year', 'Back up', null]);
         expect([sections[0].className, sections[0].getAttribute('aria-current')]).toEqual(['section kv-focus kv-selected', 'true']);
         expect(sections[1].getAttribute('aria-current')).toBeNull();
         expect($(el, '.form').getAttribute('aria-label')).toBe('The center');
@@ -173,7 +174,7 @@ describe('setup', () => {
 
     test('SETUP-1 with nothing set yet: no center, no words, no reasons, no special days', async () => {
         const el = render({ rooms: [] });
-        expect($$(el, '.sections .section-name').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet', 'Back up or move', 'History']);
+        expect($$(el, '.sections .section-name').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet', 'New school year', 'Back up or move', 'History']);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'timeZone').value]).toEqual(['', '', '']);
         // No days set reads as Monday to Friday, as the rules read it (R2).
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, true, true, true, true, false, false]);
@@ -2132,4 +2133,28 @@ test('SHOW-142 a special day\'s blank time shows the rooms\' usual time, or "Usu
     };
     expect(await usual((r) => r)).toBe('6:00 PM');
     expect(await usual((r, i) => (i ? r : { ...r, closeTime: '17:00' }))).toBe('Usual time');
+});
+
+describe('SETUP-109 New school year, a section of Setup (D153)', () => {
+    test('SETUP-109 IMPORT-39 the section holds the first day and who isn\'t returning; the day goes to the frame, and the import works from it', async () => {
+        const el = render();
+        const asked = jest.fn();
+        const went = jest.fn();
+        el.addEventListener('newyear', asked);
+        el.addEventListener('navigate', went);
+        await open(el, 'newYear');
+        expect($(el, '.form h2').textContent).toBe('New school year');
+        const panel = $(el, 'c-kvell-new-year');
+        expect([panel.data, panel.today, panel.from]).toEqual([el.data, MONDAY, '']);
+        panel.dispatchEvent(new CustomEvent('newyear', { detail: { from: '2027-01-04' } }));
+        panel.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
+        expect([asked.mock.calls.map((c) => c[0].detail), went.mock.calls.map((c) => c[0].detail)]).toEqual([[{ from: '2027-01-04' }], [{ screen: 'teachers' }]]);
+        // The frame hands the day back; the section and the one import both have it.
+        el.from = '2027-01-04';
+        await flush();
+        expect([panel.from, $(el, 'c-kvell-import').from]).toEqual(['2027-01-04', '2027-01-04']);
+        panel.dispatchEvent(new CustomEvent('openimport'));
+        await flush();
+        expect([$(el, '[data-section="import"]').getAttribute('aria-current'), $(el, '.import-section').hidden]).toEqual(['true', false]);
+    });
 });

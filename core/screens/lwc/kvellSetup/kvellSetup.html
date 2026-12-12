@@ -260,9 +260,15 @@
                 <c-kvell-file-panel data={data} open-only={openOnly} work={fileWork} onkvellfile={passFile}></c-kvell-file-panel>
             </template>
 
+            <template lwc:if={isNewYear}>
+                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>New school year</h2></div>
+                <c-kvell-new-year data={data} today={today} from={from} saved={saved} onsave={passImportSave} onnewyear={passNewYear}
+                    onopenimport={openImport} onnavigate={passNavigate}></c-kvell-new-year>
+            </template>
+
             <div class="import-section" hidden={importHidden}>
                 <div class="kv-list-head"><h2 class="kv-title">Import from a spreadsheet</h2></div>
-                <c-kvell-import data={data} today={today} saved={saved} onsave={passImportSave}></c-kvell-import>
+                <c-kvell-import data={data} today={today} from={from} saved={saved} onsave={passImportSave}></c-kvell-import>
             </div>
         </section>
     </div>

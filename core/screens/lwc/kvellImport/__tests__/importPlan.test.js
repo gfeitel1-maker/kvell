@@ -996,3 +996,61 @@ describe('IMPORT-38 a roster\'s overlaps and closed days, said once and where th
         expect(texts(section(p, 'roster').problems)).toEqual(['Row 2: the center is closed on Saturday and Sunday, so it is saved in their usual week and counts only if the center opens on those days.']);
     });
 });
+
+describe('IMPORT-39 a new school year: the import takes effect from its first day, not today (D153)', () => {
+    const FIRST = '2027-01-04'; // a Monday, four weeks on
+    const newYear = (sheets, { data = smallCenter(), answers = {}, from = FIRST } = {}) => planImport({ files: [file(sheets)], data, today: MONDAY, from, answers });
+    const strip = (changes) => changes.map(({ row, from, together, ...c }) => c); // eslint-disable-line no-unused-vars
+
+    test('IMPORT-39 the file\'s week starts on the first day; Kvell\'s ends the day before it, one starting on or after it is removed; nothing before it changes', () => {
+        const data = smallCenter();
+        data.usualBlocks.push({ id: 'b-soon', teacherId: 't-ana', kind: 'break', weekday: 1, start: '12:00', end: '12:30', effectiveFrom: '2026-12-21' });
+        data.usualBlocks.push({ id: 'b-next', teacherId: 't-ana', kind: 'break', weekday: 1, start: '11:00', end: '11:30', effectiveFrom: '2027-02-01' });
+        const sheets = { 'Usual week': [WEEK, ['Ana Example', 'Monday', 'Room', 'Pre-K', '08:00', '17:00']] };
+        const asked = newYear(sheets, { data });
+        expect(asked.questions.map((q) => q.choices.map((c) => c.label))).toEqual([["The file's, starting Mon, Jan 4, 2027", 'Both', 'The current one']]);
+        const p = newYear(sheets, { data, answers: { 'week:t-ana': 'replace' } });
+        expect(texts(section(p, 'usualWeek').changes)).toEqual([
+            "Row 2: Ana Example's Monday Toddlers 7:00 AM to 6:00 PM ends on Sun, Jan 3, 2027.",
+            "Row 2: Ana Example's Monday break 12:00 PM to 12:30 PM ends on Sun, Jan 3, 2027.",
+            "Row 2: Ana Example's Monday break 11:00 AM to 11:30 AM is removed."
+        ]);
+        expect(strip(phaseChanges('blocks', p, data).changes)).toEqual([
+            { type: 'saveRecord', kind: 'usualBlock', record: { teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 1, start: '08:00', end: '17:00', effectiveFrom: FIRST, effectiveUntil: null } },
+            { type: 'saveRecord', kind: 'usualBlock', record: { id: 'b1', effectiveUntil: '2027-01-03' } },
+            { type: 'saveRecord', kind: 'usualBlock', record: { id: 'b-soon', effectiveUntil: '2027-01-03' } },
+            { type: 'removeRecord', kind: 'usualBlock', id: 'b-next' }
+        ]);
+    });
+
+    test('IMPORT-39 Kvell\'s week is read as it stands on the first day: a block ending before it is no longer there; one already from it is the same', () => {
+        const data = smallCenter();
+        data.usualBlocks = [
+            { id: 'b-old', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00', effectiveUntil: '2027-01-03' },
+            { id: 'b-new', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 2, start: '07:00', end: '18:00', effectiveFrom: FIRST }
+        ];
+        const p = newYear({ 'Usual week': [WEEK, ['Ana Example', 'Monday', 'Room', 'Toddlers', '07:00', '18:00'], ['Ana Example', 'Tuesday', 'Room', 'Pre-K', '07:00', '18:00']] }, { data });
+        expect(p.questions).toEqual([]);
+        expect(texts(section(p, 'usualWeek').same)).toEqual(["Row 3: Ana Example's Tuesday, Pre-K 7:00 AM to 6:00 PM"]);
+        expect(texts(section(p, 'usualWeek').adds)).toEqual(["Row 2: add Ana Example's Monday, Toddlers 7:00 AM to 6:00 PM."]);
+        // Saved: found again by the day it takes effect on.
+        const { changes } = phaseChanges('blocks', p, data);
+        const after = { ...data, usualBlocks: [...data.usualBlocks, { id: 'b-made', ...changes[0].record }] };
+        expect(phaseOutcome('blocks', p, after, changes)).toEqual({ saved: [2], notSaved: [] });
+    });
+
+    test('IMPORT-39 D154 a roster in a new school year: rotations keep the first date given, every block starts on the first day', () => {
+        const ROSTER = ['Name', 'Role', 'Room', 'Days', 'Starts', 'Ends', 'Repeats', 'First date'];
+        const data = smallCenter({ usualBlocks: [] });
+        const p = newYear({ Roster: [ROSTER, ['Ben Sample', 'Assistant', 'Toddlers', 'Tue', '08:00', '12:00', 'Every other week', '12/8/2026']] }, { data });
+        expect(strip(phaseChanges('blocks', p, data).changes).map((c) => [c.record.effectiveFrom, c.record.repeats, c.record.firstDate])).toEqual([[FIRST, 'every2', '2026-12-08']]);
+    });
+
+    test('IMPORT-39 with no first day, or one before today, the import takes effect from today as always', () => {
+        const sheets = { 'Usual week': [WEEK, ['Ana Example', 'Monday', 'Room', 'Pre-K', '08:00', '17:00']] };
+        for (const from of [undefined, '', '2026-12-01', MONDAY]) {
+            const p = planImport({ files: [file(sheets)], data: smallCenter(), today: MONDAY, from, answers: { 'week:t-ana': 'replace' } });
+            expect([p.from, texts(section(p, 'usualWeek').changes)]).toEqual([MONDAY, ["Row 2: Ana Example's Monday Toddlers 7:00 AM to 6:00 PM ends yesterday."]]);
+        }
+    });
+});

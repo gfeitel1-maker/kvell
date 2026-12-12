@@ -3,6 +3,7 @@ import { readSpreadsheet, fileBytes, writeWorkbook, toBase64, SheetError } from 
 import { word, Word } from 'c/kvellWords';
 import { hold, kept, letGo } from 'c/kvellDraft';
 import { failedWords, outcomeUnknown } from 'c/kvellSaveTracker';
+import { longDate } from 'c/kvellDateTime';
 import { planImport, templateSheets, phaseChanges, phaseOutcome, partSize, phaseLabel, sortedSections, PHASES } from './importPlan';
 
 /** ["a", "b", "c"] as "a, b and c". */
@@ -41,11 +42,14 @@ export function forgetHeldImports() {
  * `firstSetup`, so no message is drafted to teachers about a center being set up (IMPORT-32); later
  * imports draft as any change does (MSG-1).
  *
- * Inputs: `data` (the rules input), `today`, `saved` { token, ok, error }.
+ * Inputs: `data` (the rules input), `today`, `saved` { token, ok, error }, and `from`: the first day of a
+ * new school year, when one is being prepared (IMPORT-39, D153), from which every usual block it
+ * changes takes effect instead of today.
  * Events: `save` { change: { type: 'saveRecords', changes, token, firstSetup? } }; `imported` once a save ends.
  */
 export default class KvellImport extends LightningElement {
     @api today;
+    _from = '';
     quiet = false; // this import's changes draft no messages: decided when Save is pressed
     stage = 'choose'; // choose, reading, review, saving, done
     files = [];
@@ -68,6 +72,24 @@ export default class KvellImport extends LightningElement {
         this.source = value;
         // What the file would do is worked out against the records as they now are (another admin may have changed them).
         if (this.stage === 'review') this.replan();
+    }
+
+    /** IMPORT-39: a new school year's first day; a file under review is worked out again from it. */
+    @api
+    get from() {
+        return this._from;
+    }
+    set from(value) {
+        this._from = value || '';
+        if (this.stage === 'review') this.replan();
+    }
+
+    /** IMPORT-39: said before anything else while a new school year is prepared: what waits for its first day, and what doesn't. */
+    get newYearText() {
+        const on = this._from;
+        if (!on || !this.today || on <= this.today) return '';
+        const w = (k) => word(k, this.words);
+        return `For the new school year: who is in which ${w('room')}, and when, changes from ${longDate(on, this.today)}. Today's coverage stays as it is. Other details (a ${w('teacher')}'s role, a ${w('room')}'s children) change when you save.`;
     }
 
     connectedCallback() {
@@ -197,7 +219,7 @@ export default class KvellImport extends LightningElement {
     }
 
     replan() {
-        this.plan = planImport({ files: this.files, data: this.source, today: this.today, words: this.words, answers: this.answers });
+        this.plan = planImport({ files: this.files, data: this.source, today: this.today, from: this._from, words: this.words, answers: this.answers });
     }
 
     // ---------- review ----------

@@ -984,6 +984,17 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
+     * SETUP-109, TEACH-58 (D153): the first day of a new school year being prepared, chosen in Setup,
+     * or '' to work from today again. Held for this tab only, never saved: Setup's import and Teachers
+     * work from it while it is set, each saying so.
+     */
+    newYearFrom = '';
+
+    setNewYear(event) {
+        this.newYearFrom = event.detail?.from || '';
+    }
+
+    /**
      * Show a screen, with focus on its title: from inside the old screen the button pressed goes with
      * it, and from the list of screens focus moves on into the screen. The home is always about today. Whatever the screen shows must be held: the
      * day chosen for the grid, today's records for the rest (a room's week asks for its own).

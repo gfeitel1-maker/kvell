@@ -1,0 +1,22 @@
+@import 'c/kvellStyles';
+
+/* A new school year (SETUP-109, SETUP-110): the first day, what it means, then who isn't returning, one to a line. */
+.plain,
+.actions,
+.leavers {
+    margin: var(--kv-space-3) 0 0;
+}
+
+.people {
+    list-style: none;
+    margin: var(--kv-space-2) 0 0;
+    padding: 0;
+}
+
+.note {
+    margin-left: var(--kv-space-2);
+}
+
+.status:empty {
+    display: none;
+}
