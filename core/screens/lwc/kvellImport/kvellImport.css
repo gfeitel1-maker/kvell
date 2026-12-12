@@ -74,3 +74,13 @@
 .step-now {
     font-weight: 600;
 }
+
+/* A question answered by typing a number: a short box, its error under it. */
+.number {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+.number .kv-input {
+    max-width: 8rem;
+}

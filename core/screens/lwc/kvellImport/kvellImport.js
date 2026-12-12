@@ -5,6 +5,9 @@ import { hold, kept, letGo } from 'c/kvellDraft';
 import { failedWords, outcomeUnknown } from 'c/kvellSaveTracker';
 import { planImport, templateSheets, phaseChanges, phaseOutcome, partSize, phaseLabel, sortedSections, PHASES } from './importPlan';
 
+/** ["a", "b", "c"] as "a, b and c". */
+const andList = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] ?? '');
+
 let tokens = 0; // each save's own token, so only the answer to it settles it
 // The most records one save holds: Salesforce takes about 150 saves of a record in one go, and a room
 // may need three (itself, and its age groups added and taken off), so a big file goes in parts (IMPORT-11).
@@ -211,6 +214,20 @@ export default class KvellImport extends LightningElement {
         return `Nothing to import in ${this.fileNames}. Please copy your rows into the template.`;
     }
 
+    /** A one-sheet roster is read too (D153, IMPORT-33), so a center's own list needs no template. */
+    get rosterIntro() {
+        const w = (k) => word(k, this.words);
+        return `Or choose a roster: one sheet with each ${w('teacher')}'s name, role and ${w('room')} (days and times if you have them).`;
+    }
+
+    /** The columns of a sheet read that Kvell didn't read, named (IMPORT-36). */
+    get unread() {
+        return (this.plan?.unread ?? []).map((x) => ({
+            key: `${x.file}|${x.sheet}`,
+            text: `Not read on the sheet "${x.sheet}"${this.files.length > 1 ? ` in ${x.file}` : ''}: ${andList(x.columns)}.`
+        }));
+    }
+
     get ignored() {
         return (this.plan?.ignored ?? []).map((x) => ({ key: `${x.file}|${x.sheet}`, text: `Skipped the sheet "${x.sheet}" in ${x.file}.` }));
     }
@@ -232,6 +249,12 @@ export default class KvellImport extends LightningElement {
             legendId: `q-${q.id}`.replace(/[^\w-]/g, '_'),
             rows: `${q.section}, ${q.rows.length === 1 ? 'row' : 'rows'} ${q.rows.join(', ')}`,
             answered: q.answer !== undefined,
+            // A question answered by typing a number (a new room's children, IMPORT-35).
+            number: Boolean(q.number),
+            value: q.given ?? '',
+            errorId: `e-${q.id}`.replace(/[^\w-]/g, '_'),
+            error: q.number && q.given && q.answer === undefined ? `"${q.given}" isn't a number of children. Write a whole number of 0 or more.` : '',
+            invalid: q.number && q.given && q.answer === undefined ? 'true' : null,
             choices: q.choices.map((c) => ({ key: `${q.id}|${c.value}`, value: c.value, label: c.label, checked: q.answer === c.value, name: q.id }))
         }));
     }

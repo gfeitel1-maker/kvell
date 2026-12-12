@@ -4,6 +4,7 @@
 
         <template lwc:if={isChoosing}>
             <p class="intro">Fill in the template, then choose it here. You can review everything before it saves.</p>
+            <p class="intro">{rosterIntro}</p>
             <div class="kv-actions actions">
                 <button class="kv-button kv-focus" data-action="choose" aria-disabled={readingNow} onclick={chooseFile}>Choose a file</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="template" onclick={downloadTemplate}>Download the template</button>
@@ -22,6 +23,9 @@
             <template for:each={ignored} for:item="x">
                 <p key={x.key} class="kv-label">{x.text}</p>
             </template>
+            <template for:each={unread} for:item="x">
+                <p key={x.key} class="kv-label unread">{x.text}</p>
+            </template>
 
             <section lwc:if={hasQuestions} class="kv-box kv-box_quiet box questions" aria-labelledby="questions-title">
                 <h4 id="questions-title" class="kv-title questions-title">{questionsTitle}</h4>
@@ -29,7 +33,11 @@
                     <fieldset key={q.id} class="kv-fieldset" aria-describedby={q.legendId}>
                         <legend>{q.text}</legend>
                         <p id={q.legendId} class="kv-label">{q.rows}</p>
-                        <div class="choices">
+                        <div lwc:if={q.number} class="kv-field number">
+                            <input class="kv-input kv-focus" inputmode="numeric" value={q.value} aria-label={q.text} aria-invalid={q.invalid} aria-describedby={q.errorId} data-question={q.id} onchange={answer} />
+                            <p lwc:if={q.error} id={q.errorId} class="kv-error">{q.error}</p>
+                        </div>
+                        <div lwc:else class="choices">
                             <template for:each={q.choices} for:item="c">
                                 <label key={c.key} class="kv-check">
                                     <input type="radio" class="kv-focus" name={c.name} value={c.value} checked={c.checked} data-question={q.id} onchange={answer} />
