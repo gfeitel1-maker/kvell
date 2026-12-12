@@ -162,11 +162,30 @@ export default class KvellApp extends LightningElement {
 
     disconnectedCallback() {
         clearInterval(this.clockTimer);
+        this.headObserver?.disconnect();
         window.removeEventListener('keydown', this.onKey);
         window.removeEventListener('pointerdown', this.onPress);
         window.removeEventListener('afterprint', this.afterPrint);
         this.phoneQuery?.removeEventListener?.('change', this.onPhone);
         this.narrowQuery?.removeEventListener?.('change', this.onNarrow);
+    }
+
+    /**
+     * D151, SHOW-133: the heading card's height, as --kv-head-height, so the rest of the right column
+     * stays in view right under it (each screen's column reads it). Measured again whenever it changes.
+     */
+    watchHead() {
+        const head = this.template.querySelector('c-kvell-heading');
+        if (head === this.headWatched) return;
+        this.headObserver?.disconnect();
+        this.headWatched = head;
+        if (!head || typeof ResizeObserver !== 'function') return;
+        const main = this.template.querySelector('.main');
+        // The frame's main holds no other inline style. Measured at once, then on every change.
+        const measure = () => main.setAttribute('style', `--kv-head-height:${Math.ceil(head.getBoundingClientRect().height)}px`);
+        measure();
+        this.headObserver = new ResizeObserver(measure);
+        this.headObserver.observe(head);
     }
 
     /**
@@ -1186,6 +1205,7 @@ export default class KvellApp extends LightningElement {
         // Not on the way to another location: the frame there says them.
         const notes = this.leaving ? [] : takeFrameNotes();
         if (notes.length) this.frameNote = [this.frameNote, ...notes].filter(Boolean).join(' ');
+        this.watchHead();
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;
         this.template.querySelector('.side').inert = this.coverSheet;

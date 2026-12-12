@@ -1208,10 +1208,21 @@ input[type='radio'] {
     grid-template-rows: auto 1fr;
     row-gap: var(--kv-space-4);
 }
+/*
+ * SHOW-133: the right column stays in view as one: the heading card below the host's header, the rest
+ * of the column right under it (the frame measures the heading card, --kv-head-height). While
+ * something picked is open the whole column scrolls with the page, as the details do (TEACH-4).
+ */
 .kv-split > .kv-head {
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
+    position: sticky;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
+    z-index: 1;
+}
+.kv-split:has(.kv-panel-open) > .kv-head {
+    position: static;
 }
 .kv-split:has(> .kv-head) > .kv-main {
     grid-column: 1;
@@ -1221,6 +1232,7 @@ input[type='radio'] {
 .kv-split:has(> .kv-head) > .kv-side {
     grid-column: 2;
     grid-row: 2;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4));
 }
 /* A right-column card: its head (kv-list-head) on the card's own padding, its lines under it. */
 .kv-side-card {

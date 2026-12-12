@@ -1653,11 +1653,13 @@ describe('setup after the round 2 review', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
         // D151: wide, two columns, so the form keeps its width at 1180px and up (never squeezed by a third column).
         expect(css).toMatch(/\n\.setup \{[^}]*grid-template-columns: minmax\(0, 1fr\) var\(--kv-panel-width\);/);
-        expect(css).toMatch(/\.setup > \.form,\s*\.setup > \.history \{\s*grid-column: 1;\s*grid-row: 1 \/ span 3;/);
-        expect(css).toMatch(/\.setup > \.sections \{\s*grid-column: 2;\s*grid-row: 2;/);
+        expect(css).toMatch(/\.setup > \.form,\s*\.setup > \.history \{\s*grid-column: 1;\s*grid-row: 1 \/ span 2;/);
+        // SHOW-133: the sections sit in the right column (with Setup needs) right under the heading card, both staying in view.
+        expect(css).toMatch(/\.setup > \.kv-head \{[^}]*position: sticky;/);
+        expect(css).toMatch(/\.setup > \.kv-side \{\s*grid-column: 2;\s*grid-row: 2;\s*top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-head-height, 0px\) \+ 2 \* var\(--kv-space-4\)\);/);
         // U15: one line, never wrapping (scrolling sideways when too narrow), on the sunken track with the chosen one raised white.
         const narrow = css.slice(css.indexOf('@media (max-width: 900px)'));
-        expect(narrow).toMatch(/^@media \(max-width: 900px\) \{[^@]*\.setup \{\s*grid-template-columns: minmax\(0, 1fr\);[^}]*\}[^@]*\.setup > \.kv-head,\s*\.setup > \.kv-side \{\s*display: none;[^@]*\.sections \{[^}]*display: flex;\s*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*background: var\(--kv-well\);/);
+        expect(narrow).toMatch(/^@media \(max-width: 900px\) \{[^@]*\.setup \{\s*grid-template-columns: minmax\(0, 1fr\);[^}]*\}[^@]*\.setup > \.kv-head \{\s*display: none;[^@]*\.sections \{[^}]*display: flex;\s*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*background: var\(--kv-well\);/);
         expect(narrow).toMatch(/\.section \{[^}]*white-space: nowrap;/);
         expect(narrow).toMatch(/\.section\.kv-selected \{\s*background-color: var\(--kv-white\);\s*color: var\(--kv-ink\);\s*box-shadow: var\(--kv-shadow-lift\);/);
         expect(narrow).toMatch(/\.section-name_long \{\s*display: none;\s*\}\s*\.section-short \{\s*display: inline;/);

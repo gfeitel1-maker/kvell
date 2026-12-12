@@ -79,11 +79,15 @@
 }
 
 /* D151: the heading card first in the page, set by the grid atop the right column, the screen beside it. */
+/* SHOW-133: the heading card stays in view below the host's header; Coverage's glance right under it (--kv-head-height). */
 .page_wide > .page-head,
 .coverage-page_wide > .coverage-head {
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
+    position: sticky;
+    top: var(--kv-host-top, 0px);
+    z-index: 1;
 }
 
 .page_wide > .page-main,
@@ -95,6 +99,7 @@
 .coverage-page_wide > .coverage-side {
     grid-column: 2;
     grid-row: 2;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + var(--kv-space-4));
 }
 
 .page-main {

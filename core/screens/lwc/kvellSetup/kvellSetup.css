@@ -10,32 +10,32 @@
 .setup {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto 1fr;
     gap: var(--kv-space-4) var(--kv-space-5);
     align-items: start;
     padding: var(--kv-space-4);
 }
 
+/* SHOW-133: the heading card and the column under it (the sections, Setup needs) stay in view on a long section, the column right under the card (--kv-head-height, from the frame). */
 .setup > .kv-head {
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
-}
-
-.setup > .sections {
-    grid-column: 2;
-    grid-row: 2;
+    position: sticky;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
+    z-index: 1;
 }
 
 .setup > .form,
 .setup > .history {
     grid-column: 1;
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 2;
 }
 
 .setup > .kv-side {
     grid-column: 2;
-    grid-row: 3;
+    grid-row: 2;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4));
 }
 
 .sections {
@@ -109,12 +109,10 @@
         grid-template-rows: none;
     }
 
-    .setup > .kv-head,
-    .setup > .kv-side {
+    .setup > .kv-head {
         display: none;
     }
 
-    .setup > .sections,
     .setup > .form,
     .setup > .history {
         grid-column: auto;

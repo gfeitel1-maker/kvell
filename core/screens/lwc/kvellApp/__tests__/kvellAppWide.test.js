@@ -82,6 +82,43 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         expect(q(el, '.page_wide').firstElementChild.className).toBe('page-head');
     });
 
+    test('SHOW-133 SHOW-149 the right column stays in view as one: the heading card sticks below the host header, the rest right under it, measured from the heading card', async () => {
+        const watched = [];
+        const saved = global.ResizeObserver;
+        global.ResizeObserver = class {
+            constructor(fn) { this.fn = fn; }
+            observe(el) { watched.push(el); el.getBoundingClientRect = () => ({ height: 120.4 }); this.fn(); }
+            disconnect() {}
+        };
+        try {
+            const el = render();
+            await flush();
+            expect([watched.length, q(el, '.main').style.getPropertyValue('--kv-head-height')]).toEqual([1, '121px']);
+            go(el, 'rooms');
+            await flush();
+            expect(watched.length).toBe(2);
+        } finally {
+            global.ResizeObserver = saved;
+        }
+        const fs = require('fs');
+        const css = (name) => fs.readFileSync(require('path').join(__dirname, '..', '..', name, `${name}.css`), 'utf8');
+        const UNDER = /top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-head-height, 0px\) \+ (2 \* )?var\(--kv-space-4\)\);/;
+        const STICKY = /\{[^}]*position: sticky;[^}]*z-index: 1;/;
+        // Every screen's heading card sticks, and what follows it in the column sticks right under it.
+        for (const [file, head, under] of [
+            ['kvellStyles', '.kv-split > .kv-head ', '.kv-split:has(> .kv-head) > .kv-side '],
+            ['kvellHome', '.home_framed > .head ', '.home_framed > .right '],
+            ['kvellApp', '.coverage-page_wide > .coverage-head ', '.coverage-page_wide > .coverage-side '],
+            ['kvellSetup', '.setup > .kv-head ', '.setup > .kv-side ']
+        ]) {
+            const text = css(file);
+            const rule = (sel) => text.slice(text.indexOf(sel), text.indexOf('}', text.indexOf(sel)) + 1);
+            expect([file, STICKY.test(rule(head)), UNDER.test(rule(under))]).toEqual([file, true, true]);
+        }
+        // While something picked is open the whole column scrolls with the page (TEACH-4).
+        expect(css('kvellStyles')).toMatch(/\.kv-split:has\(\.kv-panel-open\) > \.kv-head \{\s*position: static;/);
+    });
+
     test('while loading or moving to another location the heading card stays, with its notices', async () => {
         const el = render(null);
         await flush();

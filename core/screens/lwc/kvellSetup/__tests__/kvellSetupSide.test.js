@@ -17,7 +17,13 @@ const $ = (el, s) => el.shadowRoot.querySelector(s);
 
 afterEach(resetPage);
 
-describe('SHOW-155 D151 Setup: the sections, the chosen one, then the right column with what still needs setting up', () => {
+describe('SHOW-155 D151 Setup: the chosen section takes the middle; the right column holds the heading card, the sections, then what still needs setting up', () => {
+    test('SHOW-133 the heading card first, then the right column (the sections, then Setup needs) that stays in view with it, then the form', () => {
+        const el = render();
+        expect([...$(el, '.setup').children].map((c) => c.className.split(' ')[0]).slice(0, 2)).toEqual(['kv-head', 'kv-side']);
+        expect([...$(el, '.setup > .kv-side').children].map((c) => c.className.split(' ')[0])).toEqual(['sections', 'kv-card']);
+    });
+
     test('each setup need opens where it is fixed; with none, it says so', async () => {
         const el = render();
         const summary = $(el, '[data-panel="summary"]');
