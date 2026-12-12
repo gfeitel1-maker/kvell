@@ -36,7 +36,7 @@ const PROGRAMS_ONLY_SPAN = 6 * 60; // the least of the day drawn then, in minute
  *
  * A room's head is its name only, with its day strip under it (D103): what it needs shows in each
  * stretch's count, and is said on hover and to a screen reader. A closed day says so in one sentence
- * (D104, `closedText` from the frame, "Today is a closed day. The center doesn't open on Sundays."),
+ * (D104, D152, `closedText` from the frame, "Not open today."),
  * with a link to the next day the center opens when the frame gives one (`nextOpenDay`).
  *
  * A special program running that day (D106, R27) is one more column after the rooms, in the plan's
@@ -347,7 +347,7 @@ export default class KvellDailyView extends LightningElement {
             : `No ${word('rooms', this.words)} set up yet.`;
     }
 
-    /** D104: "Today is a closed day. …" from the frame; on its own, the date in the same sentence. */
+    /** D104, D152: "Not open today. …" from the frame; on its own, the date in the same sentence. */
     get closedSentence() {
         return this.closedText || closedDaySentence(dayName(this.plan.date), this.words);
     }

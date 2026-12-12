@@ -106,14 +106,14 @@ describe('daily view', () => {
 
     test('SHOW-6 SHOW-107 a closed day says so in one sentence instead of showing an empty grid (D104)', async () => {
         const el = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [2, 3, 4, 5] } }));
-        // Alone, the date in the sentence; the frame gives the sentence with why ("Today is a closed day. …").
-        expect(el.shadowRoot.querySelector('.closed-text').textContent).toBe('Monday, December 7 is a closed day.');
+        // Alone, the date in the sentence; the frame gives the sentence with why ("Not open today. …").
+        expect(el.shadowRoot.querySelector('.closed-text').textContent).toBe('Not open on Monday, December 7.');
         expect(all(el, '.column')).toHaveLength(0);
         expect(el.shadowRoot.querySelector('[data-action="next-open-day"]')).toBeNull();
-        el.closedText = "Today is a closed day. The center doesn't open on Mondays.";
+        el.closedText = "Not open today.";
         el.nextOpenDay = '2026-12-08';
         await flush();
-        expect(el.shadowRoot.querySelector('.closed-text').textContent).toBe("Today is a closed day. The center doesn't open on Mondays.");
+        expect(el.shadowRoot.querySelector('.closed-text').textContent).toBe("Not open today.");
         const next = el.shadowRoot.querySelector('[data-action="next-open-day"]');
         expect([next.tagName, next.className.includes('kv-link_forward'), next.textContent]).toEqual(['BUTTON', true, 'Next open day']);
         const handler = jest.fn();
@@ -121,7 +121,7 @@ describe('daily view', () => {
         next.click();
         expect(handler.mock.calls[0][0].detail).toEqual({ date: '2026-12-08' });
         const named = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [2, 3, 4, 5] } }), { closedDay: 'no-school day' });
-        expect(named.shadowRoot.querySelector('.closed-text').textContent).toBe('Monday, December 7 is a no-school day.');
+        expect(named.shadowRoot.querySelector('.closed-text').textContent).toBe('Not open on Monday, December 7.');
     });
 
     test('SHOW-6 a room closed for the day, or before it opens, is grey hatching', () => {

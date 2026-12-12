@@ -38,7 +38,7 @@ describe('special programs in the daily plan', () => {
         const data = programCenter({ covers: [{ id: 'c2', teacherId: 't-ana', programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00' }] });
         const el = render(data, SATURDAY);
         expect(rooms(el).map((p) => p.querySelector('h2').textContent)).toEqual(['Saturday Family Gym']);
-        expect(el.shadowRoot.querySelector('[data-note="programs-only"]').textContent).toBe("Saturday, December 12 is a closed day. The center doesn't open on Saturdays. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
+        expect(el.shadowRoot.querySelector('[data-note="programs-only"]').textContent).toBe("Not open on Saturday, December 12. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
         expect(el.shadowRoot.querySelector('.note')).toBeNull();
         expect(rows(rooms(el)[0])).toEqual([['9:00 AM to 12:00 PM', '1 of 2 (1 under)', 'Ana Example (cover)']]);
         const summary = render(data, SATURDAY, 'summary');

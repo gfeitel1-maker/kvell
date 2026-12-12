@@ -43,7 +43,7 @@ describe('special programs through the connector', () => {
         const monday = (await call('read_day', {})).text;
         expect(monday).toContain('Special programs running\n- After-School Club · Toddlers 1 · 3:30 PM to 6:00 PM · Toddlers, 6 children');
         const saturday = (await call('read_day', { date: '2026-12-12' })).text;
-        expect(saturday).toContain('Saturday, December 12 is a closed day.');
+        expect(saturday).toContain('Not open on Saturday, December 12.');
         expect(saturday).toContain('Special programs running\n- Saturday Family Gym · Gym · 9:00 AM to 12:00 PM · needs 2');
         expect(saturday).toContain('- Ana Example covering Saturday Family Gym, 9:00 AM to 12:00 PM');
         const tuesday = (await call('read_day', { date: '2026-12-08' })).text;

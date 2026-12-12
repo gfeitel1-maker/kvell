@@ -118,7 +118,7 @@ describe('printed daily plan', () => {
 
     test('SETUP-9 SHOW-107 a closed day, a day not loaded, no rooms, and no data each say so plainly', () => {
         const closed = render({ ...smallCenter(), words: { closedDay: 'snow day' } }, '2026-12-12');
-        expect([text(closed, 'h1'), text(closed, '.big'), text(closed, '.note'), rooms(closed).length]).toEqual(['Daily plan · Saturday, December 12', 'Saturday, December 12, 2026', "Today is a snow day. The center doesn't open on Saturdays.", 0]);
+        expect([text(closed, 'h1'), text(closed, '.big'), text(closed, '.note'), rooms(closed).length]).toEqual(['Daily plan · Saturday, December 12', 'Saturday, December 12, 2026', "Not open today.", 0]);
         expect(closed.shadowRoot.querySelector('.page-head .center-name')).toBeNull();
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
         expect(text(notLoaded, '.note')).toBe('Today is still loading.');
@@ -175,7 +175,7 @@ describe('Daily summary: the day on one page', () => {
             .toEqual(['Away today', 'Nobody', 'Subs', 'No subs placed.', 'Classes short', 'Every class is fully staffed.']);
         expect(text(part('rooms'), 'thead th')).toBe('Class');
         const closed = render({ ...smallCenter(), words }, '2026-12-12', 'summary');
-        expect([text(closed, 'h1'), text(closed, '.note'), closed.shadowRoot.querySelector('.page-head .center-name')]).toEqual(['Day summary · Saturday, December 12', "Today is a snow day. The center doesn't open on Saturdays.", null]);
+        expect([text(closed, 'h1'), text(closed, '.note'), closed.shadowRoot.querySelector('.page-head .center-name')]).toEqual(['Day summary · Saturday, December 12', "Not open today.", null]);
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } }, MONDAY, 'summary');
         expect(text(notLoaded, '.note')).toBe('Today is still loading.');
         const none = render({ ...smallCenter(), rooms: [] }, MONDAY, 'summary');

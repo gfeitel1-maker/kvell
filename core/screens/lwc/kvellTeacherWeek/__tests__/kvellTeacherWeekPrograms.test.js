@@ -30,10 +30,10 @@ describe('special programs on a teacher\'s days', () => {
 
         const d = data();
         const day = createElement('c-kvell-teacher-day', { is: KvellTeacherDay });
-        Object.assign(day, { plan: planDay(d, SATURDAY), teachers: d.teachers, rooms: [...placesById(d).values()], words: d.words, closedText: "Today is a closed day. The center doesn't open on Saturdays." });
+        Object.assign(day, { plan: planDay(d, SATURDAY), teachers: d.teachers, rooms: [...placesById(d).values()], words: d.words, closedText: "Not open today." });
         document.body.appendChild(day);
         await flush();
-        expect(day.shadowRoot.querySelector('.closed-day .closed').textContent).toBe("Today is a closed day. The center doesn't open on Saturdays.");
+        expect(day.shadowRoot.querySelector('.closed-day .closed').textContent).toBe("Not open today.");
         const columns = [...day.shadowRoot.querySelectorAll('ul.column')];
         expect(columns.map((c) => c.dataset.teacherId)).toEqual(['t-ana']);
         expect(columns[0].querySelector('.sr').textContent).toBe('Ana Example, 9:00 AM to 12:00 PM: covering Saturday Family Gym, a special program.');
@@ -54,7 +54,7 @@ describe('special programs on a teacher\'s days', () => {
         const saturday = week.columns.at(-1);
         expect(saturday.note).toBe('Closed day');
         expect(saturday.state).toBe('closed');
-        expect(saturday.headHint).toBe(", Saturday, December 12 is a closed day. The center doesn't open on Saturdays. Open this day in Coverage.");
+        expect(saturday.headHint).toBe(", Not open on Saturday, December 12. Open this day in Coverage.");
         expect(saturday.segments.filter((s) => !s.hidden).map((s) => s.label)).toEqual(['Covering Saturday Family Gym']);
         expect(week.weekLabel).toBe('December 7 to 12, 2026');
         // Someone not in the program: no Saturday.
@@ -72,6 +72,6 @@ describe('special programs on a teacher\'s days', () => {
         // Dropping a usual block there is refused as a closed day (TEACH-41).
         const block = data().usualBlocks.find((b) => b.teacherId === 't-ana');
         const refused = KvellTeacherWeek.prototype.dropRefusal.call({ view: week, input: { data: data(), today: MONDAY } }, block, { date: SATURDAY, weekday: 6, start: '09:00', end: '10:00' }, false);
-        expect(refused).toBe("Saturday, December 12 is a closed day.");
+        expect(refused).toBe("Not open on Saturday, December 12.");
     });
 });

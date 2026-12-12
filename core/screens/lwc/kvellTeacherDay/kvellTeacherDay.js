@@ -125,7 +125,7 @@ export default class KvellTeacherDay extends LightningElement {
         return dayStatus(this.input.plan) !== 'closed';
     }
 
-    /** D104: "Today is a closed day. …" from the frame; on its own, the date in the same sentence. */
+    /** D104, D152: "Not open today. …" from the frame; on its own, the date in the same sentence. */
     get closedSentence() {
         const { plan, words } = this.input;
         const when = longDate(plan.date);

@@ -455,7 +455,7 @@ describe('SETUP-90 a chosen day lists its special programs', () => {
         const el = render();
         await click(el, `.day[data-date="${SATURDAY}"]`);
         expect(text(el, '.kv-panel-kind')).toBe('Closed day · 1 special program');
-        expect(text(el, '.closed-note')).toBe("Saturday, December 12 is a closed day. The center doesn't open on Saturdays. The special program still runs.");
+        expect(text(el, '.closed-note')).toBe("Not open on Saturday, December 12. The special program still runs.");
         expect($(el, '[data-action="add-special"]')).toBeNull();
         expect(text(el, '[data-action="place-program"]')).toBe('Place a special program');
         expect(text(el, '.day-programs-title')).toBe('Special programs');

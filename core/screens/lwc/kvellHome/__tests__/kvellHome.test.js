@@ -709,7 +709,7 @@ describe('home', () => {
 
     test('SHOW-16 a closed day says so; today\'s coverage gives way while requests and setup needs stay; Loading while records load', () => {
         const closed = render(smallCenter(), '2026-12-12');
-        expect(closed.shadowRoot.querySelector('.kv-notice p').textContent).toBe("Today is a closed day. The center doesn't open on Saturdays.");
+        expect(closed.shadowRoot.querySelector('.kv-notice p').textContent).toBe("Not open today.");
         expect(group(closed, 'coverage')).toBeNull();
         expect([group(closed, 'requests').querySelector('.empty').textContent, group(closed, 'setup').querySelector('.empty').textContent]).toEqual(['No new requests.', 'Nothing missing.']);
         expect(panel(closed, 'chosen')).toBeNull();
@@ -738,14 +738,14 @@ describe('home', () => {
             { id: 's4', date: MONDAY, label: '  ', closed: true }
         ] };
         const snow = render(holiday);
-        expect(snow.shadowRoot.querySelector('.kv-notice p').textContent).toBe('Today is a no-school day. Snow day.');
+        expect(snow.shadowRoot.querySelector('.kv-notice p').textContent).toBe('Not open today. Snow day.');
         opened(snow);
         snow.shadowRoot.querySelector('[data-action="next-open-day"]').click();
         // R34: the next open day is found as Coverage finds it (SHOW-108), past the records held:
         // whether the center opens depends only on its open weekdays and special days.
         const held = render({ ...smallCenter(), range: { from: '2026-12-12', to: '2026-12-13' } }, '2026-12-12');
         const heldDays = opened(held);
-        expect(held.shadowRoot.querySelector('.kv-notice p').textContent).toBe("Today is a closed day. The center doesn't open on Saturdays.");
+        expect(held.shadowRoot.querySelector('.kv-notice p').textContent).toBe("Not open today.");
         held.shadowRoot.querySelector('[data-action="next-open-day"]').click();
         expect(heldDays.mock.calls[0][0].detail).toEqual({ date: '2026-12-14' });
         const { whyClosed, nextOpenDay } = require('c/coverageRules');

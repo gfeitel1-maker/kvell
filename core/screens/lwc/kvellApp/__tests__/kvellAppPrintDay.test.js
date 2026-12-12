@@ -100,7 +100,7 @@ describe('SETUP-96 Print day on Coverage', () => {
         button(closed).click();
         await flush();
         const sheet = q(closed, 'c-kvell-print-plan').shadowRoot;
-        expect([sheet.querySelector('h1').textContent, sheet.querySelector('.note').textContent]).toEqual(['Day summary · Saturday, December 12', "Saturday, December 12 is a closed day. The center doesn't open on Saturdays."]);
+        expect([sheet.querySelector('h1').textContent, sheet.querySelector('.note').textContent]).toEqual(['Day summary · Saturday, December 12', "Not open on Saturday, December 12."]);
         expect(print).toHaveBeenCalledTimes(1);
     });
     test("SETUP-96 unusable on a day that can't be worked out, saying why to the keyboard and screen reader too", async () => {

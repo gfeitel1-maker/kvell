@@ -77,7 +77,7 @@ describe('SETUP-95 the plan as plain text, for Email and Text', () => {
     });
 
     test('SETUP-95 a closed day, a day not loaded and no data say so or give nothing', () => {
-        expect(planText(smallCenter(), SATURDAY, 'all').text).toBe("Daily plan · Saturday, December 12\nSaturday, December 12, 2026\n\nToday is a closed day. The center doesn't open on Saturdays.");
+        expect(planText(smallCenter(), SATURDAY, 'all').text).toBe("Daily plan · Saturday, December 12\nSaturday, December 12, 2026\n\nNot open today.");
         expect(planText({ ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } }, MONDAY, 'summary').text).toBe("Day summary · Monday, December 7\nMonday, December 7, 2026\n\nToday is still loading.");
         expect([planText(null, MONDAY, 'all'), planText(smallCenter(), null, 'summary'), dailyPlan(null, MONDAY), summarySheet(smallCenter(), null)]).toEqual([null, null, null, null]);
     });
@@ -171,8 +171,8 @@ describe('SETUP-97 the Daily summary for a day other than today', () => {
     });
 
     test('SETUP-97 a closed day, a closed day with special programs, and a day not loaded, each named by its date', () => {
-        expect(summarySheet(smallCenter(), SATURDAY, MONDAY).note).toBe("Saturday, December 12 is a closed day. The center doesn't open on Saturdays.");
-        expect(summarySheet(programCenter(), SATURDAY, MONDAY).dayNote).toBe("Saturday, December 12 is a closed day. The center doesn't open on Saturdays. Saturday Family Gym runs that day in the Gym, 9:00 AM to 12:00 PM.");
+        expect(summarySheet(smallCenter(), SATURDAY, MONDAY).note).toBe("Not open on Saturday, December 12.");
+        expect(summarySheet(programCenter(), SATURDAY, MONDAY).dayNote).toBe("Not open on Saturday, December 12. Saturday Family Gym runs that day in the Gym, 9:00 AM to 12:00 PM.");
         expect(summarySheet(programCenter(), SATURDAY).dayNote).toContain('Saturday Family Gym runs today in the Gym');
         const notHeld = { ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } };
         expect(summarySheet(notHeld, MONDAY, TUESDAY).note).toBe('Monday, December 7 is still loading.');
