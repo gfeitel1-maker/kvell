@@ -753,10 +753,6 @@ export default class KvellLeave extends LightningElement {
         return panelClass(true);
     }
 
-    get placeholderClass() {
-        return panelClass(false);
-    }
-
     /**
      * Close (top right of every panel) or Escape puts the panel away, with focus back on what opened
      * it: New request closes (U20); a request is put away, its row focused, what is finished saved
