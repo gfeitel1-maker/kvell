@@ -143,11 +143,11 @@ function sickTeacher(data) {
 }
 async function appData() { return JSON.parse(await js(`return JSON.stringify(deep(document,'c-kvell-app')[0].data)`)); }
 
-/** Record the absence as the admin would after the call: Time off, Absence records, Record absence. */
+/** Record the absence as the admin would after the call: Time off, Absences, Record absence. */
 async function recordAbsence(teacher) {
     await click('Time off in the screens list', `return navButton('Time off')`);
     await shot('time-off');
-    await click('the Absence records tab', `return sr('c-kvell-leave').querySelector('[data-section=absences]')`);
+    await click('the Absences tab', `return sr('c-kvell-leave').querySelector('[data-section=absences]')`);
     await click('Record absence', `return sr('c-kvell-leave').querySelector('[data-action=record]')`);
     await click('the Teacher field', `return sr('c-kvell-leave').querySelector('#record-teacher')`);
     // Type the name until the teacher is among a handful of matches, then choose them.

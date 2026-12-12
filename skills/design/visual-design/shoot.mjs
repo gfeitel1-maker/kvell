@@ -68,7 +68,7 @@ const STEPS = [
   ['13-time-off', `nav('Time off')`],
   ['14-leave-request', `clickText('c-kvell-leave', /Lane Brookfield/)`],
   ['15-leave-add', `clickText('c-kvell-leave', /^Add request/)`],
-  ['16-absence-records', `clickText('c-kvell-leave', /^Absence records/)`],
+  ['16-absences', `clickText('c-kvell-leave', /^Absences/)`],
   ['17-setup-center', `nav('Setup')`],
   ['18-setup-words', `clickText('c-kvell-setup', /^Words/)`],
   ['19-setup-reasons', `clickText('c-kvell-setup', /^Absence reason/)`],

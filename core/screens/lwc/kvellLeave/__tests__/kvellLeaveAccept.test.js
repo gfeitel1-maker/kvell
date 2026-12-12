@@ -235,7 +235,7 @@ describe('LEAVE-11 an Accept is finished once, and only one saves at a time', ()
         el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-1' ? { ...r, status: 'accepted' } : r)) };
         await flush();
         expect($(el, '[data-action="accept"]')).toBeNull();
-        await click(el, '[data-filter="status"][data-key="accepted"]');
+        await click(el, '[role="tab"][data-tab="done"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-1', 'rq-4']);
     });
 
@@ -371,14 +371,14 @@ describe('LEAVE-25 LEAVE-26 a request that may repeat or change an earlier one s
 
     test('no note on a set aside, accepted or replaced request, or one with nothing related', async () => {
         const el = render(changeCenter({ status: 'setAside' }));
-        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await click(el, '[role="tab"][data-tab="setAside"]');
         await choose(el, 'rq-c');
         expect(related(el)).toBeNull();
-        await click(el, '[data-filter="status"][data-key="accepted"]');
+        await click(el, '[role="tab"][data-tab="done"]');
         await choose(el, 'rq-e');
         expect(related(el)).toBeNull();
         el.data = changeCenter({ startDate: '2027-01-20', endDate: null, text: 'Out Jan 20' });
-        await click(el, '[data-filter="status"][data-key="new"]');
+        await click(el, '[role="tab"][data-tab="new"]');
         await choose(el, 'rq-c');
         expect(related(el)).toBeNull();
     });
@@ -542,12 +542,12 @@ describe('LEAVE-28 a change with no days cancels the earlier request, after aski
         const data = cancelling({ status: 'accepted' });
         data.requests = data.requests.map((r) => (r.id === 'rq-e' ? { ...r, status: 'replaced' } : r));
         const el = render(data);
-        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['Requests3', 'Requests, 3 new']);
-        await click(el, '[data-filter="status"][data-key="accepted"]');
+        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['New3', 'New, 3 requests']);
+        await click(el, '[role="tab"][data-tab="done"]');
         await choose(el, 'rq-c');
         expect(text($(el, '[data-note="accepted"]'))).toBe('Accepted: it canceled the earlier request.');
-        await click(el, '[data-filter="status"][data-key="replaced"]');
-        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-e']);
+        await click(el, '[role="tab"][data-tab="done"]');
+        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-c', 'rq-4', 'rq-e']);
         await choose(el, 'rq-e');
         expect(text($(el, '.kv-panel-head'))).toContain('Replaced');
         expect(text($(el, '[data-note="replaced"]'))).toBe('Replaced by a later request (a cancellation).');

@@ -100,10 +100,10 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
 
     test('a teacher form request was typed by the teacher, so it isn\'t marked; an accepted one is settled', async () => {
         const el = render();
-        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await click(el, '[role="tab"][data-tab="setAside"]');
         await choose(el, 'rq-3');
         expect($(el, '[data-note="unchecked"]')).toBeNull();
-        await click(el, '[data-filter="status"][data-key="accepted"]');
+        await click(el, '[role="tab"][data-tab="done"]');
         await choose(el, 'rq-4');
         expect($(el, '[data-note="unchecked"]')).toBeNull();
         expect($(el, 'fieldset')).toBeNull();
@@ -294,7 +294,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
 describe('LEAVE-53 until forwarding is set up, nothing offers it (D101)', () => {
     test('LEAVE-53 where requests are chosen and where one is added', async () => {
         const el = render();
-        expect(text($(el, '[data-panel="summary"]'))).not.toMatch(/forward/i);
+        expect(text($(el, '[data-panel="actions"]'))).not.toMatch(/forward/i);
         await click(el, '[data-action="add"]');
         expect(text($(el, '[data-panel="add"]'))).not.toMatch(/forward/i);
     });

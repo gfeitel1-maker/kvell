@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellLeave from 'c/kvellLeave';
 import { MONDAY } from 'kvell-test/testCenters';
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
-import { render, CHIP, $, $$, text, panel, rows, click, choose, setField, answer, problems, teacherBox, inTeacher, chosenTeacher, options, option, offered, pickTeacher, showAbsenceList, showAbsences, accepts, held, center } from './leaveKit';
+import { render, $, $$, text, panel, rows, click, choose, setField, answer, problems, teacherBox, inTeacher, chosenTeacher, options, option, offered, pickTeacher, showAbsenceList, showAbsences, accepts, held, center } from './leaveKit';
 
 // Time off's requests: the list, an unmatched sender, set aside and bring back, opening one, and its reason (LEAVE-7, 10, 12, 70 to 72).
 // Every name, address and message here is invented. MONDAY is 2026-12-07.
@@ -20,7 +20,7 @@ describe('LEAVE-7 the requests list', () => {
             ['rq-1', 'Ana Example', ['Wed, Dec 9, 1:00 PM to 5:00 PM', 'Pasted'], 'Sick'],
             ['rq-2', 'stranger@else.test (no teacher matched)', ['Mon, Dec 21 to Wed, Dec 23', 'From a file'], 'Planned leave']
         ]);
-        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['Requests3', 'Requests, 3 new']);
+        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['New3', 'New, 3 requests']);
         // "Out until Thursday": a last day with the first not given says so.
         el.data = { ...center(), requests: [{ id: 'rq-u', teacherId: 't-ana', source: 'paste', reason: 'Sick', status: 'new', text: 'Out until Thursday', startDate: null, endDate: '2026-12-10' }] };
         return flush().then(() => {
@@ -28,109 +28,83 @@ describe('LEAVE-7 the requests list', () => {
         });
     });
 
-    test('filter chips for reason and status say which is on: the shared chip, its tick drawn (never in its name), Status with All (U17)', async () => {
+    test('LEAVE-77 LEAVE-72 D155 one switcher, New · Set aside · Done · Absences: no Status or Reason filter; Done holds the accepted and replaced', async () => {
         const el = render();
-        const chips = (f) => $$(el, `[data-filter="${f}"]`).map((c) => [text(c), c.getAttribute('aria-checked'), c.className]);
-        expect(chips('reason')).toEqual([['All', 'true', CHIP], ['Sick', 'false', CHIP], ['Planned leave', 'false', CHIP]]);
-        expect($(el, '[data-filter="reason"] .tick')).toBeNull();
-        expect(chips('status').map((c) => [c[0], c[1]])).toEqual([['All', 'false'], ['New', 'true'], ['Set aside', 'false'], ['Accepted', 'false'], ['Replaced', 'false']]);
-        // The shared chip: ink words on a grey line, the chosen one blue-50 with a blue outline and the drawn tick (kvellStyles).
-        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
-        // The rule for exactly this selector (alone, or first in a list), not one that only begins with it (":focus-visible").
-        const rule = (sel) => shared.match(new RegExp(`\\n${sel.replace(/[.[\]'=]/g, '\\$&')}\\s*(?:,[^{]*)?\\{([^}]*)\\}`))[1];
-        expect([/border: 1px solid var\(--kv-line\)/.test(rule('.kv-chip')), /color: var\(--kv-ink\)/.test(rule('.kv-chip')), /--kv-blue\b/.test(rule('.kv-chip'))]).toEqual([true, true, false]);
-        expect([/var\(--kv-blue-50\)/.test(rule(".kv-chip[aria-pressed='true']")), /mask: var\(--kv-icon-tick\)/.test(rule(".kv-chip[aria-pressed='true']::before"))]).toEqual([true, true]);
-        // All shows every request, of every status, and says so plainly; with none it says "No requests."
-        await click(el, '[data-filter="status"][data-key="all"]');
-        expect([rows(el).length, text($(el, '.list-count'))]).toEqual([5, '5 requests']);
+        // No filter row is left on the requests: the switcher is the one way to narrow them, and each row still shows its reason.
+        expect([$$(el, '[data-filter]').length, $$(el, '[role="radiogroup"]').length, $$(el, '.kv-chip').length]).toEqual([0, 0, 0]);
+        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-5', 'rq-1', 'rq-2']);
+        await click(el, '[role="tab"][data-tab="setAside"]');
+        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-3']);
+        el.data = { ...center(), requests: [...center().requests, { id: 'rq-6', teacherId: 't-ana', source: 'paste', reason: 'Sick', status: 'replaced', text: 'Out Friday', startDate: '2026-12-11', endDate: null }] };
+        await flush();
+        await click(el, '[role="tab"][data-tab="done"]');
+        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-6', 'rq-4']);
+        // A status Kvell doesn't know is listed under New, as Today counts it (D65).
+        el.data = { ...center(), requests: [{ id: 'rq-x', teacherId: 't-ana', source: 'paste', reason: 'Sick', status: 'odd', text: 'x', startDate: '2026-12-09', endDate: null }] };
+        await flush();
+        expect([rows(el), text($(el, '[data-section="requests"] .kv-empty'))]).toEqual([[], 'No requests done yet.']);
+        await click(el, '[role="tab"][data-tab="new"]');
+        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-x']);
         el.data = { ...center(), requests: [] };
         await flush();
-        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No requests.');
-        el.data = center();
-        await flush();
-        await click(el, '[data-filter="status"][data-key="new"]');
-        await click(el, '[data-filter="reason"][data-key="Planned leave"]');
-        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-2']);
-        await click(el, '[data-filter="status"][data-key="accepted"]');
-        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-4']);
-        await click(el, '[data-filter="reason"][data-key="Sick"]');
-        expect(rows(el)).toEqual([]);
-        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No accepted requests with the reason Sick.');
-        await click(el, '[data-filter="reason"][data-key="all"]');
-        await click(el, '[data-filter="status"][data-key="setAside"]');
-        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-3']);
-        expect(chips('status')[2]).toEqual(['Set aside', 'true', CHIP]);
+        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No new requests.');
+        await click(el, '[role="tab"][data-tab="setAside"]');
+        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No requests set aside.');
     });
 
-    test('each filter row has its label in view and is a radio group; only the chosen filter is in the Tab order, arrows move the choice', async () => {
-        const el = render();
-        const groups = $$(el, '[role="radiogroup"]');
-        expect(groups.map((g) => text($(el, `[id="${g.getAttribute('aria-labelledby')}"]`)))).toEqual(['Reason', 'Status']);
-        expect(groups.map((g) => g.previousElementSibling.className)).toEqual(['filter-label', 'filter-label']);
-        expect($$(el, '[data-filter]').every((b) => b.tagName === 'BUTTON' && b.getAttribute('role') === 'radio')).toBe(true);
-        const tabStops = () => $$(el, '[data-filter="reason"]').map((b) => b.getAttribute('tabindex'));
-        expect(tabStops()).toEqual(['0', '-1', '-1']);
-        const key = async (node, k) => {
-            node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
-            await flush();
-        };
-        await key($(el, '[data-filter="reason"][data-key="all"]'), 'ArrowRight');
-        expect([tabStops(), el.shadowRoot.activeElement.dataset.key]).toEqual([['-1', '0', '-1'], 'Sick']);
-        await key($(el, '[data-filter="reason"][data-key="Sick"]'), 'ArrowLeft');
-        await key($(el, '[data-filter="reason"][data-key="all"]'), 'ArrowLeft');
-        expect(el.shadowRoot.activeElement.dataset.key).toBe('Planned leave');
-        await key($(el, '[data-filter="reason"][data-key="Planned leave"]'), 'Home');
-        expect(el.shadowRoot.activeElement.dataset.key).toBe('all');
-        await key($(el, '[data-filter="status"][data-key="new"]'), 'End');
-        expect([el.shadowRoot.activeElement.dataset.key, $(el, '[data-filter="status"][data-key="replaced"]').getAttribute('aria-checked')]).toEqual(['replaced', 'true']);
-        // Any other key is left alone.
-        await key($(el, '[data-filter="status"][data-key="replaced"]'), 'a');
-        expect($(el, '[data-filter="status"][data-key="replaced"]').getAttribute('aria-checked')).toBe('true');
-    });
-
-    test('a line above the list says how many requests are showing, of which status and reason', async () => {
+    test('LEAVE-77 a line above the list says how many requests the tab shows', async () => {
         const el = render();
         const count = () => text($(el, '[data-note="count"]'));
         expect(count()).toBe('3 new requests');
-        await click(el, '[data-filter="reason"][data-key="Sick"]');
-        expect(count()).toBe('1 new request with the reason Sick');
-        await click(el, '[data-filter="reason"][data-key="all"]');
-        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await click(el, '[role="tab"][data-tab="setAside"]');
         expect(count()).toBe('1 request set aside');
-        await click(el, '[data-filter="status"][data-key="accepted"]');
-        expect(count()).toBe('1 accepted request');
-        await click(el, '[data-filter="status"][data-key="replaced"]');
-        expect($(el, '[data-note="count"]')).toBeNull();
+        await click(el, '[role="tab"][data-tab="done"]');
+        expect(count()).toBe('1 request done');
     });
 
-    test('Requests and Absence records are tabs with a look of their own, not the filters\' small button; arrows move between them', async () => {
+    test('LEAVE-77 the four are tabs with the shared look; only the chosen one is in the Tab order, arrows, Home and End move along them', async () => {
         const el = render();
-        const tabs = () => $$(el, '[role="tablist"][aria-label="Show"] [role="tab"]').map((b) => [b.dataset.section, b.getAttribute('aria-selected'), b.getAttribute('tabindex'), b.className]);
+        const tabs = () => $$(el, '[role="tablist"][aria-label="Show"] [role="tab"]').map((b) => [b.dataset.tab, text(b), b.getAttribute('aria-selected'), b.getAttribute('tabindex'), b.className]);
         // The shared tabs (kv-tabs, kv-tab): the chosen one is shown by aria-selected, never kv-selected (D68).
         expect($(el, '[role="tablist"]').className).toBe('kv-tabs');
         expect(tabs()).toEqual([
-            ['requests', 'true', '0', 'kv-tab kv-focus'],
-            ['absences', 'false', '-1', 'kv-tab kv-focus']
+            ['new', 'New3', 'true', '0', 'kv-tab kv-focus'],
+            ['setAside', 'Set aside', 'false', '-1', 'kv-tab kv-focus'],
+            ['done', 'Done', 'false', '-1', 'kv-tab kv-focus'],
+            ['absences', 'Absences', 'false', '-1', 'kv-tab kv-focus']
         ]);
-        // Each tab names the panel it shows, and the panel is named by its tab.
-        const tab = $(el, '[role="tab"][data-section="requests"]');
-        const shown = $(el, `[id="${tab.getAttribute('aria-controls')}"]`);
-        expect([shown.getAttribute('role'), shown.getAttribute('aria-labelledby')]).toEqual(['tabpanel', tab.id]);
-        await showAbsences(el);
-        expect(tabs().map((t) => t[1])).toEqual(['false', 'true']);
-        $(el, '[role="tab"][data-section="absences"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-        await flush();
-        expect([tabs().map((t) => t[1]), el.shadowRoot.activeElement.dataset.section]).toEqual([['true', 'false'], 'requests']);
+        // Each tab names the panel it shows, and the panel is named by the tab chosen.
+        const named = () => {
+            const tab = $(el, '[role="tab"][aria-selected="true"]');
+            const shown = $(el, `[id="${tab.getAttribute('aria-controls')}"]`);
+            return [shown.getAttribute('role'), shown.getAttribute('aria-labelledby') === tab.id];
+        };
+        expect(named()).toEqual(['tabpanel', true]);
+        await click(el, '[role="tab"][data-tab="done"]');
+        expect(named()).toEqual(['tabpanel', true]);
+        const key = async (k) => {
+            $(el, '[role="tab"][aria-selected="true"]').dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+            await flush();
+        };
+        await key('ArrowRight');
+        expect([tabs().map((t) => t[2]), el.shadowRoot.activeElement.dataset.tab, named()]).toEqual([['false', 'false', 'false', 'true'], 'absences', ['tabpanel', true]]);
+        await key('ArrowRight');
+        expect(el.shadowRoot.activeElement.dataset.tab).toBe('new');
+        await key('End');
+        await key('Home');
+        expect([el.shadowRoot.activeElement.dataset.tab, tabs().map((t) => t[3])]).toEqual(['new', ['0', '-1', '-1', '-1']]);
+        // Any other key is left alone.
+        await key('a');
+        expect(el.shadowRoot.activeElement.dataset.tab).toBe('new');
         // Real buttons, so Enter and Space press them; the tabs' look is the shared one, with no copy here.
         expect($$(el, '[role="tab"]').every((b) => b.tagName === 'BUTTON')).toBe(true);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
         expect(css).not.toMatch(/\.tabs?\b/);
-        expect(css).not.toMatch(/\.(switch|chip)\b/);
+        expect(css).not.toMatch(/\.(switch|chip|chips)\b/);
     });
 
     test('choosing a request shades it with a full outline and opens it beside the list, never an edge bar (D73)', async () => {
         const el = render();
-        expect(panel(el, 'summary')).not.toBeNull();
         await choose(el, 'rq-1');
         const chosen = rows(el).find((r) => r.dataset.id === 'rq-1');
         expect([chosen.className, chosen.getAttribute('aria-pressed')]).toEqual(['kv-row kv-focus kv-selected', 'true']);
@@ -156,9 +130,7 @@ describe('LEAVE-7 the lists use the shared row and don\'t repeat the switch', ()
         // D151: the list head holds its name only; Add request is in the right column's main buttons.
         expect([text(head().querySelector('h2')), head().querySelector('button'), text($(el, '[data-panel="actions"] [data-action="add"]'))]).toEqual(['Requests', null, 'Add request']);
         expect($$(el, '[data-note="count"]').map(text)).toEqual(['3 new requests']);
-        // The filters sit in the card's body, under the head, not in it.
-        expect([head().querySelector('[role="radiogroup"]'), $$(el, '.list .filters [role="radiogroup"]').length]).toEqual([null, 2]);
-        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await click(el, '[role="tab"][data-tab="setAside"]');
         expect([text(head().querySelector('h2')), text($(el, '[data-note="count"]'))]).toEqual(['Requests', '1 request set aside']);
         expect($(el, '.list').textContent).not.toMatch(/Requests ·/);
         await showAbsenceList(el);
@@ -250,7 +222,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         expect($(el, '.note')).toBeNull();
         await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe('Set aside.');
-        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await click(el, '[role="tab"][data-tab="setAside"]');
         await choose(el, 'rq-3');
         expect(text($(el, '[data-action="set-aside"]'))).toBe('Move back to new');
         await click(el, '[data-action="set-aside"]');
@@ -266,7 +238,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         const data = center();
         data.requests[4] = { ...data.requests[4], status: 'setAside' };
         const el = render(data);
-        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await click(el, '[role="tab"][data-tab="setAside"]');
         expect(rows(el).map((r) => [r.dataset.id, text(r.querySelectorAll('.kv-row-what span')[0])])).toEqual([['rq-5', 'No dates yet'], ['rq-3', 'Thu, Dec 10']]);
         await choose(el, 'rq-5');
         expect(text($(el, '[data-action="set-aside"]'))).toBe('Move back to new');
@@ -441,13 +413,16 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
 });
 
 describe('opened for a request or a teacher', () => {
-    test('SHOW-17 a request opened from the home is chosen on Requests, under New, whatever was showing', async () => {
+    test('SHOW-17 LEAVE-77 a request opened from the home is chosen under the tab holding it, whatever was showing', async () => {
         const el = render();
         await showAbsences(el);
+        el.requestId = 'rq-3';
+        await flush();
+        expect([rows(el).find((r) => r.getAttribute('aria-pressed') === 'true').dataset.id, $(el, '[data-tab="setAside"]').getAttribute('aria-selected')]).toEqual(['rq-3', 'true']);
         el.requestId = 'rq-2';
         await flush();
         expect(rows(el).find((r) => r.getAttribute('aria-pressed') === 'true').dataset.id).toBe('rq-2');
-        expect($(el, '[data-filter="status"][data-key="new"]').getAttribute('aria-checked')).toBe('true');
+        expect($(el, '[role="tab"][data-tab="new"]').getAttribute('aria-selected')).toBe('true');
         el.requestId = null;
         await flush();
         expect([el.requestId, rows(el).find((r) => r.getAttribute('aria-pressed') === 'true').dataset.id]).toEqual([null, 'rq-2']);
@@ -512,7 +487,7 @@ describe('LEAVE-12 Set aside waits for Accept and keeps unsaved changes in mind'
         await answer(el, sent()[1]);
         expect([note(el), end()]).toEqual(['Set aside.', '2026-12-24']);
         // Move back to new goes the same way, leaving a change that can't be saved held on the form.
-        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await click(el, '[role="tab"][data-tab="setAside"]');
         await choose(el, 'rq-3');
         await setField(panel(el, 'request'), '[data-field="endDate"]', '2026-12-01');
         await click(el, '[data-action="set-aside"]');
@@ -548,7 +523,7 @@ describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s
 
     test('LEAVE-71 FORM-21 a teacher form\'s Other with nothing close is left for the admin to choose, and says so', async () => {
         const el = render();
-        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await click(el, '[role="tab"][data-tab="setAside"]');
         await choose(el, 'rq-3');
         expect(panel(el, 'request').querySelector('select[data-field="reason"]').value).toBe('');
         expect(text($(el, '[data-note="reason-was"]'))).toBe('Requested as "Other", which isn\'t on your list.');
@@ -568,19 +543,6 @@ describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s
         await choose(bare, 'rq-1');
         expect([...$(bare, 'select[data-field="reason"]').options].map((o) => o.textContent)).toEqual(['None given']);
         expect(text($(bare, '[data-note="no-reasons"]'))).toBe('You can add reasons in Setup.');
-    });
-
-    test('LEAVE-72 with no reason list there is no reason filter; a reason taken out of the list filters by All again', async () => {
-        const none = center();
-        none.center.absenceReasons = [];
-        const bare = render(none);
-        expect([$(bare, '[data-filter="reason"]'), $$(bare, '[role="radiogroup"]').length]).toEqual([null, 1]);
-        const el = render();
-        await click(el, '[data-filter="reason"][data-key="Sick"]');
-        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-1']);
-        el.data = { ...center(), center: { ...center().center, absenceReasons: ['Planned leave'] } };
-        await flush();
-        expect([rows(el).length, $(el, '[data-filter="reason"][data-key="all"]').getAttribute('aria-checked'), text($(el, '[data-note="count"]'))]).toEqual([3, 'true', '3 new requests']);
     });
 
     test('LEAVE-70 a pasted or forwarded message gets the closest of the center\'s reasons, or none, still marked unchecked', async () => {

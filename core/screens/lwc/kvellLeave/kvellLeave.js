@@ -1,6 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { word, Word } from 'c/kvellWords';
-import { timeOffSummary } from 'c/kvellSummary';
+import { word, Word, Plural, count } from 'c/kvellWords';
 import { readRequest, readableText } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
@@ -12,7 +11,7 @@ import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, ids
 import { clearField } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
-import { STATUSES, ERROR_GROUPS, REQUEST_ORDER, RECORD_ORDER, errorsOf, teacherName, activeTeachers, centerReasons, tabView, chipView, panelClass, firstErrorSelector } from './leaveShared';
+import { ERROR_GROUPS, REQUEST_ORDER, RECORD_ORDER, errorsOf, teacherName, activeTeachers, centerReasons, tabView, panelClass, firstErrorSelector } from './leaveShared';
 import {
     UNCHECKED,
     SCATTERED,
@@ -24,7 +23,7 @@ import {
     readingDay,
     requestName,
     requestRows,
-    withReason,
+    tabOf,
     requestsCount,
     requestsEmpty,
     requestCheck,
@@ -62,9 +61,9 @@ import {
 const ADDING = 'Adding the request…';
 
 /**
- * Time off (D84): time-off requests and absences (D65, D66, D25, D37). Two sections, each a list on the left with its
- * details or form beside it (D68, D72):
- * - Requests: time-off requests to process, filtered by reason (the center's own, D99) and status. The chosen one shows its
+ * Time off (D84): time-off requests and absences (D65, D66, D25, D37). One switcher, New · Set aside · Done ·
+ * Absences (D155), each a list on the left with its details or form beside it (D68, D72):
+ * - New, Set aside and Done: the time-off requests with that status (Done: accepted or replaced). The chosen one shows its
  *   message (only here, like a reason, D25) and the teacher, dates and times read from it, marked
  *   as not checked until a change to them or Accept is saved (D66, D85). Accept records one absence per
  *   open day; Set aside puts it away. Add request reads pasted text or a .txt or .eml file.
@@ -99,8 +98,7 @@ export default class KvellLeave extends LightningElement {
     _data;
     _today;
     section = 'requests';
-    reasonFilter = 'all';
-    statusFilter = 'new';
+    statusFilter = 'new'; // the requests' tab: new, setAside or done (D155)
     chosenId = null;
     adding = false;
     req = null; // the chosen request's editor (kvellAutosave): its teacher, days, times and reason
@@ -416,7 +414,7 @@ export default class KvellLeave extends LightningElement {
         if (!this.form.date && !hasChanges(this.rec.ed)) this.rec = start({ ...this.form, date: value ?? '' });
     }
 
-    /** A request opened from the home's list (SHOW-17): chosen on Requests, under New. */
+    /** A request opened from the home's list (SHOW-17): chosen under the tab holding it, New for one not held yet (LEAVE-77). */
     @api
     get requestId() {
         return this._requestId;
@@ -424,7 +422,8 @@ export default class KvellLeave extends LightningElement {
     set requestId(value) {
         this._requestId = value;
         if (!value) return;
-        Object.assign(this, { section: 'requests', statusFilter: 'new', reasonFilter: 'all', note: null });
+        const held = (this._data?.requests ?? []).find((r) => r.id === value);
+        Object.assign(this, { section: 'requests', statusFilter: held ? tabOf(held) : 'new', note: null });
         this.choose(value);
     }
 
@@ -453,7 +452,7 @@ export default class KvellLeave extends LightningElement {
         return activeTeachers(this.teachers);
     }
 
-    // ---------- the two sections ----------
+    // ---------- the switcher (D155) ----------
 
     get isRequests() {
         return this.section === 'requests';
@@ -464,63 +463,46 @@ export default class KvellLeave extends LightningElement {
     }
 
     /**
-     * The two sections are tabs (U5): they switch the whole view, so they look and read as tabs,
-     * not as the filters under them. Only the chosen tab is in the Tab order; arrows move between them.
+     * LEAVE-77: one switcher, New · Set aside · Done · Absences, in the shared tabs (U5): it switches the
+     * whole view, so it looks and reads as tabs. Only the chosen tab is in the Tab order; arrows move
+     * between them. New carries how many requests wait, said in words in its name ("New, 3 requests").
      */
-    get requestsTab() {
+    get tabs() {
         const waiting = this.requests.filter(isNew).length;
-        // Its name says the count in words ("Requests, 3 new"), with no stray space before the comma.
-        return { ...tabView(this.section === 'requests'), count: waiting ? String(waiting) : '', name: waiting ? `Requests, ${waiting} new` : 'Requests' };
+        const on = this.isAbsences ? 'absences' : this.statusFilter;
+        return [
+            { key: 'new', section: 'requests', label: 'New', count: waiting ? String(waiting) : '', name: waiting ? `New, ${count(waiting, 'request', this.words)}` : null },
+            { key: 'setAside', section: 'requests', label: 'Set aside', count: '', name: null },
+            { key: 'done', section: 'requests', label: 'Done', count: '', name: null },
+            { key: 'absences', section: 'absences', label: Plural('absence', this.words), count: '', name: null }
+        ].map((t) => ({ ...t, ...tabView(t.key === on), id: `tab-${t.key}`, controls: t.section === 'requests' ? 'panel-requests' : 'panel-absences' }));
     }
 
-    get absencesTab() {
-        return { ...tabView(this.section === 'absences'), label: `${Word('absence', this.words)} records` };
+    /** The tab labelling the requests' panel: the one chosen among New, Set aside and Done. */
+    get requestsTabId() {
+        return `tab-${this.statusFilter}`;
     }
 
-    showSection(event) {
-        this.section = event.currentTarget.dataset.section;
+    chooseTab(event) {
+        const key = event.currentTarget.dataset.tab;
+        if (key === 'absences') this.section = 'absences';
+        else Object.assign(this, { section: 'requests', statusFilter: key });
         this.note = null;
     }
 
-    /** D151: the right column's Add request, from either tab, opens it on Requests. */
+    /** D151: the right column's Add request, from any tab, opens it on the requests. */
     addFromSide() {
         if (!this.isRequests) this.section = 'requests';
         this.startAdding();
     }
 
-    /** D151: the right column's Record absence, from either tab, opens it on Absence records. */
+    /** D151: the right column's Record absence, from any tab, opens it on Absences. */
     recordFromSide() {
         if (!this.isAbsences) this.section = 'absences';
         this.startRecording();
     }
 
-    /** SHOW-152: the summary, while nothing is open in the right column. */
-    get summaryShown() {
-        return this.isRequests ? this.showPick : !this.recording;
-    }
-
-    get summary() {
-        return timeOffSummary(this.data, this.today);
-    }
-
-    /** A count of requests: the Requests tab, narrowed to that status. */
-    openRequests(event) {
-        this.section = 'requests';
-        this.statusFilter = event.currentTarget.dataset.status;
-        this.reasonFilter = 'all';
-        this.note = null;
-    }
-
-    /** The absences coming up: the Absence records tab. */
-    openAbsences() {
-        this.section = 'absences';
-        this.note = null;
-    }
-
-    /**
-     * Arrow keys (and Home and End) move along a tab list or a row of filters and choose the one
-     * they land on, as a tab list and a radio group do; Tab leaves the row.
-     */
+    /** Arrow keys (and Home and End) move along the tabs and choose the one they land on; Tab leaves the row. */
     moveChoice(event) {
         moveAlong(event);
     }
@@ -532,41 +514,9 @@ export default class KvellLeave extends LightningElement {
         return { teachers: this.teachers, words: this.words, reasonNames: this.reasonNames, requests: this.requests, timeZone: this._data?.center?.timeZone };
     }
 
-    /** LEAVE-72: the reason filter is All and the center's own reasons (D99); with no list there is no filter. */
-    get reasonChips() {
-        const shown = this.shownReasonFilter;
-        return [{ key: 'all', label: 'All' }, ...this.reasonNames.map((r) => ({ key: r, label: r }))].map((k) => chipView(k, shown === k.key));
-    }
-
-    get hasReasonFilter() {
-        return this.reasonNames.length > 0;
-    }
-
-    /** The reason filtered by, or All once that reason is no longer in the center's list. */
-    get shownReasonFilter() {
-        return this.reasonNames.includes(this.reasonFilter) ? this.reasonFilter : 'all';
-    }
-
-    get reasonFilterLabel() {
-        return Word('reason', this.words);
-    }
-
     /** The center's absence reasons once each, trimmed, in its order: what a request's reason is chosen from (D99). */
     get reasonNames() {
         return reasonNamesOf(this.reasons);
-    }
-
-    /** Status has All too, so every request can be seen at once (U17); New stays the first shown. */
-    get statusChips() {
-        return [{ key: 'all', label: 'All' }, ...STATUSES].map((s) => chipView(s, this.statusFilter === s.key));
-    }
-
-    filterReason(event) {
-        this.reasonFilter = event.currentTarget.dataset.key;
-    }
-
-    filterStatus(event) {
-        this.statusFilter = event.currentTarget.dataset.key;
     }
 
     /** The requests held, with any accepted here shown as accepted until the records say so. */
@@ -598,7 +548,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get requestRows() {
-        return requestRows(this.requestCtx, { statusFilter: this.statusFilter, reasonFilter: this.shownReasonFilter, chosenId: this.chosenId, adding: this.adding });
+        return requestRows(this.requestCtx, { statusFilter: this.statusFilter, chosenId: this.chosenId, adding: this.adding });
     }
 
     get hasRequestRows() {
@@ -606,11 +556,11 @@ export default class KvellLeave extends LightningElement {
     }
 
     get requestsCount() {
-        return requestsCount(this.requestRows.length, this.statusFilter, withReason(this.shownReasonFilter, this.words));
+        return requestsCount(this.requestRows.length, this.statusFilter);
     }
 
     get requestsEmpty() {
-        return requestsEmpty(this.statusFilter, withReason(this.shownReasonFilter, this.words));
+        return requestsEmpty(this.statusFilter);
     }
 
     get kvellEmail() {
@@ -1047,7 +997,6 @@ export default class KvellLeave extends LightningElement {
         this.adding = false;
         this.chosenId = null;
         this.statusFilter = 'new';
-        this.reasonFilter = 'all';
         this.say(ADDING);
     }
 

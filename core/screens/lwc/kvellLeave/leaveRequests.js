@@ -22,8 +22,20 @@ export const MAX_FILE_BYTES = 1024 * 1024;
 export const UNCHECKED = 'From the message. Please check.';
 export const SCATTERED = 'The message mentions other days too. Only the first is filled in.';
 
-/** How a filter's status reads in the count line above the list ("2 new requests", "1 request set aside"; All: "5 requests"). */
-const STATUS_COUNT = { all: ['', ''], new: ['new ', ''], setAside: ['', ' set aside'], accepted: ['accepted ', ''], replaced: ['replaced ', ''] };
+/** How a tab's requests read in the count line above the list ("2 new requests", "1 request set aside", "3 requests done"). */
+const STATUS_COUNT = { new: ['new ', ''], setAside: ['', ' set aside'], done: ['', ' done'] };
+
+/** What a tab with no requests says (D155). */
+const STATUS_EMPTY = { new: 'No new requests.', setAside: 'No requests set aside.', done: 'No requests done yet.' };
+
+/**
+ * The tab a request is listed under (LEAVE-77, D155): New for a new one or one with a status Kvell
+ * doesn't know (as Today counts them, D65), Set aside, or Done for one accepted or replaced.
+ */
+export function tabOf(request) {
+    if (isNew(request)) return 'new';
+    return request.status === 'setAside' ? 'setAside' : 'done';
+}
 
 export function requestKey(id) {
     return `leave:request:${id}`;
@@ -89,10 +101,9 @@ export function requestName(r, teachers) {
 }
 
 /** The requests shown: undated first (they need reading), then by first day. */
-export function requestRows(ctx, { statusFilter, reasonFilter, chosenId, adding }) {
+export function requestRows(ctx, { statusFilter, chosenId, adding }) {
     return ctx.requests
-        .filter((r) => statusFilter === 'all' || (statusFilter === 'new' ? isNew(r) : r.status === statusFilter))
-        .filter((r) => reasonFilter === 'all' || requestReason(r, ctx.reasonNames).reason === reasonFilter)
+        .filter((r) => tabOf(r) === statusFilter)
         .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
         .map((r) => {
             // While Add request is open, no request shows as chosen, so the new one isn't read as added to it (U18).
@@ -109,20 +120,14 @@ export function requestRows(ctx, { statusFilter, reasonFilter, chosenId, adding 
         });
 }
 
-/** " with the reason Sick" while a reason filters the list (the center's names as they are, never lowercased). */
-export function withReason(shown, words) {
-    return shown === 'all' ? '' : ` with the ${word('reason', words)} ${shown}`;
-}
-
-/** What the list is showing, above it: "2 new requests", "1 request set aside with the reason Sick". */
-export function requestsCount(n, statusFilter, reasonWords) {
+/** What the list is showing, above it: "2 new requests", "1 request set aside", "3 requests done". */
+export function requestsCount(n, statusFilter) {
     const [before, after] = STATUS_COUNT[statusFilter];
-    return `${n} ${before}${n === 1 ? 'request' : 'requests'}${after}${reasonWords}`;
+    return `${n} ${before}${n === 1 ? 'request' : 'requests'}${after}`;
 }
 
-export function requestsEmpty(statusFilter, reasonWords) {
-    const status = statusFilter === 'all' ? '' : statusLabel(statusFilter).toLowerCase();
-    return `No ${[status, 'requests'].filter(Boolean).join(' ')}${reasonWords}.`;
+export function requestsEmpty(statusFilter) {
+    return STATUS_EMPTY[statusFilter];
 }
 
 /** The request as its form has it, or the problems; its status is left as it is (only Accept and Set aside change it). */
