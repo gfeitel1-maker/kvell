@@ -11,7 +11,7 @@ Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
 
 | Rule | In plain words | Status |
 |---|---|---|
-| R1 | A usual block applies on its weekday, within its effective dates (both ends included) | built |
+| R1 | A usual block applies on its weekday, within its effective dates (both ends included); how it repeats is R36 | built |
 | R2 | A closed day or closed weekday: nobody planned, no room under, a cover is a problem | built |
 | R2a | A special day closes the whole day, opens late or closes early, for the center or chosen rooms; usual schedules shrink to fit | built |
 | R3 | An absence removes the teacher from everything for its time | built |
@@ -26,7 +26,7 @@ Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
 | R12 | Closed-day covers, inactive teachers or rooms, no age group, a child count that can't be judged, bad ratio | built |
 | R13 | The parts of a cover its room doesn't need are flagged | built |
 | R13a | Only when a center turns on the lead check (off by default, D74): a room that needs a teacher but has no lead present is flagged | built |
-| R14 | Assign cover lists every active teacher with facts and effects, grouped by the facts for the stretch (free, on a break or planning time, in another room, not scheduled, already in this room, absent last; SHOW-100, SHOW-101) and alphabetical within each group, never ranked or suggested (D23, D98); the connector lists them the same way (API-19) | built |
+| R14 | Assign cover lists every active teacher with facts and effects, grouped by the facts for the stretch (free, on a break or planning time, in another room, not scheduled, already in this room, absent last; SHOW-100, SHOW-101) and alphabetical within each group, never ranked or suggested (D23, D98); a teacher's availability that day is one more fact, never a group or an order (R37); the connector lists them the same way (API-19) | built |
 | R15 | Undo, one step at a time | built |
 | R16 | Every change recorded in history | built |
 | R17 | Removing an absence never removes a cover | later (server) |
@@ -48,6 +48,8 @@ Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
 | R33 | The lead check (R13a) never applies to a special program: a program's noLead is always empty, even when the center asks for a lead, so nothing counts or lists a program for leads, a cover there is never kept for its lead (R13), and choosing a lead from a program loses it nothing | built |
 | R34 | The day's status is worked out in one place: open, closed, or programs only (R30); the center's open weekdays are Monday to Friday when none are set, a weekday sent as text is read as its number, and a list with none usable opens on none; why a day is closed is the names of the special days closing the whole center (each once), else the weekday it never opens; the next open day is the first the rules plan open within a year after, not stopped at the records held, since opening depends only on the open weekdays and special days | built |
 | R35 | Places (rooms and special programs) are named, placed and ordered in one place: rooms by display order (blank as 0), then name read as a person reads it ("Room 2" before "Room 10", letter case aside; the one name order, `compareNames`, every list of people or places uses), then id; then the special programs, by start time, then name, then id; a program is where its room is when it names one that is there with a name, else the place typed; a cover staffs its program when it names one, else its room (R29) | built |
+| R36 | A usual block repeats every week (the default), every 2, 3 or 4 weeks, or on chosen dates (D154). A rotation applies on its weekday in the week of its first date (weeks run Monday to Sunday) and every 2, 3 or 4 weeks after, never before that week; a block on chosen dates applies on those dates only, its weekday not read. Effective dates still bound every kind. A repeat Kvell doesn't know, a rotation without a first date, chosen dates with none, or a date that isn't a date is flagged and the block never applies. One function, `blockAppliesOn(block, date)`, decides it for every screen and every part | built |
+| R37 | Availability (a usual block of kind "available", D154) says when a teacher can be called in. It places nobody: it is never in a room, never counts toward a room's need, never makes a room covered, never double-books or clashes with real placements, and is never used to rank, sort, filter or suggest anyone (D23). Assign cover shows it as one more plain fact beside the teacher (`available`: the times that day, overlapping ones joined) | built |
 
 ## Decided by Greg while building
 
@@ -164,6 +166,12 @@ Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
   `kvellCalendarRules` (plain JavaScript over these rules); Setup and the Calendar both use it and
   show its one editor, `kvellSpecialDayEditor` (D109). Which days a school calendar dropped in would
   add is planned in `kvellCalendarPlan`, beside the file reader `kvellCalendarFile`.
+- **Schedules the center defines** (D154, R36, R37). A rotation counts from its own first date, kept
+  apart from its effective dates: changing a block that already applied ends it yesterday and starts
+  a new one today (TEACH-9), which would move an effective date and shift the rotation. Weeks are
+  counted Monday to Sunday, so any date in the first week anchors it. Availability is kept with the
+  usual blocks (`allBlocks`) but left out of what places anyone (`usualBlocks`); only another
+  availability clashes with it in the editor, and Assign cover's groups ignore it.
 
 ## Problem kinds
 
@@ -175,7 +183,8 @@ fields it uses.
 | Kind | Rule | Names | In plain words |
 |---|---|---|---|
 | badCount | R12, R28 | room or program | A room's or program's child count (or a program's staff needed) isn't a whole number of zero or more, so its need can't be worked out |
-| badWeekday | R1 | usual block | A usual block's weekday isn't Monday to Sunday, so it never applies |
+| badRepeat | R36 | usual block | A usual block's repeat isn't one Kvell knows, a rotation has no first date, or a block on chosen dates has none, so it never applies |
+| badWeekday | R1, R36 | usual block | A usual block's weekday isn't Monday to Sunday (one on chosen dates needs none), so it never applies |
 | coverDuringAbsence | R3 | teacher, cover | A cover during its teacher's absence fills nothing |
 | coverInClosedRoom | R12 | cover | A cover in a room closed for the day can't apply |
 | coverNotNeeded | R13 | cover, times | Part of a cover the room doesn't need |
@@ -189,7 +198,7 @@ fields it uses.
 | invalidRatio | R12, R28 | room or program | An age group's children per teacher is below one, so it can't be used |
 | missingAgeGroup | R12, R28 | room or program | A room names an age group that doesn't exist |
 | noAgeGroup | R6, R12 | room | A room has no usable age group, so its need shows "?" |
-| notADate | R1, R23, R31 | usual block, special day or program day | A usual block's effective date isn't a real date, so it never applies; or a special day's last repeat isn't a date, so it doesn't repeat |
+| notADate | R1, R23, R31, R36 | usual block, special day or program day | A usual block's effective date, rotation's first date or chosen date isn't a real date, so it never applies; or a special day's last repeat isn't a date, so it doesn't repeat |
 | notATime | R11, R22, R24, R31 | record | A time that isn't a time |
 | notOnFiveMinutes | R11, R22, R24, R31 | record | A time that isn't on a 5-minute mark |
 | nothingToChange | R11 | special day | A special day that neither closes nor changes the hours |

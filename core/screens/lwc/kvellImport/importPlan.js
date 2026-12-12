@@ -14,9 +14,9 @@
  * before, since a new record's id is only known once it is saved.
  */
 import { word, Word } from 'c/kvellWords';
-import { readTime as readAnyTime, clock } from 'c/kvellDateTime';
+import { readTime as readAnyTime, readDate, clock, monthDay } from 'c/kvellDateTime';
 import { emailError } from 'c/kvellFieldErrors';
-import { openWeekdays } from 'c/coverageRules';
+import { openWeekdays, blocksMeet } from 'c/coverageRules';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -196,9 +196,13 @@ function sheetDefinitions(words) {
                 { key: 'kind', header: 'What', aliases: ['what', 'kind', 'type', 'activity'], width: 16 },
                 { key: 'room', header: W('room'), aliases: [w('room'), 'room', 'classroom', 'where'], width: 22 },
                 { key: 'start', header: 'Starts', aliases: ['starts', 'start', 'start time', 'from', 'begins', 'in', 'time in'], required: true, width: 12 },
-                { key: 'end', header: 'Ends', aliases: ['ends', 'end', 'end time', 'until', 'to', 'out', 'time out'], required: true, width: 12 }
+                { key: 'end', header: 'Ends', aliases: ['ends', 'end', 'end time', 'until', 'to', 'out', 'time out'], required: true, width: 12 },
+                // IMPORT-37 (D154): how a row repeats, each column optional; blank is every week.
+                { key: 'repeats', header: 'Repeats', aliases: ['repeats', 'repeat', 'how often', 'frequency', 'rotation', 'pattern'], width: 16 },
+                { key: 'firstDate', header: 'First date', aliases: ['first date', 'first week', 'rotation start', 'cycle start'], width: 14 },
+                { key: 'dates', header: 'Dates', aliases: ['dates', 'chosen dates', 'on dates', 'which dates'], width: 24 }
             ],
-            example: ['Ana Example (example)', 'Monday to Friday', w('room'), 'Toddlers 1 (example)', { time: '07:30' }, { time: '15:30' }]
+            example: ['Ana Example (example)', 'Monday to Friday', w('room'), 'Toddlers 1 (example)', { time: '07:30' }, { time: '15:30' }, 'Every week', '', '']
         }
     };
     // A roster (D153, IMPORT-33): one sheet naming each teacher and their room, with the Teachers
@@ -213,7 +217,10 @@ function sheetDefinitions(words) {
             { ...week('room'), required: true, exact: true, aliases: [...week('room').aliases, `${w('room')} name`, 'room name', 'classroom name', 'assigned room', 'home room', 'homeroom'] },
             week('days'),
             week('start'),
-            week('end')
+            week('end'),
+            week('repeats'),
+            week('firstDate'),
+            week('dates')
         ],
         inTemplate: false
     };
@@ -777,15 +784,96 @@ function kindOf(ctx, r) {
         room: [ctx.w('room'), 'room', 'classroom', 'in room'],
         break: [ctx.w('break'), 'break', 'lunch', 'lunch break'],
         planning: [ctx.w('planning'), 'planning time', 'planning', 'prep', 'prep time'],
-        onShift: ['on shift', 'shift', 'floating', ctx.w('float'), 'float']
+        onShift: ['on shift', 'shift', 'floating', ctx.w('float'), 'float'],
+        // IMPORT-37, R37: when they can be called in; it places nobody.
+        available: ['available', 'availability', 'can be called', 'can be called in', 'free to cover']
     };
     const found = Object.keys(kinds).find((k) => kinds[k].some((a) => nameKey(a) === nameKey(t)));
     if (found) return found;
-    const label = { room: `In a ${ctx.w('room')}`, break: Word('break', ctx.words), planning: Word('planning', ctx.words), onShift: 'On shift, in no room' };
+    const label = { room: `In a ${ctx.w('room')}`, break: Word('break', ctx.words), planning: Word('planning', ctx.words), onShift: 'On shift, in no room', available: 'Available: can be called in' };
     return ask(ctx, `kind:${nameKey(t)}`, `What is "${t}" on the ${Word('usualSchedule', ctx.words)} sheet?`, Object.keys(kinds).map((k) => ({ value: k, label: label[k] })), r.row, r.section);
 }
 
-const KIND_SAID = (ctx, kind, roomName) => (kind === 'room' ? roomName : kind === 'onShift' ? 'on shift' : word(kind, ctx.words));
+const KIND_SAID = (ctx, kind, roomName) => (kind === 'room' ? roomName : kind === 'onShift' ? 'on shift' : kind === 'available' ? 'available' : word(kind, ctx.words));
+
+const REPEAT_WORDS = {
+    weekly: ['every week', 'weekly', 'each week'],
+    every2: ['every 2 weeks', 'every two weeks', 'every other week', 'alternate weeks', 'fortnightly', 'every second week'],
+    every3: ['every 3 weeks', 'every three weeks', 'every third week'],
+    every4: ['every 4 weeks', 'every four weeks', 'every fourth week'],
+    dates: ['on chosen dates', 'chosen dates', 'on dates', 'dates', 'dates only', 'on these dates', 'specific dates']
+};
+const REPEAT_LABELS = { weekly: 'Every week', every2: 'Every 2 weeks', every3: 'Every 3 weeks', every4: 'Every 4 weeks', dates: 'On chosen dates' };
+const EVERY_WEEKS = { every2: 2, every3: 3, every4: 4 };
+
+/**
+ * IMPORT-37 (D154, R36): how a row repeats, from its Repeats, First date and Dates: { repeats,
+ * firstDate?, dates? }; null when it can't be used (said for the row, which is left out); undefined
+ * while a question waits. Blank Repeats is every week, or on chosen dates when Dates are given.
+ * Words Kvell doesn't know ("biweekly" could be twice a week) are asked about, never guessed.
+ * Every 2, 3 or 4 weeks needs a First date, a date in a week it happens; chosen dates need Dates.
+ * What a repeat doesn't use is left out and said.
+ */
+function repeatOfRow(ctx, r) {
+    const t = r.text('repeats');
+    let repeats = t ? Object.keys(REPEAT_WORDS).find((k) => REPEAT_WORDS[k].some((a) => nameKey(a) === nameKey(t))) : r.text('dates') ? 'dates' : 'weekly';
+    if (!repeats) {
+        repeats = ask(ctx, `repeats:${nameKey(t)}`, `How often does "${t}" on the ${r.section.title} sheet repeat?`, Object.keys(REPEAT_LABELS).map((k) => ({ value: k, label: REPEAT_LABELS[k] })), r.row, r.section);
+        if (repeats === undefined) return undefined;
+    }
+    const readOne = (v) => readDate(v, { today: ctx.today, date1904: r.date1904 });
+    if (EVERY_WEEKS[repeats]) {
+        if (!r.text('firstDate')) {
+            problem(r.section, r.row, `every ${EVERY_WEEKS[repeats]} weeks needs a First date: a date in a week it happens. The row was left out.`);
+            return null;
+        }
+        const firstDate = readOne(r.get('firstDate'));
+        if (!firstDate) {
+            problem(r.section, r.row, `"${r.text('firstDate')}" isn't a date Kvell can read. Write it like 9/8/2026. The row was left out.`);
+            return null;
+        }
+        if (r.text('dates')) problem(r.section, r.row, `Dates are only read for a block on chosen dates, so Kvell left out "${r.text('dates')}".`);
+        return { repeats, firstDate };
+    }
+    if (r.text('firstDate')) problem(r.section, r.row, `a First date is only read for every 2, 3 or 4 weeks, so Kvell left out "${r.text('firstDate')}".`);
+    if (repeats !== 'dates') {
+        if (r.text('dates')) problem(r.section, r.row, `Dates are only read for a block on chosen dates, so Kvell left out "${r.text('dates')}".`);
+        return { repeats };
+    }
+    const cell = r.get('dates');
+    const parts = typeof cell === 'number' ? [cell] : datesInCell(r.text('dates'));
+    if (!parts.length) {
+        problem(r.section, r.row, 'on chosen dates needs its Dates, separated by commas. The row was left out.');
+        return null;
+    }
+    const dates = parts.map(readOne);
+    const bad = parts.filter((p, i) => !dates[i]);
+    if (bad.length) {
+        problem(r.section, r.row, `${andList(bad.map((p) => quoted(cellText(p))))} ${bad.length === 1 ? "isn't a date" : "aren't dates"} Kvell can read. Write dates like 9/8/2026, separated by commas. The row was left out.`);
+        return null;
+    }
+    if (r.text('days')) problem(r.section, r.row, `Days aren't read for a block on chosen dates, so Kvell left out "${r.text('days')}".`);
+    return { repeats, dates: [...new Set(dates)].sort() };
+}
+
+/** A Dates cell's dates as written, apart: separated by commas, semicolons or lines; a year after a comma ("Sep 8, 2026") stays with its date. */
+function datesInCell(text) {
+    const out = [];
+    for (const piece of text.split(/[;\n]/)) {
+        for (const token of piece.split(',').map((x) => x.trim()).filter(Boolean)) {
+            if (/^\d{4}$/.test(token) && out.length) out[out.length - 1] += `, ${token}`;
+            else out.push(token);
+        }
+    }
+    return out;
+}
+
+/** How a block repeats, in words for a plan's line: '' every week, ", every 2 weeks from Sep 8", ", on Sep 8 and Sep 22". */
+function repeatWords(block) {
+    if (!block.repeats || block.repeats === 'weekly') return '';
+    if (block.repeats === 'dates') return `, on ${andList(block.dates.map((d) => monthDay(d)))}`;
+    return `, every ${EVERY_WEEKS[block.repeats]} weeks from ${monthDay(block.firstDate)}`;
+}
 
 /**
  * The usual week's rows and the roster's placements (IMPORT-33, IMPORT-34) as one week per teacher,
@@ -802,14 +890,15 @@ function planBlocks(ctx, sources, rosterSources = []) {
     /**
      * A row's blocks, one per day, each once for its teacher; a day another row already gives is said
      * once for the row. `source` says where a roster's times came from: 'file', 'kvell' (the block
-     * Kvell holds), 'room' or 'center' (their hours).
+     * Kvell holds), 'room' or 'center' (their hours). `repeat` is how they repeat (IMPORT-37): a
+     * block on chosen dates is one block, its day null.
      */
-    const place = (r, teacher, days, kind, roomRef, times, source = 'file') => {
+    const place = (r, teacher, days, kind, roomRef, times, source = 'file', repeat = { repeats: 'weekly' }) => {
         const teacherRef = teacher.id ? { id: teacher.id } : { name: teacher.name };
         const key = nameKey(teacher.name);
         const list = wanted.get(key) ?? [];
         for (const weekday of days) {
-            const block = { teacher: teacherRef, kind, room: roomRef, weekday, start: times[0], end: times[1] };
+            const block = { teacher: teacherRef, kind, room: roomRef, weekday, start: times[0], end: times[1], ...repeatPart(repeat) };
             const dup = list.find((x) => sameBlock(x.block, block));
             if (dup) {
                 if (dup.row !== r.row || dup.section !== r.section) {
@@ -839,7 +928,10 @@ function planBlocks(ctx, sources, rosterSources = []) {
                 notFound(ctx, r, 'teachers', name);
                 continue;
             }
-            const days = weekdaysOf(r.get('days'));
+            // IMPORT-37: how it repeats; a block on chosen dates has no days.
+            const repeat = repeatOfRow(ctx, r);
+            if (!repeat) continue;
+            const days = repeat.repeats === 'dates' ? [null] : weekdaysOf(r.get('days'));
             if (!days) {
                 problem(r.section, r.row, `"${r.text('days')}" isn't a day Kvell can read. Write a day such as Monday, or days such as Monday to Friday.`);
                 continue;
@@ -847,7 +939,7 @@ function planBlocks(ctx, sources, rosterSources = []) {
             const kind = kindOf(ctx, r);
             if (kind === undefined && r.text('kind')) continue;
             if (!kind) {
-                problem(r.section, r.row, `say what it is (${ctx.w('room')}, ${ctx.w('break')}, ${ctx.w('planning')} or on shift), or name a ${ctx.w('room')}.`);
+                problem(r.section, r.row, `say what it is (${ctx.w('room')}, ${ctx.w('break')}, ${ctx.w('planning')}, on shift or available), or name a ${ctx.w('room')}.`);
                 continue;
             }
             let room = null;
@@ -861,7 +953,7 @@ function planBlocks(ctx, sources, rosterSources = []) {
                     notFound(ctx, r, 'rooms', r.text('room'));
                     continue;
                 }
-            } else if (r.text('room')) problem(r.section, r.row, `a ${KIND_SAID(ctx, kind)} isn't in a ${ctx.w('room')}, so Kvell left out "${r.text('room')}".`);
+            } else if (r.text('room')) problem(r.section, r.row, `${kind === 'available' ? 'availability' : `a ${KIND_SAID(ctx, kind)}`} isn't in a ${ctx.w('room')}, so Kvell left out "${r.text('room')}".`);
             const times = timesOf(ctx, r, twelve, [['start', 'Starts'], ['end', 'Ends']], {
                 bad: (key, label) => (r.text(key) ? `"${r.text(key)}" isn't a time. Write it like 7:30 AM.` : `${label} is empty.`),
                 ask: (key, label) => `${label} "${r.text(key)}" on the ${r.section.title} sheet: morning or evening?`,
@@ -869,7 +961,7 @@ function planBlocks(ctx, sources, rosterSources = []) {
                 order: `it must end after it starts.`
             });
             if (!times) continue;
-            place(r, teacher, days, kind, room ? (room.id ? { id: room.id } : { name: room.name }) : null, times);
+            place(r, teacher, days, kind, room ? (room.id ? { id: room.id } : { name: room.name }) : null, times, 'file', repeat);
         }
     }
     const heldOf = (teacher) => (teacher.id ? blocks.filter((b) => b.teacherId === teacher.id && current(b)) : []);
@@ -885,19 +977,20 @@ function planBlocks(ctx, sources, rosterSources = []) {
         const inFile = (b) => list.some((x) => sameBlock(x.block, heldBlock(b)));
         const fresh = list.filter((x) => !held.some((b) => sameBlock(x.block, heldBlock(b))));
         const hoursSaid = (x) => (x.source === 'room' ? ` (the ${ctx.w('room')}'s hours)` : x.source === 'center' ? " (the center's hours)" : '');
-        const said = (x) => `${KIND_SAID(ctx, x.block.kind, roomName(x.block.room))} ${clock(x.block.start)} to ${clock(x.block.end)}${hoursSaid(x)}`;
+        const said = (x) => `${KIND_SAID(ctx, x.block.kind, roomName(x.block.room))} ${clock(x.block.start)} to ${clock(x.block.end)}${hoursSaid(x)}${repeatWords(x.block)}`;
         byRow(list.filter((y) => !fresh.includes(y)), (x, days) => x.section.same.push({ row: x.row, text: `Row ${x.row}: ${x.name}'s ${days}, ${said(x)}` }));
         // Days where the file's week and Kvell's differ: use the file's from today on, keep both, or keep Kvell's.
         // A roster speaks only of rooms: the breaks and planning time Kvell holds are kept, never asked about (IMPORT-34).
         const rosterOnly = list.every((x) => x.section.kind === 'roster');
-        const against = rosterOnly ? held.filter((b) => b.kind !== 'break' && b.kind !== 'planning') : held;
-        const daysDiffer = [...new Set(fresh.map((x) => x.block.weekday))].filter((d) => against.some((b) => b.weekday === d && !inFile(b)));
+        // Availability is not a room either (R37). A block on chosen dates is on its own "day" (IMPORT-37).
+        const against = rosterOnly ? held.filter((b) => !['break', 'planning', 'available'].includes(b.kind)) : held;
+        const daysDiffer = [...new Set(fresh.map((x) => x.block.weekday))].filter((d) => against.some((b) => dayOf(b) === d && !inFile(b)));
         let answer = 'add';
         if (daysDiffer.length) {
             // A roster's question shows both weeks, and says which times are the room's or center's hours (IMPORT-34).
             const shown = (items) => [...new Set(items)].join('; ');
             const detail = fresh.some((x) => x.section.kind === 'roster')
-                ? ` The file: ${shown(fresh.filter((x) => daysDiffer.includes(x.block.weekday)).map(said))}. Now: ${shown(against.filter((b) => daysDiffer.includes(b.weekday) && !inFile(b)).map((b) => `${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)}`))}.`
+                ? ` The file: ${shown(fresh.filter((x) => daysDiffer.includes(x.block.weekday)).map(said))}. Now: ${shown(against.filter((b) => daysDiffer.includes(dayOf(b)) && !inFile(b)).map((b) => `${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)}${repeatWords(heldBlock(b))}`))}.`
                 : '';
             answer = ask(
                 ctx,
@@ -919,9 +1012,9 @@ function planBlocks(ctx, sources, rosterSources = []) {
         for (const x of adding) ctx.plan.steps.blocks.push({ ...fromRow(x.section, x.row), block: x.block });
         byRow(adding, (x, days) => x.section.adds.push({ row: x.row, text: `Row ${x.row}: add ${x.name}'s ${days}, ${said(x)}.` }));
         if (answer !== 'replace') continue;
-        for (const b of against.filter((h) => daysDiffer.includes(h.weekday) && !inFile(h))) {
+        for (const b of against.filter((h) => daysDiffer.includes(dayOf(h)) && !inFile(h))) {
             ctx.plan.steps.ends.push({ ...fromRow(list[0].section, list[0].row), block: b });
-            list[0].section.changes.push({ row: list[0].row, text: `Row ${list[0].row}: ${list[0].name}'s ${WEEKDAYS[b.weekday - 1]} ${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)} ${b.effectiveFrom && b.effectiveFrom >= today ? 'is removed' : 'ends yesterday'}.` });
+            list[0].section.changes.push({ row: list[0].row, text: `Row ${list[0].row}: ${list[0].name}'s ${daysPhrase([dayOf(b)])} ${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)}${repeatWords(heldBlock(b))} ${b.effectiveFrom && b.effectiveFrom >= today ? 'is removed' : 'ends yesterday'}.` });
         }
     }
     // A roster's row says its teacher and its placement together, in row order: an unchanged teacher
@@ -957,15 +1050,18 @@ function resolveRoster(ctx, source) {
         }
         const room = rosterRoom(ctx, r, r.text('room'));
         if (!room || room.skip) continue;
-        let days = null;
-        if (r.text('days')) {
+        // IMPORT-37: how it repeats; a block on chosen dates has no days.
+        const repeat = repeatOfRow(ctx, r);
+        if (!repeat) continue;
+        let days = repeat.repeats === 'dates' ? [null] : null;
+        if (!days && r.text('days')) {
             days = weekdaysOf(r.get('days'));
             if (!days) {
                 problem(r.section, r.row, `"${r.text('days')}" isn't a day Kvell can read. Write a day such as Monday, or days such as Monday to Friday.`);
                 continue;
             }
         }
-        items.push({ r, teacher, room, days });
+        items.push({ r, teacher, room, days, repeat });
     }
     return items;
 }
@@ -993,10 +1089,11 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
         const inRoom = item.room.ref.id
             ? heldOf(teacher)
                   .filter((b) => b.kind === 'room' && b.roomId === item.room.ref.id && hhmm(b.start) && hhmm(b.end))
-                  .map((b) => ({ weekday: b.weekday, start: hhmm(b.start), end: hhmm(b.end) }))
+                  .map((b) => ({ weekday: dayOf(b), start: hhmm(b.start), end: hhmm(b.end) }))
             : [];
-        item.daysFrom = item.days ? 'file' : inRoom.length ? 'kvell' : 'open';
-        const days = item.days ?? (inRoom.length ? [...new Set(inRoom.map((b) => b.weekday))].sort() : open);
+        const heldDays = [...new Set(inRoom.map((b) => b.weekday).filter((d) => d !== null))].sort();
+        item.daysFrom = item.days ? 'file' : heldDays.length ? 'kvell' : 'open';
+        const days = item.days ?? (heldDays.length ? heldDays : open);
         const given = fileTimes(ctx, r, twelve);
         if (!given) continue;
         const own = item.room.hours.open || item.room.hours.close;
@@ -1008,7 +1105,7 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
         for (const weekday of days) {
             const heldDay = inRoom.filter((b) => b.weekday === weekday).sort((a, b) => a.start.localeCompare(b.start));
             if (!given.start && !given.end && heldDay.length) {
-                for (const b of heldDay) mine.push({ item, weekday, start: b.start, end: b.end, source: 'kvell', room: item.room.ref });
+                for (const b of heldDay) mine.push({ item, weekday, start: b.start, end: b.end, source: 'kvell', room: item.room.ref, repeat: item.repeat });
                 continue;
             }
             const fill = heldDay.length ? { start: heldDay[0].start, end: heldDay[heldDay.length - 1].end } : hours;
@@ -1030,21 +1127,26 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
                 break;
             }
             if (!outside && (given.start || given.end) && hours.start && hours.end && (minutesOf(start) < minutesOf(hours.start) || minutesOf(end) > minutesOf(hours.end))) outside = { start, end };
-            mine.push({ item, weekday, start, end, source: from, room: item.room.ref });
+            mine.push({ item, weekday, start, end, source: from, room: item.room.ref, repeat: item.repeat });
         }
         if (refused) continue;
         // Allowed, with a warning (D39): Kvell shows it as outside opening hours, or planned on a closed day.
         if (outside) problem(r.section, r.row, `${clock(outside.start)} to ${clock(outside.end)} is outside ${whose}'s hours (${clock(hours.start)} to ${clock(hours.end)}). It's placed; Kvell will show it as outside opening hours.`);
-        const closed = [...new Set(mine.map((x) => x.weekday))].filter((d) => !open.includes(d));
-        if (closed.length) problem(r.section, r.row, `the center is closed on ${daysPhrase(closed)}. It's placed, but nobody is planned on a day the center is closed.`);
+        // IMPORT-38: said once, one way: what is saved for a closed day places nobody until the center opens then.
+        const closed = [...new Set(mine.map((x) => x.weekday))].filter((d) => d !== null && !open.includes(d));
+        if (closed.length) problem(r.section, r.row, `the center is closed on ${daysPhrase(closed)}, so it is saved in their usual week and counts only if the center opens on ${closed.length === 1 ? 'that day' : 'those days'}.`);
         candidates.set(nameKey(teacher.name), [...(candidates.get(nameKey(teacher.name)) ?? []), ...mine]);
     }
     // Rows of one teacher that would put them in two places at once, on the roster or against the usual
     // week's rows in the same file (one week per teacher): the row with filled-in days or times gives way
-    // (both, when each gave its own); said in one line, from what each row took.
+    // (both, when each gave its own) on the days they meet only (IMPORT-38); said in one line, from what
+    // each row took, and on a usual-week row giving way, at that row too.
     const label = (x) => (x.section === source.section ? `row ${x.row}` : `${x.section.title}, row ${x.row}`);
     const roomOf = (ref) => ref?.name ?? (ctx.data.rooms ?? []).find((x) => x.id === ref?.id)?.name ?? '?';
     const refKey = (ref) => ref?.id ?? `name:${nameKey(ref?.name)}`;
+    // Two placements fall on one date (R36): the same weekday, every week, or the weeks or dates they share.
+    const asBlock = (x) => ({ weekday: x.weekday, ...repeatPart(x.repeat) });
+    const meet = (a, b) => (a.weekday === b.weekday && repeatKey(a.repeat) === repeatKey(b.repeat)) || blocksMeet(asBlock(a), asBlock(b));
     for (const [key, list] of candidates) {
         // The usual week's room blocks for this teacher, each row as one item.
         const weekItems = new Map();
@@ -1053,7 +1155,7 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
             .map((x) => {
                 const k = `${x.section.title}|${x.row}`;
                 if (!weekItems.has(k)) weekItems.set(k, { section: x.section, row: x.row, teacher: list[0].item.teacher, roomSaid: roomOf(x.block.room), week: true });
-                return { item: weekItems.get(k), weekday: x.block.weekday, start: x.block.start, end: x.block.end, source: 'file', room: x.block.room };
+                return { item: weekItems.get(k), weekday: x.block.weekday, start: x.block.start, end: x.block.end, source: 'file', room: x.block.room, repeat: x.block, entry: x };
             });
         for (const x of list) Object.assign(x.item, { section: x.item.r.section, row: x.item.r.row, roomSaid: x.item.r.text('room') });
         const all = [...list, ...week];
@@ -1061,22 +1163,30 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
         for (let i = 0; i < all.length; i++) {
             for (let j = i + 1; j < all.length; j++) {
                 const [a, b] = [all[i], all[j]];
-                if (a.item === b.item || (a.item.week && b.item.week) || a.weekday !== b.weekday) continue;
+                if (a.item === b.item || (a.item.week && b.item.week) || !meet(a, b)) continue;
                 if (refKey(a.room) === refKey(b.room) && a.start === b.start && a.end === b.end) continue;
                 if (minutesOf(a.start) < minutesOf(b.end) && minutesOf(b.start) < minutesOf(a.end)) pairs.push([a, b]);
             }
         }
+        // IMPORT-38: only the placements that meet give way, so one overlapping day leaves the row's other days placed.
         const dropped = new Set();
         for (const [a, b] of pairs) {
             const filled = [a, b].filter((x) => x.source !== 'file' || (!x.item.week && x.item.daysFrom !== 'file'));
-            for (const x of filled.length ? filled : [a, b]) dropped.add(x.item);
+            for (const x of filled.length ? filled : [a, b]) dropped.add(x);
         }
         if (pairs.length) {
             const byRowOrder = (a, b) => (a.section === b.section ? 0 : a.section === source.section ? -1 : 1) || a.row - b.row;
             const involved = [...new Set(pairs.flat().map((x) => x.item))].sort(byRowOrder);
-            const out = [...dropped].sort(byRowOrder);
+            const out = [...new Set([...dropped].map((x) => x.item))].sort(byRowOrder);
             const oneSheet = involved.every((x) => x.section === source.section);
             const said = (xs) => (oneSheet ? `${xs.length === 1 ? 'row' : 'rows'} ${andList(xs.map((x) => String(x.row)))}` : andList(xs.map(label)));
+            // A row that gives way on some of its days only says which.
+            const outDays = (x) => {
+                const mineAll = all.filter((y) => y.item === x);
+                const gone = mineAll.filter((y) => dropped.has(y));
+                return gone.length < mineAll.length ? ` on ${daysPhrase(gone.map((y) => y.weekday))}` : '';
+            };
+            const outSaid = out.length === 1 ? `${said(out)} isn't placed${outDays(out[0])}` : out.every((x) => !outDays(x)) ? `${said(out)} aren't placed` : `${andList(out.map((x) => `${oneSheet ? `row ${x.row}` : label(x)}${outDays(x)}`))} aren't placed`;
             // What each filled-in row took, from what actually happened; rows that took the same, together.
             const tookBy = new Map();
             involved
@@ -1092,21 +1202,29 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
                 });
             const took = [...tookBy].map(([what, xs]) => `${said(xs)} took ${what}`);
             const head = said(involved);
+            // IMPORT-38: both rows in one room are said as that room twice, never "Toddlers and Toddlers".
+            const rooms = [...new Map(involved.map((x) => [nameKey(x.roomSaid), x.roomSaid])).values()];
+            const where = rooms.length === 1 ? `in ${rooms[0]} twice, at overlapping times` : `in ${andList(rooms)} at the same time`;
+            const name = list[0].item.teacher.name;
             source.section.problems.push({
                 row: involved[0].section === source.section ? involved[0].row : list[0].item.row,
-                text: `${head[0].toUpperCase()}${head.slice(1)}: ${list[0].item.teacher.name} would be in ${andList([...new Set(involved.map((x) => x.roomSaid))])} at the same time${took.length ? ` (${took.join('; ')})` : ''}, so ${said(out)} ${out.length === 1 ? "isn't" : "aren't"} placed. Add days or times to place them.`
+                text: `${head[0].toUpperCase()}${head.slice(1)}: ${name} would be ${where}${took.length ? ` (${took.join('; ')})` : ''}, so ${outSaid}. Add days or times to place them.`
             });
-            // A usual-week row giving way is taken out of the teacher's week.
-            const outWeek = out.filter((x) => x.week);
-            if (outWeek.length) wanted.set(key, (wanted.get(key) ?? []).filter((x) => !outWeek.some((w) => w.section === x.section && w.row === x.row)));
+            // A usual-week row giving way is taken out of the teacher's week on those days, and said at its own row too (IMPORT-38).
+            const outWeek = [...dropped].filter((x) => x.item.week);
+            if (outWeek.length) wanted.set(key, (wanted.get(key) ?? []).filter((x) => !outWeek.some((w) => w.entry === x)));
+            for (const x of out.filter((y) => y.week)) {
+                const others = involved.filter((y) => y !== x && !y.week).map(label);
+                problem(x.section, x.row, `not placed${outDays(x)}: ${name} would be ${where} with ${andList(others)} of the ${source.section.title} sheet. Add days or times to place them.`);
+            }
         }
         // Each row's days with the same times go together, as the usual week's do.
         const byItem = new Map();
-        for (const x of list) if (!dropped.has(x.item)) byItem.set(x.item, [...(byItem.get(x.item) ?? []), x]);
+        for (const x of list) if (!dropped.has(x)) byItem.set(x.item, [...(byItem.get(x.item) ?? []), x]);
         for (const [item, xs] of byItem) {
             const groups = new Map();
             for (const x of xs) groups.set(`${x.start}|${x.end}|${x.source}`, [...(groups.get(`${x.start}|${x.end}|${x.source}`) ?? []), x]);
-            for (const g of groups.values()) place(item.r, item.teacher, g.map((x) => x.weekday), 'room', item.room.ref, [g[0].start, g[0].end], g[0].source);
+            for (const g of groups.values()) place(item.r, item.teacher, g.map((x) => x.weekday), 'room', item.room.ref, [g[0].start, g[0].end], g[0].source, item.repeat);
         }
     }
     if (noHours.length) {
@@ -1260,24 +1378,40 @@ function rosterRoom(ctx, r, name) {
 
 /** A block Kvell holds, in the shape of one read from the file, to compare them. */
 function heldBlock(b) {
-    return { teacher: { id: b.teacherId }, kind: b.kind, room: b.roomId ? { id: b.roomId } : null, weekday: b.weekday, start: hhmm(b.start) ?? b.start, end: hhmm(b.end) ?? b.end };
+    return { teacher: { id: b.teacherId }, kind: b.kind, room: b.roomId ? { id: b.roomId } : null, weekday: dayOf(b), start: hhmm(b.start) ?? b.start, end: hhmm(b.end) ?? b.end, ...repeatPart(b) };
 }
+
+/** A block's day: its weekday, or null for one on chosen dates, which has none (IMPORT-37). */
+function dayOf(b) {
+    return b.repeats === 'dates' ? null : b.weekday;
+}
+
+/** IMPORT-37: what a repeat adds to a block: nothing for every week; a rotation's first date; the chosen dates. */
+function repeatPart(x) {
+    if (!x?.repeats || x.repeats === 'weekly') return {};
+    if (x.repeats === 'dates') return { repeats: 'dates', dates: [...new Set(Array.isArray(x.dates) ? x.dates : String(x.dates ?? '').split(',').filter(Boolean))].sort() };
+    return { repeats: x.repeats, firstDate: x.firstDate ?? null };
+}
+
+/** A block's repeat as one value, to compare two blocks. */
+const repeatKey = (b) => JSON.stringify(repeatPart(b));
 
 /** One line per row for blocks alike but for their day: say(first, "Monday to Friday"). */
 function byRow(items, say) {
     const groups = new Map();
     for (const x of items) {
-        const key = `${x.row}|${x.block.kind}|${x.block.room?.id ?? x.block.room?.name ?? ''}|${x.block.start}|${x.block.end}`;
+        const key = `${x.row}|${x.block.kind}|${x.block.room?.id ?? x.block.room?.name ?? ''}|${x.block.start}|${x.block.end}|${repeatKey(x.block)}`;
         groups.set(key, [...(groups.get(key) ?? []), x]);
     }
     for (const g of groups.values()) say(g[0], daysPhrase(g.map((x) => x.block.weekday)));
 }
 
-/** [1, 2, 3, 4, 5] as "Monday to Friday"; [1, 3] as "Monday and Wednesday". */
+/** [1, 2, 3, 4, 5] as "Monday to Friday"; [1, 3] as "Monday and Wednesday"; null (a block on chosen dates) as "chosen dates". */
 function daysPhrase(days) {
-    const d = [...new Set(days)].sort((a, b) => a - b);
+    const d = [...new Set(days)].filter((x) => x !== null).sort((a, b) => a - b);
     const names = d.map((x) => WEEKDAYS[x - 1]);
-    if (d.length > 2 && d[d.length - 1] - d[0] === d.length - 1) return `${names[0]} to ${names[names.length - 1]}`;
+    if (days.includes(null)) names.push('chosen dates');
+    if (d.length > 2 && d[d.length - 1] - d[0] === d.length - 1 && !days.includes(null)) return `${names[0]} to ${names[names.length - 1]}`;
     return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
 }
 
@@ -1298,7 +1432,8 @@ function notFound(ctx, r, list, name) {
 
 function sameBlock(a, b) {
     const ref = (x) => x?.id ?? (x?.name ? `name:${nameKey(x.name)}` : '');
-    return ref(a.teacher) === ref(b.teacher) && a.kind === b.kind && ref(a.room) === ref(b.room) && a.weekday === b.weekday && a.start === b.start && a.end === b.end;
+    return ref(a.teacher) === ref(b.teacher) && a.kind === b.kind && ref(a.room) === ref(b.room) && a.weekday === b.weekday && a.start === b.start && a.end === b.end
+        && repeatKey(a) === repeatKey(b);
 }
 
 // ---------- saving ----------
@@ -1350,7 +1485,7 @@ export function phaseChanges(phase, plan, data) {
                 skipped.push(s.row);
                 continue;
             }
-            push(teacherId, { type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { teacherId, kind: s.block.kind, roomId: s.block.kind === 'room' ? roomId : null, weekday: s.block.weekday, start: s.block.start, end: s.block.end, effectiveFrom: plan.today, effectiveUntil: null } });
+            push(teacherId, { type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { teacherId, kind: s.block.kind, roomId: s.block.kind === 'room' ? roomId : null, weekday: s.block.weekday, start: s.block.start, end: s.block.end, effectiveFrom: plan.today, effectiveUntil: null, ...repeatPart(s.block) } });
         }
         // Each teacher's blocks from the file first, then their old ones ended, so a refusal never leaves a day empty (as TEACH-9).
         for (const s of plan.steps.ends) {
@@ -1387,7 +1522,7 @@ export function phaseOutcome(phase, plan, data, sent) {
         let ok;
         if (c.type === 'removeRecord') ok = !(data?.usualBlocks ?? []).some((b) => b.id === c.id);
         else if (c.kind === 'usualBlock' && c.record.id) ok = (data?.usualBlocks ?? []).some((b) => b.id === c.record.id && b.effectiveUntil === c.record.effectiveUntil);
-        else if (c.kind === 'usualBlock') ok = (data?.usualBlocks ?? []).some((b) => !plan.before.blocks.has(b.id) && b.teacherId === c.record.teacherId && b.kind === c.record.kind && (b.roomId ?? null) === (c.record.roomId ?? null) && b.weekday === c.record.weekday && b.start === c.record.start && b.end === c.record.end && (!b.effectiveUntil || b.effectiveUntil >= plan.today));
+        else if (c.kind === 'usualBlock') ok = (data?.usualBlocks ?? []).some((b) => !plan.before.blocks.has(b.id) && b.teacherId === c.record.teacherId && b.kind === c.record.kind && (b.roomId ?? null) === (c.record.roomId ?? null) && dayOf(b) === c.record.weekday && b.start === c.record.start && b.end === c.record.end && repeatKey(b) === repeatKey(c.record) && (!b.effectiveUntil || b.effectiveUntil >= plan.today));
         else {
             const list = data?.[LISTS[phase]] ?? [];
             const held = c.record.id ? list.find((x) => x.id === c.record.id) : findNew(plan, data, LISTS[phase], c.record.name);

@@ -164,6 +164,17 @@ export function lostTimes(facts, words) {
         .map((f) => ({ text: `Their ${word(f.status, words)}, `, when: spoken(f.start, f.end), after: ', would be lost' }));
 }
 
+/**
+ * R37, SHOW-159 (D154): when a teacher is available that day, as a plain fact ("Available 8:00 AM to
+ * 12:00 PM and 1:00 PM to 3:00 PM"), from coverOptions' `available`; '' when they marked none. Never
+ * used to order, filter or mark anyone (D23).
+ */
+export function availableText(available) {
+    const times = (available ?? []).map((a) => spoken(a.start, a.end));
+    if (!times.length) return '';
+    return `Available ${times.length > 1 ? `${times.slice(0, -1).join(', ')} and ${times[times.length - 1]}` : times[0]}`;
+}
+
 /** A cover during the teacher's absence fills nothing (R3): said when any of the facts is an absence, else ''. */
 export function absentText(facts, words) {
     return (facts ?? []).some((f) => f.status === 'absent') ? `${Word('absent', words)} then, so this won't count` : '';

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Weekday__c</fullName>
-    <description>The weekday this block repeats on.</description>
-    <inlineHelpText>Pick one weekday.</inlineHelpText>
+    <description>The weekday this block repeats on; blank only for a block on chosen dates (R36), whose weekday isn't used.</description>
+    <inlineHelpText>Pick one weekday. Leave it blank only when it repeats on chosen dates.</inlineHelpText>
     <label>Weekday</label>
-    <required>true</required>
+    <required>false</required>
     <trackHistory>false</trackHistory>
     <type>Picklist</type>
     <valueSet>

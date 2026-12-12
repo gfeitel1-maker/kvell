@@ -1,7 +1,7 @@
-import { addDays, checkTimes, toMinutes, openWeekdays } from 'c/coverageRules';
+import { addDays, checkTimes, toMinutes, openWeekdays, isDate, REPEATS, repeatOf, datesOf, blocksMeet } from 'c/coverageRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
-import { monthDay, timeWords } from 'c/kvellDateTime';
+import { monthDay, shortDate, timeWords } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
 
 /**
@@ -12,14 +12,15 @@ import { word, Word } from 'c/kvellWords';
  * what it says and send what it returns.
  *
  * `planChange(data, today, intent)`, where intent is one of
- * - { action: 'save', teacherId, block: { id?, weekday, kind, roomId, start, end } }: a block form's
- *   save, a new block (no id) or a change to one;
+ * - { action: 'save', teacherId, block: { id?, weekday, kind, roomId, start, end, repeats?, firstDate?,
+ *   dates? } }: a block form's save, a new block (no id) or a change to one; how it repeats (R36,
+ *   TEACH-56) as the rules read it, `dates` a list or dates separated by commas;
  * - { action: 'move' | 'copy', blockId, to: { weekday, start, end } }: Move… / Copy… or a drop;
  * - { action: 'remove', blockId }: taking a block off the schedule;
  * - { action: 'copyFirstDay', teacherId }: the first shown weekday's blocks replacing every other's.
  *
  * It answers
- * - refused: { ok: false, why, errors }: `errors` by form field (weekday, kind, roomId, times), `why`
+ * - refused: { ok: false, why, errors }: `errors` by form field (weekday, kind, roomId, times, repeats), `why`
  *   the first of them in a sentence (for a drag or the status line); nothing may be sent;
  * - nothing to do: { ok: true, change: null, said: 'Nothing changed.' };
  * - to send: { ok: true, change, said, done, failed, lands }: `change` for the door (without a token:
@@ -50,12 +51,45 @@ export function planChange(data, today, intent) {
 }
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const KINDS = ['room', 'break', 'planning', 'onShift'];
+const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
 // A break or planning time lies over a room or on-shift block (the spec's slices of a day); two of the same layer clash.
+// Availability (R37) is a layer of its own: it clashes with no assignment, only with other availability.
 const AWAY = ['break', 'planning'];
+const layerOf = (kind) => (AWAY.includes(kind) ? 'away' : kind === 'available' ? 'available' : 'work');
 const NOTHING = Object.freeze({ ok: true, change: null, said: 'Nothing changed.' });
+const EVERY = { every2: 2, every3: 3, every4: 4 };
+// What a block's repeat is cleared to when it goes back to every week.
+const WEEKLY = Object.freeze({ repeats: 'weekly', firstDate: null, dates: [] });
 
 const save = (record) => ({ type: 'saveRecord', kind: 'usualBlock', record });
+
+/** A block's chosen dates, each once, in order. */
+const chosenDates = (b) => [...new Set(datesOf(b))].sort();
+
+/**
+ * R36, TEACH-56: what a block's repeat writes. Nothing for every week, so a weekly block is saved as
+ * before; a rotation's repeat and first date; chosen dates' repeat and dates.
+ */
+function repeatFields(b) {
+    const repeat = repeatOf(b);
+    if (repeat === 'weekly') return {};
+    if (repeat === 'dates') return { repeats: 'dates', dates: chosenDates(b) };
+    return { repeats: repeat, firstDate: b.firstDate };
+}
+
+/**
+ * TEACH-56: how a block repeats, in words, for its row: '' every week, "Every 2 weeks from Sep 8",
+ * or "On Tue, Sep 8 and Tue, Sep 22". Dates already past are left out of the list.
+ */
+export function repeatWords(b, today) {
+    const repeat = repeatOf(b);
+    if (repeat === 'weekly') return '';
+    if (EVERY[repeat]) return isDate(b.firstDate) ? `Every ${EVERY[repeat]} weeks from ${monthDay(b.firstDate)}` : `Every ${EVERY[repeat]} weeks, no first date`;
+    if (repeat !== 'dates') return `Repeats "${repeat}"`;
+    const dates = chosenDates(b).filter((d) => isDate(d) && (!today || d >= today)).map((d) => shortDate(d, today));
+    if (!dates.length) return 'No dates to come';
+    return `On ${dates.length > 1 ? `${dates.slice(0, -1).join(', ')} and ${dates[dates.length - 1]}` : dates[0]}`;
+}
 
 /** Blocks still on the schedule today or later (the rest are history and stay as they were). */
 export function currentBlocks(data, teacherId, today) {
@@ -67,9 +101,13 @@ export function startedBefore(block, today) {
     return !block.effectiveFrom || block.effectiveFrom < today;
 }
 
-/** A block that can be moved or copied: still on the schedule today or later, a kind Kvell knows, on a weekday, with times it can read. */
+/**
+ * A block that can be moved or copied: still on the schedule today or later, a kind Kvell knows, on a
+ * weekday (every week or every few weeks, a repeat Kvell knows; not on chosen dates), with times it can read.
+ */
 export function canMove(b, today) {
-    return (!b.effectiveUntil || b.effectiveUntil >= today) && KINDS.includes(b.kind) && isWeekday(weekdayNumber(b.weekday)) && !checkTimes(b.start, b.end);
+    return (!b.effectiveUntil || b.effectiveUntil >= today) && KINDS.includes(b.kind) && isWeekday(weekdayNumber(b.weekday)) && !checkTimes(b.start, b.end)
+        && REPEATS.includes(repeatOf(b)) && repeatOf(b) !== 'dates';
 }
 
 /** What a block is, in the center's words: its room's name, or its kind. */
@@ -80,6 +118,7 @@ export function blockWhat(b, data) {
 
 export function kindLabel(kind, words) {
     if (kind === 'onShift') return 'On shift';
+    if (kind === 'available') return 'Available';
     if (KINDS.includes(kind)) return Word(kind, words);
     return kind ? String(kind) : 'No kind';
 }
@@ -104,15 +143,19 @@ export function moveForm(block, data, open) {
 function planSave(data, today, teacherId, b) {
     const errors = blockErrors(b, data?.words);
     if (Object.keys(errors).length) return refusal(errors);
-    const fields = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: Number(b.weekday), start: b.start, end: b.end };
+    const onDates = repeatOf(b) === 'dates';
+    // R36: a block on chosen dates has no weekday.
+    const fields = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: onDates ? null : Number(b.weekday), start: b.start, end: b.end, ...repeatFields(b) };
     const original = b.id ? blockOf(data, b.id) : null;
     if (!original) {
-        const said = `Adding to ${DAY_NAMES[fields.weekday]}.`;
+        const said = onDates ? 'Adding it on the dates chosen.' : `Adding to ${DAY_NAMES[fields.weekday]}.`;
         return sending(save({ teacherId, ...fields, effectiveFrom: today }), said, said, "The new block wasn't added", fields);
     }
     if (sameBlock(original, fields)) return NOTHING;
     const failed = "Your change to the block wasn't saved";
-    if (!startedBefore(original, today)) return sending(save({ id: original.id, ...fields }), 'Changing it.', 'Changing it.', failed, fields);
+    // A block that repeated other than weekly has what it no longer needs cleared.
+    const cleared = repeatOf(original) === 'weekly' ? {} : WEEKLY;
+    if (!startedBefore(original, today)) return sending(save({ id: original.id, ...cleared, ...fields }), 'Changing it.', 'Changing it.', failed, fields);
     // One save: the new block first, so if it is refused the old one still stands.
     const created = save(withUntil({ teacherId, ...fields, effectiveFrom: today }, original.effectiveUntil));
     const said = 'Changing it from today on.';
@@ -132,8 +175,9 @@ function planMove(data, today, b, to, copy) {
     const refused = moveRefusal(data, b, to, copy, today);
     if (refused) return refusal({ [refused.field]: refused.text });
     const fields = { weekday: Number(to.weekday), start: to.start, end: to.end };
-    if (!copy && sameBlock(b, { kind: b.kind, roomId: b.roomId ?? null, ...fields })) return NOTHING;
-    const kept = { teacherId: b.teacherId, kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields };
+    if (!copy && sameBlock(b, { kind: b.kind, roomId: b.roomId ?? null, ...fields, ...repeatFields(b) })) return NOTHING;
+    // A block every few weeks keeps its rotation (R36): its first date's week still counts.
+    const kept = { teacherId: b.teacherId, kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields, ...repeatFields(b) };
     let change;
     let from = null;
     if (copy) {
@@ -148,7 +192,7 @@ function planMove(data, today, b, to, copy) {
     const what = blockWhat(b, data);
     const when = from === null ? '' : from === today ? ', from today on' : `, from ${monthDay(from)}`;
     const place = `${DAY_NAMES[fields.weekday]}, ${spoken(fields.start, fields.end)}${when}`;
-    const lands = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields };
+    const lands = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields, ...repeatFields(b) };
     return sending(change, `${copy ? 'Copying' : 'Moving'} ${what} to ${place}.`, `${copy ? 'Copied' : 'Moved'} ${what} to ${place}.`, `${what} wasn't ${copy ? 'copied' : 'moved'}`, lands);
 }
 
@@ -171,7 +215,7 @@ function planCopyFirstDay(data, today, teacherId) {
     const source = shown[0];
     const targets = shown.slice(1);
     const mine = currentBlocks(data, teacherId, today);
-    const from = mine.filter((b) => weekdayNumber(b.weekday) === source);
+    const from = mine.filter((b) => repeatOf(b) !== 'dates' && weekdayNumber(b.weekday) === source);
     const broken = from.map((b) => Object.values(blockErrors(b, words))[0]).find(Boolean);
     const skipped = from.find((b) => b.kind === 'room' && (!roomsById.has(b.roomId) || roomsById.get(b.roomId).active === false));
     let why = '';
@@ -186,7 +230,7 @@ function planCopyFirstDay(data, today, teacherId) {
     for (const target of targets) {
         for (const b of mine.filter((x) => weekdayNumber(x.weekday) === target)) retired.push(retireOf(b, today));
         for (const b of from) {
-            const record = { teacherId, kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: target, start: b.start, end: b.end };
+            const record = { teacherId, kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: target, start: b.start, end: b.end, ...repeatFields(b) };
             record.effectiveFrom = b.effectiveFrom && b.effectiveFrom > today ? b.effectiveFrom : today;
             created.push(save(withUntil(record, b.effectiveUntil)));
         }
@@ -219,18 +263,25 @@ function moveRefusal(data, b, to, copy, today) {
     if (!checkTimes(openTime, closeTime) && (start < toMinutes(openTime) || end > toMinutes(closeTime))) {
         return { field: 'times', text: `That's outside the center's hours, ${spoken(openTime, closeTime)}.` };
     }
+    // Another of the same layer at those times on a date both fall on (R36: a rotation only clashes in the weeks it shares).
+    const moved = { ...b, weekday: day, effectiveFrom: b.effectiveFrom && b.effectiveFrom > today ? b.effectiveFrom : today };
     const clash = currentBlocks(data, b.teacherId, today)
-        .filter((o) => (copy || o.id !== b.id) && weekdayNumber(o.weekday) === day && !checkTimes(o.start, o.end) && AWAY.includes(o.kind) === AWAY.includes(b.kind))
-        .filter((o) => toMinutes(o.start) < end && start < toMinutes(o.end))
+        .filter((o) => (copy || o.id !== b.id) && !checkTimes(o.start, o.end) && layerOf(o.kind) === layerOf(b.kind))
+        .filter((o) => toMinutes(o.start) < end && start < toMinutes(o.end) && blocksMeet(o, moved))
         .sort((x, y) => x.start.localeCompare(y.start))[0];
     if (clash) return { field: 'times', text: `That overlaps ${blockWhat(clash, data)}, ${spoken(clash.start, clash.end)}, on ${DAY_NAMES[day]}.` };
     return null;
 }
 
-/** TEACH-8: a block's fields refused in words (R11, and a room only and always for kind "room"). */
+/**
+ * TEACH-8: a block's fields refused in words (R11, and a room only and always for kind "room").
+ * TEACH-56: how it repeats, under `repeats`: a repeat Kvell knows, a rotation's first date, and at
+ * least one chosen date, each a real date; a block on chosen dates needs no day.
+ */
 function blockErrors(b, words) {
     const errors = {};
-    if (!isWeekday(weekdayNumber(b.weekday))) errors.weekday = 'Choose a day.';
+    const repeat = repeatOf(b);
+    if (repeat !== 'dates' && !isWeekday(weekdayNumber(b.weekday))) errors.weekday = 'Choose a day.';
     if (!KINDS.includes(b.kind)) errors.kind = 'Choose what this block is.';
     if (b.kind === 'room' && !b.roomId) errors.roomId = `Choose the ${word('room', words)}.`;
     if (!b.start || !b.end) {
@@ -239,6 +290,11 @@ function blockErrors(b, words) {
         const refused = checkTimes(b.start, b.end);
         if (refused) errors.times = timeWords(refused);
     }
+    if (!REPEATS.includes(repeat)) errors.repeats = 'Choose how it repeats.';
+    else if (EVERY[repeat] && !b.firstDate) errors.repeats = 'Choose the first date it happens.';
+    else if (EVERY[repeat] && !isDate(b.firstDate)) errors.repeats = `"${b.firstDate}" isn't a date. Choose the first date it happens.`;
+    else if (repeat === 'dates' && !datesOf(b).length) errors.repeats = 'Choose at least one date.';
+    else if (repeat === 'dates' && datesOf(b).some((d) => !isDate(d))) errors.repeats = `"${datesOf(b).find((d) => !isDate(d))}" isn't a date.`;
     return errors;
 }
 
@@ -248,9 +304,12 @@ function retireOf(b, today) {
     return { type: 'removeRecord', kind: 'usualBlock', id: b.id };
 }
 
-function sameBlock(original, fields) {
-    return original.kind === fields.kind && (original.roomId ?? null) === fields.roomId && weekdayNumber(original.weekday) === fields.weekday
-        && original.start === fields.start && original.end === fields.end;
+/** Two blocks the same: what, where, when and how they repeat (R36). */
+export function sameBlock(original, fields) {
+    const repeat = (x) => JSON.stringify({ repeats: repeatOf(x), ...repeatFields(x) });
+    const day = (x) => (repeatOf(x) === 'dates' ? null : weekdayNumber(x.weekday));
+    return original.kind === fields.kind && (original.roomId ?? null) === (fields.roomId ?? null) && day(original) === day(fields)
+        && original.start === fields.start && original.end === fields.end && repeat(original) === repeat(fields);
 }
 
 function withUntil(record, until) {

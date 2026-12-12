@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, todayIn } from 'c/coverageRules';
+import { addDays, weekdayOf, toMinutes, toTime, checkTimes, blockAppliesOn, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, todayIn } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, weekDays, closedDayText } from 'c/kvellGrid';
 import { placesById, placeName, coverPlaceId, coverPlaceFields, inPlaceOrder } from 'c/coveragePlaces';
@@ -703,16 +703,15 @@ function placeOf(seg, words, roomsById) {
 }
 
 /**
- * The usual block a stretch of the teacher's day comes from: theirs, on that weekday, in force on
- * that date, of the stretch's kind (and room), holding the stretch's start; null for a cover, an
+ * The usual block a stretch of the teacher's day comes from: theirs, repeating onto that date (R36),
+ * of the stretch's kind (and room), holding the stretch's start; null for a cover, an
  * absence, a double-booking or time in no block.
  */
 function usualBlockOf(seg, data, teacherId, date) {
     if (seg.coverId || !USUAL_PLACES.includes(seg.place)) return null;
-    const weekday = weekdayOf(date);
     const at = toMinutes(seg.start);
-    return (data.usualBlocks ?? []).find((b) => b.teacherId === teacherId && Number(b.weekday) === weekday && b.kind === seg.place
-        && (seg.place !== 'room' || b.roomId === seg.roomId) && (!b.effectiveFrom || b.effectiveFrom <= date) && (!b.effectiveUntil || b.effectiveUntil >= date)
+    return (data.usualBlocks ?? []).find((b) => b.teacherId === teacherId && b.kind === seg.place
+        && (seg.place !== 'room' || b.roomId === seg.roomId) && blockAppliesOn(b, date)
         && !checkTimes(b.start, b.end) && toMinutes(b.start) <= at && at < toMinutes(b.end)) ?? null;
 }
 

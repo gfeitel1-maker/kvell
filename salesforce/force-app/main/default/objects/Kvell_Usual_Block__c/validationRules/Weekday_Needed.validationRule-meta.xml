@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Weekday_Needed</fullName>
+    <active>true</active>
+    <errorConditionFormula>NOT(ISPICKVAL(Repeats__c, "On Chosen Dates")) &amp;&amp; ISPICKVAL(Weekday__c, "")</errorConditionFormula>
+    <errorDisplayField>Weekday__c</errorDisplayField>
+    <errorMessage>Choose a day.</errorMessage>
+</ValidationRule>

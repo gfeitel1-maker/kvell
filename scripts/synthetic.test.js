@@ -84,9 +84,11 @@ describe('synthetic center', () => {
         expect(performance.now() - start).toBeLessThan(2000);
     });
 
-    test('assign-cover options for 95 teachers come back quickly', () => {
+    test('assign-cover options for 96 teachers (the demo day adds a substitute, D154) come back quickly', () => {
         const start = performance.now();
-        expect(coverOptions(demoCenter(), DEMO_DATE, 'room-04', '09:00', '12:00')).toHaveLength(95);
+        const options = coverOptions(demoCenter(), DEMO_DATE, 'room-04', '09:00', '12:00');
+        expect(options).toHaveLength(96);
+        expect(options.find((o) => o.teacherId === 't-096').available).toEqual([{ start: '07:30', end: '12:30' }]);
         // Generous so a slow CI machine can't fail it; locally this is about 30 ms.
         expect(performance.now() - start).toBeLessThan(2000);
     });

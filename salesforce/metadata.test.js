@@ -331,6 +331,23 @@ describe('Salesforce files', () => {
         expect(text(rule('Need_One_Way'), 'active')).toBe('true');
     });
 
+    test('DATA-42 R36 a usual block says how it repeats: every week by default; no weekday only on chosen dates, a rotation needs its first date, chosen dates need dates', () => {
+        const usual = objects.find((o) => o.api === 'Kvell_Usual_Block__c');
+        const f = (name) => usual.fields.find((x) => x.file === `${name}.field-meta.xml`).doc;
+        const values = (doc) => [...doc.getElementsByTagName('value')].map((v) => [text(v, 'fullName'), text(v, 'default')]);
+        expect(values(f('Repeats__c'))).toEqual([['Every Week', 'true'], ['Every 2 Weeks', 'false'], ['Every 3 Weeks', 'false'], ['Every 4 Weeks', 'false'], ['On Chosen Dates', 'false']]);
+        expect([text(f('First_Date__c'), 'type'), text(f('Dates__c'), 'type'), text(f('Weekday__c'), 'required')]).toEqual(['Date', 'LongTextArea', 'false']);
+        expect(values(f('Kind__c')).map((v) => v[0])).toContain('Available');
+        const rule = (name) => usual.rules.find((r) => r.file === `${name}.validationRule-meta.xml`).doc;
+        expect(text(rule('Weekday_Needed'), 'errorConditionFormula')).toBe('NOT(ISPICKVAL(Repeats__c, "On Chosen Dates")) && ISPICKVAL(Weekday__c, "")');
+        expect(text(rule('First_Date_Needed'), 'errorConditionFormula')).toBe('(ISPICKVAL(Repeats__c, "Every 2 Weeks") || ISPICKVAL(Repeats__c, "Every 3 Weeks") || ISPICKVAL(Repeats__c, "Every 4 Weeks")) && ISBLANK(First_Date__c)');
+        expect(text(rule('Dates_Needed'), 'errorConditionFormula')).toBe('ISPICKVAL(Repeats__c, "On Chosen Dates") && ISBLANK(Dates__c)');
+        // The door's cover check reads the repeat as the rules do, and never counts availability.
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        expect(apex).toContain("Kind__c != 'Available'");
+        expect(apex).toContain('repeatsOnto(');
+    });
+
     test('ACCESS-38 a cover names exactly one room or one special program: Salesforce refuses anything else, and so does the door in words', () => {
         const cover = objects.find((o) => o.api === 'Kvell_Cover__c');
         expect(text(cover.fields.find((f) => f.file === 'Room__c.field-meta.xml').doc, 'required')).toBe('false');

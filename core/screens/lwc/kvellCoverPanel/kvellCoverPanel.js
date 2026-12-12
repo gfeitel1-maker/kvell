@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { word, aWord, count } from 'c/kvellWords';
-import { factLines, groupHeading, effectText, lostTimes, absentText } from 'c/kvellWhere';
+import { factLines, groupHeading, effectText, lostTimes, absentText, availableText } from 'c/kvellWhere';
 import { checkTimes, groupCoverOptions } from 'c/coverageRules';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 
@@ -347,6 +347,9 @@ export default class KvellCoverPanel extends LightningElement {
         const lost = lostTimes(o.facts, this.words).map((l, i) => ({ key: `l${i}`, ...l }));
         // A partial fit says each part on one line (SHOW-101): "Free 10:45 AM to 11:00 AM, then in Threes 2".
         const facts = factLines(o.facts, o.partial, this.words, this.places).map((text, i) => ({ key: `f${i}`, text }));
+        // SHOW-159: when they said they can be called in that day, one more plain fact; never an order or a mark (D23).
+        const available = availableText(o.available);
+        if (available) facts.push({ key: 'available', text: available });
         return {
             teacherId: o.teacherId,
             factsId,

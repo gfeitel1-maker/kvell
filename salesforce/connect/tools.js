@@ -9,7 +9,7 @@
  */
 import { planDay, coverOptions, addDays, weekdayOf, toMinutes, dayStatus, groupCoverOptions, coverGroupOf } from 'c/coverageRules';
 import { word, Word, plural, Plural, count } from 'c/kvellWords';
-import { whereWords, factLines, groupHeading } from 'c/kvellWhere';
+import { whereWords, factLines, groupHeading, availableText } from 'c/kvellWhere';
 import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, programLine } from 'c/kvellGrid';
 import { placeName, coverPlaceId, coverPlaceFields, compareNames } from 'c/coveragePlaces';
 import { roundUp } from 'c/kvellRoundUp';
@@ -201,7 +201,8 @@ const coverPlaces = (data, room) => ({ name: (id) => placeName(data, id), here: 
 function optionText(o, data, room) {
     const words = data.words;
     const partial = o.partial ?? coverGroupOf(o.facts).partial;
-    const facts = factLines(o.facts, partial, words, coverPlaces(data, room));
+    // API-19, SHOW-159: when they can be called in that day, said as Assign cover says it, one more fact.
+    const facts = [...factLines(o.facts, partial, words, coverPlaces(data, room)), availableText(o.available)].filter(Boolean);
     const effects = o.effects.map((e) => (e.kind === 'under' ? `${placeName(data, e.roomId)} would be ${e.short} ${word('under', words)}, ${spoken(e.start, e.end)}` : `${placeName(data, e.roomId)} would have no ${word('lead', words)}, ${spoken(e.start, e.end)}`));
     if (o.facts.some((f) => f.status === 'absent')) effects.push(`${Word('absent', words)} then, so this won't count`);
     return `${o.name?.trim() || NO_NAME}: ${facts.join('; ')}${effects.length ? `. ${effects.join('; ')}` : ''}`;

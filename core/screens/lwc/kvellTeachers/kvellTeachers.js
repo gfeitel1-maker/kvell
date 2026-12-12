@@ -1,11 +1,11 @@
 import { LightningElement, api } from 'lwc';
-import { checkTimes, openWeekdays } from 'c/coverageRules';
+import { checkTimes, openWeekdays, isDate, repeatOf, datesOf } from 'c/coverageRules';
 import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
 import { comparePlaces, compareNames } from 'c/coveragePlaces';
-import { monthDay } from 'c/kvellDateTime';
+import { monthDay, shortDate } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm } from 'c/kvellUsualSchedule';
+import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords } from 'c/kvellUsualSchedule';
 import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, latestRecords, NOT_SAVED_YET, undid } from 'c/kvellAutosave';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
@@ -18,16 +18,18 @@ export { kindLabel };
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ROLES = ['lead', 'assistant', 'float', 'substitute'];
-const KINDS = ['room', 'break', 'planning', 'onShift'];
+const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
+// TEACH-56 (D154): how a block repeats, as the Repeats list offers it.
+const REPEAT_CHOICES = [['weekly', 'Every week'], ['every2', 'Every 2 weeks'], ['every3', 'Every 3 weeks'], ['every4', 'Every 4 weeks'], ['dates', 'On chosen dates']];
 // What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field).
 export const LIMITS = { name: 80, email: 80, mobile: 40 };
 const DRAG_START_PX = 4; // a press that moves less than this is a click, not a drag
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 // The order of the teacher's fields and a block's, for focus on the first in error.
 const TEACHER_ORDER = ['name', 'role', 'email', 'mobile'];
-const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times'];
+const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats'];
 // A block's start and end share one error, "times".
-const BLOCK_ERROR_OF = { start: 'times', end: 'times' };
+const BLOCK_ERROR_OF = { start: 'times', end: 'times', firstDate: 'repeats', dates: 'repeats' };
 
 /** The errors worth showing while the admin is still filling a form in: only on the fields they have changed. */
 function touchedOnly(errors, ed, errorOf = {}) {
@@ -39,7 +41,12 @@ function touchedOnly(errors, ed, errorOf = {}) {
 
 const teacherKey = (id) => `teachers:teacher:${id ?? 'new'}`;
 /** A block as its form holds it (the shape a Change form opens with). */
-const formOfBlock = (b, key) => ({ key, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '' });
+const formOfBlock = (b, key) => ({ key, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '', ...repeatOfForm(b) });
+/** TEACH-56: a block's repeat as its form holds it: the chosen dates as one text, separated by commas. */
+const repeatOfForm = (b) => ({ repeats: repeatOf(b), firstDate: b.firstDate ?? '', dates: [...new Set(datesOf(b))].sort().join(',') });
+/** The block a new block's draft made: on its day (or on chosen dates), of its kind and room, at its start. */
+const madeOf = (draft) => (b) => (repeatOf(draft) === 'dates' ? repeatOf(b) === 'dates' : weekdayNumber(b.weekday) === weekdayNumber(draft.weekday))
+    && b.kind === draft.kind && (b.roomId ?? '') === (draft.kind === 'room' ? draft.roomId ?? '' : '') && b.start === draft.start;
 /** ... and a block form's: the block, or a new one on its day. */
 /** Said when an action on the usual schedule waits for a save of it still under way. */
 const SCHEDULE_SAVING = 'Still saving. Please try again in a moment.';
@@ -141,8 +148,7 @@ export default class KvellTeachers extends LightningElement {
         const draft = form?.ed.draft;
         if (form?.making && draft && !draft.id && !draft.mode && !isWaiting(form)) {
             const mine = currentBlocks(this.state.data, this.state.chosenId, this.state.today);
-            const landed = madeFrom(form, mine, (b) => weekdayNumber(b.weekday) === weekdayNumber(draft.weekday)
-                && b.kind === draft.kind && (b.roomId ?? '') === (draft.kind === 'room' ? draft.roomId ?? '' : '') && b.start === draft.start);
+            const landed = madeFrom(form, mine, madeOf(draft));
             if (landed) {
                 letGo(blockKey(this.state.chosenId, draft));
                 const ed = { draft: { ...draft, id: landed.id }, baseline: formOfBlock(landed, draft.key) };
@@ -654,8 +660,7 @@ export default class KvellTeachers extends LightningElement {
         // A new block whose save was sent before the admin left, made since: opened as that block,
         // what was typed after it sent as a change to it, never a second one (SHOW-134).
         const mine = currentBlocks(this.state.data, this.state.chosenId, this.state.today);
-        const landed = !values.id && madeFrom(held, mine, (b) => weekdayNumber(b.weekday) === weekdayNumber(held.draft.weekday)
-            && b.kind === held.draft.kind && (b.roomId ?? '') === (held.draft.kind === 'room' ? held.draft.roomId ?? '' : '') && b.start === held.draft.start);
+        const landed = !values.id && held && madeFrom(held, mine, madeOf(held.draft));
         if (landed) {
             const form = { ...held.draft, key: values.key, id: landed.id };
             this.focusNext = focus;
@@ -673,7 +678,7 @@ export default class KvellTeachers extends LightningElement {
     startBlock(event) {
         const day = Number(event.currentTarget.dataset.day);
         const status = this.finishAndKeepBlock();
-        this.openBlock({ key: ++formKeys, id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '' }, '[data-form] [data-field="kind"]', status);
+        this.openBlock({ key: ++formKeys, id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '', repeats: 'weekly', firstDate: '', dates: '' }, '[data-form] [data-field="kind"]', status);
     }
 
     /**
@@ -687,7 +692,7 @@ export default class KvellTeachers extends LightningElement {
             return;
         }
         const status = this.finishAndKeepBlock();
-        this.openBlock({ key: ++formKeys, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '' }, '[data-form] [data-field="kind"]', status);
+        this.openBlock(formOfBlock(b, ++formKeys), '[data-form] [data-field="kind"]', status);
     }
 
     /**
@@ -698,7 +703,7 @@ export default class KvellTeachers extends LightningElement {
         const { id, action } = event.currentTarget.dataset;
         const b = this.blockById(id);
         const status = this.finishAndKeepBlock();
-        const values = { key: ++formKeys, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind, roomId: b.roomId ?? '', start: b.start, end: b.end, mode: action === 'copy-block' ? 'copy' : 'move' };
+        const values = { ...formOfBlock(b, ++formKeys), mode: action === 'copy-block' ? 'copy' : 'move' };
         this.openBlock(values, '[data-form] [data-field="weekday"]', status || this.state.status);
     }
 
@@ -714,8 +719,31 @@ export default class KvellTeachers extends LightningElement {
     /** A list in the block form changed: kept in the draft only, saved once the list is left (SHOW-134). */
     typeBlock(event) {
         const { field } = event.target.dataset;
-        const groups = [['start', 'end', 'times'], ['kind', 'roomId']];
+        const groups = [['start', 'end', 'times'], ['kind', 'roomId'], ['repeats', 'firstDate', 'dates']];
         this.update({ block: typed(this.state.block, field, event.target.value, groups) });
+    }
+
+    /**
+     * TEACH-56: "Add a date" for a block on chosen dates: a date read is added to its dates (once, in
+     * order), the box empties for the next, and the block saves as any finished field does. Text that
+     * isn't a date stays in the box, said by the box, and adds nothing.
+     */
+    addBlockDate(event) {
+        const date = event.target.value;
+        if (!isDate(date)) return;
+        event.target.value = '';
+        const dates = [...new Set([...datesOf({ dates: this.state.block.ed.draft.dates }), date])].sort().join(',');
+        this.update({ block: typed(this.state.block, 'dates', dates, [['repeats', 'firstDate', 'dates']]) });
+        this.finishBlock();
+    }
+
+    /** TEACH-56: a chosen date's Remove takes it off the block's dates, and the block saves. */
+    removeBlockDate(event) {
+        const gone = event.currentTarget.dataset.date;
+        const dates = datesOf({ dates: this.state.block.ed.draft.dates }).filter((d) => d !== gone).join(',');
+        this.focusNext = '[data-form] [data-field="addDate"]';
+        this.update({ block: typed(this.state.block, 'dates', dates, [['repeats', 'firstDate', 'dates']]) });
+        this.finishBlock();
     }
 
     /** A list in the block form left: its choice saves. */
@@ -771,7 +799,7 @@ export default class KvellTeachers extends LightningElement {
             change: (p) => p.change,
             about: { kind: 'block', isNew: !form.id, teacherId, formKey: form.key, lands: plan.lands, known: idsOf(this.state.data.usualBlocks), key: blockKey(teacherId, form) },
             prefix: 'block',
-            name: form.id ? `The block ${isWeekday(day) ? `on ${DAY_NAMES[day]}` : "that isn't on a weekday"}` : `The new block on ${DAY_NAMES[form.day]}`,
+            name: blockName(form, day),
             byHand,
             // Opening a kept new block shows what stops it, and makes nothing.
             explicit: noCreate && !form.id
@@ -823,7 +851,8 @@ export default class KvellTeachers extends LightningElement {
 
     /** After a save, focus lands on the Change of the row marked Saved, or on its day's add button. */
     landedFocus(lands) {
-        return lands ? `[data-day="${lands.weekday}"] .block_saved [data-action="change"], .day[data-day="${lands.weekday}"] [data-action="add-block"]` : undefined;
+        if (lands && repeatOf(lands) === 'dates') return '.day_dates .block_saved [data-action="change"]';
+        return lands ?`[data-day="${lands.weekday}"] .block_saved [data-action="change"], .day[data-day="${lands.weekday}"] [data-action="add-block"]` : undefined;
     }
 
     /** Close the block form, by default back on its day's add button (a block on no real day has none). */
@@ -1070,9 +1099,11 @@ function isWeekday(n) {
     return Number.isInteger(n) && n >= 1 && n <= 7;
 }
 
-function sameBlock(original, fields) {
-    return original.kind === fields.kind && (original.roomId ?? null) === fields.roomId && weekdayNumber(original.weekday) === fields.weekday
-        && original.start === fields.start && original.end === fields.end;
+/** A block form's name in what is said of its save: by its day, or its chosen dates (TEACH-56). */
+function blockName(form, day) {
+    if (repeatOf(form) === 'dates') return form.id ? 'The block on chosen dates' : 'The new block on chosen dates';
+    if (!form.id) return `The new block on ${DAY_NAMES[form.day]}`;
+    return `The block ${isWeekday(day) ? `on ${DAY_NAMES[day]}` : "that isn't on a weekday"}`;
 }
 
 export function roleLabel(role, words) {
@@ -1104,7 +1135,8 @@ export function buildView(state) {
     // coverage rules never apply any other, so they are in no room at all. An inactive room is still
     // named, marked inactive.
     const open = openWeekdays(data?.center);
-    const counts = (b) => b.kind === 'room' && roomsById.has(b.roomId) && open.includes(weekdayNumber(b.weekday));
+    // A block on chosen dates (R36) places them on those dates, whatever their weekday.
+    const counts = (b) => b.kind === 'room' && roomsById.has(b.roomId) && (repeatOf(b) === 'dates' || open.includes(weekdayNumber(b.weekday)));
     const roomsOf = (teacherId) => [...new Set(currentBlocks(data, teacherId, today).filter(counts).map((b) => b.roomId))].sort(roomOrder);
     const isActiveRoom = (id) => roomsById.get(id).active !== false;
 
@@ -1249,11 +1281,15 @@ function scheduleView(state, words, rooms, roomsById) {
     const open = openWeekdays(data?.center);
     const shown = weekDays(data?.center);
     const mine = currentBlocks(data, chosenId, today);
-    const days = [...new Set([...shown, ...mine.map((b) => weekdayNumber(b.weekday)).filter(isWeekday)])].sort((a, b) => a - b);
+    const onDates = (b) => repeatOf(b) === 'dates';
+    const days = [...new Set([...shown, ...mine.filter((b) => !onDates(b)).map((b) => weekdayNumber(b.weekday)).filter(isWeekday)])].sort((a, b) => a - b);
     const rowOf = (b, dayName) => {
         const what = b.kind === 'room' ? (b.roomId ? nameOf(roomsById.get(b.roomId)) : `No ${word('room', words)} chosen`) : kindLabel(b.kind, words);
         const notes = [];
         if (b.kind === 'room' && b.roomId && roomsById.get(b.roomId)?.active === false) notes.push(`${Word('room', words)} inactive`);
+        // TEACH-56: how it repeats, when not every week.
+        const repeat = repeatWords(b, today);
+        if (repeat) notes.push(repeat);
         if (b.effectiveFrom && b.effectiveFrom > today) notes.push(`From ${monthDay(b.effectiveFrom)}`);
         if (b.effectiveUntil) notes.push(`Until ${monthDay(b.effectiveUntil)}`);
         const when = timesOf(b.start, b.end);
@@ -1283,7 +1319,7 @@ function scheduleView(state, words, rooms, roomsById) {
     };
     const order = (a, b) => String(a.start).localeCompare(String(b.start)) || String(a.end).localeCompare(String(b.end)) || String(a.id).localeCompare(String(b.id));
     const sections = days.map((day) => {
-        const blocks = mine.filter((b) => weekdayNumber(b.weekday) === day).sort(order).map((b) => rowOf(b, DAY_NAMES[day]));
+        const blocks = mine.filter((b) => !onDates(b) && weekdayNumber(b.weekday) === day).sort(order).map((b) => rowOf(b, DAY_NAMES[day]));
         const items = withForm(blocks, Boolean(block && !block.id && block.day === day));
         // The day a dragged block would land on: shaded with a full outline when it can go there
         // (D73), and saying in words what dropping would do, or why it can't (TEACH-44).
@@ -1312,7 +1348,13 @@ function scheduleView(state, words, rooms, roomsById) {
             canAdd: !(block && !block.id && block.day === day)
         };
     });
-    const odd = mine.filter((b) => !isWeekday(weekdayNumber(b.weekday))).sort(order).map((b) => rowOf(b, 'Not on a weekday'));
+    // TEACH-56: blocks on chosen dates have no weekday: listed together after the week, only when there are any.
+    const dated = mine.filter(onDates).sort((a, b) => String(datesOf(a).slice().sort()[0]).localeCompare(String(datesOf(b).slice().sort()[0])) || order(a, b)).map((b) => rowOf(b, 'On chosen dates'));
+    if (dated.length) {
+        const items = withForm(dated, false);
+        sections.push({ key: 'day-dates', day: '', className: 'day day_dates', dropNote: '', name: 'On chosen dates', note: '', blocks: dated, items, hasItems: true, empty: '', canAdd: false });
+    }
+    const odd = mine.filter((b) => !onDates(b) && !isWeekday(weekdayNumber(b.weekday))).sort(order).map((b) => rowOf(b, 'Not on a weekday'));
     if (odd.length) {
         const items = withForm(odd, false);
         sections.push({ key: 'day-odd', day: '', className: 'day', dropNote: '', name: 'Not on a weekday', note: 'These blocks need a day.', blocks: odd, items, hasItems: true, empty: '', canAdd: false });
@@ -1323,7 +1365,7 @@ function scheduleView(state, words, rooms, roomsById) {
     return {
         title: Word('usualSchedule', words),
         sections,
-        form: block ? { ...blockForm(block, errors, words, rooms, roomsById, data, open), ...heldView(state.block) } : null,
+        form: block ? { ...blockForm(block, errors, words, rooms, roomsById, data, open, today), ...heldView(state.block) } : null,
         copy: {
             source,
             targets,
@@ -1352,7 +1394,7 @@ function withForm(rows, addingHere) {
     return items;
 }
 
-function blockForm(block, errors, words, rooms, roomsById, data, open) {
+function blockForm(block, errors, words, rooms, roomsById, data, open, today) {
     const mode = block.mode ? moveForm(block, data, open) : null;
     const choices = rooms
         .filter((r) => r.active !== false || r.id === block.roomId)
@@ -1371,7 +1413,7 @@ function blockForm(block, errors, words, rooms, roomsById, data, open) {
         showMore: Boolean(block.id && !mode),
         block,
         // A new block's day is the one whose "Add to" opened it; only a block being changed can move.
-        showDay: Boolean(block.id),
+        showDay: Boolean(block.id) && (Boolean(mode) || repeatOf(block) !== 'dates'),
         // Move… and Copy… ask only for the day and times (TEACH-43, TEACH-44).
         showKind: !mode,
         // Move… and Copy… are sent by their own button; a block form saves itself (SHOW-134).
@@ -1395,6 +1437,35 @@ function blockForm(block, errors, words, rooms, roomsById, data, open) {
         timesError: errors.times ?? '',
         roomInvalid: errors.roomId ? 'true' : 'false',
         timesInvalid: errors.times ? 'true' : 'false',
-        startInvalid: Boolean(errors.times)
+        startInvalid: Boolean(errors.times),
+        ...(mode ? { showRepeats: false } : repeatForm(block, errors, today))
+    };
+}
+
+/**
+ * TEACH-56 (D154, D155): the block form's Repeats list, and only what its choice needs: a first date
+ * for every 2, 3 or 4 weeks; the dates chosen, each with its Remove, and "Add a date" for chosen
+ * dates. A repeat Kvell doesn't know stays shown as it is until another is chosen.
+ */
+function repeatForm(block, errors, today) {
+    const repeat = repeatOf(block);
+    const repeats = REPEAT_CHOICES.map(([value, label]) => ({ key: value, value, label, selected: repeat === value }));
+    if (!REPEAT_CHOICES.some(([value]) => value === repeat)) repeats.unshift({ key: 'other', value: String(repeat), label: `Repeats "${repeat}"`, selected: true });
+    const onDates = repeat === 'dates';
+    const chosen = [...new Set(datesOf({ dates: block.dates }))].sort().map((d) => {
+        const said = isDate(d) ? shortDate(d, today) : d;
+        return { key: d, value: d, label: said, removeLabel: `Remove ${said}` };
+    });
+    return {
+        showRepeats: true,
+        repeats,
+        repeatsError: errors.repeats ?? '',
+        repeatsInvalid: errors.repeats ? 'true' : 'false',
+        repeatsErrorId: 'block-repeats-error',
+        showFirstDate: ['every2', 'every3', 'every4'].includes(repeat),
+        showDates: onDates,
+        chosenDates: chosen,
+        hasChosenDates: chosen.length > 0,
+        today: today ?? ''
     };
 }

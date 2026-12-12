@@ -863,4 +863,21 @@ private class KvellDoorTest {
         Assert.isTrue(KvellDoor.when(Datetime.newInstanceGmt(2020, 1, 6, 15, 0, 0)).startsWith('on Monday, January 6 at 10:00 AM'));
         Assert.isTrue(Pattern.matches('[34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3}', KvellAnswers.supportCode('Testing', new NullPointerException())));
     }
+
+    // DATA-42 R36
+    @IsTest
+    static void theCoverCheckReadsABlocksRepeatAsTheRulesDo() {
+        Kvell_Usual_Block__c weekly = new Kvell_Usual_Block__c();
+        Assert.isTrue(KvellDoor.repeatsOnto(weekly, MONDAY));
+        // Every 2 weeks from a Thursday: its Monday-to-Sunday week is the first, never before it.
+        Kvell_Usual_Block__c every2 = new Kvell_Usual_Block__c(Repeats__c = 'Every 2 Weeks', First_Date__c = MONDAY.addDays(3));
+        Assert.isTrue(KvellDoor.repeatsOnto(every2, MONDAY));
+        Assert.isFalse(KvellDoor.repeatsOnto(every2, MONDAY.addDays(7)));
+        Assert.isTrue(KvellDoor.repeatsOnto(every2, MONDAY.addDays(14)));
+        Assert.isFalse(KvellDoor.repeatsOnto(every2, MONDAY.addDays(-14)));
+        Assert.isFalse(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Repeats__c = 'Every 3 Weeks'), MONDAY));
+        Kvell_Usual_Block__c chosen = new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-08, 2026-12-07');
+        Assert.isTrue(KvellDoor.repeatsOnto(chosen, MONDAY));
+        Assert.isFalse(KvellDoor.repeatsOnto(chosen, MONDAY.addDays(7)));
+    }
 }

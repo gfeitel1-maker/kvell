@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>First_Date_Needed</fullName>
+    <active>true</active>
+    <errorConditionFormula>(ISPICKVAL(Repeats__c, "Every 2 Weeks") || ISPICKVAL(Repeats__c, "Every 3 Weeks") || ISPICKVAL(Repeats__c, "Every 4 Weeks")) &amp;&amp; ISBLANK(First_Date__c)</errorConditionFormula>
+    <errorDisplayField>First_Date__c</errorDisplayField>
+    <errorMessage>Choose the first date it happens.</errorMessage>
+</ValidationRule>

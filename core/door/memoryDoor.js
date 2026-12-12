@@ -26,8 +26,11 @@
  * loader's date limits other than absences, covers and marked-fine rooms in range.
  *
  * Time is a clock that moves one second with each change, so `seen` from a read is never before a
- * save made earlier. Every name in any example is invented. Plain JavaScript, no imports.
+ * save made earlier. Every name in any example is invented. Plain JavaScript; its one import is the
+ * coverage rules' test of whether a usual block repeats onto a date (R36), itself plain JavaScript.
  */
+import { blockAppliesOn } from '../screens/lwc/coverageRules/coverageRules.js';
+
 const LISTS = {
     Kvell_Center__c: 'centers', Kvell_Age_Group__c: 'ageGroups', Kvell_Room__c: 'rooms', Kvell_Room_Age_Group__c: 'roomAgeGroups',
     Kvell_Daily_Count__c: 'dailyCounts', Kvell_Teacher__c: 'teachers', Kvell_Usual_Block__c: 'usualBlocks', Kvell_Absence__c: 'absences',
@@ -40,6 +43,20 @@ const DATED = ['absences', 'covers', 'overrides']; // read only in the dates ask
 const OWN = new Set(['ageGroups', 'rooms', 'teachers', 'specialDays', 'programs', 'programDays', 'messageTemplates', 'requests']);
 const CREATED = ['Kvell_Request__c', 'Kvell_Override__c']; // read with who made them and when
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const REPEATS = { 'Every Week': 'weekly', 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 'Every 4 Weeks': 'every4', 'On Chosen Dates': 'dates' };
+
+/** A usual block as Salesforce holds it, in the rules' words, for blockAppliesOn (as kvellRecords reads it). */
+function ruleBlock(b) {
+    const day = WEEKDAY_NAMES.indexOf(b.Weekday__c);
+    return {
+        weekday: day < 0 ? b.Weekday__c : day === 0 ? 7 : day,
+        effectiveFrom: b.Effective_From__c,
+        effectiveUntil: b.Effective_Until__c,
+        repeats: REPEATS[b.Repeats__c] ?? b.Repeats__c ?? 'weekly',
+        firstDate: b.First_Date__c ?? null,
+        dates: b.Dates__c ?? ''
+    };
+}
 
 class Answer extends Error {
     constructor(kind, message) {
@@ -351,10 +368,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             }
             throw changed(`${nameOf('Kvell_Teacher__c', other.Teacher__c)} is now in ${place.Name}, ${spoken(other.Start_Time__c, other.End_Time__c)}. ${who(other)} added it ${when(modified(other))}. Nothing was saved.`);
         }
-        const weekday = WEEKDAY_NAMES[new Date(`${date}T12:00:00Z`).getUTCDay()];
+        // R36, R37: a block that repeats onto the date; availability places nobody.
         for (const b of records.usualBlocks) {
-            const inEffect = (!b.Effective_From__c || b.Effective_From__c <= date) && (!b.Effective_Until__c || b.Effective_Until__c >= date);
-            if (b.Teacher__c !== teacherId || b.Weekday__c !== weekday || !inEffect || !overlaps(b.Start_Time__c, b.End_Time__c) || modified(b) <= seen) continue;
+            if (b.Teacher__c !== teacherId || b.Kind__c === 'Available' || !blockAppliesOn(ruleBlock(b), date) || !overlaps(b.Start_Time__c, b.End_Time__c) || modified(b) <= seen) continue;
             const at = b.Kind__c === 'Room' && b.Room__c ? `in ${nameOf('Kvell_Room__c', b.Room__c)}` : `on ${b.Kind__c === 'Break' ? word('break', 'break') : b.Kind__c === 'Planning' ? word('planning', 'planning time') : 'shift'}`;
             throw changed(`${who(b)} changed ${teacher.Name}'s ${word('usualSchedule', 'usual schedule')} ${when(modified(b))}. ${teacher.Name} is now ${at} at that time. Nothing was saved.`);
         }

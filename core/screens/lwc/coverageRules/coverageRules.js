@@ -18,6 +18,7 @@ const SLOT_MINUTES = 5;
  */
 export const PROBLEM_KINDS = Object.freeze([
     'badCount',
+    'badRepeat',
     'badWeekday',
     'coverDuringAbsence',
     'coverInClosedRoom',
@@ -127,6 +128,113 @@ export function isDate(value) {
     } catch {
         return false;
     }
+}
+
+// ---------- how a usual block repeats (R1, R36) ----------
+
+/**
+ * R36 (D154): how a usual block repeats. 'weekly' (every week on its weekday, the default: a block
+ * that says nothing repeats weekly), 'every2' to 'every4' (every 2, 3 or 4 weeks on its weekday,
+ * counted from its first date's week), or 'dates' (on its chosen dates only; its weekday isn't read).
+ */
+export const REPEATS = Object.freeze(['weekly', 'every2', 'every3', 'every4', 'dates']);
+const EVERY_WEEKS = { weekly: 1, every2: 2, every3: 3, every4: 4 };
+
+/** A block's repeat: 'weekly' when it says none. */
+export function repeatOf(block) {
+    const r = block?.repeats;
+    return r === undefined || r === null || r === '' ? 'weekly' : r;
+}
+
+/** A block's chosen dates as a list, however they arrive (a list, or dates separated by commas). */
+export function datesOf(block) {
+    const d = block?.dates;
+    if (Array.isArray(d)) return d;
+    if (typeof d === 'string') return d.split(',').map((x) => x.trim()).filter(Boolean);
+    return [];
+}
+
+/**
+ * R1, R36: why a usual block can never apply, as a problem kind, or null when it can: a weekday that
+ * isn't 1 to 7 (badWeekday; not read for chosen dates), an effective, first or chosen date that isn't
+ * a real date (notADate), its last effective date before its first (untilBeforeFrom), or a repeat Kvell
+ * doesn't know, a rotation with no first date, or chosen dates with none chosen (badRepeat).
+ */
+export function usualBlockRefusal(block) {
+    const repeat = repeatOf(block);
+    if (!REPEATS.includes(repeat)) return 'badRepeat';
+    const weekday = wholeNumber(block.weekday);
+    if (repeat !== 'dates' && !(Number.isInteger(weekday) && weekday >= 1 && weekday <= 7)) return 'badWeekday';
+    if ([block.effectiveFrom, block.effectiveUntil].some((d) => d && !isDate(d))) return 'notADate';
+    if (repeat === 'dates') {
+        const dates = datesOf(block);
+        if (!dates.length) return 'badRepeat';
+        if (dates.some((d) => !isDate(d))) return 'notADate';
+    } else if (repeat !== 'weekly') {
+        if (!block.firstDate) return 'badRepeat';
+        if (!isDate(block.firstDate)) return 'notADate';
+    }
+    if (block.effectiveFrom && block.effectiveUntil && block.effectiveUntil < block.effectiveFrom) return 'untilBeforeFrom';
+    return null;
+}
+
+/** Days since 1970-01-01 of a real date. */
+function dayNumber(date) {
+    return Date.parse(`${date}T00:00:00Z`) / 86400000;
+}
+
+/** The Monday starting a date's week, as a day number. */
+function weekStartOf(date) {
+    return dayNumber(date) - (weekdayOf(date) - 1);
+}
+
+/**
+ * R1, R36: whether a usual block applies on a date: the one test every screen and every part uses
+ * (Windows and Cloudflare through the door in memory). It applies within its effective dates (both
+ * ends included) and, by its repeat: every week on its weekday; every 2, 3 or 4 weeks on its weekday,
+ * in its first date's week (weeks run Monday to Sunday) and every 2, 3 or 4 weeks after, never before
+ * that week; or on its chosen dates only. A block that can never apply (usualBlockRefusal) applies on
+ * no date. Its kind isn't read: whether it places anyone is the caller's (availability never does, R37).
+ */
+export function blockAppliesOn(block, date) {
+    if (!block || !isDate(date) || usualBlockRefusal(block)) return false;
+    return repeatsOnto(block, date, weekdayOf(date));
+}
+
+/** blockAppliesOn for a block already known to be usable, with the date's weekday known. */
+function repeatsOnto(block, date, weekday) {
+    if (block.effectiveFrom && date < block.effectiveFrom) return false;
+    if (block.effectiveUntil && date > block.effectiveUntil) return false;
+    const repeat = repeatOf(block);
+    if (repeat === 'dates') return datesOf(block).includes(date);
+    if (wholeNumber(block.weekday) !== weekday) return false;
+    const every = EVERY_WEEKS[repeat];
+    if (every === 1) return true;
+    const weeks = (weekStartOf(date) - weekStartOf(block.firstDate)) / 7;
+    return weeks >= 0 && weeks % every === 0;
+}
+
+/**
+ * R36: whether two usual blocks can ever fall on the same date (their times aside), for a screen that
+ * refuses a block over another of the same layer: checked date by date over 12 weeks (every
+ * rotation's whole cycle) from the later of their starts, or over the chosen dates.
+ */
+export function blocksMeet(a, b) {
+    if (usualBlockRefusal(a) || usualBlockRefusal(b)) return false;
+    const chosen = [a, b].find((x) => repeatOf(x) === 'dates');
+    if (chosen) return datesOf(chosen).some((d) => blockAppliesOn(a, d) && blockAppliesOn(b, d));
+    const day = wholeNumber(a.weekday);
+    if (day !== wholeNumber(b.weekday)) return false;
+    const starts = [a.effectiveFrom, b.effectiveFrom, a.firstDate, b.firstDate].filter(Boolean).sort();
+    let date = starts.length ? starts[starts.length - 1] : '2001-01-01';
+    date = addDays(date, (day - weekdayOf(date) + 7) % 7);
+    for (let i = 0; i < 12; i++, date = addDays(date, 7)) if (blockAppliesOn(a, date) && blockAppliesOn(b, date)) return true;
+    return false;
+}
+
+/** R37 (D154): a usual block of kind "available": when a teacher can be called in. It places nobody. */
+export function isAvailability(block) {
+    return block?.kind === 'available';
 }
 
 function slotRange(start, end) {
@@ -292,7 +400,8 @@ function prepare(data, date) {
         teachersById: new Map(teachers.map((t) => [t.id, t])),
         // Sorted by id so the result never depends on the order records arrive in. A weekday sent
         // as text ("1", as a picklist may send it) is read as the number.
-        usualBlocks: sortRecords(data.usualBlocks ?? []).map((b) => ({ ...b, weekday: wholeNumber(b.weekday) })),
+        // R37: availability places nobody, so the blocks that place someone are kept apart (usualBlocks, below).
+        allBlocks: sortRecords(data.usualBlocks ?? []).map((b) => ({ ...b, weekday: wholeNumber(b.weekday) })),
         blocksByTeacher: new Map(),
         absences: sortRecords((data.absences ?? []).filter((a) => a.date === date)),
         // R29: a cover names a room or a special program; inside the rules both are its place (roomId).
@@ -304,6 +413,7 @@ function prepare(data, date) {
         scheduled: new Set(),
         seen
     };
+    ctx.usualBlocks = ctx.allBlocks.filter((b) => !isAvailability(b));
     // Each teacher's usual blocks, still in id order, so a teacher's day doesn't search every block.
     for (const b of ctx.usualBlocks) {
         if (!ctx.blocksByTeacher.has(b.teacherId)) ctx.blocksByTeacher.set(b.teacherId, []);
@@ -453,24 +563,23 @@ function wholeNumber(value) {
 }
 
 /**
- * R1, R12: a usual block's weekday is 1 to 7 and its effective dates are real dates in order;
- * otherwise it can never apply, so it's shown. R10: identical breaks, planning or on-shift blocks
- * for one teacher on one day count once and are flagged (identical room blocks are caught by slot).
+ * R1, R12, R36: a usual block's weekday is 1 to 7 (unless it is on chosen dates), its dates are real
+ * dates in order and its repeat is one Kvell knows (usualBlockRefusal); otherwise it can never apply,
+ * so it's shown, availability too (R37). Flagged under R36 when it repeats other than weekly, else R1.
+ * R10: identical breaks, planning or on-shift blocks for one teacher on one day count once and are
+ * flagged (identical room blocks are caught by slot); availability is never a duplicate.
  */
 function checkUsualBlocks(ctx) {
     const today = new Map();
-    for (const b of ctx.usualBlocks) {
-        const badDate = [b.effectiveFrom, b.effectiveUntil].some((d) => d && !isDate(d));
-        let refused = null;
-        if (!(Number.isInteger(b.weekday) && b.weekday >= 1 && b.weekday <= 7)) refused = 'badWeekday';
-        else if (badDate) refused = 'notADate';
-        else if (b.effectiveFrom && b.effectiveUntil && b.effectiveUntil < b.effectiveFrom) refused = 'untilBeforeFrom';
+    for (const b of ctx.allBlocks) {
+        const refused = usualBlockRefusal(b);
         if (refused) {
-            problem(ctx, { rule: 'R1', kind: refused, recordKind: 'usualBlock', recordId: b.id });
+            const rule = refused === 'badRepeat' || repeatOf(b) !== 'weekly' ? 'R36' : 'R1';
+            problem(ctx, { rule, kind: refused, recordKind: 'usualBlock', recordId: b.id });
             b.neverApplies = true;
         }
         // Blocks of a teacher who is inactive or unknown are ignored and flagged once (R5, R12), not also as duplicates.
-        if (b.kind === 'room' || !blockApplies(b, ctx) || !ctx.teachersById.get(b.teacherId)?.active) continue;
+        if (b.kind === 'room' || isAvailability(b) || !blockApplies(b, ctx) || !ctx.teachersById.get(b.teacherId)?.active) continue;
         const key = `${b.teacherId}|${b.kind}|${b.start}|${b.end}`;
         if (today.has(key)) {
             problem(ctx, { rule: 'R10', kind: 'duplicate', teacherId: b.teacherId, recordKind: 'usualBlock', recordIds: [today.get(key), b.id], start: b.start, end: b.end });
@@ -482,7 +591,7 @@ function checkUsualBlocks(ctx) {
 
 /** R12: a usual block, absence or cover naming a teacher who isn't on the list is shown, not dropped quietly. */
 function checkTeacherLinks(ctx) {
-    const lists = [['usualBlock', ctx.usualBlocks], ['absence', ctx.absences], ['cover', ctx.covers]];
+    const lists = [['usualBlock', ctx.allBlocks], ['absence', ctx.absences], ['cover', ctx.covers]];
     for (const [recordKind, records] of lists) {
         for (const r of records) {
             if (!ctx.teachersById.has(r.teacherId)) problem(ctx, { rule: 'R12', kind: 'unknownTeacher', recordKind, recordId: r.id });
@@ -818,13 +927,10 @@ function validRecord(ctx, record, recordKind, hours) {
     return true;
 }
 
-/** R1: a usual block applies when its weekday matches and the date is within its effective dates. */
+/** R1, R36: a usual block applies on the day planned when it repeats onto it (as blockAppliesOn). */
 function blockApplies(block, ctx) {
     if (block.neverApplies) return false;
-    if (block.weekday !== ctx.weekday) return false;
-    if (block.effectiveFrom && ctx.date < block.effectiveFrom) return false;
-    if (block.effectiveUntil && ctx.date > block.effectiveUntil) return false;
-    return true;
+    return repeatsOnto(block, ctx.date, ctx.weekday);
 }
 
 /**
@@ -1449,8 +1555,28 @@ export function coverOptions(data, date, roomId, start, end) {
         teacherId: teacher.id,
         name: teacher.name,
         facts: factsInWindow(work.plan, teacher.id, roomId, start, end),
-        effects: effectsOf(work, teacher, roomId, start, end)
+        effects: effectsOf(work, teacher, roomId, start, end),
+        available: availableTimes(work.ctx, teacher.id)
     }));
+}
+
+/**
+ * R37 (D154): when a teacher is available that day, from their "available" blocks that repeat onto
+ * it, as [{ start, end }] in time order, overlapping or touching times joined; [] when none. A plain
+ * fact for Assign cover: it never moves anyone between groups, nor orders, filters or marks anyone (D23).
+ */
+function availableTimes(ctx, teacherId) {
+    const times = ctx.allBlocks
+        .filter((b) => b.teacherId === teacherId && isAvailability(b) && blockApplies(b, ctx) && !checkTimes(b.start, b.end))
+        .map((b) => [toMinutes(b.start), toMinutes(b.end)])
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const joined = [];
+    for (const [from, to] of times) {
+        const last = joined[joined.length - 1];
+        if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+        else joined.push([from, to]);
+    }
+    return joined.map(([from, to]) => ({ start: toTime(from), end: toTime(to) }));
 }
 
 /**

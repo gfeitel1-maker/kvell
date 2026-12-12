@@ -187,6 +187,30 @@
                                                     <c-kvell-time-field data-field="end" label="End" value={view.schedule.form.block.end} error={view.schedule.form.timesError}
                                                         data-invalid={view.schedule.form.timesInvalid} onchange={editBlock}></c-kvell-time-field>
                                                 </div>
+                                                <!-- TEACH-56: how it repeats, and only what that choice needs. -->
+                                                <label lwc:if={view.schedule.form.showRepeats} class="kv-field">
+                                                    <span>Repeats</span>
+                                                    <select class="kv-select" data-field="repeats" data-value={view.schedule.form.block.repeats} aria-invalid={view.schedule.form.repeatsInvalid}
+                                                        aria-describedby={view.schedule.form.repeatsErrorId} onchange={typeBlock} onfocusout={finishBlockField}>
+                                                        <template for:each={view.schedule.form.repeats} for:item="r">
+                                                            <option key={r.key} value={r.value} selected={r.selected}>{r.label}</option>
+                                                        </template>
+                                                    </select>
+                                                    <span lwc:if={view.schedule.form.repeatsError} id={view.schedule.form.repeatsErrorId} class="kv-error">{view.schedule.form.repeatsError}</span>
+                                                </label>
+                                                <c-kvell-date-field lwc:if={view.schedule.form.showFirstDate} data-field="firstDate" label="First date" hint="A date in the first week it happens."
+                                                    value={view.schedule.form.block.firstDate} today={view.schedule.form.today} data-invalid={view.schedule.form.repeatsInvalid} onchange={editBlock}></c-kvell-date-field>
+                                                <div lwc:if={view.schedule.form.showDates} class="block-dates" data-dates>
+                                                    <ul lwc:if={view.schedule.form.hasChosenDates} class="chosen-dates" aria-label="Dates chosen">
+                                                        <template for:each={view.schedule.form.chosenDates} for:item="d">
+                                                            <li key={d.key} class="kv-tag chosen-date">{d.label}
+                                                                <button class="kv-button kv-button_text kv-focus kv-button_small" data-action="remove-date" data-date={d.value}
+                                                                    aria-label={d.removeLabel} onclick={removeBlockDate}>Remove</button>
+                                                            </li>
+                                                        </template>
+                                                    </ul>
+                                                    <c-kvell-date-field data-field="addDate" label="Add a date" value="" today={view.schedule.form.today} onchange={addBlockDate}></c-kvell-date-field>
+                                                </div>
                                             </div>
                                             <div lwc:if={view.schedule.form.isMove} class="kv-actions">
                                                 <button class="kv-button kv-focus" data-action="save-block" aria-disabled={blockSaveWaiting} onclick={saveMoveForm}>{view.schedule.form.saveLabel}</button>

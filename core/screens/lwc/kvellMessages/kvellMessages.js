@@ -1,4 +1,4 @@
-import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates, programDayDates, dayStatus, usualRoomBlocks } from 'c/coverageRules';
+import { planDay, addDays, toMinutes, toTime, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability } from 'c/coverageRules';
 import { word, aWord } from 'c/kvellWords';
 import { toTeacher } from 'c/kvellWhere';
 import { isHeld } from 'c/coverageHeld';
@@ -62,9 +62,10 @@ export function sameDay(a, b) {
 
 /**
  * MSG-2, MSG-3: the teachers and dates a change may move. A cover moves its teacher on its date
- * (before and after a change to it); a usual block moves its teacher on each matching weekday from
- * today for USUAL_DAYS days; a special day may move anyone on its date. Every other change (child
- * counts, absences, requests, rooms, teachers' details, the center) moves nobody here.
+ * (before and after a change to it); a usual block moves its teacher on each date from today for
+ * USUAL_DAYS days it repeats onto, before or after the change (R36; availability moves nobody,
+ * R37); a special day may move anyone on its date. Every other change (child counts, absences,
+ * requests, rooms, teachers' details, the center) moves nobody here.
  * Returns [{ teacherId (null: everyone), date }].
  */
 export function touchedBy(change, before, today) {
@@ -83,10 +84,10 @@ export function touchedBy(change, before, today) {
         const was = (before?.usualBlocks ?? []).find((b) => b.id === id);
         const out = [];
         for (const block of [was, now && { ...was, ...now }]) {
-            if (!block?.teacherId) continue;
+            if (!block?.teacherId || isAvailability(block)) continue;
             for (let i = 0; i < USUAL_DAYS; i++) {
                 const date = addDays(today, i);
-                if (weekdayOf(date) === Number(block.weekday)) out.push({ teacherId: block.teacherId, date });
+                if (blockAppliesOn(block, date)) out.push({ teacherId: block.teacherId, date });
             }
         }
         return out;

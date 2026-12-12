@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Kind__c</fullName>
-    <description>Room counts toward that room; break and planning count toward none; on shift means at work, not in a room.</description>
+    <description>Room counts toward that room; break and planning count toward none; on shift means at work, not in a room; available means free to be called in (R37), placing the teacher nowhere.</description>
     <inlineHelpText>Pick what the teacher is doing.</inlineHelpText>
     <label>Kind</label>
     <required>true</required>
@@ -30,6 +30,11 @@
                 <fullName>On Shift</fullName>
                 <default>false</default>
                 <label>On Shift</label>
+            </value>
+            <value>
+                <fullName>Available</fullName>
+                <default>false</default>
+                <label>Available</label>
             </value>
         </valueSetDefinition>
     </valueSet>
