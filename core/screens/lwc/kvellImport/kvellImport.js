@@ -247,6 +247,7 @@ export default class KvellImport extends LightningElement {
             id: q.id,
             text: q.text,
             legendId: `q-${q.id}`.replace(/[^\w-]/g, '_'),
+            textId: `t-${q.id}`.replace(/[^\w-]/g, '_'),
             rows: `${q.section}, ${q.rows.length === 1 ? 'row' : 'rows'} ${q.rows.join(', ')}`,
             answered: q.answer !== undefined,
             // A question answered by typing a number (a new room's children, IMPORT-35).
@@ -255,6 +256,8 @@ export default class KvellImport extends LightningElement {
             errorId: `e-${q.id}`.replace(/[^\w-]/g, '_'),
             error: q.number && q.given && q.answer === undefined ? `"${q.given}" isn't a number of children. Write a whole number of 0 or more.` : '',
             invalid: q.number && q.given && q.answer === undefined ? 'true' : null,
+            // The box names the error only while there is one; the error is announced as it appears.
+            describedBy: q.number && q.given && q.answer === undefined ? `e-${q.id}`.replace(/[^\w-]/g, '_') : null,
             choices: q.choices.map((c) => ({ key: `${q.id}|${c.value}`, value: c.value, label: c.label, checked: q.answer === c.value, name: q.id }))
         }));
     }

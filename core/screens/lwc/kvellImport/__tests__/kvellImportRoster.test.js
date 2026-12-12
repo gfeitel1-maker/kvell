@@ -57,16 +57,23 @@ describe('IMPORT-33 a roster through the import screen', () => {
         await answer(el, 'roster-room:robins', 'new');
         // The new room's children are typed; what isn't a number is said, and Save waits.
         const box = $(el, 'input[data-question="roster-room-children:robins"]');
-        expect(box.getAttribute('aria-label')).toBe('How many children are in "Robins"? A new room needs its number of children.');
+        // Named by the question itself, not a copy of it; the error is announced and described only while it is there.
+        expect(box.hasAttribute('aria-label')).toBe(false);
+        expect($(el, `[id="${box.getAttribute('aria-labelledby')}"]`).textContent).toBe('How many children are in "Robins"? A new room needs its number of children.');
+        expect(box.hasAttribute('aria-describedby')).toBe(false);
+        expect($(el, '.number [aria-live="polite"]')).not.toBeNull();
         await answer(el, 'roster-room-children:robins', 'twelve');
-        expect($(el, '.number .kv-error').textContent).toBe('"twelve" isn\'t a number of children. Write a whole number of 0 or more.');
-        expect($(el, 'input[data-question="roster-room-children:robins"]').getAttribute('aria-invalid')).toBe('true');
+        expect($(el, '.number [aria-live="polite"] .kv-error').textContent).toBe('"twelve" isn\'t a number of children. Write a whole number of 0 or more.');
+        const typed = $(el, 'input[data-question="roster-room-children:robins"]');
+        expect(typed.getAttribute('aria-invalid')).toBe('true');
+        expect($(el, `[id="${typed.getAttribute('aria-describedby')}"]`).textContent).toBe($(el, '.number .kv-error').textContent);
         expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBe('true');
         await answer(el, 'roster-room-children:robins', '12');
         expect($(el, '.number .kv-error')).toBeNull();
+        expect($(el, 'input[data-question="roster-room-children:robins"]').hasAttribute('aria-describedby')).toBe(false);
         expect($(el, '.questions-title').textContent).toBe('Questions · all answered');
         expect(text(el)).toContain('Row 2: add the room Robins, 12 children.');
-        expect(text(el)).toContain("Row 3: add Fay Rowe's Monday to Friday, Robins 7:30 AM to 5:30 PM.");
+        expect(text(el)).toContain("Row 3: add Fay Rowe's Monday to Friday, Robins 7:30 AM to 5:30 PM (the center's hours).");
         expect($(el, '.messages-note').textContent).toBe("Teachers won't be messaged about this import.");
         $(el, '[data-action="save"]').click();
         await host.settle();

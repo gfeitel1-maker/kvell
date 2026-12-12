@@ -481,10 +481,10 @@ describe('IMPORT-33 a one-sheet roster adds the teachers and places them', () =>
         const s = section(p, 'roster');
         expect(texts(s.adds)).toEqual([
             'Row 2: add Eli Newman, assistant.',
-            "Row 2: add Eli Newman's Monday to Wednesday, Pre-K 7:00 AM to 6:00 PM.",
-            "Row 3: add Eli Newman's Thursday and Friday, Toddlers 7:00 AM to 6:00 PM.",
-            "Row 4: add Ana Example's Monday to Friday, Toddlers 7:00 AM to 6:00 PM.",
-            "Row 5: add Ben Sample's Monday to Friday, Pre-K 7:00 AM to 6:00 PM."
+            "Row 2: add Eli Newman's Monday to Wednesday, Pre-K 7:00 AM to 6:00 PM (the center's hours).",
+            "Row 3: add Eli Newman's Thursday and Friday, Toddlers 7:00 AM to 6:00 PM (the center's hours).",
+            "Row 4: add Ana Example's Monday to Friday, Toddlers 7:00 AM to 6:00 PM (the center's hours).",
+            "Row 5: add Ben Sample's Monday to Friday, Pre-K 7:00 AM to 6:00 PM (the center's hours)."
         ]);
         expect(texts(s.changes)).toEqual(['Row 4: Ana Example: email from none to ana@example.invalid.']);
         expect(texts(s.problems)).toEqual(["Row 3: Eli Newman's role differs from row 2, so Kvell used row 2."]);
@@ -556,7 +556,7 @@ describe('IMPORT-34 where a roster places each teacher', () => {
     });
 
     test('IMPORT-34 days and times are read and refused as the usual week\'s are', () => {
-        const p = plan({ Roster: [ROSTER, ['Eli Newman', 'Lead', 'Pre-K', 'Someday'], ['Fay Rowe', 'Lead', 'Pre-K', 'Mon', 'soon'], ['Gus Hale', 'Lead', 'Pre-K', 'Mon', '09:02'], ['Hal Ives', 'Lead', 'Pre-K', 'Mon', '19:00']] }, { data: smallCenter({ usualBlocks: [] }) });
+        const p = plan({ Roster: [ROSTER, ['Eli Newman', 'Lead', 'Pre-K', 'Someday'], ['Fay Rowe', 'Lead', 'Pre-K', 'Mon', 'soon'], ['Gus Hale', 'Lead', 'Pre-K', 'Mon', '09:02'], ['Hal Ives', 'Lead', 'Pre-K', 'Mon', '12:00', '09:00']] }, { data: smallCenter({ usualBlocks: [] }) });
         expect(texts(section(p, 'roster').problems)).toEqual([
             'Row 2: "Someday" isn\'t a day Kvell can read. Write a day such as Monday, or days such as Monday to Friday.',
             'Row 3: "soon" isn\'t a time. Write it like 7:30 AM.',
@@ -589,7 +589,8 @@ describe('IMPORT-34 where a roster places each teacher', () => {
         const sheets = { Roster: [ROSTER, ['Ana Example', 'Lead', 'Toddlers', 'Monday'], ['Dov Test', 'Lead', 'Toddlers', 'Monday']] };
         const asked = plan(sheets);
         expect(texts(section(asked, 'roster').same)).toEqual(["Row 2: Ana Example's Monday, Toddlers 7:00 AM to 6:00 PM", 'Row 3: Dov Test']);
-        expect(asked.questions.map((q) => [q.id, q.text])).toEqual([['week:t-dov', 'The file has a different usual schedule for Dov Test on Monday. Which one is right?']]);
+        // The question shows both weeks, and that the file's times are the center's hours.
+        expect(asked.questions.map((q) => [q.id, q.text])).toEqual([['week:t-dov', "The file has a different usual schedule for Dov Test on Monday. The file: Toddlers 7:00 AM to 6:00 PM (the center's hours). Now: Pre-K 7:00 AM to 6:00 PM. Which one is right?"]]);
         const replaced = plan(sheets, { answers: { 'week:t-dov': 'replace' } });
         expect(texts(section(replaced, 'roster').changes)).toEqual(["Row 3: Dov Test's Monday Pre-K 7:00 AM to 6:00 PM ends yesterday."]);
     });
@@ -600,7 +601,7 @@ describe('IMPORT-34 where a roster places each teacher', () => {
         const sheets = { Roster: [ROSTER, ['Dov Test', 'Lead', 'Toddlers', 'Mon, Tue']] };
         // Tuesday holds only planning time, so only Monday's room differs.
         const asked = plan(sheets, { data });
-        expect(asked.questions.map((q) => q.text)).toEqual(['The file has a different usual schedule for Dov Test on Monday. Which one is right?']);
+        expect(asked.questions.map((q) => q.id)).toEqual(['week:t-dov']);
         const replaced = plan(sheets, { data, answers: { 'week:t-dov': 'replace' } });
         expect(replaced.steps.ends.map((x) => x.block.id)).toEqual(['b4']);
         expect(blocksOf(replaced)).toEqual([['r-tod', 1, '07:00', '18:00'], ['r-tod', 2, '07:00', '18:00']]);
@@ -693,5 +694,114 @@ describe('IMPORT-36 the columns Kvell doesn\'t read are named', () => {
         ]);
         // A sheet skipped as a whole is named as not read instead (IMPORT-5).
         expect(plan({ Rooms: [['Room', 'Paint colour']] }).unread).toEqual([]);
+    });
+});
+
+describe('IMPORT-33 IMPORT-34 IMPORT-35 a roster never makes up a week Kvell already holds', () => {
+    const ROSTER = ['Name', 'Role', 'Room', 'Days', 'Starts', 'Ends'];
+    // Ana is in Toddlers 7:30 to 3:30 every weekday, with a split Wednesday; the center is open 7 to 6.
+    const held = () => {
+        const data = smallCenter();
+        const block = (id, weekday, start, end) => ({ id, teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday, start, end });
+        data.usualBlocks = [block('a1', 1, '07:30', '15:30'), block('a2', 2, '07:30', '15:30'), block('a3a', 3, '07:30', '11:00'), block('a3b', 3, '12:00', '15:30'), block('a4', 4, '07:30', '15:30')];
+        return data;
+    };
+
+    test('IMPORT-34 IMPORT-7 no days or times for a room Kvell already has them in: the days and blocks Kvell holds, the same, nothing asked', () => {
+        const p = plan({ Roster: [ROSTER, ['Ana Example', 'Lead', 'Toddlers'], ['Ana Example', 'Lead', 'Toddlers', 'Wed']] }, { data: held() });
+        expect(p.questions).toEqual([]);
+        expect([p.steps.blocks, p.steps.ends]).toEqual([[], []]);
+        expect(texts(section(p, 'roster').same)).toEqual([
+            "Row 2: Ana Example's Monday, Tuesday and Thursday, Toddlers 7:30 AM to 3:30 PM",
+            "Row 2: Ana Example's Wednesday, Toddlers 7:30 AM to 11:00 AM",
+            "Row 2: Ana Example's Wednesday, Toddlers 12:00 PM to 3:30 PM"
+        ]);
+        expect(texts(section(p, 'roster').problems)).toEqual(['Row 3: Wednesday repeats row 2, so Kvell used it once.']);
+    });
+
+    test('IMPORT-34 IMPORT-7 a day Kvell holds nothing for them in that room is filled from the hours; a time given is used with the other from their block; the question shows both and whose hours', () => {
+        const friday = plan({ Roster: [ROSTER, ['Ana Example', 'Lead', 'Toddlers', 'Thu, Fri']] }, { data: held() });
+        expect(friday.questions).toEqual([]);
+        expect(texts(section(friday, 'roster').adds)).toEqual(["Row 2: add Ana Example's Friday, Toddlers 7:00 AM to 6:00 PM (the center's hours)."]);
+        const later = plan({ Roster: [ROSTER, ['Ana Example', 'Lead', 'Toddlers', 'Mon', '8:00 AM']] }, { data: held() });
+        expect(later.questions.map((q) => q.text)).toEqual(['The file has a different usual schedule for Ana Example on Monday. The file: Toddlers 8:00 AM to 3:30 PM. Now: Toddlers 7:30 AM to 3:30 PM. Which one is right?']);
+        const data = held();
+        data.rooms[1] = { ...data.rooms[1], openTime: '08:30', closeTime: '17:00' };
+        const moved = plan({ Roster: [ROSTER, ['Ana Example', 'Lead', 'Pre-K', 'Mon']] }, { data });
+        expect(moved.questions.map((q) => q.text)).toEqual(["The file has a different usual schedule for Ana Example on Monday. The file: Pre-K 8:30 AM to 5:00 PM (the room's hours). Now: Toddlers 7:30 AM to 3:30 PM. Which one is right?"]);
+    });
+
+    test('IMPORT-34 a teacher\'s rows that would put them in two rooms at once are not placed, said in one line; rows with their own times that don\'t overlap are placed', () => {
+        const p = plan({ Roster: [ROSTER, ['Eli Newman', 'Lead', 'Toddlers'], ['Eli Newman', 'Lead', 'Pre-K'], ['Fay Rowe', 'Lead', 'Toddlers', 'Mon', '7:00 AM', '12:00 PM'], ['Fay Rowe', 'Lead', 'Pre-K', 'Mon', '12:00 PM', '6:00 PM'], ['Gus Hale', 'Lead', 'Toddlers', 'Mon', '7:00 AM', '12:00 PM'], ['Gus Hale', 'Lead', 'Pre-K', 'Mon']] }, { data: smallCenter({ usualBlocks: [] }) });
+        expect(texts(section(p, 'roster').problems)).toEqual([
+            'Rows 2 and 3: Eli Newman would be in Toddlers and Pre-K at the same time (a row with no days or times takes the whole day), so rows 2 and 3 aren\'t placed. Add days or times to place them.',
+            'Rows 6 and 7: Gus Hale would be in Toddlers and Pre-K at the same time (a row with no days or times takes the whole day), so row 7 isn\'t placed. Add days or times to place them.'
+        ]);
+        expect(p.steps.blocks.map((x) => [x.block.teacher.name, x.block.room.id, x.block.start, x.block.end])).toEqual([
+            ['Fay Rowe', 'r-tod', '07:00', '12:00'],
+            ['Fay Rowe', 'r-pre', '12:00', '18:00'],
+            ['Gus Hale', 'r-tod', '07:00', '12:00']
+        ]);
+        expect(p.steps.teachers).toHaveLength(3);
+        const both = plan({ Roster: [ROSTER, ['Eli Newman', 'Lead', 'Toddlers', 'Mon', '7:00 AM', '12:00 PM'], ['Eli Newman', 'Lead', 'Pre-K', 'Mon', '11:00 AM', '1:00 PM']] }, { data: smallCenter({ usualBlocks: [] }) });
+        expect(texts(section(both, 'roster').problems)).toEqual(["Rows 2 and 3: Eli Newman would be in Toddlers and Pre-K at the same time, so rows 2 and 3 aren't placed. Add days or times to place them."]);
+    });
+
+    test('IMPORT-34 TEACH-41 days the center is closed and times outside its hours (or the room\'s own) are refused in words; a start after closing or an end before opening is said plainly', () => {
+        const data = smallCenter({ usualBlocks: [] });
+        data.rooms[1] = { ...data.rooms[1], openTime: '08:30' };
+        const p = plan({
+            Roster: [ROSTER, ['Eli Newman', 'Lead', 'Toddlers', 'Sat, Mon'], ['Fay Rowe', 'Lead', 'Toddlers', 'Tue', '6:00 AM', '2:00 PM'], ['Gus Hale', 'Lead', 'Pre-K', 'Tue', '8:00 AM', '2:00 PM'], ['Hal Ives', 'Lead', 'Toddlers', 'Wed', '7:00 PM'], ['Ivy Jun', 'Lead', 'Pre-K', 'Wed', null, '8:00 AM']]
+        }, { data });
+        expect(texts(section(p, 'roster').problems)).toEqual([
+            'Row 2: the center is closed on Saturday, so Kvell left it out.',
+            "Row 3: 6:00 AM to 2:00 PM is outside the center's hours (7:00 AM to 6:00 PM), so it isn't placed.",
+            "Row 4: 8:00 AM to 2:00 PM is outside the room's hours (8:30 AM to 6:00 PM), so it isn't placed.",
+            'Row 5: it starts at 7:00 PM, after the center closes at 6:00 PM. Write the Ends.',
+            'Row 6: it ends at 8:00 AM, before the room opens at 8:30 AM. Write the Starts.'
+        ]);
+        expect(p.steps.blocks.map((x) => [x.block.teacher.name, x.block.weekday])).toEqual([['Eli Newman', 1]]);
+    });
+
+    test('IMPORT-34 IMPORT-10 a repeated row is said once for the row, not once a day', () => {
+        const p = plan({ Roster: [ROSTER, ['Eli Newman', 'Lead', 'Toddlers'], ['Eli Newman', 'Lead', 'toddlers']] }, { data: smallCenter({ usualBlocks: [] }) });
+        expect(texts(section(p, 'roster').problems)).toEqual(['Row 3: Monday to Friday repeat row 2, so Kvell used them once.']);
+        expect(p.steps.blocks).toHaveLength(5);
+        const week = plan({ 'Usual week': [WEEK, ['Ana Example', 'Mon-Wed', 'Room', 'Pre-K', '08:00', '12:00'], ['Ana Example', 'Mon-Fri', 'Room', 'Pre-K', '08:00', '12:00']] }, { data: smallCenter({ usualBlocks: [] }) });
+        expect(texts(section(week, 'usualWeek').problems)).toEqual(['Row 3: Monday to Wednesday repeat row 2, so Kvell used them once.']);
+    });
+
+    test('IMPORT-33 IMPORT-5 a What column, or days with starts and ends, keeps a sheet the usual week; a room column is only a whole heading', () => {
+        const kinds = (sheets) => plan(sheets).sections.map((s) => s.kind);
+        expect(kinds({ Sheet1: [['Teacher', 'Role', 'Days', 'What', 'Room', 'Starts', 'Ends']] })).toEqual(['usualWeek']);
+        expect(kinds({ Sheet1: [['Name', 'Role', 'Days', 'Room', 'Starts', 'Ends']] })).toEqual(['usualWeek']);
+        expect(kinds({ Sheet1: [['Name', 'Role', 'Classroom notes']] })).toEqual(['teachers']);
+        expect(plan({ Teachers: [['Name', 'Role', 'Classroom notes']] }).unread).toEqual([{ file: 'center.xlsx', sheet: 'Teachers', columns: ['Classroom notes'] }]);
+        expect(kinds({ Sheet1: [['Name', 'Role', 'Room name']] })).toEqual(['roster']);
+    });
+
+    test('IMPORT-35 the usual week can use a room the roster adds, or the room a roster\'s typo was matched to, and waits on its question', () => {
+        const sheets = (room) => ({ Roster: [['Name', 'Role', 'Room'], ['Eli Newman', 'Lead', room]], 'Usual week': [WEEK, ['Ana Example', 'Tue', 'Room', room, '08:00', '12:00']] });
+        const data = () => smallCenter({ usualBlocks: [] });
+        expect(section(plan(sheets('Sunflowers'), { data: data() }), 'usualWeek').waiting).toEqual([2]);
+        const added = plan(sheets('Sunflowers'), { data: data(), answers: { 'roster-room:sunflowers': 'new', 'roster-room-children:sunflowers': '9', 'roster-room-group:sunflowers': 'none' } });
+        expect(added.steps.blocks.filter((x) => x.block.teacher.id === 't-ana').map((x) => x.block.room)).toEqual([{ name: 'Sunflowers' }]);
+        const typo = plan(sheets('Todlers'), { data: data(), answers: { 'roster-room:todlers': 'is:r-tod' } });
+        expect(typo.steps.blocks.filter((x) => x.block.teacher.id === 't-ana').map((x) => x.block.room)).toEqual([{ id: 'r-tod' }]);
+        const left = plan(sheets('Sunflowers'), { data: data(), answers: { 'roster-room:sunflowers': 'skip' } });
+        expect(texts(section(left, 'usualWeek').problems)).toEqual(['Row 2: skipped, because "Sunflowers" wasn\'t added (Roster, row 2).']);
+    });
+
+    test('IMPORT-35 IMPORT-10 rooms lettered differently are never offered as a typo; a room name over 80 characters is refused, on the roster and the Rooms sheet', () => {
+        const data = smallCenter({ usualBlocks: [] });
+        data.rooms.push({ id: 'r-a', name: 'Bears A', childCount: 8, ageGroupIds: ['tod'] });
+        const offers = (room) => plan({ Roster: [['Name', 'Role', 'Room'], ['Eli Newman', 'Lead', room]] }, { data }).questions[0].choices.map((c) => c.value);
+        expect(offers('Bears B')).toEqual(['new', 'skip']);
+        expect(offers('Baers A')).toEqual(['new', 'is:r-a', 'skip']);
+        const long = 'x'.repeat(81);
+        const p = plan({ Rooms: [ROOMS, [long, 'Infants', 4]], Roster: [['Name', 'Role', 'Room'], ['Eli Newman', 'Lead', `y${long}`]] }, { data });
+        expect(p.questions).toEqual([]);
+        expect(texts(section(p, 'rooms').problems)).toEqual(['Row 2: the name is longer than 80 characters.']);
+        expect(texts(section(p, 'roster').problems)).toEqual(["Row 2: the room name is longer than 80 characters, so it isn't placed."]);
     });
 });
