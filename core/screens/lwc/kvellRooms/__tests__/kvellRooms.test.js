@@ -204,7 +204,6 @@ describe('leaving with something typed', () => {
 describe('choosing and editing', () => {
     test('ROOMS-2 choosing a room shades its row with a full outline, marks it pressed and opens its editor beside the list', async () => {
         const el = render();
-        expect($(el, '[data-panel="summary"] h2').textContent).toBe('Rooms at a glance');
         await chooseRoom(el, 'r-tod');
         const row = rows(el, 'rooms').find((r) => r.dataset.id === 'r-tod');
         expect(row.className).toBe('kv-row kv-focus kv-selected');
@@ -306,13 +305,13 @@ describe('asked for a room or age group', () => {
         el.roomId = 'gone';
         await flush();
         expect(chosenRows(el, 'rooms')).toHaveLength(0);
-        expect($(el, '[data-panel="summary"]')).not.toBeNull();
+        expect($(el, 'form')).toBeNull();
         expect(el.roomId).toBe('gone');
         el.roomId = '';
         expect(el.roomId).toBeNull();
         el.data = withExtras({ rooms: [{ id: 'gone', name: 'Back', active: true, childCount: 1 }] });
         await flush();
-        expect($(el, '[data-panel="summary"]')).not.toBeNull();
+        expect($(el, 'form')).toBeNull();
     });
 
     test('ROOMS-3 SHOW-134 the room editor holds every field and sends the room with its age groups as each change is finished', async () => {
@@ -833,7 +832,7 @@ describe('words and access', () => {
         const el = render(withExtras({ words: { room: 'unit', rooms: 'units', ageGroup: 'hour group' }, ageGroups: [] }));
         expect($(el, '[data-action="add-room"]').textContent).toBe('Add unit');
         expect($(el, '[data-action="add-age-group"]').textContent).toBe('Add hour group');
-        expect($(el, '[data-panel="summary"] h2').textContent).toBe('Units at a glance');
+        expect($(el, '[data-panel="summary"] h2').textContent).toMatch(/^Setup needs · \d+$/);
         $(el, '[data-action="add-room"]').click();
         await flush();
         expect($(el, 'form h2').textContent).toBe('New unit');
@@ -991,16 +990,15 @@ describe('words and access', () => {
 });
 
 describe('rooms after the round 3 review', () => {
+    // The screen's one search, in the heading card, hands what is typed to the list (SHOW-65, D155).
     const search = async (el, text) => {
-        const input = $(el, '[data-search]');
-        input.value = text;
-        input.dispatchEvent(new CustomEvent('input'));
+        el.query = text;
         await flush();
     };
 
-    test('ROOMS-15 Find by name keeps the rooms whose name holds what is typed, says when none does, and Close goes back to the search when it hides the row', async () => {
+    test('ROOMS-15 the screen\'s one search keeps the rooms whose name holds what is typed, says when none does, and Close goes to Add room when it hides the row', async () => {
         const el = render();
-        expect($(el, '[data-list="rooms"] [data-search]').closest('label').querySelector('span').textContent).toBe('Find by name');
+        expect($(el, '[data-search]')).toBeNull();
         await search(el, ' pre ');
         expect(rows(el, 'rooms').map((r) => cells(r)[0])).toEqual(['Pre-K']);
         // The count is of every room, not only those found.
@@ -1009,7 +1007,7 @@ describe('rooms after the round 3 review', () => {
         await search(el, 'tod');
         $(el, '[data-action="close"]').click();
         await flush();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-search]'));
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-room"]'));
         await search(el, 'zzz');
         expect([rows(el, 'rooms'), $(el, '[data-list="rooms"] .kv-empty').textContent, $(el, '[data-list="rooms"] .kv-empty').getAttribute('role')])
             .toEqual([[], 'No rooms match "zzz".', 'status']);

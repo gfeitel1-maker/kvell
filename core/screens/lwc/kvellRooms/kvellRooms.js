@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { roomsSummary } from 'c/kvellSummary';
+import { plain } from 'c/kvellSearch';
 import { word, Word, count } from 'c/kvellWords';
 import {
     nameOf, youngestFirst, ratioOf, childText, checkRoom, checkAgeGroup
@@ -61,7 +62,7 @@ export default class KvellRooms extends LightningElement {
     opener = null; // the selector of the button that opened the editor
     focusNext = null; // what to focus once the screen has drawn
     wanted = null; // { kind, id }: a room or age group asked for by roomId or ageGroupId, chosen once it is in the records
-    query = ''; // "Find by name" on the rooms list (ROOMS-15)
+    @api query = ''; // what is typed in the screen's one search: the rooms list keeps the rooms it names (ROOMS-15, D155)
     asking = NOT_ASKING; // the age group asking "Remove it?" (kvellAskFirst, ROOMS-46)
     removals = NO_SAVES; // age group removals sent and not yet answered (ROOMS-46)
     removedNames = {}; // id -> name of the age groups removed here, to name them once they are gone (ROOMS-48)
@@ -342,8 +343,8 @@ export default class KvellRooms extends LightningElement {
     get rooms() {
         const w = this.words;
         const groups = this.youngestFirst;
-        const wanted = this.query.trim().toLowerCase();
-        return sortPlaces(this.roomList).filter((room) => !wanted || nameOf(room).toLowerCase().includes(wanted)).map((room) => {
+        const wanted = plain(this.query);
+        return sortPlaces(this.roomList).filter((room) => !wanted || plain(nameOf(room)).includes(wanted)).map((room) => {
             const name = nameOf(room);
             const chosen = this.isChosen('room', room.id);
             return {
@@ -397,13 +398,8 @@ export default class KvellRooms extends LightningElement {
     }
 
     get noRoomsText() {
-        if (this.roomList.length) return `No ${word('rooms', this.words)} match "${this.query.trim()}".`;
+        if (this.roomList.length) return `No ${word('rooms', this.words)} match "${String(this.query ?? '').trim()}".`;
         return `No ${word('rooms', this.words)} yet.`;
-    }
-
-    /** Find by name: the rooms list keeps only the rooms whose name holds what is typed (ROOMS-15). */
-    search(event) {
-        this.query = event.target.value;
     }
 
     get ageGroups() {
@@ -522,22 +518,13 @@ export default class KvellRooms extends LightningElement {
         return `Open its week: ${nameOf(this.findRoom(this.chosen.id))}`;
     }
 
-    /** SHOW-150: the summary, with nothing chosen (D151). */
+    /** SHOW-150 (D155): what is fixed here, with nothing chosen, only when there is any. */
     get summaryShown() {
-        return !this.hasEditor;
-    }
-
-    get summaryTitle() {
-        return `${Word('rooms', this.words)} at a glance`;
+        return !this.hasEditor && this.summary.count > 0;
     }
 
     get summary() {
         return roomsSummary(this.data, this.today);
-    }
-
-    /** A room short today: the day in Coverage, at that room. */
-    openShort(event) {
-        this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.today, roomId: event.currentTarget.dataset.roomId } }));
     }
 
     /** Each field's label, value, error and the ids that tie them together for screen readers. */
@@ -798,14 +785,14 @@ export default class KvellRooms extends LightningElement {
 
     /** The editor closes; focus goes back to the button that opened it, so nobody loses their place. */
     close() {
-        // A room still in the records whose row a search now hides gives its focus to the search (ROOMS-15).
+        // A room still in the records whose row the search now hides gives its focus to Add room (ROOMS-15).
         const id = this.chosen?.kind === 'room' ? this.chosen.id : null;
         const hidden = Boolean(id && this.findRoom(id) && !this.rooms.some((r) => r.id === id));
         // A save still waiting is handed to the screen, which says its answer once it comes.
         this.session = closeEditor(this.session);
         this.asking = NOT_ASKING;
         this.chosen = null;
-        this.focusNext = hidden ? '[data-search]' : this.opener;
+        this.focusNext = hidden ? '[data-action="add-room"]' : this.opener;
     }
 
     /** A key typed: kept in the draft, and that field's error goes (both nap times', or both hours', together). Nothing is sent yet. */

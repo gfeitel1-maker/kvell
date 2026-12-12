@@ -153,8 +153,7 @@ describe('the teachers list', () => {
         expect(factsOf(el, 't-cara')).toBe('No classroom · Floater');
         expect($(el, '[data-action="add"]').textContent).toBe('Add educator');
         expect($(el, '.kv-list-head h2').textContent).toBe('Educators · 5');
-        expect($(el, '.find .kv-field span').textContent).toBe('Find by name');
-        expect($(el, '[data-panel="summary"] h2').textContent).toBe('Educators at a glance');
+        expect([$(el, '.find'), $(el, '[data-summary="unplaced"]').previousElementSibling.textContent]).toEqual([null, 'Not placed in classrooms · 1']);
         expect(roleLabel('float', words)).toBe('Floater');
         expect(kindLabel('planning', { planning: 'prep' })).toBe('Prep');
         expect(kindLabel(undefined)).toBe('No kind');
@@ -216,16 +215,15 @@ describe('the teachers list', () => {
         expect(namesIn(el, 'placed')).toEqual(['Ben Sample', 'Dov Test']);
     });
 
-    test('TEACH-3 the list filters by name as the admin types, and says when nobody matches', async () => {
+    test('TEACH-3 SHOW-65 the screen\'s one search narrows the list as the admin types, and says when nobody matches', async () => {
         const el = render(center());
-        const search = $(el, '[data-search]');
-        search.value = '  BEN ';
-        search.dispatchEvent(new CustomEvent('input'));
+        // No search of its own (D155): the heading card's hands what is typed to the list.
+        expect($(el, '[data-search]')).toBeNull();
+        el.query = '  BEN ';
         await flush();
         expect($$(el, '.kv-row b').map((b) => b.textContent)).toEqual(['Ben Sample']);
         expect(group(el, 'unplaced')).toBeNull();
-        search.value = 'zz';
-        search.dispatchEvent(new CustomEvent('input'));
+        el.query = 'zz';
         await flush();
         expect($$(el, '.kv-row')).toEqual([]);
         expect($(el, '.kv-empty').textContent).toBe('No teachers match "zz".');
@@ -1708,7 +1706,7 @@ describe('one pattern for every editor', () => {
         const words = { room: 'unit', teacher: 'educator', assistant: 'hour aide' };
         const el = render(center({ words, usualBlocks: [block('g', 't-ana', 'room', 1, '07:00', '12:00', { roomId: 'r-gone' })] }));
         const read = () => el.shadowRoot.textContent;
-        expect(read()).toContain('Find by name');
+        expect(read()).toContain('Not placed in units');
         expect(read()).toContain('No unit');
         await choose(el, 't-ana');
         expect(read()).toContain('Qualified as lead');
@@ -1755,9 +1753,7 @@ describe('the editor beside the list (round 1 review)', () => {
         expect([...panel(el, 'details').querySelector('.kv-panel-head').children].map((c) => c.tagName)).toEqual(['DIV', 'BUTTON']);
         expect([...panel(el, 'details').querySelector('.kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Ben Sample'], ['P', 'Teacher'], ['A', 'Open their week']]);
         expect([heading.className, $(el, '[data-action="close"]').getAttribute('aria-label')]).toEqual(['kv-panel-title kv-focus', 'Close Ben Sample']);
-        const search = $(el, '[data-search]');
-        search.value = 'ana';
-        search.dispatchEvent(new CustomEvent('input'));
+        el.query = 'ana';
         await flush();
         await type(el, '[data-field="mobile"]', '5'.repeat(41));
         $(el, '[data-action="cancel"]').click();
@@ -1871,17 +1867,17 @@ describe('the side panel', () => {
         await flush();
         expect([panel(el, 'details'), $(el, '.status').textContent, el.shadowRoot.activeElement]).toEqual([null, "Your changes to Ben Sample aren't saved yet.", rowOf(el, 't-ben')]);
         expect(rowOf(el, 't-ben').getAttribute('aria-pressed')).toBe('false');
-        // With a search hiding the row, focus goes to the search.
+        // With the search hiding the row, focus goes to Add teacher.
         await choose(el, 't-ben');
         $(el, '[data-action="cancel"]').click();
         await flush();
-        const search = $(el, '[data-search]');
-        search.value = 'ana';
-        search.dispatchEvent(new CustomEvent('input'));
+        el.query = 'ana';
         await flush();
         $(el, '[data-action="close"]').click();
         await flush();
-        expect([$(el, '.status').textContent, el.shadowRoot.activeElement]).toEqual(['', search]);
+        expect([$(el, '.status').textContent, el.shadowRoot.activeElement]).toEqual(['', $(el, '[data-action="add"]')]);
+        el.query = '';
+        await flush();
         // A new teacher that can't be saved yet: kept, and back to Add.
         $(el, '[data-action="add"]').click();
         await flush();

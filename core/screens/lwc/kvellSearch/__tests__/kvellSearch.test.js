@@ -218,3 +218,22 @@ describe('search at the top', () => {
         expect([box(el).getAttribute('aria-keyshortcuts'), box(el).title]).toEqual(['Control+K Meta+K', 'Find teachers and rooms (Ctrl+K, or Cmd+K on a Mac)']);
     });
 });
+
+describe('SHOW-65 D155 the box tells the screen what it holds, so Rooms and Teachers narrow their lists to it', () => {
+    test('each change is said as a query: typed, emptied by Escape, emptied by a choice; clear() empties it quietly', async () => {
+        const el = render();
+        const said = jest.fn();
+        el.addEventListener('query', said);
+        await type(el, 'av');
+        await press(el, 'Escape');
+        await press(el, 'Escape');
+        await type(el, 'blair');
+        await press(el, 'Enter');
+        expect(said.mock.calls.map((c) => c[0].detail.text)).toEqual(['av', '', 'blair', '']);
+        await type(el, 'zo');
+        const before = said.mock.calls.length;
+        el.clear();
+        await flush();
+        expect([box(el).value, options(el).length, said.mock.calls.length]).toEqual(['', 0, before]);
+    });
+});

@@ -26,16 +26,33 @@ const names = (el, part) => [...$(el, `[data-summary="${part}"]`).querySelectorA
 
 afterEach(clearPage);
 
-describe('SHOW-151 D151 Teachers: Add teacher heads the right column, then the teachers at a glance', () => {
-    test('not placed, absent today with times but never why, no way to be messaged, the substitutes; a name opens that teacher', async () => {
+describe('SHOW-151 SHOW-158 D151 Teachers: Add teacher heads the right column, then only what is fixed there', () => {
+    test('not placed and no way to be messaged, each part only when it holds someone; never who is absent or the substitutes (D155); a name opens that teacher', async () => {
         const el = render();
         expect($(el, '[data-panel="actions"] [data-action="add"]')).not.toBeNull();
         const summary = $(el, '[data-panel="summary"]');
-        expect([names(el, 'unplaced'), names(el, 'absent'), names(el, 'unreachable')]).toEqual([['Cara Float'], ['Ben Sample'], ['Ana Example']]);
-        expect(summary.textContent).toContain('1 substitute');
+        expect([summary.querySelector('h2').textContent, [...summary.querySelectorAll('[data-summary]')].map((u) => u.dataset.summary)]).toEqual(['Needs you', ['unplaced', 'unreachable']]);
+        expect([names(el, 'unplaced'), names(el, 'unreachable')]).toEqual([['Cara Float'], ['Ana Example']]);
+        expect(summary.textContent).not.toMatch(/substitute|absent|Ben Sample/i);
         expect(summary.textContent).not.toContain(PRIVATE_REASON);
-        $(el, '[data-summary="absent"] button').click();
+        $(el, '[data-summary="unreachable"] button').click();
         await flush();
-        expect([$(el, '[data-panel="summary"]'), $(el, '.kv-row[data-id="t-ben"]').getAttribute('aria-pressed')]).toEqual([null, 'true']);
+        expect([$(el, '[data-panel="summary"]'), $(el, '.kv-row[data-id="t-ana"]').getAttribute('aria-pressed')]).toEqual([null, 'true']);
+    });
+
+    test('a room with no lead is listed, without a link, while the center asks for a lead; with nothing to fix there is no card', () => {
+        const lead = smallCenter({ center: { ...smallCenter().center, leadRequired: true } });
+        lead.usualBlocks = lead.usualBlocks.filter((b) => b.teacherId !== 't-ana');
+        lead.teachers = lead.teachers.filter((t) => t.id !== 't-cara');
+        const el = createElement('c-kvell-teachers', { is: KvellTeachers });
+        Object.assign(el, { data: lead, today: MONDAY });
+        document.body.appendChild(el);
+        const part = $(el, '[data-summary="nolead"]');
+        expect([part.querySelectorAll('button').length, part.querySelectorAll('li').length > 0]).toEqual([0, true]);
+        const fine = createElement('c-kvell-teachers', { is: KvellTeachers });
+        const none = smallCenter();
+        Object.assign(fine, { data: { ...none, teachers: none.teachers.filter((t) => t.id !== 't-cara') }, today: MONDAY });
+        document.body.appendChild(fine);
+        expect($(fine, '[data-panel="summary"]')).toBeNull();
     });
 });

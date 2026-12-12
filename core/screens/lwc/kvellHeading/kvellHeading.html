@@ -20,7 +20,7 @@
                 <li><button class={overviewClass} data-action="all-locations" aria-current={overviewCurrent} onclick={openOverview}>{overviewLabel}</button></li>
             </ul>
         </div>
-        <!-- SHOW-146: on Today, the day at a glance under its heading, each line leading to its group. -->
+        <!-- SHOW-146: on Today, the day at a glance under its heading (D155: the places fully staffed), leading to Coverage today. -->
         <ul lwc:if={hasLines} class="kv-lines" data-lines>
             <template for:each={shownLines} for:item="g">
                 <li key={g.key}>
@@ -33,7 +33,7 @@
         <!-- The screen's own ways through its days (Coverage's Previous / Today / Next and Print day). -->
         <slot></slot>
         <!-- One search, on every screen (SHOW-65); Ctrl/Cmd+K comes here (SHOW-67). On Today it offers Record absence (SHOW-90). -->
-        <c-kvell-search class="search" teachers={teachers} rooms={rooms} words={words} shortcut absence={absence} onchoose={passChoose}></c-kvell-search>
+        <c-kvell-search class="search" teachers={teachers} rooms={rooms} words={words} shortcut absence={absence} onchoose={passChoose} onquery={passQuery}></c-kvell-search>
         <!-- What Undo did, whose changes just arrived, or an import still saving (HIST-9, HIST-11, SHOW-35). -->
         <p class="kv-status kv-label note" role="status" data-note="frame">{note}</p>
     </section>
