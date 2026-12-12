@@ -87,9 +87,9 @@ Line heights: body is the browser default. Titles use `--kv-leading-tight` and l
 
 ### Widths and breakpoints (breakpoints written raw; CSS can't use tokens in media queries)
 - The side panel and drawer are **380px** wide: `--kv-panel-width` (D72), the one width token. Use it wherever that width is written (`kv-split`, the drawer, the frame keeping a note clear of the drawer).
-- The frame's screens list is **220px**, Setup's sections **260px**, and the home's actions column `--kv-panel-width` (**380px**; 260px below 1180px).
+- The frame's screens list is **220px**, Setup's sections **220px**, and every screen's right column (`kv-side`) and the home's actions column `--kv-panel-width` (**380px**; 280px for `kv-side` and 260px for the home's below 1180px).
 - **1180px** is the main break. At 1180px and wider the panel sits beside the list. Write the narrow side as `@media (max-width: 1179.98px)`, the same as the shared `kv-panel`.
-- **900px**: the home drops to one column. **720px** (`max-width: 720px`, or `min-width: 721px` for the side above): the frame stacks the screens list over the screen (WCAG 1.4.10 reflow). **599.98px** (`max-width: 599.98px`): the phone (D94, SHOW-68), where the screens list folds into a top bar.
+- **900px**: the home drops to one column; wider, there is no title row and every screen's right column opens with its heading card (D151, SHOW-149); at 900px and below the title row comes back over the screen, `kv-split` is one column, the right column's main buttons come first and its summary (`kv-side-summary`) is left out. **720px** (`max-width: 720px`, or `min-width: 721px` for the side above): the frame stacks the screens list over the screen (WCAG 1.4.10 reflow). **599.98px** (`max-width: 599.98px`): the phone (D94, SHOW-68), where the screens list folds into a top bar.
 - Use `@media print` to hide the frame (`kvellApp`, `kvellHome`). `kvellPrintPlan` uses pt and `@page` because it is paper.
 
 ### Stacking order (z-index), so new layers fit
@@ -337,13 +337,13 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 ## Layout patterns and what composes them
 
-**The frame** (`kvellApp`, D68). `.app` is a grid: the 220px screens list (`c-kvell-nav`, sticky), then `main`, which spans both of its rows as a subgrid: the `header.toolbar` in the first, the screen (`.screen`) in the second, where the screens list starts 16px down, level with each screen's first card (D149, SHOW-143). The app pads 16px on the grey canvas. The `header.toolbar` holds the `h1.title.kv-focus` (`tabindex="-1"`), the date (muted) and, on Coverage, the day navigation. Below 720px the screens list moves on top; below 600px it folds into a top bar (SHOW-68).
+**The frame** (`kvellApp`, D68). `.app` is a grid: the 220px screens list (`c-kvell-nav`, sticky), then `main`. Wider than 900px (`.app_wide`, D151) there is no title row: the screens list, the middle and the right column start on one line, and the frame hands each screen a `c-kvell-heading` (title, day, location, search, Undo) in its `head` slot, which the screen puts first in its `kv-side`; a screen with no right column of its own (a week, All locations) gets one from the frame (`.page_wide`). At 900px and below `main` spans both of its rows as a subgrid: the `header.toolbar` in the first, the screen (`.screen`) in the second, where the screens list starts 16px down, level with each screen's first card (D149, SHOW-143). The app pads 16px on the grey canvas. The `header.toolbar` holds the `h1.title.kv-focus` (`tabindex="-1"`), the date (muted) and, on Coverage, the day navigation. Below 720px the screens list moves on top; below 600px it folds into a top bar (SHOW-68).
 
 **A screen's root.** One element with the screen's own class plus `kv-enter`. It is a grid with `gap: var(--kv-space-4)` and `padding: var(--kv-space-4)`.
 
-**List plus side panel plus drawer** (the house pattern: Rooms, Teachers, Time off, To send, Calendar): put **`kv-split`** on the element holding the list and the panel (a 1fr column and the 380px panel, 24px apart; one column below 1180px). Don't write the grid locally.
+**List plus side panel plus drawer** (the house pattern: Rooms, Teachers, Time off, To send, Calendar): put **`kv-split`** on the element holding the list and the right column (a 1fr column and the 380px column, 24px apart; 280px below 1180px; one column at 900px and below). Don't write the grid locally.
 - Left: one or more `kv-card kv-surface list` sections (`display: grid; overflow: hidden; overflow-wrap: anywhere`).
-- Right: the `kv-panel` aside (above). It lays out its own cards; don't add a `.side` rule.
+- Right: a `kv-side` column (D151): `<slot name="head">` for the frame's heading card, the main buttons in `kv-card kv-surface kv-side-actions`, the summary in `kv-card kv-surface kv-side-card kv-side-summary` while nothing is picked, then the `kv-panel` aside (above), which takes the summary's place. It lays out its own cards; don't add a `.side` rule.
 - Inside the panel card: `.panel { display: grid; gap: var(--kv-space-3); padding: var(--kv-space-4); }`.
 
 **A list card.**

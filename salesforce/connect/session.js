@@ -190,7 +190,7 @@ export class KvellSession {
         return entries;
     }
 
-    /** One day's history, newest first, as the History screen reads it. */
+    /** One day's history, newest first, as Setup's History reads it. */
     async history(day) {
         const answer = await this.api.get('history', { day, ...this.atNamed });
         if (!answer?.ok) throw new KvellAnswer(answer);
