@@ -38,7 +38,8 @@ function asset(name) {
         // Not the one-file program: read from the folder below.
     }
     const here = path.dirname(fileURLToPath(import.meta.url)); // windows/, or windows/dist/ once built into one file
-    // Before a build, the page itself is the one every browser part shares (core/build/page.html).
+    // From source before a build, the page is the one every browser part shares (core/build/page.html).
+    // (Unbuilt, app.js is then the screens' source, which a browser can't run: build first, as before.)
     const shared = name === 'index.html' ? [path.join(here, '..', 'core', 'build', 'page.html')] : [];
     const found = [path.join(here, 'dist', name), path.join(here, name), ...shared].find((f) => fs.existsSync(f));
     if (!found) throw new Error(`${name} is missing: run npm run windows:build first.`);
