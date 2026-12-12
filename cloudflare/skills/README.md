@@ -16,7 +16,7 @@ builder's or an agent's.
 
 ## Putting Kvell there
 
-Not written yet (CLOUD-6, planned): a skill on this shelf will put Kvell on a center's account and
+Not written yet (CLOUD-6, planned): a skill in this part will put Kvell on a center's account and
 turn Access on in front of it, once that has been done for real. Until then,
 [run-kvell-cloud-here](run-kvell-cloud-here/SKILL.md) runs it on a Mac, with nothing sent to Cloudflare.
 Taken back by deleting the Worker (`kvell`) in the center's Cloudflare dashboard, which deletes what it
@@ -44,7 +44,7 @@ reach it, as it can anything on its servers; so can anyone the center lets into 
 
 ## Email and the time-off form
 
-Not possible here yet: no email goes out (an email message is marked failed, saying to copy it and
+Not built yet: no email goes out (an email message is marked failed, saying to copy it and
 send it another way, CLOUD-5), forwarded requests don't come in, and there is no form online.
 
 ## Backups, and leaving

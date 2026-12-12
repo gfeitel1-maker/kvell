@@ -43,7 +43,7 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
    - the rest
    Code that passes its tests has not been looked at; a screenshot is the evidence.
    To shoot every screen of the preview in one go: build it (`npm run -s preview:build`), serve it
-   (it is at http://localhost:5310 when started from `.claude/launch.json`), then run
+   (from the repository root, `python3 -m http.server 5310 --directory core/preview --bind 127.0.0.1`; it is then at http://localhost:5310), then run
    `AX=1 node skills/design/visual-design/shoot.mjs <out-folder> 1440 900` (and again at 1024 768). It drives a
    throwaway headless Chrome, saves one PNG per screen state, and with `AX=1` also writes what a
    screen reader is told, the first 60 Tab-key stops and anything cut off (`<screen>.ax.txt`); a

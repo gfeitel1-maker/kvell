@@ -59,7 +59,8 @@ the records keeping their location. What can't be undone is a record deleted, so
    Salesforce can't rehearse this ("Test only deployment cannot update a field from a Lookup to
    MasterDetail"). To rehearse the rest first, before step 1:
    `node salesforce/skills/add-locations/lookup-variant.mjs <another folder> --whole`, then in it
-   `sf project deploy start --target-org kvell --dry-run --source-dir salesforce/force-app --test-level RunLocalTests --wait 30`.
+   `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 30` (both package
+   folders its `sfdx-project.json` names).
    - If it says a record has no location, something was saved since step 2: start again at 1.1 with a
      new folder (the permission set is gone from the org and from the old one), then 2, 3 and this.
    - It may refuse the sharing ("Controlled by Parent") because, at that moment, the fields are still

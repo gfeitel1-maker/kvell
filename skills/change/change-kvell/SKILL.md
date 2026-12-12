@@ -1,6 +1,6 @@
 ---
 name: change-kvell
-description: Understand a center's own copy of Kvell and change it safely. Use when someone at a center asks how their Kvell works, what they have changed in it, for a change of their own, or for a newer version of Kvell that keeps their changes. A backup, or a move to another vendor, is move-kvell's.
+description: Understand a center's own copy of Kvell and change it safely. Use when someone at a center asks how their Kvell works, what they have changed in it, for a change of their own, or for a newer version of Kvell that keeps their changes. A backup, or a move to another place, is move-kvell's.
 ---
 
 # Understand and change a center's own Kvell
@@ -24,9 +24,9 @@ back it up or move it, `skills/move/move-kvell`.
    two disagree, the code is what is true; tell the person, and put the file right.
 3. Ask which Salesforce org is theirs and its CLI alias (`sf org list`). **Name it in every `sf`
    command** (`--target-org <alias>`), wherever another skill here says `kvell`. A center running
-   Kvell on one computer (Kvell.exe) has no org: skip this step and step 4.
+   Kvell on one computer (Kvell.exe) or on Cloudflare has no org: skip this step and step 4.
 4. Somebody may have changed Kvell in Salesforce itself. On a branch of its own, with nothing
-   uncommitted, run `sf project retrieve start --target-org <alias> --source-dir salesforce/force-app`, then
+   uncommitted, run `sf project retrieve start --target-org <alias> --source-dir salesforce/force-app --source-dir core/screens`, then
    `git status --short` (new files) and `git diff` (changed ones). It brings back only what belongs to
    something in the copy, not something wholly new made in Salesforce, such as a flow: ask whether
    they made any. Show the person, in plain words, anything there that your copy doesn't have, and ask
@@ -74,15 +74,13 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
 2. Work on a branch (`git switch -c <what-it-does>`). Change only what was asked.
 3. Write the behaviour down with its test: follow `skills/change/add-protocol-statement`. Put the center's
    own statements on a page of their own, `docs/protocol/ours.md`, numbered `OURS-1`, `OURS-2`, …, so
-   a newer Kvell never uses the same number. If one changes a statement Kvell came with, say which;
+   a newer Kvell never uses the same number. Add that page to `PROTOCOL_DOCS` and `OURS` to `ID` in
+   `scripts/protocol.test.js` (add-protocol-statement step 1), or the check can't see it. If one changes a statement Kvell came with, say which;
    mark Kvell's **retired** and move its tests to yours.
 4. A new field or object also needs its place in the Kvell Admin permission set, or nobody can see it.
    Add to Kvell's data; don't rename or remove what is there. Existing records need it.
-5. Check, from Kvell's folder (`npm install` once first):
-   - `npm run lint`
-   - `npx sfdx-lwc-jest -- --maxWorkers=2`
-   - `node --no-warnings --test windows/server.test.mjs` (Kvell on one computer)
-   - `node --no-warnings --test cloudflare/cloud.test.mjs` (Kvell on Cloudflare)
+5. Check, from Kvell's folder (`npm install` once first): every command in `.mac-checks` (lint, the
+   tests with their coverage, the Node tests of one computer and Cloudflare, and `npm run build:all`).
 
    All must pass. Never delete, skip or weaken a test to get there; if a test is in the way, tell
    the person what it protects and ask.
@@ -91,19 +89,22 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
    invented and nothing leaves it.
 7. Add a line to `OUR-CHANGES.md`: the date, what changed for the people using Kvell, why, who asked,
    the statements (`OURS-3`) and the main files. Commit it with the change.
+8. Carry it to every part it belongs in: [update-every-part](../update-every-part/SKILL.md).
 
-## 5. Put it in Salesforce
+## 5. Put it where the center runs Kvell
 
-On one computer, build Kvell.exe again (`windows/skills/build-windows-program`) and
-give the center the new one; their file stays where it is. On Cloudflare, its part's sheet
-(`cloudflare/skills/README.md`) says how. Then carry the change to every part:
-[update-every-part](../update-every-part/SKILL.md). On Salesforce:
+- **One computer:** build Kvell.exe again (`windows/skills/build-windows-program`) and give the
+  center the new one; their file stays where it is.
+- **Cloudflare:** there is no skill yet for putting Kvell on a center's account (CLOUD-6). Say so, and
+  try it on the Mac with `cloudflare/skills/run-kvell-cloud-here`.
+- **Salesforce:**
 
 1. Ask for a yes: it changes Kvell for everyone there.
 2. If the change touches what is kept (`objects/`), have the person save a copy of their records
    first: in Salesforce, the gear, **Setup**, Quick Find **Data Export**, **Export Now**. If they have
    a sandbox or a second test org, deploy there first.
-3. Follow `salesforce/skills/deploy-to-org` steps 2 to 4, with their alias. The dry run and the Apex tests must
+3. Follow `salesforce/skills/deploy-to-org`, with their alias: its step 8 first if it applies, then
+   steps 2 to 4, and step 5 if it applies. The dry run and the Apex tests must
    pass. Never skip tests to make a deploy go through.
 4. Open Kvell and do the thing that changed. Say what you saw, and what you didn't check.
 5. To take it back: `git revert <its commit>`, then deploy again. A new field is left where it is;

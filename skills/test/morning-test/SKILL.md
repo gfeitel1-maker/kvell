@@ -21,7 +21,7 @@ saved anywhere; the preview forgets every change on reload.
 ## Run the automated morning
 
 1. Build the preview: `npm run -s preview:build`.
-2. Serve it. From `.claude/launch.json` it is `python3 -m http.server 5310 --directory preview --bind 127.0.0.1`
+2. Serve it, from the repository root: `python3 -m http.server 5310 --directory core/preview --bind 127.0.0.1`
    (any free port works; say which with `PORT`). Start it in the background.
 3. Run, from the repository root:
    ```

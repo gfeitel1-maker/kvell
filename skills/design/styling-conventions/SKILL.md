@@ -474,5 +474,5 @@ delete it once fixed.
 5. **If it is chosen, pressable or a problem**, reuse `kv-selected`, `kv-target` and the `kv-mark-*` set. Never an edge bar, never a new colour, never colour alone.
 6. **Give it every state**: hover (tint or lift, not both), `:focus-visible`, chosen, disabled with a reason, empty, error, and reduced motion.
 7. **Check it at 1440, 1180, 1179, 900, 720px and 200% zoom** with the demo center (visual-design step 7, `shoot.mjs`). Check that the panel sits beside the list at 1180 and is a drawer at 1179.
-8. **Run `npx jest scripts/styles.test.js`**, and the component's own tests if you changed class names that JS or tests look for (`.kv-row[data-id=…]`, `data-*` hooks).
+8. **Run `npx sfdx-lwc-jest -- --maxWorkers=2 scripts/styles.test.js`**, and the component's own tests if you changed class names that JS or tests look for (`.kv-row[data-id=…]`, `data-*` hooks).
 9. **Update this file** if you added, renamed or removed a shared class or token, or found a new convention. If you hit a mistake for the second time, propose a check in styles.test.js (visual-design step 9).

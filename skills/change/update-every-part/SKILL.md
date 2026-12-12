@@ -8,8 +8,8 @@ description: Carry one change to Kvell across every part (core, Salesforce, one 
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
 
 Kvell is one product in four parts ([MENU.md](../../../MENU.md)). A change made in one place has to
-reach every part it belongs in, or the versions drift apart. Run this from the kvell folder after
-[change-kvell](../change-kvell/SKILL.md) step 4, before the pull request.
+reach every part it belongs in, or the versions drift apart. Run this from the kvell folder as the
+last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull request.
 
 1. **Say where the change lives.** If it is the same everywhere (a screen, a rule, a word, the door), it
    belongs in `core/` only, once. If it is true of one place only (Salesforce's email, Cloudflare's
@@ -27,12 +27,13 @@ reach every part it belongs in, or the versions drift apart. Run this from the k
      MENU.md section 2 as "Not built yet". A gap is written down, never left silent.
 3. **Build every part:** `npm run build:all` (the preview, the Windows program's page and server,
    Cloudflare's page). It must finish with no error.
-4. **Run every check:**
+4. **Run every check:** each command in `.mac-checks`, the list that decides a merge:
    - `npm run lint`
-   - `npx sfdx-lwc-jest -- --maxWorkers=2` (the screens, the rules, the door, Salesforce's files, the
-     skills and this menu)
+   - `npx sfdx-lwc-jest --coverage -- --maxWorkers=2` (the screens, the rules, the door, Salesforce's
+     files, the skills and the menu, with their coverage minimums)
    - `node --no-warnings --test windows/server.test.mjs`
    - `node --no-warnings --test cloudflare/cloud.test.mjs`
+   - `npm run -s build:all` (step 3 again, as the checks run it)
 5. **Check Salesforce itself** when anything under `salesforce/force-app/` or `core/screens/` changed:
    [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) step 2, the dry run, against the
    builders' org. It needs that org's sign-in; if it can't be run, say so.

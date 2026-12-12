@@ -1,7 +1,7 @@
 // The real-morning test (D94): a timed, counted walkthrough of a sick call at 6:40 AM, in the preview.
 /* global process, Buffer, console, performance */
 // Usage: node skills/test/morning-test/morning.mjs <outDir> [width] [height]
-//   PORT=5310        where the preview is served (python3 -m http.server, see .claude/launch.json)
+//   PORT=5310        where the preview is served (python3 -m http.server 5310 --directory core/preview)
 //   DEBUG_PORT=9335  Chrome's remote-debugging port (pick a free one when other agents shoot too)
 //   CENTERS=demo,small,split,large,messy   which example centers to run (default: all five)
 //   AX=1             also write what a screen reader is told and anything cut off, per step

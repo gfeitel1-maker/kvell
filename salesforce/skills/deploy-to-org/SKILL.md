@@ -65,7 +65,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
 6. **Report** what deployed, the test count, and anything not checked (for example, the screens
    were not opened by a person).
 
-7. **Turn on the teacher's time-off form (only when Greg says so).** The form (D65) is a public
+7. **Turn on the teacher's time-off form (only on the owner's yes: Greg's for the builders' org, the center's for theirs).** The form (D65) is a public
    page, so it ships turned off: a normal deploy adds its page, Apex and the Kvell Time Off Form
    permission set, but no site, so nothing is online (FORM-11). Read `docs/SECURITY.md` first.
    Never do these steps on your own: putting a public page online is Greg's decision (D88), and for
@@ -105,12 +105,13 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
      InternalSharingModel FROM EntityDefinition WHERE QualifiedApiName = 'Kvell_Center__c'"` says anything
      but `Private`): [private-locations](../private-locations/SKILL.md), instead of steps 2 and 3.
    - Its records don't belong to a location yet (D119; a deploy says "Cannot add master-detail relationship
-     due to existing data rows"): [private-locations](../private-locations/SKILL.md) steps 1 to 4, then [add-locations](../add-locations/SKILL.md),
-     whose step 4 is that skill's step 5, then its steps 6 and 7. The two have never been run together.
+     due to existing data rows"): [private-locations](../private-locations/SKILL.md) steps 1 to 4, then [add-locations](../add-locations/SKILL.md);
+     when it reaches its step 4, do private-locations step 5 as that step, then add-locations steps 6 and 7. The two have never been run together.
 
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
 
 Things an org refused that local checks missed, now guarded by `salesforce/metadata.test.js`:
 - `startingNumber` belongs inside `<nameField>`, not at the object level.
 - A new object that an Apex test queries in user mode must already be in the org: deploy
-  `objects` and `permissionsets` first (`--source-dir` each), then the full deploy with tests.
+  `salesforce/force-app/main/default/objects` and `salesforce/force-app/main/default/permissionsets` first
+  (`--source-dir` each), then the full deploy with tests.

@@ -4,7 +4,10 @@
 
 ## What it is
 
-The first place Kvell runs: Lightning screens and Apex (`salesforce/force-app/`). A center needs a Salesforce org of
+The first place Kvell runs: Apex, records and settings (`salesforce/force-app/`), with the shared
+screens from `core/screens/`; a deploy sends both (the two package folders in `sfdx-project.json`).
+Several admins each sign in, and an AI assistant can run Kvell here through the connector
+(`salesforce/connect/`, `npm run kvell` or `npm run kvell:mcp`; `skills/use/operate-kvell`). A center needs a Salesforce org of
 its own and an admin for it. Kvell adds no charge; what Salesforce costs a center, and its
 terms, are between the center and Salesforce: not known yet here. (From this repository, 2026-12-11.)
 

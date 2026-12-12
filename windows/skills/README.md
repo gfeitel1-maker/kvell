@@ -1,6 +1,6 @@
-# This computer
+# Windows
 
-Kvell on one computer, with no vendor at all (D141, `docs/protocol/desktop.md`). Checked 2026-12-11
+Kvell on one computer, with no outside service at all (D141, `docs/protocol/desktop.md`). Checked 2026-12-11
 on a Mac; not yet on Windows.
 
 **Level:** Part.
@@ -32,7 +32,7 @@ after every change (DESK-2). Anyone who can open that folder on the computer can
 
 ## Email and the time-off form
 
-Not possible here yet: no email goes out (an email message is marked failed, saying to copy it and send it another way, DESK-5), forwarded
+Not built yet: no email goes out (an email message is marked failed, saying to copy it and send it another way, DESK-5), forwarded
 requests don't come in, and there is no form online.
 
 ## Backups, and leaving

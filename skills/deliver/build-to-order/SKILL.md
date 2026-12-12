@@ -18,12 +18,17 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
 4. **Build the place they chose,** with its part's skill from MENU.md section 1, using the center's own
    org, account or computer, never the builders':
    - Salesforce: [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md), with the center's
-     alias. The time-off form and email are its steps 4 and 7.
+     alias. Email is its step 4a; the time-off form is its step 7, on the center's yes (it ships
+     turned off).
    - One computer: [build-windows-program](../../../windows/skills/build-windows-program/SKILL.md).
    - Cloudflare: not written yet (CLOUD-6). Say so; don't improvise it.
-5. **Add the extras** they picked, each as its row in section 2 says (the AI assistant:
-   [operate-kvell](../../use/operate-kvell/SKILL.md), "Connect").
-6. **Try it as the center will:** open Kvell there with a made-up center, or an empty one, and do one
-   morning's work: record an absence, assign a cover, see the day. Say what you saw.
+5. **Add the extras** they picked. On Salesforce: email and the form as in step 4; locations kept to
+   the people chosen come with the deploy (an older org: deploy-to-org step 8); the AI assistant:
+   [operate-kvell](../../use/operate-kvell/SKILL.md), "Connect". On Cloudflare, several admins and
+   their locations come with putting it there, which isn't written yet (CLOUD-6).
+6. **Try it as the center will:** before handing over, do one morning's work on the same build in the
+   preview or the builders' own place (record an absence, assign a cover, see the day). Then open
+   Kvell in the center's place and check it opens: the first setup when it is empty, or their day when
+   they brought a Kvell file. Made-up records never go into a center's place. Say what you saw.
 7. **Hand over:** what was built, from which commit, where it runs, how to back it up (Setup, "Back
    up or move"), and what the part's sheet says doesn't work there yet.

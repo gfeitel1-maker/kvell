@@ -83,7 +83,7 @@ try {
   ({ send, js } = browser);
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: `http://localhost:${process.env.PORT || 5310}/?shots=1` });
+  await send('Page.navigate', { url: `http://localhost:${process.env.PORT || 5310}/` });
   await sleep(3000);
   for (const [name, step, media] of STEPS.filter(([n])=>!process.env.ONLY||process.env.ONLY.split(',').some(o=>n.startsWith(o)))) {
     try { await js(step); if (media) await send('Emulation.setEmulatedMedia', { media }); await shot(name); if (media) await send('Emulation.setEmulatedMedia', { media: '' }); } catch (e) { console.log('FAILED', name, e.message); }

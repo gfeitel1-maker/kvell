@@ -30,4 +30,4 @@ For an agent or a builder with a shell and Node, in the kvell folder. What it pr
    for that address (the location last shown).
 
 Its automatic tests: `node --no-warnings --test windows/server.test.mjs` (the file and the server)
-and `npx sfdx-lwc-jest -- --maxWorkers=2 desktop` (each call the screens make).
+and `npx sfdx-lwc-jest -- --maxWorkers=2 core/door` (each call the screens make).

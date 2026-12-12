@@ -58,4 +58,4 @@ selling it needs permission.
    one skill, in that skill. Everywhere else links to it.
 4. **List it** in its section's README and in the table above.
 5. Run `npx sfdx-lwc-jest -- --maxWorkers=2 scripts/skills.test.js`. It fails on a skill that isn't
-   listed or doesn't link to its rules, a file out of place, a part's sheet that doesn't take up every question, or a path that leads nowhere.
+   listed or doesn't link to its rules, a file out of place, a part's sheet that leaves a template heading unanswered, or a path that leads nowhere.

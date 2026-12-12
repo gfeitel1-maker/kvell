@@ -25,9 +25,10 @@ step 5.
    It builds the screens and server (`npm run windows:build`) and writes the program.
    `file Kvell.exe` should mention `PE32+ executable` and `MS Windows`.
 4. **Check on this computer.** Build the same for this computer, giving the official node as the
-   node to pack too: `build.sh <official node> <official node> <folder>/kvell-here`; on a Mac, then
-   `codesign --sign - --force <folder>/kvell-here`. Run it with
-   `KVELL_DATA=<an empty folder> KVELL_NO_BROWSER=1`, open the address in `<folder>/running.json`,
+   node to pack too: `windows/skills/build-windows-program/build.sh <official node> <official node> <folder>/kvell-here`;
+   on a Mac, then `codesign --sign - --force <folder>/kvell-here`. Run it with
+   `KVELL_DATA=<an empty folder> KVELL_NO_BROWSER=1 <folder>/kvell-here`, open the address in
+   `<that empty folder>/running.json`,
    and see the first setup. Run it again: it says Kvell is already open, and starts nothing.
 5. **On Windows.** Copy Kvell.exe there and double-click it. Windows may say it protected the
    computer: "More info", then "Run anyway". A black window says Kvell is open, and the browser opens
