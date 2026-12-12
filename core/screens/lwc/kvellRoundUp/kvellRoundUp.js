@@ -289,7 +289,9 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         // (its first action's screen: Rooms, Teachers or the Calendar); Today lists none of them.
         setup,
         // SHOW-157: nothing in the middle needs the admin (today held and workable), so Today says so once.
-        allClear: Boolean(plan) && todayHeld.status !== 'unworkable' && shown.size === 0,
+        // SHOW-157: said only on an open day with nothing listed and no setup need anywhere (shown on its own screen, SHOW-158);
+        // a closed day's note is enough.
+        allClear: Boolean(plan) && todayHeld.status !== 'unworkable' && status === 'open' && shown.size === 0 && setup.length === 0,
         // Coverage's count beside the screens (D105): the rooms in today's coverage, each counted once,
         // special programs among them (SHOW-122), said in words as `shortSaid`.
         roomsShort: coverageRooms.size,

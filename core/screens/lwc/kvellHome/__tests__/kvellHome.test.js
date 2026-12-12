@@ -273,6 +273,12 @@ describe('home', () => {
         expect(render({ ...smallCenter(), range: { from: '2026-12-20', to: '2026-12-31' } }).shadowRoot.querySelector('[data-note="all-clear"]')).toBeNull();
         const phone = mount('c-kvell-home', KvellHome, { data: smallCenter(), today: MONDAY, phone: true });
         expect(phone.shadowRoot.querySelector('[data-note="all-clear"]').textContent).toBe('Nothing needs you right now.');
+        // Held back while any setup need exists, though it shows only on its own screen: an age group whose ratio
+        // can't be used makes its room "not known", with nothing added to Today (SHOW-158).
+        const unknown = render(smallCenter({ ageGroups: smallCenter().ageGroups.map((g) => (g.id === 'pre' ? { ...g, childrenPerTeacher: 0 } : g)) }));
+        expect([unknown.shadowRoot.querySelector('[data-note="all-clear"]'), unknown.shadowRoot.querySelectorAll('.middle [data-group]').length]).toEqual([null, 0]);
+        // A closed day: its note is enough.
+        expect(render(smallCenter(), '2026-12-12').shadowRoot.querySelector('[data-note="all-clear"]')).toBeNull();
     });
 
     test('SHOW-18 SHOW-145 ACCESS-7 who is absent today is a group of its own, one row each; updates say who is covering; never the reason (D25)', async () => {
@@ -704,7 +710,8 @@ describe('home', () => {
         const closed = render(smallCenter(), '2026-12-12');
         expect(closed.shadowRoot.querySelector('.kv-notice p').textContent).toBe("Not open today.");
         expect(group(closed, 'coverage')).toBeNull();
-        expect([group(closed, 'requests'), closed.shadowRoot.querySelector('[data-note="all-clear"]').textContent]).toEqual([null, 'Nothing needs you right now.']);
+        // The closed-day note is enough: no all-clear line (SHOW-157).
+        expect([group(closed, 'requests'), closed.shadowRoot.querySelector('[data-note="all-clear"]')]).toEqual([null, null]);
         const asked = render(smallCenter({ requests: [{ id: 'q1', teacherId: 't-ana', status: 'new', kind: 'sick', startDate: '2026-12-14' }] }), '2026-12-12');
         expect([rowsOf(asked, 'requests').length, asked.shadowRoot.querySelector('[data-note="all-clear"]')]).toEqual([1, null]);
         expect(panel(closed, 'chosen')).toBeNull();

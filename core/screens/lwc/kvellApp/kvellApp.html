@@ -6,7 +6,7 @@
                 <h2 id="menu-title" class="kv-panel-title kv-focus" data-menu-title tabindex="-1">Menu</h2>
                 <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close-menu" onclick={closeMenu}>Close</button>
             </div>
-            <c-kvell-search lwc:if={menuOpen} data-search="menu" teachers={teachers} rooms={rooms} words={words} label-shown absence={absenceOffer} onchoose={openFound}></c-kvell-search>
+            <c-kvell-search lwc:if={menuOpen} data-search="menu" teachers={teachers} rooms={rooms} words={words} label-shown absence={absenceOffer} onchoose={openFound} onquery={typed}></c-kvell-search>
             <c-kvell-nav class="nav" items={navItems} onnavigate={chooseScreen}></c-kvell-nav>
         </div>
         <main class={mainClass}>

@@ -149,12 +149,14 @@ export default class KvellApp extends LightningElement {
         this.onPhone = (event) => {
             this.phone = event.matches;
             if (!event.matches) this.menuOpen = false;
+            this.forgetSearch();
         };
         this.phoneQuery?.addEventListener?.('change', this.onPhone);
         this.narrowQuery = window.matchMedia?.(NARROW);
         this.wide = Boolean(this.narrowQuery) && !this.narrowQuery.matches;
         this.onNarrow = (event) => {
             this.wide = !event.matches;
+            this.forgetSearch();
         };
         this.narrowQuery?.addEventListener?.('change', this.onNarrow);
         window.addEventListener('afterprint', this.afterPrint);
@@ -237,6 +239,17 @@ export default class KvellApp extends LightningElement {
         this.query = event.detail.text ?? '';
     }
 
+    /**
+     * D155: empties the search and what it narrows, so the box shown and the list always agree: on every screen
+     * shown, when the window crosses 900px or 600px (another box takes the search's place), and when the phone's
+     * menu opens with its own empty box.
+     */
+    forgetSearch() {
+        this.query = '';
+        this.template.querySelector('c-kvell-search.search')?.clear();
+        this.template.querySelector('c-kvell-heading')?.clearSearch();
+    }
+
     /** A screen with no right column of its own (a room's or teacher's week, All locations): the frame gives it one, wide. */
     get pageClass() {
         return this.wide ? 'page page_wide' : 'page';
@@ -274,6 +287,8 @@ export default class KvellApp extends LightningElement {
     openMenu() {
         this.menuOpen = true;
         this.focusNext = 'menu';
+        // The menu's search is a new, empty box: the list it narrows shows all again (D155).
+        this.forgetSearch();
     }
 
     closeMenu() {
@@ -989,9 +1004,7 @@ export default class KvellApp extends LightningElement {
         // Each screen is given the navigation fields it takes (screens.js), and only those.
         this.update({ screen, request: null, focusRoom: null, target: targetOf(shown, detail) });
         // D155: the search starts empty on every screen shown, so no list opens narrowed.
-        this.query = '';
-        this.template.querySelector('c-kvell-search.search')?.clear();
-        this.template.querySelector('c-kvell-heading')?.clearSearch();
+        this.forgetSearch();
         // Time off puts focus in Record absence itself when it is asked to record one, from Today
         // (SHOW-92, the teacher field) or from a teacher's week (LEAVE-23, the date); the title mustn't take it back.
         const focusTitle = !recordAbsence && !(screen === 'leave' && teacherId);
