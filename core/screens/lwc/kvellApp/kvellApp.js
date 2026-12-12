@@ -119,7 +119,7 @@ export default class KvellApp extends LightningElement {
         this.update({ request: null });
     }
 
-    @api history; // the History screen's entries, from whatever holds the records (R16)
+    @api history; // Setup's History entries, from whatever holds the records (R16)
     @api undoable; // what Undo would take back next: { label }, or null (R15)
     frameNote = ''; // what Undo did, or whose changes just arrived (HIST-9, HIST-11)
     undoToken = null; // the Undo waiting for its answer
@@ -1034,7 +1034,7 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('needdata', { detail: to ? { date, to } : { date } }));
     }
 
-    /** The History screen needs a day's entries: passed on as asked (R16). */
+    /** Setup's History needs a day's entries: passed on as asked (R16). */
     passNeedHistory(event) {
         this.dispatchEvent(new CustomEvent('needhistory', { detail: event.detail }));
     }

@@ -45,7 +45,6 @@
                     <template for:each={view.summary.unplaced.rows} for:item="n">
                         <li key={n.id}>
                             <button class="kv-link kv-link_forward kv-focus" data-id={n.id} onclick={choose}>{n.text}</button>
-                            
                         </li>
                     </template>
                     <li lwc:if={view.summary.unplaced.more} class="kv-label">{view.summary.unplaced.more}</li>
@@ -67,7 +66,6 @@
                     <template for:each={view.summary.unreachable.rows} for:item="n">
                         <li key={n.id}>
                             <button class="kv-link kv-link_forward kv-focus" data-id={n.id} onclick={choose}>{n.text}</button>
-                            
                         </li>
                     </template>
                     <li lwc:if={view.summary.unreachable.more} class="kv-label">{view.summary.unreachable.more}</li>

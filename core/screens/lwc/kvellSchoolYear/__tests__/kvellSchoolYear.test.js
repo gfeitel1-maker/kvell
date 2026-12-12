@@ -184,7 +184,7 @@ describe('SETUP-40 the school year', () => {
         expect(day(weekend, '2026-12-06').title).toBe('Sunday, December 6, 2026, today: the center is closed on these days');
     });
 
-    test('SETUP-40 the year\'s special days are listed in the side panel (under the year below 1180px), a run of open days with the same one on one line (U13)', () => {
+    test('SETUP-40 SHOW-156 D151 the year\'s special days are the Calendar\'s summary, in the right column under its heading card, a run of open days with the same one on one line (U13)', () => {
         const data = center();
         const brk = (date, id) => ({ id, date, label: 'Winter break', closed: true, roomIds: [] });
         data.center.specialDays.push(brk('2026-12-28', 'b1'), brk('2026-12-29', 'b2'), brk('2026-12-30', 'b3'), brk('2026-12-31', 'b4'), brk('2027-01-01', 'b5'), brk('2027-01-04', 'b6'));
@@ -197,11 +197,12 @@ describe('SETUP-40 the school year', () => {
         expect(notes('Jan')).toEqual(['Jan 1 to 4 Winter break · No-school day', 'Jan 11 Late start · Opens at 9:30 AM']);
         expect(notes('Oct')).toEqual([]);
         expect(text(el, '.kv-side .year-notes-card h2')).toBe('Special days, 2026 to 2027');
+        expect([$(el, '[data-panel="summary"]').parentElement.className, $(el, '.kv-side > slot[name="head"]') !== null]).toEqual(['kv-side', true]);
         // No month lists its own, so every month keeps the same height; the narrow card holds the same list.
         expect($$(el, '.month .note')).toHaveLength(0);
         expect([...$(el, '.year-notes-narrow').querySelectorAll('.note')].map((n) => n.textContent)).toEqual(all);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSchoolYear.css'), 'utf8');
-        expect(css).toMatch(/\.year-notes-narrow \{\s*display: none;\s*\}\s*@media \(max-width: 1179\.98px\) \{\s*\.year-notes-narrow \{\s*display: grid;/);
+        expect(css).toMatch(/\.year-notes-narrow \{\s*display: none;\s*\}\s*@media \(max-width: 900px\) \{\s*\.year-notes-narrow \{\s*display: grid;/);
         // A year with none says so.
         const empty = render(center({ specialDays: [] }));
         expect([$(empty, '.kv-side .year-notes'), text(empty, '.kv-side .year-notes-none')]).toEqual([null, 'No special days yet.']);

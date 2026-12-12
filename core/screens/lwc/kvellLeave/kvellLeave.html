@@ -118,6 +118,13 @@
             <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
                 <button class="kv-button kv-focus" data-action="add" onclick={addFromSide}>Add request</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="record" onclick={recordFromSide}>{recordLabel}</button>
+                <!-- LEAVE-61: where requests are added, the address to forward time-off emails to (Add request shows it itself while open); never left out at narrow widths. -->
+                <p lwc:if={sideAddress} class="kv-label" data-note="forward-to">Forward time-off emails to</p>
+                <div lwc:if={sideAddress} class="forward" data-note="address">
+                    <span class="address">{kvellEmail}</span>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
+                    <span class="kv-label" role="status">{addressCopied}</span>
+                </div>
             </div>
             <!-- SHOW-152: with nothing open, time off at a glance, each count opening its list; never a reason (D25). -->
             <section lwc:if={summaryShown} class="kv-card kv-surface kv-side-card kv-side-summary" data-panel="summary" aria-labelledby="leave-summary-title">
@@ -127,12 +134,6 @@
                     <li><button class="kv-link kv-link_forward kv-focus" data-summary="set-aside" data-status="setAside" onclick={openRequests}>{summary.aside.text}</button></li>
                     <li><button class="kv-link kv-link_forward kv-focus" data-summary="soon" onclick={openAbsences}>{summary.soon.text}</button></li>
                 </ul>
-                <p lwc:if={kvellEmail} class="kv-label" data-note="forward-to">Forward time-off emails to</p>
-                <div lwc:if={kvellEmail} class="forward" data-note="address">
-                    <span class="address">{kvellEmail}</span>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
-                    <span class="kv-label" role="status">{addressCopied}</span>
-                </div>
             </section>
             <template lwc:if={isRequests}>
 

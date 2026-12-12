@@ -110,7 +110,7 @@ describe('R15 HIST-7 HIST-9 Undo in the frame', () => {
     });
 });
 
-describe('HIST-11 HIST-12 D93 notices and the History screen in the frame', () => {
+describe('HIST-11 HIST-12 D93 notices, and History in Setup', () => {
     test('changes made elsewhere are said in the frame until the next screen', async () => {
         const el = render();
         el.notice = { text: 'Updated by Jordan: 2 covers added.' };

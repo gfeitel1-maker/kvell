@@ -12,7 +12,7 @@ import { word, Word } from 'c/kvellWords';
  * Inputs: `heading`, `day`, `words`, `teachers`, `rooms`, `absence` (the search's Record absence, on
  * Today), `undoDisabled`, `undoTitle`, `note`, `locations`, `location`, `overview` (All locations is
  * shown), `leaving`, `lines` (the day at a glance: { key, text, sub?, label?, to? }).
- * Events: `choose` (the search's, passed on), `undo`, `location` { id }, `overview`, `line` { to }.
+ * Events: `choose` (the search's, passed on), `undo`, `location` { id }, `overview`, `glance` { to }.
  */
 export default class KvellHeading extends LightningElement {
     @api heading = '';

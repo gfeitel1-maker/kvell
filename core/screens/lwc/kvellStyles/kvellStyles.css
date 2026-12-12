@@ -1243,6 +1243,7 @@ input[type='radio'] {
     font-size: var(--kv-text-sm);
     font-weight: 600;
 }
+.kv-side-actions > p,
 .kv-side-card p {
     margin: 0;
 }

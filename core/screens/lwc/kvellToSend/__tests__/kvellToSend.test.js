@@ -854,3 +854,20 @@ describe('MSG-16 Don\'t send asks first and marks the message discarded', () => 
         expect($('.confirm')).toBeNull();
     });
 });
+
+describe('SHOW-153 D151 To send: the tabs alone in a card, Write a message heads the right column, then the messages at a glance', () => {
+    test('waiting, to copy yourself, to review first and failed in the last 30 days; waiting and failed open their tab; a message chosen replaces the summary', async () => {
+        const el = render();
+        await flush();
+        expect([Boolean($('.views-card [role="tablist"]')), text($('[data-panel="actions"] [data-action="write"]'))]).toEqual([true, 'Write a message']);
+        expect($$('[data-panel="summary"] [data-summary]').map(text)).toEqual(['4 messages waiting', '2 to copy yourself', '1 to review first', '1 failed in the last 30 days']);
+        $('[data-summary="failed"]').click();
+        await flush();
+        expect($('[role="tab"][data-section="history"]').getAttribute('aria-selected')).toBe('true');
+        $('[data-summary="waiting"]').click();
+        await flush();
+        expect($('[role="tab"][data-section="drafts"]').getAttribute('aria-selected')).toBe('true');
+        await choose(el, 'm1');
+        expect($('[data-panel="summary"]')).toBeNull();
+    });
+});

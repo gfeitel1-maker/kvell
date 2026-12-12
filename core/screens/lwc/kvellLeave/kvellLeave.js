@@ -617,6 +617,11 @@ export default class KvellLeave extends LightningElement {
         return this._data?.center?.kvellEmail?.trim() ?? '';
     }
 
+    /** LEAVE-61: under the main buttons, unless Add request (which shows it itself) is open. */
+    get sideAddress() {
+        return Boolean(this.kvellEmail) && !this.adding;
+    }
+
     /** Copies Kvell's address, to paste as the "To" of a forwarded email (LEAVE-61). */
     async copyAddress() {
         try {
