@@ -20,7 +20,10 @@ describe('SHOW-148 usualDay: who the usual plan schedules on a day, as the plan 
         expect([scheduled(data), [...usualDay(smallCenter(), '2026-12-08').scheduled]]).toEqual([['t-ana', 't-cara'], []]);
         // Worked out once per data set and date, and shared.
         expect(usualDay(data, MONDAY)).toBe(usualDay(data, MONDAY));
-        expect(Object.isFrozen(usualDay(data, MONDAY))).toBe(true);
+        const answer = usualDay(data, MONDAY);
+        expect([Object.isFrozen(answer), Object.isFrozen(answer.hours), Object.isFrozen(answer.scheduled)]).toEqual([true, true, true]);
+        expect(() => answer.scheduled.push('t-ben')).toThrow(TypeError);
+        expect(scheduled(data)).toEqual(['t-ana', 't-cara']);
     });
 
     test('SHOW-148 a closed day is null: a weekday the center never opens, or a special day closing the whole center', () => {

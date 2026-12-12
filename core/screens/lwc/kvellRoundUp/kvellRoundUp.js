@@ -271,7 +271,9 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         // A line too long for the column keeps its link short, what it counts said quietly under it.
         if (mixed(known)) {
             const what = `${Plural('room', words)} and ${plural('program', words)}`;
-            return { text: `${fine} of ${known.length} fully staffed`, sub: [what, unknownText].filter(Boolean).join(', '), label: [full, unknownText].filter(Boolean).join(', ') };
+            // Its name starts with the words shown, so it is said as it reads (WCAG 2.5.3).
+            const text = `${fine} of ${known.length} fully staffed`;
+            return { text, sub: [what, unknownText].filter(Boolean).join(', '), label: [text, `${plural('room', words)} and ${plural('program', words)}`, unknownText].filter(Boolean).join(', ') };
         }
         return unknownText ? { text: full, sub: unknownText, label: `${full}, ${unknownText}` } : { text: full };
     })();
@@ -356,7 +358,7 @@ export function comingUp(data, today) {
     for (const a of data.absences ?? []) {
         if (!first || !a?.date || a.date < first || a.date > last) continue;
         const day = dayOf(a.date);
-        if (!day?.scheduled.has(a.teacherId)) continue;
+        if (!day?.scheduled.includes(a.teacherId)) continue;
         const open = toMinutes(day.hours.open);
         const close = toMinutes(day.hours.close);
         const whole = !a.start && !a.end;

@@ -970,7 +970,7 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         const mixed = render(programCenter());
         const first = panel(mixed, 'glance').querySelector('li');
         expect([first.querySelector('button').textContent, first.querySelector('button').getAttribute('aria-label'), first.querySelector('.sub').textContent, first.querySelector('.sub').getAttribute('aria-hidden')])
-            .toEqual(['2 of 3 fully staffed', '2 of 3 rooms and special programs fully staffed', 'Rooms and special programs', 'true']);
+            .toEqual(['2 of 3 fully staffed', '2 of 3 fully staffed, rooms and special programs', 'Rooms and special programs', 'true']);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHome.css'), 'utf8');
         expect(css).toMatch(/\.lines li \{\s*display: grid;\s*justify-items: start;/);
         // Not loaded yet: said so.
@@ -987,7 +987,7 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         // Rooms and programs together make a long line: the link stays short, what it counts said quietly under it.
         const club = programCenter();
         expect([roundUp({ data: club, today: MONDAY }).shortSaid, ...said(line(club)), line(club).to]).toEqual([
-            '1 special program', '2 of 3 fully staffed', 'Rooms and special programs', '2 of 3 rooms and special programs fully staffed', 'coverage'
+            '1 special program', '2 of 3 fully staffed', 'Rooms and special programs', '2 of 3 fully staffed, rooms and special programs', 'coverage'
         ]);
         // Saturday: the center closed, the gym running short.
         expect(said(line(programCenter(), SATURDAY))).toEqual(['0 of 1 special program fully staffed', '', '']);

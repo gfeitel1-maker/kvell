@@ -866,7 +866,7 @@ export function usualRoomBlocks(data, date) {
  * Read-only, for a screen looking days ahead without planning their coverage (SHOW-148): whether the
  * center opens on a date, its hours that day (as the plan's, R25, R32) and the teachers its usual
  * plan schedules (R1: an active teacher with a usual block for that weekday and its effective dates,
- * a room block only in an active room open that day, R2a). { hours: { open, close }, scheduled: Set }
+ * a room block only in an active room open that day, R2a). { hours: { open, close }, scheduled: [teacher ids] }
  * or null on a closed day (R2, R34). Worked out from the day's records alone, once per data set and
  * date (ACT-15), so it is shared and frozen.
  */
@@ -879,13 +879,14 @@ export function usualDay(data, date) {
 
 function findUsualDay(ctx) {
     if (ctx.closed) return null;
-    const scheduled = new Set();
+    const scheduled = [];
     for (const teacher of ctx.teachers.filter((t) => t.active)) {
         const blocks = (ctx.blocksByTeacher.get(teacher.id) ?? []).filter((b) => blockApplies(b, ctx));
         const ownHours = teacherHours(ctx, blocks);
-        if (blocks.some((b) => usualRange(ctx, b, blocks, ownHours))) scheduled.add(teacher.id);
+        if (blocks.some((b) => usualRange(ctx, b, blocks, ownHours))) scheduled.push(teacher.id);
     }
-    return Object.freeze({ hours: Object.freeze(dayHours(ctx)), scheduled });
+    // Frozen all through, so no screen can change the answer the others share.
+    return Object.freeze({ hours: Object.freeze(dayHours(ctx)), scheduled: Object.freeze(scheduled) });
 }
 
 /**
