@@ -122,7 +122,7 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         expect(panel(el, 'add')).not.toBeNull();
         await key(box, 'Escape');
         expect(panel(el, 'add')).toBeNull();
-        expect(panel(el, 'pick')).not.toBeNull();
+        expect(panel(el, 'summary')).not.toBeNull();
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add"]'));
         await click(el, '[data-action="add"]');
         await click(el, '[data-panel="add"] [data-action="close-panel"]');
@@ -348,7 +348,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         // The request vanishing (removed elsewhere) goes back to choosing.
         el.data = { ...data, requests: [] };
         await flush();
-        expect(panel(el, 'pick')).not.toBeNull();
+        expect(panel(el, 'summary')).not.toBeNull();
     });
 
     test('a chosen request removed elsewhere goes back to choosing; data and today read back as given', async () => {
@@ -358,7 +358,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         el.data = { ...data, requests: [] };
         await flush();
         expect(panel(el, 'request')).toBeNull();
-        expect(panel(el, 'pick')).not.toBeNull();
+        expect(panel(el, 'summary')).not.toBeNull();
         expect([el.data.requests, el.today]).toEqual([[], MONDAY]);
         const blank = createElement('c-kvell-leave', { is: KvellLeave });
         blank.today = null;
@@ -389,18 +389,18 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         jest.spyOn(window, 'getComputedStyle').mockImplementation((node) => (node.classList?.contains('kv-panel') ? { position: on ? 'fixed' : 'sticky' } : real(node)));
     }
 
-    test('every panel is the shared kv-panel beside the list, marked open while something is in it; "Choose one…" never is', async () => {
+    test('every panel is the shared kv-panel in the right column, marked open while something is in it; with nothing open the summary shows instead (D151)', async () => {
         const el = render();
         const cls = (key) => panel(el, key).className;
-        expect([cls('pick'), panel(el, 'pick').parentElement.className]).toEqual(['kv-card kv-surface kv-panel', 'kv-split split']);
+        expect([panel(el, 'summary').parentElement.className, panel(el, 'pick')]).toEqual(['kv-side', null]);
         await choose(el, 'rq-1');
-        expect(cls('request')).toBe('kv-card kv-surface kv-panel kv-panel-open');
+        expect([cls('request'), panel(el, 'request').parentElement.className, panel(el, 'summary')]).toEqual(['kv-card kv-surface kv-panel kv-panel-open', 'kv-side', null]);
         await click(el, '[data-action="add"]');
         expect(cls('add')).toBe('kv-card kv-surface kv-panel kv-panel-open');
         await showAbsenceList(el);
-        expect([cls('choose-absence'), text(panel(el, 'choose-absence')), panel(el, 'record')]).toEqual(['kv-card kv-surface kv-panel', 'Choose an absence.', null]);
+        expect([panel(el, 'summary') !== null, panel(el, 'record')]).toEqual([true, null]);
         await click(el, '[data-action="record"]');
-        expect([cls('record'), panel(el, 'choose-absence')]).toEqual(['kv-card kv-surface kv-panel kv-panel-open', null]);
+        expect([cls('record'), panel(el, 'summary')]).toEqual(['kv-card kv-surface kv-panel kv-panel-open', null]);
         // The shared rule places the panel; this screen sets no position or display on it, and its list goes full width below 1180px (the shared kv-split).
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8');
         expect([/position:\s*(sticky|fixed)/.test(css), /\.kv-panel\s*\{/.test(css), $$(el, '.kv-split').length > 0]).toEqual([false, false, true]);
@@ -440,7 +440,7 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         ]);
         close.click();
         await flush();
-        expect([panel(el, 'request'), Boolean(panel(el, 'pick')), el.shadowRoot.activeElement]).toEqual([null, true, $(el, '.kv-row[data-id="rq-1"]')]);
+        expect([panel(el, 'request'), Boolean(panel(el, 'summary')), el.shadowRoot.activeElement]).toEqual([null, true, $(el, '.kv-row[data-id="rq-1"]')]);
         expect(rows(el).filter((r) => r.getAttribute('aria-pressed') === 'true')).toEqual([]);
         // SHOW-134: with a change that can't be saved yet it still closes at once; chosen again, the change is there.
         await choose(el, 'rq-1');
@@ -470,7 +470,7 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         await showAbsences(el);
         expect([el.shadowRoot.activeElement, panel(el, 'record').querySelector('[data-action="close-panel"]').getAttribute('aria-label')]).toEqual([panel(el, 'record').querySelector('h2'), 'Close Record absence']);
         await click(el, '[data-panel="record"] [data-action="close-panel"]');
-        expect([panel(el, 'record'), Boolean(panel(el, 'choose-absence')), el.shadowRoot.activeElement]).toEqual([null, true, $(el, '[data-action="record"]')]);
+        expect([panel(el, 'record'), Boolean(panel(el, 'summary')), el.shadowRoot.activeElement]).toEqual([null, true, $(el, '[data-action="record"]')]);
         await click(el, 'tr[data-id="a-2"] [data-action="change"]');
         expect(el.shadowRoot.activeElement).toBe(panel(el, 'record').querySelector('h2'));
         panel(el, 'record').querySelector('select[data-field="reason"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

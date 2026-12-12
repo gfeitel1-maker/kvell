@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
+import { timeOffSummary } from 'c/kvellSummary';
 import { readRequest, readableText } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
@@ -478,6 +479,41 @@ export default class KvellLeave extends LightningElement {
 
     showSection(event) {
         this.section = event.currentTarget.dataset.section;
+        this.note = null;
+    }
+
+    /** D151: the right column's Add request, from either tab, opens it on Requests. */
+    addFromSide() {
+        if (!this.isRequests) this.section = 'requests';
+        this.startAdding();
+    }
+
+    /** D151: the right column's Record absence, from either tab, opens it on Absence records. */
+    recordFromSide() {
+        if (!this.isAbsences) this.section = 'absences';
+        this.startRecording();
+    }
+
+    /** SHOW-152: the summary, while nothing is open in the right column. */
+    get summaryShown() {
+        return this.isRequests ? this.showPick : !this.recording;
+    }
+
+    get summary() {
+        return timeOffSummary(this.data, this.today);
+    }
+
+    /** A count of requests: the Requests tab, narrowed to that status. */
+    openRequests(event) {
+        this.section = 'requests';
+        this.statusFilter = event.currentTarget.dataset.status;
+        this.reasonFilter = 'all';
+        this.note = null;
+    }
+
+    /** The absences coming up: the Absence records tab. */
+    openAbsences() {
+        this.section = 'absences';
         this.note = null;
     }
 

@@ -1,335 +1,345 @@
 <template>
-    <section lwc:if={hasData} class="screen kv-enter" aria-label={screenLabel}>
-        <!-- Two tabs switch the whole view (U5); they look and read as tabs, not as the filters under them. -->
-        <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
-            <button id="tab-requests" role="tab" class={requestsTab.className} aria-selected={requestsTab.selected} aria-controls="panel-requests" tabindex={requestsTab.tabIndex} data-section="requests" aria-label={requestsTab.name} onclick={showSection}>
-                Requests<span lwc:if={requestsTab.count} class="kv-count" aria-hidden="true">{requestsTab.count}</span>
-            </button>
-            <button id="tab-absences" role="tab" class={absencesTab.className} aria-selected={absencesTab.selected} aria-controls="panel-absences" tabindex={absencesTab.tabIndex} data-section="absences" onclick={showSection}>
-                {absencesTab.label}
-            </button>
-        </div>
-
-        <div lwc:if={noteText} class="kv-card kv-surface kv-status note kv-focus" role="status" tabindex="-1">
-            <span>{noteText}</span>
-            <button lwc:if={noteDate} class="kv-link kv-link_forward kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
-        </div>
-
-        <!--
-            Requests (D65): a list on the left, the chosen one or Add request in the panel beside it.
-            Where details open (the side-panel rule): the sticky panel at 1180px and wider; below that a
-            drawer over the right side (kv-panel, kv-panel-open), the list keeping its full width.
-        -->
-        <div lwc:if={isRequests} id="panel-requests" class="kv-split split" data-section="requests" role="tabpanel" aria-labelledby="tab-requests">
-            <div class="kv-card kv-surface list">
-                <!-- The house list head (U8): its name and count on the left, Add outlined on the right (solid blue is kept for Save and Accept). -->
-                <div class="kv-list-head">
-                    <!-- LEAVE-75: the count is said once, in the line over the list ("1 new request"), not again here. -->
-                    <h2 class="kv-title">Requests</h2>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={startAdding}>Add request</button>
+    <section lwc:if={hasData} class="screen kv-split kv-enter" aria-label={screenLabel}>
+        <div class="leave-main">
+            <!-- Two tabs switch the whole view (U5), in a card head at the top of the middle (D151). -->
+            <div class="kv-card kv-surface views-card">
+                <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
+                    <button id="tab-requests" role="tab" class={requestsTab.className} aria-selected={requestsTab.selected} aria-controls="panel-requests" tabindex={requestsTab.tabIndex} data-section="requests" aria-label={requestsTab.name} onclick={showSection}>
+                        Requests<span lwc:if={requestsTab.count} class="kv-count" aria-hidden="true">{requestsTab.count}</span>
+                    </button>
+                    <button id="tab-absences" role="tab" class={absencesTab.className} aria-selected={absencesTab.selected} aria-controls="panel-absences" tabindex={absencesTab.tabIndex} data-section="absences" onclick={showSection}>
+                        {absencesTab.label}
+                    </button>
                 </div>
-                <!-- Each filter row has its label in view and is one choice (a radio group) of shared filter chips, the chosen one shaded, outlined and ticked with the drawn tick (U17, D73). -->
-                <div class="filters">
-                    <!-- The center's own reasons (D99, LEAVE-72); with no list set up there is nothing to filter by. -->
-                    <div lwc:if={hasReasonFilter} class="filter-row">
-                        <span id="filter-reason" class="filter-label">{reasonFilterLabel}</span>
-                        <div class="chips" role="radiogroup" aria-labelledby="filter-reason" onkeydown={moveChoice}>
-                            <template for:each={reasonChips} for:item="c">
-                                <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="reason" onclick={filterReason}>{c.label}</button>
-                            </template>
+            </div>
+
+            <div lwc:if={noteText} class="kv-card kv-surface kv-status note kv-focus" role="status" tabindex="-1">
+                <span>{noteText}</span>
+                <button lwc:if={noteDate} class="kv-link kv-link_forward kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
+            </div>
+
+            <!--
+                Requests (D65): a list on the left, the chosen one or Add request in the panel beside it.
+                Where details open (the side-panel rule): the sticky panel at 1180px and wider; below that a
+                drawer over the right side (kv-panel, kv-panel-open), the list keeping its full width.
+            -->
+            <div lwc:if={isRequests} id="panel-requests" class="split" data-section="requests" role="tabpanel" aria-labelledby="tab-requests">
+                <div class="kv-card kv-surface list">
+                    <!-- The house list head (U8); Add request is in the right column's main buttons (D151). -->
+                    <div class="kv-list-head">
+                        <!-- LEAVE-75: the count is said once, in the line over the list ("1 new request"), not again here. -->
+                        <h2 class="kv-title">Requests</h2>
+                    </div>
+                    <!-- Each filter row has its label in view and is one choice (a radio group) of shared filter chips, the chosen one shaded, outlined and ticked with the drawn tick (U17, D73). -->
+                    <div class="filters">
+                        <!-- The center's own reasons (D99, LEAVE-72); with no list set up there is nothing to filter by. -->
+                        <div lwc:if={hasReasonFilter} class="filter-row">
+                            <span id="filter-reason" class="filter-label">{reasonFilterLabel}</span>
+                            <div class="chips" role="radiogroup" aria-labelledby="filter-reason" onkeydown={moveChoice}>
+                                <template for:each={reasonChips} for:item="c">
+                                    <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="reason" onclick={filterReason}>{c.label}</button>
+                                </template>
+                            </div>
+                        </div>
+                        <div class="filter-row">
+                            <span id="filter-status" class="filter-label">Status</span>
+                            <div class="chips" role="radiogroup" aria-labelledby="filter-status" onkeydown={moveChoice}>
+                                <template for:each={statusChips} for:item="c">
+                                    <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="status" onclick={filterStatus}>{c.label}</button>
+                                </template>
+                            </div>
                         </div>
                     </div>
-                    <div class="filter-row">
-                        <span id="filter-status" class="filter-label">Status</span>
-                        <div class="chips" role="radiogroup" aria-labelledby="filter-status" onkeydown={moveChoice}>
-                            <template for:each={statusChips} for:item="c">
-                                <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="status" onclick={filterStatus}>{c.label}</button>
-                            </template>
-                        </div>
-                    </div>
-                </div>
-                <template lwc:if={hasRequestRows}>
-                    <p class="kv-label list-count" data-note="count">{requestsCount}</p>
-                    <template for:each={requestRows} for:item="row">
-                        <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={chooseRequest}>
-                            <span class="kv-row-what"><b>{row.who}</b><span>{row.when}</span><span>{row.source}</span></span>
-                            <span class="kv-tag">{row.tag}</span>
-                        </button>
+                    <template lwc:if={hasRequestRows}>
+                        <p class="kv-label list-count" data-note="count">{requestsCount}</p>
+                        <template for:each={requestRows} for:item="row">
+                            <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={chooseRequest}>
+                                <span class="kv-row-what"><b>{row.who}</b><span>{row.when}</span><span>{row.source}</span></span>
+                                <span class="kv-tag">{row.tag}</span>
+                            </button>
+                        </template>
                     </template>
-                </template>
-                <p lwc:else class="kv-empty">{requestsEmpty}</p>
-            </div>
-
-            <div lwc:if={adding} class={openPanelClass} data-panel="add" onkeydown={addKey}>
-                <div class="panel">
-                    <div class="kv-panel-head">
-                        <div class="kv-panel-heading">
-                            <h2 class="kv-panel-title kv-focus" tabindex="-1">New request</h2>
-                        </div>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label="Close New request" onclick={closePanel}>Close</button>
-                    </div>
-                    <label class="kv-field">
-                        <span>Paste the message</span>
-                        <textarea class="kv-textarea message-input" data-field="text" aria-invalid={addView.textInvalid} aria-describedby="add-text-error" oninput={editAddText}></textarea>
-                        <span id="add-text-error" class="kv-error">{addView.textError}</span>
-                    </label>
-                    <!-- The browser's own file chooser is hidden; a button styled as every other opens it, the file's name beside it (U16). -->
-                    <div class="kv-field">
-                        <span id="add-file-label">Or choose its file (.txt or .eml)</span>
-                        <input class="sr" type="file" tabindex="-1" aria-hidden="true" data-field="file" accept=".txt,.eml,text/plain,message/rfc822" onchange={chooseFile} />
-                        <div class="file-row">
-                            <button class="kv-button kv-button_secondary kv-focus" data-action="choose-file" aria-invalid={addView.fileInvalid} aria-describedby="add-file-label add-file-name add-file-error" onclick={openFilePicker}>Choose a file</button>
-                            <span id="add-file-name" class="kv-label">{fileName}</span>
-                        </div>
-                        <span id="add-file-error" class="kv-error">{addView.fileError}</span>
-                    </div>
-                    <p lwc:if={addView.hasError} class="kv-error" role="alert">{addView.summary}</p>
-                    <!-- U20: the panel is "New request" and its button says what it does; Close (or Escape) puts it away, with no Cancel. -->
-                    <div class="kv-actions">
-                        <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Read the message</button>
-                    </div>
-                    <p lwc:if={kvellEmail} class="kv-label" data-note="forward-to">Forward time-off emails to</p>
-                    <div lwc:if={kvellEmail} class="forward" data-note="address">
-                        <span class="address">{kvellEmail}</span>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
-                        <span class="kv-label" role="status">{addressCopied}</span>
-                    </div>
+                    <p lwc:else class="kv-empty">{requestsEmpty}</p>
                 </div>
             </div>
 
-            <div lwc:if={showDetail} class={openPanelClass} data-panel="request" onkeydown={panelKey}>
-                <div class="panel">
-                    <!-- One panel head everywhere (U7): the thing's name, a quiet kind line, Close at top right. -->
-                    <div class="kv-panel-head">
-                        <div class="kv-panel-heading">
-                            <h2 class="kv-panel-title kv-focus" tabindex="-1">{detail.who}</h2>
-                            <p class="kv-panel-kind">{detail.kindLine}</p>
-                        </div>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label={detail.closeLabel} onclick={closePanel}>Close</button>
+            <!-- Absences: the records held, the only place a reason shows (D25), and recording one. -->
+            <div lwc:if={isAbsences} id="panel-absences" class="split" data-section="absences" role="tabpanel" aria-labelledby="tab-absences">
+                <div class="kv-card kv-surface list">
+                    <div class="kv-list-head">
+                        <h2 class="kv-title">{absenceHeads.title}</h2>
                     </div>
-                    <p class="kv-label">{detail.source}<template lwc:if={detail.from}> · {detail.from}</template></p>
-                    <h3 class="kv-label">The message</h3>
-                    <pre class="kv-box kv-box_quiet kv-focus message" role="region" tabindex="0" aria-label="The message">{detail.text}</pre>
-
-                    <p lwc:if={detail.accepted} class="kv-label" data-note="accepted">{detail.acceptedText}</p>
-                    <p lwc:if={detail.replaced} class="kv-label" data-note="replaced">{detail.replacedText}</p>
-
-                    <!-- The same message again, or a change to an earlier request: Kvell asks, never decides (LEAVE-26). -->
-                    <div lwc:if={detail.related} class="kv-ask related" data-note="related" role="group" aria-label="An earlier request">
-                        <p>{detail.related.text}</p>
-                        <div class="kv-actions">
-                            <template for:each={detail.related.actions} for:item="a">
-                                <button key={a.key} class={a.className} data-action={a.key} onclick={answerRelated}>{a.label}</button>
-                            </template>
-                        </div>
-                    </div>
-
-                    <fieldset lwc:if={detail.editable} class={detail.fieldsClass}>
-                        <legend>What it asks for</legend>
-                        <p lwc:if={detail.guessed} class="guess" data-note="unchecked"><span class="guess-mark" aria-hidden="true">?</span>{unchecked}</p>
-                        <!-- The same type-ahead as Record absence (U9): type part of a name, choose from the matches. -->
-                        <c-kvell-teacher-picker data-field="teacherId" data-combo="request" data-chosen={detail.teacher.chosen} data-invalid={detail.teacherIdInvalid}
-                            label={detail.teacherLabel} list-label={formView.listLabel} required search={detail.teacher.search} chosen={detail.teacher.chosen}
-                            chosen-text={detail.teacher.text} options={detail.teacher.options} error={detail.teacherIdError} no-matches-text={formView.noMatchesText}
+                    <div class="filters">
+                        <!-- The same type-ahead as Record absence (U9), Everyone when it is empty. -->
+                        <c-kvell-teacher-picker class="filter" data-filter="teacher" data-combo="filter" data-chosen={filterView.chosen}
+                            label={absenceHeads.filterLabel} list-label={absenceHeads.filterLabel} placeholder="Everyone" search={filterView.search}
+                            chosen={filterView.chosen} chosen-text={filterView.text} options={filterView.options} no-matches-text={filterView.noMatchesText}
                             ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
-                        <p lwc:if={detail.unmatched} class="kv-label">{detail.unmatchedText}</p>
-                        <p lwc:if={detail.scattered} class="guess" data-note="scattered">{scatteredText}</p>
-                        <!-- One of the center's own reasons (D99, LEAVE-71); a hint says what an old or form request came as. -->
+                    </div>
+                    <div lwc:if={rangeText} class="range-row">
+                        <p class="kv-label kv-status" role="status">{rangeText}</p>
+                        <div lwc:if={rangeMoves} class="range-moves">
+                            <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="earlier" aria-label={rangeMoves.earlierLabel} onclick={showEarlier}>Earlier</button>
+                            <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="later" aria-label={rangeMoves.laterLabel} onclick={showLater}>Later</button>
+                        </div>
+                    </div>
+                    <div lwc:if={hasAbsenceRows} class="table-wrap">
+                    <table class="kv-table">
+                        <caption class="sr">{absenceHeads.caption}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col">{absenceHeads.teacher}</th>
+                                <th scope="col">Time</th>
+                                <th scope="col">{absenceHeads.reason}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={absenceRows} for:item="row">
+                                <!-- U9: a row is chosen to open it in the side panel, as on Rooms and Teachers; its one Tab stop is the teacher's name. -->
+                                <tr key={row.id} class={row.className} data-id={row.id} onclick={changeAbsence}>
+                                    <td class="kv-nowrap">{row.date}</td>
+                                    <td class="name"><button class="pick kv-focus" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing}>{row.teacher}</button></td>
+                                    <td class="kv-nowrap">{row.times}</td>
+                                    <td class="name">{row.reason}</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                    </div>
+                    <p lwc:else class="kv-empty">{absencesEmpty}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- D151: the right column: the frame's heading card, the main buttons, then the summary or what is open. -->
+        <div class="kv-side">
+            <slot name="head"></slot>
+            <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
+                <button class="kv-button kv-focus" data-action="add" onclick={addFromSide}>Add request</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="record" onclick={recordFromSide}>{recordLabel}</button>
+            </div>
+            <!-- SHOW-152: with nothing open, time off at a glance, each count opening its list; never a reason (D25). -->
+            <section lwc:if={summaryShown} class="kv-card kv-surface kv-side-card kv-side-summary" data-panel="summary" aria-labelledby="leave-summary-title">
+                <div class="kv-list-head"><h2 id="leave-summary-title" class="kv-title">Time off at a glance</h2></div>
+                <ul class="kv-lines">
+                    <li><button class="kv-link kv-link_forward kv-focus" data-summary="new" data-status="new" onclick={openRequests}>{summary.fresh.text}</button></li>
+                    <li><button class="kv-link kv-link_forward kv-focus" data-summary="set-aside" data-status="setAside" onclick={openRequests}>{summary.aside.text}</button></li>
+                    <li><button class="kv-link kv-link_forward kv-focus" data-summary="soon" onclick={openAbsences}>{summary.soon.text}</button></li>
+                </ul>
+                <p lwc:if={kvellEmail} class="kv-label" data-note="forward-to">Forward time-off emails to</p>
+                <div lwc:if={kvellEmail} class="forward" data-note="address">
+                    <span class="address">{kvellEmail}</span>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
+                    <span class="kv-label" role="status">{addressCopied}</span>
+                </div>
+            </section>
+            <template lwc:if={isRequests}>
+
+                <div lwc:if={adding} class={openPanelClass} data-panel="add" onkeydown={addKey}>
+                    <div class="panel">
+                        <div class="kv-panel-head">
+                            <div class="kv-panel-heading">
+                                <h2 class="kv-panel-title kv-focus" tabindex="-1">New request</h2>
+                            </div>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label="Close New request" onclick={closePanel}>Close</button>
+                        </div>
+                        <label class="kv-field">
+                            <span>Paste the message</span>
+                            <textarea class="kv-textarea message-input" data-field="text" aria-invalid={addView.textInvalid} aria-describedby="add-text-error" oninput={editAddText}></textarea>
+                            <span id="add-text-error" class="kv-error">{addView.textError}</span>
+                        </label>
+                        <!-- The browser's own file chooser is hidden; a button styled as every other opens it, the file's name beside it (U16). -->
                         <div class="kv-field">
-                            <label for="request-reason">{detail.reasonLabel}</label>
-                            <select id="request-reason" class="kv-select" data-field="reason" aria-describedby="request-reason-hint" onchange={pickDraft} onblur={draftListLeft}>
-                                <option value="" selected={detail.noReasonSelected}>None given</option>
-                                <template for:each={detail.reasonOptions} for:item="r">
+                            <span id="add-file-label">Or choose its file (.txt or .eml)</span>
+                            <input class="sr" type="file" tabindex="-1" aria-hidden="true" data-field="file" accept=".txt,.eml,text/plain,message/rfc822" onchange={chooseFile} />
+                            <div class="file-row">
+                                <button class="kv-button kv-button_secondary kv-focus" data-action="choose-file" aria-invalid={addView.fileInvalid} aria-describedby="add-file-label add-file-name add-file-error" onclick={openFilePicker}>Choose a file</button>
+                                <span id="add-file-name" class="kv-label">{fileName}</span>
+                            </div>
+                            <span id="add-file-error" class="kv-error">{addView.fileError}</span>
+                        </div>
+                        <p lwc:if={addView.hasError} class="kv-error" role="alert">{addView.summary}</p>
+                        <!-- U20: the panel is "New request" and its button says what it does; Close (or Escape) puts it away, with no Cancel. -->
+                        <div class="kv-actions">
+                            <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Read the message</button>
+                        </div>
+                        <p lwc:if={kvellEmail} class="kv-label" data-note="forward-to">Forward time-off emails to</p>
+                        <div lwc:if={kvellEmail} class="forward" data-note="address">
+                            <span class="address">{kvellEmail}</span>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
+                            <span class="kv-label" role="status">{addressCopied}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div lwc:if={showDetail} class={openPanelClass} data-panel="request" onkeydown={panelKey}>
+                    <div class="panel">
+                        <!-- One panel head everywhere (U7): the thing's name, a quiet kind line, Close at top right. -->
+                        <div class="kv-panel-head">
+                            <div class="kv-panel-heading">
+                                <h2 class="kv-panel-title kv-focus" tabindex="-1">{detail.who}</h2>
+                                <p class="kv-panel-kind">{detail.kindLine}</p>
+                            </div>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label={detail.closeLabel} onclick={closePanel}>Close</button>
+                        </div>
+                        <p class="kv-label">{detail.source}<template lwc:if={detail.from}> · {detail.from}</template></p>
+                        <h3 class="kv-label">The message</h3>
+                        <pre class="kv-box kv-box_quiet kv-focus message" role="region" tabindex="0" aria-label="The message">{detail.text}</pre>
+
+                        <p lwc:if={detail.accepted} class="kv-label" data-note="accepted">{detail.acceptedText}</p>
+                        <p lwc:if={detail.replaced} class="kv-label" data-note="replaced">{detail.replacedText}</p>
+
+                        <!-- The same message again, or a change to an earlier request: Kvell asks, never decides (LEAVE-26). -->
+                        <div lwc:if={detail.related} class="kv-ask related" data-note="related" role="group" aria-label="An earlier request">
+                            <p>{detail.related.text}</p>
+                            <div class="kv-actions">
+                                <template for:each={detail.related.actions} for:item="a">
+                                    <button key={a.key} class={a.className} data-action={a.key} onclick={answerRelated}>{a.label}</button>
+                                </template>
+                            </div>
+                        </div>
+
+                        <fieldset lwc:if={detail.editable} class={detail.fieldsClass}>
+                            <legend>What it asks for</legend>
+                            <p lwc:if={detail.guessed} class="guess" data-note="unchecked"><span class="guess-mark" aria-hidden="true">?</span>{unchecked}</p>
+                            <!-- The same type-ahead as Record absence (U9): type part of a name, choose from the matches. -->
+                            <c-kvell-teacher-picker data-field="teacherId" data-combo="request" data-chosen={detail.teacher.chosen} data-invalid={detail.teacherIdInvalid}
+                                label={detail.teacherLabel} list-label={formView.listLabel} required search={detail.teacher.search} chosen={detail.teacher.chosen}
+                                chosen-text={detail.teacher.text} options={detail.teacher.options} error={detail.teacherIdError} no-matches-text={formView.noMatchesText}
+                                ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
+                            <p lwc:if={detail.unmatched} class="kv-label">{detail.unmatchedText}</p>
+                            <p lwc:if={detail.scattered} class="guess" data-note="scattered">{scatteredText}</p>
+                            <!-- One of the center's own reasons (D99, LEAVE-71); a hint says what an old or form request came as. -->
+                            <div class="kv-field">
+                                <label for="request-reason">{detail.reasonLabel}</label>
+                                <select id="request-reason" class="kv-select" data-field="reason" aria-describedby="request-reason-hint" onchange={pickDraft} onblur={draftListLeft}>
+                                    <option value="" selected={detail.noReasonSelected}>None given</option>
+                                    <template for:each={detail.reasonOptions} for:item="r">
+                                        <option key={r.key} value={r.key} selected={r.selected}>{r.label}</option>
+                                    </template>
+                                </select>
+                                <span lwc:if={detail.reasonWas} id="request-reason-hint" class="kv-label" data-note="reason-was">{detail.reasonWas}</span>
+                                <span lwc:if={detail.noReasons} class="kv-label" data-note="no-reasons">{detail.noReasonsText}</span>
+                            </div>
+                            <!-- Kvell's date fields (U5, SETUP-77): each shows its date as Kvell writes it ("Mon, Dec 21") in the box. -->
+                            <div class="kv-pair">
+                                <c-kvell-date-field data-field="startDate" label="First day (required)" required value={draft.startDate} today={today}
+                                    error={detail.startDateError} data-invalid={detail.startDateInvalid} onchange={editDraft}></c-kvell-date-field>
+                                <c-kvell-date-field data-field="endDate" label="Last day" hint="If more than one" value={draft.endDate} today={today}
+                                    error={detail.endDateError} data-invalid={detail.endDateInvalid} onchange={editDraft}></c-kvell-date-field>
+                            </div>
+                            <label class="kv-check">
+                                <input type="checkbox" class="kv-focus" data-field="wholeDay" checked={draft.wholeDay} onchange={editDraft} />
+                                <span>Whole day</span>
+                            </label>
+                            <!-- Kvell's time fields (U5, SETUP-77): one error for the two, under To. -->
+                            <div lwc:if={draftTimes} class="kv-pair">
+                                <c-kvell-time-field data-field="start" label="From" value={draft.start} invalid={detail.timesWrong} shared-error={detail.timesError}
+                                    data-invalid={detail.timesInvalid} onchange={editDraft}></c-kvell-time-field>
+                                <c-kvell-time-field data-field="end" label="To" value={draft.end} error={detail.timesError}
+                                    data-invalid={detail.timesInvalid} onchange={editDraft}></c-kvell-time-field>
+                            </div>
+                        </fieldset>
+
+                        <ul lwc:if={detail.hasErrors} class="errors" role="alert">
+                            <template for:each={detail.errors} for:item="e">
+                                <li key={e.key} class="kv-error" data-fields={e.fields}>{e.text}</li>
+                            </template>
+                        </ul>
+                        <!-- Changes save themselves (SHOW-134); only what is held unsent says "Not saved yet", with Cancel, and Try again after a refusal. -->
+                        <div lwc:if={detail.held} class="kv-actions" data-note="held">
+                            <button lwc:if={detail.refused} class="kv-button kv-button_secondary kv-focus" data-action="try-again" onclick={tryRequestAgain}>Try again</button>
+                            <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-changes" onclick={cancelRequest}>Cancel</button>
+                            <span class="kv-label">{detail.heldText}</span>
+                        </div>
+                        <p class="kv-label kv-status" data-status="request" role="status">{detail.status}</p>
+                        <!-- What a change will do, shown before anything is saved; nothing happens without the yes (LEAVE-27). -->
+                        <div lwc:if={detail.plan} class="kv-ask kv-focus" data-plan="what-will-happen" role="group" aria-label="What will happen" tabindex="-1">
+                            <p>{detail.plan.heading}</p>
+                            <ul lwc:if={detail.planHasLines} class="plan-lines">
+                                <template for:each={detail.plan.lines} for:item="line">
+                                    <li key={line.key}>{line.text}</li>
+                                </template>
+                            </ul>
+                            <div class="kv-actions">
+                                <button class="kv-button kv-focus" data-action="confirm-plan" onclick={confirmPlan}>{detail.plan.yesLabel}</button>
+                                <button class="kv-button kv-button_secondary kv-focus" data-action="keep-plan" onclick={keepPlan}>Keep as it is</button>
+                            </div>
+                        </div>
+                        <div lwc:if={detail.showActions} class="kv-actions">
+                            <button lwc:if={detail.offersAccept} class="kv-button kv-focus" data-action="accept" disabled={detail.saving} onclick={accept}>Accept</button>
+                            <button lwc:if={detail.cancelsEarlier} class="kv-button kv-focus" data-action="cancel-earlier" disabled={detail.saving} onclick={cancelEarlier}>Cancel the earlier request</button>
+                            <button class="kv-button kv-button_secondary kv-focus" data-action="set-aside" disabled={detail.saving} onclick={setAside}>{detail.setAsideLabel}</button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            <template lwc:if={isAbsences}>
+
+                <div lwc:if={recording} class={openPanelClass} data-panel="record" onkeydown={panelKey}>
+                    <div class="panel">
+                        <div class="kv-panel-head">
+                            <div class="kv-panel-heading">
+                                <h2 class="kv-panel-title kv-focus" tabindex="-1">{recordHead.title}</h2>
+                                <p lwc:if={recordHead.kindLine} class="kv-panel-kind">{recordHead.kindLine}</p>
+                            </div>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label={recordHead.closeLabel} onclick={closePanel}>Close</button>
+                        </div>
+                        <!-- One type-ahead field for the teacher (U19): type part of a name, choose from the matches. -->
+                        <c-kvell-teacher-picker data-field="teacherId" data-combo="record" data-chosen={form.teacherId} data-invalid={formView.teacherIdInvalid}
+                            label={formView.teacherLabel} list-label={formView.listLabel} required search={formView.teacher.search}
+                            chosen={formView.teacher.chosen} chosen-text={formView.teacher.text} options={formView.teacher.options} error={formView.teacherIdError}
+                            no-matches-text={formView.noMatchesText} ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
+                        <c-kvell-date-field data-field="date" label="Date (required)" required value={form.date} today={today}
+                            error={formView.dateError} data-invalid={formView.dateInvalid} onchange={editForm}></c-kvell-date-field>
+                        <label class="kv-check">
+                            <input type="checkbox" class="kv-focus" data-field="wholeDay" checked={form.wholeDay} onchange={editForm} />
+                            <span>Whole day</span>
+                        </label>
+                        <div lwc:if={formTimes} class="kv-pair">
+                            <c-kvell-time-field data-field="start" label="From" value={form.start} invalid={formView.timesWrong} shared-error={formView.timesError}
+                                data-invalid={formView.timesInvalid} onchange={editForm}></c-kvell-time-field>
+                            <c-kvell-time-field data-field="end" label="To" value={form.end} error={formView.timesError}
+                                data-invalid={formView.timesInvalid} onchange={editForm}></c-kvell-time-field>
+                        </div>
+                        <label class="kv-field">
+                            <span>{formView.reasonLabel}</span>
+                            <select class="kv-select" data-field="reason" onchange={pickForm} onblur={formListLeft}>
+                                <option value="" selected={formView.noReasonSelected}>None given</option>
+                                <template for:each={formView.reasonOptions} for:item="r">
                                     <option key={r.key} value={r.key} selected={r.selected}>{r.label}</option>
                                 </template>
                             </select>
-                            <span lwc:if={detail.reasonWas} id="request-reason-hint" class="kv-label" data-note="reason-was">{detail.reasonWas}</span>
-                            <span lwc:if={detail.noReasons} class="kv-label" data-note="no-reasons">{detail.noReasonsText}</span>
-                        </div>
-                        <!-- Kvell's date fields (U5, SETUP-77): each shows its date as Kvell writes it ("Mon, Dec 21") in the box. -->
-                        <div class="kv-pair">
-                            <c-kvell-date-field data-field="startDate" label="First day (required)" required value={draft.startDate} today={today}
-                                error={detail.startDateError} data-invalid={detail.startDateInvalid} onchange={editDraft}></c-kvell-date-field>
-                            <c-kvell-date-field data-field="endDate" label="Last day" hint="If more than one" value={draft.endDate} today={today}
-                                error={detail.endDateError} data-invalid={detail.endDateInvalid} onchange={editDraft}></c-kvell-date-field>
-                        </div>
-                        <label class="kv-check">
-                            <input type="checkbox" class="kv-focus" data-field="wholeDay" checked={draft.wholeDay} onchange={editDraft} />
-                            <span>Whole day</span>
                         </label>
-                        <!-- Kvell's time fields (U5, SETUP-77): one error for the two, under To. -->
-                        <div lwc:if={draftTimes} class="kv-pair">
-                            <c-kvell-time-field data-field="start" label="From" value={draft.start} invalid={detail.timesWrong} shared-error={detail.timesError}
-                                data-invalid={detail.timesInvalid} onchange={editDraft}></c-kvell-time-field>
-                            <c-kvell-time-field data-field="end" label="To" value={draft.end} error={detail.timesError}
-                                data-invalid={detail.timesInvalid} onchange={editDraft}></c-kvell-time-field>
-                        </div>
-                    </fieldset>
-
-                    <ul lwc:if={detail.hasErrors} class="errors" role="alert">
-                        <template for:each={detail.errors} for:item="e">
-                            <li key={e.key} class="kv-error" data-fields={e.fields}>{e.text}</li>
-                        </template>
-                    </ul>
-                    <!-- Changes save themselves (SHOW-134); only what is held unsent says "Not saved yet", with Cancel, and Try again after a refusal. -->
-                    <div lwc:if={detail.held} class="kv-actions" data-note="held">
-                        <button lwc:if={detail.refused} class="kv-button kv-button_secondary kv-focus" data-action="try-again" onclick={tryRequestAgain}>Try again</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-changes" onclick={cancelRequest}>Cancel</button>
-                        <span class="kv-label">{detail.heldText}</span>
-                    </div>
-                    <p class="kv-label kv-status" data-status="request" role="status">{detail.status}</p>
-                    <!-- What a change will do, shown before anything is saved; nothing happens without the yes (LEAVE-27). -->
-                    <div lwc:if={detail.plan} class="kv-ask kv-focus" data-plan="what-will-happen" role="group" aria-label="What will happen" tabindex="-1">
-                        <p>{detail.plan.heading}</p>
-                        <ul lwc:if={detail.planHasLines} class="plan-lines">
-                            <template for:each={detail.plan.lines} for:item="line">
-                                <li key={line.key}>{line.text}</li>
+                        <p lwc:if={formView.noReasons} class="kv-label">{formView.noReasonsText}</p>
+                        <ul lwc:if={formView.hasErrors} class="errors" role="alert">
+                            <template for:each={formView.errors} for:item="e">
+                                <li key={e.key} class="kv-error" data-fields={e.fields}>{e.text}</li>
                             </template>
                         </ul>
+                        <!--
+                            A new absence is made only when Record absence is pressed (LEAVE-16); once recorded, its changes save
+                            themselves (SHOW-134). "Not saved yet" with Cancel (and Try again after a refusal) only while something is
+                            held; for an absence being changed a quiet Remove that asks first on the line (U9, SHOW-135); Close puts the
+                            editor away (U20).
+                        -->
                         <div class="kv-actions">
-                            <button class="kv-button kv-focus" data-action="confirm-plan" onclick={confirmPlan}>{detail.plan.yesLabel}</button>
-                            <button class="kv-button kv-button_secondary kv-focus" data-action="keep-plan" onclick={keepPlan}>Keep as it is</button>
+                            <button lwc:if={formView.showSave} class="kv-button kv-focus" data-action="save-absence" onclick={saveAbsence}>{recordLabel}</button>
+                            <button lwc:elseif={formView.refused} class="kv-button kv-focus" data-action="try-again" onclick={tryRecordAgain}>Try again</button>
+                            <button lwc:if={formView.held} class="kv-button kv-button_secondary kv-focus" data-action="cancel-changes" onclick={cancelRecord}>Cancel</button>
+                            <span lwc:if={formView.held} class="kv-label" data-note="held">{formView.heldText}</span>
+                            <button lwc:if={showRemove} class="kv-button kv-button_text kv-focus remove" data-action="ask-remove" aria-label={removeLabel} onclick={askRemove}>Remove</button>
                         </div>
-                    </div>
-                    <div lwc:if={detail.showActions} class="kv-actions">
-                        <button lwc:if={detail.offersAccept} class="kv-button kv-focus" data-action="accept" disabled={detail.saving} onclick={accept}>Accept</button>
-                        <button lwc:if={detail.cancelsEarlier} class="kv-button kv-focus" data-action="cancel-earlier" disabled={detail.saving} onclick={cancelEarlier}>Cancel the earlier request</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="set-aside" disabled={detail.saving} onclick={setAside}>{detail.setAsideLabel}</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- "Choose one…": beside the list only; a narrow window hides it (no kv-panel-open). -->
-            <div lwc:if={showPick} class={placeholderClass} data-panel="pick">
-                <div class="panel">
-                    <p class="kv-label">Choose a request.</p>
-                    <p lwc:if={kvellEmail} class="kv-label" data-note="forward-to">Forward time-off emails to</p>
-                    <div lwc:if={kvellEmail} class="forward" data-note="address">
-                        <span class="address">{kvellEmail}</span>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
-                        <span class="kv-label" role="status">{addressCopied}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Absences: the records held, the only place a reason shows (D25), and recording one. -->
-        <div lwc:if={isAbsences} id="panel-absences" class="kv-split split" data-section="absences" role="tabpanel" aria-labelledby="tab-absences">
-            <div class="kv-card kv-surface list">
-                <div class="kv-list-head">
-                    <h2 class="kv-title">{absenceHeads.title}</h2>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="record" onclick={startRecording}>{recordLabel}</button>
-                </div>
-                <div class="filters">
-                    <!-- The same type-ahead as Record absence (U9), Everyone when it is empty. -->
-                    <c-kvell-teacher-picker class="filter" data-filter="teacher" data-combo="filter" data-chosen={filterView.chosen}
-                        label={absenceHeads.filterLabel} list-label={absenceHeads.filterLabel} placeholder="Everyone" search={filterView.search}
-                        chosen={filterView.chosen} chosen-text={filterView.text} options={filterView.options} no-matches-text={filterView.noMatchesText}
-                        ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
-                </div>
-                <div lwc:if={rangeText} class="range-row">
-                    <p class="kv-label kv-status" role="status">{rangeText}</p>
-                    <div lwc:if={rangeMoves} class="range-moves">
-                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="earlier" aria-label={rangeMoves.earlierLabel} onclick={showEarlier}>Earlier</button>
-                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="later" aria-label={rangeMoves.laterLabel} onclick={showLater}>Later</button>
-                    </div>
-                </div>
-                <div lwc:if={hasAbsenceRows} class="table-wrap">
-                <table class="kv-table">
-                    <caption class="sr">{absenceHeads.caption}</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Date</th>
-                            <th scope="col">{absenceHeads.teacher}</th>
-                            <th scope="col">Time</th>
-                            <th scope="col">{absenceHeads.reason}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <template for:each={absenceRows} for:item="row">
-                            <!-- U9: a row is chosen to open it in the side panel, as on Rooms and Teachers; its one Tab stop is the teacher's name. -->
-                            <tr key={row.id} class={row.className} data-id={row.id} onclick={changeAbsence}>
-                                <td class="kv-nowrap">{row.date}</td>
-                                <td class="name"><button class="pick kv-focus" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing}>{row.teacher}</button></td>
-                                <td class="kv-nowrap">{row.times}</td>
-                                <td class="name">{row.reason}</td>
-                            </tr>
-                        </template>
-                    </tbody>
-                </table>
-                </div>
-                <p lwc:else class="kv-empty">{absencesEmpty}</p>
-            </div>
-
-            <div lwc:if={recording} class={openPanelClass} data-panel="record" onkeydown={panelKey}>
-                <div class="panel">
-                    <div class="kv-panel-head">
-                        <div class="kv-panel-heading">
-                            <h2 class="kv-panel-title kv-focus" tabindex="-1">{recordHead.title}</h2>
-                            <p lwc:if={recordHead.kindLine} class="kv-panel-kind">{recordHead.kindLine}</p>
+                        <div lwc:if={askingRemove} class="kv-ask" role="group" aria-label={removeQuestion}>
+                            <p>{removeQuestion}</p>
+                            <button class="kv-button kv-focus" data-action="remove" aria-label={removeLabel} onclick={removeAbsence}>Remove</button>
+                            <button class="kv-button kv-button_secondary kv-focus" data-action="keep" onclick={keepAbsence}>Keep</button>
                         </div>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label={recordHead.closeLabel} onclick={closePanel}>Close</button>
+                        <p class="kv-label kv-status" data-status="record" role="status">{formView.status}</p>
                     </div>
-                    <!-- One type-ahead field for the teacher (U19): type part of a name, choose from the matches. -->
-                    <c-kvell-teacher-picker data-field="teacherId" data-combo="record" data-chosen={form.teacherId} data-invalid={formView.teacherIdInvalid}
-                        label={formView.teacherLabel} list-label={formView.listLabel} required search={formView.teacher.search}
-                        chosen={formView.teacher.chosen} chosen-text={formView.teacher.text} options={formView.teacher.options} error={formView.teacherIdError}
-                        no-matches-text={formView.noMatchesText} ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
-                    <c-kvell-date-field data-field="date" label="Date (required)" required value={form.date} today={today}
-                        error={formView.dateError} data-invalid={formView.dateInvalid} onchange={editForm}></c-kvell-date-field>
-                    <label class="kv-check">
-                        <input type="checkbox" class="kv-focus" data-field="wholeDay" checked={form.wholeDay} onchange={editForm} />
-                        <span>Whole day</span>
-                    </label>
-                    <div lwc:if={formTimes} class="kv-pair">
-                        <c-kvell-time-field data-field="start" label="From" value={form.start} invalid={formView.timesWrong} shared-error={formView.timesError}
-                            data-invalid={formView.timesInvalid} onchange={editForm}></c-kvell-time-field>
-                        <c-kvell-time-field data-field="end" label="To" value={form.end} error={formView.timesError}
-                            data-invalid={formView.timesInvalid} onchange={editForm}></c-kvell-time-field>
-                    </div>
-                    <label class="kv-field">
-                        <span>{formView.reasonLabel}</span>
-                        <select class="kv-select" data-field="reason" onchange={pickForm} onblur={formListLeft}>
-                            <option value="" selected={formView.noReasonSelected}>None given</option>
-                            <template for:each={formView.reasonOptions} for:item="r">
-                                <option key={r.key} value={r.key} selected={r.selected}>{r.label}</option>
-                            </template>
-                        </select>
-                    </label>
-                    <p lwc:if={formView.noReasons} class="kv-label">{formView.noReasonsText}</p>
-                    <ul lwc:if={formView.hasErrors} class="errors" role="alert">
-                        <template for:each={formView.errors} for:item="e">
-                            <li key={e.key} class="kv-error" data-fields={e.fields}>{e.text}</li>
-                        </template>
-                    </ul>
-                    <!--
-                        A new absence is made only when Record absence is pressed (LEAVE-16); once recorded, its changes save
-                        themselves (SHOW-134). "Not saved yet" with Cancel (and Try again after a refusal) only while something is
-                        held; for an absence being changed a quiet Remove that asks first on the line (U9, SHOW-135); Close puts the
-                        editor away (U20).
-                    -->
-                    <div class="kv-actions">
-                        <button lwc:if={formView.showSave} class="kv-button kv-focus" data-action="save-absence" onclick={saveAbsence}>{recordLabel}</button>
-                        <button lwc:elseif={formView.refused} class="kv-button kv-focus" data-action="try-again" onclick={tryRecordAgain}>Try again</button>
-                        <button lwc:if={formView.held} class="kv-button kv-button_secondary kv-focus" data-action="cancel-changes" onclick={cancelRecord}>Cancel</button>
-                        <span lwc:if={formView.held} class="kv-label" data-note="held">{formView.heldText}</span>
-                        <button lwc:if={showRemove} class="kv-button kv-button_text kv-focus remove" data-action="ask-remove" aria-label={removeLabel} onclick={askRemove}>Remove</button>
-                    </div>
-                    <div lwc:if={askingRemove} class="kv-ask" role="group" aria-label={removeQuestion}>
-                        <p>{removeQuestion}</p>
-                        <button class="kv-button kv-focus" data-action="remove" aria-label={removeLabel} onclick={removeAbsence}>Remove</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="keep" onclick={keepAbsence}>Keep</button>
-                    </div>
-                    <p class="kv-label kv-status" data-status="record" role="status">{formView.status}</p>
                 </div>
-            </div>
-
-            <!-- "Choose one…": beside the list only; a narrow window hides it (no kv-panel-open). -->
-            <div lwc:else class={placeholderClass} data-panel="choose-absence">
-                <div class="panel">
-                    <p class="kv-label">{absenceHeads.choose}</p>
-                </div>
-            </div>
+            </template>
         </div>
     </section>
 </template>

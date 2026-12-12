@@ -89,8 +89,8 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         expect($$(el, '.kv-group-head').map((h) => [text(h.querySelector('h3')), h.querySelector('h3').getAttribute('aria-label'), text(h.querySelector('.kv-label'))])).toEqual([
             ['Monday, December 7', 'Monday, December 7, 3 messages', '3'], ['Tuesday, December 8', 'Tuesday, December 8, 1 message', '1']
         ]);
-        // With nothing chosen the panel says what it is for; the shared drawer hides it below 1180px.
-        expect(text($('[data-panel="none"]'))).toBe('Choose a message.');
+        // SHOW-153: with nothing chosen the right column holds the messages at a glance (D151).
+        expect(text($('[data-panel="summary"] h2'))).toBe('Messages at a glance');
         await choose(el, 'm1');
         expect($('[data-panel="none"]')).toBeNull();
     });
@@ -137,7 +137,7 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         render(data);
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 1 note');
-        expect(text($('[data-panel="none"]'))).toBe('Choose a note.');
+        expect([text($('[data-panel="summary"] h2')), text($('[data-summary="copy"]')), text($('[data-summary="review"]'))]).toEqual(['Notes at a glance', '2 to copy yourself', '1 to review first']);
         expect(text($('.intro'))).toBe('2 to copy yourself. 1 to review first.');
     });
 });

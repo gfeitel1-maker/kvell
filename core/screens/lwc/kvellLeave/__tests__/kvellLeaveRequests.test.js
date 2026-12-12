@@ -130,7 +130,7 @@ describe('LEAVE-7 the requests list', () => {
 
     test('choosing a request shades it with a full outline and opens it beside the list, never an edge bar (D73)', async () => {
         const el = render();
-        expect(panel(el, 'pick')).not.toBeNull();
+        expect(panel(el, 'summary')).not.toBeNull();
         await choose(el, 'rq-1');
         const chosen = rows(el).find((r) => r.dataset.id === 'rq-1');
         expect([chosen.className, chosen.getAttribute('aria-pressed')]).toEqual(['kv-row kv-focus kv-selected', 'true']);
@@ -153,7 +153,8 @@ describe('LEAVE-7 the lists use the shared row and don\'t repeat the switch', ()
     test('U8 LEAVE-75 each list has the house head: its name, and its one outlined action on the right; how many it shows is said once, in the line over the list', async () => {
         const el = render();
         const head = () => $(el, '.list .kv-list-head');
-        expect([text(head().querySelector('h2')), text(head().querySelector('button'))]).toEqual(['Requests', 'Add request']);
+        // D151: the list head holds its name only; Add request is in the right column's main buttons.
+        expect([text(head().querySelector('h2')), head().querySelector('button'), text($(el, '[data-panel="actions"] [data-action="add"]'))]).toEqual(['Requests', null, 'Add request']);
         expect($$(el, '[data-note="count"]').map(text)).toEqual(['3 new requests']);
         // The filters sit in the card's body, under the head, not in it.
         expect([head().querySelector('[role="radiogroup"]'), $$(el, '.list .filters [role="radiogroup"]').length]).toEqual([null, 2]);
@@ -161,7 +162,7 @@ describe('LEAVE-7 the lists use the shared row and don\'t repeat the switch', ()
         expect([text(head().querySelector('h2')), text($(el, '[data-note="count"]'))]).toEqual(['Requests', '1 request set aside']);
         expect($(el, '.list').textContent).not.toMatch(/Requests ·/);
         await showAbsenceList(el);
-        expect([text(head().querySelector('h2')), text(head().querySelector('button'))]).toEqual(['Absence records · 3', 'Record absence']);
+        expect([text(head().querySelector('h2')), head().querySelector('button')]).toEqual(['Absence records · 3', null]);
         expect($(el, '.list table').className).toBe('kv-table');
     });
 });
