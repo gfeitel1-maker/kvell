@@ -40,10 +40,14 @@ function withoutComments(source) {
     return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
 
+// Built or fetched, never Kvell's own tests.
+const SKIP = ['node_modules', 'dist', 'public', '.wrangler'];
+
 function filesUnder(dir, keep) {
     const found = [];
     for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
         const rel = path.join(dir, entry.name);
+        if (entry.isDirectory() && SKIP.includes(entry.name)) continue;
         if (entry.isDirectory()) found.push(...filesUnder(rel, keep));
         else if (keep(rel)) found.push(rel);
     }
@@ -82,11 +86,8 @@ function apexCitations(source) {
 }
 
 /** id -> the tests that name it, as "file: title". */
-const JEST_FILES = filesUnder('force-app', (f) => /__tests__\/.*\.test\.js$/.test(f))
-    .concat(filesUnder('scripts', (f) => f.endsWith('.test.js')))
-    .concat(filesUnder('connect', (f) => /__tests__\/.*\.test\.js$/.test(f)))
-    .concat(filesUnder('desktop', (f) => /\.test\.m?js$/.test(f) && !f.includes('dist/')))
-    .concat(['cloud/cloud.test.mjs']);
+const JEST_FILES = ['core', 'salesforce', 'windows', 'cloudflare', 'scripts']
+    .flatMap((part) => filesUnder(part, (f) => /\.test\.m?js$/.test(f)));
 
 function citations() {
     const byId = new Map();
@@ -95,7 +96,7 @@ function citations() {
         if (file === 'scripts/protocol.test.js') continue;
         for (const title of jestTitles(read(file))) for (const id of title.match(ID) ?? []) add(id, `${file}: ${title}`);
     }
-    for (const file of filesUnder('force-app/main/default/classes', (f) => /Test\.cls$/.test(f))) {
+    for (const file of filesUnder('salesforce/force-app/main/default/classes', (f) => /Test\.cls$/.test(f))) {
         for (const id of apexCitations(read(file))) add(id, file);
     }
     return byId;

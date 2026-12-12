@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const lwc = path.join(__dirname, '..', 'force-app/main/default/lwc');
+const lwc = path.join(__dirname, '..', 'core/screens/lwc');
 const SHARED = path.join(lwc, 'kvellStyles', 'kvellStyles.css');
 const ALLOWED = new Set(['#f6f5f2', '#ffffff', '#2f5d8a', '#2b2a27', '#6b6862', '#dcd9d2', '#ecebe6']);
 const ALLOWED_RGBA = [/^rgba\(47, 93, 138, [0-9.]+\)$/, /^rgba\(43, 42, 39, [0-9.]+\)$/];
@@ -382,7 +382,7 @@ describe('the side panel holds its content (U1)', () => {
     const { spawnSync } = require('child_process');
     const os = require('os');
     const KvellTeachers = require('c/kvellTeachers').default;
-    const { smallCenter, MONDAY } = require('../preview/testCenters');
+    const { smallCenter, MONDAY } = require('../core/preview/testCenters');
 
     const CHROMES = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
         '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];

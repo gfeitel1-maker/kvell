@@ -18,8 +18,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { startChrome, sleep } from '../../tools/browser.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { planDay } from '../../../force-app/main/default/lwc/coverageRules/coverageRules.js';
-import { exampleCenter } from '../../../preview/centers/index.js';
+import { planDay } from '../../../core/screens/lwc/coverageRules/coverageRules.js';
+import { exampleCenter } from '../../../core/preview/centers/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = process.argv[2] || join(here, '..', '..', '..', '.shots', 'morning');

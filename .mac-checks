@@ -1,5 +1,6 @@
 # Kvell's checks before a merge, run on the Mac by `mac-checks` (D107: no GitHub Actions).
 npm run lint
 npx sfdx-lwc-jest --coverage -- --maxWorkers=2
-node --no-warnings --test desktop/server.test.mjs
-node --no-warnings --test cloud/cloud.test.mjs
+node --no-warnings --test windows/server.test.mjs
+node --no-warnings --test cloudflare/cloud.test.mjs
+npm run -s build:all

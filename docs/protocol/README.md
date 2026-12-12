@@ -66,5 +66,5 @@ static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
 - no test is skipped, focused or left "to do", and commented-out tests don't count.
 
 The check reads text, so it can't tell a meaningful test from an empty one: that is review's job.
-The Jest tests (including the connector's, in `connect/__tests__`) run on every pull request (on the Mac for now, D107); the Apex tests run in Kvell's org on every deploy
-(`skills/vendors/salesforce/deploy-to-org`).
+The Jest tests (including the connector's, in `salesforce/connect/__tests__`) run on every pull request (on the Mac for now, D107); the Apex tests run in Kvell's org on every deploy
+(`salesforce/skills/deploy-to-org`).

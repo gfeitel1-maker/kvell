@@ -1,13 +1,13 @@
 /**
- * The preview's center (preview/previewCenter.js): each change kvellApp sends goes through Kvell's
+ * The preview's center (core/preview/previewCenter.js): each change kvellApp sends goes through Kvell's
  * own save sequence to the in-memory door, and lands as Salesforce would hold it after the save and
  * a reload. Every name is invented.
  */
 import { toCenterData } from 'c/kvellRecords';
-import { previewCenter } from '../preview/previewCenter';
-import { recordsOf } from '../preview/asRecords';
-import { EXAMPLE_CENTERS, exampleCenter } from '../preview/centers/index';
-import { smallCenter, programCenter, MONDAY } from '../preview/testCenters';
+import { previewCenter } from '../core/preview/previewCenter';
+import { recordsOf } from '../core/preview/asRecords';
+import { EXAMPLE_CENTERS, exampleCenter } from '../core/preview/centers';
+import { smallCenter, programCenter, MONDAY } from '../core/preview/testCenters';
 
 const AT = Date.UTC(2026, 11, 7, 14, 0);
 const ME = 'preview-you';

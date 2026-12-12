@@ -1,92 +1,121 @@
 /**
- * Keeps the skills in their sections (skills/README.md, "Adding to it"): every section has its rules,
- * every skill is listed where people look for it, every vendor's shelf answers the same questions,
- * and no path to a skill leads nowhere.
+ * Keeps the skills and the menu in order (skills/README.md, "Adding to it"; MENU.md, "Adding to the
+ * menu"): every section has its rules, every part has its sheet, every skill is listed where people look
+ * for it, every part is built by build:all, and no path to a skill leads nowhere.
  */
 const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const skills = path.join(root, 'skills');
-const read = (...p) => fs.readFileSync(path.join(skills, ...p), 'utf8');
-const list = (...p) => fs.readdirSync(path.join(skills, ...p), { withFileTypes: true }).filter((e) => e.name !== '.DS_Store');
+const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
+const list = (...p) => fs.readdirSync(path.join(root, ...p), { withFileTypes: true }).filter((e) => e.name !== '.DS_Store');
 const folders = (...p) => list(...p).filter((e) => e.isDirectory()).map((e) => e.name);
 const files = (...p) => list(...p).filter((e) => e.isFile()).map((e) => e.name).sort();
 const headings = (text) => [...text.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+const menu = read('MENU.md');
 
 const NOT_SECTIONS = ['tools'];
-const sections = folders().filter((s) => !NOT_SECTIONS.includes(s));
-const vendors = folders('vendors');
-// Every skill as its path from skills/: "use/operate-kvell", "vendors/salesforce/deploy-to-org".
-const all = [
-    ...sections.filter((s) => s !== 'vendors').flatMap((s) => folders(s).map((n) => `${s}/${n}`)),
-    ...vendors.flatMap((v) => folders('vendors', v).map((n) => `vendors/${v}/${n}`))
-];
+const sections = folders('skills').filter((s) => !NOT_SECTIONS.includes(s));
+// The parts, in MENU.md's own table: "| [salesforce/](salesforce/) | …".
+const PARTS = [...menu.split('## The four parts')[1].split('\n## ')[0].matchAll(/^\| \[(\w+)\/\]\(\1\/\) \|/gm)].map((m) => m[1]);
+const parts = PARTS.filter((p) => p !== 'core');
+// Every skill as its folder from the repository: "skills/use/operate-kvell", "salesforce/skills/deploy-to-org".
+const sectionSkills = sections.flatMap((s) => folders('skills', s).map((n) => `skills/${s}/${n}`));
+const partSkills = parts.flatMap((p) => folders(p, 'skills').map((n) => `${p}/skills/${n}`));
+const all = [...sectionSkills, ...partSkills];
 
 function walk(dir) {
     return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-        if (['node_modules', '.git', '.claude', '.sf', '.sfdx', 'coverage', 'dist'].includes(e.name)) return [];
+        if (['node_modules', '.git', '.claude', '.sf', '.sfdx', 'coverage', 'dist', 'public', '.wrangler'].includes(e.name)) return [];
         const full = path.join(dir, e.name);
         return e.isDirectory() ? walk(full) : [full];
     });
 }
 
-test('there are sections and skills to check', () => {
-    expect(sections).toContain('vendors');
-    expect(all.length).toBeGreaterThan(5);
+test('there are sections, parts and skills to check', () => {
+    expect(PARTS).toEqual(['core', 'salesforce', 'windows', 'cloudflare']);
+    for (const p of PARTS) expect(fs.existsSync(path.join(root, p))).toBe(true);
+    expect(sections).toContain('deliver');
+    expect(all.length).toBeGreaterThan(10);
 });
 
-test('nothing sits loose: only README.md beside the sections and the skills', () => {
-    expect(files()).toEqual(['README.md']);
-    for (const s of sections) expect([s, files(s)]).toEqual([s, s === 'vendors' ? ['README.md', 'VENDOR-TEMPLATE.md'] : ['README.md']]);
-    for (const v of vendors) expect([v, files('vendors', v)]).toEqual([v, ['VENDOR.md']]);
+test('nothing sits loose: only README.md beside the sections, the skills and each part\'s skills', () => {
+    expect(files('skills')).toEqual(['README.md']);
+    for (const s of sections) expect([s, files('skills', s)]).toEqual([s, ['README.md']]);
+    for (const p of parts) expect([p, files(p, 'skills')]).toEqual([p, ['README.md']]);
 });
 
 test.each(sections)('%s: has its three headings, and a row in the map', (s) => {
-    expect(headings(read(s, 'README.md'))).toEqual(['What goes here', 'Rules', 'Skills']);
-    expect(read(s, 'README.md')).toContain('](../README.md#rules-for-every-section)');
-    expect(read('README.md')).toContain(`| [${s}](${s}/README.md) |`);
+    expect(headings(read('skills', s, 'README.md'))).toEqual(['What goes here', 'Rules', 'Skills']);
+    expect(read('skills', s, 'README.md')).toContain('](../README.md#rules-for-every-section)');
+    expect(read('skills', 'README.md')).toContain(`| [${s}](${s}/README.md) |`);
 });
 
 test.each(all)('%s: opens with its name and when to use it, and is listed twice', (skill) => {
-    const [section, ...rest] = skill.split('/');
-    const name = rest[rest.length - 1];
+    const name = path.basename(skill);
     const text = read(skill, 'SKILL.md');
     const front = /^---\nname: (.+)\ndescription: (.+)\n---\n/.exec(text);
     expect(front?.[1]).toBe(name);
     expect(front[2].length).toBeLessThanOrEqual(1024);
-    expect(front[2]).toMatch(/\bUse (when|whenever|before|to|on|for)\b/);
-    // Whoever opens one skill cold is sent to the rules first.
-    const up = '../'.repeat(rest.length);
-    expect(text).toContain(`](${up}../README.md#rules-for-every-section) and [this section's](${up}README.md#rules)`);
+    expect(front[2]).toMatch(/\bUse (when|whenever|before|after|to|on|for)\b/);
     expect(text.split('\n').length).toBeLessThan(500);
-    expect(read(section, 'README.md')).toContain(`](${rest.join('/')}/SKILL.md)`);
-    const row = read('README.md').split('\n').find((l) => l.startsWith(`| [${section}](`));
-    expect(row).toContain(`\`${name}\``);
+    // Whoever opens one skill cold is sent to the rules first, and finds it where people look.
+    if (skill.startsWith('skills/')) {
+        const section = skill.split('/')[1];
+        expect(text).toContain("](../../README.md#rules-for-every-section) and [this section's](../README.md#rules)");
+        expect(read('skills', section, 'README.md')).toContain(`](${name}/SKILL.md)`);
+        const row = read('skills', 'README.md').split('\n').find((l) => l.startsWith(`| [${section}](`));
+        expect(row).toContain(`\`${name}\``);
+    } else {
+        const part = skill.split('/')[0];
+        expect(text).toContain("](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md)");
+        expect(read(part, 'skills', 'README.md')).toContain(`| [${name}](${name}/SKILL.md) |`);
+        const row = menu.split('\n').find((l) => l.startsWith(`| [${part}/](`));
+        expect(row).toContain(`\`${name}\``);
+    }
 });
 
 test('no two skills share a name, and none is inside another or listed but gone', () => {
     const names = all.map((s) => path.basename(s));
-    expect(walk(skills).filter((f) => path.basename(f) === 'SKILL.md').map((f) => path.relative(skills, path.dirname(f))).sort()).toEqual([...all].sort());
-    const mapped = read('README.md').split('\n').filter((l) => /^\| \[/.test(l)).flatMap((l) => [...l.matchAll(/`([\w-]+)`/g)].map((m) => m[1]));
-    expect(mapped.sort()).toEqual([...names].sort());
+    const found = [...walk(path.join(root, 'skills')), ...parts.flatMap((p) => walk(path.join(root, p, 'skills')))]
+        .filter((f) => path.basename(f) === 'SKILL.md').map((f) => path.relative(root, path.dirname(f)));
+    expect(found.sort()).toEqual([...all].sort());
+    const mapped = read('skills', 'README.md').split('\n').filter((l) => /^\| \[/.test(l)).flatMap((l) => [...l.matchAll(/`([\w-]+)`/g)].map((m) => m[1]));
+    expect(mapped.sort()).toEqual(sectionSkills.map((s) => path.basename(s)).sort());
+    const inMenu = menu.split('## The four parts')[1].split('\n## ')[0].split('\n').filter((l) => /^\| \[/.test(l))
+        .flatMap((l) => [...l.matchAll(/`([\w-]+)`/g)].map((m) => m[1]));
+    expect(inMenu.sort()).toEqual([...names].sort());
     expect([...new Set(names)]).toEqual(names);
 });
 
-test.each(vendors)("%s: its shelf says its level and answers the template's questions", (v) => {
-    const text = read('vendors', v, 'VENDOR.md');
+test.each(parts)("%s: its sheet says its level and answers the template's questions", (p) => {
+    const text = read(p, 'skills', 'README.md');
     const level = /^\*\*Level:\*\* (Full|Part)\.$/m.exec(text)?.[1];
     expect(level).toBeDefined();
-    expect(headings(text)).toEqual(headings(read('vendors', 'VENDOR-TEMPLATE.md')));
+    const template = read('docs', 'part-template.md');
+    expect(headings(text)).toEqual(headings(template));
     const bodies = (t) => t.split(/^## .+$/m).slice(1).map((b) => b.trim());
-    const asked = bodies(read('vendors', 'VENDOR-TEMPLATE.md'));
+    const asked = bodies(template);
     bodies(text).forEach((body, i) => expect(['', asked[i]]).not.toContain(body));
-    expect(read('vendors', 'README.md')).toContain(`| [${v}](${v}/VENDOR.md) | ${level} |`);
+    expect(text).toContain('](../../MENU.md#rules-for-every-part)');
+    const row = menu.split('\n').find((l) => l.startsWith('| ') && l.includes(`| ${p} | ${level} |`));
+    expect(row).toBeDefined();
 });
 
-test('every link inside the skills leads somewhere', () => {
+test('every part but Salesforce is built by build:all, and the checks run it', () => {
+    const scripts = JSON.parse(read('package.json')).scripts;
+    const built = scripts['build:all'].split('&&').map((c) => c.trim().replace(/^npm run (-s )?/, ''));
+    expect(built).toEqual(['preview:build', ...parts.filter((p) => p !== 'salesforce').map((p) => `${p}:build`)]);
+    for (const b of built) expect(scripts[b]).toBeDefined();
+    expect(read('.mac-checks')).toMatch(/^npm run -s build:all$/m);
+    // Salesforce is checked by its files' tests here, and in its org by deploy-to-org's dry run.
+    expect(JSON.parse(read('sfdx-project.json')).packageDirectories.map((d) => d.path)).toEqual(['salesforce/force-app', 'core/screens']);
+});
+
+test('every link inside the skills, the sheets and the menu leads somewhere', () => {
     const lost = [];
-    for (const f of walk(skills).filter((x) => x.endsWith('.md') && !x.endsWith('VENDOR-TEMPLATE.md'))) {
+    const docs = [...walk(path.join(root, 'skills')), ...parts.flatMap((p) => walk(path.join(root, p, 'skills'))), path.join(root, 'MENU.md')];
+    for (const f of docs.filter((x) => x.endsWith('.md'))) {
         for (const [, to] of fs.readFileSync(f, 'utf8').matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
             if (!/^https?:/.test(to) && !fs.existsSync(path.join(path.dirname(f), to))) lost.push(`${path.relative(root, f)}: ${to}`);
         }
@@ -96,8 +125,9 @@ test('every link inside the skills leads somewhere', () => {
 
 test('every path to a skill, anywhere in Kvell, leads somewhere', () => {
     const lost = [];
-    for (const f of walk(root).filter((x) => /\.(md|js|mjs|cls|apex|html|css|page|xml|json)$/.test(x) && x !== __filename)) {
-        for (const [at] of fs.readFileSync(f, 'utf8').matchAll(/(?<![\w./-])(?:kvell\/)?skills\/[\w./-]+/g)) {
+    const PATH = /(?<![\w./-])(?:kvell\/)?(?:(?:salesforce|windows|cloudflare)\/)?skills\/[\w./-]+/g;
+    for (const f of walk(root).filter((x) => /\.(md|js|mjs|cls|apex|html|css|page|xml|json|sh)$/.test(x) && x !== __filename)) {
+        for (const [at] of fs.readFileSync(f, 'utf8').matchAll(PATH)) {
             const to = at.replace(/^kvell\//, '').replace(/[./]+$/, '');
             // Anthropic's own skills repository, named as a source in visual-design.
             if (to === 'skills/frontend-design') continue;

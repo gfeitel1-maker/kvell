@@ -4,12 +4,12 @@ Part of [Kvell's protocol](README.md). Kvell without Salesforce (D141): one admi
 center in one file, and Kvell's own screens run in that computer's browser, unchanged. The first step
 toward the Windows program; sign-in for several people, email and other backends come later.
 
-Where it lives: `desktop/`. `server.mjs` starts Kvell on this computer and opens the browser;
+Where it lives: `windows/`. `server.mjs` starts Kvell on this computer and opens the browser;
 `host.js` answers each call the screens make to Salesforce (`kvellSalesforceApp`'s imports) through
-the one door in plain JavaScript (`preview/memoryDoor.js`), so the rules and the door are the same
+the one door in plain JavaScript (`core/door/memoryDoor.js`), so the rules and the door are the same
 as everywhere; `store.mjs` keeps it all in SQLite, as `kept.js` keeps the door in any SQLite (Kvell on Cloudflare too). `apex.js` and `rollup.config.mjs` build the screens
-with those calls sent to this computer instead. Build with `npm run desktop:build`, start with
-`npm run desktop`. Its own tests run with `node --test desktop/server.test.mjs` (the file needs Node itself) and with Jest.
+with those calls sent to this computer instead. Build with `npm run windows:build`, start with
+`npm run windows`. Its own tests run with `node --test windows/server.test.mjs` (the file needs Node itself) and with Jest.
 
 | ID | Statement | Status |
 | --- | --- | --- |

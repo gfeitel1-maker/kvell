@@ -1,0 +1,73 @@
+# Kvell's menu
+
+Lists what a center can have, which part of this repository makes each piece, and the skill that builds it
+(D145). A center picks one place to keep its records, then the ways in and extras that place offers.
+Builders work from here: to build a center's choices, follow
+[build-to-order](skills/deliver/build-to-order/SKILL.md). To carry a change to every part, follow
+[update-every-part](skills/change/update-every-part/SKILL.md).
+
+## The four parts
+
+| Part | What it holds | Its skills |
+|---|---|---|
+| [core/](core/) | What is the same everywhere: the screens and the coverage rules (`core/screens/`), the one door and the host that answers the screens outside Salesforce (`core/door/`), the build every browser version shares (`core/build/`), and the preview with made-up centers (`core/preview/`) | [skills/](skills/README.md): `operate-kvell`, `change-kvell`, `add-protocol-statement`, `update-every-part`, `visual-design`, `styling-conventions`, `move-kvell`, `morning-test`, `build-to-order` |
+| [salesforce/](salesforce/) | Kvell inside a center's Salesforce org: its records, Apex, permission sets, email and the time-off form (`salesforce/force-app/`), the AI connector (`salesforce/connect/`), and the example-center loader | [salesforce/skills/](salesforce/skills/README.md): `deploy-to-org`, `load-demo-center`, `private-locations`, `add-locations` |
+| [windows/](windows/) | Kvell on one computer: the program that keeps the records in one file there and opens Kvell in the browser | [windows/skills/](windows/skills/README.md): `build-windows-program`, `run-kvell-here` |
+| [cloudflare/](cloudflare/) | Kvell for several admins on the center's own Cloudflare account: Cloudflare Access signs them in, and a Durable Object keeps the records | [cloudflare/skills/](cloudflare/skills/README.md): `run-kvell-cloud-here` |
+
+[docs/](docs/protocol/README.md) says what Kvell does everywhere (its protocol). `scripts/` holds the checks
+over the whole repository.
+
+## 1. Where the records are kept: pick one
+
+| Choice | Part | Level | Built and put there by |
+|---|---|---|---|
+| The center's Salesforce org | salesforce | Full | `deploy-to-org` |
+| One Windows computer | windows | Part | `build-windows-program` |
+| The center's Cloudflare account | cloudflare | Part | Not written yet (CLOUD-6); `run-kvell-cloud-here` runs it on a Mac only |
+
+**Full** means a center can run its day there, with everything the protocol says is in force. **Part**
+means less than that: the part's sheet (its `skills/README.md`) says what doesn't work there, or hasn't
+been tried. For a place with no part, don't guess: Kvell doesn't run there yet. Adding one (below) is
+how it would.
+
+## 2. Ways in and extras
+
+| | Salesforce | One computer | Cloudflare |
+|---|---|---|---|
+| The screens, for admins | Built: the Kvell app in Salesforce | Built: Kvell.exe opens them in the browser | Built: a web address, behind Cloudflare's sign-in |
+| Several admins, each signed in | Built | Not built yet | Built |
+| Locations kept to the people chosen | Built | Not built yet | Built |
+| Saving and opening a Kvell file | Built | Built | Built |
+| Messages to teachers by email | Built | Not built yet: copied and sent another way | Not built yet: copied and sent another way |
+| Time-off requests forwarded by email | Built | Not built yet | Not built yet |
+| The time-off form for teachers, no sign-in | Built (ships turned off) | Not built yet | Not built yet |
+| An AI assistant, through the connector | Built (`operate-kvell`) | Not built yet | Not built yet |
+
+"Not built yet" is new work: [change-kvell](skills/change/change-kvell/SKILL.md), carried to every part
+it belongs in by update-every-part, then this table updated.
+
+## Rules for every part
+
+As well as [the rules for every skill](skills/README.md#rules-for-every-section):
+
+1. Read the part's sheet (`<part>/skills/README.md`) before touching anything there.
+2. What is the same everywhere lives in `core/` once, and is never copied into a part. A part holds only
+   what is true of it alone.
+3. The screens and the coverage rules carry no part's code.
+4. Name the center's own account or org in every command. Never use a tool's default. Skills in
+   `salesforce/skills/` say `kvell`, the builders' own org: use the center's alias in its place.
+5. What isn't known is written "not known yet", never guessed.
+6. Nothing a person can't undo without their yes, and a rehearsal first wherever the part has one.
+
+## Adding to the menu
+
+1. **A new place to keep records:** make a folder for it at the top, holding only its own code. Copy
+   [docs/part-template.md](docs/part-template.md) to `<part>/skills/README.md` and answer every heading,
+   starting at Part. Add a row to "The four parts", a row to section 1 and a column to section 2, and its
+   build to `package.json` (`<part>:build`, run by `build:all`).
+2. **A new way in or extra:** a row in section 2, saying for every place whether it is built.
+3. **A new skill for one part:** in `<part>/skills/<name>/`, listed in that part's sheet and in "The four
+   parts" above. A skill for every part goes in `skills/` (its README says how).
+4. Run `npx sfdx-lwc-jest -- --maxWorkers=2 scripts/skills.test.js`. It fails when a part, a skill or a
+   path here leads nowhere.

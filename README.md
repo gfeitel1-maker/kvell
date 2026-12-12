@@ -6,11 +6,14 @@ Windows program with the center's own backend.
 The product decisions and the builders' spec live in the project wiki
 (`../wiki/decisions.md`, `../wiki/product/spec.md`). This repository holds the code.
 
+The code is in four parts: `core/` (the same everywhere), `salesforce/`, `windows/` and `cloudflare/`.
+[MENU.md](MENU.md) says what each holds, what a center can pick, and the skill that builds each.
+
 ## Trying it without Salesforce
 
-`preview/syntheticCenter.js` is a made-up center: 30 rooms, three teachers per room (two leads and an assistant),
+`core/preview/syntheticCenter.js` is a made-up center: 30 rooms, three teachers per room (two leads and an assistant),
 5 floats, and a demo Monday with absences, covers and a room closing early. Build the preview with
-`npm run preview:build`, then serve the `preview` folder (the project's `kvell-preview` launch
+`npm run preview:build`, then serve the `core/preview` folder (the project's `kvell-preview` launch
 setting does this on port 5310). Every name in it is invented.
 In the preview you can move between days and assign cover; covers you choose last until the page
 is reloaded. A change that moves a teacher drafts a message in To send, as in Salesforce; the
@@ -19,20 +22,20 @@ preview never sends anything.
 ## Kvell on one computer
 
 The same screens and rules, kept in one file on the admin's own computer instead of Salesforce
-(`desktop/`, `docs/protocol/desktop.md`). Build it with `npm run desktop:build` and start it with
-`npm run desktop`; it opens the browser at Kvell. Packed as one Windows program, it is `Kvell.exe`
-(`skills/vendors/this-computer/build-windows-program`).
+(`windows/`, `docs/protocol/desktop.md`). Build it with `npm run windows:build` and start it with
+`npm run windows`; it opens the browser at Kvell. Packed as one Windows program, it is `Kvell.exe`
+(`windows/skills/build-windows-program`).
 
 ## Kvell on Cloudflare
 
 The same screens and rules, shared by several admins on the center's own Cloudflare account, with
-Cloudflare Access signing each one in (`cloud/`, `docs/protocol/cloud.md`). Run it on this Mac with
-`npm run cloud:dev` (`skills/vendors/cloudflare/run-kvell-cloud-here`); putting it on a real account
+Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`). Run it on this Mac with
+`npm run cloudflare:dev` (`cloudflare/skills/run-kvell-cloud-here`); putting it on a real account
 is still to come.
 
 ## How the code fits together
 
-| Module (`force-app/main/default/lwc/`) | What it does |
+| Module (`core/screens/lwc/`) | What it does |
 |---|---|
 | `coverageRules` | The rules: plans a day, lists cover options, says what a problem is about. Plain JavaScript, no Salesforce, reused by the Windows version |
 | `kvellRecords` | Salesforce records to the rules input (`docs/data.md`), and a change as steps for Kvell's door. The only code that knows field names |
@@ -49,8 +52,8 @@ is still to come.
 | `kvellWhere` | Where a teacher is and why, worded once in the center's words for every screen, the messages and the connector |
 | `kvellWords`, `kvellStyles` | The center's words (with its plurals and counts: "3 teachers"), and the one visual system |
 
-The preview (`preview/app.js`) stands in for `kvellSalesforceApp`, so everything but loading and
-saving is tried without an org. Test centers shared by every test are in `preview/testCenters.js`.
+The preview (`core/preview/app.js`) stands in for `kvellSalesforceApp`, so everything but loading and
+saving is tried without an org. Test centers shared by every test are in `core/preview/testCenters.js`.
 
 ## In Salesforce
 

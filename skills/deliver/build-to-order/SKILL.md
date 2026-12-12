@@ -1,0 +1,29 @@
+---
+name: build-to-order
+description: Build the Kvell a center picked from the menu (where its records are kept, and the ways in and extras that place offers) and hand it over. Use when someone asks to build, package or deliver Kvell for a center, or asks what a center can choose.
+---
+
+# Build a center's Kvell to order
+
+First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+1. **Read the menu with the person.** Open [MENU.md](../../../MENU.md). Section 1: where will the
+   center's records be kept? Section 2: which ways in and extras do they want? Write their picks down
+   outside this repository.
+2. **Check every pick is built.** Each must say "Built" for the place they chose. For any that says "Not
+   built yet", tell the person it is new work, and stop there for that pick until they decide.
+3. **Start from a checked commit.** On `main`, run every check in
+   [update-every-part](../../change/update-every-part/SKILL.md) steps 3 and 4. Note the commit
+   (`git rev-parse HEAD`).
+4. **Build the place they chose,** with its part's skill from MENU.md section 1, using the center's own
+   org, account or computer, never the builders':
+   - Salesforce: [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md), with the center's
+     alias. The time-off form and email are its steps 4 and 7.
+   - One computer: [build-windows-program](../../../windows/skills/build-windows-program/SKILL.md).
+   - Cloudflare: not written yet (CLOUD-6). Say so; don't improvise it.
+5. **Add the extras** they picked, each as its row in section 2 says (the AI assistant:
+   [operate-kvell](../../use/operate-kvell/SKILL.md), "Connect").
+6. **Try it as the center will:** open Kvell there with a made-up center, or an empty one, and do one
+   morning's work: record an absence, assign a cover, see the day. Say what you saw.
+7. **Hand over:** what was built, from which commit, where it runs, how to back it up (Setup, "Back
+   up or move"), and what the part's sheet says doesn't work there yet.

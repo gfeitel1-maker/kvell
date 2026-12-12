@@ -16,7 +16,7 @@ back it up or move it, `skills/move/move-kvell`.
 
 ## 1. Find out what you have
 
-1. You are in the folder that holds `sfdx-project.json` and `force-app/`. Without it, ask where their
+1. You are in the folder that holds `sfdx-project.json` and `salesforce/force-app/`. Without it, ask where their
    copy is. If it isn't kept in git yet (`git status` says so), run `git init`, then commit everything
    as "Kvell as we got it" before anything else, so every change after it can be seen and taken back.
 2. Read `OUR-CHANGES.md`, if it is there: what this center has changed, when and why. Then compare it
@@ -26,7 +26,7 @@ back it up or move it, `skills/move/move-kvell`.
    command** (`--target-org <alias>`), wherever another skill here says `kvell`. A center running
    Kvell on one computer (Kvell.exe) has no org: skip this step and step 4.
 4. Somebody may have changed Kvell in Salesforce itself. On a branch of its own, with nothing
-   uncommitted, run `sf project retrieve start --target-org <alias> --source-dir force-app`, then
+   uncommitted, run `sf project retrieve start --target-org <alias> --source-dir salesforce/force-app`, then
    `git status --short` (new files) and `git diff` (changed ones). It brings back only what belongs to
    something in the copy, not something wholly new made in Salesforce, such as a flow: ask whether
    they made any. Show the person, in plain words, anything there that your copy doesn't have, and ask
@@ -41,21 +41,21 @@ Read in this order, as far as the question needs. Answer from these and the code
 | What each piece of code does | `README.md`, then the comment at the top of the module |
 | What Kvell does, and must never do | `docs/protocol/README.md`, then the page for that part |
 | How a day is worked out: ratios, who is where, what is short | `docs/rules.md`; the code is `coverageRules` |
-| What is kept in Salesforce | `docs/data.md`, and `force-app/main/default/objects/` |
+| What is kept in Salesforce | `docs/data.md`, and `salesforce/force-app/main/default/objects/` |
 | How private things stay private | `docs/SECURITY.md` and `docs/protocol/access.md` |
-| Kvell on one computer, without Salesforce | `docs/protocol/desktop.md`, then `desktop/` |
-| Kvell on Cloudflare, several admins | `docs/protocol/cloud.md`, then `cloud/` |
+| Kvell on one computer, without Salesforce | `docs/protocol/desktop.md`, then `windows/` |
+| Kvell on Cloudflare, several admins | `docs/protocol/cloud.md`, then `cloudflare/` |
 | How it looks, and why | `skills/design/visual-design` and `skills/design/styling-conventions` |
 
 How it fits together, in five lines:
-- A screen (`force-app/main/default/lwc/`) never saves anything itself. It sends a change; the frame
+- A screen (`core/screens/lwc/`) never saves anything itself. It sends a change; the frame
   passes it on, and it is told whether that saved.
 - `kvellRecords` turns the change into steps, `kvellChangeWords` into words for the history, and
   **one door**, `KvellDoor.apply` (Apex), does all of it or none, checks nobody changed it meanwhile,
   and keeps the history that Undo needs.
-- `preview/memoryDoor.js` is the same door without Salesforce, for tests, the preview, Kvell on one
+- `core/door/memoryDoor.js` is the same door without Salesforce, for tests, the preview, Kvell on one
   computer and Kvell on Cloudflare. A change to one is a change to both.
-- Kvell on one computer and on Cloudflare answer the screens' calls to Salesforce in `desktop/host.js`. A new or changed
+- Kvell on one computer and on Cloudflare answer the screens' calls to Salesforce in `core/door/host.js`. A new or changed
   call is a change there too; a test fails until it is.
 - `coverageRules` works out the day. It has no Salesforce code; keep it so.
 - A center's own words ("room", "cover") come from `kvellWords`, never typed into a screen.
@@ -81,12 +81,12 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
 5. Check, from Kvell's folder (`npm install` once first):
    - `npm run lint`
    - `npx sfdx-lwc-jest -- --maxWorkers=2`
-   - `node --no-warnings --test desktop/server.test.mjs` (Kvell on one computer)
-   - `node --no-warnings --test cloud/cloud.test.mjs` (Kvell on Cloudflare)
+   - `node --no-warnings --test windows/server.test.mjs` (Kvell on one computer)
+   - `node --no-warnings --test cloudflare/cloud.test.mjs` (Kvell on Cloudflare)
 
    All must pass. Never delete, skip or weaken a test to get there; if a test is in the way, tell
    the person what it protects and ask.
-6. Look at it: `npm run preview:build`, then serve the `preview` folder
+6. Look at it: `npm run preview:build`, then serve the `core/preview` folder
    (any static file server does) and try it, at a computer's width and a phone's. Its people are
    invented and nothing leaves it.
 7. Add a line to `OUR-CHANGES.md`: the date, what changed for the people using Kvell, why, who asked,
@@ -94,15 +94,16 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
 
 ## 5. Put it in Salesforce
 
-On one computer, build Kvell.exe again (`skills/vendors/this-computer/build-windows-program`) and
-give the center the new one; their file stays where it is. On another vendor, its shelf in
-`skills/vendors/` says how. On Salesforce:
+On one computer, build Kvell.exe again (`windows/skills/build-windows-program`) and
+give the center the new one; their file stays where it is. On Cloudflare, its part's sheet
+(`cloudflare/skills/README.md`) says how. Then carry the change to every part:
+[update-every-part](../update-every-part/SKILL.md). On Salesforce:
 
 1. Ask for a yes: it changes Kvell for everyone there.
 2. If the change touches what is kept (`objects/`), have the person save a copy of their records
    first: in Salesforce, the gear, **Setup**, Quick Find **Data Export**, **Export Now**. If they have
    a sandbox or a second test org, deploy there first.
-3. Follow `skills/vendors/salesforce/deploy-to-org` steps 2 to 4, with their alias. The dry run and the Apex tests must
+3. Follow `salesforce/skills/deploy-to-org` steps 2 to 4, with their alias. The dry run and the Apex tests must
    pass. Never skip tests to make a deploy go through.
 4. Open Kvell and do the thing that changed. Say what you saw, and what you didn't check.
 5. To take it back: `git revert <its commit>`, then deploy again. A new field is left where it is;

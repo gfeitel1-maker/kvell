@@ -5,7 +5,7 @@ operate Kvell as the signed-in admin: read a day, a teacher's or a room's week, 
 time off requests, messages to send and the history; record an absence, assign or remove a cover,
 accept or set aside a request, and send messages. It goes through Kvell's own REST door
 (`KvellApi`), which uses the screens' reads and their one door for changes (HIST), and through the
-connector in `connect/`, which runs the screens' own plain JavaScript, so an action through it leaves
+connector in `salesforce/connect/`, which runs the screens' own plain JavaScript, so an action through it leaves
 exactly what the same action on a screen leaves. Kvell, not the assistant, decides what needs the
 admin's yes. The ideas (one door for screens and AI, ask-first enforced by the server, golden rules,
 tool descriptions that say what an answer is and is not) come from a review of Shoresh's methods

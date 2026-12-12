@@ -15,7 +15,7 @@ Kvell make the admin do before the day is safe, and where does the admin get stu
 - **The session with a real admin** (`facilitator-guide.md`): the same morning, 30 minutes, on the
   made-up center, watched and written down.
 
-Only invented data is ever used: the preview's example centers (`preview/centers/`, D95). Nothing is
+Only invented data is ever used: the preview's example centers (`core/preview/centers/`, D95). Nothing is
 saved anywhere; the preview forgets every change on reload.
 
 ## Run the automated morning

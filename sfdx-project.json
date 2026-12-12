@@ -1,5 +1,5 @@
 {
-  "packageDirectories": [{ "path": "force-app", "default": true }],
+  "packageDirectories": [{ "path": "salesforce/force-app", "default": true }, { "path": "core/screens" }],
   "name": "kvell",
   "namespace": "",
   "sourceApiVersion": "62.0"

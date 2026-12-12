@@ -1,0 +1,41 @@
+---
+name: update-every-part
+description: Carry one change to Kvell across every part (core, Salesforce, one computer, Cloudflare) and prove each still builds and passes. Use after any change to Kvell, before its pull request, and whenever someone asks whether a change reached every version.
+---
+
+# Carry a change across every part
+
+First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+Kvell is one product in four parts ([MENU.md](../../../MENU.md)). A change made in one place has to
+reach every part it belongs in, or the versions drift apart. Run this from the kvell folder after
+[change-kvell](../change-kvell/SKILL.md) step 4, before the pull request.
+
+1. **Say where the change lives.** If it is the same everywhere (a screen, a rule, a word, the door), it
+   belongs in `core/` only, once. If it is true of one place only (Salesforce's email, Cloudflare's
+   sign-in), it belongs in that part's folder. Never copy core code into a part.
+2. **Follow it to every part.** Go down "The four parts" in MENU.md and, for each, answer: does this
+   change reach it, and is anything there out of step? The usual places:
+   - A screen calling Salesforce in a new or changed way: Apex in `salesforce/force-app/main/default/classes/`,
+     and `core/door/host.js`, which answers those calls on one computer and on Cloudflare. A test fails
+     until the host answers every call the frame makes.
+   - A change to what is saved: `KvellDoor` (Apex) and `core/door/memoryDoor.js` together. A change to
+     one is a change to both.
+   - A new kind of record or field: `salesforce/force-app/main/default/objects/`, the Kvell Admin
+     permission set, and the Kvell file (FILE statements), so a move between parts keeps it.
+   - Anything a part can't do yet: write it in that part's sheet ("What doesn't work here") and in
+     MENU.md section 2 as "Not built yet". A gap is written down, never left silent.
+3. **Build every part:** `npm run build:all` (the preview, the Windows program's page and server,
+   Cloudflare's page). It must finish with no error.
+4. **Run every check:**
+   - `npm run lint`
+   - `npx sfdx-lwc-jest -- --maxWorkers=2` (the screens, the rules, the door, Salesforce's files, the
+     skills and this menu)
+   - `node --no-warnings --test windows/server.test.mjs`
+   - `node --no-warnings --test cloudflare/cloud.test.mjs`
+5. **Check Salesforce itself** when anything under `salesforce/force-app/` or `core/screens/` changed:
+   [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) step 2, the dry run, against the
+   builders' org. It needs that org's sign-in; if it can't be run, say so.
+6. **Report part by part:** for each of the four, "changed and checked", "not affected", or "not
+   carried yet, written in its sheet". Say which checks ran and which didn't. A check not run is never
+   called a pass.

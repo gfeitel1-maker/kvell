@@ -1,8 +1,8 @@
 /**
- * The in-memory door (preview/memoryDoor.js) answers as Kvell's door does, case by case from one
+ * The in-memory door (core/door/memoryDoor.js) answers as Kvell's door does, case by case from one
  * shared table (scripts/doorCases.json). Every name is invented.
  */
-import { memoryDoor, runsOn } from '../preview/memoryDoor';
+import { memoryDoor, runsOn } from '../core/door/memoryDoor';
 import table from './doorCases.json';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));

@@ -2,7 +2,7 @@
 
 Part of [Kvell's protocol](README.md). The Excel import (D24) with age groups and ratios (D44), part of loading a real center (D94): a template workbook, a filled .xlsx or .csv read in the browser, what it will do shown before anything saves, questions instead of guesses, and saves in order. The first setup that offers it is in [SETUP](setup.md) (SETUP-60 to SETUP-64).
 
-Where it lives: the reader and writer are `force-app/main/default/lwc/kvellSheets` and what an import would do is `kvellImport/importPlan.js`, both plain JavaScript with no Salesforce import, so the Windows version can reuse them; the screen is `kvellImport`.
+Where it lives: the reader and writer are `core/screens/lwc/kvellSheets` and what an import would do is `kvellImport/importPlan.js`, both plain JavaScript with no Salesforce import, so the Windows version can reuse them; the screen is `kvellImport`.
 
 | ID | Statement | Status |
 | --- | --- | --- |

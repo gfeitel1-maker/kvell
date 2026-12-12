@@ -2,11 +2,11 @@
  * The demo center's Salesforce records: read back through kvellRecords (as if Salesforce had saved
  * them), they plan exactly the same day as the demo center itself.
  */
-import { demoCenter, DEMO_DATE } from '../preview/syntheticCenter';
-import { demoTreeFiles, demoDayProblem, RECORDS_PER_FILE, KVELL_OBJECTS } from '../preview/demoRecords';
-import { asLoaded, withRefIds } from '../preview/testRecords';
-import { toCenterData } from '../force-app/main/default/lwc/kvellRecords/kvellRecords';
-import { planDay } from '../force-app/main/default/lwc/coverageRules/coverageRules';
+import { demoCenter, DEMO_DATE } from '../core/preview/syntheticCenter';
+import { demoTreeFiles, demoDayProblem, RECORDS_PER_FILE, KVELL_OBJECTS } from '../core/preview/demoRecords';
+import { asLoaded, withRefIds } from '../core/preview/testRecords';
+import { toCenterData } from '../core/screens/lwc/kvellRecords/kvellRecords';
+import { planDay } from '../core/screens/lwc/coverageRules/coverageRules';
 
 describe('demo records', () => {
     const files = demoTreeFiles(demoCenter());

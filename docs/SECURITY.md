@@ -17,9 +17,9 @@ in [protocol/access.md](protocol/access.md).
 - The form (`kvellTimeOffForm`) loads no data. Sending calls one Apex method,
   `KvellTimeOffForm.send`, as the site's guest user.
 - The guest user gets one permission set, Kvell Time Off Form. It is never given to a person.
-- Kvell ships no site. The site's file is in `skills/vendors/salesforce/deploy-to-org/time-off-site/`, outside the
+- Kvell ships no site. The site's file is in `salesforce/skills/deploy-to-org/time-off-site/`, outside the
   package, and is created inactive. Turning the form on is Greg's decision, and for each center its
-  own (D88, `skills/vendors/salesforce/deploy-to-org`).
+  own (D88, `salesforce/skills/deploy-to-org`).
 
 ### Threats considered, and the protections
 
@@ -50,7 +50,7 @@ in [protocol/access.md](protocol/access.md).
 - **Guest sharing isn't tested in Apex.** A site's guest user can't be made in an Apex test, so the
   tests use a user holding only the form's grants. They prove the object and field access; that a
   guest can't read requests rests on Salesforce's guest rules and the objects' outside sharing,
-  which `scripts/metadata.test.js` checks.
+  which `salesforce/metadata.test.js` checks.
 
 ## Who may open a location
 

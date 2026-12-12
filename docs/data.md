@@ -1,6 +1,6 @@
 # Data: the Salesforce objects
 
-Kvell's records, as built in `force-app/main/default/objects/`. The spec's data section
+Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The spec's data section
 (`../wiki/product/spec.md`, section 3) is the source; this page records how it was built.
 
 | Object | Holds | Parent |
@@ -54,8 +54,8 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
   empty one, or one opened from a Kvell file and not changed since (FILE-10), through its door (ACCESS-48), and Salesforce refuses while it has teachers, rooms or
   time-off requests (DATA-41, the `KvellCenter` trigger).
 - A save holds its location's record for a moment, as any detail does its master.
-- To add locations to an org that has records already: `skills/vendors/salesforce/add-locations/`; to make
-  them private in one that has them: `skills/vendors/salesforce/private-locations/`.
+- To add locations to an org that has records already: `salesforce/skills/add-locations/`; to make
+  them private in one that has them: `salesforce/skills/private-locations/`.
 
 ## Choices made while building (for review)
 
@@ -98,7 +98,7 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
   If they happen anyway, the rules use the first by id and show the repeat as a problem (R12).
 - **Absence reason is text**, chosen in Kvell from the center's list, so a center can change its
   list without a Salesforce change.
-- **Nothing to deploy to yet (D19).** `scripts/metadata.test.js` checks what can be checked
+- **Nothing to deploy to yet (D19).** `salesforce/metadata.test.js` checks what can be checked
   locally: well-formed files, names, relationships, validation rules naming real fields, and the
   admin permission set. Deploy errors only an org can find are **not yet checked**.
 
@@ -116,8 +116,8 @@ Three steps, each in one place:
 2. **`kvellRecords.toCenterData(records)`** (JavaScript) is the only code that knows object and
    field names, picklist values and how Salesforce sends times. It passes odd values through
    unchanged so the rules show them. Its writing half, `toRecordFields`, is the only code that
-   writes them: saves, the preview's records (`preview/asRecords.js`) and the demo loader
-   (`preview/demoRecords.js`) all go through it. `scripts/metadata.test.js` checks that every
+   writes them: saves, the preview's records (`core/preview/asRecords.js`) and the demo loader
+   (`core/preview/demoRecords.js`) all go through it. `salesforce/metadata.test.js` checks that every
    field `toCenterData` reads is one `loadCenter` queries.
 3. **`coverageRules.planDay(data, date)`** works out the day.
 
@@ -127,7 +127,7 @@ Saving goes the other way through one module, **`kvellSave`** (plain JavaScript,
 imports): a change is described (`kvellChangeWords.describeChange`, plain words, no field names) and turned into door steps (`kvellRecords.toDoorSteps`), sent
 to the door, the records read again, and the messages it calls for drafted and saved, one change at
 a time. Where it is sent is an adapter: Aura in `kvellSalesforceApp`, REST in the connector
-(`connect/session.js`), and the in-memory door (`preview/memoryDoor.js`) in the preview and the
+(`salesforce/connect/session.js`), and the in-memory door (`core/door/memoryDoor.js`) in the preview and the
 tests. The in-memory door holds Salesforce-shaped records and refuses what KvellDoor refuses; one
 table of cases (`scripts/doorCases.json`) checks it.
 
