@@ -8,7 +8,7 @@ const data = () => {
     const base = smallCenter();
     return {
         ...base,
-        center: { ...base.center, defaultChannel: 'email' },
+        center: { ...base.center, channels: ['email', 'copy'], defaultChannel: 'email' },
         teachers: [...base.teachers.map((t) => ({ ...t, email: t.id === 't-ana' ? '' : `${t.id}@example.invalid` })), { id: 't-eli', name: 'Eli Spare', role: 'substitute', active: true, email: 'eli@example.invalid' }],
         absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00', reason: PRIVATE_REASON }]
     };

@@ -1,7 +1,8 @@
 import { addDays } from 'c/coverageRules';
 import { isHeld } from 'c/coverageHeld';
 import { word, Word, count } from 'c/kvellWords';
-import { NO_NAME } from 'c/kvellGrid';
+import { NO_NAME, closedDayText } from 'c/kvellGrid';
+import { channelFor } from 'c/kvellMessages';
 import { roundUp } from 'c/kvellRoundUp';
 import { isNew } from 'c/kvellAcceptPlan';
 
@@ -26,7 +27,7 @@ export function listed(rows) {
  * cover there), and how many teachers are absent and covering. Null while the day isn't held.
  */
 export function coverageGlance(data, date) {
-    if (!data || !date || !isHeld(data, date)) return null;
+    if (!data || !date || !isHeld(data.range, date)) return null;
     const r = roundUp({ data, today: date });
     if (r.status === 'unworkable') return null;
     const [places, out, covering] = r.glance;
@@ -65,7 +66,7 @@ export function roomsSummary(data, today) {
         short: listed(short),
         shortCount: short.length,
         shortTitle: `Short today · ${short.length}`,
-        shortEmpty: r?.status === 'closed' ? 'Not open today.' : `No ${word('room', words)} is short today.`,
+        shortEmpty: r?.status === 'closed' ? closedDayText(data, today, today) : `No ${word('room', words)} is short today.`,
         inactive: `${count(inactive, 'room', words)} inactive`
     };
 }
@@ -103,8 +104,8 @@ export function setupNeeds(data, today) {
 
 /**
  * SHOW-151: Teachers' summary, beside the list's own "Not placed" group: who is absent today (by name and
- * the times they are out, never why, D25), who has no way to be messaged by their channel (email chosen,
- * or the center's default, with no email address), and how many substitutes there are. Each name opens
+ * the times they are out, never why, D25), whose messages fall to Copy only because they have no email
+ * address (as channelFor routes them, MSG-4, MSG-9), and how many substitutes there are. Each name opens
  * that teacher.
  */
 export function teachersSummary(data, today) {
@@ -112,16 +113,18 @@ export function teachersSummary(data, today) {
     const teachers = (data?.teachers ?? []).filter((t) => t.active !== false);
     const r = data && today ? roundUp({ data, today }) : null;
     const absent = (r?.groups.find((g) => g.key === 'out')?.rows ?? []).map((row) => ({ id: row.id.slice('out-'.length), text: row.title, detail: row.detail }));
-    const byEmail = (t) => (t.preferredChannel || data?.center?.defaultChannel) === 'email';
+    // As messages are really routed (channelFor, MSG-4, MSG-9): a teacher whose messages fall to Copy
+    // only for want of an address, who would go by email if they had one.
+    const center = data?.center;
     const unreachable = teachers
-        .filter((t) => byEmail(t) && !t.email?.trim())
+        .filter((t) => channelFor(t, center) === 'copy' && channelFor({ ...t, email: 'address@example.invalid' }, center) !== 'copy')
         .map((t) => ({ id: t.id, text: t.name?.trim() || NO_NAME }))
         .sort((a, b) => a.text.localeCompare(b.text));
     const substitutes = teachers.filter((t) => t.role === 'substitute').length;
     return {
         absent: listed(absent),
         absentTitle: `${Word('absent', words)} today · ${absent.length}`,
-        absentEmpty: r?.status === 'closed' ? 'Not open today.' : `No ${word('teacher', words)} is ${word('absent', words)} today.`,
+        absentEmpty: r?.status === 'closed' ? closedDayText(data, today, today) : `No ${word('teacher', words)} is ${word('absent', words)} today.`,
         unreachable: listed(unreachable),
         unreachableTitle: `No way to message · ${unreachable.length}`,
         unreachableEmpty: `Every ${word('teacher', words)} can be messaged.`,

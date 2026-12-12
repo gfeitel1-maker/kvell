@@ -27,7 +27,7 @@ describe('SHOW-154 Coverage\'s chosen day at a glance', () => {
     });
 
     test('null while the day isn\'t held or can\'t be worked out; a closed day says so', () => {
-        const data = benOut({ from: MONDAY, to: MONDAY });
+        const data = benOut({ range: { from: MONDAY, to: MONDAY } });
         expect([coverageGlance(data, TUESDAY), coverageGlance(null, MONDAY), coverageGlance(data, '')]).toEqual([null, null, null]);
         expect(coverageGlance(smallCenter({ center: { openTime: 'x', closeTime: 'y', openWeekdays: [1] } }), MONDAY)).toBeNull();
         expect(coverageGlance(smallCenter(), SATURDAY).closed).toBe(true);
@@ -39,6 +39,12 @@ describe('SHOW-150 Rooms at a glance', () => {
         const data = benOut({ rooms: [...smallCenter().rooms, { id: 'r-new', name: 'New room', active: true, childCount: 6, ageGroupIds: [] }, { id: 'r-old', name: 'Old', active: false, childCount: 0, ageGroupIds: ['tod'] }] });
         const s = roomsSummary(data, MONDAY);
         expect([s.setupCount, s.setup.rows[0].roomId, s.shortTitle, s.short.rows.map((r) => r.roomId), s.inactive]).toEqual([1, 'r-new', 'Short today · 1', ['r-tod'], '1 room inactive']);
+    });
+
+    test('SHOW-107 a special day closing the center keeps its name in the closed-day sentence', () => {
+        const base = smallCenter();
+        const data = { ...base, center: { ...base.center, specialDays: [{ id: 's', date: MONDAY, label: 'Snow day', closed: true, roomIds: [] }] } };
+        expect([roomsSummary(data, MONDAY).shortEmpty, teachersSummary(data, MONDAY).absentEmpty]).toEqual(['Not open today. Snow day.', 'Not open today. Snow day.']);
     });
 
     test('nothing to say is said in words; a closed day and no data too', () => {
@@ -53,9 +59,22 @@ describe('SHOW-151 Teachers at a glance', () => {
             { id: 't-sub', name: 'Sam Sub', role: 'substitute', active: true, email: 'sam@example.invalid' },
             { id: 't-gone', name: 'Gone', role: 'lead', active: false }
         ];
-        const data = benOut({ center: { ...smallCenter().center, defaultChannel: 'email' }, teachers });
+        const data = benOut({ center: { ...smallCenter().center, channels: ['email', 'copy'], defaultChannel: 'email' }, teachers });
         const s = teachersSummary(data, MONDAY);
         expect([s.absentTitle, s.absent.rows.map((r) => r.id), s.unreachableTitle, s.unreachable.rows.map((r) => r.text), s.substitutes]).toEqual(['Absent today · 1', ['t-ben'], 'No way to message · 1', ['Ana Example'], '1 substitute']);
+    });
+
+    test('no way to message follows how messages really go (channelFor, MSG-4): only those falling to Copy for want of an address', () => {
+        const center = { ...smallCenter().center, channels: ['email', 'copy'], defaultChannel: 'email' };
+        const teachers = [
+            { id: 't-a', name: 'Ada Noaddress', role: 'lead', active: true },
+            { id: 't-b', name: 'Bo Copies', role: 'lead', active: true, preferredChannel: 'copy' },
+            { id: 't-c', name: 'Cy Mail', role: 'lead', active: true, email: 'cy@example.invalid' }
+        ];
+        expect(teachersSummary(smallCenter({ center, teachers }), MONDAY).unreachable.rows.map((r) => r.text)).toEqual(['Ada Noaddress']);
+        // A center that only copies: nobody is short of an address.
+        const copyOnly = { ...center, channels: ['copy'], defaultChannel: 'copy' };
+        expect(teachersSummary(smallCenter({ center: copyOnly, teachers }), MONDAY).unreachable.rows).toEqual([]);
     });
 
     test('empty and closed days say so', () => {
