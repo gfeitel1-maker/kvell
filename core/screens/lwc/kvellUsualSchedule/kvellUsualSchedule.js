@@ -78,13 +78,18 @@ function repeatFields(b) {
 }
 
 /**
- * TEACH-56: how a block repeats, in words, for its row: '' every week, "Every 2 weeks from Sep 8",
- * or "On Tue, Sep 8 and Tue, Sep 22". Dates already past are left out of the list.
+ * TEACH-56: how a block repeats, in words, for its row: '' every week, "Every 2 weeks from Mon, Dec 28"
+ * (the first date it lands on, R36), or "On Tue, Sep 8 and Tue, Sep 22". Dates already past are left out of the list.
  */
 export function repeatWords(b, today) {
     const repeat = repeatOf(b);
     if (repeat === 'weekly') return '';
-    if (EVERY[repeat]) return isDate(b.firstDate) ? `Every ${EVERY[repeat]} weeks from ${monthDay(b.firstDate)}` : `Every ${EVERY[repeat]} weeks, no first date`;
+    if (EVERY[repeat]) {
+        if (!isDate(b.firstDate)) return `Every ${EVERY[repeat]} weeks, no first date`;
+        // From the first date it lands on (R36), not the date as typed.
+        const first = repeatLanding(b).split(':')[1];
+        return `Every ${EVERY[repeat]} weeks from ${isDate(first) ? shortDate(first, today) : monthDay(b.firstDate)}`;
+    }
     if (repeat !== 'dates') return `Repeats "${repeat}"`;
     const dates = chosenDates(b).filter((d) => isDate(d) && (!today || d >= today)).map((d) => shortDate(d, today));
     if (!dates.length) return 'No dates to come';

@@ -66,6 +66,8 @@ describe('R36 a usual block repeats as the center sets it', () => {
     test('R36 DATA-42 dates split the same way everywhere: commas, semicolons, spaces or line breaks; one entry that isn\'t a date keeps the block from ever applying', () => {
         expect(splitDates('2026-12-08, 2026-12-09;2026-12-10\n2026-12-11  2026-12-14')).toEqual(['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14']);
         expect([splitDates(''), splitDates(null), splitDates(['2026-12-08'])]).toEqual([[], [], ['2026-12-08']]);
+        // Non-breaking and other Unicode spaces separate too (Apex's door makes them plain spaces first).
+        expect(splitDates('\u00A02026-12-08\u00A02026-12-09\u2003,\u202F2026-12-10\uFEFF')).toEqual(['2026-12-08', '2026-12-09', '2026-12-10']);
         const chosen = (dates) => block({ weekday: null, repeats: 'dates', dates });
         expect(blockAppliesOn(chosen('2026-12-01;2026-12-07\n2026-12-14'), MONDAY)).toBe(true);
         expect(usualBlockRefusal(chosen('2026-12-07, soon'))).toBe('notADate');

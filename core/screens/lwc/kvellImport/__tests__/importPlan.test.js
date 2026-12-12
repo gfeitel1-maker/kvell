@@ -889,7 +889,7 @@ describe('IMPORT-37 how a row repeats, and availability (D154)', () => {
             ['repeats:biweekly', 'How often does "Biweekly" on the Usual week sheet repeat?', ['weekly', 'every2', 'every3', 'every4', 'dates']]
         ]);
         expect(texts(section(asked, 'usualWeek').problems)).toEqual([
-            'Row 3: every 2 weeks needs a First date: a date in a week it happens. The row was left out.',
+            'Row 3: every 2 weeks needs a First date: the first date it happens. The row was left out.',
             'Row 4: "soon" isn\'t a date Kvell can read. Write dates like 9/8/2026, separated by commas. The row was left out.',
             'Row 5: a First date is only read for every 2, 3 or 4 weeks, so Kvell left out "12/11/2026".'
         ]);

@@ -351,10 +351,13 @@ public with sharing class KvellDoor {
     private static Boolean repeatsOnto(Kvell_Usual_Block__c b, Date day) {
         String repeat = b.Repeats__c == null ? 'Every Week' : b.Repeats__c;
         if (repeat == 'On Chosen Dates') {
-            // Split as every part splits (commas, semicolons, spaces, line breaks); one entry that isn't a
-            // date means the block never applies, as the rules flag it (R36, notADate).
+            // Split as every part splits (commas, semicolons, spaces, line breaks), as JavaScript's \s does:
+            // non-breaking and other Unicode spaces (and a byte-order mark) become plain spaces first, since
+            // Apex's \s is ASCII only. One entry that isn't a date means the block never applies, as the
+            // rules flag it (R36, notADate).
+            String text = b.Dates__c == null ? '' : b.Dates__c.replaceAll('[\\p{Z}\\uFEFF]', ' ');
             Boolean onIt = false;
-            for (String d : (b.Dates__c == null ? '' : b.Dates__c.trim()).split('[\\s,;]+')) {
+            for (String d : text.trim().split('[\\s,;]+')) {
                 if (String.isBlank(d)) continue;
                 if (!isDateText(d)) return false;
                 if (d == String.valueOf(day)) onIt = true;

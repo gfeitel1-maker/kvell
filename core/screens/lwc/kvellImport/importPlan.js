@@ -16,7 +16,7 @@
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, readDate, clock, monthDay } from 'c/kvellDateTime';
 import { emailError } from 'c/kvellFieldErrors';
-import { openWeekdays, blocksMeet, repeatLanding } from 'c/coverageRules';
+import { openWeekdays, blocksMeet, repeatLanding, splitDates } from 'c/coverageRules';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -811,7 +811,7 @@ const EVERY_WEEKS = { every2: 2, every3: 3, every4: 4 };
  * firstDate?, dates? }; null when it can't be used (said for the row, which is left out); undefined
  * while a question waits. Blank Repeats is every week, or on chosen dates when Dates are given.
  * Words Kvell doesn't know ("biweekly" could be twice a week) are asked about, never guessed.
- * Every 2, 3 or 4 weeks needs a First date, a date in a week it happens; chosen dates need Dates.
+ * Every 2, 3 or 4 weeks needs a First date, the first date it happens; chosen dates need Dates.
  * What a repeat doesn't use is left out and said.
  */
 function repeatOfRow(ctx, r) {
@@ -824,7 +824,7 @@ function repeatOfRow(ctx, r) {
     const readOne = (v) => readDate(v, { today: ctx.today, date1904: r.date1904 });
     if (EVERY_WEEKS[repeats]) {
         if (!r.text('firstDate')) {
-            problem(r.section, r.row, `every ${EVERY_WEEKS[repeats]} weeks needs a First date: a date in a week it happens. The row was left out.`);
+            problem(r.section, r.row, `every ${EVERY_WEEKS[repeats]} weeks needs a First date: the first date it happens. The row was left out.`);
             return null;
         }
         const firstDate = readOne(r.get('firstDate'));
@@ -872,7 +872,9 @@ function datesInCell(text) {
 function repeatWords(block) {
     if (!block.repeats || block.repeats === 'weekly') return '';
     if (block.repeats === 'dates') return `, on ${andList(block.dates.map((d) => monthDay(d)))}`;
-    return `, every ${EVERY_WEEKS[block.repeats]} weeks from ${monthDay(block.firstDate)}`;
+    // From the first date it lands on (R36), not the date as typed.
+    const first = repeatLanding(block).split(':')[1];
+    return `, every ${EVERY_WEEKS[block.repeats]} weeks from ${monthDay(first || block.firstDate)}`;
 }
 
 /**
@@ -1389,7 +1391,7 @@ function dayOf(b) {
 /** IMPORT-37: what a repeat adds to a block: nothing for every week; a rotation's first date; the chosen dates. */
 function repeatPart(x) {
     if (!x?.repeats || x.repeats === 'weekly') return {};
-    if (x.repeats === 'dates') return { repeats: 'dates', dates: [...new Set(Array.isArray(x.dates) ? x.dates : String(x.dates ?? '').split(',').filter(Boolean))].sort() };
+    if (x.repeats === 'dates') return { repeats: 'dates', dates: [...new Set(splitDates(x.dates))].sort() };
     return { repeats: x.repeats, firstDate: x.firstDate ?? null };
 }
 

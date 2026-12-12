@@ -893,6 +893,9 @@ private class KvellDoorTest {
         Kvell_Usual_Block__c chosen = new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-01;2026-12-07\n2026-12-14 2026-12-21');
         for (Integer w = 0; w < 3; w++) Assert.isTrue(KvellDoor.repeatsOnto(chosen, MONDAY.addDays(7 * w)));
         Assert.isFalse(KvellDoor.repeatsOnto(chosen, MONDAY.addDays(1)));
+        // Non-breaking and other Unicode spaces separate dates too, as JavaScript's \s does.
+        Kvell_Usual_Block__c unicode = new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '\u00A02026-12-01\u00A02026-12-07\u2003,\u202F2026-12-14\uFEFF');
+        for (Integer d : new List<Integer>{ -6, 0, 7 }) Assert.isTrue(KvellDoor.repeatsOnto(unicode, MONDAY.addDays(d)));
         // One entry that isn't a date: the block never applies, as the rules flag it.
         Assert.isFalse(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-07, soon'), MONDAY));
         Assert.isFalse(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-07,2026-02-30'), MONDAY));

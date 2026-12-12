@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
-import { planChange, sameBlock } from 'c/kvellUsualSchedule';
+import { planChange, sameBlock, repeatWords } from 'c/kvellUsualSchedule';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, listen, changes, resetPage } from 'kvell-test/testSupport';
 import { shownError, markedWrong } from 'kvell-test/fieldDriver';
@@ -105,7 +105,7 @@ describe('TEACH-56 R36 how a block repeats, in the block\'s own form', () => {
         });
         const el = render(data);
         await choose(el, 't-cara');
-        expect(blocksOn(el, 3)[0][2]).toContain('Every 2 weeks from');
+        expect(blocksOn(el, 3)[0][2]).toContain('Every 2 weeks from Wed, Dec 9');
         expect(daySection(el, 'dates') ?? $(el, '.day_dates')).not.toBeNull();
         const dated = $(el, '.day_dates');
         expect(dated.textContent).toContain('On chosen dates');
@@ -116,6 +116,15 @@ describe('TEACH-56 R36 how a block repeats, in the block\'s own form', () => {
 });
 
 describe('TEACH-56 R36 a changed block is the same when it lands on the same dates', () => {
+    test('TEACH-56 R36 a rotation\'s row says the first date it lands on, not the date as typed', () => {
+        const every2 = (firstDate) => block('r', 't-cara', 'room', 1, '08:00', '12:00', { roomId: 'r-pre', repeats: 'every2', firstDate });
+        // A Thursday first date: that week's Monday is before it, so it first lands two weeks on.
+        expect(repeatWords(every2('2026-12-10'), MONDAY)).toBe('Every 2 weeks from Mon, Dec 21');
+        expect(repeatWords(every2('2026-12-14'), MONDAY)).toBe('Every 2 weeks from Mon, Dec 14');
+        expect(repeatWords({ ...every2('2026-12-24'), repeats: 'every3' }, MONDAY)).toBe('Every 3 weeks from Mon, Jan 11, 2027');
+        expect(repeatWords(every2(null), MONDAY)).toBe('Every 2 weeks, no first date');
+    });
+
     test('TEACH-56 a first date moved within the rotation\'s rhythm to the same first applying day changes nothing; another first Monday does', () => {
         const held = block('r', 't-cara', 'room', 1, '08:00', '12:00', { roomId: 'r-pre', repeats: 'every2', firstDate: '2026-12-08' });
         expect(sameBlock(held, { ...held, firstDate: '2026-12-21' })).toBe(true);
