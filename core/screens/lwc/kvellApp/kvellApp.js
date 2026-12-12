@@ -163,6 +163,7 @@ export default class KvellApp extends LightningElement {
     disconnectedCallback() {
         clearInterval(this.clockTimer);
         this.headObserver?.disconnect();
+        this.headWatched = null; // re-attached later, the next render watches the heading card again
         window.removeEventListener('keydown', this.onKey);
         window.removeEventListener('pointerdown', this.onPress);
         window.removeEventListener('afterprint', this.afterPrint);
