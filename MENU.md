@@ -13,7 +13,7 @@ Builders work from here: to build a center's choices, follow
 | [core/](core/) | What is the same everywhere: the screens and the coverage rules (`core/screens/`), the one door and the host that answers the screens outside Salesforce (`core/door/`), the build every browser version shares (`core/build/`), and the preview with made-up centers (`core/preview/`) | [skills/](skills/README.md): `operate-kvell`, `change-kvell`, `add-protocol-statement`, `update-every-part`, `visual-design`, `styling-conventions`, `move-kvell`, `morning-test`, `build-to-order` |
 | [salesforce/](salesforce/) | Kvell inside a center's Salesforce org: its records, Apex, permission sets, email and the time-off form (`salesforce/force-app/`), the AI connector (`salesforce/connect/`), and the example-center loader (`salesforce/load-demo.mjs`) | [salesforce/skills/](salesforce/skills/README.md): `deploy-to-org`, `load-demo-center`, `private-locations`, `add-locations` |
 | [windows/](windows/) | Kvell on one computer: the program that keeps the records in one file there and opens Kvell in the browser | [windows/skills/](windows/skills/README.md): `build-windows-program`, `run-kvell-here` |
-| [cloudflare/](cloudflare/) | Kvell for several admins on the center's own Cloudflare account: Cloudflare Access signs them in, and a Durable Object keeps the records | [cloudflare/skills/](cloudflare/skills/README.md): `run-kvell-cloud-here` |
+| [cloudflare/](cloudflare/) | Kvell for several admins on the center's own Cloudflare account: Cloudflare Access signs them in, and a Durable Object keeps the records | [cloudflare/skills/](cloudflare/skills/README.md): `put-kvell-on-cloudflare`, `run-kvell-cloud-here` |
 
 [docs/protocol/](docs/protocol/README.md) says what Kvell does everywhere (its protocol). `scripts/` holds the checks
 over the whole repository.
@@ -24,7 +24,7 @@ over the whole repository.
 |---|---|---|---|
 | The center's Salesforce org | salesforce | Full | `deploy-to-org` |
 | One Windows computer | windows | Part | `build-windows-program` |
-| The center's Cloudflare account | cloudflare | Part | Not written yet (CLOUD-6); `run-kvell-cloud-here` runs it on a Mac only |
+| The center's Cloudflare account | cloudflare | Part | `put-kvell-on-cloudflare` |
 
 **Full** means a center can run its day there, with everything the protocol says is in force. **Part**
 means less than that: the part's sheet (its `skills/README.md`) says what doesn't work there, or hasn't

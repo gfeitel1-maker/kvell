@@ -21,11 +21,11 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
      alias. Email is its step 4a; the time-off form is its step 7, on the center's yes (it ships
      turned off).
    - One computer: [build-windows-program](../../../windows/skills/build-windows-program/SKILL.md).
-   - Cloudflare: not written yet (CLOUD-6). Say so; don't improvise it.
+   - Cloudflare: [put-kvell-on-cloudflare](../../../cloudflare/skills/put-kvell-on-cloudflare/SKILL.md).
 5. **Add the extras** they picked. On Salesforce: email and the form as in step 4; locations kept to
    the people chosen come with the deploy (an older org: deploy-to-org step 8); the AI assistant:
    [operate-kvell](../../use/operate-kvell/SKILL.md), "Connect". On Cloudflare, several admins and
-   their locations come with putting it there, which isn't written yet (CLOUD-6).
+   their locations come with putting it there: who may sign in and who oversees are its steps 6 and 7.
 6. **Try it as the center will:** before handing over, do one morning's work on the same build in the
    preview or the builders' own place (record an absence, assign a cover, see the day). Then open
    Kvell in the center's place and check it opens: the first setup when it is empty, or their day when

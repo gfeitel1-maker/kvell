@@ -12,7 +12,8 @@
     "observability": { "enabled": true },
     // No address for each upload: only the one Access stands in front of.
     "preview_urls": false,
-    // Set by the center in Cloudflare's dashboard, never here, and kept when Kvell is put there again:
+    // Kept in Cloudflare, never here (sent by cloudflare/skills/put-kvell-on-cloudflare), and kept when
+    // Kvell is put there again (keep_vars also keeps any typed into the dashboard):
     // ACCESS_TEAM_DOMAIN and ACCESS_AUD (its Access team address and this Kvell's audience tag), and
     // KVELL_OVERSEERS (the emails of the admins who oversee every location, or "everyone").
     "keep_vars": true

@@ -18,4 +18,4 @@ Its tests run with `node --test cloudflare/cloud.test.mjs`.
 | CLOUD-3 | Several admins MUST share one Kvell: every call is answered by the one keeper, one at a time, each change is kept as made by the admin who made it, under their name, and no change MAY write over one saved after its admin read the record (HIST-3). | in force |
 | CLOUD-4 | The admins who oversee every location MUST be the ones the center names by email, or every admin when it says everyone; when it names nobody, or the setting is lost, nobody MUST oversee. | in force |
 | CLOUD-5 | Kvell on Cloudflare MUST NOT send email yet: an email message MUST be marked failed, saying how to send it instead (choose Copy, send it another way, mark it as sent); a copied one is marked sent. | in force |
-| CLOUD-6 | Kvell MUST be put on a center's own Cloudflare account, with Access in front of it, by following a written skill, with nothing to pay on Cloudflare's free plan. | planned |
+| CLOUD-6 | Kvell MUST be put on a center's own Cloudflare account, with Access in front of it, by following a written skill, with nothing to pay on Cloudflare's free plan. | in force |
