@@ -41,7 +41,7 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         return data;
     }
 
-    /** The History screen's entries made here, newest first (R16), each undone one marked. */
+    /** Setup's History entries made here, newest first (R16), each undone one marked. */
     function history() {
         const undone = new Set(door.history.map((h) => h.undoes).filter(Boolean));
         return door.history

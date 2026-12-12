@@ -106,7 +106,7 @@ describe('rooms list', () => {
         expect(rows(el, 'rooms').map((r) => [r.tagName, r.className])).toEqual(Array(4).fill(['BUTTON', 'kv-row kv-focus']));
         // Each list card says what it holds and how many (U21), as every list card does.
         // U12: the short age groups list comes first, so a chosen age group is never far from its editor.
-        expect(all(el, 'h2').map(heading)).toEqual([['Age groups · 3', 'Age groups, 3'], ['Rooms · 4', 'Rooms, 4']]);
+        expect(all(el, '.lists h2').map(heading)).toEqual([['Age groups · 3', 'Age groups, 3'], ['Rooms · 4', 'Rooms, 4']]);
     });
 
     test('ROOMS-1 odd values are shown as they are, never as a broken row', async () => {
@@ -204,7 +204,7 @@ describe('leaving with something typed', () => {
 describe('choosing and editing', () => {
     test('ROOMS-2 choosing a room shades its row with a full outline, marks it pressed and opens its editor beside the list', async () => {
         const el = render();
-        expect($(el, '.editor-empty').textContent).toBe('Choose a name from the lists.');
+        expect($(el, '[data-panel="summary"] h2').textContent).toBe('Rooms at a glance');
         await chooseRoom(el, 'r-tod');
         const row = rows(el, 'rooms').find((r) => r.dataset.id === 'r-tod');
         expect(row.className).toBe('kv-row kv-focus kv-selected');
@@ -213,9 +213,9 @@ describe('choosing and editing', () => {
         expect($(el, 'button.kv-row[data-id="r-pre"]').getAttribute('aria-pressed')).toBe('false');
         expect($(el, 'form h2').textContent).toBe('Toddlers');
         expect($(el, 'aside form')).not.toBeNull();
-        // Beside the lists: the screen is two columns, the lists first and the editor second; on a
+        // Beside the lists: the heading card's place first (D151), the lists, then the right column with the editor;
         // narrow screen one column, the editor below, and opening it moves focus to its heading.
-        expect([...$(el, '.rooms').children].map((c) => c.className.split(' ')[0])).toEqual(['lists', 'side']);
+        expect([...$(el, '.rooms').children].map((c) => c.className.split(' ')[0])).toEqual(['kv-head', 'lists', 'kv-side']);
         const layout = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRooms.css'), 'utf8');
         // The editor column has the same width as on Teachers and Leave, and stays in view while the lists scroll.
         // Both are the shared list-and-panel layout (kv-split), so neither keeps a copy of its own.
@@ -306,13 +306,13 @@ describe('asked for a room or age group', () => {
         el.roomId = 'gone';
         await flush();
         expect(chosenRows(el, 'rooms')).toHaveLength(0);
-        expect($(el, '.editor-empty')).not.toBeNull();
+        expect($(el, '[data-panel="summary"]')).not.toBeNull();
         expect(el.roomId).toBe('gone');
         el.roomId = '';
         expect(el.roomId).toBeNull();
         el.data = withExtras({ rooms: [{ id: 'gone', name: 'Back', active: true, childCount: 1 }] });
         await flush();
-        expect($(el, '.editor-empty')).not.toBeNull();
+        expect($(el, '[data-panel="summary"]')).not.toBeNull();
     });
 
     test('ROOMS-3 SHOW-134 the room editor holds every field and sends the room with its age groups as each change is finished', async () => {
@@ -826,14 +826,14 @@ describe('words and access', () => {
         await chooseGroup(el, 'tod');
         expect(all(el, 'form .kv-field > label').map((s) => s.textContent)).toEqual(['Name (required)', 'Class Ratio (required)', 'Rest Ratio']);
         expect($(el, '[data-action="remove-age-group"]').textContent).toBe('Remove age band');
-        expect($(el, '.editor-empty')).toBeNull();
+        expect($(el, '[data-panel="summary"]')).toBeNull();
     });
 
     test('ROOMS-12 no "a" or "an" is guessed from a word\'s spelling, so words like unit or hour room read right', async () => {
         const el = render(withExtras({ words: { room: 'unit', rooms: 'units', ageGroup: 'hour group' }, ageGroups: [] }));
         expect($(el, '[data-action="add-room"]').textContent).toBe('Add unit');
         expect($(el, '[data-action="add-age-group"]').textContent).toBe('Add hour group');
-        expect($(el, '.editor-empty').textContent).toBe('Choose a name from the lists.');
+        expect($(el, '[data-panel="summary"] h2').textContent).toBe('Units at a glance');
         $(el, '[data-action="add-room"]').click();
         await flush();
         expect($(el, 'form h2').textContent).toBe('New unit');

@@ -4,9 +4,19 @@
    list on the left and its details or form on the right (kv-split, D68, D72). The filters are the
    shared filter chips (kv-chip); the chip chosen is shaded with a full outline and the drawn tick (D73). */
 .screen {
+    padding: var(--kv-space-4);
+}
+
+/* The middle: the tabs' card head, then the note and the list (D151). */
+.leave-main {
     display: grid;
     gap: var(--kv-space-4);
-    padding: var(--kv-space-4);
+    min-width: 0;
+}
+
+/* The two tabs, alone in a card head at the top of the middle, level with the menu and the heading card (D151). */
+.views-card {
+    padding: var(--kv-space-2);
 }
 
 .chips {

@@ -1,4 +1,5 @@
 import { LightningElement, api } from 'lwc';
+import { setupNeeds } from 'c/kvellSummary';
 import { checkTimes, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/coverageRules';
 import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
@@ -123,6 +124,7 @@ const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
  */
 export default class KvellSetup extends LightningElement {
     @api today;
+    @api history; // Setup's History section's entries, from whatever holds the records (R16, D151)
     @api locations = []; // every location the admin can open: [{ id, name, limited (kept to the people chosen) }]
     @api fileWork; // the Kvell file being saved or opened (kvellFilePanel)
     @api access; // who can open this one (kvellWhoOpens)
@@ -198,7 +200,7 @@ export default class KvellSetup extends LightningElement {
         return this.section;
     }
     set startSection(value) {
-        if (!value || value === this.section || ![...SECTIONS, 'special', 'import', 'file'].includes(value)) return;
+        if (!value || value === this.section || ![...SECTIONS, 'special', 'import', 'file', 'history'].includes(value)) return;
         // As choosing a section does: what can be saved in the one open is, the rest kept (SHOW-134).
         if (SECTIONS.includes(this.section) && heldReason(this.edits[this.section]) !== 'refused') this.finishSection(this.section);
         this.section = value;
@@ -358,7 +360,9 @@ export default class KvellSetup extends LightningElement {
             // SETUP-100: only where there are several to keep apart, or the one isn't every admin's.
             ...(this.hasWhoOpens ? [{ key: 'whoOpens', label: `Who can open this ${word('location', this.words)}` }] : []),
             { key: 'import', label: 'Import from a spreadsheet', short: 'Import' },
-            { key: 'file', label: 'Back up or move', short: 'Back up' }
+            { key: 'file', label: 'Back up or move', short: 'Back up' },
+            // D151: History, moved here from the list of screens, last.
+            { key: 'history', label: 'History' }
         ].map((s) => {
             const current = s.key === this.section;
             // "Not saved yet" only for changes held unsent: they can't be saved yet, or were refused (SHOW-134).
@@ -381,6 +385,32 @@ export default class KvellSetup extends LightningElement {
 
     get isCenter() {
         return this.section === 'center';
+    }
+
+    /** D151: History, Setup's last section (HIST-12). */
+    get isHistory() {
+        return this.section === 'history';
+    }
+
+    /** The form is put out of sight, not taken away, while History shows: the import in it may still be saving (SHOW-35). */
+    get formClass() {
+        return `form kv-card kv-surface${this.isHistory ? ' form_away' : ''}`;
+    }
+
+    /** History needs a day's entries: passed on to the frame as asked (R16). */
+    passNeedHistory(event) {
+        this.dispatchEvent(new CustomEvent('needhistory', { detail: event.detail }));
+    }
+
+    /** SHOW-155: what still needs setting up, as Today lists it (D151). */
+    get needs() {
+        return setupNeeds(this.data, this.today);
+    }
+
+    /** A setup need opens where it is fixed: Rooms (its room or age group), Teachers or the Calendar. */
+    openNeed(event) {
+        const { screen, roomId, ageGroupId } = event.currentTarget.dataset;
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen, ...(roomId ? { roomId } : {}), ...(ageGroupId ? { ageGroupId } : {}) } }));
     }
 
     get isWords() {

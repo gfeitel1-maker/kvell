@@ -184,27 +184,28 @@ describe('SETUP-40 the school year', () => {
         expect(day(weekend, '2026-12-06').title).toBe('Sunday, December 6, 2026, today: the center is closed on these days');
     });
 
-    test('SETUP-40 the year\'s special days are listed in the side panel (under the year below 1180px), a run of open days with the same one on one line (U13)', () => {
+    test('SETUP-40 SHOW-156 D151 the year\'s special days are the Calendar\'s summary, in the right column under its heading card, a run of open days with the same one on one line (U13)', () => {
         const data = center();
         const brk = (date, id) => ({ id, date, label: 'Winter break', closed: true, roomIds: [] });
         data.center.specialDays.push(brk('2026-12-28', 'b1'), brk('2026-12-29', 'b2'), brk('2026-12-30', 'b3'), brk('2026-12-31', 'b4'), brk('2027-01-01', 'b5'), brk('2027-01-04', 'b6'));
         data.words = { closedDay: 'no-school day' };
         const el = render(data);
-        const all = [...$(el, 'aside .year-notes').querySelectorAll('.note')].map((n) => n.textContent);
+        const all = [...$(el, '.kv-side .year-notes').querySelectorAll('.note')].map((n) => n.textContent);
         const notes = (prefix) => all.filter((n) => n.startsWith(prefix));
         expect(notes('Dec')).toEqual(['Dec 18 Pre-K trip: Pre-K is closed', 'Dec 24 Early close · Closes at 1:00 PM', 'Dec 28 to 31 Winter break · No-school day']);
         // Over the weekend, Friday and Monday are one run.
         expect(notes('Jan')).toEqual(['Jan 1 to 4 Winter break · No-school day', 'Jan 11 Late start · Opens at 9:30 AM']);
         expect(notes('Oct')).toEqual([]);
-        expect(text(el, 'aside .year-notes-card h2')).toBe('Special days, 2026 to 2027');
+        expect(text(el, '.kv-side .year-notes-card h2')).toBe('Special days, 2026 to 2027');
+        expect([$(el, '[data-panel="summary"]').parentElement.className, $(el, '.kv-split > .kv-head:first-child > slot[name="head"]') !== null]).toEqual(['kv-side', true]);
         // No month lists its own, so every month keeps the same height; the narrow card holds the same list.
         expect($$(el, '.month .note')).toHaveLength(0);
         expect([...$(el, '.year-notes-narrow').querySelectorAll('.note')].map((n) => n.textContent)).toEqual(all);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSchoolYear.css'), 'utf8');
-        expect(css).toMatch(/\.year-notes-narrow \{\s*display: none;\s*\}\s*@media \(max-width: 1179\.98px\) \{\s*\.year-notes-narrow \{\s*display: grid;/);
+        expect(css).toMatch(/\.year-notes-narrow \{\s*display: none;\s*\}\s*@media \(max-width: 900px\) \{\s*\.year-notes-narrow \{\s*display: grid;\s*\}\s*\.year-notes-card\.kv-side-summary \{\s*display: none;/);
         // A year with none says so.
         const empty = render(center({ specialDays: [] }));
-        expect([$(empty, 'aside .year-notes'), text(empty, 'aside .year-notes-none')]).toEqual([null, 'No special days yet.']);
+        expect([$(empty, '.kv-side .year-notes'), text(empty, '.kv-side .year-notes-none')]).toEqual([null, 'No special days yet.']);
     });
 
     test('SETUP-40 a day the center never opens is a quiet number that can\'t be chosen', () => {
@@ -265,7 +266,7 @@ describe('SETUP-40 the school year', () => {
 describe('SETUP-41 a day\'s details in the side panel', () => {
     test('SETUP-41 choosing a day opens its details beside the year, with the day chosen and focus on the title', async () => {
         const el = render();
-        expect(text(el, 'aside .year-notes-hint')).toBe('Choose a day to see or change it.');
+        expect(text(el, '.kv-side .year-notes-hint')).toBe('Choose a day to see or change it.');
         await click(el, '.day[data-date="2026-11-26"]');
         expect($(el, 'aside').className).toBe('side kv-panel kv-panel-open');
         expect($(el, 'aside').getAttribute('aria-label')).toBe('Thursday, November 26, 2026: details');
@@ -425,7 +426,7 @@ describe('SETUP-41 a center with no open day', () => {
         const data = center({ openWeekdays: [] });
         data.center.specialDays.push({ id: 's-fri', date: '2026-11-27', label: 'Thanksgiving', closed: true, roomIds: [] });
         const el = render(data);
-        expect([...$(el, 'aside .year-notes').querySelectorAll('.note')].map((n) => n.textContent).filter((n) => n.startsWith('Nov'))).toEqual(['Nov 26 Thanksgiving · Closed day', 'Nov 27 Thanksgiving · Closed day']);
+        expect([...$(el, '.kv-side .year-notes').querySelectorAll('.note')].map((n) => n.textContent).filter((n) => n.startsWith('Nov'))).toEqual(['Nov 26 Thanksgiving · Closed day', 'Nov 27 Thanksgiving · Closed day']);
         el.saved = { token: 'nothing', ok: true };
         expect(el.saved).toEqual({ token: 'nothing', ok: true });
     });
@@ -1061,7 +1062,7 @@ describe('SETUP-80 one way to word a special day (D104)', () => {
             { id: 'd', date: '2026-12-14', label: '', closed: true, roomIds: [] }
         ] });
         const el = render(data);
-        const notes = $$(el, 'aside .year-notes .note').map((n) => n.textContent);
+        const notes = $$(el, '.kv-side .year-notes .note').map((n) => n.textContent);
         expect(notes).toEqual([
             'Dec 9 Pre-K field trip: Pre-K closes at 1:00 PM',
             'Dec 10 Staff morning: Toddlers and Pre-K open at 9:30 AM and close at 1:00 PM',

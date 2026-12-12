@@ -1173,9 +1173,121 @@ input[type='radio'] {
     white-space: nowrap;
 }
 
+/*
+ * D151: every screen's right column, as Today's (SHOW-149): the screen's heading card (its title,
+ * day, location, the search and Undo, from the frame), then the screen's main buttons
+ * (.kv-side-actions), then a summary of the screen (.kv-side-summary) while nothing is picked, or the
+ * picked thing's details (a kv-panel) in its place. It stays in view below the host's header
+ * (SHOW-133); while something picked is open it scrolls with the page instead, so a long editor is
+ * reached and no scrollbar of its own takes width from the details (TEACH-4).
+ */
+.kv-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--kv-space-4);
+    position: sticky;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
+    min-width: 0;
+}
+.kv-side:has(.kv-panel-open) {
+    position: static;
+}
+/* Inside the right column the details card scrolls with it, never on its own. */
+.kv-side .kv-panel {
+    position: static;
+    max-height: none;
+    overflow: visible;
+}
+/*
+ * D151: the heading card's place (.kv-head, holding the frame's heading card) comes first in the page,
+ * so its title, search and Undo come before the middle when tabbing and reading headings; the grid sets
+ * it at the top of the right column, the middle (.kv-main) beside both, the rest of the column under it.
+ */
+.kv-split:has(> .kv-head) {
+    grid-template-rows: auto 1fr;
+    row-gap: var(--kv-space-4);
+}
+/*
+ * SHOW-133: the right column stays in view as one: the heading card below the host's header, the rest
+ * of the column right under it (the frame measures the heading card, --kv-head-height). While
+ * something picked is open the whole column scrolls with the page, as the details do (TEACH-4).
+ */
+.kv-split > .kv-head {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    position: sticky;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
+    z-index: 1;
+}
+.kv-split:has(.kv-panel-open) > .kv-head {
+    position: static;
+}
+.kv-split:has(> .kv-head) > .kv-main {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    min-width: 0;
+}
+.kv-split:has(> .kv-head) > .kv-side {
+    grid-column: 2;
+    grid-row: 2;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4));
+}
+/* A right-column card: its head (kv-list-head) on the card's own padding, its lines under it. */
+.kv-side-card {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.kv-side-card > .kv-list-head {
+    padding: var(--kv-space-3) 0 0;
+}
+.kv-side-card .kv-link {
+    justify-self: start;
+}
+/* The screen's main buttons: one card, each as wide as the column, the first one main (blue). */
+.kv-side-actions {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-4);
+}
+.kv-side-actions > .kv-button {
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+}
+/* A summary's lines, each a link at the start of its line or a quiet fact, one under the other. */
+.kv-lines {
+    display: grid;
+    gap: var(--kv-space-2);
+    justify-items: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.kv-lines > li {
+    display: grid;
+    justify-items: start;
+}
+/* A summary's part, named small and bold above its lines. */
+.kv-part {
+    margin: var(--kv-space-2) 0 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+.kv-side-actions > p,
+.kv-side-card p {
+    margin: 0;
+}
+
 @media (max-width: 1179.98px) {
+    /* D151: narrower, the right column narrows but stays beside the list, as Today's does (above 900px). */
     .kv-split {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) 280px;
+        gap: var(--kv-space-4);
     }
     .kv-panel {
         position: static;
@@ -1225,6 +1337,41 @@ input[type='radio'] {
     }
     .kv-panel-close {
         display: inline-block;
+    }
+}
+/*
+ * D151: 900px and narrower, one column, no heading card (the title row is back) and no right column
+ * of its own: its cards join the page, the main buttons above the list, the summary left out, so an
+ * empty column never takes a row. A phone keeps its own layout, the main buttons where they fall (SHOW-149).
+ */
+@media (max-width: 900px) {
+    .kv-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .kv-split:has(> .kv-head) {
+        grid-template-rows: none;
+    }
+    .kv-split > .kv-head {
+        display: none;
+    }
+    .kv-split:has(> .kv-head) > .kv-main,
+    .kv-split:has(> .kv-head) > .kv-side {
+        grid-column: auto;
+        grid-row: auto;
+    }
+    .kv-side {
+        display: contents;
+    }
+    .kv-side-actions {
+        order: -1;
+    }
+    .kv-side-summary {
+        display: none;
+    }
+}
+@media (max-width: 599.98px) {
+    .kv-side-actions {
+        order: 0;
     }
 }
 @keyframes kv-drawer {

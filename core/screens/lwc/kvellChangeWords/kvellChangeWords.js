@@ -255,7 +255,7 @@ function rowsSaid(numbers) {
     return `${said.includes(',') || said.includes(' ') ? 'rows' : 'row'} ${said}`;
 }
 
-/** IMPORT-15: the file and rows an import's change came from, for the History screen: "Rooms in Roster.xlsx, rows 2 to 12"; '' for any other change. */
+/** IMPORT-15: the file and rows an import's change came from, for Setup's History: "Rooms in Roster.xlsx, rows 2 to 12"; '' for any other change. */
 export function importedFrom(change) {
     const sheets = new Map();
     for (const { from } of partsOf(change)) {

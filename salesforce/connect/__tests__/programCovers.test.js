@@ -25,7 +25,7 @@ describe('covering special programs through the connector', () => {
     test('API-22 reading a closed day with a special program running gives the programs needing a look, not "Nobody is planned in" alone', async () => {
         const { call } = setup([anaInGym]);
         const saturday = (await call('read_day', { date: '2026-12-12' })).text;
-        expect(saturday).toContain("Saturday, December 12 is a closed day. The center doesn't open on Saturdays. Only the special programs below run; nobody else is planned in.");
+        expect(saturday).toContain("Not open on Saturday, December 12. Only the special programs below run; nobody else is planned in.");
         expect(saturday).toContain('Special programs needing a look · 1 special program\n- Saturday Family Gym: up to 2 under, 9:00 AM to 12:00 PM');
         expect(saturday).not.toContain('Nobody is planned in.');
         const sunday = (await call('read_day', { date: '2026-12-13' })).text;

@@ -294,7 +294,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
 describe('LEAVE-53 until forwarding is set up, nothing offers it (D101)', () => {
     test('LEAVE-53 where requests are chosen and where one is added', async () => {
         const el = render();
-        expect(text($(el, '[data-panel="pick"]'))).toBe('Choose a request.');
+        expect(text($(el, '[data-panel="summary"]'))).not.toMatch(/forward/i);
         await click(el, '[data-action="add"]');
         expect(text($(el, '[data-panel="add"]'))).not.toMatch(/forward/i);
     });
@@ -371,10 +371,10 @@ describe('LEAVE-13 while Add a request is open, no request shows as chosen (U18)
         expect([pressed(), Boolean(panel(el, 'add'))]).toEqual([['rq-1'], false]);
     });
 
-    test('Add request is an outlined button at the right of the list\'s head; solid blue stays for Save and Accept (U7, U22)', () => {
+    test('Add request is the main button in the right column\'s main buttons, Record absence beside it outlined (D151, U7, U22)', () => {
         const el = render();
         const add = $(el, '[data-action="add"]');
-        expect([add.className, add.parentElement.className, text(add)]).toEqual(['kv-button kv-button_secondary kv-focus', 'kv-list-head', 'Add request']);
+        expect([add.className, add.parentElement.dataset.panel, text(add), $(el, '[data-action="record"]').className]).toEqual(['kv-button kv-focus', 'actions', 'Add request', 'kv-button kv-button_secondary kv-focus']);
     });
 });
 

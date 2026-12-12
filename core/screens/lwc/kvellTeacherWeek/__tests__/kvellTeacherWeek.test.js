@@ -203,8 +203,8 @@ describe('one teacher\'s week', () => {
         expect(shown(el, TUESDAY)).toEqual(['Closed day']);
         expect(segs(el, TUESDAY)[0].className).toBe('seg seg_whole kv-mark-closed');
         // D104: the mark says the center's word; the sentence, with why, on hover and to a screen reader (SHOW-107).
-        expect(said(el, TUESDAY)).toEqual(['Tuesday, December 8 is a closed day. Staff day.']);
-        expect(segs(el, TUESDAY)[0].getAttribute('title')).toBe('Tuesday, December 8 is a closed day. Staff day.');
+        expect(said(el, TUESDAY)).toEqual(['Not open on Tuesday, December 8. Staff day.']);
+        expect(segs(el, TUESDAY)[0].getAttribute('title')).toBe('Not open on Tuesday, December 8. Staff day.');
         expect(shown(el, '2026-12-10')).toEqual(['Not loaded yet']);
         expect(segs(el, '2026-12-10')[0].className).toBe('seg seg_whole kv-mark-unknown');
         const broken = render(smallCenter({ center: { ...smallCenter().center, openTime: 'early' } }), 't-ana');

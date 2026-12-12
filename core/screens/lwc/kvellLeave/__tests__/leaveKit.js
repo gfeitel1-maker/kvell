@@ -120,7 +120,7 @@ export async function pickFilter(el, id) {
     option(filterPicker(el), `[data-id="${id}"]`).click();
     await flush();
 }
-/** The absences tab only: the panel shows "Choose an absence…" until Record absence or Change (U8). */
+/** The absences tab only: the summary shows until Record absence or Change (D151). */
 export async function showAbsenceList(el) {
     await click(el, '[role="tab"][data-section="absences"]');
 }

@@ -75,7 +75,7 @@ const STEPS = [
   ['20-setup-special', `clickText('c-kvell-setup', /^Special days/)`],
   ['22-to-send', `nav('To send')`],
   ['23-to-send-draft', `const r=deep(document,'c-kvell-to-send')[0].shadowRoot; r.querySelector('button.kv-row').click()`],
-  ['24-history', `nav('History')`],
+  ['24-history', `nav('Setup'); await wait(600); clickText('c-kvell-setup', /^History/)`],
   ['21-print-plan', `window.print=()=>{}; nav('Today'); await wait(600); clickText('c-kvell-home', /^Print$/); await wait(800)`, 'print'],
 ];
 try {

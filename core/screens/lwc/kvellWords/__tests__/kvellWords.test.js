@@ -101,13 +101,13 @@ describe('SHOW-2 TEACH-24 ROOMS-12 SETUP-8 one plural rule and counts in the cen
     });
 });
 
-describe('D104 one way to say a closed day', () => {
-    const { closedDaySentence, closedWeekdayReason } = require('c/kvellWords');
-    test('a sentence with the center\'s word, then why when it is known', () => {
-        expect(closedDaySentence('Today', {})).toBe('Today is a closed day.');
-        expect(closedDaySentence('Sunday, December 6', {}, closedWeekdayReason('Sunday'))).toBe("Sunday, December 6 is a closed day. The center doesn't open on Sundays.");
-        expect(closedDaySentence('Today', {}, 'Labor Day')).toBe('Today is a closed day. Labor Day.');
-        expect(closedDaySentence('Today', { closedDay: 'no-school day' }, '  ')).toBe('Today is a no-school day.');
-        expect(closedDaySentence('Today', { closedDay: 'inservice day' })).toBe('Today is an inservice day.');
+describe('D104 D152 one short way to say a closed day', () => {
+    const { closedDaySentence } = require('c/kvellWords');
+    test('"Not open today." or "Not open on" the date, then a special day\'s name when there is one', () => {
+        expect(closedDaySentence('Today', {})).toBe('Not open today.');
+        expect(closedDaySentence('Sunday, December 6', {})).toBe('Not open on Sunday, December 6.');
+        expect(closedDaySentence('Today', {}, 'Labor Day')).toBe('Not open today. Labor Day.');
+        expect(closedDaySentence('Today', { closedDay: 'no-school day' }, '  ')).toBe('Not open today.');
+        expect(closedDaySentence('Today', { closedDay: 'inservice day' })).toBe('Not open today.');
     });
 });

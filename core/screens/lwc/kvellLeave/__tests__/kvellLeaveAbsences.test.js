@@ -31,7 +31,9 @@ describe('LEAVE-15 the absences list', () => {
         const el = render();
         await showAbsenceList(el);
         const head = $(el, '[data-section="absences"] .kv-list-head');
-        expect([text(head.querySelector('h2')), text(head.querySelector('button')), head.querySelector('button').className]).toEqual(['Absence records · 3', 'Record absence', 'kv-button kv-button_secondary kv-focus']);
+        // D151: Record absence is in the right column's main buttons, outlined after Add request.
+        const record = $(el, '[data-panel="actions"] [data-action="record"]');
+        expect([text(head.querySelector('h2')), text(record), record.className]).toEqual(['Absence records · 3', 'Record absence', 'kv-button kv-button_secondary kv-focus']);
         expect([text($(el, 'caption')), $(el, 'caption').className, $$(el, 'tbody tr')[0].querySelectorAll('button').length]).toEqual(['Absence records, latest date first', 'sr', 1]);
         // The filter sits in the card's body, under the head.
         expect(filterPicker(el).closest('.filters')).not.toBeNull();
@@ -363,7 +365,7 @@ describe('SHOW-92 asked by Today, Time off opens Record absence dated today with
         const plain = render();
         plain.recordAbsence = null;
         await flush();
-        expect([plain.recordAbsence, panel(plain, 'record'), Boolean($(plain, '[data-section="requests"].kv-split'))]).toEqual([null, null, true]);
+        expect([plain.recordAbsence, panel(plain, 'record'), Boolean($(plain, '[data-section="requests"].split'))]).toEqual([null, null, true]);
     });
 });
 
@@ -448,7 +450,7 @@ describe('LEAVE-23 given a teacher, the Time off screen opens on recording their
         const el = render();
         el.teacherId = null;
         await flush();
-        expect([el.teacherId, Boolean($(el, '[data-section="requests"].kv-split'))]).toEqual([null, true]);
+        expect([el.teacherId, Boolean($(el, '[data-section="requests"].split'))]).toEqual([null, true]);
         const data = center();
         data.teachers = data.teachers.map((t) => (t.id === 't-dov' ? { ...t, active: false } : t));
         const old = render(data);

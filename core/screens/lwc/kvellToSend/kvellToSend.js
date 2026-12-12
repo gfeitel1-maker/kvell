@@ -135,6 +135,34 @@ export default class KvellToSend extends LightningElement {
         return this.onlyId ? 'single' : 'kv-split';
     }
 
+    /** D151: the right column (the frame's heading card, Write a message, the summary or the message open); on Today only the card. */
+    get sideClass() {
+        return this.onlyId ? 'single-side' : 'kv-side';
+    }
+
+    /** SHOW-153: with nothing open, the summary, in place of "Choose a message" (D151). */
+    get summaryShown() {
+        return this.listShown && !this.chosen && !this.writeShown;
+    }
+
+    /**
+     * SHOW-153: what waits, counted as the list's own lines say it (sendAllHint): the drafts waiting, those
+     * to copy and send yourself, those to review first, and the sends that failed in the last 30 days.
+     */
+    get summary() {
+        const drafts = this.drafts;
+        const copy = drafts.filter((m) => !this.route(m).canEmail).length;
+        const review = drafts.filter((m) => m.changedSinceEdit && this.route(m).canEmail).length;
+        const failed = this.history.filter((m) => m.status === 'failed').length;
+        return {
+            title: `${Word('messages', this.words)} at a glance`,
+            waiting: `${this.count(drafts.length)} waiting`,
+            copy: `${copy} to copy yourself`,
+            review: `${review} to review first`,
+            failed: `${failed} failed in the last 30 days`
+        };
+    }
+
     get splitRole() {
         return this.onlyId ? null : 'tabpanel';
     }
@@ -717,11 +745,6 @@ export default class KvellToSend extends LightningElement {
         return `side kv-panel${this.chosen || this.writeShown ? ' kv-panel-open' : ''}`;
     }
 
-    /** With nothing chosen, the panel says what it is for, as every list screen's does (U8). */
-    get showPlaceholder() {
-        return this.listShown && !this.chosen && !this.writeShown && (this.isDrafts ? this.hasDrafts : this.hasHistory);
-    }
-
     // ---------- Write a message (MSG-48, MSG-49) ----------
 
     get writeShown() {
@@ -756,10 +779,6 @@ export default class KvellToSend extends LightningElement {
     writeClosed() {
         this.writing = false;
         this.focusAfter = '[data-action="write"]';
-    }
-
-    get placeholder() {
-        return `Choose a ${word('message', this.words)}.`;
     }
 
     /** Kvell's newer text shows its first lines until the admin asks for all of it (U9). */

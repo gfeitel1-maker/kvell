@@ -206,24 +206,24 @@ describe('SHOW-107 SHOW-108 a closed day in one sentence, and the next day the c
     const SATURDAY = '2026-12-12';
     const center = (extra = {}) => smallCenter({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], ...extra } });
 
-    test('SHOW-107 why it is closed: a special day\'s name, else the weekday the center never opens', () => {
-        // The words after the sentence, on today ("Today is a closed day. …").
-        const closedDayWhy = (data, date) => closedDayText(data, date, date).replace(/^Today is a closed day\.\s?/, '');
-        expect(closedDayWhy(center(), SATURDAY)).toBe("The center doesn't open on Saturdays.");
+    test('SHOW-107 why it is closed: a special day\'s name only, never the weekday the center never opens (D152)', () => {
+        // The words after the sentence, on today ("Not open today. …").
+        const closedDayWhy = (data, date) => closedDayText(data, date, date).replace(/^Not open today\.\s?/, '');
+        expect(closedDayWhy(center(), SATURDAY)).toBe('');
         const labor = center({ specialDays: [{ id: 's1', date: MONDAY, closed: true, label: ' Labor Day ' }, { id: 's2', date: MONDAY, closed: true, roomIds: ['r-pre'], label: 'Pre-K trip' }] });
         expect(closedDayWhy(labor, MONDAY)).toBe('Labor Day.');
         expect(closedDayWhy(center({ specialDays: [{ id: 's3', date: MONDAY, closed: true }] }), MONDAY)).toBe('');
-        expect(closedDayWhy(center({ specialDays: [{ id: 's4', date: '2026-12-13', closed: true }] }), '2026-12-13')).toBe("The center doesn't open on Sundays.");
+        expect(closedDayWhy(center({ specialDays: [{ id: 's4', date: '2026-12-13', closed: true }] }), '2026-12-13')).toBe('');
         expect(closedDayWhy(center(), MONDAY)).toBe('');
-        expect(closedDayWhy(undefined, SATURDAY)).toBe("The center doesn't open on Saturdays.");
+        expect(closedDayWhy(undefined, SATURDAY)).toBe('');
     });
 
-    test('SHOW-107 "Today is a closed day." on today, the full date on any other day, in the center\'s word', () => {
-        expect(closedDayText(center(), SATURDAY, SATURDAY)).toBe("Today is a closed day. The center doesn't open on Saturdays.");
+    test('SHOW-107 "Not open today." on today, "Not open on" the full date on any other day, whatever the center calls a closed day (D152)', () => {
+        expect(closedDayText(center(), SATURDAY, SATURDAY)).toBe("Not open today.");
         const labor = center({ specialDays: [{ id: 's1', date: MONDAY, closed: true, label: 'Labor Day' }] });
-        expect(closedDayText(labor, MONDAY, SATURDAY)).toBe('Monday, December 7 is a closed day. Labor Day.');
+        expect(closedDayText(labor, MONDAY, SATURDAY)).toBe('Not open on Monday, December 7. Labor Day.');
         const words = { ...center(), words: { closedDay: 'inservice day' } };
-        expect(closedDayText(words, SATURDAY, MONDAY)).toBe("Saturday, December 12 is an inservice day. The center doesn't open on Saturdays.");
+        expect(closedDayText(words, SATURDAY, MONDAY)).toBe("Not open on Saturday, December 12.");
     });
 
     test('SHOW-108 the next open day skips weekends and closed special days; none in a year is null', () => {

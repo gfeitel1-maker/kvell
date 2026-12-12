@@ -131,18 +131,16 @@ export function aWord(key, centerWords) {
 }
 
 /**
- * One way to say a closed day (D104), in the center's words: "Today is a closed day." or "Sunday,
- * December 6 is a closed day.", then why when it is known ("The center doesn't open on Sundays." or
- * the special day's name). `when` is "Today" or the full date as the screen writes it.
+ * One way to say a closed day (D104, D152), short: "Not open today." on today, else "Not open on
+ * Saturday, December 12.", then the name of a special day that closes the whole center when there is
+ * one ("Not open today. Labor Day."). `when` is "Today" or the full date as the screen writes it. The
+ * weekday reason ("The center doesn't open on Saturdays.") is never said (D152); tiles and marks keep
+ * the center's own word ("Closed day"). `centerWords` is kept for callers; the sentence uses none.
  */
 export function closedDaySentence(when, centerWords, why) {
     const reason = typeof why === 'string' && why.trim() ? ` ${why.trim().replace(/([^.!?])$/, '$1.')}` : '';
-    return `${when} is ${aWord('closedDay', centerWords)}.${reason}`;
-}
-
-/** Why a day is closed, when the center simply doesn't open on that weekday ("Sunday"). */
-export function closedWeekdayReason(weekdayName) {
-    return `The center doesn't open on ${weekdayName}s.`;
+    const head = /^today$/i.test(String(when).trim()) ? 'Not open today.' : `Not open on ${when}.`;
+    return `${head}${reason}`;
 }
 
 /** Read the center's Words__c JSON safely; a broken value falls back to the defaults. */

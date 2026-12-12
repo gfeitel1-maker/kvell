@@ -85,7 +85,7 @@ describe("one room's week", () => {
         expect(all(el, '.day-needs')).toHaveLength(0);
         // The whole center closed: D104's sentence, with why, on hover.
         const labor = { ...data, center: { ...data.center, specialDays: [{ id: 's4', date: '2026-12-09', label: 'Labor Day', closed: true }] } };
-        expect(segs(render(labor), '2026-12-09')[0].getAttribute('title')).toBe('Wednesday, December 9 is a closed day. Labor Day.');
+        expect(segs(render(labor), '2026-12-09')[0].getAttribute('title')).toBe('Not open on Wednesday, December 9. Labor Day.');
         expect(marks(segs(el, '2026-12-10').at(-1))).toEqual(['kv-mark-closed']);
         expect(segs(el, '2026-12-11').map(marks)[0]).toEqual(['kv-mark-under']);
     });
@@ -95,7 +95,7 @@ describe("one room's week", () => {
         const data = programCenter();
         data.center = { ...data.center, specialDays: [{ id: 's1', date: MONDAY, label: 'Labor Day', closed: true }] };
         const monday = segs(render(data), MONDAY);
-        expect([monday.length, marks(monday[0]), monday[0].getAttribute('title')]).toEqual([1, ['kv-mark-closed'], 'Monday, December 7 is a closed day. Labor Day.']);
+        expect([monday.length, marks(monday[0]), monday[0].getAttribute('title')]).toEqual([1, ['kv-mark-closed'], 'Not open on Monday, December 7. Labor Day.']);
     });
 
     test('ROOMS-8 previous and next week move a week at a time; This week comes back', async () => {
@@ -168,7 +168,7 @@ describe("one room's week", () => {
         // D25: an absence's reason is never shown here.
         expect(`${el.shadowRoot.textContent} ${all(el, '[title]').map((n) => n.getAttribute('title')).join(' ')}`).not.toContain('Flu');
         // Closed stretches name nobody.
-        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Wednesday, December 9 is a closed day.');
+        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Not open on Wednesday, December 9.');
     });
 
     test('ROOMS-8 absent is judged by the room\'s usual hours: a teacher split between two rooms is missed in each for their own hours there', () => {
@@ -411,7 +411,7 @@ describe("one room's week", () => {
         const under = segs(el, MONDAY).find((s) => s.tagName === 'BUTTON');
         expect(under.getAttribute('aria-label')).toBe('(no name), Monday, December 7, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. In the class: Ana Example. Day away: Ben Sample. Assign relief.');
         expect(segs(el, '2026-12-09')[0].textContent.trim()).toBe('Day off');
-        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Wednesday, December 9 is a day off.');
+        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Not open on Wednesday, December 9.');
         expect(el.shadowRoot.textContent).not.toContain('Closed');
         const missing = render(data, { roomId: 'x' });
         expect($(missing, '.message').textContent).toBe("This class isn't on the list.");

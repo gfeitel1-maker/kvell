@@ -1,154 +1,177 @@
 <template>
     <div class={rootClass} lwc:if={hasData}>
-        <!-- The shared segmented control (U5); each tab's name is its words as shown, "Waiting · 2", never repeating the page title. -->
-        <!-- On Today (`single`, D113) none of the list shows: only the one message's card, the same card as here. -->
-        <div lwc:if={listShown} class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
-            <button id="tab-drafts" role="tab" class={draftsTab.className} aria-selected={draftsTab.selected} aria-controls="panel-messages" tabindex={draftsTab.tabIndex} data-section="drafts" onclick={showSection}>{draftsTab.label}</button>
-            <button id="tab-history" role="tab" class={historyTab.className} aria-selected={historyTab.selected} aria-controls="panel-messages" tabindex={historyTab.tabIndex} data-section="history" onclick={showSection}>{historyTab.label}</button>
-        </div>
+        <div class={splitClass}>
+            <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
+            <div lwc:if={listShown} class="kv-head"><slot name="head"></slot></div>
+            <div lwc:if={listShown} class="send-main kv-main">
+                <!-- D151: the two tabs, alone in a card head at the top of the middle, level with the menu and the heading card. -->
+                <div class="kv-card kv-surface views-card">
+                <!-- The shared segmented control (U5); each tab's name is its words as shown, "Waiting · 2", never repeating the page title. -->
+                <!-- On Today (`single`, D113) none of the list shows: only the one message's card, the same card as here. -->
+                <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
+                    <button id="tab-drafts" role="tab" class={draftsTab.className} aria-selected={draftsTab.selected} aria-controls="panel-messages" tabindex={draftsTab.tabIndex} data-section="drafts" onclick={showSection}>{draftsTab.label}</button>
+                    <button id="tab-history" role="tab" class={historyTab.className} aria-selected={historyTab.selected} aria-controls="panel-messages" tabindex={historyTab.tabIndex} data-section="history" onclick={showSection}>{historyTab.label}</button>
+                </div>
+                </div>
+                <div id="panel-messages" class="send-lists" role={splitRole} aria-labelledby={splitLabelledBy}>
+                    <section lwc:if={draftsShown} class="kv-card kv-surface list" data-list="drafts" aria-label={listTitle}>
+                        <div class="kv-list-head">
+                            <h2 class="kv-title">{listTitle}</h2>
+                            <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby={introId} onclick={askAll}>{sendAllLabel}</button>
+                        </div>
+                        <p lwc:if={introText} id="send-all-hint" class="kv-label intro">{introText}</p>
+                        <div lwc:if={askingAll} class="kv-ask confirm" role="group" aria-label={askAllText} onkeydown={confirmKey}>
+                            <p>{askAllText}</p>
+                            <button class="kv-button kv-focus" data-action="send-all-yes" onclick={sendAll}>{confirmAllLabel}</button>
+                            <button class="kv-button kv-button_secondary kv-focus" data-action="send-all-no" onclick={keepAll}>Not yet</button>
+                        </div>
+                        <template lwc:if={hasDrafts}>
+                            <template for:each={groups} for:item="group">
+                                <section key={group.key} data-group={group.key} aria-label={group.title}>
+                                    <div class="kv-group-head">
+                                        <h3 class="kv-title" aria-label={group.name}>{group.title}</h3>
+                                        <span class="kv-label" aria-hidden="true">{group.count}</span>
+                                    </div>
+                                    <template for:each={group.rows} for:item="row">
+                                        <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
+                                            <span class="kv-row-what"><b>{row.name}</b><span>{row.line}</span></span>
+                                            <span lwc:if={row.tag} class={row.tagClass}>{row.tag}</span>
+                                        </button>
+                                    </template>
+                                </section>
+                            </template>
+                        </template>
+                        <p lwc:else class="kv-empty" role="status">{emptyText}</p>
+                    </section>
 
-        <div id="panel-messages" class={splitClass} role={splitRole} aria-labelledby={splitLabelledBy}>
-            <section lwc:if={draftsShown} class="kv-card kv-surface list" data-list="drafts" aria-label={listTitle}>
-                <div class="kv-list-head">
-                    <h2 class="kv-title">{listTitle}</h2>
-                    <!-- MSG-48: a message for anything to any teachers, written in the panel; the list's one main button stays Email N. -->
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="write" onclick={openWrite}>{writeLabel}</button>
-                    <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby={introId} onclick={askAll}>{sendAllLabel}</button>
-                </div>
-                <p lwc:if={introText} id="send-all-hint" class="kv-label intro">{introText}</p>
-                <div lwc:if={askingAll} class="kv-ask confirm" role="group" aria-label={askAllText} onkeydown={confirmKey}>
-                    <p>{askAllText}</p>
-                    <button class="kv-button kv-focus" data-action="send-all-yes" onclick={sendAll}>{confirmAllLabel}</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="send-all-no" onclick={keepAll}>Not yet</button>
-                </div>
-                <template lwc:if={hasDrafts}>
-                    <template for:each={groups} for:item="group">
-                        <section key={group.key} data-group={group.key} aria-label={group.title}>
-                            <div class="kv-group-head">
-                                <h3 class="kv-title" aria-label={group.name}>{group.title}</h3>
-                                <span class="kv-label" aria-hidden="true">{group.count}</span>
+                    <section lwc:if={historyShown} class="kv-card kv-surface list" data-list="history" aria-label="Sent and failed">
+                        <div class="kv-list-head">
+                            <div class="head-words">
+                                <h2 class="kv-title">Sent and failed</h2>
+                                <p class="kv-label intro">The last 30 days</p>
                             </div>
-                            <template for:each={group.rows} for:item="row">
-                                <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
-                                    <span class="kv-row-what"><b>{row.name}</b><span>{row.line}</span></span>
-                                    <span lwc:if={row.tag} class={row.tagClass}>{row.tag}</span>
-                                </button>
+                        </div>
+                        <template lwc:if={hasHistory}>
+                            <template for:each={historyRows} for:item="row">
+                                <div key={row.id} class={row.rowClass}>
+                                    <button class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
+                                        <span class="kv-row-what"><b>{row.name}</b><span>{row.line}</span><span lwc:if={row.failed} class="result">{row.result}</span></span>
+                                        <span class={row.tagClass}>{row.tag}</span>
+                                    </button>
+                                    <button lwc:if={row.failed} class="kv-button kv-button_secondary kv-button_small kv-focus retry" data-id={row.id} aria-label={row.retryLabel} onclick={retry}>Retry</button>
+                                </div>
+                            </template>
+                        </template>
+                        <p lwc:else class="kv-empty" role="status">{historyEmpty}</p>
+                    </section>
+                </div>
+            </div>
+            <!-- D151: the right column: the frame's heading card, Write a message, then the summary or the message open. On Today (`single`) only the card. -->
+            <div class={sideClass}>
+                <template lwc:if={listShown}>
+                    <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
+                        <!-- MSG-48: a message for anything to any teachers, written in the panel; the list's one main button stays Email N. -->
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="write" onclick={openWrite}>{writeLabel}</button>
+                    </div>
+                    <!-- SHOW-153: with nothing open, the messages at a glance, each count opening its tab. -->
+                    <section lwc:if={summaryShown} class="kv-card kv-surface kv-side-card kv-side-summary" data-panel="summary" aria-labelledby="send-summary-title">
+                        <div class="kv-list-head"><h2 id="send-summary-title" class="kv-title">{summary.title}</h2></div>
+                        <ul class="kv-lines">
+                            <li><button class="kv-link kv-link_forward kv-focus" data-summary="waiting" data-section="drafts" onclick={showSection}>{summary.waiting}</button></li>
+                            <li><span class="kv-label" data-summary="copy">{summary.copy}</span></li>
+                            <li><span class="kv-label" data-summary="review">{summary.review}</span></li>
+                            <li><button class="kv-link kv-link_forward kv-focus" data-summary="failed" data-section="history" onclick={showSection}>{summary.failed}</button></li>
+                        </ul>
+                    </section>
+                </template>
+                <aside class={panelClass} role={panelRole} aria-label={panelLabel} onkeydown={panelKey}>
+                    <p class="kv-label kv-status status" role="status">{status}</p>
+                    <c-kvell-write-message lwc:if={writeShown} data={data} today={today} saved={saved}
+                        onsave={passWriteSave} ondone={writeDone} onclose={writeClosed}></c-kvell-write-message>
+                    <template lwc:if={panel}>
+                        <section class="kv-card kv-surface panel" data-panel="message" aria-label={panel.title}>
+                            <div class="kv-panel-head">
+                                <div class="kv-panel-heading">
+                                    <h2 class="kv-panel-title kv-focus" tabindex="-1" data-panel-title>{panel.title}</h2>
+                                    <p class="kv-panel-kind">{panel.kind}</p>
+                                </div>
+                                <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
+                                    aria-label={panel.closeLabel} onclick={closePanel}>Close</button>
+                            </div>
+
+                            <p lwc:if={panel.failed} class="kv-warning note" data-note="failed">{panel.failedLine}</p>
+                            <p lwc:if={panel.sent} class="kv-label" data-note="sent">{panel.sentLine}</p>
+
+                            <template lwc:if={panel.open}>
+                                <fieldset class="kv-fieldset" aria-describedby={panel.channelHintId} onfocusout={channelLeft}>
+                                    <legend>How it goes</legend>
+                                    <template for:each={panel.channels} for:item="c">
+                                        <label key={c.key} class="kv-check">
+                                            <input type="radio" class="kv-focus" name="channel" value={c.key} checked={c.checked} disabled={c.disabled} onchange={chooseChannel} />
+                                            <span>{c.label}</span>
+                                        </label>
+                                    </template>
+                                    <span lwc:if={panel.channelHint} id="channel-hint" class="kv-label">{panel.channelHint}</span>
+                                    <a lwc:if={panel.showAddEmail} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="add-email" onclick={addEmailLink}>{panel.addEmailLabel}</a>
+                                </fieldset>
+
+                                <div lwc:if={panel.changedSinceEdit} class="kv-box kv-box_quiet since" data-note="changed-since-edit">
+                                    <!-- U2: led by the list's own tag, so the teacher's name stays the loudest line. -->
+                                    <span class="kv-tag kv-tag_problem since-tag">{panel.changedTag}</span>
+                                    <div class="kvell-text">
+                                        <span class="kv-label">Kvell's new text</span>
+                                        <pre id="kvell-text" class={panel.kvellTextClass} data-field="kvell-text">{panel.kvellText}</pre>
+                                        <button class="kv-button kv-button_text kv-focus toggle" data-action="show-kvell" aria-expanded={panel.kvellTextOpen} aria-controls="kvell-text" onclick={toggleKvellText}>{panel.kvellTextToggle}</button>
+                                    </div>
+                                    <div class="kv-actions">
+                                        <button class="kv-button kv-button_secondary kv-focus" data-action="use-kvell" disabled={panel.busy} onclick={useKvellText}>Use Kvell's text</button>
+                                        <button class="kv-button kv-button_secondary kv-focus" data-action="keep-mine" disabled={panel.busy} onclick={keepMine}>Keep mine</button>
+                                    </div>
+                                </div>
+
+                                <label class="kv-field">
+                                    <span>{panel.textLabel}</span>
+                                    <textarea class="kv-textarea body" data-field="body" rows="12" aria-invalid={panel.textInvalid} aria-describedby="message-text-error" oninput={editText} onchange={textDone}>{panel.text}</textarea>
+                                    <span id="message-text-error" class="kv-error">{panel.textError}</span>
+                                </label>
+                                <!-- The text saves itself when left (SHOW-134); only a text held unsent says "Not saved yet", with Cancel, and Try again after a refusal. -->
+                                <div lwc:if={panel.held} class="kv-actions" data-note="held">
+                                    <button lwc:if={panel.refused} class="kv-button kv-button_secondary kv-focus" data-action="try-again" onclick={tryTextAgain}>Try again</button>
+                                    <button class="kv-button kv-button_text kv-focus" data-action="cancel-text" onclick={cancelText}>Cancel</button>
+                                    <span class="kv-label">{panel.heldText}</span>
+                                </div>
+
+                                <!-- The panel's actions stay in a footer at its bottom, in view however long the texts are (U9). -->
+                                <div class="panel-foot" data-panel="footer">
+                                    <div class="kv-actions">
+                                        <template lwc:if={panel.isEmail}>
+                                            <button class="kv-button kv-focus" data-action="send" aria-label={panel.sendName} disabled={panel.sendDisabled} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendOne}>{panel.sendLabel}</button>
+                                            <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.sendDisabled} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendAndNext}>{panel.nextLabel}</button>
+                                        </template>
+                                        <template lwc:else>
+                                            <button class="kv-button kv-button_secondary kv-focus" data-action="copy" onclick={copyText}>Copy the text</button>
+                                            <button class="kv-button kv-focus" data-action="mark-sent" disabled={panel.sendBusy} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={markSent}>Mark as sent</button>
+                                            <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.sendBusy} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendAndNext}>{panel.nextLabel}</button>
+                                        </template>
+                                        <button class="kv-button kv-button_text kv-focus" data-action="discard" disabled={panel.busy} onclick={askDiscard}>Don't send</button>
+                                    </div>
+                                    <p lwc:if={panel.chooseFirst} id="choose-text-hint" class="kv-label" data-note="choose-first">{chooseFirstText}</p>
+                                    <p lwc:if={panel.problem} class="kv-label" data-note="problem">{panel.problem}</p>
+                                    <p lwc:if={copied} class="kv-label" role="status">{copied}</p>
+                                    <div lwc:if={panel.askingDiscard} class="kv-ask confirm" role="group" aria-label={panel.discardQuestion} onkeydown={confirmKey}>
+                                        <p>{panel.discardQuestion}</p>
+                                        <button class="kv-button kv-focus" data-action="discard-yes" onclick={discard}>Don't send it</button>
+                                        <button class="kv-button kv-button_secondary kv-focus" data-action="discard-no" onclick={keepMessage}>Keep</button>
+                                    </div>
+                                </div>
+                            </template>
+                            <template lwc:else>
+                                <pre class="kv-box text-block" data-field="sent-text">{panel.text}</pre>
                             </template>
                         </section>
                     </template>
-                </template>
-                <p lwc:else class="kv-empty" role="status">{emptyText}</p>
-            </section>
-
-            <section lwc:if={historyShown} class="kv-card kv-surface list" data-list="history" aria-label="Sent and failed">
-                <div class="kv-list-head">
-                    <div class="head-words">
-                        <h2 class="kv-title">Sent and failed</h2>
-                        <p class="kv-label intro">The last 30 days</p>
-                    </div>
-                </div>
-                <template lwc:if={hasHistory}>
-                    <template for:each={historyRows} for:item="row">
-                        <div key={row.id} class={row.rowClass}>
-                            <button class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
-                                <span class="kv-row-what"><b>{row.name}</b><span>{row.line}</span><span lwc:if={row.failed} class="result">{row.result}</span></span>
-                                <span class={row.tagClass}>{row.tag}</span>
-                            </button>
-                            <button lwc:if={row.failed} class="kv-button kv-button_secondary kv-button_small kv-focus retry" data-id={row.id} aria-label={row.retryLabel} onclick={retry}>Retry</button>
-                        </div>
-                    </template>
-                </template>
-                <p lwc:else class="kv-empty" role="status">{historyEmpty}</p>
-            </section>
-
-            <aside class={panelClass} role={panelRole} aria-label={panelLabel} onkeydown={panelKey}>
-                <p class="kv-label kv-status status" role="status">{status}</p>
-                <p lwc:if={showPlaceholder} class="kv-card kv-surface kv-empty" data-panel="none">{placeholder}</p>
-                <c-kvell-write-message lwc:if={writeShown} data={data} today={today} saved={saved}
-                    onsave={passWriteSave} ondone={writeDone} onclose={writeClosed}></c-kvell-write-message>
-                <template lwc:if={panel}>
-                    <section class="kv-card kv-surface panel" data-panel="message" aria-label={panel.title}>
-                        <div class="kv-panel-head">
-                            <div class="kv-panel-heading">
-                                <h2 class="kv-panel-title kv-focus" tabindex="-1" data-panel-title>{panel.title}</h2>
-                                <p class="kv-panel-kind">{panel.kind}</p>
-                            </div>
-                            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
-                                aria-label={panel.closeLabel} onclick={closePanel}>Close</button>
-                        </div>
-
-                        <p lwc:if={panel.failed} class="kv-warning note" data-note="failed">{panel.failedLine}</p>
-                        <p lwc:if={panel.sent} class="kv-label" data-note="sent">{panel.sentLine}</p>
-
-                        <template lwc:if={panel.open}>
-                            <fieldset class="kv-fieldset" aria-describedby={panel.channelHintId} onfocusout={channelLeft}>
-                                <legend>How it goes</legend>
-                                <template for:each={panel.channels} for:item="c">
-                                    <label key={c.key} class="kv-check">
-                                        <input type="radio" class="kv-focus" name="channel" value={c.key} checked={c.checked} disabled={c.disabled} onchange={chooseChannel} />
-                                        <span>{c.label}</span>
-                                    </label>
-                                </template>
-                                <span lwc:if={panel.channelHint} id="channel-hint" class="kv-label">{panel.channelHint}</span>
-                                <a lwc:if={panel.showAddEmail} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="add-email" onclick={addEmailLink}>{panel.addEmailLabel}</a>
-                            </fieldset>
-
-                            <div lwc:if={panel.changedSinceEdit} class="kv-box kv-box_quiet since" data-note="changed-since-edit">
-                                <!-- U2: led by the list's own tag, so the teacher's name stays the loudest line. -->
-                                <span class="kv-tag kv-tag_problem since-tag">{panel.changedTag}</span>
-                                <div class="kvell-text">
-                                    <span class="kv-label">Kvell's new text</span>
-                                    <pre id="kvell-text" class={panel.kvellTextClass} data-field="kvell-text">{panel.kvellText}</pre>
-                                    <button class="kv-button kv-button_text kv-focus toggle" data-action="show-kvell" aria-expanded={panel.kvellTextOpen} aria-controls="kvell-text" onclick={toggleKvellText}>{panel.kvellTextToggle}</button>
-                                </div>
-                                <div class="kv-actions">
-                                    <button class="kv-button kv-button_secondary kv-focus" data-action="use-kvell" disabled={panel.busy} onclick={useKvellText}>Use Kvell's text</button>
-                                    <button class="kv-button kv-button_secondary kv-focus" data-action="keep-mine" disabled={panel.busy} onclick={keepMine}>Keep mine</button>
-                                </div>
-                            </div>
-
-                            <label class="kv-field">
-                                <span>{panel.textLabel}</span>
-                                <textarea class="kv-textarea body" data-field="body" rows="12" aria-invalid={panel.textInvalid} aria-describedby="message-text-error" oninput={editText} onchange={textDone}>{panel.text}</textarea>
-                                <span id="message-text-error" class="kv-error">{panel.textError}</span>
-                            </label>
-                            <!-- The text saves itself when left (SHOW-134); only a text held unsent says "Not saved yet", with Cancel, and Try again after a refusal. -->
-                            <div lwc:if={panel.held} class="kv-actions" data-note="held">
-                                <button lwc:if={panel.refused} class="kv-button kv-button_secondary kv-focus" data-action="try-again" onclick={tryTextAgain}>Try again</button>
-                                <button class="kv-button kv-button_text kv-focus" data-action="cancel-text" onclick={cancelText}>Cancel</button>
-                                <span class="kv-label">{panel.heldText}</span>
-                            </div>
-
-                            <!-- The panel's actions stay in a footer at its bottom, in view however long the texts are (U9). -->
-                            <div class="panel-foot" data-panel="footer">
-                                <div class="kv-actions">
-                                    <template lwc:if={panel.isEmail}>
-                                        <button class="kv-button kv-focus" data-action="send" aria-label={panel.sendName} disabled={panel.sendDisabled} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendOne}>{panel.sendLabel}</button>
-                                        <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.sendDisabled} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendAndNext}>{panel.nextLabel}</button>
-                                    </template>
-                                    <template lwc:else>
-                                        <button class="kv-button kv-button_secondary kv-focus" data-action="copy" onclick={copyText}>Copy the text</button>
-                                        <button class="kv-button kv-focus" data-action="mark-sent" disabled={panel.sendBusy} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={markSent}>Mark as sent</button>
-                                        <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.sendBusy} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendAndNext}>{panel.nextLabel}</button>
-                                    </template>
-                                    <button class="kv-button kv-button_text kv-focus" data-action="discard" disabled={panel.busy} onclick={askDiscard}>Don't send</button>
-                                </div>
-                                <p lwc:if={panel.chooseFirst} id="choose-text-hint" class="kv-label" data-note="choose-first">{chooseFirstText}</p>
-                                <p lwc:if={panel.problem} class="kv-label" data-note="problem">{panel.problem}</p>
-                                <p lwc:if={copied} class="kv-label" role="status">{copied}</p>
-                                <div lwc:if={panel.askingDiscard} class="kv-ask confirm" role="group" aria-label={panel.discardQuestion} onkeydown={confirmKey}>
-                                    <p>{panel.discardQuestion}</p>
-                                    <button class="kv-button kv-focus" data-action="discard-yes" onclick={discard}>Don't send it</button>
-                                    <button class="kv-button kv-button_secondary kv-focus" data-action="discard-no" onclick={keepMessage}>Keep</button>
-                                </div>
-                            </div>
-                        </template>
-                        <template lwc:else>
-                            <pre class="kv-box text-block" data-field="sent-text">{panel.text}</pre>
-                        </template>
-                    </section>
-                </template>
-            </aside>
+                </aside>
+            </div>
         </div>
     </div>
 </template>

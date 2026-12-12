@@ -5,7 +5,8 @@ import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
-import { weekLabel, fullDate, monthYear } from 'c/kvellDateTime';
+import { weekLabel, fullDate, monthYear, longDate } from 'c/kvellDateTime';
+import { coverageGlance } from 'c/kvellSummary';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
@@ -21,10 +22,15 @@ const VIEWS = [
 ];
 // A phone (D94): below 600px wide the frame becomes a top bar with a menu (SHOW-68).
 const PHONE = '(max-width: 599.98px)';
+// D151: 900px and narrower the title row stays over the screen; wider, each screen's heading card holds it (SHOW-149).
+const NARROW = '(max-width: 900px)';
 
 /**
  * Kvell's screens without any Salesforce code, in one frame (D68): the list of screens on the left
- * of every page (D72), the screen's title and date above it, and the screen itself. Whatever holds
+ * of every page (D72), and the screen itself. Wider than 900px each screen's right column opens with
+ * its heading card (kvellHeading: the title and day, the location, the search and Undo, D151,
+ * SHOW-149), given to the screen in its `head` slot; 900px and narrower the title row sits over the
+ * screen (SHOW-143), and on a phone it is the top bar (SHOW-68). Whatever holds
  * the records sits outside it and answers its events, so the same frame runs in Salesforce
  * (kvellSalesforceApp) and in the local preview.
  *
@@ -51,7 +57,7 @@ const PHONE = '(max-width: 599.98px)';
  *           (after midnight, B42).
  *         { type: 'undo', token } from Undo or Ctrl/Cmd+Z (R15): the holder takes back the last of
  *           this tab's own changes and answers `saved` { token, ok, error, said }.
- *         `needhistory` { day, area } from the History screen (R16), answered through `history`.
+ *         `needhistory` { day, area } from Setup's History (R16, D151), answered through `history`.
  * Also: `undoable` ({ label } of what Undo would take back, or null), `notice` ({ text }: changes
  * made elsewhere that just arrived, D93) and `history` ({ day, area, entries, more, me, loading,
  * error }), each said or shown by the frame.
@@ -83,6 +89,7 @@ export default class KvellApp extends LightningElement {
     minute = 0; // the minute now, moved on only while today shows on Coverage, so the now line follows the clock
     clockTimer = null;
     phone = false; // the window is a phone's width (SHOW-68): the menu, and Today's phone view
+    wide = false; // wider than 900px (D151): each screen's heading card in its right column, no title row
     menuOpen = false; // the phone's menu sheet is open
     printing = false; // Coverage's Daily summary is drawn, to print once it has rendered (SETUP-96)
     toPrint = false;
@@ -112,7 +119,7 @@ export default class KvellApp extends LightningElement {
         this.update({ request: null });
     }
 
-    @api history; // the History screen's entries, from whatever holds the records (R16)
+    @api history; // Setup's History entries, from whatever holds the records (R16)
     @api undoable; // what Undo would take back next: { label }, or null (R15)
     frameNote = ''; // what Undo did, or whose changes just arrived (HIST-9, HIST-11)
     undoToken = null; // the Undo waiting for its answer
@@ -144,15 +151,42 @@ export default class KvellApp extends LightningElement {
             if (!event.matches) this.menuOpen = false;
         };
         this.phoneQuery?.addEventListener?.('change', this.onPhone);
+        this.narrowQuery = window.matchMedia?.(NARROW);
+        this.wide = Boolean(this.narrowQuery) && !this.narrowQuery.matches;
+        this.onNarrow = (event) => {
+            this.wide = !event.matches;
+        };
+        this.narrowQuery?.addEventListener?.('change', this.onNarrow);
         window.addEventListener('afterprint', this.afterPrint);
     }
 
     disconnectedCallback() {
         clearInterval(this.clockTimer);
+        this.headObserver?.disconnect();
+        this.headWatched = null; // re-attached later, the next render watches the heading card again
         window.removeEventListener('keydown', this.onKey);
         window.removeEventListener('pointerdown', this.onPress);
         window.removeEventListener('afterprint', this.afterPrint);
         this.phoneQuery?.removeEventListener?.('change', this.onPhone);
+        this.narrowQuery?.removeEventListener?.('change', this.onNarrow);
+    }
+
+    /**
+     * D151, SHOW-133: the heading card's height, as --kv-head-height, so the rest of the right column
+     * stays in view right under it (each screen's column reads it). Measured again whenever it changes.
+     */
+    watchHead() {
+        const head = this.template.querySelector('c-kvell-heading');
+        if (head === this.headWatched) return;
+        this.headObserver?.disconnect();
+        this.headWatched = head;
+        if (!head || typeof ResizeObserver !== 'function') return;
+        const main = this.template.querySelector('.main');
+        // The frame's main holds no other inline style. Measured at once, then on every change.
+        const measure = () => main.setAttribute('style', `--kv-head-height:${Math.ceil(head.getBoundingClientRect().height)}px`);
+        measure();
+        this.headObserver = new ResizeObserver(measure);
+        this.headObserver.observe(head);
     }
 
     /**
@@ -167,7 +201,47 @@ export default class KvellApp extends LightningElement {
             this.focusNext = 'search';
             return;
         }
-        this.template.querySelector('c-kvell-search.search').focusInput();
+        if (this.wide) this.template.querySelector('c-kvell-heading')?.focusSearch();
+        else this.template.querySelector('c-kvell-search.search').focusInput();
+    }
+
+    // ---------- the heading card (D151, SHOW-149) ----------
+
+    get appClass() {
+        return `app${this.wide ? ' app_wide' : ''}`;
+    }
+
+    /** The title row over the screen, 900px and narrower (and the phone's top bar). */
+    get showToolbar() {
+        return !this.wide;
+    }
+
+    /** What the frame says, in the heading card: an import still saving (SHOW-35), what Undo did, changes that arrived. */
+    get headNote() {
+        return [this.leaveNote, this.frameNote].filter(Boolean).join(' ');
+    }
+
+    /** SHOW-146: on Today the heading card is the day at a glance, each line leading to its group. */
+    get headLines() {
+        if (!this.isHome || !this.state.data || !this.state.today) return [];
+        return roundUp({ data: this.state.data, today: this.state.today }).glance;
+    }
+
+    /** A line of Today's glance: Today moves to its group. */
+    headGlance(event) {
+        this.template.querySelector('c-kvell-home')?.showGroup(event.detail.to);
+    }
+
+    /** A screen with no right column of its own (a room's or teacher's week, All locations): the frame gives it one, wide. */
+    get pageClass() {
+        return this.wide ? 'page page_wide' : 'page';
+    }
+
+    /** Focus on the screen's title: in the heading card when wide, else in the title row. */
+    focusTitle() {
+        const title = this.wide ? this.template.querySelector('c-kvell-heading') : this.template.querySelector('.title');
+        if (this.wide) title?.focusTitle();
+        else title?.focus();
     }
 
     /** The list of screens: the left column, or on a phone the menu sheet while it is open (SHOW-68). */
@@ -263,7 +337,15 @@ export default class KvellApp extends LightningElement {
 
     /** Another location chosen: whatever holds the records shows it. Only an import still saving says so and stays (SHOW-35). */
     chooseLocation(event) {
-        const { id } = event.currentTarget.dataset;
+        this.goLocation(event.currentTarget.dataset.id);
+    }
+
+    /** The heading card's list of locations (D151): the same choice. */
+    pickLocation(event) {
+        this.goLocation(event.detail.id);
+    }
+
+    goLocation(id) {
         const label = this.locations.find((l) => l.id === id)?.name ?? '';
         if (id === this.location && this.isOverview) {
             this.locationsOpen = false;
@@ -691,6 +773,41 @@ export default class KvellApp extends LightningElement {
         this.focusNext = 'tab';
     }
 
+    /** Coverage's page: wide, the view beside its right column (D151). */
+    get coverageClass() {
+        return this.wide ? 'coverage-page coverage-page_wide' : 'coverage-page';
+    }
+
+    /** Coverage's view switch: wide, alone in a card head at the top of the middle (D151). */
+    get viewBarClass() {
+        return this.wide ? 'view-bar view-card kv-card kv-surface' : 'view-bar';
+    }
+
+    /** SHOW-154: the chosen day at a glance, worked out as Today's is; null while the day isn't held. */
+    get dayGlance() {
+        return coverageGlance(this.state.data, this.state.date) ?? { places: {}, under: [], out: {}, covering: {} };
+    }
+
+    get dayGlanceTitle() {
+        const { date, today } = this.state;
+        return date && date === today ? 'Today at a glance' : `${longDate(date)} at a glance`;
+    }
+
+    /** A closed day says so, a day not held says it is loading, instead of counts. */
+    get dayGlanceNote() {
+        const glance = coverageGlance(this.state.data, this.state.date);
+        if (!glance) return this.unworkable ? this.unworkableNote : 'Loading…';
+        return glance.closed ? closedDayText(this.state.data, this.state.date, this.state.today) : '';
+    }
+
+    /** A room under in the glance: Assign cover for its first stretch under, on the Rooms view. */
+    openGlanceUnder(event) {
+        const { roomId, start, end } = event.currentTarget.dataset;
+        this.setView('rooms');
+        this.cover = quiet(this.cover);
+        this.update({ request: { roomId, start, end }, focusRoom: roomId });
+    }
+
     /** A teacher's name on the Teachers view: their week. */
     openTeacher(event) {
         this.show({ screen: 'teacher', teacherId: event.detail.teacherId });
@@ -714,10 +831,6 @@ export default class KvellApp extends LightningElement {
 
     get isSetup() {
         return this.screen === 'setup';
-    }
-
-    get isHistory() {
-        return this.screen === 'history';
     }
 
     get isRoom() {
@@ -749,7 +862,6 @@ export default class KvellApp extends LightningElement {
             leave: badge(counts.requestsWaiting, 'new'),
             // Drafts waiting for the admin to check and send (R18, MSG-10), and failed sends (R19, U3): what waits there.
             tosend: drafts + failed ? { badge: String(drafts + failed), badgeWords: [drafts && `, ${drafts} to send`, failed && `, ${failed} failed`].filter(Boolean).join('') } : {}
-            // History holds every change, who made it and when (R16): no count.
         };
         const items = [];
         let group = null;
@@ -883,7 +995,9 @@ export default class KvellApp extends LightningElement {
      * its teacher field instead of the title (SHOW-92); a teacher's week sends `teacherId`, and focus
      * goes to the date (LEAVE-23).
      */
-    show(detail) {
+    show(asked) {
+        // D151: History is Setup's last section; anything still asking for it opens it there.
+        const detail = asked.screen === 'history' ? { screen: 'setup', startSection: 'history' } : asked;
         const { screen, recordAbsence, teacherId } = detail;
         const shown = screenOf(screen);
         if (!shown) return;
@@ -940,7 +1054,7 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('needdata', { detail: to ? { date, to } : { date } }));
     }
 
-    /** The History screen needs a day's entries: passed on as asked (R16). */
+    /** Setup's History needs a day's entries: passed on as asked (R16). */
     passNeedHistory(event) {
         this.dispatchEvent(new CustomEvent('needhistory', { detail: event.detail }));
     }
@@ -1092,6 +1206,7 @@ export default class KvellApp extends LightningElement {
         // Not on the way to another location: the frame there says them.
         const notes = this.leaving ? [] : takeFrameNotes();
         if (notes.length) this.frameNote = [this.frameNote, ...notes].filter(Boolean).join(' ');
+        this.watchHead();
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;
         this.template.querySelector('.side').inert = this.coverSheet;
@@ -1104,17 +1219,20 @@ export default class KvellApp extends LightningElement {
         const to = this.focusNext;
         if (!to) return;
         this.focusNext = null;
-        if (to === 'title') this.template.querySelector('.title').focus();
+        if (to === 'title') this.focusTitle();
         else if (to === 'tab') this.template.querySelector('.kv-tab[aria-selected="true"]').focus();
         else if (to === 'menu') this.template.querySelector('[data-menu-title]').focus();
         else if (to === 'search') this.template.querySelector('[data-search="menu"]').focusInput();
-        else if (to === 'location') this.template.querySelector('[data-action="location"]')?.focus();
+        else if (to === 'location') {
+            if (this.wide) this.template.querySelector('c-kvell-heading')?.focusLocationButton();
+            else this.template.querySelector('[data-action="location"]')?.focus();
+        }
         else if (to === 'menu-button') this.template.querySelector('.menu-button').focus();
         else if (to.stretch) {
             const home = this.template.querySelector('c-kvell-home');
             // Today's sheet closed: back to that room's Assign cover, or the title once the room is covered.
             if (home) {
-                if (!home.focusAssign(to.stretch.roomId)) this.template.querySelector('.title').focus();
+                if (!home.focusAssign(to.stretch.roomId)) this.focusTitle();
             } else {
                 this.template.querySelector('c-kvell-daily-view')?.focusStretch(to.stretch);
             }

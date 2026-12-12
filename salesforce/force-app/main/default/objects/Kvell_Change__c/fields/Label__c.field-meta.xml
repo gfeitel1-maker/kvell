@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Label__c</fullName>
-    <description>What was changed, in the center&apos;s words at the time, as the History screen shows it. Never holds an absence reason (D25).</description>
+    <description>What was changed, in the center&apos;s words at the time, as Setup's History shows it. Never holds an absence reason (D25).</description>
     <inlineHelpText>What was changed, in plain words.</inlineHelpText>
     <label>Label</label>
     <length>255</length>

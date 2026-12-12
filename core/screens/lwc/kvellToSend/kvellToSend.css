@@ -19,6 +19,19 @@
     overflow: hidden;
 }
 
+/* The middle: the tabs' card head, then the list (D151). */
+.send-main,
+.send-lists {
+    display: grid;
+    gap: var(--kv-space-4);
+    min-width: 0;
+}
+
+/* The two tabs, alone in a card head at the top of the middle, level with the menu and the heading card (D151). */
+.views-card {
+    padding: var(--kv-space-2);
+}
+
 .head-words {
     display: grid;
     gap: var(--kv-space-1);
@@ -152,6 +165,7 @@
 }
 
 .single,
+.single-side,
 .single-panel {
     display: grid;
     gap: var(--kv-space-2);

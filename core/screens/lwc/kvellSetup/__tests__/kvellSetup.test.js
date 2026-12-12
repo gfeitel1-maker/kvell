@@ -141,10 +141,12 @@ describe('setup', () => {
             ['special', 'Special days'],
             ['channels', 'Messages'],
             ['import', 'Import from a spreadsheet'],
-            ['file', 'Back up or move']
+            ['file', 'Back up or move'],
+            // D151: History, moved here from the list of screens, last.
+            ['history', 'History']
         ]);
         // U15: only a long name has a short one, for the narrow row.
-        expect(sections.map((s) => s.querySelector('.section-short')?.textContent ?? null)).toEqual([null, null, null, null, null, 'Import', 'Back up']);
+        expect(sections.map((s) => s.querySelector('.section-short')?.textContent ?? null)).toEqual([null, null, null, null, null, 'Import', 'Back up', null]);
         expect([sections[0].className, sections[0].getAttribute('aria-current')]).toEqual(['section kv-focus kv-selected', 'true']);
         expect(sections[1].getAttribute('aria-current')).toBeNull();
         expect($(el, '.form').getAttribute('aria-label')).toBe('The center');
@@ -171,7 +173,7 @@ describe('setup', () => {
 
     test('SETUP-1 with nothing set yet: no center, no words, no reasons, no special days', async () => {
         const el = render({ rooms: [] });
-        expect($$(el, '.sections .section-name').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet', 'Back up or move']);
+        expect($$(el, '.sections .section-name').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet', 'Back up or move', 'History']);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'timeZone').value]).toEqual(['', '', '']);
         // No days set reads as Monday to Friday, as the rules read it (R2).
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, true, true, true, true, false, false]);
@@ -1647,11 +1649,17 @@ describe('setup after the round 2 review', () => {
         expect([$(el, '.kv-list-head h2').className, el.shadowRoot.querySelector('.kv-panel-title')]).toEqual(['kv-title', null]);
     });
 
-    test('SETUP-1 below 1180px the form takes the full width, the sections one line above it in the shared tabs\' look; long inputs stop at 28rem', () => {
+    test('SETUP-1 SHOW-155 D151 wider than 900px the form takes the middle and the sections sit in the right column under the heading card; at 900px and below the form takes the full width, the sections one line above it in the shared tabs\' look; long inputs stop at 28rem', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
+        // D151: wide, two columns, so the form keeps its width at 1180px and up (never squeezed by a third column).
+        expect(css).toMatch(/\n\.setup \{[^}]*grid-template-columns: minmax\(0, 1fr\) var\(--kv-panel-width\);/);
+        expect(css).toMatch(/\.setup > \.form,\s*\.setup > \.history \{\s*grid-column: 1;\s*grid-row: 1 \/ span 2;/);
+        // SHOW-133: the sections sit in the right column (with Setup needs) right under the heading card, both staying in view.
+        expect(css).toMatch(/\.setup > \.kv-head \{[^}]*position: sticky;/);
+        expect(css).toMatch(/\.setup > \.kv-side \{\s*grid-column: 2;\s*grid-row: 2;\s*top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-head-height, 0px\) \+ 2 \* var\(--kv-space-4\)\);/);
         // U15: one line, never wrapping (scrolling sideways when too narrow), on the sunken track with the chosen one raised white.
-        const narrow = css.slice(css.indexOf('@media (max-width: 1179.98px)'));
-        expect(narrow).toMatch(/^@media \(max-width: 1179\.98px\) \{\s*\.setup \{\s*grid-template-columns: minmax\(0, 1fr\);\s*\}\s*\.sections \{[^}]*display: flex;\s*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*background: var\(--kv-well\);/);
+        const narrow = css.slice(css.indexOf('@media (max-width: 900px)'));
+        expect(narrow).toMatch(/^@media \(max-width: 900px\) \{[^@]*\.setup \{\s*grid-template-columns: minmax\(0, 1fr\);[^}]*\}[^@]*\.setup > \.kv-head \{\s*display: none;[^@]*\.sections \{[^}]*display: flex;\s*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*background: var\(--kv-well\);/);
         expect(narrow).toMatch(/\.section \{[^}]*white-space: nowrap;/);
         expect(narrow).toMatch(/\.section\.kv-selected \{\s*background-color: var\(--kv-white\);\s*color: var\(--kv-ink\);\s*box-shadow: var\(--kv-shadow-lift\);/);
         expect(narrow).toMatch(/\.section-name_long \{\s*display: none;\s*\}\s*\.section-short \{\s*display: inline;/);

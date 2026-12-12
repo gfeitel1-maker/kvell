@@ -384,7 +384,7 @@ describe('Kvell app shell, home', () => {
     test('SHOW-21 the list of screens is on every screen; each screen opens with its title, and the current one is marked', async () => {
         const el = render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
-        expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'sep2', 'setup']);
+        expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'sep2', 'setup']);
         expect(nav().items.find((i) => i.key === 'home')).toMatchObject({ badge: '1', badgeWords: ', 1 to check' });
         expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['home', 'day']);
         const screens = [
@@ -393,7 +393,6 @@ describe('Kvell app shell, home', () => {
             ['teachers', 'c-kvell-teachers', 'Teachers'],
             ['leave', 'c-kvell-leave', 'Time off'],
             ['tosend', 'c-kvell-to-send', 'To send'],
-            ['history', 'c-kvell-history', 'History'],
             ['setup', 'c-kvell-setup', 'Setup']
         ];
         for (const [screen, tag, title] of screens) {
@@ -1301,7 +1300,7 @@ describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
         // Saturday: the weekday it never opens, and the next open day skips Monday's closed special day.
         for (let i = 0; i < 5; i++) nav(el, 'next').click();
         await flush();
-        expect([view(el).plan.date, view(el).closedText, view(el).nextOpenDay]).toEqual(['2026-12-12', "Saturday, December 12 is a closed day. The center doesn't open on Saturdays.", '2026-12-15']);
+        expect([view(el).plan.date, view(el).closedText, view(el).nextOpenDay]).toEqual(['2026-12-12', "Not open on Saturday, December 12.", '2026-12-15']);
         view(el).dispatchEvent(new CustomEvent('opennextday', { detail: { date: view(el).nextOpenDay } }));
         await flush();
         expect([view(el).plan.date, view(el).closedText, el.shadowRoot.querySelector('.date').textContent]).toEqual(['2026-12-15', '', 'Tuesday, December 15, 2026']);
@@ -1311,7 +1310,7 @@ describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
         el.shadowRoot.querySelector('[data-nav="today"]').click();
         await flush();
         const day = el.shadowRoot.querySelector('c-kvell-teacher-day');
-        expect([day.closedText, day.nextOpenDay]).toEqual(['Today is a closed day. Staff training.', '2026-12-15']);
+        expect([day.closedText, day.nextOpenDay]).toEqual(['Not open today. Staff training.', '2026-12-15']);
         day.dispatchEvent(new CustomEvent('opennextday', { detail: { date: '2026-12-15' } }));
         await flush();
         expect(el.shadowRoot.querySelector('c-kvell-teacher-day').plan.date).toBe('2026-12-15');

@@ -1,7 +1,9 @@
 <template>
     <div lwc:if={hasData} class="school-year kv-enter">
         <div class="kv-split">
-            <div class="work">
+            <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
+            <div class="kv-head"><slot name="head"></slot></div>
+            <div class="work kv-main">
                 <!-- D112: the school's calendar, dropped in (its own part, c-kvell-calendar-file-drop). -->
                 <c-kvell-calendar-file-drop data={data} from={from} to={to} year={year} saved={saved}
                     onsave={passSave} onstatus={showStatus} onfocusyear={focusYear}></c-kvell-calendar-file-drop>
@@ -77,6 +79,27 @@
                 </section>
             </div>
 
+            <!-- D151: the right column: the frame's heading card, then the year's special days or the day chosen. -->
+            <div class="kv-side">
+            <!-- U13, SHOW-156: with no day chosen, the right column lists the year's special days and programs: the Calendar's summary (D151). -->
+            <section lwc:if={yearNotesShown} class="kv-card kv-surface panel year-notes-card kv-side-summary" data-panel="summary" aria-labelledby="year-notes-title">
+                <h2 id="year-notes-title" class="kv-title">{yearNotesTitle}</h2>
+                <ul lwc:if={hasYearNotes} class="year-notes">
+                    <template for:each={yearNotes} for:item="n">
+                        <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
+                    </template>
+                </ul>
+                <p lwc:else class="kv-label year-notes-none">No special days yet.</p>
+                <template lwc:if={hasYearProgramNotes}>
+                    <h3 class="kv-title year-programs-title">{yearProgramsTitle}</h3>
+                    <ul class="year-notes program-notes">
+                        <template for:each={yearProgramNotes} for:item="n">
+                            <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
+                        </template>
+                    </ul>
+                </template>
+                <p class="kv-label year-notes-hint">{yearNotesHint}</p>
+            </section>
             <aside class={panelClass} aria-label={panelLabel} onkeydown={panelKey}>
                 <p class="kv-status kv-label" role="status">{status}</p>
                 <section lwc:if={panelOpen} class="kv-card kv-surface panel" aria-label={chosenTitle}>
@@ -311,26 +334,8 @@
                         </div>
                     </div>
                 </section>
-                <!-- U13: with no day chosen, the panel lists the year's special days, so every month keeps the same height. -->
-                <section lwc:else class="kv-card kv-surface panel year-notes-card" aria-labelledby="year-notes-title">
-                    <h2 id="year-notes-title" class="kv-title">{yearNotesTitle}</h2>
-                    <ul lwc:if={hasYearNotes} class="year-notes">
-                        <template for:each={yearNotes} for:item="n">
-                            <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
-                        </template>
-                    </ul>
-                    <p lwc:else class="kv-label year-notes-none">No special days yet.</p>
-                    <template lwc:if={hasYearProgramNotes}>
-                        <h3 class="kv-title year-programs-title">{yearProgramsTitle}</h3>
-                        <ul class="year-notes program-notes">
-                            <template for:each={yearProgramNotes} for:item="n">
-                                <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
-                            </template>
-                        </ul>
-                    </template>
-                    <p class="kv-label year-notes-hint">{yearNotesHint}</p>
-                </section>
             </aside>
+            </div>
         </div>
     </div>
 </template>

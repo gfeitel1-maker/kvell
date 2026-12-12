@@ -298,7 +298,7 @@ async function readHistory(session, args) {
     const lines = [heading(session, date), `Changes: ${(answer.entries ?? []).length}`];
     for (const e of answer.entries ?? []) lines.push(`- ${at(e.at)}, ${e.byId === answer.me ? 'You' : e.by || 'Someone'}: ${e.label}${e.undone ? ' (Undone)' : ''}`);
     if (answer.more) lines.push('Older entries not shown.');
-    lines.push('', `This is Kvell's history of changes that day, newest first, as the History screen lists it. It is not what each change touched, and never an ${word('absence', data.words)} ${word('reason', data.words)}.`);
+    lines.push('', `This is Kvell's history of changes that day, newest first, as Setup's History lists it. It is not what each change touched, and never an ${word('absence', data.words)} ${word('reason', data.words)}.`);
     return { text: lines.join('\n') };
 }
 
@@ -502,7 +502,7 @@ const ACTIONS = [
     },
     {
         name: 'read_history', title: 'Read the history', params: { date: DATE }, required: [], run: readHistory,
-        description: 'The changes made on one day, newest first: when, who and what, as Kvell\'s History screen lists them. It is not what each change touched, and never an absence reason.'
+        description: 'The changes made on one day, newest first: when, who and what, as Kvell\'s History (in Setup) lists them. It is not what each change touched, and never an absence reason.'
     },
     {
         name: 'record_absence', title: 'Record an absence', change: true,

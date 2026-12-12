@@ -992,7 +992,7 @@ describe('HIST-11 D93 changes made elsewhere', () => {
     });
 });
 
-describe('R16 HIST-12 the History screen in Salesforce', () => {
+describe('R16 HIST-12 History, in Setup, in Salesforce', () => {
     const askHistory = (el, detail) => app(el).dispatchEvent(new CustomEvent('needhistory', { detail }));
 
     test("a day's history is read from Salesforce and handed to the screen; a failure is said; an answer for another day is dropped", async () => {

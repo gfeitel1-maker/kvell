@@ -1,6 +1,6 @@
 import { toMinutes, toTime, coverOptions, openWeekdays, whyClosed } from 'c/coverageRules';
-import { clock, longDate, weekdayName } from 'c/kvellDateTime';
-import { word, Word, aWord, count, closedDaySentence, closedWeekdayReason } from 'c/kvellWords';
+import { clock, longDate } from 'c/kvellDateTime';
+import { word, Word, aWord, count, closedDaySentence } from 'c/kvellWords';
 import { NO_NAME, programWhere, placesById } from 'c/coveragePlaces';
 import { failedWords } from 'c/kvellSaveTracker';
 
@@ -321,22 +321,19 @@ export function weekDays(center) {
 // ---------- closed days ----------
 
 /**
- * Why the center is closed on a date, in words (D104), as the rules give it (whyClosed, R34): the
- * name of each special day that closes the whole center ("Labor Day"), else "The center doesn't open
- * on Sundays." for a weekday it never opens, else nothing (a special day with no name says no more
- * than the sentence does).
+ * Why the center is closed on a date, in words (D104, D152), as the rules give it (whyClosed, R34): the
+ * name of each special day that closes the whole center ("Labor Day"), else nothing: a weekday it
+ * never opens, or a special day with no name, says no more than the sentence does.
  */
 function closedDayWhy(data, date) {
     const why = whyClosed(data?.center, date);
-    if (!why) return '';
-    if (why.specialDays.length) return why.specialDays.join(', ');
-    return why.weekday ? closedWeekdayReason(weekdayName(date)) : '';
+    return why?.specialDays?.length ? why.specialDays.join(', ') : '';
 }
 
 /**
- * A closed day in one sentence, in the center's words (D104): "Today is a closed day. The center
- * doesn't open on Sundays." on today, else "Saturday, December 12 is a closed day. Labor Day."
- * (always the date when `today` isn't given). Every closed-day sentence with why is made here (SHOW-107).
+ * A closed day in one short sentence (D104, D152): "Not open today." on today, else "Not open on
+ * Saturday, December 12.", a special day's name after it ("Not open today. Labor Day.") (always the
+ * date when `today` isn't given). Every closed-day sentence with why is made here (SHOW-107).
  */
 export function closedDayText(data, date, today) {
     const when = date === today ? 'Today' : longDate(date);

@@ -1,5 +1,8 @@
 <template>
-    <div class="home kv-enter" lwc:if={hasData} onkeydown={homeKey}>
+    <div class={homeClass} lwc:if={hasData} onkeydown={homeKey}>
+        <!-- D151, SHOW-149: wider than 900px the frame's heading card ("Today", the day and the day at a glance, the search and Undo),
+             first in the page and its own region, not inside Actions; the grid sets it atop the actions column. -->
+        <div lwc:if={framed} class="head"><slot name="head"></slot></div>
         <!-- A phone (SHOW-69): what needs the admin now first, each item with its actions right under it. -->
         <section lwc:if={phone} class="middle" aria-label="Needs attention">
             <!-- SETUP-104: while the center is being set up, "Set up Kvell" heads what needs attention (D148). -->
@@ -114,7 +117,7 @@
                 </template>
             </div>
             <!-- SHOW-146: with nothing picked, the day at a glance, each count leading to its group in the middle. -->
-            <div lwc:if={glanceShown} class="kv-card kv-surface panel" data-panel="glance">
+            <div lwc:if={ownGlance} class="kv-card kv-surface panel" data-panel="glance">
                 <div class="kv-list-head"><h2 class="kv-title">Today at a glance</h2></div>
                 <ul class="lines">
                     <template for:each={glanceLines} for:item="g">

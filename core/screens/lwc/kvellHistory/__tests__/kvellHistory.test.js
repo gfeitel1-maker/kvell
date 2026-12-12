@@ -30,7 +30,7 @@ afterEach(() => {
     clearPage();
 });
 
-describe('R16 HIST-12 the History screen', () => {
+describe('R16 HIST-12 Setup\'s History', () => {
     test('IMPORT-15 an import says the file and rows it came from; nothing else does', async () => {
         const { el } = render();
         answer(el, { entries: [{ ...ENTRIES[1], label: 'Added 3 rooms', from: 'Rooms in Roster.xlsx, rows 2 to 4' }, { ...ENTRIES[2], from: null }] });
@@ -139,7 +139,7 @@ describe('R16 HIST-12 the History screen', () => {
     });
 });
 
-describe('R16 HIST-13 the History screen\'s limits', () => {
+describe('R16 HIST-13 History\'s limits', () => {
     test('more than 200 that day: "Older entries not shown"; a failure is said; no record values are shown', async () => {
         const { el } = render();
         answer(el, { more: true, entries: ENTRIES.map((e) => ({ ...e, records: '[{"before":{"Reason__c":"Private"}}]' })) });

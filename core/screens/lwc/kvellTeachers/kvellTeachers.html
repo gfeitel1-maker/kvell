@@ -1,9 +1,10 @@
 <template>
     <div class="teachers kv-split kv-enter" lwc:if={view.hasData}>
-        <section class="list kv-card kv-surface" aria-label={view.listLabel}>
+        <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
+        <div class="kv-head"><slot name="head"></slot></div>
+        <section class="list kv-card kv-surface kv-main" aria-label={view.listLabel}>
             <div class="kv-list-head">
                 <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} · {view.listCount}</h2>
-                <button class={view.addClass} data-action="add" onclick={addTeacher}>{view.addLabel}</button>
             </div>
             <div class="find">
                 <label class="kv-field">
@@ -32,6 +33,47 @@
             <p lwc:else class="kv-empty" role="status">{view.emptyText}</p>
         </section>
 
+        <!-- D151: the right column: the frame's heading card, Add teacher, then the summary or the one chosen. -->
+        <div class="kv-side">
+            <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
+                <button class={view.addClass} data-action="add" onclick={addTeacher}>{view.addLabel}</button>
+            </div>
+            <!-- SHOW-151: with nothing chosen, the teachers at a glance, each name opening that teacher. -->
+            <section lwc:if={view.summary} class="kv-card kv-surface kv-side-card kv-side-summary" data-panel="summary" aria-labelledby="teachers-summary-title">
+                <div class="kv-list-head"><h2 id="teachers-summary-title" class="kv-title">{view.summary.title}</h2></div>
+                <h3 class="kv-part">{view.summary.unplacedTitle}</h3>
+                <ul lwc:if={view.summary.unplaced.rows.length} class="kv-lines" data-summary="unplaced">
+                    <template for:each={view.summary.unplaced.rows} for:item="n">
+                        <li key={n.id}>
+                            <button class="kv-link kv-link_forward kv-focus" data-id={n.id} onclick={choose}>{n.text}</button>
+                        </li>
+                    </template>
+                    <li lwc:if={view.summary.unplaced.more} class="kv-label">{view.summary.unplaced.more}</li>
+                </ul>
+                <p lwc:else class="kv-label" data-summary="unplaced">{view.summary.unplacedEmpty}</p>
+                <h3 class="kv-part">{view.summary.absentTitle}</h3>
+                <ul lwc:if={view.summary.absent.rows.length} class="kv-lines" data-summary="absent">
+                    <template for:each={view.summary.absent.rows} for:item="n">
+                        <li key={n.id}>
+                            <button class="kv-link kv-link_forward kv-focus" data-id={n.id} onclick={choose}>{n.text}</button>
+                            <span class="kv-label">{n.detail}</span>
+                        </li>
+                    </template>
+                    <li lwc:if={view.summary.absent.more} class="kv-label">{view.summary.absent.more}</li>
+                </ul>
+                <p lwc:else class="kv-label" data-summary="absent">{view.summary.absentEmpty}</p>
+                <h3 class="kv-part">{view.summary.unreachableTitle}</h3>
+                <ul lwc:if={view.summary.unreachable.rows.length} class="kv-lines" data-summary="unreachable">
+                    <template for:each={view.summary.unreachable.rows} for:item="n">
+                        <li key={n.id}>
+                            <button class="kv-link kv-link_forward kv-focus" data-id={n.id} onclick={choose}>{n.text}</button>
+                        </li>
+                    </template>
+                    <li lwc:if={view.summary.unreachable.more} class="kv-label">{view.summary.unreachable.more}</li>
+                </ul>
+                <p lwc:else class="kv-label" data-summary="unreachable">{view.summary.unreachableEmpty}</p>
+                <p class="kv-label" data-summary="substitutes">{view.summary.substitutes}</p>
+            </section>
         <aside class={view.panelClass} aria-label={view.panelLabel} onkeydown={panelKey}>
             <p class="kv-label kv-status status" role="status">{view.status}</p>
             <template lwc:if={view.editor}>
@@ -221,7 +263,7 @@
                     </template>
                 </section>
             </template>
-            <p lwc:else class="kv-card kv-surface kv-empty placeholder">Choose a name from the list.</p>
         </aside>
+        </div>
     </div>
 </template>

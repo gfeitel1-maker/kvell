@@ -37,7 +37,7 @@ const LAST_LOCATION = 'kvell.location'; // where this browser remembers the loca
  * read it (D93). The save sequence itself (one change at a time, the reloads, the drafted messages
  * and Undo's own changes) is kvellSave's; this component is its Salesforce adapter, and keeps the
  * LWC wiring, the loads screens ask for, the look for changes made elsewhere every 20 seconds while
- * the tab is in view, and the History screen.
+ * the tab is in view, and Setup's History.
  *
  * It shows one location at a time (D119). `here` is that location, a new one each time another is
  * shown: every load, look and save belongs to the `here` it began with, and an answer to one that
@@ -58,7 +58,7 @@ export default class KvellSalesforceApp extends LightningElement {
     known = new Set(); // history entries this tab made or has already been told about
     undoable = null; // what Undo would take back next: { label }, for the frame
     notice = null; // changes made elsewhere that just arrived: { text }
-    history = null; // the History screen's records: { day, area, entries, more, me, loading, error }
+    history = null; // Setup's History records: { day, area, entries, more, me, loading, error }
     saving = 0; // changes under way; nothing is looked for meanwhile
     timer = null;
     here = { id: recall() ?? undefined }; // the location shown: { id } (undefined until a load says)
@@ -769,7 +769,7 @@ export default class KvellSalesforceApp extends LightningElement {
         }
     }
 
-    /** The History screen asks for a day's entries, of one area or all (R16). */
+    /** Setup's History asks for a day's entries, of one area or all (R16). */
     async handleNeedHistory(event) {
         if (this.isStale(event)) return;
         const { day, area = null } = event.detail;

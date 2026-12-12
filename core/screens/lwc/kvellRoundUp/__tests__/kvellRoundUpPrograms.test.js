@@ -29,7 +29,7 @@ describe('special programs on Today', () => {
     test('SHOW-121 a closed day with a special program running says the closed-day sentence, then the program, and lists it short under coverage', async () => {
         const data = programCenter({ covers: [gymCover('09:00', '10:00')] });
         const view = roundUp({ data, today: SATURDAY });
-        expect(view.todayNote).toBe("Today is a closed day. The center doesn't open on Saturdays. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
+        expect(view.todayNote).toBe("Not open today. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
         const coverage = view.groups.find((g) => g.key === 'coverage');
         expect(coverage.rows.map((r) => [r.title, r.detail])).toEqual([['Saturday Family Gym', 'up to 2 under, 9:00 AM to 12:00 PM']]);
         expect(coverage.rows[0].actions[0]).toMatchObject({ key: 'assign', roomId: 'p-gym', start: '09:00', end: '12:00' });
@@ -42,7 +42,7 @@ describe('special programs on Today', () => {
 
         // Two running: both named, in time order.
         const two = programCenter({ programDays: [...programCenter().programDays, { id: 'pd-club2', programId: 'p-club', date: SATURDAY, start: '13:00', end: '15:00' }] });
-        expect(roundUp({ data: two, today: SATURDAY }).todayNote).toBe("Today is a closed day. The center doesn't open on Saturdays. 2 special programs run today: Saturday Family Gym in the Gym, 9:00 AM to 12:00 PM; After-School Club in Pre-K, 1:00 PM to 3:00 PM.");
+        expect(roundUp({ data: two, today: SATURDAY }).todayNote).toBe("Not open today. 2 special programs run today: Saturday Family Gym in the Gym, 9:00 AM to 12:00 PM; After-School Club in Pre-K, 1:00 PM to 3:00 PM.");
 
         // On an open day a program short comes after the rooms.
         const monday = roundUp({ data: programCenter({ childCount: 0 }), today: MONDAY }).groups.find((g) => g.key === 'coverage');
@@ -93,7 +93,7 @@ describe('special programs on Today', () => {
         expect(planText(data, SATURDAY, 'summary').text).toContain('Saturday Family Gym runs today in the Gym');
         const sheet = daySheet(data, SATURDAY);
         expect(sheet.closed).toBe(false);
-        expect(sheet.note).toBe("Saturday, December 12 is a closed day. The center doesn't open on Saturdays. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
+        expect(sheet.note).toBe("Not open on Saturday, December 12. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
         expect(sheet.rooms.map((r) => [r.name, r.needs])).toEqual([['Saturday Family Gym', 'Needs 2']]);
         expect(sheet.covers.map((c) => c.text)).toEqual(['Ana Example in Saturday Family Gym, 9:00 AM to 10:00 AM']);
         // A closed day with no program still has nothing to print.

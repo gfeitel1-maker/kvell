@@ -435,8 +435,8 @@ describe('SETUP-89 the year\'s list says the special programs placed', () => {
     test('SETUP-89 under the special days, one line for each day placed and one for a repeat\'s days in the month', async () => {
         const el = render(center({ programDays: [{ ...GYM_DAYS, repeatUntil: '2027-01-09' }, CLUB_DAY] }));
         await flush();
-        expect(text(el, 'aside .year-programs-title')).toBe('Special programs, 2026 to 2027');
-        expect($$(el, 'aside .program-notes .note').map((n) => n.textContent)).toEqual([
+        expect(text(el, '.kv-side .year-programs-title')).toBe('Special programs, 2026 to 2027');
+        expect($$(el, '.kv-side .program-notes .note').map((n) => n.textContent)).toEqual([
             'Mon, Dec 7 After-School Club, 3:30 PM to 6:00 PM',
             'Saturdays, Dec 12 to 26 Saturday Family Gym, 9:00 AM to 12:00 PM',
             'Saturdays, Jan 2 to 9 Saturday Family Gym, 9:00 AM to 12:00 PM'
@@ -455,7 +455,7 @@ describe('SETUP-90 a chosen day lists its special programs', () => {
         const el = render();
         await click(el, `.day[data-date="${SATURDAY}"]`);
         expect(text(el, '.kv-panel-kind')).toBe('Closed day · 1 special program');
-        expect(text(el, '.closed-note')).toBe("Saturday, December 12 is a closed day. The center doesn't open on Saturdays. The special program still runs.");
+        expect(text(el, '.closed-note')).toBe("Not open on Saturday, December 12. The special program still runs.");
         expect($(el, '[data-action="add-special"]')).toBeNull();
         expect(text(el, '[data-action="place-program"]')).toBe('Place a special program');
         expect(text(el, '.day-programs-title')).toBe('Special programs');

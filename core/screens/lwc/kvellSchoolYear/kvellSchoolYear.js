@@ -572,6 +572,11 @@ export default class KvellSchoolYear extends LightningElement {
         return Boolean(this.chosen || this.programId);
     }
 
+    /** U13, SHOW-156: with no day chosen, the year's special days and programs (D151: the Calendar's summary). */
+    get yearNotesShown() {
+        return !this.panelOpen;
+    }
+
     get panelClass() {
         return `side kv-panel${this.panelOpen ? ' kv-panel-open' : ''}`;
     }

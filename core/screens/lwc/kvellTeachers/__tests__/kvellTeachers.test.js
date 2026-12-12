@@ -110,8 +110,9 @@ describe('the teachers list', () => {
         expect([rowOf(el, 't-ben').querySelectorAll('.kv-row-what > *').length, rowOf(el, 't-ben').querySelector('.kv-tag'), rowOf(el, 't-ben').textContent.includes('ben@')]).toEqual([2, null, false]);
         // The list card is headed by what it holds and how many, "Teachers · 5" (U21), with Add as the
         // secondary button at its right; the count is read as ", 5" rather than a dot.
-        const head = $(el, '.kv-list-head h2');
-        expect([head.textContent, head.getAttribute('aria-label'), $(el, '.kv-list-head [data-action="add"]').className])
+        const head = $(el, '.list .kv-list-head h2');
+        // D151: Add sits in the right column's main buttons card, the secondary button once there are teachers.
+        expect([head.textContent, head.getAttribute('aria-label'), $(el, '[data-panel="actions"] [data-action="add"]').className])
             .toEqual(['Teachers · 5', 'Teachers, 5', 'kv-button kv-button_secondary kv-focus']);
     });
 
@@ -153,7 +154,7 @@ describe('the teachers list', () => {
         expect($(el, '[data-action="add"]').textContent).toBe('Add educator');
         expect($(el, '.kv-list-head h2').textContent).toBe('Educators · 5');
         expect($(el, '.find .kv-field span').textContent).toBe('Find by name');
-        expect($(el, '.placeholder').textContent).toBe('Choose a name from the list.');
+        expect($(el, '[data-panel="summary"] h2').textContent).toBe('Educators at a glance');
         expect(roleLabel('float', words)).toBe('Floater');
         expect(kindLabel('planning', { planning: 'prep' })).toBe('Prep');
         expect(kindLabel(undefined)).toBe('No kind');
@@ -1660,7 +1661,7 @@ describe('one pattern for every editor', () => {
         $(el, '[data-action="cancel"]').click();
         await flush();
         expect(saved).not.toHaveBeenCalled();
-        expect([panel(el, 'details'), $(el, '.placeholder') !== null, el.shadowRoot.activeElement.dataset.action]).toEqual([null, true, 'add']);
+        expect([panel(el, 'details'), $(el, '[data-panel="summary"]') !== null, el.shadowRoot.activeElement.dataset.action]).toEqual([null, true, 'add']);
         // Nothing was kept for it.
         $(el, '[data-action="add"]').click();
         await flush();
@@ -1734,11 +1735,13 @@ describe('the editor beside the list (round 1 review)', () => {
         // The same width and narrow point as Rooms: both are the shared kv-split; the drawer itself is the shared kv-panel.
         const shared = cssOf('kvellStyles');
         expect(shared).toMatch(/\.kv-split \{[^}]*grid-template-columns: minmax\(0, 1fr\) var\(--kv-panel-width\);/);
-        expect(shared).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+        // D151: narrower than 1180px the right column narrows but stays beside the list; 900px and narrower one column.
+        expect(shared).toMatch(/@media \(max-width: 1179\.98px\) \{[^@]*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\) 280px;/);
+        expect(shared).toMatch(/@media \(max-width: 900px\) \{\s*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\);/);
         expect(shared).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*position: fixed;/);
         const el = render(center());
         expect($(el, '.teachers').classList.contains('kv-split')).toBe(true);
-        expect([$(el, 'aside').className, $(el, 'aside').getAttribute('aria-label'), $(el, '.placeholder') !== null]).toEqual(['side kv-panel', 'Details', true]);
+        expect([$(el, 'aside').className, $(el, 'aside').getAttribute('aria-label'), $(el, '[data-panel="summary"]') !== null]).toEqual(['side kv-panel', 'Details', true]);
         await choose(el, 't-ben');
         expect([$(el, 'aside').className, $(el, 'aside').getAttribute('aria-label')]).toEqual(['side kv-panel kv-panel-open', 'Ben Sample']);
     });

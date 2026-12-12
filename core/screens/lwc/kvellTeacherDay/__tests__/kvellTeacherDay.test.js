@@ -133,12 +133,12 @@ describe('Coverage\'s Teachers view', () => {
         expect(el.now).toBeNull();
         // SHOW-107: one sentence (D104); the frame gives it with why, and the way to the next open day (SHOW-108).
         const closedDay = render(data, '2026-12-12');
-        expect($(closedDay, '.closed').textContent).toBe('Saturday, December 12 is a closed day.');
+        expect($(closedDay, '.closed').textContent).toBe('Not open on Saturday, December 12.');
         expect($(closedDay, '[data-action="next-open-day"]')).toBeNull();
-        closedDay.closedText = "Today is a closed day. The center doesn't open on Saturdays.";
+        closedDay.closedText = "Not open today.";
         closedDay.nextOpenDay = '2026-12-14';
         await Promise.resolve();
-        expect($(closedDay, '.closed').textContent).toBe("Today is a closed day. The center doesn't open on Saturdays.");
+        expect($(closedDay, '.closed').textContent).toBe("Not open today.");
         const next = $(closedDay, '[data-action="next-open-day"]');
         expect([next.className.includes('kv-link_forward'), next.textContent]).toEqual([true, 'Next open day']);
         const moved = jest.fn();
