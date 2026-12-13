@@ -5,9 +5,10 @@
  * kept: windows/server.mjs keeps them in SQLite after every change. Plain JavaScript, no imports, so
  * another backend can use it as it is.
  *
- * kvellHost(door, { me, deliver }) -> { call(name, params), changes(name) }: `call` answers one Apex
- * method by its name ("KvellController.loadCenter") with its parameters, or throws as Apex throws a
- * refusal ({ body: { message } }); `changes` says whether a method can change what is kept.
+ * kvellHost(door, { me, deliver }) -> { call(name, params), changes(name) }: every call is answered as `me`,
+ * the admin it is from, and tells the door so. `call` answers one Apex method by its name
+ * ("KvellController.loadCenter") with its parameters, or throws as Apex throws a refusal
+ * ({ body: { message } }); `changes` says whether a method can change what is kept.
  */
 
 /** DESK-5: no email from here. An email is marked failed, saying how to send it; one copied is sent. */
@@ -59,10 +60,11 @@ function zoneOf(center) {
 
 export function kvellHost(door, { me, deliver = deliverHere }) {
     const GONE = () => refusal("That location isn't available. Please reload the page.");
+    const as = { by: me }; // who each call to the door is from (CLOUD-3)
 
     /** The location asked for, when there is one by that id; else the first by name (DATA-39). */
     function locationOf(id) {
-        const read = door.load(null, null, id || null);
+        const read = door.load(null, null, id || null, null, as);
         if (id && read.location !== id) throw GONE();
         return { id: read.location, center: read.records.centers.find((c) => c.Id === read.location) ?? null };
     }
@@ -82,9 +84,9 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
                 throw refusal('Choose a date range of up to two months.');
             }
             // DATA-43: a new school year's first day, when one is held; anything else is none.
-            return door.load(fromDate, toDate, locationId || null, real(firstDay) ? firstDay : null);
+            return door.load(fromDate, toDate, locationId || null, real(firstDay) ? firstDay : null, as);
         },
-        'KvellController.applyChange': ({ change }) => door.apply(change),
+        'KvellController.applyChange': ({ change }) => door.apply(change, as),
         'KvellController.changesSince': async ({ since, locationId }) => {
             const { now } = await door.file.look(null, null); // the clock read now, as Salesforce's
             if (!since) return { now, me, entries: [] };
@@ -114,13 +116,13 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
             const gone = messageIds.some((id) => !door.records.messages.some((m) => m.Id === id));
             if (gone) throw refusal('Nothing was sent: some of those messages are no longer available. Please reload the page.');
             const sendable = new Set(door.records.messages.filter((m) => messageIds.includes(m.Id) && ['Draft', 'Failed'].includes(m.Status__c)).map((m) => m.Id));
-            const answer = door.send(messageIds, label, { deliver });
+            const answer = door.send(messageIds, label, { ...as, deliver });
             if (!answer.ok) throw refusal(answer.message);
             return door.records.messages.filter((m) => sendable.has(m.Id)); // only those it tried, as Salesforce answers
         },
         'KvellAccess.whoCanOpen': ({ locationId }) => {
             try {
-                return door.whoCanOpen(locationId);
+                return door.whoCanOpen(locationId, as);
             } catch {
                 throw GONE();
             }
@@ -128,13 +130,13 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
         'KvellFile.readPart': async ({ locationId, kind, afterId }) => {
             if (afterId) return { records: [], more: false }; // every part comes at once here
             try {
-                return await door.file.part(locationId, kind);
+                return await door.file.part(locationId, kind, null, as);
             } catch {
                 throw GONE();
             }
         },
         'KvellFile.soFar': async ({ fileGroup }) => {
-            const found = await door.file.soFar(fileGroup);
+            const found = await door.file.soFar(fileGroup, as);
             return found ? { ...found, next: null } : null;
         }
     };

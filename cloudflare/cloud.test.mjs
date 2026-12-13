@@ -231,6 +231,41 @@ test('CLOUD-3 several admins share one Kvell: each change is theirs, and no chan
     assert.notEqual((await personOf(DANA)).id, (await personOf(SAM)).id);
 });
 
+test('CLOUD-3 each call is answered as the admin who made it, whoever called just before', async () => {
+    let t = Date.UTC(2026, 11, 11, 14);
+    const k = kvell({ env: { KVELL_OVERSEERS: DANA }, clock: () => t });
+    const load = async (as, locationId = null) => (await k.call(as, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId })).body;
+    await addCenter(k, DANA);
+    t += 1000;
+    // A second location is kept to the people chosen: Dana's, made by her; Sam isn't chosen.
+    const birch = k.place().door.records.centers[0].Id;
+    const cedarChange = change(await seen(k, DANA), 'Added Cedar Example', 'Setup', [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Cedar Example', Time_Zone__c: 'America/New_York' } }]);
+    assert.equal((await k.call(DANA, 'KvellController.applyChange', { change: { ...cedarChange.change, location: birch } })).body.value.ok, true);
+    const cedar = k.place().door.records.centers.find((c) => c.Name === 'Cedar Example').Id;
+    for (let round = 0; round < 2; round++) {
+        assert.deepEqual((await load(DANA)).value.locations.map((l) => l.name), ['Birch Example', 'Cedar Example']);
+        assert.deepEqual((await load(SAM)).value.locations.map((l) => l.name), ['Birch Example']);
+        assert.equal((await load(SAM, cedar)).value.location, birch);
+        assert.equal((await load(DANA, cedar)).value.location, cedar);
+        assert.equal((await k.call(SAM, 'KvellAccess.whoCanOpen', { locationId: cedar })).body.ok, false);
+        assert.equal((await k.call(DANA, 'KvellAccess.whoCanOpen', { locationId: cedar })).body.value.canChange, true);
+        assert.equal((await k.call(SAM, 'KvellFile.readPart', { locationId: cedar, kind: 'teachers', afterId: null })).body.ok, false);
+        assert.equal((await k.call(DANA, 'KvellFile.readPart', { locationId: cedar, kind: 'teachers', afterId: null })).body.ok, true);
+    }
+    // A message is sent as the admin who sent it.
+    t += 1000;
+    await addTeacher(k, SAM, 'Ben Sample');
+    const ben = k.place().door.records.teachers.find((r) => r.Name === 'Ben Sample').Id;
+    t += 1000;
+    await k.call(SAM, 'KvellController.applyChange', change(await seen(k, SAM), 'Drafted a message', 'Messages', [{ op: 'create', o: 'Kvell_Message__c', fields: { Teacher__c: ben, Date__c: '2026-12-11', Status__c: 'Draft', Channel__c: 'Copy', Subject__c: 'Tomorrow' } }]));
+    const message = k.place().door.records.messages[0].Id;
+    t += 1000;
+    const sent = await k.call(SAM, 'KvellController.sendMessages', { messageIds: [message], label: 'Sent a message' });
+    assert.deepEqual(sent.body.value.map((m) => [m.Status__c, m.Sent_By__r.Name]), [['Sent', 'Sam']]);
+    const history = await k.call(DANA, 'KvellController.loadHistory', { day: '2026-12-11', area: 'Messages', locationId: null });
+    assert.deepEqual(history.body.value.entries.map((e) => [e.label, e.by]), [['Sent a message', 'Sam'], ['Drafted a message', 'Sam']]);
+});
+
 test('CLOUD-4 the overseers are the admins the center names, or everyone; when it names nobody, nobody', async () => {
     const named = kvell({ env: { KVELL_OVERSEERS: ` ${DANA.toUpperCase()} , ` } });
     await addCenter(named, DANA);

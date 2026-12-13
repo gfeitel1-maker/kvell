@@ -186,6 +186,26 @@ describe('FILE-5 ACCESS-43 HIST-1 the in-memory door makes and undoes as Salesfo
         expect(filled.ids).toEqual({ x1: made[0].Id, x2: made[1].Id });
     });
 
+    test('CLOUD-3 every call says which admin it is from, and the door keeps nothing of it for the next call', async () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users, overseers: ['u1'] });
+        expect(door.apply({ seen: door.now(), label: 'Only the people chosen', steps: [{ op: 'whoOpens', id: 'c1', name: 'Birch Test Center', everyone: false }] })).toMatchObject({ ok: true });
+        const jordan = { by: 'u2' };
+        for (let round = 0; round < 2; round++) {
+            expect(door.load(null, null, null, null, jordan)).toMatchObject({ me: 'u2', locations: [], noneToOpen: true });
+            expect(door.load()).toMatchObject({ me: 'u1', location: 'c1' });
+            expect(() => door.whoCanOpen('c1', jordan)).toThrow("isn't available");
+            expect(door.whoCanOpen('c1')).toMatchObject({ canChange: true });
+            await expect(door.file.part('c1', 'teachers', null, jordan)).rejects.toThrow("isn't available");
+            await expect(door.file.part('c1', 'teachers')).resolves.toMatchObject({ more: false });
+            expect(door.apply({ seen: door.now(), label: 'Renamed a room', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 7 } }] }, jordan)).toMatchObject({ ok: false, kind: 'refused' });
+        }
+        // What a file brought in so far is the bringer's own.
+        const empty = memoryDoor({}, { me: 'u1', users: table.users });
+        expect(empty.apply({ seen: empty.now(), label: 'Opened a Kvell file', group: 'file:g', steps: [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Cedar Example' }, from: 'center' }] })).toMatchObject({ ok: true });
+        await expect(empty.file.soFar('file:g', jordan)).resolves.toBeNull();
+        await expect(empty.file.soFar('file:g')).resolves.toMatchObject({ refs: { center: expect.any(String) } });
+    });
+
     test('ACCESS-43 HIST-1 a change refused after choosing who can open the location leaves who can open it as it was', () => {
         const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users, overseers: ['u1'] });
         const limited = door.apply({ seen: door.now(), label: 'Only the people chosen', steps: [{ op: 'whoOpens', id: 'c1', name: 'Birch Test Center', everyone: false }] });
@@ -199,7 +219,6 @@ describe('FILE-5 ACCESS-43 HIST-1 the in-memory door makes and undoes as Salesfo
         });
         expect(answer).toMatchObject({ ok: false, kind: 'changed' });
         expect(door.state().chosen).toEqual([]);
-        door.actAs('u2');
-        expect(door.load().locations).toEqual([]);
+        expect(door.load(null, null, null, null, { by: 'u2' }).locations).toEqual([]);
     });
 });
