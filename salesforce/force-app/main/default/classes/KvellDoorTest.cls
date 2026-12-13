@@ -178,33 +178,40 @@ private class KvellDoorTest {
     }
 
     // HIST-3: Salesforce keeps when a record was saved to the whole second, so another admin's save in
-    // the same second as the read counts as after it; the admin's own save in that second doesn't.
+    // the same second as the read counts as after it; the admin's own save in that second doesn't. The
+    // read is put in the very second of the save (its saved time), never left to the clock.
     @IsTest
     static void anotherAdminsSaveInTheSameSecondAsTheReadIsRefusedTheAdminsOwnIsNot() {
         User dana = admin('Dana');
         User jordan = admin('Jordan');
         Kvell_Room__c toddlers = room('Toddlers 1');
-        nextSecond();
-        String danaSaw = seenNow();
         System.runAs(jordan) {
             Assert.areEqual(true, send(roomChange(toddlers.Id, 10, fresh())).get('ok'));
         }
-        Datetime saved = [SELECT LastModifiedDate FROM Kvell_Room__c WHERE Id = :toddlers.Id].LastModifiedDate;
-        Datetime read = (Datetime) JSON.deserialize('"' + danaSaw + '"', Datetime.class);
-        Assert.areEqual(read.getTime() / 1000, saved.getTime() / 1000, 'the test needs Jordan\'s save in the second Dana read');
+        Datetime jordanSaved = savedAt(toddlers.Id);
         Map<String, Object> result;
         Map<String, Object> mine;
+        Datetime iSaved;
         System.runAs(dana) {
-            result = send(roomChange(toddlers.Id, 12, danaSaw));
-            nextSecond();
+            result = send(roomChange(toddlers.Id, 12, asSeen(jordanSaved)));
             Assert.areEqual(true, send(roomChange(toddlers.Id, 12, fresh())).get('ok'));
-            String iSaw = seenNow();
-            mine = send(roomChange(toddlers.Id, 14, iSaw));
+            iSaved = savedAt(toddlers.Id);
+            mine = send(roomChange(toddlers.Id, 14, asSeen(iSaved)));
         }
         Assert.areEqual('changed', result.get('kind'), String.valueOf(result));
         Assert.isTrue(String.valueOf(result.get('message')).startsWith('Jordan changed Toddlers 1 '), String.valueOf(result.get('message')));
-        Assert.areEqual(true, mine.get('ok'), 'the admin\'s own save in the second they read again: ' + mine);
+        Assert.areEqual(0, Math.mod(iSaved.getTime(), 1000), 'Salesforce keeps whole seconds, so the read is in the second of the save');
+        Assert.areEqual(true, mine.get('ok'), 'the admin\'s own save in the second they read: ' + mine);
         Assert.areEqual(14, room('Toddlers 1').Child_Count__c);
+    }
+
+    private static Datetime savedAt(Id recordId) {
+        return [SELECT LastModifiedDate FROM Kvell_Room__c WHERE Id = :recordId].LastModifiedDate;
+    }
+
+    /** A read made in the very second `at`, half a second into it. */
+    private static String asSeen(Datetime at) {
+        return JSON.serialize(Datetime.newInstance(at.getTime() + 500)).replace('"', '');
     }
 
     // HIST-3

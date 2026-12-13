@@ -274,6 +274,9 @@ public with sharing class KvellController {
     }
 
     @TestVisible
+    private static Boolean rowsBusyInTest = false; // lets a test meet another send holding the messages (Apex runs one transaction at a time)
+
+    @TestVisible
     private static Boolean dailyLimitReachedInTest = false; // lets a test meet the daily email limit without sending 5,000 emails
 
     private static final String DAILY_LIMIT =
@@ -296,10 +299,19 @@ public with sharing class KvellController {
         }
         // MSG-12: held until this send is saved, so a second Send at the same moment waits, then reads
         // them as this one left them (sent) and sends nothing twice. A locking read takes no ORDER BY.
-        Map<Id, Kvell_Message__c> held = new Map<Id, Kvell_Message__c>([
-            SELECT Id, Teacher__c, Status__c, Channel__c, Kind__c, Subject__c, Body__c, Teacher__r.Center__c, Teacher__r.Center__r.Name FROM Kvell_Message__c
-            WHERE Id IN :messageIds WITH USER_MODE FOR UPDATE
-        ]);
+        // Another Send still holding them once Salesforce stops waiting is said in Kvell's words, nothing sent.
+        Map<Id, Kvell_Message__c> held;
+        try {
+            if (Test.isRunningTest() && rowsBusyInTest) throw new QueryException('Record Currently Unavailable: the record is being modified by another user.');
+            held = new Map<Id, Kvell_Message__c>([
+                SELECT Id, Teacher__c, Status__c, Channel__c, Kind__c, Subject__c, Body__c, Teacher__r.Center__c, Teacher__r.Center__r.Name FROM Kvell_Message__c
+                WHERE Id IN :messageIds WITH USER_MODE FOR UPDATE
+            ]);
+        } catch (QueryException e) {
+            if (!e.getMessage().contains('Record Currently Unavailable') && !e.getMessage().contains('UNABLE_TO_LOCK_ROW')) throw e;
+            throw refusal('Nothing was sent: someone is sending ' + (new Set<Id>(messageIds).size() == 1 ? 'that ' + KvellAnswers.word('message', 'message')
+                : 'those ' + KvellAnswers.word('messages', 'messages')) + ' right now. Please reload the page.');
+        }
         List<Id> inOrder = new List<Id>(held.keySet());
         inOrder.sort();
         List<Kvell_Message__c> messages = new List<Kvell_Message__c>();

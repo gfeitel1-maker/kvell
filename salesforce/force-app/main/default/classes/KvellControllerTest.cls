@@ -490,6 +490,23 @@ private class KvellControllerTest {
         Assert.areEqual(0, Limits.getEmailInvocations(), 'no email was attempted');
     }
 
+    // MSG-12: another admin's Send holding the messages past Salesforce's wait: said in Kvell's words, nothing sent.
+    @IsTest
+    static void aSendMeetingAnotherSendStillHoldingTheMessagesSendsNothingAndSaysSo() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c b = bea();
+        Kvell_Message__c m;
+        System.runAs(kvellAdmin) {
+            insert b;
+            m = draft(b.Id, 'Salesforce Email');
+            insert m;
+        }
+        KvellController.rowsBusyInTest = true;
+        Assert.areEqual('Nothing was sent: someone is sending that message right now. Please reload the page.', sendRefusal(kvellAdmin, new List<Id>{ m.Id }));
+        Assert.areEqual('Draft', [SELECT Status__c FROM Kvell_Message__c WHERE Id = :m.Id].Status__c);
+        Assert.areEqual(0, Limits.getEmailInvocations(), 'nothing was sent');
+    }
+
     // MSG-13
     @IsTest
     static void theDailyEmailLimitFailsEachMessageInPlainWordsAndSendsNone() {

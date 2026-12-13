@@ -351,6 +351,23 @@ private class KvellFileTest {
         }
     }
 
+    // FILE-10 HIST-3: Salesforce keeps a save's time to the whole second, so a save by someone else in the
+    // second of the file's last entry counts as a change since; the admin's own (the file's records) doesn't.
+    @IsTest
+    private static void aSaveInTheSecondOfTheFilesLastEntryCountsUnlessItWasTheAdminsOwn() {
+        User dana = admin(true); // before any Kvell record (MIXED_DML)
+        Id there = KvellTestLocations.here();
+        Kvell_Teacher__c t = new Kvell_Teacher__c(Center__c = there, Name = 'Ana Example', Role__c = 'Lead', Active__c = true);
+        insert t;
+        Datetime saved = [SELECT LastModifiedDate FROM Kvell_Teacher__c WHERE Id = :t.Id].LastModifiedDate;
+        System.assertEquals(false, KvellLocations.changedSince(there, saved, new Set<String>()), 'the admin\'s own save in that second');
+        Boolean seenByOther;
+        System.runAs(dana) {
+            seenByOther = KvellLocations.changedSince(there, saved, new Set<String>());
+        }
+        System.assertEquals(true, seenByOther, 'someone else\'s save in that second');
+    }
+
     // FILE-10
     @IsTest
     private static void aChangeToAnyKindOfRecordCounts() {

@@ -254,8 +254,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         touchedAt.set(r.Id, { at: time, by: actor });
     }
 
+    /** A new record: its Id is always the door's own, never one in `fields` (as Salesforce gives it). */
     function insert(o, fields) {
-        const r = { Id: `new-${++n}`, ...fields };
+        const r = { ...fields, Id: `new-${++n}` };
         if (CREATED.includes(o)) Object.assign(r, { CreatedDate: now(), CreatedById: actor, CreatedBy: { FirstName: users[actor] ?? null, Name: users[actor] ?? null } });
         listOf(o).push(r);
         stamp(r);
