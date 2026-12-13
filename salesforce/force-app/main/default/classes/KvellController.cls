@@ -274,6 +274,9 @@ public with sharing class KvellController {
     }
 
     @TestVisible
+    private static Boolean rowsBusyInTest = false; // lets a test meet another send holding the messages (Apex runs one transaction at a time)
+
+    @TestVisible
     private static Boolean dailyLimitReachedInTest = false; // lets a test meet the daily email limit without sending 5,000 emails
 
     private static final String DAILY_LIMIT =
@@ -294,10 +297,25 @@ public with sharing class KvellController {
         if (!Schema.SObjectType.Kvell_Message__c.isUpdateable() || !Schema.SObjectType.Kvell_Teacher__c.isAccessible()) {
             throw refusal(KvellAnswers.NO_ACCESS);
         }
-        List<Kvell_Message__c> messages = [
-            SELECT Id, Teacher__c, Status__c, Channel__c, Kind__c, Subject__c, Body__c, Teacher__r.Center__c, Teacher__r.Center__r.Name FROM Kvell_Message__c
-            WHERE Id IN :messageIds WITH USER_MODE ORDER BY Id
-        ];
+        // MSG-12: held until this send is saved, so a second Send at the same moment waits, then reads
+        // them as this one left them (sent) and sends nothing twice. A locking read takes no ORDER BY.
+        // Another Send still holding them once Salesforce stops waiting is said in Kvell's words, nothing sent.
+        Map<Id, Kvell_Message__c> held;
+        try {
+            if (Test.isRunningTest() && rowsBusyInTest) throw new QueryException('Record Currently Unavailable: the record is being modified by another user.');
+            held = new Map<Id, Kvell_Message__c>([
+                SELECT Id, Teacher__c, Status__c, Channel__c, Kind__c, Subject__c, Body__c, Teacher__r.Center__c, Teacher__r.Center__r.Name FROM Kvell_Message__c
+                WHERE Id IN :messageIds WITH USER_MODE FOR UPDATE
+            ]);
+        } catch (QueryException e) {
+            if (!e.getMessage().contains('Record Currently Unavailable') && !e.getMessage().contains('UNABLE_TO_LOCK_ROW')) throw e;
+            throw refusal('Nothing was sent: someone is sending ' + (new Set<Id>(messageIds).size() == 1 ? 'that ' + KvellAnswers.word('message', 'message')
+                : 'those ' + KvellAnswers.word('messages', 'messages')) + ' right now. Please reload the page.');
+        }
+        List<Id> inOrder = new List<Id>(held.keySet());
+        inOrder.sort();
+        List<Kvell_Message__c> messages = new List<Kvell_Message__c>();
+        for (Id id : inOrder) messages.add(held.get(id));
         // MSG-52: one gone, or at a location the admin can't open, is never left out unsaid.
         if (messages.size() != new Set<Id>(messageIds).size()) {
             throw refusal('Nothing was sent: some of those ' + KvellAnswers.word('messages', 'messages') + ' are no longer available. Please reload the page.');
@@ -347,6 +365,11 @@ public with sharing class KvellController {
             email.setSaveAsActivity(false);
             emails.add(email);
             emailed.add(m);
+        }
+        // MSG-12: every one already sent or set aside (another admin's Send just now, say): said, not passed over.
+        if (changed.isEmpty()) {
+            throw refusal('Nothing was sent: ' + (messages.size() == 1 ? 'that ' + KvellAnswers.word('message', 'message') + ' was'
+                : 'those ' + KvellAnswers.word('messages', 'messages') + ' were') + ' already sent or set aside. Please reload the page.');
         }
         if (!emails.isEmpty()) {
             if (!capacityFor(emails.size())) {

@@ -156,7 +156,7 @@ public with sharing class KvellLocations {
         return true;
     }
 
-    /** FILE-10: this location, or anything in it but these kinds, has been added or changed since, by whatever way. */
+    /** FILE-10: this location, or anything in it but these kinds, has been added or changed since, by whatever way (in that very second, by anyone else: HIST-3). */
     public static Boolean changedSince(Id location, Datetime since, Set<String> butNot) {
         for (String o : PATHS.keySet()) {
             if (o != 'Kvell_Change__c' && !butNot.contains(o) && new Everywhere().changedSince(location, since, o)) return true;
@@ -232,10 +232,11 @@ public with sharing class KvellLocations {
             return true;
         }
 
+        // HIST-3: a save in the very second of `since` (Salesforce keeps whole seconds) counts too, unless it was the admin's own.
         Boolean changedSince(Id location, Datetime since, String o) {
             return Database.countQueryWithBinds(
-                'SELECT COUNT() FROM ' + o + ' WHERE ' + PATHS.get(o) + ' = :location AND LastModifiedDate > :since LIMIT 1',
-                new Map<String, Object>{ 'location' => location, 'since' => since }, AccessLevel.SYSTEM_MODE
+                'SELECT COUNT() FROM ' + o + ' WHERE ' + PATHS.get(o) + ' = :location AND (LastModifiedDate > :since OR (LastModifiedDate = :since AND LastModifiedById != :me)) LIMIT 1',
+                new Map<String, Object>{ 'location' => location, 'since' => since, 'me' => UserInfo.getUserId() }, AccessLevel.SYSTEM_MODE
             ) > 0;
         }
 

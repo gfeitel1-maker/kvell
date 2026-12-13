@@ -262,6 +262,12 @@ private class KvellFileTest {
         update new List<SObject>{ new Kvell_Program__c(Id = KvellTestLocations.one('Kvell_Program__c', location), Place__c = null, Room__c = KvellTestLocations.one('Kvell_Room__c', location)) };
         Kvell_Cover__c c = new Kvell_Cover__c(Id = KvellTestLocations.one('Kvell_Cover__c', location), Room__c = null, Program__c = KvellTestLocations.one('Kvell_Program__c', location));
         update c;
+        // The file's last entry a second after its records (saved here as the test's own person, not
+        // Dana): in their very second, someone else's save would count as since (HIST-3).
+        Long second = Datetime.now().getTime() / 1000;
+        while (Datetime.now().getTime() / 1000 == second) {
+            continue;
+        }
         arrived(dana, location, KvellTestLocations.one('Kvell_Request__c', location));
         System.runAs(dana) {
             KvellLocations.MOST_AT_ONCE = 8;
@@ -349,6 +355,23 @@ private class KvellFileTest {
             System.assertEquals(KvellLocations.IN_USE, remove(location).get('message'));
             System.assertEquals(1, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Center__c = :location]);
         }
+    }
+
+    // FILE-10 HIST-3: Salesforce keeps a save's time to the whole second, so a save by someone else in the
+    // second of the file's last entry counts as a change since; the admin's own (the file's records) doesn't.
+    @IsTest
+    private static void aSaveInTheSecondOfTheFilesLastEntryCountsUnlessItWasTheAdminsOwn() {
+        User dana = admin(true); // before any Kvell record (MIXED_DML)
+        Id there = KvellTestLocations.here();
+        Kvell_Teacher__c t = new Kvell_Teacher__c(Center__c = there, Name = 'Ana Example', Role__c = 'Lead', Active__c = true);
+        insert t;
+        Datetime saved = [SELECT LastModifiedDate FROM Kvell_Teacher__c WHERE Id = :t.Id].LastModifiedDate;
+        System.assertEquals(false, KvellLocations.changedSince(there, saved, new Set<String>()), 'the admin\'s own save in that second');
+        Boolean seenByOther;
+        System.runAs(dana) {
+            seenByOther = KvellLocations.changedSince(there, saved, new Set<String>());
+        }
+        System.assertEquals(true, seenByOther, 'someone else\'s save in that second');
     }
 
     // FILE-10

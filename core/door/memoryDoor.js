@@ -254,8 +254,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         touchedAt.set(r.Id, { at: time, by: actor });
     }
 
+    /** A new record: its Id is always the door's own, never one in `fields` (as Salesforce gives it). */
     function insert(o, fields) {
-        const r = { Id: `new-${++n}`, ...fields };
+        const r = { ...fields, Id: `new-${++n}` };
         if (CREATED.includes(o)) Object.assign(r, { CreatedDate: now(), CreatedById: actor, CreatedBy: { FirstName: users[actor] ?? null, Name: users[actor] ?? null } });
         listOf(o).push(r);
         stamp(r);
@@ -502,7 +503,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const given = Array.isArray(step.records) ? step.records : [];
         if (o === 'Kvell_Center__c' || !given.length || given.length > 200) throw refused('That change couldn\'t be made. Nothing was saved.');
         return given.map(({ ref, name, fields }) => {
-            const r = insert(o, { ...fields, ...(ownsField(o) ? { Center__c: here } : {}) });
+            // As KvellDoor.fill: never the record's Id or location from the file; Salesforce gives the Id.
+            const own = Object.fromEntries(Object.entries(fields ?? {}).filter(([field]) => field !== 'Id' && field !== 'Center__c'));
+            const r = insert(o, { ...own, ...(ownsField(o) ? { Center__c: here } : {}) });
             made[ref] = r.Id;
             return { ...entry(o, r.Id, 'create', name || o, null, null), from: ref };
         });
@@ -718,11 +721,12 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return id;
     }
 
-    /** Runs `work` all or nothing: any refusal puts every list back as it was. */
+    /** Runs `work` all or nothing: any refusal puts every list back as it was, and who is chosen to open each location. */
     function atomically(work) {
         const lists = Object.fromEntries(Object.values(LISTS).map((k) => [k, records[k]]));
         const copies = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, [...v]]));
         const stamps = new Map(touchedAt);
+        const people = new Set(chosen); // who is chosen to open each location (ACCESS-43), put back too
         const entries = history.length;
         for (const [k, v] of Object.entries(copies)) records[k] = v;
         try {
@@ -731,6 +735,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             for (const [k, v] of Object.entries(lists)) records[k] = v;
             touchedAt.clear();
             for (const [k, v] of stamps) touchedAt.set(k, v);
+            chosen.clear();
+            for (const p of people) chosen.add(p);
             history.length = entries;
             if (e instanceof Answer) return { ok: false, kind: e.kind, message: e.message };
             throw e;
@@ -847,6 +853,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                                 : { status: 'Failed', result: 'This teacher has no email address.' });
                     write('Kvell_Message__c', id, { Status__c: outcome.status, Result__c: outcome.result, Sent_At__c: now(), Sent_By__r: { Name: users[by] ?? null } });
                     results.push({ teacher: teacher?.Name ?? '(no name)', date: m.Date__c, status: outcome.status, result: outcome.result });
+                }
+                // MSG-12, as KvellController.sendMessages: all of them already sent or set aside is said, not passed over.
+                if (!results.length && ids.length) {
+                    const which = ids.length === 1 ? `that ${word('message', 'message')} was` : `those ${word('messages', 'messages')} were`;
+                    return { ok: false, kind: 'refused', message: `Nothing was sent: ${which} already sent or set aside. Please reload the page.` };
                 }
                 const entryId = log(label, 'Messages', 'Sent', null, [], null);
                 return { ok: true, entryId, results };
