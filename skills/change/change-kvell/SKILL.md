@@ -79,16 +79,18 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
    mark Kvell's **retired** and move its tests to yours.
 4. A new field or object also needs its place in the Kvell Admin permission set, or nobody can see it.
    Add to Kvell's data; don't rename or remove what is there. Existing records need it.
-5. Check, from Kvell's folder (`npm install` once first): every command in `.mac-checks` (lint, the
-   tests with their coverage, the Node tests of one computer and Cloudflare, `npm run build:all`, and the screen check).
+5. Check: push the branch and open its pull request. GitHub runs every check (D168,
+   `.github/workflows/ci.yml`: lint, the tests with their coverage, the Node tests of one computer,
+   Cloudflare and the connector, `npm run build:all`, and the screen check on GitHub's Mac). A copy kept
+   off GitHub runs each `run:` command in that file from Kvell's folder (`npm install` once first) instead.
 
-   All must pass. Never delete, skip or weaken a test to get there; if a test is in the way, tell
+   All must pass on the latest commit. Never delete, skip or weaken a test to get there; if a test is in the way, tell
    the person what it protects and ask.
 6. Look at it: `npm run preview:build`, then serve the `core/preview` folder
    (any static file server does) and try it, at a computer's width and a phone's. Its people are
    invented and nothing leaves it.
 7. If the change alters what a screen shows, look at it in pictures before anyone reviews it:
-   1. Run the screen check, `npm run screens` ([screen-check](../../test/screen-check/SKILL.md)). It
+   1. Read the screen check on the pull request ([screen-check](../../test/screen-check/SKILL.md)). It
       takes every main screen at a computer's size, a short laptop's and a phone's, some also at 1024
       wide and under Salesforce's header, scrolled top, middle and bottom where long, and lists each one that changed, with its difference marked.
    2. If the change shows something the check doesn't take, take that too:
@@ -99,8 +101,8 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
    3. Look at every changed picture yourself. Check for anything clipped, hidden under something
       pinned at the top, overlapping, cramped into a narrow column while room sits empty beside it, or
       columns that no longer line up. Fix what you find and run it again.
-   4. When every change is meant, accept them (`npm run screens:accept`) and commit the new approved
-      pictures with the change.
+   4. When every change is meant, accept them from GitHub's run (screen-check, section 3) and commit the
+      new approved pictures with the change.
 8. Have the change reviewed by someone (or another AI tool) who didn't make it. Give them the pictures
    from step 7 along with the change: the changed approved pictures in the pull request, and any you
    took by hand. Say which screens and widths they show.

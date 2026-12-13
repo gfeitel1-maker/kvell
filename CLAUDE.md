@@ -45,14 +45,15 @@ the vault commits straight to `main` (kvell never does).
 
 ## Code
 
-Paths here are relative to the kvell repo (or the worktree you are in); run `mac-checks` there.
+Paths here are relative to the kvell repo (or the worktree you are in).
 
-- Branch and open a pull request for every change; never commit to `main`. The checks must pass
-  and an independent review must be done before merging. For now the checks run on this Mac, not
-  on GitHub (D107: no paid GitHub minutes): run `mac-checks` in this folder on the pull request's
-  latest commit (it runs the commands in `.mac-checks` on main: lint, the full Jest suite, the
-  Node tests of the Windows and Cloudflare parts and the connector, `npm run build:all`, and the screen check, `skills/test/screen-check`), write the result on the pull request, and merge with `--match-head-commit`
-  on that commit.
+- Branch and open a pull request for every change; never commit to `main`. The checks run on GitHub
+  (D168, `.github/workflows/ci.yml`: lint, the full Jest suite, the Node tests, `npm run build:all`, and
+  the screen check on GitHub's Mac, `skills/test/screen-check`). A pull request that changes anything
+  under `salesforce/force-app/` or `core/screens/` also needs the Salesforce dry run on this Mac
+  (`salesforce/skills/deploy-to-org`, step 2), its result written on the pull request. Merge only when
+  every GitHub check has passed on the pull request's latest commit and an independent review is done,
+  with `--match-head-commit` on that commit.
 - The coverage rules live in `core/screens/lwc/coverageRules/` as plain JavaScript with
   no Salesforce imports, so Part B (Windows) can reuse them. Keep it that way.
 - Kvell behaves by its protocol (`docs/protocol/README.md`): numbered statements of what happens,

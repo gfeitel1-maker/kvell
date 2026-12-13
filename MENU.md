@@ -70,7 +70,7 @@ As well as [the rules for every skill](skills/README.md#rules-for-every-section)
    starting at Part. Add a row to "The four parts", a row to section 1 and a column to section 2, and its
    build to `package.json` (`<part>:build`, run by `build:all`), a protocol page for what it does
    ([add-protocol-statement](skills/change/add-protocol-statement/SKILL.md) step 1), and its own tests'
-   run in `.mac-checks`.
+   run in `.github/workflows/ci.yml`.
 2. **A new way in or extra:** a row in section 2, saying for every place whether it is built.
 3. **A new skill for one part:** in `<part>/skills/<name>/`, listed in that part's sheet and in "The four
    parts" above. A skill for every part goes in `skills/` (its README says how).

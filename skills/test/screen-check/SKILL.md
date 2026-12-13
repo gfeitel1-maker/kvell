@@ -1,6 +1,6 @@
 ---
 name: screen-check
-description: The screen check (D164). It takes pictures of each main screen in Kvell's preview at computer, laptop and phone sizes and under a Salesforce-like header, scrolled top, middle and bottom where long, and compares them with the approved pictures kept in the repository. Use to run the check, to read a failure, or to accept new pictures after a change that is meant to look different. mac-checks runs it before every merge.
+description: The screen check (D164). It takes pictures of each main screen in Kvell's preview at computer, laptop and phone sizes and under a Salesforce-like header, scrolled top, middle and bottom where long, and compares them with the approved pictures kept in the repository. Use to run the check, to read a failure, or to accept new pictures after a change that is meant to look different. GitHub runs it on every pull request (D168).
 ---
 
 # The screen check
@@ -33,15 +33,23 @@ Some are taken at two more sizes, listed in `SIZES`:
 A page longer than the window is also taken at its bottom, and a very long one at its middle. The names
 say which: `1440-today-stand-in-middle.png`.
 
-The approved pictures are in `approved/`. A run's own pictures go to `.screen-check/` at the top of the
-repository, which git ignores.
+The approved pictures are in `approved/`. They are made on GitHub's Mac, by Chrome for Testing at the
+version in `approved/chrome-version.txt`; any other computer, or any other Chrome, draws text a pixel
+differently. A run's own pictures go to `.screen-check/` at the top of the repository, which git ignores.
 
 ## 1. Run it
 
+**On GitHub, the run that counts.** Every pull request's "Screen check" job (`.github/workflows/ci.yml`)
+installs that Chrome on GitHub's Mac and runs `npm run screens`. It must pass before the pull request
+merges. When it fails, the job keeps this run's `.screen-check/` folder as the artifact `screen-check` for
+seven days: go to section 2.
+
+**On your own computer, a preview only.** To see what a change does to the screens before pushing:
+
 1. From Kvell's folder (`npm install` once first), build the preview: `npm run preview:build`.
-2. Run `npm run screens`. It starts one headless Google Chrome and serves the preview itself, so nothing
-   else needs to be running. It takes about two and a half minutes. On a shared computer, don't run it at
-   the same time as another heavy job.
+2. Run `npm run screens`. It starts one headless Chrome (Google Chrome, or the one the `KVELL_CHROME`
+   variable names) and serves the preview itself, so nothing else needs to be running. It takes about
+   two and a half minutes. On a shared computer, run it alone, never beside another heavy job.
 3. It ends with one of three results, then the Chrome version it used:
    - "all N pictures match": nothing on the screens changed.
    - "N of M pictures changed", then a list: go to step 2 below.
@@ -50,24 +58,28 @@ repository, which git ignores.
      forever: each step to Chrome gives up after 30 seconds, and the whole run after 10 minutes. Stopping it
      with Ctrl-C closes Chrome and cleans up.
 
-`mac-checks` runs the same check after the build, so a pull request can't pass with a screen changed and
-not accepted.
+   Text drawn a pixel differently from GitHub's Mac shows up here as small differences on many pictures.
+   Read them as noise; look for what moved, clipped or overlapped. Only GitHub's run decides.
 
 To take only some screens while working, add `-- --only today,rooms`; it takes the screens whose names
-start so. A full run is still needed before merging.
+start so.
 
 ## 2. Read a failure
 
-1. Open `.screen-check/report.txt`. It lists each changed picture and why:
+1. Get the failed run's pictures into an empty folder outside the repository: the run's ID is in its
+   address (`…/actions/runs/<id>`), then
+   `gh run download <id> --repo gfeitel1-maker/kvell --name screen-check --dir <empty folder>`.
+   Below, `.screen-check/` means that folder (or, for a run on your own computer, the one in the repository).
+2. Open `.screen-check/report.txt`. It lists each changed picture and why:
    - **pixels differ**: the screen looks different.
    - **a different size**: should not happen, since every picture is the window's size.
    - **new**: there is no approved picture yet.
    - **no longer taken**: a screen or a scroll position went away.
-2. For each one that differs, look at three pictures side by side:
+3. For each one that differs, look at three pictures side by side:
    - `skills/test/screen-check/approved/<name>.png`, the approved picture;
    - `.screen-check/current/<name>.png`, this run's picture;
    - `.screen-check/diff/<name>.png`, with the differences marked in red.
-3. Decide, picture by picture:
+4. Decide, picture by picture:
    - **Meant:** the change you made, and it looks right. Look at the whole picture, not only the marked
      part. Check for anything clipped, hidden under something pinned, overlapping, cramped while room
      sits empty, or columns out of line.
@@ -78,31 +90,38 @@ The check is steady: the same screens give the same pictures. It uses the previe
 picture changes when nothing was changed, that is a fault in the check, not in Kvell. Report it rather
 than accepting it.
 
-### After Chrome updates
+### Moving to a newer Chrome
 
-Google Chrome updates itself, and a new version can draw text or edges a pixel differently, so many
-pictures change at once with nothing changed in Kvell. The report's last line names the version, and
-says so when it differs from the one the approved pictures were taken with (`approved/chrome-version.txt`).
-Then:
+The Chrome on GitHub's Mac stays at the version in `approved/chrome-version.txt` until someone moves it,
+since a new version can draw text or edges a pixel differently, so many pictures change at once with
+nothing changed in Kvell. To move it:
 
-1. On `main`, with nothing else changed, run `npm run screens`.
-2. Look over the differences. They should be small and everywhere (letters, edges), not one screen
-   laid out differently.
-3. If so, accept them all (section 3) in a pull request of their own. Name the new Chrome version in it.
-   If one screen is laid out differently, that is a real change: report it.
+1. In a pull request of its own, with nothing else changed, set `approved/chrome-version.txt` to the new
+   version, written as the report writes it (`Chrome/<version>`). The version must be one Chrome for Testing
+   publishes (googlechromelabs.github.io/chrome-for-testing).
+2. GitHub's screen check fails with every picture that changed. Look over the differences (section 2).
+   They should be small and everywhere (letters, edges), not one screen laid out differently.
+3. If so, accept them all (section 3) in that pull request, naming the new version in it. If one screen
+   is laid out differently, that is a real change: report it.
 
 ## 3. Accept new pictures
 
-Only when every listed change is meant:
+The new approved pictures come from GitHub's failed run, never from your own computer, so they match what
+GitHub's Mac draws. Only when every listed change is meant:
 
-1. Run `npm run screens:accept`. It takes every picture again and makes them the approved ones. It also
-   removes approved pictures nobody takes any more, and records the Chrome version in
-   `approved/chrome-version.txt` (not with `--only`).
-2. Look at each new or changed picture in `approved/` (`git status` lists them).
+1. For each picture the report lists, done once you have handled every line of it:
+   - **pixels differ** or **new**: copy `.screen-check/current/<name>.png` (the downloaded one) over
+     `skills/test/screen-check/approved/<name>.png`, then look at the copied picture whole.
+   - **no longer taken**: delete `skills/test/screen-check/approved/<name>.png`.
+2. Check with `git status` that the changed pictures are exactly the ones the report listed.
 3. Commit them in the same pull request as the change, so the reviewer sees the before and after in it.
-   Say in the pull request which pictures changed and why.
+   Say in the pull request which pictures changed and why. GitHub runs the check again on the new commit;
+   it must pass.
 
 Never accept pictures just to make the check pass.
+
+Take them from GitHub's run: `npm run screens:accept` takes pictures on the computer it runs on, and
+GitHub's check fails on those.
 
 ## 4. Add a screen
 
@@ -113,4 +132,4 @@ Never accept pictures just to make the check pass.
    - `center`, only if another example center shows it better;
    - `phoneTop`, only if a phone's top picture should start lower than the page's top.
 2. To take it at the 1024 or Salesforce size too, add its name to that size's `only` in `SIZES`.
-3. Run `npm run screens:accept -- --only <its name>`, look at its pictures, and commit them.
+3. Push. GitHub's screen check fails with its pictures as **new**; accept them from the run (section 3).

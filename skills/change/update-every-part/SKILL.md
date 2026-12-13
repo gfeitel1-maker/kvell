@@ -27,16 +27,16 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      MENU.md section 2 as "Not built yet". A gap is written down, never left silent.
 3. **Build every part:** `npm run build:all` (the preview, the Windows program's page and server,
    Cloudflare's page). It must finish with no error.
-4. **Run every check:** each command in `.mac-checks`, the list that decides a merge:
-   - `npm run lint`
-   - `npx sfdx-lwc-jest --coverage -- --maxWorkers=2` (the screens, the rules, the door, Salesforce's
-     files, the skills and the menu, with their coverage minimums)
-   - `node --no-warnings --test windows/server.test.mjs`
-   - `node --no-warnings --test cloudflare/cloud.test.mjs`
-   - `node --no-warnings --test salesforce/connect/hooks.test.mjs` (the AI connector starts)
-   - `npm run -s build:all` (step 3 again, as the checks run it)
-   - `npm run -s screens`, the [screen check](../../test/screen-check/SKILL.md): pictures of the main
-     screens against the approved ones
+4. **Run every check:** push the branch and open its pull request; GitHub runs the checks that decide a
+   merge (D168, `.github/workflows/ci.yml`) on every commit. Every job must pass on the latest commit:
+   - "Lint, tests and build": `npm run lint`, the full Jest suite with its coverage minimums (the
+     screens, the rules, the door, Salesforce's files, the skills and the menu), the Node tests of one
+     computer, Cloudflare and the AI connector, and `npm run -s build:all` (step 3 again).
+   - "Screen check", on GitHub's Mac: pictures of the main screens against the approved ones. A failure
+     is read and accepted from the run's pictures ([screen-check](../../test/screen-check/SKILL.md)).
+
+   To try them before pushing, run `mac-checks` (the same, without the screen check) or one command at a
+   time, Jest always with `--maxWorkers=2`.
 5. **Check Salesforce itself** when anything under `salesforce/force-app/` or `core/screens/` changed:
    [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) step 2, the dry run, against the
    builders' org. It needs that org's sign-in; if it can't be run, say so.

@@ -2,11 +2,11 @@
 // and compares each with the approved one in approved/. Any that differ are listed, with a picture of the
 // difference, and the check fails, so a person looks before the change merges.
 //
-//   node skills/test/screen-check/check.mjs            take and compare (mac-checks runs this)
+//   node skills/test/screen-check/check.mjs            take and compare (GitHub's CI runs this)
 //   node skills/test/screen-check/check.mjs --accept   take them and make them the approved pictures
 //   ... --only today,rooms                              only the screens whose names start so
 //
-// Needs the preview built (npm run preview:build) and Google Chrome. One Chrome, one picture at a time.
+// Needs the preview built (npm run preview:build) and Google Chrome (or KVELL_CHROME). One Chrome, one picture at a time.
 /* global process, console, Buffer, URL, setTimeout */
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync, copyFileSync } from 'node:fs';
@@ -216,7 +216,7 @@ const seconds = Math.round((Date.now() - started) / 1000);
 const versionFile = join(approvedDir, 'chrome-version.txt');
 const approvedWith = existsSync(versionFile) ? readFileSync(versionFile, 'utf8').trim() : '';
 const browserLine = `Chrome: ${chromeVersion || 'not started'}.` +
-    (chromeVersion && approvedWith && approvedWith !== chromeVersion ? ` The approved pictures were taken with ${approvedWith}: see "After Chrome updates" in the skill.` : '');
+    (chromeVersion && approvedWith && approvedWith !== chromeVersion ? ` The approved pictures were taken with ${approvedWith}: see "Moving to a newer Chrome" in the skill.` : '');
 if (failed) {
     const report = `Screen check could not finish: ${failed.message}\n${browserLine}\n`;
     mkdirSync(outDir, { recursive: true });
@@ -239,7 +239,7 @@ if (accept) {
 const report = changed.length
     ? `Screen check: ${changed.length} of ${taken.length} pictures changed (${seconds}s).\n${changed.map((c) => `- ${c}`).join('\n')}\n\n` +
       'Now: .screen-check/current/ (the pictures from this run), .screen-check/diff/ (the differences, marked).\n' +
-      'If every change is meant, run npm run screens:accept and commit the new pictures; otherwise fix the screen.\n' +
+      'If every change is meant, accept them from GitHub\'s run (skills/test/screen-check, section 3); otherwise fix the screen.\n' +
       `${browserLine}\n`
     : `Screen check: all ${taken.length} pictures match the approved ones (${seconds}s).\n${browserLine}\n`;
 writeFileSync(join(outDir, 'report.txt'), report);
