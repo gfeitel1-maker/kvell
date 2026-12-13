@@ -145,6 +145,17 @@ export default class KvellTeacherWeek extends LightningElement {
         this.change({ today: value });
     }
 
+    /** TEACH-60 (D153): a new school year's first day while one is prepared; this screen still works from today. */
+    @api from = '';
+
+    /** TEACH-60: said while a new school year is prepared, since changes here start today, not on its first day. */
+    get newYearNote() {
+        const { today } = this.input;
+        return typeof this.from === 'string' && today && this.from > today
+            ? `Changes here start today. To change who is where from ${longDate(this.from, today)}, use ${Word('teachers', this.input.data?.words)}.`
+            : '';
+    }
+
     @api
     get teacherId() {
         return this.input.teacherId;

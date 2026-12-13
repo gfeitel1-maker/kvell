@@ -73,3 +73,60 @@ describe('TEACH-58 Teachers while a new school year is prepared', () => {
         expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'usualBlock', record: { id: 'b1', effectiveUntil: '2027-01-03' }, token: expect.any(String) }]);
     });
 });
+
+describe('TEACH-59 Active and a teacher inactive from a later day', () => {
+    async function untick(el, on) {
+        const box = $(el, '[data-field="active"]');
+        box.checked = on;
+        box.dispatchEvent(new CustomEvent('change'));
+        await flush();
+    }
+
+    test('TEACH-59 while a new school year is prepared, unticking Active keeps them active until its first day and makes them inactive from it, and says so', async () => {
+        const el = render(smallCenter());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ben');
+        expect($(el, '#active-hint, [id^="active-hint"]').textContent).toBe(
+            "Unticked, nothing changes until Monday, January 4, 2027, the new school year's first day: they are inactive from then. Past days are kept."
+        );
+        await untick(el, false);
+        expect(changes(saved)[0].record).toMatchObject({ id: 't-ben', active: true, inactiveFrom: FIRST });
+    });
+
+    test('TEACH-59 working from today, a stop planned for a later day is said on the row and under Active, kept when Active is left alone, and cleared by ticking it', async () => {
+        const data = smallCenter();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: FIRST } : t));
+        const el = render(data, '');
+        const saved = listen(el, 'save');
+        expect($(el, '.kv-row[data-id="t-ben"]').textContent).toContain(', inactive from Jan 4');
+        await choose(el, 't-ben');
+        expect($(el, '[data-field="active"]').checked).toBe(true);
+        expect($(el, '[id^="active-hint"]').textContent).toBe('Inactive from Monday, January 4, 2027. Past days are kept.');
+        const mobile = $(el, '[data-field="mobile"]');
+        mobile.value = '555-0102';
+        mobile.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(changes(saved)[0].record).toMatchObject({ id: 't-ben', active: true });
+        expect('inactiveFrom' in changes(saved)[0].record).toBe(false);
+        // On the day itself (or after) they show as inactive.
+        const later = render(data, '');
+        later.today = FIRST;
+        await flush();
+        expect($(later, '.kv-row[data-id="t-ben"]').textContent).not.toContain('inactive from');
+    });
+
+    test('TEACH-59 unticking Active working from today makes them inactive now; ticking it again clears a planned stop', async () => {
+        const data = smallCenter();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: FIRST } : t));
+        const el = render(data, '');
+        const saved = listen(el, 'save');
+        await choose(el, 't-ben');
+        await untick(el, false);
+        expect(changes(saved)[0].record).toMatchObject({ id: 't-ben', active: false });
+        const cleared = render({ ...data, teachers: data.teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false } : t)) }, '');
+        const again = listen(cleared, 'save');
+        await choose(cleared, 't-ben');
+        await untick(cleared, true);
+        expect(changes(again)[0].record).toMatchObject({ id: 't-ben', active: true, inactiveFrom: null });
+    });
+});

@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, isDate } from 'c/coverageRules';
+import { addDays, isDate, activeOn } from 'c/coverageRules';
 import { word, count } from 'c/kvellWords';
 import { longDate, monthDay } from 'c/kvellDateTime';
 import { compareNames, nameOf } from 'c/coveragePlaces';
@@ -33,6 +33,7 @@ export default class KvellNewYear extends LightningElement {
     @api today;
     @api from = '';
     dateError = '';
+    typed = null; // a day typed that couldn't be taken, kept in the field while it is said why
     ticked = [];
     asking = false;
     status = '';
@@ -53,15 +54,29 @@ export default class KvellNewYear extends LightningElement {
             this.status = failedWords("Who isn't returning wasn't saved", value.error);
             return;
         }
+        // SETUP-110: only those changed are named; anyone who needed nothing is said apart.
         const names = andList(settled.names);
+        const one = settled.names.length === 1;
         this.ticked = [];
-        this.status = settled.inactiveNow
-            ? `${names} ${settled.names.length === 1 ? 'is' : 'are'} now inactive.`
-            : `${names}: on no ${word('usualSchedule', this.words)} from ${monthDay(settled.from)}. On or after that day, tick them here again to make them inactive.`;
+        const done = settled.inactiveNow
+            ? `${names} ${one ? 'is' : 'are'} now inactive.`
+            : `${names} ${one ? 'is' : 'are'} on no ${word('usualSchedule', this.words)} and inactive from ${longDate(settled.from, this.today)}. Until then nothing changes.`;
+        this.status = settled.unchanged.length ? `${done} ${this.unchangedWords(settled.unchanged)}` : done;
     }
 
     get words() {
         return this.data?.words;
+    }
+
+    /** What the date field shows: a day typed that couldn't be taken, else the day held. */
+    get fieldValue() {
+        return this.typed ?? this.from;
+    }
+
+    /** "Nothing needed changing for Cara Float: already on no usual schedule and inactive from Jan 4." */
+    unchangedWords(ids) {
+        const names = andList(ids.map((id) => nameOf((this.data?.teachers ?? []).find((t) => t.id === id))));
+        return `Nothing needed changing for ${names}: already on no ${word('usualSchedule', this.words)} and inactive from ${monthDay(this.on)}.`;
     }
 
     /** The first day, when one is chosen and it is today or later. */
@@ -93,18 +108,20 @@ export default class KvellNewYear extends LightningElement {
         const field = event.target;
         const value = field.value ?? '';
         if (!value) {
+            this.typed = null;
             this.dateError = '';
             this.dispatchEvent(new CustomEvent('newyear', { detail: { from: '' } }));
             return;
         }
-        if (field.unreadable || !isDate(value)) {
-            this.dateError = 'Write a date, such as Sep 1.';
+        // SETUP-109: a day that can't be taken also stops the one held before, so it is never left in force unseen.
+        if (field.unreadable || !isDate(value) || value < this.today) {
+            this.dateError = field.unreadable || !isDate(value) ? 'Write a date, such as Sep 1.' : 'Choose today or a later day: the days before today stay as they were.';
+            this.typed = value;
+            this.asking = false;
+            if (this.from) this.dispatchEvent(new CustomEvent('newyear', { detail: { from: '' } }));
             return;
         }
-        if (value < this.today) {
-            this.dateError = 'Choose today or a later day: the days before today stay as they were.';
-            return;
-        }
+        this.typed = null;
         this.dateError = '';
         this.asking = false;
         this.status = '';
@@ -134,17 +151,20 @@ export default class KvellNewYear extends LightningElement {
         const data = this.data;
         const schedule = word('usualSchedule', this.words);
         return (data?.teachers ?? [])
-            .filter((t) => t.active !== false)
+            .filter((t) => activeOn(t, this.today))
             .sort((a, b) => compareNames(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
             .map((t) => {
-                // Their schedule already ends before the first day: said, so the admin sees what was done.
+                // What was done already is said: inactive from a day (R5), or their schedule ending before the first day.
+                const leaving = isDate(t.inactiveFrom) && t.inactiveFrom <= on;
                 const ending = currentBlocks(data, t.id, this.today).length > 0 && currentBlocks(data, t.id, on).length === 0;
+                const note = leaving ? `Inactive from ${monthDay(t.inactiveFrom)}` : ending ? `On no ${schedule} from ${monthDay(on)}` : '';
                 return {
                     id: t.id,
                     name: nameOf(t),
-                    note: ending ? `On no ${schedule} from ${monthDay(on)}` : '',
-                    checked: this.ticked.includes(t.id),
-                    label: `${nameOf(t)} isn't returning`
+                    note,
+                    noteId: `note-${t.id}`,
+                    describedBy: note ? `note-${t.id}` : null,
+                    checked: this.ticked.includes(t.id)
                 };
             });
     }
@@ -191,17 +211,33 @@ export default class KvellNewYear extends LightningElement {
         this.focusNext = '[data-action="leavers-yes"]';
     }
 
-    /** The question, saying exactly what will happen and what won't. */
+    /**
+     * The question, saying exactly what will happen and what won't: who changes, their covers from the
+     * first day on (kept: the admin's call), and anyone who needs nothing.
+     */
     get question() {
-        const names = andList(this.ticked.map((id) => nameOf((this.data?.teachers ?? []).find((t) => t.id === id))));
+        const plan = this.plan;
+        if (!plan.ok) return '';
+        const nameOfId = (id) => nameOf((this.data?.teachers ?? []).find((t) => t.id === id));
+        const names = andList(plan.changed.map(nameOfId));
         const schedule = word('usualSchedule', this.words);
         const on = this.on;
-        if (on === this.today) return `${names}: make inactive from today? Their ${schedule} ends yesterday. Nobody is deleted, and Undo takes it back.`;
-        return `${names}: not returning from ${longDate(on, this.today)}? Their ${schedule} ends on ${longDate(addDays(on, -1), this.today)}, so today's coverage stays as it is. Kvell can only make someone inactive from today: on or after ${monthDay(on)}, tick them here again to make them inactive. Nobody is deleted, and Undo takes it back.`;
+        const parts = [
+            on === this.today
+                ? `${names}: make inactive from today? Their ${schedule} ends yesterday.`
+                : `${names}: not returning from ${longDate(on, this.today)}? Their ${schedule} ends on ${longDate(addDays(on, -1), this.today)} and they are inactive from ${monthDay(on)}, so today's coverage stays as it is.`
+        ];
+        for (const c of plan.covers) {
+            const covers = count(c.count, 'cover', this.words);
+            parts.push(`${nameOfId(c.teacherId)} has ${covers} from ${monthDay(on)} on; ${c.count === 1 ? 'it stays' : 'they stay'} until you change ${c.count === 1 ? 'it' : 'them'}.`);
+        }
+        if (plan.unchanged.length) parts.push(this.unchangedWords(plan.unchanged));
+        parts.push('Nobody is deleted, and Undo takes it back.');
+        return parts.join(' ');
     }
 
     get confirmLabel() {
-        return this.on === this.today ? 'Make inactive' : 'End their schedule';
+        return this.on === this.today ? 'Make inactive' : 'Not returning';
     }
 
     confirmLeavers() {
@@ -212,7 +248,7 @@ export default class KvellNewYear extends LightningElement {
             return;
         }
         const names = plan.change.teacherIds.map((id) => nameOf((this.data?.teachers ?? []).find((t) => t.id === id)));
-        const out = track(this.saves, plan.change, { names, from: plan.change.startDate, inactiveNow: plan.inactiveNow }, 'new-year');
+        const out = track(this.saves, plan.change, { names, from: plan.change.startDate, inactiveNow: plan.inactiveNow, unchanged: plan.unchanged }, 'new-year');
         this.saves = out.saves;
         this.status = plan.said;
         this.focusNext = '[data-action="leavers"]';

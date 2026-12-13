@@ -651,3 +651,15 @@ describe('TEACH-13 TEACH-53 the week named by the days it shows, and a lead said
         expect($(render(data, 't-ben'), '.facts').textContent).toBe('Assistant · qualified as lead');
     });
 });
+
+describe('TEACH-60 a teacher\'s week while a new school year is prepared', () => {
+    test('TEACH-60 says changes here start today and where to change who is where from the first day; nothing with no day or one that is today', async () => {
+        const el = mount('c-kvell-teacher-week', KvellTeacherWeek, { data: smallCenter(), today: MONDAY, teacherId: 't-ana', from: '2027-01-04' });
+        expect($(el, '[data-new-year]').textContent).toBe('Changes here start today. To change who is where from Monday, January 4, 2027, use Teachers.');
+        expect($(el, '[data-new-year]').getAttribute('role')).toBe('note');
+        el.from = MONDAY;
+        await flush();
+        expect($(el, '[data-new-year]')).toBeNull();
+        expect($(render(smallCenter(), 't-ana'), '[data-new-year]')).toBeNull();
+    });
+});

@@ -38,7 +38,7 @@ const LISTS = {
     Kvell_Message__c: 'messages', Kvell_Override__c: 'overrides', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays',
     Kvell_Message_Template__c: 'messageTemplates'
 };
-const DATED = ['absences', 'covers', 'overrides']; // read only in the dates asked for
+const DATED = ['absences', 'covers', 'overrides']; // read only in the dates asked for (covers: from the first on, DATA-43)
 // The records that say their location themselves; every other hangs off a teacher, a room or a special day (docs/data.md).
 const OWN = new Set(['ageGroups', 'rooms', 'teachers', 'specialDays', 'programs', 'programDays', 'messageTemplates', 'requests']);
 const CREATED = ['Kvell_Request__c', 'Kvell_Override__c']; // read with who made them and when
@@ -690,7 +690,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         },
         /**
          * HIST-3, as KvellController.loadCenter answers: Salesforce's time first, then the records
-         * (absences, covers and marked-fine rooms only in the dates asked for, when given), of one
+         * (absences and marked-fine rooms only in the dates asked for, covers from the first of them on, when given), of one
          * location: the one asked for, else the first by name (DATA-39).
          */
         load(from, to, location) {
@@ -702,7 +702,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             for (const l of locations) l.removable = l.id === mine && locations.length > 1 && untouchedFromFile(mine);
             const out = clone(records);
             if (records.centers.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
-            if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => r.Date__c >= from && r.Date__c <= to);
+            // DATA-43 (D153): covers from the first date on, however far ahead, as KvellController reads them.
+            if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => r.Date__c >= from && (key === 'covers' || r.Date__c <= to));
             return { now: at, me, location: mine, locations, noneToOpen: !locations.length && records.centers.length > 0, records: out };
         },
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */

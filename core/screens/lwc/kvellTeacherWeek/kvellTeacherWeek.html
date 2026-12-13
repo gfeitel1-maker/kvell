@@ -30,6 +30,7 @@
                     <button lwc:if={view.canDeactivate} class="kv-button kv-button_text kv-focus apart" data-action="inactive" onclick={askInactive}>Make inactive</button>
                 </span>
             </div>
+            <p lwc:if={newYearNote} class="kv-box kv-box_quiet new-year" role="note" data-new-year>{newYearNote}</p>
             <div lwc:if={asking} class="kv-ask" role="group" aria-label="Make inactive" onkeydown={inactiveKey}>
                 <p>{view.inactiveQuestion}</p>
                 <button class="kv-button kv-focus" data-action="inactive-yes" onclick={makeInactive}>Make inactive</button>

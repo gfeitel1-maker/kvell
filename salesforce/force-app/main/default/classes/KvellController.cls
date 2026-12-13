@@ -6,8 +6,9 @@
 public with sharing class KvellController {
     /**
      * Everything needed to plan the dates from fromDate to toDate (both included): the setup
-     * records whole (special programs among them), and the dated records (absences, covers,
-     * overrides) in range. Special days, and the days special programs are placed on,
+     * records whole (special programs among them), and the dated records (absences, overrides) in
+     * range; usual blocks still in force from fromDate on and covers from fromDate on, however far
+     * ahead (DATA-43). Special days, and the days special programs are placed on,
      * all come, whatever their dates, so the Calendar can show a whole school year and Setup can list,
      * check and change any of them (SETUP-13).
      * Daily child counts are not read: ratio is judged by each room's set child count (R26, D92).
@@ -58,15 +59,16 @@ public with sharing class KvellController {
             SELECT Id, Room__c, Age_Group__c FROM Kvell_Room_Age_Group__c WHERE Room__r.Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
         result.put('teachers', [
-            SELECT Id, Name, Role__c, Active__c, Qualified_As_Lead__c, Email__c, Mobile__c, Preferred_Channel__c
+            SELECT Id, Name, Role__c, Active__c, Inactive_From__c, Qualified_As_Lead__c, Email__c, Mobile__c, Preferred_Channel__c
             FROM Kvell_Teacher__c WHERE Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
+        // Usual blocks still in force on the first date or later, however far ahead they start, so a new
+        // school year prepared months ahead is held (D153, DATA-43).
         result.put('usualBlocks', [
             SELECT Id, Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c,
                 Effective_From__c, Effective_Until__c, Repeats__c, First_Date__c, Dates__c
             FROM Kvell_Usual_Block__c
             WHERE Teacher__r.Center__c = :here
-                AND (Effective_From__c = null OR Effective_From__c <= :toDate)
                 AND (Effective_Until__c = null OR Effective_Until__c >= :fromDate)
             WITH USER_MODE ORDER BY Id
         ]);
@@ -74,9 +76,11 @@ public with sharing class KvellController {
             SELECT Id, Teacher__c, Date__c, Start_Time__c, End_Time__c, Reason__c, Request__c FROM Kvell_Absence__c
             WHERE Teacher__r.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
+        // Covers from the first date on, however far ahead, so what a teacher leaving at a new school
+        // year still has can be named (D153, DATA-43).
         result.put('covers', [
             SELECT Id, Teacher__c, Room__c, Program__c, Date__c, Start_Time__c, End_Time__c FROM Kvell_Cover__c
-            WHERE Teacher__r.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+            WHERE Teacher__r.Center__c = :here AND Date__c >= :fromDate WITH USER_MODE ORDER BY Id
         ]);
         // Rooms the admin marked fine for a time (D92, R20), with who marked them and when.
         result.put('overrides', [

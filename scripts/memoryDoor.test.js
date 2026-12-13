@@ -51,11 +51,12 @@ describe('ACT-7 ACT-68 ACT-75 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-1
 });
 
 describe('HIST-3 HIST-6 MSG-12 the in-memory door, beyond the table', () => {
-    test('a read gives Salesforce\'s time with the records, dated ones only in the dates asked for', () => {
+    test('DATA-43 a read gives Salesforce\'s time with the records, dated ones only in the dates asked for, covers from the first of them on', () => {
         const door = memoryDoor(clone(table.records));
         const read = door.load('2026-12-01', '2026-12-13');
         expect(read).toMatchObject({ now: '2026-12-07T14:00:00.000Z', me: 'u1' });
-        expect(read.records.covers.map((c) => c.Id)).toEqual(['cv1']);
+        expect(read.records.covers.map((c) => c.Id)).toEqual(['cv1', 'cv2']);
+        expect(door.load('2026-12-13', '2026-12-31').records.covers.map((c) => c.Id)).toEqual(['cv2']);
         expect(read.records.programDays).toHaveLength(2);
         read.records.rooms.length = 0; // a copy: the door's records are its own
         expect(door.records.rooms).toHaveLength(2);

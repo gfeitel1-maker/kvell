@@ -1,4 +1,4 @@
-import { addDays, checkTimes, toMinutes, openWeekdays, isDate, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding } from 'c/coverageRules';
+import { addDays, checkTimes, toMinutes, openWeekdays, isDate, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, activeOn } from 'c/coverageRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
 import { monthDay, shortDate, timeWords } from 'c/kvellDateTime';
@@ -318,22 +318,49 @@ function blockErrors(b, words) {
  * SETUP-110 (D153): the teachers who aren't returning for a new school year whose first day is `from`
  * (today or later), as one change: every usual block of theirs still on the schedule that day ends the
  * day before it (or is removed, if it would only start on or after it), so nothing before that day
- * changes; when that day is today they are also made inactive. Nobody is ever deleted (ACCESS-3).
- * Answers { ok: true, change, said, inactiveNow } or { ok: false, why } when nobody is chosen.
+ * changes, and they are inactive from it (R5): from a later day by `inactiveFrom`, from today by
+ * Active. Nobody is ever deleted (ACCESS-3), and their covers are left as they are (the admin's call).
+ * A teacher with nothing to change is left out of the change (`unchanged`); when nobody has anything,
+ * nothing is sent.
+ * Answers { ok: true, change, said, inactiveNow, changed, unchanged, covers } or { ok: false, why,
+ * unchanged }; `covers` is [{ teacherId, count }]: each one's covers on or after the first day.
  */
 export function planNotReturning(data, today, from, teacherIds) {
-    const ids = [...new Set(teacherIds ?? [])].filter((id) => (data?.teachers ?? []).some((t) => t.id === id && t.active !== false));
-    if (!ids.length) return { ok: false, why: `Tick each ${word('teacher', data?.words)} who isn't returning first.` };
+    const teachers = data?.teachers ?? [];
+    const words = data?.words;
+    const byId = (id) => teachers.find((t) => t.id === id);
+    const ids = [...new Set(teacherIds ?? [])].filter((id) => activeOn(byId(id), today));
+    if (!ids.length) return { ok: false, why: `Tick each ${word('teacher', words)} who isn't returning first.`, unchanged: [] };
     const on = isDate(from) && from > today ? from : today;
     const inactiveNow = on === today;
     const changes = [];
+    const changed = [];
+    const unchanged = [];
     for (const id of ids) {
-        for (const b of currentBlocks(data, id, on)) changes.push(retireOf(b, on));
-        if (inactiveNow) changes.push({ type: 'saveRecord', kind: 'teacher', record: { id, active: false } });
+        const t = byId(id);
+        const ends = currentBlocks(data, id, on).map((b) => retireOf(b, on));
+        // Already inactive from that day or before: nothing more to say about them.
+        const stop = inactiveNow ? { active: false } : isDate(t.inactiveFrom) && t.inactiveFrom <= on ? null : { inactiveFrom: on };
+        if (!ends.length && !stop) {
+            unchanged.push(id);
+            continue;
+        }
+        changes.push(...ends);
+        if (stop) changes.push({ type: 'saveRecord', kind: 'teacher', record: { id, ...stop } });
+        changed.push(id);
     }
-    const who = count(ids.length, 'teacher', data?.words);
-    const said = inactiveNow ? `Making ${who} inactive from today.` : `Ending the ${word('usualSchedule', data?.words)} of ${who} on ${monthDay(addDays(on, -1))}.`;
-    return { ok: true, change: { type: 'saveRecords', changes, how: 'notReturning', startDate: on, teacherIds: ids }, said, inactiveNow };
+    const covers = changed
+        .map((id) => ({ teacherId: id, count: (data?.covers ?? []).filter((c) => c.teacherId === id && typeof c.date === 'string' && c.date >= on).length }))
+        .filter((c) => c.count > 0);
+    if (!changed.length) return { ok: false, why: `Nothing needed changing: ${andNames(unchanged.map((id) => nameOf(byId(id))))} ${unchanged.length === 1 ? 'is' : 'are'} already on no ${word('usualSchedule', words)} and inactive from ${monthDay(on)}.`, unchanged };
+    const who = count(changed.length, 'teacher', words);
+    const said = inactiveNow ? `Making ${who} inactive from today.` : `Saving ${who} not returning from ${monthDay(on)}.`;
+    return { ok: true, change: { type: 'saveRecords', changes, how: 'notReturning', startDate: on, teacherIds: changed }, said, inactiveNow, changed, unchanged, covers };
+}
+
+/** ["a", "b", "c"] as "a, b and c". */
+function andNames(list) {
+    return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] ?? '';
 }
 
 /** Taking a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */

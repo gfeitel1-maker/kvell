@@ -67,6 +67,7 @@ private class KvellControllerTest {
     }
 
     // ACT-3
+    // DATA-43
     @IsTest
     static void loadsSetupAndOnlyDatedRecordsInRange() {
         User kvellAdmin = admin();
@@ -82,7 +83,7 @@ private class KvellControllerTest {
             }
             insert covers;
             insert new List<Kvell_Usual_Block__c>{
-                // ended the day before the first date, and starting the day after the last
+                // ended the day before the first date, and starting the day after the last (held: DATA-43)
                 new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Break', Weekday__c = 'Tuesday',
                     Start_Time__c = at(12, 0), End_Time__c = at(12, 30), Effective_Until__c = MONDAY.addDays(-1)),
                 new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Break', Weekday__c = 'Tuesday',
@@ -102,12 +103,13 @@ private class KvellControllerTest {
         Assert.areEqual(1, result.get('specialDayRooms').size());
         Set<Date> coverDates = new Set<Date>();
         for (SObject c : result.get('covers')) coverDates.add((Date) c.get('Date__c'));
-        Assert.areEqual(new Set<Date>{ MONDAY, sunday }, coverDates, 'covers the day before and after are left out');
-        Assert.areEqual(2, result.get('covers').size());
+        Assert.areEqual(new Set<Date>{ MONDAY, sunday, sunday.addDays(1) }, coverDates, 'covers before the first date are left out; those after the last come (DATA-43)');
+        Assert.areEqual(3, result.get('covers').size());
         Set<String> blocks = new Set<String>();
         for (SObject b : result.get('usualBlocks')) blocks.add((String) b.get('Kind__c') + ' ' + (String) b.get('Weekday__c'));
-        Assert.areEqual(new Set<String>{ 'Room Monday', 'Planning Wednesday', 'Planning Thursday' }, blocks,
-            'usual blocks ended before the first date or starting after the last are left out');
+        Assert.areEqual(new Set<String>{ 'Room Monday', 'Planning Wednesday', 'Planning Thursday', 'Break Tuesday' }, blocks,
+            'usual blocks ended before the first date are left out; one starting after the last comes (DATA-43)');
+        Assert.areEqual(4, result.get('usualBlocks').size());
         System.runAs(kvellAdmin) {
             Assert.isNotNull(KvellController.loadCenter(MONDAY, MONDAY.addDays(62), null), '62 days apart is allowed');
         }
@@ -491,5 +493,21 @@ private class KvellControllerTest {
         Assert.areEqual('Draft', [SELECT Status__c FROM Kvell_Message__c WHERE Id = :m.Id].Status__c, 'nothing changed');
         Assert.areEqual('Choose a message to send.', sendRefusal(kvellAdmin, new List<Id>()));
         Assert.areEqual('Choose a message to send.', sendRefusal(kvellAdmin, null));
+    }
+
+    // DATA-44
+    @IsTest
+    static void loadsTheDayATeacherIsInactiveFrom() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c WHERE Name = 'Ana Example' LIMIT 1];
+        ana.Inactive_From__c = MONDAY.addDays(90);
+        update ana;
+        Map<String, List<SObject>> result;
+        System.runAs(kvellAdmin) {
+            result = loaded(MONDAY, MONDAY.addDays(6));
+        }
+        Date read;
+        for (SObject t : result.get('teachers')) if (t.Id == ana.Id) read = (Date) t.get('Inactive_From__c');
+        Assert.areEqual(MONDAY.addDays(90), read, 'a teacher not returning for a new school year is read with the day they stop (D153)');
     }
 }

@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { checkTimes, openWeekdays, isDate, repeatOf, datesOf } from 'c/coverageRules';
+import { checkTimes, openWeekdays, isDate, repeatOf, datesOf, activeOn, teachersAsOf } from 'c/coverageRules';
 import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
 import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate } from 'c/kvellDateTime';
@@ -120,7 +120,7 @@ export default class KvellTeachers extends LightningElement {
             Object.assign(changes, { chosenId: null, teacher: null, block: null, copying: false, status: `That ${word('teacher', value?.words)} is no longer on the list.` });
         } else {
             if (record && this.state.teacher) {
-                const next = follow(this.state.teacher, draftOf(record), nameOf(record) === NO_NAME ? `This ${word('teacher', value?.words)}` : nameOf(record));
+                const next = follow(this.state.teacher, draftOf(record, this.state.today), nameOf(record) === NO_NAME ? `This ${word('teacher', value?.words)}` : nameOf(record));
                 if (next !== this.state.teacher) Object.assign(changes, { teacher: next, status: next.status });
             }
             const form = this.state.block?.ed.draft;
@@ -145,7 +145,7 @@ export default class KvellTeachers extends LightningElement {
             const made = madeFrom(teacher, this.teachers(), (t) => nameOf(t) === teacher.making.name);
             if (made) {
                 letGo(teacherKey(null));
-                const ed = { draft: { ...teacher.ed.draft, id: made.id }, baseline: draftOf(made) };
+                const ed = { draft: { ...teacher.ed.draft, id: made.id }, baseline: draftOf(made, this.state.today) };
                 this.update({ chosenId: made.id, teacher: { ...teacher, ed, held: '', making: undefined, refusedDraft: undefined, conflicts: [], status: SAVED }, status: SAVED });
                 this.finishTeacher(true);
             }
@@ -210,7 +210,7 @@ export default class KvellTeachers extends LightningElement {
             const made = madeBy(this.teachers(), settled.known, (t) => nameOf(t) === settled.draft.name.trim());
             if (!made) return;
             letGo(settled.key);
-            keep(teacherKey(made.id), { draft: { ...later.draft, id: made.id }, baseline: draftOf(made) });
+            keep(teacherKey(made.id), { draft: { ...later.draft, id: made.id }, baseline: draftOf(made, this.state.today) });
             return;
         }
         const mine = currentBlocks(this.state.data, settled.teacherId, this.state.today);
@@ -249,7 +249,7 @@ export default class KvellTeachers extends LightningElement {
         if (!this.state.teacher) return false;
         const id = this.state.teacher.ed.draft.id;
         const record = id && this.teachers().find((t) => t.id === id);
-        const { st, settled } = answer(this.state.teacher, value, record ? draftOf(record) : undefined);
+        const { st, settled } = answer(this.state.teacher, value, record ? draftOf(record, this.state.today) : undefined);
         if (!settled) return false;
         if (!settled.isNew) {
             this.update({ teacher: st, status: st.status });
@@ -272,8 +272,8 @@ export default class KvellTeachers extends LightningElement {
         // Typing since the add was sent stays, now aimed at the teacher who arrived; a new one
         // refused yet made (in part) is changed from now on, so it is never added twice.
         const draft = { ...st.ed.draft, id: made.id };
-        const baseline = settled.ok ? { ...settled.draft, id: made.id } : draftOf(made);
-        const next = follow({ ...st, ed: { draft, baseline } }, draftOf(made), nameOf(made));
+        const baseline = settled.ok ? { ...settled.draft, id: made.id } : draftOf(made, this.state.today);
+        const next = follow({ ...st, ed: { draft, baseline } }, draftOf(made, this.state.today), nameOf(made));
         letGo(teacherKey(null));
         this.update({ chosenId: made.id, teacher: next, block: null, status: next.status });
         if (settled.again) this.finishTeacher();
@@ -345,7 +345,7 @@ export default class KvellTeachers extends LightningElement {
         const teacher = this.wantedId && this.teachers().find((t) => t.id === this.wantedId);
         if (!teacher) return;
         this.wantedId = null;
-        this.openEditor(teacher.id, draftOf(teacher), '');
+        this.openEditor(teacher.id, draftOf(teacher, this.state.today), '');
     }
 
     @api
@@ -430,7 +430,7 @@ export default class KvellTeachers extends LightningElement {
         const status = this.putAway();
         // Their editor's heading takes focus, which also brings it into view when it sits below the list.
         this.focusNext = '[data-editor-title]';
-        this.openEditor(teacher.id, draftOf(teacher), status);
+        this.openEditor(teacher.id, draftOf(teacher, this.state.today), status);
     }
 
     addTeacher() {
@@ -454,7 +454,7 @@ export default class KvellTeachers extends LightningElement {
         const made = !id && madeFrom(held, this.teachers(), (t) => nameOf(t) === held.making.name);
         if (made) {
             this.focusNext = '[data-editor-title]';
-            this.update({ chosenId: made.id, teacher: resume({ draft: { ...held.draft, id: made.id }, baseline: draftOf(made) }), block: null, copying: false, status: '' });
+            this.update({ chosenId: made.id, teacher: resume({ draft: { ...held.draft, id: made.id }, baseline: draftOf(made, this.state.today) }), block: null, copying: false, status: '' });
             this.finishTeacher(true);
             return;
         }
@@ -600,7 +600,7 @@ export default class KvellTeachers extends LightningElement {
         if (emailError(email, LIMITS.email)) errors.email = emailError(email, LIMITS.email);
         if (mobile.length > LIMITS.mobile) errors.mobile = `Keep the mobile number to ${LIMITS.mobile} characters.`;
         if (Object.keys(errors).length) return { errors, record: null };
-        const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active) };
+        const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active), ...this.activeFields(draft, baseline) };
         // How they get messages (TEACH-25): written only when one is chosen, or one held is set back to the default.
         if (draft.preferredChannel || baseline?.preferredChannel) record.preferredChannel = draft.preferredChannel || null;
         // A role Kvell doesn't know (as it came from Salesforce) is never written back: Salesforce only
@@ -608,6 +608,21 @@ export default class KvellTeachers extends LightningElement {
         if (ROLES.includes(draft.role)) record.role = draft.role;
         if (draft.id) record.id = draft.id;
         return { errors: {}, record };
+    }
+
+    /**
+     * TEACH-59 (R5, D153): what Active writes. Left as it was, the teacher's own Active stays as saved (a
+     * stop already planned for a later day is kept). Unticked while a new school year is prepared, they
+     * stay active now and are inactive from its first day; ticked, any planned stop is cleared.
+     */
+    activeFields(draft, baseline) {
+        const held = draft.id ? this.teachers().find((t) => t.id === draft.id) : null;
+        if (!held) return {};
+        const toggled = Boolean(draft.active) !== Boolean(baseline?.active ?? true);
+        if (!toggled) return { active: held.active !== false };
+        if (draft.active) return { active: true, inactiveFrom: null };
+        if (this.state.today !== this.state.realToday) return { active: held.active !== false, inactiveFrom: this.state.today };
+        return { active: false };
     }
 
     /** Try again, after Salesforce refused (or another admin changed it too): the draft sent again, with the records as now read. */
@@ -1107,8 +1122,9 @@ export default class KvellTeachers extends LightningElement {
 
 // ---------- what the template shows ----------
 
-function draftOf(t) {
-    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', preferredChannel: t.preferredChannel ?? '', active: t.active !== false };
+/** A teacher as the editor holds them; Active as of `on`, the day the screen works from (R5, TEACH-59). */
+function draftOf(t, on) {
+    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', preferredChannel: t.preferredChannel ?? '', active: activeOn(t, on) };
 }
 
 function weekdayNumber(value) {
@@ -1172,12 +1188,15 @@ export function buildView(state) {
                 .map((id) => (isActiveRoom(id) ? nameOf(roomsById.get(id)) : `${nameOf(roomsById.get(id))} (inactive)`));
             const where = roomNames.length ? roomNames.join(', ') : `No ${word('room', words)}`;
             const qualified = t.qualifiedLead && t.role !== 'lead' ? `, qualified as ${word('lead', words)}` : '';
+            // TEACH-59: a stop planned for a later day is said.
+            const stops = activeOn(t, today) && isDate(t.inactiveFrom) ? `, inactive from ${monthDay(t.inactiveFrom)}` : '';
             const chosen = t.id === chosenId;
             return {
                 id: t.id,
                 name: nameOf(t),
-                facts: `${where} · ${roleLabel(t.role, words)}${qualified}`,
-                active: t.active !== false,
+                facts: `${where} · ${roleLabel(t.role, words)}${qualified}${stops}`,
+                // R5: as of the day the screen works from (a new school year's first day, TEACH-58).
+                active: activeOn(t, today),
                 placed,
                 substitute: t.role === 'substitute',
                 pressed: String(chosen),
@@ -1210,13 +1229,14 @@ export function buildView(state) {
         addClass: `kv-button${teachers.length ? ' kv-button_secondary' : ''} kv-focus`, // SHOW-142
         emptyText: teachers.length ? `No ${word('teachers', words)} match "${query.trim()}".` : `No ${word('teachers', words)} yet.`,
         editor: editorView(state, words, data?.center),
+        activeHint: activeHint(state),
         schedule: draft?.id ? scheduleView(state, words, rooms, roomsById) : null,
         status: state.status,
         // The shared side panel: beside the list when wide, a drawer over it below 1180px while one is chosen.
         panelClass: `side kv-panel${draft ? ' kv-panel-open' : ''}`,
         panelLabel: draft ? editorView(state, words, data?.center).title : 'Details',
         // SHOW-151: with nothing chosen, what is fixed here, only when there is any (D155).
-        summary: draft ? null : summaryView(data, today, allRows, words),
+        summary: draft ? null : summaryView(teachersAsOf(data, today), today, allRows, words),
         // TEACH-58: while a new school year is prepared, said above everything else on the screen.
         newYear: today && state.realToday && today !== state.realToday
             ? `For the new school year, from ${longDate(today, state.realToday)}: ${word('teachers', words)} show as they will be then, and a change to a ${word('usualSchedule', words)} starts that day. Today's coverage stays as it is.`
@@ -1245,6 +1265,21 @@ function summaryView(data, today, rows, words) {
         .filter((p) => p.rows.length)
         .map((p) => ({ ...p, listKey: `${p.key}-list` }));
     return parts.length ? { parts } : null;
+}
+
+/**
+ * TEACH-59: under Active: that past days are kept, a stop planned for a later day, and while a new
+ * school year is prepared, that unticking takes effect from its first day.
+ */
+function activeHint(state) {
+    const id = state.teacher?.ed.draft.id;
+    const t = id ? (state.data?.teachers ?? []).find((x) => x.id === id) : null;
+    const { today, realToday } = state;
+    if (today && realToday && today !== realToday) {
+        return `Unticked, nothing changes until ${longDate(today, realToday)}, the new school year's first day: they are inactive from then. Past days are kept.`;
+    }
+    if (t && activeOn(t, today) && isDate(t.inactiveFrom)) return `Inactive from ${longDate(t.inactiveFrom, today)}. Past days are kept.`;
+    return 'Past days are kept.';
 }
 
 function editorView(state, words, center) {

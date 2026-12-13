@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, dayStatus, nextOpenDay } from 'c/coverageRules';
+import { addDays, weekdayOf, dayStatus, nextOpenDay, teachersAsOf } from 'c/coverageRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
 import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
@@ -746,7 +746,15 @@ export default class KvellApp extends LightningElement {
     }
 
     get teachers() {
-        return this.state.data?.teachers ?? [];
+        return this.shownData?.teachers ?? [];
+    }
+
+    /**
+     * R5 (D153): the records as the screens are given them: a teacher inactive from a day on or before
+     * today (not returning at a new school year) is shown inactive. The rules judge each date themselves.
+     */
+    get shownData() {
+        return teachersAsOf(this.state.data, this.state.today);
     }
 
     /**

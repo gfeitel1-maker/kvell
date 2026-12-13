@@ -1,5 +1,7 @@
 import {
     planDay,
+    activeOn,
+    teachersAsOf,
     coverOptions,
     requiredTeachers,
     checkTimes,
@@ -353,6 +355,20 @@ describe('who is where', () => {
         expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveTeacher', teacherId: 't-ben' });
         expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveTeacher', teacherId: 't-ben', coverId: 'c1' });
         expect(room(plan, 'r-tod').under[0]).toEqual({ short: 1, start: '07:00', end: '12:30' });
+    });
+
+    test('R5 one inactive from a day (D153) counts before it and is inactive on it and after', () => {
+        const data = center({ teachers: center().teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: '2026-12-14' } : t)) });
+        expect(segments(planDay(data, MONDAY), 't-ben')).not.toEqual([]);
+        const later = planDay(data, '2026-12-14');
+        expect(segments(later, 't-ben')).toEqual([]);
+        expect(later.problems).toContainEqual({ rule: 'R12', kind: 'inactiveTeacher', teacherId: 't-ben' });
+        expect([activeOn(data.teachers[1], MONDAY), activeOn(data.teachers[1], '2026-12-14'), activeOn({ active: false }, MONDAY), activeOn({}, MONDAY), activeOn(null, MONDAY)]).toEqual([true, false, false, true, false]);
+        // For the screens: as of a day, the same records when nobody's day has come, else one inactive.
+        expect(teachersAsOf(data, MONDAY)).toBe(data);
+        const asOf = teachersAsOf(data, '2026-12-15');
+        expect(asOf.teachers.find((t) => t.id === 't-ben')).toMatchObject({ active: false, inactiveFrom: '2026-12-14' });
+        expect(teachersAsOf(data, '2026-12-15')).toBe(asOf);
     });
 });
 

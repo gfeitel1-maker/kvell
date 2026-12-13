@@ -118,7 +118,7 @@
                                     aria-describedby="active-hint" onchange={editField} />
                                 <span>Active</span>
                             </label>
-                            <span id="active-hint" class="kv-label">Past days are kept.</span>
+                            <span id="active-hint" class="kv-label">{view.activeHint}</span>
                         </div>
                     </div>
                     <div lwc:if={view.editor.isNew} class="kv-actions">

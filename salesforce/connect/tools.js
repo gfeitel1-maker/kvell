@@ -7,7 +7,7 @@
  * A tool's run(session, args, { confirm }) answers { text } or { text, error: true }, or { ask } when
  * Kvell asks first (nothing was done): { message, would, confirm, minutes }.
  */
-import { planDay, coverOptions, addDays, weekdayOf, toMinutes, dayStatus, groupCoverOptions, coverGroupOf } from 'c/coverageRules';
+import { planDay, coverOptions, addDays, weekdayOf, toMinutes, dayStatus, groupCoverOptions, coverGroupOf, activeOn } from 'c/coverageRules';
 import { word, Word, plural, Plural, count } from 'c/kvellWords';
 import { whereWords, factLines, groupHeading, availableText } from 'c/kvellWhere';
 import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, programLine } from 'c/kvellGrid';
@@ -153,7 +153,7 @@ async function readTeacherWeek(session, args) {
     const date = dateArg(session, args.date);
     const data = await session.load(date);
     const teacher = teacherArg(session, args.teacher);
-    const lines = [heading(session, date), `${teacher.name.trim()}'s week${teacher.active === false ? ` (no longer an active ${word('teacher', data.words)})` : ''}`];
+    const lines = [heading(session, date), `${teacher.name.trim()}'s week${!activeOn(teacher, date) ? ` (no longer an active ${word('teacher', data.words)})` : ''}`];
     for (const day of weekOf(date)) {
         const plan = planDay(data, day);
         // R30: a closed day still lists a special program the teacher covers that day.
@@ -336,7 +336,7 @@ async function recordAbsence(session, args, ctx) {
     const data = await session.load(date);
     const words = data.words;
     const teacher = teacherArg(session, args.teacher);
-    if (teacher.active === false) throw new Refusal(`${teacher.name.trim()} is no longer an active ${word('teacher', words)}, so Kvell doesn't record an ${word('absence', words)} for them.`);
+    if (!activeOn(teacher, date)) throw new Refusal(`${teacher.name.trim()} is no longer an active ${word('teacher', words)}, so Kvell doesn't record an ${word('absence', words)} for them.`);
     if (start || end) {
         const problem = timeProblem(start, end);
         if (problem) throw new Refusal(problem);

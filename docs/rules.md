@@ -16,7 +16,7 @@ Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
 | R2a | A special day closes the whole day, opens late or closes early, for the center or chosen rooms; usual schedules shrink to fit | built |
 | R3 | An absence removes the teacher from everything for its time | built |
 | R4 | A cover moves its teacher out of their usual place, breaks included | built |
-| R5 | An inactive teacher's blocks and covers count for nothing | built |
+| R5 | An inactive teacher's blocks and covers count for nothing; one inactive from a day (D153) is inactive on that day and after | built |
 | R6 | A room needs its set child count ÷ children per teacher, rounded up; nap figure in the room's nap window. Its daily child count is retired (R26) | built |
 | R7 | Present = teachers placed in the room by usual blocks or covers, minus absent and moved | built |
 | R8 | Under = fewer present than required, as stretches with the shortfall | built |

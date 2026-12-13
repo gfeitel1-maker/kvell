@@ -1,7 +1,7 @@
 <template>
     <div class="new-year">
         <!-- SETUP-109 (D153): the first day, then what it means, said once; nothing before it changes. -->
-        <c-kvell-date-field data-field="from" label="First day of the new school year" hint="Today or later" value={from} today={today} min={today}
+        <c-kvell-date-field data-field="from" label="First day of the new school year" hint="Today or later" value={fieldValue} today={today} min={today}
             error={dateError} onchange={chooseDate}></c-kvell-date-field>
 
         <template lwc:if={hasFrom}>
@@ -21,9 +21,9 @@
                         <template for:each={people} for:item="p">
                             <li key={p.id}>
                                 <label class="kv-check">
-                                    <input type="checkbox" class="kv-focus" data-id={p.id} checked={p.checked} aria-label={p.label} onchange={tick} />
+                                    <input type="checkbox" class="kv-focus" data-id={p.id} checked={p.checked} aria-describedby={p.describedBy} onchange={tick} />
                                     <span>{p.name}</span>
-                                    <span lwc:if={p.note} class="kv-label note">{p.note}</span>
+                                    <span lwc:if={p.note} id={p.noteId} class="kv-label note">{p.note}</span>
                                 </label>
                             </li>
                         </template>
@@ -34,8 +34,9 @@
             <div class="kv-actions">
                 <button class="kv-button kv-focus" data-action="leavers" aria-disabled={noneTicked} onclick={askLeavers}>{leaversLabel}</button>
             </div>
-            <div lwc:if={asking} class="kv-ask" role="group" aria-label="Who isn't returning" onkeydown={askKey}>
-                <p>{question}</p>
+            <!-- The question names the group, so it is read as the confirm button takes focus (as Kvell's other ask-first lines). -->
+            <div lwc:if={asking} class="kv-ask" role="group" aria-labelledby="leavers-question" onkeydown={askKey}>
+                <p id="leavers-question" data-question>{question}</p>
                 <button class="kv-button kv-focus" data-action="leavers-yes" onclick={confirmLeavers}>{confirmLabel}</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="leavers-no" onclick={cancelAsk}>Cancel</button>
             </div>
