@@ -1,11 +1,11 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, dayStatus, nextOpenDay, teachersAsOf } from 'c/coverageRules';
+import { dayStatus, nextOpenDay, teachersAsOf } from 'c/kvellRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
 import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
-import { weekLabel, fullDate, monthYear } from 'c/kvellDateTime';
+import { weekLabel, fullDate, monthYear, addDays, weekdayOf } from 'c/kvellDateTime';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, chooseTakeOut, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 

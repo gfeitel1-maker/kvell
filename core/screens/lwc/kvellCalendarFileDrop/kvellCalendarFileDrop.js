@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { specialDayDates } from 'c/coverageRules';
+import { specialDayDates } from 'c/kvellRules';
 import { readCalendarFile, fileKind } from 'c/kvellCalendarFile';
 import { importPlan, KINDS } from 'c/kvellCalendarPlan';
 import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheets';

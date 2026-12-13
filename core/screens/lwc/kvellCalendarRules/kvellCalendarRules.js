@@ -8,11 +8,11 @@
  * Windows version can reuse it unchanged.
  */
 
-import { toMinutes, weekdayOf, openWeekdays, specialDaysOn, specialDayDates, programDayDates, programDayOccurs } from 'c/coverageRules';
+import { openWeekdays, specialDaysOn, specialDayDates, programDayDates, programDayOccurs } from 'c/kvellRules';
 import { word, Word, aWord } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { spoken } from 'c/kvellGrid';
-import { clock, isDate, shortDateYear, oneTimeWords } from 'c/kvellDateTime';
+import { clock, isDate, shortDateYear, oneTimeWords, toMinutes, weekdayOf } from 'c/kvellDateTime';
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const LABEL_MAX = 80; // a special day's Name holds 80 characters

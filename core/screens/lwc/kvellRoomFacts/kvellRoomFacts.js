@@ -1,7 +1,6 @@
-import { clock, timeWords } from 'c/kvellDateTime';
+import { clock, timeWords, checkTimes } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
 import { sortPlaces, nameOf, compareNames } from 'c/coveragePlaces';
-import { checkTimes } from 'c/coverageRules';
 
 /**
  * A room and its age groups in words, shared by the Rooms screen and one room's week so both say

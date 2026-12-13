@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
-import { addDays, weekdayOf, specialDaysOn, dayStatus } from 'c/coverageRules';
+import { specialDaysOn, dayStatus } from 'c/kvellRules';
+import { addDays, weekdayOf } from 'c/kvellDateTime';
 import { heldDay, holdsAll } from 'c/coverageHeld';
 import { spoken } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';

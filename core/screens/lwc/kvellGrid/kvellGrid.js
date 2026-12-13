@@ -1,5 +1,5 @@
-import { toMinutes, toTime, coverOptions, openWeekdays, whyClosed } from 'c/coverageRules';
-import { clock, longDate } from 'c/kvellDateTime';
+import { coverOptions, openWeekdays, whyClosed } from 'c/kvellRules';
+import { clock, longDate, toMinutes, toTime } from 'c/kvellDateTime';
 import { word, Word, aWord, count, closedDaySentence } from 'c/kvellWords';
 import { NO_NAME, programWhere, placesById } from 'c/coveragePlaces';
 import { failedWords } from 'c/kvellSaveTracker';

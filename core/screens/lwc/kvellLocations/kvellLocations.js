@@ -5,7 +5,7 @@
  * Plain JavaScript with no Salesforce import.
  */
 import { toDoorSteps } from 'c/kvellRecords';
-import { openWeekdays } from 'c/coverageRules';
+import { openWeekdays } from 'c/kvellRules';
 
 /** name: the new location's; data: the records held, of the location shown; seen: when they were read. */
 export function newLocationChange(name, data, seen) {

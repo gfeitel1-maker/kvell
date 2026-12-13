@@ -1,9 +1,9 @@
-import { addDays, checkTimes, isOpenOn, activeOn } from 'c/coverageRules';
+import { isOpenOn, activeOn } from 'c/kvellRules';
 import { isHeld } from 'c/coverageHeld';
 import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word, aWord } from 'c/kvellWords';
 import { requestReason } from 'c/kvellDates';
-import { isDate, shortDate as dateShown, timeWords } from 'c/kvellDateTime';
+import { isDate, shortDate as dateShown, timeWords, addDays, checkTimes } from 'c/kvellDateTime';
 
 /**
  * Accepting a time-off request, worked out in plain JavaScript (no Salesforce imports), so the

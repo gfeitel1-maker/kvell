@@ -1,4 +1,4 @@
-import { isDate, checkTimes, toTime, addDays } from 'c/coverageRules';
+import { isDate, checkTimes, toTime, addDays, toMinutes, weekdayOf, todayIn, splitDates } from 'c/coverageRules';
 
 /**
  * Reading and showing dates and times, one way for every screen, the connector and the file readers
@@ -10,7 +10,14 @@ import { isDate, checkTimes, toTime, addDays } from 'c/coverageRules';
  * (salesforce/connect/hooks.mjs) use it unchanged. Its formatters are built once, here, not per call.
  */
 
-export { isDate };
+/**
+ * The plain date and time helpers every screen uses, the same in every part: "HH:MM" to minutes and
+ * back, a date's weekday, a date n days on, today in a time zone, whether a start and end are times
+ * in order, whether a value is a date, and a list of dates. They answer no question of the rules
+ * (those go through kvellRules, the rules' one doorway); they are kept in coverageRules, which uses
+ * them too, and shared from here.
+ */
+export { isDate, checkTimes, toTime, addDays, toMinutes, weekdayOf, todayIn, splitDates };
 
 const pad = (n) => String(n).padStart(2, '0');
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];

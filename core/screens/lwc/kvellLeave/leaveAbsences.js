@@ -1,8 +1,8 @@
-import { addDays, planDay, dayStatus, activeOn } from 'c/coverageRules';
+import { planDay, dayStatus, activeOn } from 'c/kvellRules';
 import { NO_NAME, daySummary } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
 import { word, Word, aWord, count } from 'c/kvellWords';
-import { isDate } from 'c/kvellDateTime';
+import { isDate, addDays } from 'c/kvellDateTime';
 import { alreadyAbsent, shortDate, timesText, timesPhrase, timeErrors } from 'c/kvellAcceptPlan';
 import { errorsOf, teacherName, activeTeachers, errorView, heldView } from './leaveShared';
 

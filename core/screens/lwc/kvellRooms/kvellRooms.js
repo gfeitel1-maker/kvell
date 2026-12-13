@@ -5,9 +5,8 @@ import { word, Word, count } from 'c/kvellWords';
 import {
     nameOf, youngestFirst, ratioOf, childText, checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
-import { clock } from 'c/kvellDateTime';
+import { clock, checkTimes } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
-import { checkTimes } from 'c/coverageRules';
 import { SAVING, SAVED, resume, madeFrom, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, leave, open as openEditor, putAway, close as closeEditor, discard, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
 import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';

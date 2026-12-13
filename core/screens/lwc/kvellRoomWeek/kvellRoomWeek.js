@@ -1,10 +1,10 @@
 import { LightningElement, api } from 'lwc';
-import { usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus, checkTimes } from 'c/coverageRules';
+import { usualRoomBlocks, specialDaysOn, dayStatus } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
-import { weekLabel, longDate, shortDate } from 'c/kvellDateTime';
+import { weekLabel, longDate, shortDate, addDays, weekdayOf, toMinutes, checkTimes } from 'c/kvellDateTime';
 import { compareNames } from 'c/coveragePlaces';
 
 const GUTTER_PX = 64;

@@ -7,12 +7,12 @@
  * connector reuse it unchanged.
  */
 
-import { toMinutes, toTime, dayStatus, usualRoomBlocks } from 'c/coverageRules';
+import { dayStatus, usualRoomBlocks } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { word, Word, plural, Plural } from 'c/kvellWords';
 import { NO_NAME, spoken, problemStretches, needsText, closedDayText, programsRunText, programPlaceText, underLine, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder, compareNames } from 'c/coveragePlaces';
-import { longDate, fullDate } from 'c/kvellDateTime';
+import { longDate, fullDate, toMinutes, toTime } from 'c/kvellDateTime';
 
 const STEP = 5;
 

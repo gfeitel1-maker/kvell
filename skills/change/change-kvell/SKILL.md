@@ -57,7 +57,8 @@ How it fits together, in five lines:
   computer and Kvell on Cloudflare. A change to one is a change to both.
 - Kvell on one computer and on Cloudflare answer the screens' calls to Salesforce in `core/door/host.js`. A new or changed
   call is a change there too; a test fails until it is.
-- `coverageRules` works out the day. It has no Salesforce code; keep it so.
+- `coverageRules` works out the day. It has no Salesforce code; keep it so. Screens ask it only through
+  `kvellRules`, its one doorway, and take plain date and time helpers from `kvellDateTime`; a test holds them to it.
 - A center's own words ("room", "cover") come from `kvellWords`, never typed into a screen.
 
 Files that mention a `wiki` folder mean notes kept by Kvell's builders. They don't come with the code;
