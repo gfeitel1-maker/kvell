@@ -2534,3 +2534,213 @@ describe('SHOW-134 round 4: a new teacher or block refused, or answered late, is
         expect(JSON.stringify(changes(saved)[1])).toContain('10:45');
     });
 });
+
+/*
+ * The teacher's editor and a block's form share one status line (kvellEditorSession's slots): it says
+ * "Saving…" while either waits, and a failure until that editor saves or is dealt with, so "Saved."
+ * never stands while something isn't (SHOW-134). Also the saves answered after their editor has gone.
+ */
+describe('SHOW-134 the teacher, a block and the status line they share', () => {
+    const status = (el) => $(el, '.status').textContent;
+    const tokenOf = (handler, i) => changes(handler)[i].token;
+
+    test('TEACH-4 TEACH-9 SHOW-134 the status line says "Saving…" while the teacher or a block waits, and a block\'s failure until it is dealt with, whatever else saves', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        await openBlock(el, 'b6');
+        await type(el, '[data-form] [data-field="end"]', '12:45');
+        expect([saved.mock.calls.length, status(el)]).toEqual([2, 'Saving…']);
+        // The teacher's answer while the block's save still waits: still saving.
+        el.saved = { token: tokenOf(saved, 0), ok: true };
+        await flush();
+        expect(status(el)).toBe('Saving…');
+        // The block refused: its words, and its form keeps what was typed.
+        el.saved = { token: tokenOf(saved, 1), ok: false, error: 'No.' };
+        await flush();
+        expect([status(el), $(el, '[data-form] [data-field="end"]').value]).toEqual(["The block on Monday wasn't saved.", '12:45']);
+        // The teacher saved again: the block's failure stays on the line, since it still isn't saved.
+        await type(el, '[data-field="mobile"]', '555-0100');
+        el.saved = { token: tokenOf(saved, 2), ok: true };
+        await flush();
+        expect([status(el), Boolean($(el, '[data-action="retry-block"]'))]).toEqual(["The block on Monday wasn't saved.", true]);
+        // Dealt with: Try again saves it, and then the line can say "Saved."
+        $(el, '[data-action="retry-block"]').click();
+        await flush();
+        el.saved = { token: tokenOf(saved, 3), ok: true };
+        await flush();
+        expect(status(el)).toBe('Saved.');
+    });
+
+    test('TEACH-4 SHOW-134 a save refused after its block form closed stays on the line, naming the block and what to do, until the block is opened again', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await openBlock(el, 'b6');
+        await type(el, '[data-form] [data-field="end"]', '12:45');
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        el.saved = { token: tokenOf(saved, 0), ok: false, error: 'No.' };
+        await flush();
+        expect(status(el)).toBe("The block on Monday wasn't saved. Open it again to finish.");
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        expect(status(el)).toBe('Saving…');
+        el.saved = { token: tokenOf(saved, 1), ok: true };
+        await flush();
+        expect(status(el)).toBe("The block on Monday wasn't saved. Open it again to finish.");
+        await openBlock(el, 'b6');
+        expect([$(el, '[data-form] [data-field="end"]').value, Boolean($(el, '[data-action="retry-block"]'))]).toEqual(['12:45', true]);
+        expect(status(el)).not.toContain('Open it again');
+    });
+
+    test('TEACH-4 SHOW-134 a closed block\'s failure leaves the line once it is dealt with, even after the screen carried the line forward', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await openBlock(el, 'b6');
+        await type(el, '[data-form] [data-field="end"]', '12:45');
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        el.saved = { token: tokenOf(saved, 0), ok: false, error: 'No.' };
+        await flush();
+        const failed = "The block on Monday wasn't saved. Open it again to finish.";
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        el.saved = { token: tokenOf(saved, 1), ok: true };
+        await flush();
+        // Another block opened and closed unchanged: the line is carried forward as it is.
+        await openBlock(el, 'b1');
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        expect(status(el)).toBe(failed);
+        // Dealt with: opened again, then Try again saves it.
+        await openBlock(el, 'b6');
+        expect(status(el)).not.toBe(failed);
+        $(el, '[data-action="retry-block"]').click();
+        await flush();
+        el.saved = { token: tokenOf(saved, 2), ok: true };
+        await flush();
+        expect(status(el)).toBe('Saved.');
+    });
+
+    test('TEACH-4 SHOW-134 a block form refused while open, then closed, stays on the line as not saved until it is opened again', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await openBlock(el, 'b6');
+        await type(el, '[data-form] [data-field="end"]', '12:45');
+        el.saved = { token: tokenOf(saved, 0), ok: false, error: 'No.' };
+        await flush();
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        el.saved = { token: tokenOf(saved, 1), ok: true };
+        await flush();
+        const failed = "The block on Monday wasn't saved. Open it again to finish.";
+        expect(status(el)).toBe(failed);
+        await openBlock(el, 'b6');
+        expect([$(el, '[data-form] [data-field="end"]').value, status(el) === failed]).toEqual(['12:45', false]);
+    });
+
+    test('TEACH-4 SHOW-134 an Undo\'s answer takes "Saved." off the line', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        el.saved = { token: tokenOf(saved, 0), ok: true };
+        await flush();
+        expect(status(el)).toBe('Saved.');
+        el.saved = { token: 'undo-1', ok: true };
+        await flush();
+        expect(status(el)).toBe('');
+    });
+
+    test('TEACH-10 SHOW-134 a new block made after its form closed, with a change kept behind it: opening the block that arrived brings the change back and saves it to that block', async () => {
+        const data = center();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        daySection(el, 3).querySelector('[data-action="add-block"]').click();
+        await flush();
+        await type(el, '[data-form] [data-field="kind"]', 'break');
+        await type(el, '[data-form] [data-field="start"]', '10:00');
+        await type(el, '[data-form] [data-field="end"]', '10:30');
+        expect(saved).toHaveBeenCalledTimes(1);
+        await type(el, '[data-form] [data-field="end"]', '10:45'); // finished while the add waits
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        el.data = { ...data, usualBlocks: [...data.usualBlocks, block('nb', 't-ana', 'break', 3, '10:00', '10:30', { effectiveFrom: MONDAY })] };
+        el.saved = { token: tokenOf(saved, 0), ok: true };
+        await flush();
+        const later = "Your last change to the new block on Wednesday isn't saved yet. Open it again to finish.";
+        expect(status(el)).toBe(later);
+        // Not saved: another save's "Saved." doesn't take its place, until the block is opened.
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        el.saved = { token: tokenOf(saved, 1), ok: true };
+        await flush();
+        expect(status(el)).toBe(later);
+        await openBlock(el, 'nb');
+        expect($(el, '[data-form] [data-field="end"]').value).toBe('10:45');
+        expect(status(el)).not.toBe(later);
+        expect(changes(saved)[2]).toMatchObject({ type: 'saveRecord', kind: 'usualBlock', record: { id: 'nb', end: '10:45' } });
+    });
+
+    test('TEACH-6 SHOW-134 a new teacher refused, yet in the records by the name sent, becomes the teacher being changed, so they are never added twice', async () => {
+        const data = center();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        $(el, '[data-action="add"]').click();
+        await flush();
+        await type(el, '[data-field="name"]', 'Gil New');
+        $(el, '[data-action="create"]').click();
+        await flush();
+        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        el.saved = { token: tokenOf(saved, 0), ok: false, error: 'Timed out.' };
+        await flush();
+        expect([$(el, '[data-panel="details"] h2').textContent, $(el, '[data-action="create"]'), status(el)]).toEqual(['Gil New', null, "Gil New wasn't saved."]);
+        await type(el, '[data-field="mobile"]', '555-0111');
+        expect(changes(saved)[1]).toMatchObject({ record: { id: 't-gil', mobile: '555-0111' } });
+    });
+
+    test('TEACH-9 SHOW-134 a block saved but not found where it was sent closes its form; the line says "Saved."', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await openBlock(el, 'b6');
+        await type(el, '[data-form] [data-field="end"]', '12:45');
+        el.data = center({ usualBlocks: center().usualBlocks.filter((b) => b.id !== 'b6') });
+        el.saved = { token: tokenOf(saved, 0), ok: true };
+        await flush();
+        expect([$(el, '[data-form]'), status(el)]).toEqual([null, 'Saved.']);
+    });
+
+    test('TEACH-44 Move… pressed again while its save waits sends nothing; refused after its form was put away, the line says so, naming the teacher and the block', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await openBlock(el, 'b5');
+        $(el, '[data-form] [data-action="move-block"]').click();
+        await flush();
+        const weekday = $(el, '[data-form] [data-field="weekday"]');
+        weekday.value = '3';
+        weekday.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        $(el, '[data-action="save-block"]').click();
+        await flush();
+        $(el, '[data-action="save-block"]').click();
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(1);
+        expect(status(el)).toBe('Moving Toddlers to Wednesday, 7:00 AM to 6:00 PM, from today on.');
+        // The Move still unanswered: a teacher's save doesn't make the line say "Saved."
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        el.saved = { token: tokenOf(saved, 1), ok: true };
+        await flush();
+        expect(status(el)).toBe('Saving…');
+        $(el, '[data-form] [data-action="cancel-block"]').click();
+        await flush();
+        expect([$(el, '[data-form]'), status(el)]).toEqual([null, 'Saving…']);
+        el.saved = { token: tokenOf(saved, 0), ok: false, error: 'No.' };
+        await flush();
+        expect(status(el)).toBe("Ana Example's block on Tuesday (Toddlers) wasn't moved: No.");
+    });
+});

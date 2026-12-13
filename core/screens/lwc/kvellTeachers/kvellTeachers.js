@@ -5,8 +5,9 @@ import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate, checkTimes, isDate } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning } from 'c/kvellUsualSchedule';
-import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, latestRecords, NOT_SAVED_YET, undid } from 'c/kvellAutosave';
+import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat } from 'c/kvellUsualSchedule';
+import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved, failedAway } from 'c/kvellEditorSession';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria, emailError } from 'c/kvellFieldErrors';
@@ -55,6 +56,9 @@ const SCHEDULE_SAVING = 'Still saving. Please try again in a moment.';
 
 const blockKey = (teacherId, form) => `teachers:block:${teacherId}:${form.id ?? `new-${form.day}`}`;
 
+/** No editor open, with the block form's slot (kvellEditorSession). */
+const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key: '', editing: null } } });
+
 /**
  * The Teachers screen (D76): every teacher in a list on the left, with their usual rooms, their role
  * and, when the role doesn't say it, whether they are qualified as lead (a separate thing, D74),
@@ -96,16 +100,39 @@ const blockKey = (teacherId, form) => `teachers:block:${teacherId}:${form.id ?? 
  * part way leaves the old schedule standing); `navigate` { screen: 'teacher', teacherId }.
  */
 export default class KvellTeachers extends LightningElement {
-    // teacher: the chosen teacher's editor (kvellAutosave); block: the open block form's.
+    // session (kvellEditorSession): the chosen teacher's editor, the open block form's in its slot
+    // `block`, the saves of editors closed while they waited, and the one status line, which says
+    // "Saving…" while either editor waits and a failure until it is dealt with (SHOW-134). `teacher`,
+    // `block` and `status` are read from it, set only through `update`.
     // today: the day the screen works from (a new school year's first day while one is prepared, TEACH-58); realToday: the center's.
-    state = { data: undefined, today: undefined, realToday: undefined, from: '', query: '', chosenId: null, teacher: null, block: null, copying: false, removing: NOT_ASKING, drop: null, justSaved: null, status: '' };
+    state = { data: undefined, today: undefined, realToday: undefined, from: '', query: '', chosenId: null, session: NO_TEACHERS_SESSION, teacher: null, block: null, copying: false, removing: NOT_ASKING, drop: null, justSaved: null, status: '' };
     view = buildView(this.state);
-    actions = NO_SAVES; // the actions sent and not yet answered: Move…, Copy…, a drop, Remove, Copy the first day
-    away = NO_SAVES; // saves of an editor closed or replaced while they waited: still answered here (SHOW-134)
     rowDrag = null; // a block row being dragged: { id, pointerId, x, y, dragging }
     focusNext = null; // where focus goes after the next render
     wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
     _saved;
+
+    /** Saves of an editor closed or replaced while they waited: still answered here (SHOW-134), held by the session. */
+    get away() {
+        return this.state.session.away;
+    }
+    set away(saves) {
+        this.take(withAway(this.state.session, saves));
+    }
+
+    /** The actions sent and not yet answered (Move…, Copy…, a drop, Remove, Copy the first day): the status line counts them. */
+    get actions() {
+        return this.state.session.actions ?? NO_SAVES;
+    }
+    set actions(saves) {
+        this.take(withActions(this.state.session, saves));
+    }
+
+    /** The session as it now is, with what is read from it, and the view drawn again. */
+    take(s) {
+        this.state = { ...this.state, session: s, teacher: s.editing, block: slot(s, 'block').editing, status: s.status };
+        this.view = buildView(this.state);
+    }
 
     @api
     get data() {
@@ -175,28 +202,44 @@ export default class KvellTeachers extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
-        if (undid(value) && this.state.status === SAVED) this.update({ status: '' }); // SHOW-134: an Undo makes "Saved." stale
         if (!value) return;
-        if (this.answerTeacher(value) || this.answerBlockSave(value) || this.answerClosed(value)) return;
-        this.answerAction(value);
+        // The session hears it for whichever editor's save it is (an Undo makes "Saved." stale, SHOW-134).
+        const heard = hear(this.state.session, value, (key) => this.storedFor(key));
+        this.update({ session: heard.session });
+        const { settled } = heard;
+        if (!settled) this.answerAction(value);
+        else if (heard.away) this.answerClosed(settled, heard.change);
+        else if (heard.slot === 'block') this.answerBlockSave(settled);
+        else this.answerTeacher(settled);
+    }
+
+    /** The teacher (or block) open under `key`, as the records hold it now, in its editor's shape. */
+    storedFor(key) {
+        if (key === this.state.session.key) {
+            const id = this.state.teacher?.ed.draft.id;
+            const record = id && this.teachers().find((t) => t.id === id);
+            return record ? draftOf(record, this.state.today) : undefined;
+        }
+        const held = this.state.block?.ed.draft;
+        const stored = held?.id && !held.mode && this.blockById(held.id);
+        return stored ? formOfBlock(stored, held.key) : undefined;
     }
 
     /**
-     * The answer to a save of an editor closed (or replaced) while it waited: still said here,
-     * "Saved." or that it wasn't saved, and a refused draft is kept as typed, so opening that
-     * teacher or block again brings it back (SHOW-134).
+     * The answer to a save of an editor closed (or replaced) while it waited: said by the session,
+     * "Saved." or that it wasn't saved, and a refused draft kept as typed, so opening that teacher or
+     * block again brings it back (SHOW-134).
      */
-    answerClosed(value) {
-        const out = answerAway(this.away, value);
-        if (!out.settled) return false;
-        this.away = out.saves;
-        const { settled } = out;
-        if (out.kept) keep(settled.key, out.kept);
+    answerClosed(settled, change) {
         // A change finished after it and kept: sent now that the first is saved (SHOW-134).
-        if (out.change) this.send(out.change);
+        if (change) this.send(change);
+        // Kvell's own words for a new block, mid-sentence: "Your last change to the new block on …".
+        if (settled.kind === 'block' && settled.isNew) {
+            const later = `Your last change to ${settled.name} `;
+            this.take(moved(this.state.session, settled.key, settled.key, (w) => w.replace(later, `Your last change to ${settled.name.replace(/^The /, 'the ')} `)));
+        }
         if (settled.ok && settled.isNew) this.rekeyLater(settled);
-        this.update({ status: out.status, ...(settled.ok && settled.lands ? { justSaved: settled.lands } : {}) });
-        return true;
+        if (settled.ok && settled.lands) this.update({ justSaved: settled.lands });
     }
 
     /**
@@ -212,6 +255,7 @@ export default class KvellTeachers extends LightningElement {
             if (!made) return;
             letGo(settled.key);
             keep(teacherKey(made.id), { draft: { ...later.draft, id: made.id }, baseline: draftOf(made, this.state.today) });
+            this.take(moved(this.state.session, settled.key, teacherKey(made.id)));
             return;
         }
         const mine = currentBlocks(this.state.data, settled.teacherId, this.state.today);
@@ -220,6 +264,7 @@ export default class KvellTeachers extends LightningElement {
         letGo(settled.key);
         const form = { ...later.draft, id: landed.id };
         keep(blockKey(settled.teacherId, form), { draft: form, baseline: formOfBlock(landed, form.key) });
+        this.take(moved(this.state.session, settled.key, blockKey(settled.teacherId, form)));
     }
 
     /** An editor going while its save waits hands that save to the screen, which still answers it. */
@@ -245,17 +290,12 @@ export default class KvellTeachers extends LightningElement {
         return { ...start(values), ed, saves: mine, again: true, status: SAVING };
     }
 
-    /** The answer to a teacher's autosave: a new one that arrived becomes the teacher being changed. */
-    answerTeacher(value) {
-        if (!this.state.teacher) return false;
-        const id = this.state.teacher.ed.draft.id;
-        const record = id && this.teachers().find((t) => t.id === id);
-        const { st, settled } = answer(this.state.teacher, value, record ? draftOf(record, this.state.today) : undefined);
-        if (!settled) return false;
+    /** The answer to a teacher's autosave, heard: a new one that arrived becomes the teacher being changed. */
+    answerTeacher(settled) {
+        const st = this.state.teacher;
         if (!settled.isNew) {
-            this.update({ teacher: st, status: st.status });
             if (settled.again) this.finishTeacher();
-            return true;
+            return;
         }
         // The teacher who arrived: new since the add was sent, with the name sent.
         const made = madeBy(this.teachers(), settled.known, (t) => nameOf(t) === settled.draft.name.trim());
@@ -265,10 +305,8 @@ export default class KvellTeachers extends LightningElement {
                 this.focusNext = '[data-action="add"]';
                 letGo(teacherKey(null));
                 this.update({ teacher: null, block: null, status: `Added ${settled.name}.` });
-                return true;
             }
-            this.update({ teacher: st, status: st.status });
-            return true;
+            return;
         }
         // Typing since the add was sent stays, now aimed at the teacher who arrived; a new one
         // refused yet made (in part) is changed from now on, so it is never added twice.
@@ -278,37 +316,27 @@ export default class KvellTeachers extends LightningElement {
         letGo(teacherKey(null));
         this.update({ chosenId: made.id, teacher: next, block: null, status: next.status });
         if (settled.again) this.finishTeacher();
-        return true;
     }
 
-    /** The answer to a block form's autosave: the form stays open, now on the block the change landed on. */
-    answerBlockSave(value) {
-        if (!this.state.block) return false;
-        const held = this.state.block.ed.draft;
-        const stored = held.id && !held.mode && this.blockById(held.id);
-        const { st, settled } = answer(this.state.block, value, stored ? formOfBlock(stored, held.key) : undefined);
-        if (!settled) return false;
+    /** The answer to a block form's autosave, heard: the form stays open, now on the block the change landed on. */
+    answerBlockSave(settled) {
+        const st = this.state.block;
         const form = st.ed.draft;
         if (!settled.ok) {
-            if (form.id && !this.blockById(form.id)) {
-                this.closeBlock('That block was changed elsewhere, so nothing was saved.');
-                return true;
-            }
-            this.update({ block: st, status: st.status });
-            return true;
+            if (form.id && !this.blockById(form.id)) this.closeBlock('That block was changed elsewhere, so nothing was saved.');
+            return;
         }
         const mine = currentBlocks(this.state.data, this.state.chosenId, this.state.today);
         const landed = mine.find((b) => b.id === form.id && sameBlock(b, settled.lands)) ?? madeBy(mine, settled.known, (b) => sameBlock(b, settled.lands));
         if (!landed) {
             // Saved, but not found where it was sent: the form closes, and the row it landed on says Saved.
             this.closeBlock(st.status, this.landedFocus(settled.lands), { justSaved: settled.lands });
-            return true;
+            return;
         }
         const ed = { draft: { ...form, id: landed.id }, baseline: { ...st.ed.baseline, id: landed.id } };
         // The row it landed on says "Saved" (U7) once the form closes.
         this.update({ block: { ...st, ed }, status: st.status, justSaved: settled.lands });
         if (settled.again) this.finishBlock();
-        return true;
     }
 
     /** The answer to an action (Move…, Copy…, a drop, Remove, Copy the first day): said in words; a Move or Copy form closes on yes. */
@@ -318,7 +346,11 @@ export default class KvellTeachers extends LightningElement {
         this.actions = saves;
         const words = settled.ok ? settled.done : failedWords(settled.failed, value.error);
         if (settled.key) {
-            if (this.state.block?.ed.draft.key !== settled.key) return; // that form was closed or replaced meanwhile
+            // That form was closed or replaced meanwhile: a refusal is still said, naming whose block (TEACH-44).
+            if (this.state.block?.ed.draft.key !== settled.key) {
+                if (!settled.ok) this.update({ status: failedWords(settled.closedFailed, value.error) });
+                return;
+            }
             if (settled.ok) this.closeBlock(words, this.landedFocus(settled.lands), { justSaved: settled.lands });
             else this.update({ status: words });
             return;
@@ -374,7 +406,7 @@ export default class KvellTeachers extends LightningElement {
     /** Saves handed to the frame when this screen last went, still waiting: back here (SHOW-134). */
     connectedCallback() {
         this.connected = true;
-        this.away = merge(this.away, takeOrphans((key) => key.startsWith('teachers:')));
+        this.state = { ...this.state, session: arrive(this.state.session, 'teachers:') };
     }
 
     /**
@@ -389,9 +421,18 @@ export default class KvellTeachers extends LightningElement {
     }
 
     update(changes) {
+        // The editors and the status line go into the session, which says what the line shows.
+        const { session, teacher, block, status, ...rest } = changes;
+        let s = session ?? this.state.session;
+        if ('teacher' in changes) s = { ...s, key: teacher ? teacherKey(teacher.ed.draft.id) : '', editing: teacher };
+        if ('block' in changes) {
+            const chosenId = 'chosenId' in changes ? changes.chosenId : this.state.chosenId;
+            const key = block && !block.ed.draft.mode ? blockKey(chosenId, block.ed.draft) : '';
+            s = inSlot(s, 'block', (v) => ({ ...v, key, editing: block }));
+        }
         // A block's "Remove it?" is asked again; anything done meanwhile resets it.
-        this.state = { ...this.state, removing: NOT_ASKING, ...changes };
-        this.view = buildView(this.state);
+        this.state = { ...this.state, removing: NOT_ASKING, ...rest };
+        this.take(say(s, 'status' in changes ? status : s.status));
     }
 
     /**
@@ -506,6 +547,11 @@ export default class KvellTeachers extends LightningElement {
             return '';
         }
         keep(blockKey(this.state.chosenId, form), keptOf(next));
+        // Refused while open and now put away: not saved, for the line, until it is opened again (TEACH-4).
+        if (heldReason(next) === 'refused') {
+            const words = `${blockName(form, weekdayNumber(next.ed.baseline.weekday ?? form.weekday))} wasn't saved. Open it again to finish.`;
+            this.take(failedAway(this.state.session, blockKey(this.state.chosenId, form), words));
+        }
         if (!form.id && making) return '';
         if (!form.id) return `The new block on ${DAY_NAMES[form.day]} isn't added yet.`;
         const day = weekdayNumber(next.ed.baseline.weekday);
@@ -929,7 +975,7 @@ export default class KvellTeachers extends LightningElement {
             this.closeBlock(plan.said, this.blockOpener());
             return;
         }
-        this.sendAction(plan.change, { key: form.key, blockId: form.id, done: plan.done, failed: plan.failed, lands: plan.lands });
+        this.sendAction(plan.change, { key: form.key, blockId: form.id, done: plan.done, failed: plan.failed, closedFailed: this.closedFailed(form), lands: plan.lands });
         this.update({ block: { ...this.state.block, errors: {} }, status: plan.said });
     }
 
@@ -1055,6 +1101,15 @@ export default class KvellTeachers extends LightningElement {
 
     keepBlock(event) {
         this.keep(event.currentTarget.dataset.id);
+    }
+
+    /** A Move or Copy refused after its form closed: "Ana Example's block on Tuesday (Toddlers) wasn't moved". */
+    closedFailed(form) {
+        const b = this.blockById(form.id);
+        const teacher = this.teachers().find((t) => t.id === this.state.chosenId);
+        const day = weekdayNumber(b.weekday);
+        const on = isWeekday(day) ? `on ${DAY_NAMES[day]}` : "that isn't on a weekday";
+        return `${nameOf(teacher)}'s block ${on} (${blockWhat(b, this.state.data)}) wasn't ${form.mode === 'copy' ? 'copied' : 'moved'}`;
     }
 
     /** Escape on "Remove it?" keeps the block, as Keep does. */

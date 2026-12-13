@@ -13,9 +13,10 @@
  * editing } }), changed only through `inSlot`; every editor shares `away` and the status line. A slot's
  * keys start as the screen's own (`arrive`'s `mine`), so its saves come back when the screen does.
  *
- * With slots, the one status line speaks for every editor (SHOW-134, honest saves): "Saving…" while
- * any editor's save waits; an editor's failure (refused, or not known to have saved) stays until that
- * editor saves or is dealt with (cancelled, opened again); only then what the last call said. A
+ * With slots, the one status line speaks for every editor (SHOW-134, honest saves): "Saved." never
+ * stands while something isn't. While any editor's save waits it says "Saving…"; an editor's failure
+ * (refused, or not known to have saved) comes back in place of "Saved." until that editor saves or is
+ * dealt with (cancelled, opened again). Other words the screen says about what just happened stand. A
  * session without slots says what the last call said, as it always has.
  *
  *   arrive(s, mine)              -> the screen is shown: its saves handed to the frame when it last
@@ -62,6 +63,12 @@
  *   inSlot(s, name, call)        -> `call(view)` changes the editor in slot `name` with the calls
  *                                   above (open, type, save, cancel…), in one go, and its answer comes
  *                                   back with the session as a whole in place of the view
+ *   withAway(s, saves)           -> for a screen that hands saves away itself: they are the session's
+ *   withActions(s, saves)        -> the screen's own sends not yet answered, counted by the line
+ *   failedAway(s, key, words)    -> the refused editor under `key` closed: not saved for the line
+ *                                   until its record is opened again
+ *   moved(s, from, to, words?)   -> a closed record's failure follows it to its new key once made,
+ *                                   in the screen's words(old) when given
  *
  * Plain JavaScript with no Salesforce import.
  */
@@ -73,20 +80,74 @@ export const NO_SESSION = Object.freeze({ key: '', editing: null, away: NO_SAVES
 
 const slotted = (s) => Object.keys(s.slots ?? {}).length > 0;
 
-/** The status line with slots: "Saving…" while any save waits; a failure until it is dealt with; else `said`. */
+/**
+ * The status line with slots. Words the screen has just said about what happened (a refusal, "Moving
+ * …", "Still saving…") stand; but "Saved." (or nothing) never stands while a save waits ("Saving…"),
+ * the screen's own sends included, or an editor's failure isn't dealt with (its words).
+ */
 function line(s, said) {
     if (!slotted(s)) return said;
+    if (said && said !== SAVED && said !== SAVING) return said;
     const editors = [s.editing, ...Object.values(s.slots).map((x) => x.editing)].filter(Boolean);
-    if (waiting(s.away) || editors.some(isWaiting)) return SAVING;
+    if (waiting(s.away) || waiting(s.actions ?? NO_SAVES) || editors.some(isWaiting)) return SAVING;
     const failed = editors.find((e) => heldReason(e) === 'refused');
     if (failed) return failed.status;
     if (s.failed?.length) return s.failed.at(-1).status;
     return said;
 }
-const shown = (s) => (slotted(s) ? { ...s, status: line(s, s.status) } : s);
+/**
+ * With slots, `status` is the line shown and `said` the words last said: a status that differs from
+ * the line last shown is new words; the same is the line carried forward, which says nothing new, so
+ * a failure's words never outlive it. A closed editor's failure is dealt with once an editor is open
+ * on its record again (its words go too).
+ */
+function shown(s) {
+    if (!slotted(s)) return s;
+    let said = s.status !== s.shownAs ? s.status : s.said ?? s.status;
+    const open = new Set([s.key, ...Object.values(s.slots).map((x) => x.key)].filter(Boolean));
+    const dealt = (s.failed ?? []).filter((f) => open.has(f.key));
+    if (dealt.some((f) => f.status === said)) said = '';
+    const now = dealt.length ? { ...s, failed: s.failed.filter((f) => !open.has(f.key)) } : s;
+    const status = line(now, said);
+    return { ...now, said, status, shownAs: status };
+}
 
 export function say(s, status) {
     return shown({ ...s, status });
+}
+
+/** With slots: the saves of editors closed while they waited, set by a screen that handles them itself; the line counts them. */
+export function withAway(s, saves) {
+    return shown({ ...s, away: saves });
+}
+
+/** With slots: the screen's own sends (a Move, a Remove) not yet answered; the line counts them as waiting. */
+export function withActions(s, saves) {
+    return shown({ ...s, actions: saves });
+}
+
+/**
+ * The editor open under `key`, refused, closed (its draft kept by the screen): not saved for the line,
+ * in `words`, until its record is opened again.
+ */
+export function failedAway(s, key, words) {
+    // A save of it still waiting is handed away, so its answer is still heard.
+    const editor = s.key === key ? s.editing : Object.values(s.slots ?? {}).find((x) => x.key === key)?.editing;
+    const away = isWaiting(editor) ? merge(s.away, editor.saves) : s.away;
+    const slots = Object.fromEntries(Object.entries(s.slots ?? {}).map(([n, x]) => [n, x.key === key ? { key: '', editing: null } : x]));
+    const closed = s.key === key ? { ...s, key: '', editing: null, slots } : { ...s, slots };
+    return shown({ ...closed, away, failed: [...(s.failed ?? []).filter((f) => f.key !== key), { key, status: words }] });
+}
+
+/**
+ * A closed editor's record made under a new key (a new one that arrived): its failure moves with it;
+ * `words(old)`, when given, gives the screen's own words for it.
+ */
+export function moved(s, from, to, words = (w) => w) {
+    const was = (s.failed ?? []).find((f) => f.key === from);
+    if (!was) return s;
+    const now = { ...s, failed: s.failed.map((f) => (f === was ? { ...f, key: to, status: words(f.status) } : f)) };
+    return shown(s.said === was.status ? { ...now, status: words(was.status) } : now);
 }
 
 export function arrive(s, mine) {
@@ -177,7 +238,8 @@ export function hear(s, saved, stored) {
     if (gone.settled) {
         if (gone.kept) keep(gone.settled.key, gone.kept);
         const failed = (now.failed ?? []).filter((f) => f.key !== gone.settled.key);
-        if (!gone.settled.ok) failed.push({ key: gone.settled.key, status: gone.status });
+        // Refused, or saved with a later change kept and not sent: not saved, for the line.
+        if (gone.status !== SAVED && gone.status !== SAVING) failed.push({ key: gone.settled.key, status: gone.status });
         return { session: shown({ ...now, away: gone.saves, status: gone.status, failed }), settled: gone.settled, away: true, change: gone.change, slot: null };
     }
     if (now.editing) {
