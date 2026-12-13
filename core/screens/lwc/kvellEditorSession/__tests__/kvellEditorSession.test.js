@@ -1,5 +1,5 @@
 // One editing screen's editor session (SHOW-134). Every name here is invented.
-import { NO_SESSION, arrive, leave, open, putAway, close, discard, rekey, type, save, hear, follow, cancel, say } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, leave, open, putAway, close, discard, rekey, type, save, hear, follow, cancel, say, slot, put } from 'c/kvellEditorSession';
 import { SAVING, SAVED, forgetOrphans, isWaiting } from 'c/kvellAutosave';
 import { kept, keep, forgetKept } from 'c/kvellDraft';
 
@@ -149,5 +149,34 @@ describe('SHOW-134 an editing screen\'s editor session', () => {
         keep('rooms:room:new', { draft: ROOM, baseline: {} });
         rekey({ ...out, key: 'rooms:room:new' }, KEY, out.editing, { keepDraft: true });
         expect(kept('rooms:room:new')).not.toBeNull();
+    });
+
+    test('a second editor open beside the first (a teacher and one of their blocks): each saves and is answered, one status line', () => {
+        const BLOCK = 'rooms:block:b1';
+        const blockOpts = { ...opts, name: 'the block', about: { key: BLOCK } };
+        const first = sent();
+        // The block's editor, in its own slot: the same calls, on the slot's view, put back.
+        const view = type(open(slot(first.session, 'block'), BLOCK, { id: 'b1', name: 'Block', childCount: '3' }).session, 'childCount', '4');
+        const sentBlock = save(view, blockOpts);
+        const both = put(first.session, 'block', sentBlock.session);
+        expect([both.key, both.editing.ed.draft.childCount, slot(both, 'block').key, slot(both, 'block').editing.ed.draft.childCount, both.status]).toEqual([KEY, '14', BLOCK, '4', SAVING]);
+        // The block's answer settles the block; the first editor still waits for its own.
+        const heardBlock = hear(slot(both, 'block'), { token: sentBlock.change.token, ok: true });
+        expect(heardBlock.settled.ok).toBe(true);
+        const after = put(both, 'block', heardBlock.session);
+        expect([isWaiting(after.editing), isWaiting(slot(after, 'block').editing), after.status]).toEqual([true, false, SAVED]);
+        expect(hear(after, { token: first.token, ok: true }).settled.ok).toBe(true);
+        // A slot never opened is empty.
+        expect([slot(NO_SESSION, 'block').key, slot(NO_SESSION, 'block').editing]).toEqual(['', null]);
+    });
+
+    test('leaving the screen keeps what every editor hasn\'t saved, and hands every waiting save to the frame', () => {
+        const BLOCK = 'rooms:block:b1';
+        const first = sent();
+        const view = type(open(slot(first.session, 'block'), BLOCK, { id: 'b1', name: 'Block', childCount: '3' }).session, 'childCount', 'lots');
+        const both = put(first.session, 'block', save(view, { ...opts, about: { key: BLOCK } }).session);
+        leave(both);
+        expect(kept(BLOCK).draft.childCount).toBe('lots');
+        expect(hear(arrive(NO_SESSION, 'rooms:'), { token: first.token, ok: true }).away).toBe(true);
     });
 });

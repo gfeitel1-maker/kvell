@@ -4,11 +4,13 @@
  * opens, puts away, closes, hears answers and leaves the same way. A session is a plain value,
  * never changed in place:
  *
- *   { key, editing, away, status }
+ *   { key, editing, away, status, slots? }
  *
  * `key` is where the open editor's draft is kept (kvellDraft's keep), '' with none open; `editing`
  * the open editor (null with none); `away` the saves of editors closed while they waited, still
- * answered here; `status` the status line's words.
+ * answered here; `status` the status line's words. A screen with more than one editor open at once
+ * (a teacher and one of their blocks) keeps each other one in a named slot (`slots`: { name: { key,
+ * editing } }); every editor shares `away` and the status line.
  *
  *   arrive(s, mine)              -> the screen is shown: its saves handed to the frame when it last
  *                                   went (keys starting with `mine`, or passing it as a test) come
@@ -47,6 +49,10 @@
  *   cancel(s)                    -> back to what is saved, the kept draft let go (a new record has
  *                                   nothing saved to go back to: the screen closes it instead)
  *   say(s, status)               -> the status line says `status`
+ *   slot(s, name)                -> the session as the editor in slot `name` sees it: every call
+ *                                   above works on it; put it back with `put` before any other call
+ *   put(s, name, view)           -> `view` (from slot(s, name), after calls) back in its slot, its
+ *                                   waiting saves and status line shared again
  *
  * Plain JavaScript with no Salesforce import.
  */
@@ -66,8 +72,9 @@ export function arrive(s, mine) {
 }
 
 export function leave(s) {
-    if (notSaved(s.editing)) keep(s.key, keptOf(s.editing));
-    handOff(merge(s.away, s.editing?.saves));
+    const editors = [s, ...Object.values(s.slots ?? {})];
+    for (const e of editors) if (notSaved(e.editing)) keep(e.key, keptOf(e.editing));
+    handOff(editors.reduce((away, e) => merge(away, e.editing?.saves), s.away));
     return { ...s, away: NO_SAVES };
 }
 
@@ -153,4 +160,13 @@ export function follow(s, stored, who) {
 export function cancel(s) {
     letGo(s.key);
     return { ...s, editing: cancelEditor(s.editing), status: '' };
+}
+
+export function slot(s, name) {
+    const own = s.slots?.[name];
+    return { ...s, key: own?.key ?? '', editing: own?.editing ?? null };
+}
+
+export function put(s, name, view) {
+    return { ...view, key: s.key, editing: s.editing, slots: { ...s.slots, [name]: { key: view.key, editing: view.editing } } };
 }
