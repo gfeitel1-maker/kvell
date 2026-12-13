@@ -17,11 +17,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    [private-locations](../private-locations/SKILL.md) instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
    `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 20`.
    It changes nothing. Fix every component failure it lists, then repeat.
-   A change that adds a new kind of record (a new object) fails here in KvellAccessTest with "sObject
-   type '…' is not supported": its tests' admins get Kvell Admin as the org holds it, without the new
-   object. Deploy the objects and Kvell Admin alone first (no Apex, so no tests run):
-   `sf project deploy start --target-org kvell --wait 20 --source-dir salesforce/force-app/main/default/objects --source-dir salesforce/force-app/main/default/permissionsets/Kvell_Admin.permissionset-meta.xml`,
-   then dry-run again.
+   A change that adds a new object: see the last note below first.
 3. **Deploy.** The same command without `--dry-run`. Then run the Apex tests on their own:
    `sf apex run test --target-org kvell --test-level RunLocalTests --wait 20`. A deploy once
    reported every test passing while two failed when run alone, so done means `Status: Succeeded`
@@ -117,6 +113,11 @@ Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignor
 
 Things an org refused that local checks missed, now guarded by `salesforce/metadata.test.js`:
 - `startingNumber` belongs inside `<nameField>`, not at the object level.
-- A new object that an Apex test queries in user mode must already be in the org: deploy
+- A new object that an Apex test queries in user mode must already be in the org, or the dry run
+  and the deploy fail in KvellAccessTest with "sObject type '…' is not supported" (its test admins get
+  the permission sets as the org holds them). In an org that already has Kvell, deploy
   `salesforce/force-app/main/default/objects` and `salesforce/force-app/main/default/permissionsets` first
-  (`--source-dir` each), then the full deploy with tests.
+  (`--source-dir` each, `--target-org kvell`), then the dry run and the full deploy with tests. That
+  first deploy holds no Apex, so it runs no tests, but it is real: it leaves the new objects, empty, in
+  the org. It works only when the permission sets name no class, tab or app the org doesn't have yet;
+  otherwise add those with more `--source-dir`, and their tests then run in it.
