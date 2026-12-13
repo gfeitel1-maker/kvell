@@ -71,6 +71,28 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
 
 ## 4. Make the change
 
+Work this way throughout, whoever makes the change. A practice named in brackets is also a skill some
+AI tools have: if yours has it, use it for that part; if not, the line itself is the practice.
+
+- **Test first** (tdd): for a fix or anything new, write the test that fails without it, watch it fail,
+  then make it pass.
+- **Pin before moving** (working-with-legacy-code): before moving or reshaping code, write tests of what
+  it does today and see them pass. Then move it; the same tests must still pass.
+- **One named step at a time** (refactoring-patterns): a move is a named step that keeps what the code
+  does (extract a function, move it, rename it), with every test passing after each step. A change of
+  what Kvell does is a step of its own, never folded into a move.
+- **Small doorways** (codebase-design): when a change makes or reshapes the way one part calls another
+  (the rules, the door), keep the calls few, each doing much and hiding what is behind it. Write the
+  design in the pull request.
+- **Cause before fix** (diagnosing-bugs): when something breaks, or two versions answer differently,
+  first make it fail on demand, then fix what that shows.
+- **Kvell's words** (domain-modeling, domain-driven-design): name things in code as the protocol and the
+  screens do (room, cover, stand-in, time off, location).
+- **Skills and instructions** (writing-for-agents): a skill folder or a `CLAUDE.md` is written for an
+  agent that opens it cold: numbered steps, each meaning said once.
+- **Kvell's own rules come first** wherever one of these skills asks for more: change only what the
+  task needs, and mention, rather than fix, anything else you notice.
+
 1. Say what you understood, what people will see, and anything it would take away. Wait for a yes.
 2. Work on a branch (`git switch -c <what-it-does>`). Change only what was asked.
 3. Write the behaviour down with its test: follow `skills/change/add-protocol-statement`. Put the center's
@@ -104,9 +126,13 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
       columns that no longer line up. Fix what you find and run it again.
    4. When every change is meant, accept them from GitHub's run (screen-check, section 3) and commit the
       new approved pictures with the change.
-8. Have the change reviewed by someone (or another AI tool) who didn't make it. Give them the pictures
-   from step 7 along with the change: the changed approved pictures in the pull request, and any you
-   took by hand. Say which screens and widths they show.
+8. Have the change reviewed by someone (or another AI tool) who didn't make it. Give them the change
+   itself, not your conclusions about it, so the reading is their own. Give them the pictures from
+   step 7 too: the changed approved pictures in the pull request, and any you took by hand. Say which
+   screens and widths they show. Name the practices above that the change leaned on, for the reviewer to
+   check it against: a move, that its tests were pinned first and each step kept what Kvell does; a new
+   doorway, that it is small. The reviewer says what they found and what they didn't check, without
+   scores.
 9. Add a line to `OUR-CHANGES.md`: the date, what changed for the people using Kvell, why, who asked,
    the statements (`OURS-3`) and the main files. Commit it with the change.
 10. Carry it to every part it belongs in: [update-every-part](../update-every-part/SKILL.md).
