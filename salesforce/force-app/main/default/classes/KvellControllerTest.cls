@@ -455,10 +455,18 @@ private class KvellControllerTest {
             'sent by email, or failed saying why: ' + emailed.Status__c + ' ' + emailed.Result__c);
         Assert.areEqual(kvellAdmin.Id, emailed.Sent_By__c);
         Assert.isNotNull(emailed.Sent_At__c);
-        // Sending again sends nothing twice and changes nothing already sent.
+        // Sending again (another admin's Send a moment later, read once the first send's lock is let go)
+        // sends nothing twice, changes nothing already sent, and says so.
         Datetime first = now.get(copied.Id).Sent_At__c;
         String refused2 = sendRefusal(kvellAdmin, new List<Id>{ copied.Id });
-        Assert.isNull(refused2, 'Refused: ' + refused2);
+        Assert.areEqual('Nothing was sent: that message was already sent or set aside. Please reload the page.', refused2);
+        Kvell_Message__c setAside = draft(ana.Id, 'Copy');
+        setAside.Status__c = 'Discarded';
+        System.runAs(kvellAdmin) {
+            insert setAside;
+        }
+        Assert.areEqual('Nothing was sent: those messages were already sent or set aside. Please reload the page.',
+            sendRefusal(kvellAdmin, new List<Id>{ copied.Id, setAside.Id }));
         Kvell_Message__c again = [SELECT Status__c, Sent_At__c FROM Kvell_Message__c WHERE Id = :copied.Id];
         Assert.areEqual('Sent', again.Status__c);
         Assert.areEqual(first, again.Sent_At__c, 'a message already sent is left as it was');

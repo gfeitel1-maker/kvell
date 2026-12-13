@@ -201,7 +201,7 @@ public with sharing class KvellDoor {
         Id id = idOf(step);
         if (id != here) throw new RefusalException('That belongs to another ' + word('location', 'location') + '. Nothing was saved.');
         SObject current = locked('Kvell_Center__c', id, new List<String>(), name(step, 'It'), 'Nothing was saved.');
-        if ((Datetime) current.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(current, name(step, 'It'), 'Nothing was saved.'));
+        if (savedSince(current, seen)) throw new ChangedSinceException(changedText(current, name(step, 'It'), 'Nothing was saved.'));
         Map<String, Object> done = KvellAccess.change(id, step);
         return entry('Kvell_Center__c', id, 'whoOpens', name(step, 'It'), (Map<String, Object>) done.get('before'), (Map<String, Object>) done.get('after'));
     }
@@ -218,11 +218,12 @@ public with sharing class KvellDoor {
         }
         if (!KvellLocations.openTo(new Set<Id>{ UserInfo.getUserId() }).contains(id)) throw new RefusalException(KvellAnswers.NO_ACCESS);
         SObject current = locked('Kvell_Center__c', id, new List<String>(), name(step, 'It'), 'Nothing was saved.');
-        if ((Datetime) current.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(current, name(step, 'It'), 'Nothing was saved.'));
+        if (savedSince(current, seen)) throw new ChangedSinceException(changedText(current, name(step, 'It'), 'Nothing was saved.'));
         // What was set up there since (an age group, a special day) goes too, so it counts as a change to it (HIST-3).
+        Id me = UserInfo.getUserId();
         for (Kvell_Change__c since : [
             SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name FROM Kvell_Change__c
-            WHERE Center__c = :id AND CreatedDate > :seen WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1
+            WHERE Center__c = :id AND (CreatedDate > :seen OR (CreatedDate = :seen AND CreatedById != :me)) WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1
         ]) throw new ChangedSinceException(changedText(since, name(step, 'It'), 'Nothing was saved.'));
         return KvellLocations.remove(id, untouchedFromFile(id));
     }
@@ -302,7 +303,7 @@ public with sharing class KvellDoor {
         }
         SObject place = lockedPlace(c.Program__c != null ? c.Program__c : c.Room__c);
         String placeName = (String) place.get('Name');
-        if ((Datetime) place.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(place, placeName, 'Nothing was saved.'));
+        if (savedSince(place, seen)) throw new ChangedSinceException(changedText(place, placeName, 'Nothing was saved.'));
         String spokenTimes = spoken(c.Start_Time__c, c.End_Time__c);
         Id roomId = c.Room__c;
         Id programId = c.Program__c;
@@ -315,7 +316,7 @@ public with sharing class KvellDoor {
                 AND (Teacher__c = :c.Teacher__c OR (Room__c != null AND Room__c = :roomId) OR (Program__c != null AND Program__c = :programId))
             WITH USER_MODE
         ]) {
-            if (other.LastModifiedDate <= seen) continue;
+            if (!savedSince(other, seen)) continue;
             String otherPlace = other.Program__c != null ? other.Program__r.Name : other.Room__r.Name;
             if (other.Teacher__c == c.Teacher__c) {
                 throw new ChangedSinceException(teacher.Name + ' is already ' + word('covering', 'covering') + ' ' + otherPlace + ', '
@@ -328,14 +329,14 @@ public with sharing class KvellDoor {
         // R36, R37: a block on that weekday or on chosen dates that repeats onto the date; availability places nobody.
         for (Kvell_Usual_Block__c b : blocksOn(c.Teacher__c, c.Date__c)) {
             if (b.Kind__c == 'Available' || b.Start_Time__c >= c.End_Time__c || b.End_Time__c <= c.Start_Time__c) continue;
-            if (b.LastModifiedDate <= seen || !repeatsOnto(b, c.Date__c)) continue;
+            if (!savedSince(b, seen) || !repeatsOnto(b, c.Date__c)) continue;
             String at = b.Kind__c == 'Room' && b.Room__r != null ? 'in ' + b.Room__r.Name : 'on ' + (b.Kind__c == 'Break' ? word('break', 'break') : b.Kind__c == 'Planning' ? word('planning', 'planning time') : 'shift');
             throw new ChangedSinceException(who(b) + ' changed ' + teacher.Name + '\'s ' + word('usualSchedule', 'usual schedule') + ' ' + when(b.LastModifiedDate)
                 + '. ' + teacher.Name + ' is now ' + at + ' at that time. Nothing was saved.');
         }
         for (Kvell_Absence__c a : absencesOn(c.Teacher__c, c.Date__c)) {
             Boolean overlaps = a.Start_Time__c == null || (a.Start_Time__c < c.End_Time__c && a.End_Time__c > c.Start_Time__c);
-            if (!overlaps || a.LastModifiedDate <= seen) continue;
+            if (!overlaps || !savedSince(a, seen)) continue;
             // Never the reason (D25).
             throw new ChangedSinceException(teacher.Name + ' is now ' + word('absent', 'absent') + ' at that time. ' + who(a) + ' recorded it ' + when(a.LastModifiedDate)
                 + '. Nothing was saved.');
@@ -468,7 +469,7 @@ public with sharing class KvellDoor {
         String dayWords = Datetime.newInstanceGmt(day, Time.newInstance(12, 0, 0, 0)).formatGmt('EEE, MMM d');
         Boolean allDay = false;
         for (Kvell_Absence__c a : absencesOn(absentId, day)) {
-            if (a.LastModifiedDate > seen) {
+            if (savedSince(a, seen)) {
                 throw new ChangedSinceException(who(a) + ' changed when ' + absentName + ' is ' + word('absent', 'absent') + ' on ' + dayWords + ' '
                     + when(a.LastModifiedDate) + ' since you opened it. Nobody was put in their place. Nothing was saved.');
             }
@@ -493,7 +494,7 @@ public with sharing class KvellDoor {
             }
         }
         for (Kvell_Usual_Block__c b : blocksOn(absentId, day)) {
-            if (b.LastModifiedDate <= seen || !repeatsOnto(b, day)) continue;
+            if (!savedSince(b, seen) || !repeatsOnto(b, day)) continue;
             throw new ChangedSinceException(who(b) + ' changed ' + absentName + '\'s ' + word('usualSchedule', 'usual schedule') + ' '
                 + when(b.LastModifiedDate) + ' since you opened it. Nobody was put in their place. Nothing was saved.');
         }
@@ -597,13 +598,14 @@ public with sharing class KvellDoor {
             SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
             FROM Kvell_Program_Day__c WHERE Program__c = :programId WITH USER_MODE
         ]) {
-            if (d.LastModifiedDate > seen) throw new ChangedSinceException(daysChangedText(who(d), programName, d.LastModifiedDate));
+            if (savedSince(d, seen)) throw new ChangedSinceException(daysChangedText(who(d), programName, d.LastModifiedDate));
             dayIds.add(String.valueOf(d.Id));
         }
         String program = String.valueOf(programId);
+        Id me = UserInfo.getUserId();
         for (Kvell_Change__c e : [
             SELECT Records__c, CreatedDate, CreatedById, CreatedBy.FirstName, CreatedBy.Name
-            FROM Kvell_Change__c WHERE Center__c = :here AND CreatedDate > :seen AND Area__c = 'Setup' WITH USER_MODE ORDER BY CreatedDate LIMIT 200
+            FROM Kvell_Change__c WHERE Center__c = :here AND (CreatedDate > :seen OR (CreatedDate = :seen AND CreatedById != :me)) AND Area__c = 'Setup' WITH USER_MODE ORDER BY CreatedDate LIMIT 200
         ]) {
             for (Object raw : (List<Object>) JSON.deserializeUntyped(String.isBlank(e.Records__c) ? '[]' : e.Records__c)) {
                 Map<String, Object> r = (Map<String, Object>) raw;
@@ -787,7 +789,7 @@ public with sharing class KvellDoor {
             Map<String, Object> step = steps[i];
             SObject now = current.get(ids[i]);
             if (now == null) throw new ChangedSinceException(name(step, o) + ' was removed by someone else. Nothing was saved.');
-            if (seen != null && (Datetime) now.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(now, name(step, o), 'Nothing was saved.'));
+            if (seen != null && savedSince(now, seen)) throw new ChangedSinceException(changedText(now, name(step, o), 'Nothing was saved.'));
             Map<String, Object> given = (Map<String, Object>) step.get('fields');
             SObject record = Schema.getGlobalDescribe().get(o).newSObject(ids[i]);
             Map<String, Object> before = new Map<String, Object>();
@@ -815,7 +817,7 @@ public with sharing class KvellDoor {
         for (Integer i = 0; i < steps.size(); i++) {
             SObject now = current.get(ids[i]);
             if (now == null) throw new ChangedSinceException(name(steps[i], o) + ' was removed by someone else. Nothing was saved.');
-            if (seen != null && (Datetime) now.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(now, name(steps[i], o), 'Nothing was saved.'));
+            if (seen != null && savedSince(now, seen)) throw new ChangedSinceException(changedText(now, name(steps[i], o), 'Nothing was saved.'));
         }
         Map<Id, List<Kvell_Special_Day_Room__c>> roomsOf = new Map<Id, List<Kvell_Special_Day_Room__c>>();
         List<Kvell_Special_Day_Room__c> rooms = new List<Kvell_Special_Day_Room__c>();
@@ -973,7 +975,7 @@ public with sharing class KvellDoor {
             names.add(field);
         }
         SObject current = locked(o, id, names, name(step, o), 'Nothing was saved.');
-        if (seen != null && (Datetime) current.get('LastModifiedDate') > seen) {
+        if (seen != null && savedSince(current, seen)) {
             throw new ChangedSinceException(changedText(current, name(step, o), 'Nothing was saved.'));
         }
         SObject record = Schema.getGlobalDescribe().get(o).newSObject(id);
@@ -1000,7 +1002,7 @@ public with sharing class KvellDoor {
         if (takenOff.contains(id)) return out; // a cover this change already took off with its program day (ACT-75)
         List<String> names = storedFields(o);
         SObject current = locked(o, id, names, name(step, o), 'Nothing was saved.');
-        if (seen != null && (Datetime) current.get('LastModifiedDate') > seen) {
+        if (seen != null && savedSince(current, seen)) {
             throw new ChangedSinceException(changedText(current, name(step, o), 'Nothing was saved.'));
         }
         if (o == 'Kvell_Program__c') out.addAll(removeProgramDays(id, name(step, o)));
@@ -1062,7 +1064,7 @@ public with sharing class KvellDoor {
         ];
         for (Kvell_Room_Age_Group__c l : links) {
             String room = l.Room__r == null || String.isBlank(l.Room__r.Name) ? '(no name)' : l.Room__r.Name.trim();
-            if (seen != null && l.LastModifiedDate > seen) throw new ChangedSinceException(changedText(l, room, 'Nothing was saved.'));
+            if (seen != null && savedSince(l, seen)) throw new ChangedSinceException(changedText(l, room, 'Nothing was saved.'));
             out.add(entry('Kvell_Room_Age_Group__c', l.Id, 'delete', label, linkFields(l), null));
         }
         List<Kvell_Program__c> programs = [
@@ -1072,7 +1074,7 @@ public with sharing class KvellDoor {
         List<Kvell_Program__c> cleared = new List<Kvell_Program__c>();
         for (Kvell_Program__c p : programs) {
             String program = String.isBlank(p.Name) ? '(no name)' : p.Name.trim();
-            if (seen != null && p.LastModifiedDate > seen) throw new ChangedSinceException(changedText(p, program, 'Nothing was saved.'));
+            if (seen != null && savedSince(p, seen)) throw new ChangedSinceException(changedText(p, program, 'Nothing was saved.'));
             out.add(entry('Kvell_Program__c', p.Id, 'update', program,
                 new Map<String, Object>{ 'Age_Group__c' => p.Age_Group__c }, new Map<String, Object>{ 'Age_Group__c' => null }));
             cleared.add(new Kvell_Program__c(Id = p.Id, Age_Group__c = null));
@@ -1091,7 +1093,7 @@ public with sharing class KvellDoor {
         Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
         SObject current = locked(o, idOf(step), storedFields(o), name(step, o), 'Nothing was saved.');
         // The day itself first, so a day changed since is named before any of its covers.
-        if (seen != null && (Datetime) current.get('LastModifiedDate') > seen) {
+        if (seen != null && savedSince(current, seen)) {
             throw new ChangedSinceException(changedText(current, name(step, o), 'Nothing was saved.'));
         }
         SObject after = current.clone(true, true);
@@ -1135,7 +1137,7 @@ public with sharing class KvellDoor {
             SObject teacher = c.getSObject('Teacher__r');
             String who = teacher == null || String.isBlank((String) teacher.get('Name')) ? '(no name)' : ((String) teacher.get('Name')).trim();
             String coverLabel = who + '\'s ' + word('cover', 'cover') + ' in ' + label + ' on ' + day.format();
-            if (seen != null && (Datetime) c.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(c, coverLabel, 'Nothing was saved.'));
+            if (seen != null && savedSince(c, seen)) throw new ChangedSinceException(changedText(c, coverLabel, 'Nothing was saved.'));
             Map<String, Object> fields = new Map<String, Object>();
             for (String field : names) fields.put(field, plain(c.get(field)));
             out.add(entry('Kvell_Cover__c', c.Id, 'delete', coverLabel, fields, null));
@@ -1175,7 +1177,7 @@ public with sharing class KvellDoor {
             if (!sets.contains(c.get('Teacher__c') + ':' + c.get('Stands_In_For__c') + ':' + c.get('Date__c'))) continue;
             String coverLabel = ((String) c.getSObject('Teacher__r').get('Name')).trim() + '\'s ' + word('cover', 'cover') + ' in '
                 + ((String) c.getSObject('Stands_In_For__r').get('Name')).trim() + '\'s place on ' + ((Date) c.get('Date__c')).format();
-            if (seen != null && (Datetime) c.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(c, coverLabel, 'Nothing was saved.'));
+            if (seen != null && savedSince(c, seen)) throw new ChangedSinceException(changedText(c, coverLabel, 'Nothing was saved.'));
             Map<String, Object> fields = new Map<String, Object>();
             for (String field : names) fields.put(field, plain(c.get(field)));
             out.add(entry('Kvell_Cover__c', c.Id, 'delete', coverLabel, fields, null));
@@ -1227,7 +1229,7 @@ public with sharing class KvellDoor {
         List<SObject> gone = new List<SObject>();
         Set<String> kept = new Set<String>();
         for (SObject l : held) {
-            if (seen != null && (Datetime) l.get('LastModifiedDate') > seen) {
+            if (seen != null && savedSince(l, seen)) {
                 throw new ChangedSinceException(changedText(l, name(step, o), 'Nothing was saved.'));
             }
             String child = String.valueOf(l.get(childField));
@@ -1363,7 +1365,7 @@ public with sharing class KvellDoor {
                 String label = (String) r.get('name');
                 SObject now = current.get(ids[i]);
                 if (now == null) throw new ChangedSinceException(label + ' was removed by someone else. Nothing was undone.');
-                if ((Datetime) now.get('LastModifiedDate') > since) throw new ChangedSinceException(changedText(now, label, 'Nothing was undone.'));
+                if (savedSince(now, since)) throw new ChangedSinceException(changedText(now, label, 'Nothing was undone.'));
                 if (op == 'create') {
                     Map<String, Object> was = new Map<String, Object>();
                     if (r.get('after') != null) was.putAll((Map<String, Object>) r.get('after'));
@@ -1507,6 +1509,17 @@ public with sharing class KvellDoor {
     // ---------- words ----------
 
     /** "Jordan changed Infants 3 at 9:12 AM since you opened it. Nothing was saved." */
+    /**
+     * HIST-3: whether someone saved `record` after `seen`. Salesforce keeps when a record was saved to
+     * the whole second (and `seen` is cut to it), so a save in the very second of the read counts as
+     * after it, unless it was this admin's own: theirs was there to read, and counting it would refuse
+     * the admin's next change to what they just saved.
+     */
+    private static Boolean savedSince(SObject record, Datetime seen) {
+        Datetime saved = (Datetime) record.get('LastModifiedDate');
+        return saved > seen || (saved == seen && record.get('LastModifiedById') != UserInfo.getUserId());
+    }
+
     private static String changedText(SObject record, String label, String nothing) {
         String tail = nothing == 'Nothing was undone.' ? ' after your change. ' : ' since you opened it. ';
         return who(record) + ' changed ' + label + ' ' + when((Datetime) record.get('LastModifiedDate')) + tail + nothing;

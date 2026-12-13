@@ -177,6 +177,36 @@ private class KvellDoorTest {
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Change__c]);
     }
 
+    // HIST-3: Salesforce keeps when a record was saved to the whole second, so another admin's save in
+    // the same second as the read counts as after it; the admin's own save in that second doesn't.
+    @IsTest
+    static void anotherAdminsSaveInTheSameSecondAsTheReadIsRefusedTheAdminsOwnIsNot() {
+        User dana = admin('Dana');
+        User jordan = admin('Jordan');
+        Kvell_Room__c toddlers = room('Toddlers 1');
+        nextSecond();
+        String danaSaw = seenNow();
+        System.runAs(jordan) {
+            Assert.areEqual(true, send(roomChange(toddlers.Id, 10, fresh())).get('ok'));
+        }
+        Datetime saved = [SELECT LastModifiedDate FROM Kvell_Room__c WHERE Id = :toddlers.Id].LastModifiedDate;
+        Datetime read = (Datetime) JSON.deserialize('"' + danaSaw + '"', Datetime.class);
+        Assert.areEqual(read.getTime() / 1000, saved.getTime() / 1000, 'the test needs Jordan\'s save in the second Dana read');
+        Map<String, Object> result;
+        Map<String, Object> mine;
+        System.runAs(dana) {
+            result = send(roomChange(toddlers.Id, 12, danaSaw));
+            nextSecond();
+            Assert.areEqual(true, send(roomChange(toddlers.Id, 12, fresh())).get('ok'));
+            String iSaw = seenNow();
+            mine = send(roomChange(toddlers.Id, 14, iSaw));
+        }
+        Assert.areEqual('changed', result.get('kind'), String.valueOf(result));
+        Assert.isTrue(String.valueOf(result.get('message')).startsWith('Jordan changed Toddlers 1 '), String.valueOf(result.get('message')));
+        Assert.areEqual(true, mine.get('ok'), 'the admin\'s own save in the second they read again: ' + mine);
+        Assert.areEqual(14, room('Toddlers 1').Child_Count__c);
+    }
+
     // HIST-3
     @IsTest
     static void aRecordRemovedSinceIsRefusedAndOneNotChangedSinceSaves() {
@@ -207,6 +237,7 @@ private class KvellDoorTest {
         User dana = admin('Dana');
         User jordan = admin('Jordan');
         Kvell_Teacher__c avery = teacher('Avery Example');
+        nextSecond(); // the test's own records saved before the read, never in its second (HIST-3)
         String danaSaw = seenNow();
         nextSecond();
         System.runAs(jordan) {
@@ -233,6 +264,7 @@ private class KvellDoorTest {
         Kvell_Teacher__c avery = teacher('Avery Example');
         Kvell_Room__c infants = room('Infants 3');
         Kvell_Room__c toddlers = room('Toddlers 1');
+        nextSecond(); // the test's own records saved before the read, never in its second (HIST-3)
         String danaSaw = seenNow();
         nextSecond();
         // Another cover in the same room then, placed since.
@@ -358,7 +390,9 @@ private class KvellDoorTest {
         Assert.areEqual('changed', absenceSince.get('kind'), String.valueOf(absenceSince));
         Assert.isTrue(((String) absenceSince.get('message')).contains('changed when Ana Example is absent on Tue, Dec 8'), (String) absenceSince.get('message'));
         Assert.isTrue(((String) absenceSince.get('message')).endsWith('Nobody was put in their place. Nothing was saved.'), (String) absenceSince.get('message'));
-        // Their usual schedule for that day changed after the screen read it.
+        // Their usual schedule for that day changed after the screen read it (read a second after the
+        // absence was saved, which a read in that same second would count as since, HIST-3).
+        nextSecond();
         String danaSawAgain = seenNow();
         nextSecond();
         insert new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Room', Room__c = infants.Id, Weekday__c = 'Tuesday',

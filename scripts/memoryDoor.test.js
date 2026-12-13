@@ -134,6 +134,20 @@ describe('HIST-3 HIST-6 MSG-12 ACT-75 ACT-78 ACT-79 the in-memory door, beyond t
         expect(preview.results[0].result).toBe('Preview only.');
     });
 
+    test('MSG-12 a Send whose messages were all sent or set aside meanwhile sends nothing and says so', () => {
+        const records = clone(table.records);
+        records.messages = [
+            { Id: 'm1', Teacher__c: 't1', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Copy' },
+            { Id: 'm2', Teacher__c: 't2', Date__c: '2026-12-08', Status__c: 'Discarded', Channel__c: 'Copy' }
+        ];
+        const door = memoryDoor(records, { users: table.users });
+        expect(door.send(['m1'], 'Sent 1 message', { by: 'u2' })).toMatchObject({ ok: true });
+        const entries = door.history.length;
+        expect(door.send(['m1'], 'Sent 1 message')).toEqual({ ok: false, kind: 'refused', message: 'Nothing was sent: that message was already sent or set aside. Please reload the page.' });
+        expect(door.send(['m1', 'm2'], 'Sent 2 messages')).toEqual({ ok: false, kind: 'refused', message: 'Nothing was sent: those messages were already sent or set aside. Please reload the page.' });
+        expect(door.history).toHaveLength(entries);
+    });
+
     test('Undo once only, and never an undo itself', () => {
         const door = memoryDoor(clone(table.records));
         const done = door.apply({ seen: door.now(), label: 'Changed Twos 2', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r2', fields: { Child_Count__c: 14 } }] });
@@ -148,5 +162,44 @@ describe('HIST-3 HIST-6 MSG-12 ACT-75 ACT-78 ACT-79 the in-memory door, beyond t
         const day = { Date__c: '2026-12-05', Repeat_Until__c: '2026-12-26', Skipped_Dates__c: '2026-12-19' };
         expect(['2026-12-05', '2026-12-12', '2026-12-19', '2026-12-13', '2027-01-02'].map((d) => runsOn(day, d))).toEqual([true, true, false, false, false]);
         expect(runsOn(null, '2026-12-05')).toBe(false);
+    });
+});
+
+describe('FILE-5 ACCESS-43 HIST-1 the in-memory door makes and undoes as Salesforce does', () => {
+    test('FILE-5 every record a file brings in gets an Id of its own, whatever its fields say, as Salesforce gives it', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const opened = door.apply({ seen: door.now(), label: 'Opened a Kvell file', group: 'file:f1', location: 'c1', steps: [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Cedar Test Center' } }] });
+        expect(opened).toMatchObject({ ok: true });
+        const cedar = door.records.centers.find((c) => c.Name === 'Cedar Test Center').Id;
+        const filled = door.apply({
+            seen: door.now(), label: 'Opened a Kvell file', group: 'file:f1', location: cedar,
+            steps: [{ op: 'fill', o: 'Kvell_Room__c', records: [
+                { ref: 'x1', name: 'Pre-K 8', fields: { Id: 'dup', Name: 'Pre-K 8', Active__c: true } },
+                { ref: 'x2', name: 'Pre-K 9', fields: { Id: 'dup', Name: 'Pre-K 9', Active__c: true } }
+            ] }]
+        });
+        expect(filled).toMatchObject({ ok: true });
+        const made = door.records.rooms.filter((r) => r.Center__c === cedar);
+        expect(made.map((r) => r.Name)).toEqual(['Pre-K 8', 'Pre-K 9']);
+        expect(new Set(made.map((r) => r.Id)).size).toBe(2);
+        expect(made.map((r) => r.Id)).not.toContain('dup');
+        expect(filled.ids).toEqual({ x1: made[0].Id, x2: made[1].Id });
+    });
+
+    test('ACCESS-43 HIST-1 a change refused after choosing who can open the location leaves who can open it as it was', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users, overseers: ['u1'] });
+        const limited = door.apply({ seen: door.now(), label: 'Only the people chosen', steps: [{ op: 'whoOpens', id: 'c1', name: 'Birch Test Center', everyone: false }] });
+        expect(limited).toMatchObject({ ok: true });
+        const answer = door.apply({
+            seen: door.now(), label: 'Chose Jordan, and changed a room',
+            steps: [
+                { op: 'whoOpens', id: 'c1', name: 'Birch Test Center', add: 'u2' },
+                { op: 'update', o: 'Kvell_Room__c', id: 'r-gone', name: 'Pre-K 9', fields: { Child_Count__c: 3 } }
+            ]
+        });
+        expect(answer).toMatchObject({ ok: false, kind: 'changed' });
+        expect(door.state().chosen).toEqual([]);
+        door.actAs('u2');
+        expect(door.load().locations).toEqual([]);
     });
 });
