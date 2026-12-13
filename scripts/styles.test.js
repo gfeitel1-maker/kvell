@@ -518,3 +518,42 @@ describe('SHOW-1 Salesforce\'s own page styles never reach Kvell', () => {
         expect(used).toEqual([]);
     });
 });
+
+// SHOW-168: with the nav beside the screen (721px and wider), the first line in each column sits on one line. A browser measured it
+// (the nav's first item, the middle's first title or tab and the heading card's title at 1280 and 1440);
+// this holds the sums that put them there: each first line's words start as far under its card's top
+// edge as the nav's first item's do.
+describe('SHOW-168 the first line of each column on one line', () => {
+    const read = (c) => fs.readFileSync(path.join(lwc, c, `${c}.css`), 'utf8');
+    const shared = read('kvellStyles');
+    const space = (n) => Number(shared.match(new RegExp(`--kv-space-${n}: (\\d+)px;`))[1]);
+    const px = (v) => v.trim().replace(/var\(--kv-space-(\d)\)/g, (m, n) => space(n)).replace(/^calc\((.*)\)$/, '$1').replace(/px/g, '');
+    const value = (css, selector, prop, from = 0) => {
+        const at = css.indexOf(`${selector} {`, from);
+        expect(at).toBeGreaterThanOrEqual(0);
+        const body = css.slice(at, css.indexOf('}', at));
+        const m = body.match(new RegExp(`(?:^|\\s)${prop}: ([^;]+);`));
+        return m[1];
+    };
+    // "a b c d" padding: the top is the first part.
+    const top = (padding) => px(padding.split(/ (?![^(]*\))/)[0]).split(' - ').map(Number).reduce((a, b) => a - b);
+    const wide = shared.indexOf('@media (min-width: 721px) {', shared.indexOf('SHOW-168'));
+
+    test('SHOW-168 the nav item, a list card title and a row of tabs start their words at the same depth', () => {
+        const nav = read('kvellNav');
+        const navDepth = top(value(nav, '.nav', 'padding')) + top(value(nav, '.nav-item', 'padding'));
+        const titleDepth = top(value(shared, '.kv-list-head', 'padding-top', wide));
+        const tabsDepth = top(value(shared, '.kv-card:has(> .kv-tabs:first-child)', 'padding-top', wide)) + top(value(shared, '.kv-tabs', 'padding')) + top(value(shared, '.kv-tab', 'padding'));
+        expect([navDepth, titleDepth, tabsDepth]).toEqual([16, 16, 16]);
+    });
+
+    test('SHOW-168 the heading card\'s larger title is centred on that line', () => {
+        const heading = read('kvellHeading');
+        const at = heading.indexOf('@media (min-width: 721px) {', heading.indexOf('SHOW-168'));
+        const headingTop = top(value(heading, '.heading', 'padding-top', at));
+        // The nav's 16px words on a normal line (about 18px) are centred 16 + 9 under the edge; the
+        // title's 24px line (kv-leading-tight at 1.2rem) is centred half its line under its padding.
+        expect(shared).toMatch(/--kv-leading-tight: 1\.25;/);
+        expect(Math.abs(headingTop + 24 / 2 - (16 + 9))).toBeLessThanOrEqual(1);
+    });
+});

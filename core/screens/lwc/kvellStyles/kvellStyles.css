@@ -1426,3 +1426,20 @@ input[type='radio'] {
         width: 100%;
     }
 }
+
+/*
+ * SHOW-168: the first line of each column on one line, from 721px (the nav beside the screen) up. The nav's first item sets
+ * it: its words start 17px under the card's top edge (1px border, the nav's 8px, the item's 8px). A
+ * list card's title and a row of tabs (its card as tight under it as over it) start there too; the heading card's larger title is centred on
+ * the same line (kvellHeading). Narrower keeps its own spacing.
+ */
+@media (min-width: 721px) {
+    .kv-list-head {
+        padding-top: var(--kv-space-4);
+    }
+
+    .kv-card:has(> .kv-tabs:first-child) {
+        padding-top: var(--kv-space-1);
+        padding-bottom: var(--kv-space-1);
+    }
+}
