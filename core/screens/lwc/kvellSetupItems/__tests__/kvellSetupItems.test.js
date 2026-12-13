@@ -270,3 +270,11 @@ describe('TEACH-52 a substitute in Set up Kvell', () => {
         expect($(render(data), '[data-item="teachers"]').textContent).toContain('Eli Newman has no usual schedule.');
     });
 });
+
+describe('TEACH-61 an admin in Set up Kvell (D163)', () => {
+    test('TEACH-61 an admin with no usual week is not missing anything, as a substitute', () => {
+        const data = ready(['center']);
+        data.teachers.push({ id: 't-ida', name: 'Ida Office', role: 'admin', active: true });
+        expect($(render(data), '[data-item="teachers"] [data-action="mark-done"]')).not.toBeNull();
+    });
+});

@@ -50,7 +50,7 @@ describe('ACT-16 the change sent when a teacher is chosen, and what its answer s
         session = chooseCara(data, '15:00', '16:00', { session, token: 't2' }).session;
         session = answer(session, { token: 't2', ok: true }, { data, date: TUESDAY, where: 'grid' });
         session = answer(session, { token: 't1', ok: true }, { data, date: MONDAY, where: 'grid' });
-        expect(session.status).toBe('Cara Float is now covering Toddlers on Monday, December 7, 3:00 PM to 4:00 PM. Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM.');
+        expect(session.status).toBe('Cara Float is now covering Toddlers on Mon, Dec 7, 3:00 PM to 4:00 PM. Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM.');
     });
 
     const where = [

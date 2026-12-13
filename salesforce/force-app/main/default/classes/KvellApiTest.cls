@@ -281,7 +281,7 @@ private class KvellApiTest {
         Assert.areEqual('ask', asked.get('kind'));
         Assert.areEqual('Send 2 messages? This can\'t be undone.', asked.get('message'));
         Assert.areEqual(new List<Object>{
-            'Ana Example, Monday, December 7, marked as sent (copied by you)', 'Avery Example, Monday, December 7, marked as sent (copied by you)'
+            'Ana Example, Mon, Dec 7, marked as sent (copied by you)', 'Avery Example, Mon, Dec 7, marked as sent (copied by you)'
         }, asked.get('would'));
         Assert.areEqual(true, sent.get('ok'), String.valueOf(sent));
         Assert.areEqual(2, ((List<Object>) sent.get('results')).size());

@@ -192,6 +192,15 @@ export function describeChange(change, data) {
         const c = change.cover;
         return { label: `Added ${aWord('cover', words)}, ${nameOf(data?.teachers, c.teacherId)} in ${placeOf(c, data)}${onDay(c.date)}${atTimes(c.start, c.end)}`, area: 'Covers', action: 'Added' };
     }
+    if (change?.type === 'standIn') {
+        // ACT-76 (D163): "Put Sam Example in for Ana Example on Mon, Dec 7".
+        const c = change.standIn;
+        return { label: `Put ${nameOf(data?.teachers, c.teacherId)} in for ${nameOf(data?.teachers, c.standsInFor)}${onDay(c.date)}`, area: 'Covers', action: 'Added' };
+    }
+    if (change?.how === 'standInRemoved') {
+        // ACT-77 (D163): the stand-in's covers removed as one: "Took Sam Example out of Ana Example's place on Mon, Dec 7".
+        return { label: `Took ${nameOf(data?.teachers, change.teacherId)} out of ${nameOf(data?.teachers, change.standsInFor)}'s place${onDay(change.date)}`, area: 'Covers', action: 'Removed' };
+    }
     if (change?.type === 'sendMessages') {
         const n = change.ids?.length ?? 0;
         return { label: `Sent ${count(n, 'message', words)}`, area: 'Messages', action: 'Sent' };

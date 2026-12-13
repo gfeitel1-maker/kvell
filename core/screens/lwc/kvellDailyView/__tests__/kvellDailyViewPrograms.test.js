@@ -114,9 +114,9 @@ describe('SHOW-115 a short program stretch works as a room\'s', () => {
 
 describe('SHOW-114 SHOW-116 a closed day with a special program running', () => {
     test('SHOW-114 the closed-day sentence, then one line for each program running, then the grid of the programs alone', () => {
-        const el = render(SATURDAY, {}, { closedText: "Not open on Saturday, December 12.", nextOpenDay: '2026-12-14' });
+        const el = render(SATURDAY, {}, { closedText: "Not open on Sat, Dec 12.", nextOpenDay: '2026-12-14' });
         const card = el.shadowRoot.querySelector('.closed-day');
-        expect(card.querySelector('.closed-text').textContent).toBe("Not open on Saturday, December 12.");
+        expect(card.querySelector('.closed-text').textContent).toBe("Not open on Sat, Dec 12.");
         expect([...card.querySelectorAll('.program-runs')].map((p) => p.textContent)).toEqual(['Saturday Family Gym runs 9:00 AM to 12:00 PM.']);
         expect(card.querySelector('[data-action="next-open-day"]')).not.toBeNull();
         expect(heads(el).map((h) => h.dataset.roomId)).toEqual(['p-gym']);

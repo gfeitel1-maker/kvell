@@ -368,21 +368,38 @@ describe('Salesforce files', () => {
         expect(text(rule('Need_One_Way'), 'active')).toBe('true');
     });
 
-    test('DATA-42 R36 a usual block says how it repeats: every week by default; no weekday only on chosen dates, a rotation needs its first date, chosen dates need dates', () => {
+    test('DATA-42 R36 DATA-46 a usual block says how it repeats: every week by default, or chosen dates (no weekday, dates needed); every few weeks is kept only for old blocks, and there is no first date', () => {
         const usual = objects.find((o) => o.api === 'Kvell_Usual_Block__c');
         const f = (name) => usual.fields.find((x) => x.file === `${name}.field-meta.xml`).doc;
         const values = (doc) => [...doc.getElementsByTagName('value')].map((v) => [text(v, 'fullName'), text(v, 'default')]);
         expect(values(f('Repeats__c'))).toEqual([['Every Week', 'true'], ['Every 2 Weeks', 'false'], ['Every 3 Weeks', 'false'], ['Every 4 Weeks', 'false'], ['On Chosen Dates', 'false']]);
-        expect([text(f('First_Date__c'), 'type'), text(f('Dates__c'), 'type'), text(f('Weekday__c'), 'required')]).toEqual(['Date', 'LongTextArea', 'false']);
+        // D163: the old values stay so an old block is kept as it was, marked as no longer used.
+        const labels = [...f('Repeats__c').getElementsByTagName('value')].map((v) => text(v, 'label'));
+        expect(labels.filter((l) => l.includes('no longer used'))).toEqual(['Every 2 Weeks (no longer used)', 'Every 3 Weeks (no longer used)', 'Every 4 Weeks (no longer used)']);
+        expect(usual.fields.some((x) => x.file === 'First_Date__c.field-meta.xml')).toBe(false);
+        expect([text(f('Dates__c'), 'type'), text(f('Weekday__c'), 'required')]).toEqual(['LongTextArea', 'false']);
         expect(values(f('Kind__c')).map((v) => v[0])).toContain('Available');
         const rule = (name) => usual.rules.find((r) => r.file === `${name}.validationRule-meta.xml`).doc;
         expect(text(rule('Weekday_Needed'), 'errorConditionFormula')).toBe('NOT(ISPICKVAL(Repeats__c, "On Chosen Dates")) && ISPICKVAL(Weekday__c, "")');
-        expect(text(rule('First_Date_Needed'), 'errorConditionFormula')).toBe('(ISPICKVAL(Repeats__c, "Every 2 Weeks") || ISPICKVAL(Repeats__c, "Every 3 Weeks") || ISPICKVAL(Repeats__c, "Every 4 Weeks")) && ISBLANK(First_Date__c)');
+        expect(usual.rules.some((r) => r.file === 'First_Date_Needed.validationRule-meta.xml')).toBe(false);
         expect(text(rule('Dates_Needed'), 'errorConditionFormula')).toBe('ISPICKVAL(Repeats__c, "On Chosen Dates") && ISBLANK(Dates__c)');
         // The door's cover check reads the repeat as the rules do, and never counts availability.
         const apex = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
         expect(apex).toContain("Kind__c != 'Available'");
         expect(apex).toContain('repeatsOnto(');
+    });
+
+    test('DATA-45 R38 TEACH-61 a cover may name the absent teacher it stands in for, a lookup cleared if that teacher goes; admin is a role', () => {
+        const cover = objects.find((o) => o.api === 'Kvell_Cover__c');
+        const f = cover.fields.find((x) => x.file === 'Stands_In_For__c.field-meta.xml').doc;
+        expect(['type', 'referenceTo', 'required', 'deleteConstraint'].map((k) => text(f, k))).toEqual(['Lookup', 'Kvell_Teacher__c', 'false', 'SetNull']);
+        const perm = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === 'Kvell_Cover__c.Stands_In_For__c');
+        expect([text(perm, 'readable'), text(perm, 'editable')]).toEqual(['true', 'true']);
+        const role = objects.find((o) => o.api === 'Kvell_Teacher__c').fields.find((x) => x.file === 'Role__c.field-meta.xml').doc;
+        expect([...role.getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Lead', 'Assistant', 'Float', 'Substitute', 'Admin']);
+        // The door sets it only on a cover it makes, and checks the teacher named.
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        expect(apex).toContain('c.Stands_In_For__c = standsInFor;');
     });
 
     test('ACCESS-38 a cover names exactly one room or one special program: Salesforce refuses anything else, and so does the door in words', () => {

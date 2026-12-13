@@ -33,6 +33,8 @@ const WORD_HINTS = {
     float: 'a teacher who moves between rooms',
     substitute: 'a teacher called in to cover, with no usual week',
     substitutes: 'more than one',
+    admin: 'someone from the office put in a room when needed, with no usual week',
+    admins: 'more than one',
     usualSchedule: "a teacher's regular week",
     absent: 'as in "2 teachers absent"',
     covering: 'as in "Ana covering Pre-K"',

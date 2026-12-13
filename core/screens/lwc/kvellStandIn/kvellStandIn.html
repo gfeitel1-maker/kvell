@@ -1,0 +1,58 @@
+<template>
+    <!-- R38, SHOW-161 (D163): one person in an absent teacher's place for the whole day. -->
+    <section class="stand-in" aria-label={heading} onkeydown={handleKey}>
+        <h3 class="kv-title head">{heading}</h3>
+        <template lwc:if={hasStandIn}>
+            <p class="kv-label" data-note="stand-in">{standInText}</p>
+            <div class="kv-actions" lwc:if={confirming}>
+                <span class="kv-label">{question}</span>
+                <button class="kv-button kv-button_small kv-focus" data-action="take-out" aria-label={takeOutLabel} disabled={busy} onclick={handleTakeOut}>Take out</button>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" onclick={handleKeep}>Keep</button>
+            </div>
+            <button lwc:else class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-take-out" aria-label={takeOutLabel} disabled={busy} onclick={handleAskTakeOut}>Take out</button>
+        </template>
+        <template lwc:else>
+            <p class="kv-label" data-note="day">{dayText}</p>
+            <template lwc:if={hasPieces}>
+                <label class="find kv-field">
+                    <span>{findLabel}</span>
+                    <input class="kv-input" type="search" autocomplete="off" data-find value={search} oninput={handleFind} />
+                </label>
+                <!-- Grouped by the facts for the day's times, alphabetical within each group; nobody ranked or suggested (D23). -->
+                <template for:each={groups} for:item="group">
+                    <div key={group.key} class="group" data-group={group.key}>
+                        <h4 class="kv-label group-head" id={group.headingId} aria-label={group.spoken}>{group.title}</h4>
+                        <ul class="options" aria-labelledby={group.headingId}>
+                            <template for:each={group.rows} for:item="row">
+                                <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
+                                    <div class="option-text">
+                                        <span class="option-name">{row.name}</span>
+                                        <ul class="facts kv-muted" id={row.factsId}>
+                                            <template for:each={row.facts} for:item="fact">
+                                                <li key={fact.key} data-fact={fact.key}>{fact.text}</li>
+                                            </template>
+                                        </ul>
+                                        <ul lwc:if={row.hasLost} class="facts">
+                                            <template for:each={row.lost} for:item="line">
+                                                <li key={line.key} class="kv-warning">{line.text}<span class="when">{line.when}</span>{line.after}</li>
+                                            </template>
+                                        </ul>
+                                        <ul lwc:if={row.hasEffects} class="facts effects">
+                                            <template for:each={row.effects} for:item="effect">
+                                                <li key={effect.key} class="effect">{effect.text}<span class="when">{effect.when}</span></li>
+                                            </template>
+                                        </ul>
+                                    </div>
+                                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-teacher-id={row.teacherId} aria-label={row.label} aria-describedby={row.factsId} disabled={busy} onclick={handlePut}>Put in</button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                </template>
+                <p lwc:if={noMatches} class="kv-empty">{noMatchText}</p>
+                <p lwc:if={nobody} class="kv-empty">{nobodyText}</p>
+            </template>
+        </template>
+        <p class="kv-status kv-label" role="status" data-note="status">{status}</p>
+    </section>
+</template>

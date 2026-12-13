@@ -30,7 +30,7 @@ describe('SHOW-119 a day with a special program on the Week and Month', () => {
         expect(sat.className).toContain('kv-mark-under');
         expect(sat.className).not.toContain('kv-mark-closed');
         expect([...sat.querySelectorAll('.day-room')].map((r) => r.textContent)).toEqual(['Saturday Family Gym9:00 AM to 12:00 PM']);
-        expect(sat.getAttribute('aria-label')).toBe('Saturday, December 12: closed day. 1 special program, 1 under. Under: Saturday Family Gym, 9:00 AM to 12:00 PM');
+        expect(sat.getAttribute('aria-label')).toBe('Sat, Dec 12: closed day. 1 special program, 1 under. Under: Saturday Family Gym, 9:00 AM to 12:00 PM');
     });
 
     test('SHOW-119 covered, it is a closed day with its program, quiet grey; with none, "Closed day" alone as before', () => {
@@ -47,7 +47,7 @@ describe('SHOW-119 a day with a special program on the Week and Month', () => {
         const mon = tile(render(), MONDAY);
         expect(facts(mon)).toEqual(['1 under', '1 special program']);
         expect(mon.querySelector('.day-room-name').textContent).toBe('After-School Club');
-        expect(mon.getAttribute('aria-label')).toMatch(/^Monday, December 7, Today: 1 special program under\. 1 special program\. Under: After-School Club/);
+        expect(mon.getAttribute('aria-label')).toMatch(/^Mon, Dec 7, Today: 1 special program under\. 1 special program\. Under: After-School Club/);
     });
 
     test('SHOW-131 a weekday tile says the rooms and the special programs under apart, in the center\'s words', () => {

@@ -1,0 +1,57 @@
+// SHOW-161 (D163): on Today, someone out the whole day can have one person put in their place. Every name is invented.
+import KvellHome from 'c/kvellHome';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, resetPage, mount } from 'kvell-test/testSupport';
+
+const absent = (teacherId, start, end) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end });
+const group = (el, key) => el.shadowRoot.querySelector(`[data-group="${key}"]`);
+const rowsOf = (el, key) => [...group(el, key).querySelectorAll('.kv-row')];
+const standIn = (el) => el.shadowRoot.querySelector('c-kvell-stand-in');
+
+afterEach(() => {
+    resetPage();
+});
+
+describe('SHOW-161 a stand-in on Today', () => {
+    test('SHOW-161 chosen, someone out the whole day shows who could be put in their place; out for part of the day does not', async () => {
+        const el = mount('c-kvell-home', KvellHome, { data: smallCenter({ absences: [absent('t-ben', null, null), absent('t-ana', '13:00', '14:00')] }), today: MONDAY });
+        await flush();
+        rowsOf(el, 'out')[1].click();
+        await flush();
+        const panel = el.shadowRoot.querySelector('[data-panel="chosen"]');
+        expect(panel.querySelector('c-kvell-stand-in')).not.toBeNull();
+        expect([standIn(el).teacherId, standIn(el).date]).toEqual(['t-ben', MONDAY]);
+        // Its Put in reaches the frame as any change does.
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
+        standIn(el).shadowRoot.querySelector('button[data-teacher-id="t-cara"]').click();
+        await flush();
+        expect(saved.mock.calls[0][0].detail.change).toMatchObject({ type: 'standIn', standIn: { teacherId: 't-cara', standsInFor: 't-ben', date: MONDAY } });
+        rowsOf(el, 'out')[0].click();
+        await flush();
+        expect(standIn(el)).toBeNull();
+    });
+
+    test('SHOW-161 once someone is in their place, the row says so', () => {
+        const data = smallCenter({
+            absences: [absent('t-ben', null, null)],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '07:00', end: '18:00', standsInFor: 't-ben' }]
+        });
+        const el = mount('c-kvell-home', KvellHome, { data, today: MONDAY });
+        expect(rowsOf(el, 'out')[0].querySelector('.kv-row-what span').textContent).toBe('7:00 AM to 6:00 PM; Cara Float in their place');
+    });
+
+    test('SHOW-161 SHOW-69 on a phone, "In their place" opens the stand-in under the row, and closes it again', async () => {
+        const el = mount('c-kvell-home', KvellHome, { phone: true, data: smallCenter({ absences: [absent('t-ben', null, null)] }), today: MONDAY });
+        await flush();
+        const action = el.shadowRoot.querySelector('[data-group="out"] [data-action="stand-in"]');
+        expect([action.textContent, action.getAttribute('aria-label')]).toEqual(['In their place', 'In their place, Ben Sample']);
+        expect(standIn(el)).toBeNull();
+        action.click();
+        await flush();
+        expect(standIn(el).teacherId).toBe('t-ben');
+        el.shadowRoot.querySelector('[data-group="out"] [data-action="stand-in"]').click();
+        await flush();
+        expect(standIn(el)).toBeNull();
+    });
+});

@@ -1,5 +1,5 @@
 import KvellTeachers, { roleLabel } from 'c/kvellTeachers';
-import { coverOptions } from 'c/coverageRules';
+import { coverOptions, planDay } from 'c/coverageRules';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage, mount } from 'kvell-test/testSupport';
 
@@ -50,7 +50,7 @@ describe('TEACH-50 a substitute role beside lead, assistant and float', () => {
         $(el, '.kv-row[data-id="t-sam"]').click();
         await flush();
         const options = [...el.shadowRoot.querySelectorAll('select[data-field="role"] option')].map((o) => [o.value, o.textContent]);
-        expect(options).toEqual([['lead', 'Lead'], ['assistant', 'Assistant'], ['float', 'Float'], ['substitute', 'Substitute']]);
+        expect(options).toEqual([['lead', 'Lead'], ['assistant', 'Assistant'], ['float', 'Float'], ['substitute', 'Substitute'], ['admin', 'Admin']]);
         const saved = jest.fn();
         el.addEventListener('save', saved);
         const name = $(el, 'input[data-field="name"]');
@@ -67,5 +67,33 @@ describe('TEACH-51 substitutes appear in Assign cover with their facts like ever
         const options = coverOptions(data, MONDAY, 'r-pre', '09:00', '10:00');
         expect(options.map((o) => o.name)).toEqual(['Ana Example', 'Bea Spare', 'Ben Sample', 'Cara Float', 'Dov Test']);
         expect(options.find((o) => o.teacherId === 't-sam').facts).toEqual([{ status: 'notScheduled', start: '09:00', end: '10:00' }]);
+    });
+});
+
+// TEACH-61 (D162, D163): an admin, put in a room when needed. Every name is invented.
+const ADMIN = { id: 't-ida', name: 'Ida Office', role: 'admin', active: true };
+
+describe('TEACH-61 an admin role beside the others, with no usual week, counted toward ratio while in a room', () => {
+    test('active admins are their own group, never "not placed", in the center\'s plural word; the role is renamable', async () => {
+        const data = smallCenter({ teachers: [...smallCenter().teachers, ADMIN], words: { admin: 'director', admins: 'directors' } });
+        const el = render(data);
+        await flush();
+        expect(namesIn(el, 'admins')).toEqual(['Ida Office']);
+        expect(namesIn(el, 'unplaced')).not.toContain('Ida Office');
+        expect($(el, '[data-group="admins"]').getAttribute('aria-label')).toBe('Directors');
+        expect($(el, '.kv-row[data-id="t-ida"] .facts').textContent).toBe('No room · Director');
+        expect(roleLabel('admin', {})).toBe('Admin');
+    });
+
+    test('shown in Assign cover with their facts like everyone, never put first; in a room they count toward ratio like anyone', () => {
+        const data = smallCenter({ teachers: [...smallCenter().teachers, ADMIN] });
+        const options = coverOptions(data, MONDAY, 'r-pre', '09:00', '10:00');
+        expect(options.map((o) => o.name)).toContain('Ida Office');
+        expect(options.find((o) => o.teacherId === 't-ida').facts).toEqual([{ status: 'notScheduled', start: '09:00', end: '10:00' }]);
+        const before = planDay(data, MONDAY).rooms.find((r) => r.roomId === 'r-pre');
+        const covered = { ...data, covers: [...(data.covers ?? []), { id: 'c-ida', teacherId: 't-ida', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] };
+        const after = planDay(covered, MONDAY).rooms.find((r) => r.roomId === 'r-pre');
+        const at9 = (room) => room.staffing.find((i) => i.start <= '09:00' && i.end > '09:00').have;
+        expect(at9(after)).toBe(at9(before) + 1);
     });
 });

@@ -23,11 +23,11 @@ describe('API-8 a change goes through Kvell\'s door as the screen sends it, then
         const answer = await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' });
         const [cover, drafts] = changes(org);
         expect(cover.change).toMatchObject({
-            label: 'Added a cover, Cara Float in Toddlers 1 on Monday, December 7, 1:00 PM to 3:00 PM', area: 'Covers', action: 'Added', seen: SEEN,
+            label: 'Added a cover, Cara Float in Toddlers 1 on Mon, Dec 7, 1:00 PM to 3:00 PM', area: 'Covers', action: 'Added', seen: SEEN,
             steps: [{ op: 'cover', ref: 'cover', teacherId: 't-cara', roomId: 'r1', date: '2026-12-07', start: '13:00', end: '15:00' }]
         });
         expect(cover.change.group).toMatch(/^g\d+-\d+$/);
-        expect(drafts.change).toMatchObject({ label: 'Drafted a message to Cara Float on Monday, December 7', area: 'Messages', action: 'Added' });
+        expect(drafts.change).toMatchObject({ label: 'Drafted a message to Cara Float on Mon, Dec 7', area: 'Messages', action: 'Added' });
         expect(drafts.change.steps[0]).toMatchObject({ op: 'create', o: 'Kvell_Message__c', fields: { Teacher__c: 't-cara', Date__c: '2026-12-07', Status__c: 'Draft', Channel__c: 'Salesforce Email' } });
         expect(answer.text).toContain('Cara Float is now covering Toddlers 1, 1:00 PM to 3:00 PM. What Assign cover showed for them: On shift, not in a room, 1:00 PM to 3:00 PM.');
         expect(answer.text).toContain('A message to Cara Float is ready to send.');
@@ -40,10 +40,10 @@ describe('API-8 a change goes through Kvell\'s door as the screen sends it, then
         await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' });
         const answer = await call('remove_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today' });
         const [, , removal, drafts] = changes(org);
-        expect(removal.change).toMatchObject({ label: 'Removed a cover, Cara Float in Toddlers 1 on Monday, December 7, 1:00 PM to 3:00 PM', action: 'Removed' });
+        expect(removal.change).toMatchObject({ label: 'Removed a cover, Cara Float in Toddlers 1 on Mon, Dec 7, 1:00 PM to 3:00 PM', action: 'Removed' });
         expect(removal.change.steps).toEqual([{ op: 'delete', o: 'Kvell_Cover__c', id: 'new-1', name: 'Cara Float\'s cover in Toddlers 1' }]);
         expect(drafts.change.steps[0]).toMatchObject({ op: 'update', o: 'Kvell_Message__c', fields: { Status__c: 'Discarded' } });
-        expect(answer.text).toContain('Removed: Cara Float is no longer covering Toddlers 1 on Monday, December 7, 1:00 PM to 3:00 PM.');
+        expect(answer.text).toContain('Removed: Cara Float is no longer covering Toddlers 1 on Mon, Dec 7, 1:00 PM to 3:00 PM.');
         expect(answer.text).toContain('The draft message to Cara Float isn\'t needed any more, so Kvell set it aside.');
         expect(answer.text).toContain('- Toddlers 1: 1 of 2 (1 under), 1:00 PM to 3:00 PM');
     });
@@ -52,7 +52,7 @@ describe('API-8 a change goes through Kvell\'s door as the screen sends it, then
         const { org, call } = setup();
         const absent = await call('record_absence', { teacher: 'Dov Test', date: '2026-12-08', start: '09:00', end: '10:00', reason: 'sick' });
         expect(changes(org)[0].change).toMatchObject({
-            label: 'Recorded an absence, Dov Test on Tuesday, December 8, 9:00 AM to 10:00 AM', area: 'Absences', action: 'Added',
+            label: 'Recorded an absence, Dov Test on Tue, Dec 8, 9:00 AM to 10:00 AM', area: 'Absences', action: 'Added',
             steps: [{ op: 'create', o: 'Kvell_Absence__c', ref: 'r0', fields: { Teacher__c: 't-dov', Date__c: '2026-12-08', Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z', Reason__c: 'Sick' }, name: 'Dov Test\'s absence' }]
         });
         expect(absent.text).toContain('Saved: Dov Test, Tue, Dec 8, 9:00 AM to 10:00 AM.');
@@ -169,7 +169,7 @@ describe('API-11 API-16 Kvell\'s refusals and support codes are passed on word f
         const { org, call } = setup();
         org.next = [{ ok: false, kind: 'refused', message: 'That teacher is no longer available.' }];
         expect(await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).toEqual({
-            text: 'Maple Test Center · Monday, December 7, 2026 (today at the center)\nNot done: That teacher is no longer available.', error: true
+            text: 'Maple Test Center · Mon, Dec 7, 2026 (today at the center)\nNot done: That teacher is no longer available.', error: true
         });
         org.next = [{ ok: false, kind: 'changed', message: 'Ana Example is now in Toddlers 1, 1:00 PM to 3:00 PM. Jordan added it at 9:12 AM. Nothing was saved.' }];
         expect((await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).text.split('\n')[1]).toBe('Ana Example is now in Toddlers 1, 1:00 PM to 3:00 PM. Jordan added it at 9:12 AM. Nothing was saved.');
@@ -224,8 +224,8 @@ describe('API-13 API-14 sending and big changes ask first; only the code Kvell g
         withDrafts(one);
         one.next = [{ ok: true, results: [{ teacher: 'Ana Example', date: '2026-12-08', status: 'Sent' }, { teacher: 'Cara Float', date: '2026-12-09', status: 'Failed', result: 'Salesforce didn\'t send it: bad address' }] }];
         const half = await callOne('send_messages', { date: '2026-12-08', teacher: 'Ana Example' });
-        expect(half).toEqual({ text: 'Maple Test Center · Monday, December 7, 2026 (today at the center)\nSent 1 message.\nDidn\'t go: to Cara Float, Wed, Dec 9: Salesforce didn\'t send it: bad address', error: true });
-        one.next = [{ ok: false, kind: 'refused', message: 'The message to Ana Example, Tuesday, December 8 was already sent or set aside, so nothing was sent.' }];
+        expect(half).toEqual({ text: 'Maple Test Center · Mon, Dec 7, 2026 (today at the center)\nSent 1 message.\nDidn\'t go: to Cara Float, Wed, Dec 9: Salesforce didn\'t send it: bad address', error: true });
+        one.next = [{ ok: false, kind: 'refused', message: 'The message to Ana Example, Tue, Dec 8 was already sent or set aside, so nothing was sent.' }];
         expect((await callOne('send_messages', { teacher: 'Ana Example' })).text).toContain('Not sent: The message to Ana Example');
         expect((await callOne('send_messages', { teacher: 'Ben Sample' })).text).toBe('No messages chosen can go by email: 1 to copy and send yourself from To send. Nothing was sent.');
     });
@@ -432,7 +432,7 @@ describe('API-25 HIST-3 HIST-4 two changes through the connector at once go one 
             call('read_day', { date: '2027-03-15' })
         ]);
         expect(removed.error).toBeUndefined();
-        expect(march.text).toContain('March 15');
+        expect(march.text).toContain('Mar 15');
         // The draft for the cover taken away is set aside (MSG-6), not left waiting in To send.
         expect(org.records.messages.map((m) => m.Status__c)).toEqual(['Discarded']);
     });

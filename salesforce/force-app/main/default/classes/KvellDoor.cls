@@ -289,6 +289,13 @@ public with sharing class KvellDoor {
             (String) step.get('start'), (String) step.get('end')
         );
         Kvell_Teacher__c teacher = [SELECT Id, Name FROM Kvell_Teacher__c WHERE Id = :c.Teacher__c WITH USER_MODE FOR UPDATE];
+        // ACT-76 (D163): a stand-in names the absent teacher whose place they take: someone still there, and not themselves.
+        Id standsInFor = (Id) step.get('standsInFor');
+        if (standsInFor != null) {
+            if (standsInFor == c.Teacher__c) throw new RefusalException('Choose someone other than ' + teacher.Name + ' to put in their place.');
+            if ([SELECT Id FROM Kvell_Teacher__c WHERE Id = :standsInFor WITH USER_MODE].isEmpty()) throw new RefusalException('That teacher is no longer available.');
+            c.Stands_In_For__c = standsInFor;
+        }
         SObject place;
         if (c.Program__c != null) {
             place = [
@@ -328,7 +335,7 @@ public with sharing class KvellDoor {
         String weekday = Datetime.newInstanceGmt(c.Date__c, Time.newInstance(12, 0, 0, 0)).formatGmt('EEEE');
         // R36, R37: a block on that weekday or on chosen dates that repeats onto the date; availability places nobody.
         for (Kvell_Usual_Block__c b : [
-            SELECT Id, Room__r.Name, Kind__c, Repeats__c, First_Date__c, Dates__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+            SELECT Id, Room__r.Name, Kind__c, Repeats__c, Dates__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
             FROM Kvell_Usual_Block__c
             WHERE Teacher__c = :c.Teacher__c AND (Weekday__c = :weekday OR Repeats__c = 'On Chosen Dates') AND Kind__c != 'Available'
                 AND Start_Time__c < :c.End_Time__c AND End_Time__c > :c.Start_Time__c
@@ -358,15 +365,15 @@ public with sharing class KvellDoor {
         };
         if (c.Program__c != null) after.put('Program__c', c.Program__c);
         else after.put('Room__c', c.Room__c);
+        if (c.Stands_In_For__c != null) after.put('Stands_In_For__c', c.Stands_In_For__c);
         return entry('Kvell_Cover__c', c.Id, 'create', name(step, teacher.Name + ' in ' + placeName + ', ' + spokenTimes), null, after);
     }
 
     /**
-     * R36 (D154), as the coverage rules' blockAppliesOn: whether a usual block found on the date's weekday,
-     * or on chosen dates, within its effective dates, repeats onto the date: every week; every 2, 3 or 4
-     * weeks from its first date's week (weeks run Monday to Sunday), never on a date before its first date;
-     * or on its chosen dates only. A repeat it doesn't know, one missing its first date or dates, or chosen
-     * dates with one that isn't a date, never applies.
+     * R36 (D154, D163), as the coverage rules' blockAppliesOn: whether a usual block found on the date's
+     * weekday, or on chosen dates, within its effective dates, repeats onto the date: every week, or on its
+     * chosen dates only. A repeat it doesn't know (every 2, 3 or 4 weeks included, which Kvell no longer
+     * does, D163), chosen dates with none, or with one that isn't a date, never applies.
      */
     @TestVisible
     private static Boolean repeatsOnto(Kvell_Usual_Block__c b, Date day) {
@@ -385,13 +392,7 @@ public with sharing class KvellDoor {
             }
             return onIt;
         }
-        if (repeat == 'Every Week') return true;
-        Integer every = repeat == 'Every 2 Weeks' ? 2 : repeat == 'Every 3 Weeks' ? 3 : repeat == 'Every 4 Weeks' ? 4 : null;
-        // Never before its first date; the rhythm counts Monday-to-Sunday weeks from that date's week.
-        if (every == null || b.First_Date__c == null || day < b.First_Date__c) return false;
-        Date aMonday = Date.newInstance(1900, 1, 1);
-        Integer weeks = aMonday.daysBetween(day) / 7 - aMonday.daysBetween(b.First_Date__c) / 7;
-        return weeks >= 0 && Math.mod(weeks, every) == 0;
+        return repeat == 'Every Week';
     }
 
     /** A date written as Kvell writes it, yyyy-mm-dd, that is a real date (not February 30). */
@@ -1350,13 +1351,13 @@ public with sharing class KvellDoor {
         return String.isBlank(first) ? (String) editor.get('Name') : first;
     }
 
-    /** "at 9:12 AM" today on the center's clock, otherwise "on Tuesday, December 8 at 9:12 AM". */
+    /** "at 9:12 AM" today on the center's clock, otherwise "on Tue, Dec 8 at 9:12 AM". */
     @TestVisible
     private static String when(Datetime at) {
         String zone = centerTimeZone();
         String day = at.format('yyyy-MM-dd', zone);
         String clock = at.format('h:mm a', zone);
-        return day == Datetime.now().format('yyyy-MM-dd', zone) ? 'at ' + clock : 'on ' + at.format('EEEE, MMMM d', zone) + ' at ' + clock;
+        return day == Datetime.now().format('yyyy-MM-dd', zone) ? 'at ' + clock : 'on ' + at.format('EEE, MMM d', zone) + ' at ' + clock;
     }
 
     private static String centerTimeZone() {

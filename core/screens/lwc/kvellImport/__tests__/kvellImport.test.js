@@ -431,7 +431,7 @@ describe('IMPORT-39 a new school year, on the import', () => {
         el.from = '2027-01-04';
         await settle();
         expect($(el, '.new-year').textContent).toBe(
-            "For the new school year: who is in which room, and when, changes from Monday, January 4, 2027. Today's coverage stays as it is. Other details (a teacher's role, a room's children) change when you save."
+            "For the new school year: who is in which room, and when, changes from Mon, Jan 4, 2027. Today's coverage stays as it is. Other details (a teacher's role, a room's children) change when you save."
         );
         await choose(el, [['week.csv', utf8Encode('Teacher,Days,Room,Starts,Ends\nAna Example,Mon,Pre-K,8:00 AM,5:00 PM\n')]]);
         expect(text(el)).toContain("The file's, starting Mon, Jan 4, 2027");

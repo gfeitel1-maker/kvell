@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, toMinutes, toTime, checkTimes, blockAppliesOn, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, todayIn, activeOn, isDate } from 'c/coverageRules';
+import { addDays, weekdayOf, toMinutes, toTime, checkTimes, blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, todayIn, activeOn, isDate } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, weekDays, closedDayText } from 'c/kvellGrid';
 import { placesById, placeName, coverPlaceId, coverPlaceFields, inPlaceOrder } from 'c/coveragePlaces';
@@ -10,7 +10,8 @@ import { weekLabel, longDate, shortDate, timeWords } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, waiting, failedWords, notSavedWords } from 'c/kvellSaveTracker';
 import { ask, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 
-const ROLES = ['lead', 'assistant', 'float'];
+// Every role, said in the center's words (TEACH-61: admin, D163, as substitute).
+const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
 const DEFAULT_HOURS = ['07:00', '18:00'];
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -737,6 +738,12 @@ function problemText(p, data, words, roomsById) {
         return p.kind === 'twoPlaces'
             ? `Their ${word('cover', words)} names both ${nameOf(roomsById.get(cover?.roomId))} and ${program}, so it doesn't count.`
             : `Their ${word('cover', words)} in ${program} doesn't count: the ${word('program', words)} doesn't run that day.`;
+    }
+    // TEACH-62 (D163): a block once set to every 2, 3 or 4 weeks counts on no day until it is changed.
+    if (p.kind === 'badRepeat') {
+        const block = (data.usualBlocks ?? []).find((b) => b.id === p.recordId);
+        const every = everyFewWeeks(block);
+        return every ? `A block of their ${schedule} repeats every ${every} weeks, which Kvell no longer does, so it isn't counted. Change it to every week or chosen dates in ${Word('teachers', words)}.` : null;
     }
     if (p.kind !== 'inactiveRoom') return null;
     const record = (p.recordKind === 'cover' ? data.covers : data.usualBlocks).find((r) => r.id === p.recordId);

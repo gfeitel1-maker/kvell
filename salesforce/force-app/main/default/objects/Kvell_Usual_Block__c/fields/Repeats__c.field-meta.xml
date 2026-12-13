@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Repeats__c</fullName>
-    <description>How the block repeats (R36, D154): every week on its weekday (blank means the same); every 2, 3 or 4 weeks on its weekday, counted from its First Date's week; or on its chosen Dates only, when its weekday isn't used.</description>
-    <inlineHelpText>Every week, every 2, 3 or 4 weeks from the first date, or on chosen dates only.</inlineHelpText>
+    <description>How the block repeats (R36, D154, D163): every week on its weekday (blank means the same), or on its chosen Dates only, when its weekday isn't used. Every 2, 3 or 4 Weeks are no longer used (D163): they stay only so a block saved that way, or one in an older Kvell file, is kept as it was and shown for the admin to change; such a block applies on no day, and Kvell never offers them.</description>
+    <inlineHelpText>Every week, or on chosen dates only.</inlineHelpText>
     <label>Repeats</label>
     <required>false</required>
     <trackHistory>false</trackHistory>
@@ -19,17 +19,17 @@
             <value>
                 <fullName>Every 2 Weeks</fullName>
                 <default>false</default>
-                <label>Every 2 Weeks</label>
+                <label>Every 2 Weeks (no longer used)</label>
             </value>
             <value>
                 <fullName>Every 3 Weeks</fullName>
                 <default>false</default>
-                <label>Every 3 Weeks</label>
+                <label>Every 3 Weeks (no longer used)</label>
             </value>
             <value>
                 <fullName>Every 4 Weeks</fullName>
                 <default>false</default>
-                <label>Every 4 Weeks</label>
+                <label>Every 4 Weeks (no longer used)</label>
             </value>
             <value>
                 <fullName>On Chosen Dates</fullName>

@@ -1,6 +1,6 @@
 import { readTime, readDate, clock, shortDate, shortDateYear, longDate, fullDate, monthDay, monthYear, weekdayName, weekLabel, isDate, timeWords, oneTimeWords, localToday } from 'c/kvellDateTime';
 
-// Monday, December 7, 2026. All example values are invented.
+// Mon, Dec 7, 2026. All example values are invented.
 const TODAY = '2026-12-07';
 
 describe('SETUP-77 one reader for a typed time: the center\'s day decides a time without AM or PM', () => {
@@ -91,9 +91,9 @@ describe('SETUP-77 times and dates shown one way', () => {
         expect(shortDate('2027-06-11', TODAY)).toBe('Fri, Jun 11, 2027');
         expect(shortDate('2027-06-11')).toBe('Fri, Jun 11');
         expect(shortDateYear('2026-12-11')).toBe('Fri, Dec 11, 2026');
-        expect(longDate('2026-12-07')).toBe('Monday, December 7');
-        expect(longDate('2027-01-04', TODAY)).toBe('Monday, January 4, 2027');
-        expect(fullDate('2026-12-24')).toBe('Thursday, December 24, 2026');
+        expect(longDate('2026-12-07')).toBe('Mon, Dec 7');
+        expect(longDate('2027-01-04', TODAY)).toBe('Mon, Jan 4, 2027');
+        expect(fullDate('2026-12-24')).toBe('Thu, Dec 24, 2026');
         expect(monthDay('2026-12-08')).toBe('Dec 8');
         expect(monthYear('2026-12-08')).toBe('December 2026');
         expect(weekdayName('2026-12-13')).toBe('Sunday');
@@ -124,5 +124,16 @@ describe('SETUP-77 R11 a time that can\'t be used, in one set of words', () => {
 
     test('one time checked alone', () => {
         expect([oneTimeWords('07:30'), oneTimeWords('07:32'), oneTimeWords('soon')]).toEqual([null, 'Use a time on a 5-minute mark, such as 7:30 or 7:35.', 'Write a time such as 7:30 AM or 2:15 PM.']);
+    });
+});
+
+describe('SHOW-163 dates are written short, "Mar 1" style (D161)', () => {
+    test('SHOW-163 a day in a sentence or heading is never written long: no weekday or month in full', () => {
+        expect([longDate('2027-03-01', TODAY), longDate('2026-12-08', TODAY), fullDate('2027-03-01'), monthDay('2027-03-01')]).toEqual(['Mon, Mar 1, 2027', 'Tue, Dec 8', 'Mon, Mar 1, 2027', 'Mar 1']);
+        const LONG = /\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|June|July|August|September|October|November|December)\b/;
+        for (let i = 0; i < 400; i += 13) {
+            const d = new Date(Date.UTC(2026, 11, 7 + i)).toISOString().slice(0, 10);
+            expect([longDate(d, TODAY), fullDate(d)].join(' ')).not.toMatch(LONG);
+        }
     });
 });

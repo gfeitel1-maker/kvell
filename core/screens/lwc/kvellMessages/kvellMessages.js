@@ -4,7 +4,7 @@ import { toTeacher } from 'c/kvellWhere';
 import { isHeld } from 'c/coverageHeld';
 import { programPlaceText } from 'c/kvellGrid';
 import { placesById, isProgram } from 'c/coveragePlaces';
-import { clock, longDate } from 'c/kvellDateTime';
+import { clock, longDate, shortDate } from 'c/kvellDateTime';
 
 /**
  * Messages to teachers (R18, R19, D27, D29, D30; docs/protocol/messages.md): who a saved change
@@ -72,6 +72,8 @@ export function touchedBy(change, before, today) {
     if (!change) return [];
     if (change.type === 'saveRecords') return (change.changes ?? []).flatMap((c) => touchedBy(c, before, today));
     if (change.type === 'addCover') return [{ teacherId: change.cover.teacherId, date: change.cover.date }];
+    // MSG-54 (D163): a stand-in moves the person put in, on that day.
+    if (change.type === 'standIn') return [{ teacherId: change.standIn.teacherId, date: change.standIn.date }];
     if (change.type !== 'saveRecord' && change.type !== 'removeRecord') return [];
     const kind = change.kind;
     const id = change.type === 'removeRecord' ? change.id : change.record?.id;
@@ -218,13 +220,37 @@ export function compose({ data, teacher, date }, was, now, kind = 'new') {
     else if (!now.length) where = `You aren't on the plan that day.`;
     else where = ['Where you are that day:', ...now.map((s) => `- ${times(s)}: ${placeText(s, data, false)}`)].join('\n');
     // MSG-44: the center's own wording for this kind, or Kvell's, with its fill-in fields filled.
+    // MSG-54 (D163): a stand-in is told whose place they take, first: "You're in for Ana Example on Mon, Dec 7: Pre-K 1, 7:30 AM to 12:00 PM and 12:30 PM to 5:30 PM."
+    const standing = standInWords(data, teacher.id, date);
+    const changedText = changed.length ? ['What changed:', ...changed.map((l) => `- ${l}`)].join('\n') : '';
     const values = {
         ...standardValues(data, teacher, date),
-        [FIELDS.changes]: changed.length ? ['What changed:', ...changed.map((l) => `- ${l}`)].join('\n') : '',
+        [FIELDS.changes]: [standing, changedText].filter(Boolean).join('\n\n'),
         [FIELDS.where]: where
     };
     const wording = wordingFor(data, kind === 'update' ? 'update' : 'change');
     return { subject: oneLine(fillLine(wording.subject, values)), text: fill(wording.body, values) };
+}
+
+/**
+ * MSG-54 (D163): what a stand-in is told about the absent teacher whose place they take that day, one
+ * sentence per teacher stood in for: "You're in for Ana Example on Mon, Dec 7: Pre-K 1, 7:30 AM to 12:00 PM
+ * and 12:30 PM to 5:30 PM." Each place once, its times in order. Never why the teacher is away (D25). ''
+ * when they stand in for nobody that day.
+ */
+export function standInWords(data, teacherId, date) {
+    const mine = (data?.covers ?? []).filter((c) => c.teacherId === teacherId && c.date === date && c.standsInFor);
+    const forWhom = [...new Set(mine.map((c) => c.standsInFor))];
+    return forWhom.map((absentId) => {
+        const name = String((data?.teachers ?? []).find((t) => t.id === absentId)?.name ?? '').trim() || word('teacher', data?.words);
+        const places = new Map();
+        for (const c of mine.filter((x) => x.standsInFor === absentId).sort((a, b) => String(a.start).localeCompare(String(b.start)))) {
+            const placeId = c.programId ?? c.roomId;
+            places.set(placeId, [...(places.get(placeId) ?? []), times(c)]);
+        }
+        const where = [...places].map(([placeId, list]) => `${roomName(data, placeId)}, ${listed(list)}`).join('; ');
+        return `You're in for ${name} on ${shortDate(date)}: ${where}.`;
+    }).join('\n');
 }
 
 /** An edited message whose day went back to how it was: what Kvell would now say (MSG-6), in the center's wording (MSG-44). */

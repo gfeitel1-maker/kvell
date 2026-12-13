@@ -46,6 +46,7 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 | `kvellDailyView` | The grid: rooms across, time down |
 | `kvellGrid` | One room's day laid out as a column, and how time is shown and read aloud |
 | `kvellCoverPanel` | Assign cover: everyone, grouped by the facts and alphabetical within each group, with facts and effects |
+| `kvellStandIn` | A whole-day stand-in on Today: the day the person would take, everyone who could, with plain facts and never ranked, Put in and Take out (R38) |
 | `kvellCoverSession` | Assign cover's conversation without a screen: the change sent, what each answer says, what is offered next (grid and Today's phone sheet) |
 | `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain JavaScript on top of `coverageRules`, reused by the Windows version |
 | `kvellToSend` | To send: the drafted messages to review, change and send, and the last 30 days sent and failed |

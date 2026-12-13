@@ -31,23 +31,38 @@
     },
     "cases": [
         {
+            "name": "ACT-76 R38 a stand-in's covers save in one change, each naming the teacher whose place they take",
+            "change": { "label": "Put Cara Float in for Ana Example on Mon, Dec 7", "area": "Covers", "action": "Added", "steps": [
+                { "op": "cover", "ref": "cover0", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" },
+                { "op": "cover", "ref": "cover1", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "12:30", "end": "17:30", "standsInFor": "t1" }
+            ] },
+            "answer": { "ok": true },
+            "counts": { "covers": 4 }
+        },
+        {
+            "name": "ACT-76 a teacher is never put in their own place",
+            "change": { "label": "Put Ana Example in for Ana Example", "steps": [{ "op": "cover", "teacherId": "t1", "roomId": "r1", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Choose someone other than Ana Example to put in their place." },
+            "counts": { "covers": 2 }
+        },
+        {
             "name": "a cover saves, with its history entry",
             "change": { "label": "Added a cover", "area": "Covers", "action": "Added", "steps": [{ "op": "cover", "ref": "cover", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
             "answer": { "ok": true },
             "counts": { "covers": 3 }
         },
         {
-            "name": "HIST-16 R36 a cover over a usual block added since, on a week its rotation repeats onto, is refused",
-            "earlier": [{ "by": "u2", "change": { "label": "Added a block", "steps": [{ "op": "create", "o": "Kvell_Usual_Block__c", "fields": { "Teacher__c": "t1", "Kind__c": "Room", "Room__c": "r2", "Weekday__c": "Monday", "Repeats__c": "Every 2 Weeks", "First_Date__c": "2026-11-23", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" } }] } }],
+            "name": "HIST-16 R36 a cover over a usual block added since, on a date it is chosen for, is refused",
+            "earlier": [{ "by": "u2", "change": { "label": "Added a block", "steps": [{ "op": "create", "o": "Kvell_Usual_Block__c", "fields": { "Teacher__c": "t1", "Kind__c": "Room", "Room__c": "r2", "Repeats__c": "On Chosen Dates", "Dates__c": "2026-12-07", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" } }] } }],
             "seen": "start",
             "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t1", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
             "answer": { "ok": false, "kind": "changed" },
             "counts": { "covers": 2 }
         },
         {
-            "name": "HIST-16 R36 a usual block added since on the other weeks of its rotation, or on other dates, doesn't stop a cover",
+            "name": "HIST-16 R36 DATA-46 a usual block added since that once repeated every 2 weeks, or on other dates, doesn't stop a cover",
             "earlier": [
-                { "by": "u2", "change": { "label": "Added a block", "steps": [{ "op": "create", "o": "Kvell_Usual_Block__c", "fields": { "Teacher__c": "t1", "Kind__c": "Room", "Room__c": "r2", "Weekday__c": "Monday", "Repeats__c": "Every 2 Weeks", "First_Date__c": "2026-12-14", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" } }] } },
+                { "by": "u2", "change": { "label": "Added a block", "steps": [{ "op": "create", "o": "Kvell_Usual_Block__c", "fields": { "Teacher__c": "t1", "Kind__c": "Room", "Room__c": "r2", "Weekday__c": "Monday", "Repeats__c": "Every 2 Weeks", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" } }] } },
                 { "by": "u2", "change": { "label": "Added a block", "steps": [{ "op": "create", "o": "Kvell_Usual_Block__c", "fields": { "Teacher__c": "t1", "Kind__c": "Room", "Room__c": "r2", "Repeats__c": "On Chosen Dates", "Dates__c": "2026-12-08,2026-12-15", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" } }] } }
             ],
             "seen": "start",

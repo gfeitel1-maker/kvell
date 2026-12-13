@@ -3,7 +3,8 @@
 /* A new school year (SETUP-109, SETUP-110): the first day, what it means, then who isn't returning, one to a line. */
 .plain,
 .actions,
-.leavers {
+.leavers,
+.leavers-actions {
     margin: var(--kv-space-3) 0 0;
 }
 

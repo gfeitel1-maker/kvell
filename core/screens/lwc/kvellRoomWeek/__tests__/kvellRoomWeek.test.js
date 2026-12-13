@@ -55,13 +55,13 @@ describe("one room's week", () => {
         const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] });
         const el = render(data);
         const planned = planDay(data, MONDAY).rooms.find((r) => r.roomId === 'r-tod');
-        const grid = coverageColumn({ planned, roomName: 'Toddlers, Monday, December 7', range: timeRange(planDay(data, MONDAY)), words: undefined });
+        const grid = coverageColumn({ planned, roomName: 'Toddlers, Mon, Dec 7', range: timeRange(planDay(data, MONDAY)), words: undefined });
         expect(segs(el, MONDAY).map((s) => [s.className, s.getAttribute('style'), s.querySelector('.seg-label')?.textContent ?? '']))
             .toEqual(grid.segments.map((s) => [s.className, s.style, s.label]));
         expect(segs(el, MONDAY).map((s) => s.querySelector('.seg-label').textContent)).toEqual(['2 of 2', '1 of 2', '2 of 2', '2 of 1', '2 of 2']);
         expect(segs(el, MONDAY).map((s, i) => s.getAttribute('title').startsWith(grid.segments[i].title))).toEqual([true, true, true, true, true]);
         expect(all(el, '.day-needs')).toHaveLength(0);
-        expect(column(el, MONDAY).getAttribute('aria-label')).toBe('Monday, December 7, Needs 2, 1 at nap');
+        expect(column(el, MONDAY).getAttribute('aria-label')).toBe('Mon, Dec 7, Needs 2, 1 at nap');
         // No usual week on Tuesday: under all day, striped.
         expect(segs(el, TUESDAY).map(marks)).toEqual([['kv-mark-under'], ['kv-mark-under'], ['kv-mark-under']]);
     });
@@ -78,14 +78,14 @@ describe("one room's week", () => {
         // Said by the day's heading; the column's words are for the eye, left out of what a screen reader goes through.
         // D104: the mark says the center's word; the special day's name is in the heading, both on hover.
         expect([wed.length, marks(wed[0]), wed[0].textContent.trim(), wed[0].getAttribute('title'), wed[0].getAttribute('aria-hidden')])
-            .toEqual([1, ['kv-mark-closed'], 'Closed day', 'Toddlers, Wednesday, December 9: Staff training.', 'true']);
-        expect(column(el, '2026-12-09').getAttribute('aria-label')).toBe('Wednesday, December 9, Closed day');
+            .toEqual([1, ['kv-mark-closed'], 'Closed day', 'Toddlers, Wed, Dec 9: Staff training.', 'true']);
+        expect(column(el, '2026-12-09').getAttribute('aria-label')).toBe('Wed, Dec 9, Closed day');
         const heads = all(el, '.day-head');
         expect(texts(heads.map((h) => h.querySelector('.day-special')).filter(Boolean))).toEqual(['Staff training', 'Early close']);
         expect(all(el, '.day-needs')).toHaveLength(0);
         // The whole center closed: D104's sentence, with why, on hover.
         const labor = { ...data, center: { ...data.center, specialDays: [{ id: 's4', date: '2026-12-09', label: 'Labor Day', closed: true }] } };
-        expect(segs(render(labor), '2026-12-09')[0].getAttribute('title')).toBe('Not open on Wednesday, December 9. Labor Day.');
+        expect(segs(render(labor), '2026-12-09')[0].getAttribute('title')).toBe('Not open on Wed, Dec 9. Labor Day.');
         expect(marks(segs(el, '2026-12-10').at(-1))).toEqual(['kv-mark-closed']);
         expect(segs(el, '2026-12-11').map(marks)[0]).toEqual(['kv-mark-under']);
     });
@@ -95,7 +95,7 @@ describe("one room's week", () => {
         const data = programCenter();
         data.center = { ...data.center, specialDays: [{ id: 's1', date: MONDAY, label: 'Labor Day', closed: true }] };
         const monday = segs(render(data), MONDAY);
-        expect([monday.length, marks(monday[0]), monday[0].getAttribute('title')]).toEqual([1, ['kv-mark-closed'], 'Not open on Monday, December 7. Labor Day.']);
+        expect([monday.length, marks(monday[0]), monday[0].getAttribute('title')]).toEqual([1, ['kv-mark-closed'], 'Not open on Mon, Dec 7. Labor Day.']);
     });
 
     test('ROOMS-8 previous and next week move a week at a time; This week comes back', async () => {
@@ -153,7 +153,7 @@ describe("one room's week", () => {
         const morning = segs(el, MONDAY)[0];
         expect([morning.dataset.start, morning.dataset.end]).toEqual([undefined, undefined]);
         expect(morning.getAttribute('title')).toBe(
-            'Toddlers, Monday, December 7, 7:00 AM to 12:30 PM: 2 teachers, needs 2. In the room: Ana Example 7:00 AM to 10:00 AM and 11:00 AM to 12:30 PM, Ben Sample, Cara Float (cover) 10:00 AM to 11:00 AM. Absent: Ana Example.'
+            'Toddlers, Mon, Dec 7, 7:00 AM to 12:30 PM: 2 teachers, needs 2. In the room: Ana Example 7:00 AM to 10:00 AM and 11:00 AM to 12:30 PM, Ben Sample, Cara Float (cover) 10:00 AM to 11:00 AM. Absent: Ana Example.'
         );
         // U13: in its day's list, read by a screen reader as it is shown on hover.
         expect(morning.querySelector('.sr').textContent).toBe(morning.getAttribute('title'));
@@ -168,7 +168,7 @@ describe("one room's week", () => {
         // D25: an absence's reason is never shown here.
         expect(`${el.shadowRoot.textContent} ${all(el, '[title]').map((n) => n.getAttribute('title')).join(' ')}`).not.toContain('Flu');
         // Closed stretches name nobody.
-        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Not open on Wednesday, December 9.');
+        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Not open on Wed, Dec 9.');
     });
 
     test('ROOMS-8 absent is judged by the room\'s usual hours: a teacher split between two rooms is missed in each for their own hours there', () => {
@@ -293,7 +293,7 @@ describe("one room's week", () => {
         const under = segs(el, MONDAY).find((s) => marks(s).includes('kv-mark-under'));
         expect(under.tagName).toBe('BUTTON');
         expect(under.getAttribute('aria-label')).toBe(
-            'Toddlers, Monday, December 7, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. In the room: Ana Example. Absent: Ben Sample. Assign cover.'
+            'Toddlers, Mon, Dec 7, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. In the room: Ana Example. Absent: Ben Sample. Assign cover.'
         );
         const handler = listen(el, 'openday');
         under.click();
@@ -306,7 +306,7 @@ describe("one room's week", () => {
         // Nothing to pick from: the only lists are the days, each named by its date (U13).
         expect(all(el, 'select, ol, [role="listbox"]')).toHaveLength(0);
         expect(all(el, '[role="list"]').map((l) => [l.tagName, l.getAttribute('aria-label')])).toEqual(
-            ['Monday, December 7', 'Tuesday, December 8', 'Wednesday, December 9', 'Thursday, December 10', 'Friday, December 11'].map((d) => ['UL', `${d}, Needs 2, 1 at nap`])
+            ['Mon, Dec 7', 'Tue, Dec 8', 'Wed, Dec 9', 'Thu, Dec 10', 'Fri, Dec 11'].map((d) => ['UL', `${d}, Needs 2, 1 at nap`])
         );
     });
 
@@ -329,7 +329,7 @@ describe("one room's week", () => {
         const stretch = segs(el, MONDAY).find((s) => s.dataset.start === '09:00');
         expect([stretch.tagName, marks(stretch)]).toEqual(['BUTTON', ['kv-mark-nolead']]);
         expect(stretch.getAttribute('aria-label')).toBe(
-            'Toddlers, Monday, December 7, 9:00 AM to 11:00 AM: 2 teachers, needs 2, no lead. In the room: Ben Sample, Cara Float (cover). Absent: Ana Example. Assign cover.'
+            'Toddlers, Mon, Dec 7, 9:00 AM to 11:00 AM: 2 teachers, needs 2, no lead. In the room: Ben Sample, Cara Float (cover). Absent: Ana Example. Assign cover.'
         );
         const handler = listen(el, 'openday');
         stretch.click();
@@ -344,7 +344,7 @@ describe("one room's week", () => {
         const el = render();
         const handler = listen(el, 'openday');
         const head = all(el, '.day-name')[2];
-        expect(head.getAttribute('aria-label')).toBe('Wed, Dec 9: open Wednesday, December 9 in Coverage');
+        expect(head.getAttribute('aria-label')).toBe('Wed, Dec 9: open Wed, Dec 9 in Coverage');
         head.click();
         expect(handler.mock.calls[0][0].detail).toEqual({ date: '2026-12-09', roomId: 'r-tod' });
     });
@@ -409,9 +409,9 @@ describe("one room's week", () => {
         expect($(el, '[data-action="back"]').textContent).toBe('All classes');
         expect($(el, '[data-facts]').textContent).toBe('Toddlers · 8 children · Rest 12:30 PM to 2:30 PM');
         const under = segs(el, MONDAY).find((s) => s.tagName === 'BUTTON');
-        expect(under.getAttribute('aria-label')).toBe('(no name), Monday, December 7, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. In the class: Ana Example. Day away: Ben Sample. Assign relief.');
+        expect(under.getAttribute('aria-label')).toBe('(no name), Mon, Dec 7, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. In the class: Ana Example. Day away: Ben Sample. Assign relief.');
         expect(segs(el, '2026-12-09')[0].textContent.trim()).toBe('Day off');
-        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Not open on Wednesday, December 9.');
+        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Not open on Wed, Dec 9.');
         expect(el.shadowRoot.textContent).not.toContain('Closed');
         const missing = render(data, { roomId: 'x' });
         expect($(missing, '.message').textContent).toBe("This class isn't on the list.");
@@ -426,7 +426,7 @@ describe("one room's week", () => {
         for (const button of all(el, 'button')) expect((button.getAttribute('aria-label') ?? button.textContent).trim()).not.toBe('');
         expect(all(el, '.day-name').map((b) => b.getAttribute('aria-current'))).toEqual([null, 'date', null, null, null]);
         // The spoken name starts with the words shown (WCAG 2.5.3), and the shown words are spaced.
-        expect(all(el, '.day-name')[1].getAttribute('aria-label')).toBe('Tue, Dec 8 Today: open Tuesday, December 8 in Coverage');
+        expect(all(el, '.day-name')[1].getAttribute('aria-label')).toBe('Tue, Dec 8 Today: open Tue, Dec 8 in Coverage');
         expect(dayNames(el).slice(0, 2)).toEqual(['Mon, Dec 7', 'Tue, Dec 8 Today']);
         for (const b of all(el, '.day-name')) expect(b.getAttribute('aria-label').startsWith(`${b.textContent}:`)).toBe(true);
         // Today is named with the shared Today pill, as on the day grid and the calendar; no filled
@@ -446,7 +446,7 @@ describe("one room's week", () => {
         const data = smallCenter();
         data.center = { openTime: '07:00', closeTime: '18:00' };
         expect(all(render(data), 'ul.column').map((l) => l.getAttribute('aria-label'))).toEqual(
-            ['Monday, December 7', 'Tuesday, December 8', 'Wednesday, December 9', 'Thursday, December 10', 'Friday, December 11'].map((d) => `${d}, Needs 2, 1 at nap`)
+            ['Mon, Dec 7', 'Tue, Dec 8', 'Wed, Dec 9', 'Thu, Dec 10', 'Fri, Dec 11'].map((d) => `${d}, Needs 2, 1 at nap`)
         );
     });
 

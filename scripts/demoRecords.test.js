@@ -20,18 +20,13 @@ describe('demo records', () => {
         }
     });
 
-    test('DATA-42 the substitute\'s rotation and chosen dates arrive as the demo center has them (D154)', () => {
+    test('DATA-42 TEACH-61 the substitute\'s chosen dates, and the admin, arrive as the demo center has them (D154, D163)', () => {
         const loaded = toCenterData(asLoaded(files));
         const expected = withRefIds(demoCenter());
-        const subId = loaded.teachers.find((t) => t.name === demoCenter().teachers.at(-1).name).id;
-        const sub = (plan) => plan.teachers.find((t) => t.teacherId === subId)?.segments ?? [];
-        for (const date of ['2026-12-11', '2026-12-18', '2026-12-25']) expect(planDay(loaded, date)).toEqual(planDay(expected, date));
-        expect([sub(planDay(loaded, '2026-12-11')).length, sub(planDay(loaded, '2026-12-18')).length, sub(planDay(loaded, '2026-12-25')).length]).toEqual([1, 0, 1]);
+        for (const date of ['2026-12-10', '2026-12-11', '2026-12-17']) expect(planDay(loaded, date)).toEqual(planDay(expected, date));
         const subBlocks = loaded.usualBlocks.filter((b) => b.repeats !== 'weekly');
-        expect(subBlocks.map((b) => [b.kind, b.repeats, b.firstDate, b.dates])).toEqual([
-            ['room', 'every2', DEMO_DATE, []],
-            ['available', 'dates', null, ['2026-12-10', '2026-12-17']]
-        ]);
+        expect(subBlocks.map((b) => [b.kind, b.repeats, b.dates])).toEqual([['available', 'dates', ['2026-12-10', '2026-12-17']]]);
+        expect(loaded.teachers.filter((t) => t.role === 'admin').map((t) => t.name)).toEqual(demoCenter().teachers.filter((t) => t.role === 'admin').map((t) => t.name));
     });
 
     test('DATA-21 the center\'s words, absence reasons and channels, and each teacher\'s mobile and preferred channel, arrive as the center has them', () => {

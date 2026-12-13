@@ -1,0 +1,77 @@
+@import 'c/kvellStyles';
+
+/* A whole-day stand-in (D163), inside Today's chosen item: the shared rhythm (D68), one primary
+   action at most (D45), so each person's Put in is a small secondary button as in Assign cover. */
+.stand-in {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin-top: var(--kv-space-3);
+    padding-top: var(--kv-space-3);
+    border-top: 1px solid var(--kv-line);
+    min-width: 0;
+}
+
+.head {
+    margin: 0;
+}
+
+.find {
+    margin-top: var(--kv-space-1);
+}
+
+.group-head {
+    margin: var(--kv-space-2) 0 0;
+}
+
+.options,
+.facts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.option {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--kv-space-1) var(--kv-space-3);
+    padding: var(--kv-space-2) 0;
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.option-text {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.option-name {
+    font-weight: 600;
+    font-size: var(--kv-text-sm);
+}
+
+.facts {
+    font-size: var(--kv-text-xs);
+    margin-top: 2px;
+}
+
+/* What choosing them would do: the problem tag of Assign cover (D59, D62). */
+.effect {
+    display: inline-block;
+    margin-top: var(--kv-space-1);
+    padding: var(--kv-space-1) var(--kv-space-2);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-blue-50);
+    color: var(--kv-blue-deep);
+    font-weight: 600;
+}
+
+.when {
+    white-space: nowrap;
+}
+
+/* A group of people by the facts for the day's times (SHOW-100). */
+.group {
+    min-width: 0;
+}

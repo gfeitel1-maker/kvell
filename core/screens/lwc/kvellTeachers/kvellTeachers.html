@@ -203,8 +203,6 @@
                                                     </select>
                                                     <span lwc:if={view.schedule.form.repeatsError} id={view.schedule.form.repeatsErrorId} class="kv-error">{view.schedule.form.repeatsError}</span>
                                                 </label>
-                                                <c-kvell-date-field lwc:if={view.schedule.form.showFirstDate} data-field="firstDate" label="First date" hint="The first date it happens."
-                                                    value={view.schedule.form.block.firstDate} today={view.schedule.form.today} error={view.schedule.form.firstDateError} data-invalid={view.schedule.form.firstDateInvalid} onchange={editBlock}></c-kvell-date-field>
                                                 <div lwc:if={view.schedule.form.showDates} class="block-dates" data-dates>
                                                     <ul lwc:if={view.schedule.form.hasChosenDates} class="chosen-dates" aria-label="Dates chosen">
                                                         <template for:each={view.schedule.form.chosenDates} for:item="d">

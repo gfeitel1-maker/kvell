@@ -406,12 +406,12 @@ describe('SETUP-88 the year marks the days a special program runs', () => {
         expect(day(el, SATURDAY).tagName).toBe('BUTTON');
         expect(day(el, SATURDAY).className).toContain('day_program');
         expect(day(el, SATURDAY).className).toContain('day_off');
-        expect(day(el, SATURDAY).getAttribute('aria-label')).toBe('Saturday, December 12, 2026: the center is closed on these days; special program: Saturday Family Gym, 9:00 AM to 12:00 PM');
+        expect(day(el, SATURDAY).getAttribute('aria-label')).toBe('Sat, Dec 12, 2026: the center is closed on these days; special program: Saturday Family Gym, 9:00 AM to 12:00 PM');
         expect(day(el, '2027-01-02').className).toContain('day_program');
         // A day taken off, and a Saturday with no program, stay quiet numbers.
         expect(day(el, '2026-12-26').tagName).toBe('SPAN');
         expect(day(el, '2026-12-05').tagName).toBe('SPAN');
-        expect(day(el, MONDAY).getAttribute('aria-label')).toBe('Monday, December 7, 2026, today: open as usual; special program: After-School Club, 3:30 PM to 6:00 PM');
+        expect(day(el, MONDAY).getAttribute('aria-label')).toBe('Mon, Dec 7, 2026, today: open as usual; special program: After-School Club, 3:30 PM to 6:00 PM');
         // The arrow keys reach it: Friday to Saturday.
         const friday = day(el, '2026-12-11');
         friday.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
@@ -420,7 +420,7 @@ describe('SETUP-88 the year marks the days a special program runs', () => {
         // Choosing it opens its day; nothing looks chosen before (D102).
         expect($$(el, '.day.kv-selected')).toEqual([]);
         await click(el, `.day[data-date="${SATURDAY}"]`);
-        expect(text(el, '.kv-panel-title')).toBe('Saturday, December 12, 2026');
+        expect(text(el, '.kv-panel-title')).toBe('Sat, Dec 12, 2026');
     });
 
     test('SETUP-88 an inactive program marks no day', async () => {
@@ -455,7 +455,7 @@ describe('SETUP-90 a chosen day lists its special programs', () => {
         const el = render();
         await click(el, `.day[data-date="${SATURDAY}"]`);
         expect(text(el, '.kv-panel-kind')).toBe('Closed day · 1 special program');
-        expect(text(el, '.closed-note')).toBe("Not open on Saturday, December 12. The special program still runs.");
+        expect(text(el, '.closed-note')).toBe("Not open on Sat, Dec 12. The special program still runs.");
         expect($(el, '[data-action="add-special"]')).toBeNull();
         expect(text(el, '[data-action="place-program"]')).toBe('Place a special program');
         expect(text(el, '.day-programs-title')).toBe('Special programs');

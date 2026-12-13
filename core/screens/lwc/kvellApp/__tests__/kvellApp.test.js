@@ -28,7 +28,7 @@ async function renderDay(data) {
 
 const view = (el) => el.shadowRoot.querySelector('c-kvell-daily-view');
 const nav = (el, which) => el.shadowRoot.querySelector(`[data-nav="${which}"]`);
-// What a holder loads around today (Monday, December 7): the month from its 1st, and 31 days on.
+// What a holder loads around today (Mon, Dec 7): the month from its 1st, and 31 days on.
 const TODAYS = { from: '2026-12-01', to: '2027-01-07' };
 
 /**
@@ -55,7 +55,7 @@ afterEach(() => {
 describe('Kvell app shell', () => {
     test('ACT-1 opens on today and plans it', async () => {
         const el = await renderDay();
-        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Monday, December 7, 2026');
+        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Mon, Dec 7, 2026');
         expect(view(el).plan.date).toBe(MONDAY);
         expect(view(el).rooms).toHaveLength(2);
         expect([nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').getAttribute('aria-pressed'), nav(el, 'today').getAttribute('aria-label')]).toEqual(['date', null, 'Go to today']);
@@ -192,7 +192,7 @@ describe('Kvell app shell', () => {
         expect(status().textContent).toBe('');
         el.saved = { token: late, ok: false, error: 'Refused.' };
         await flush();
-        expect(status().textContent).toBe("Cover for Ana Example in Pre-K on Monday, December 7 wasn't saved: Refused.");
+        expect(status().textContent).toBe("Cover for Ana Example in Pre-K on Mon, Dec 7 wasn't saved: Refused.");
         // An answer arriving while another screen is shown isn't said, and isn't waiting on the grid either.
         const away = await choose('t-ben');
         go(el, 'calendar');
@@ -367,7 +367,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         go(el, 'home');
         await flush();
-        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Monday, December 7, 2026');
+        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Mon, Dec 7, 2026');
         expect(needed.mock.calls.map((c) => c[0].detail)).toEqual([{ date: TUESDAY }]);
         expect(el.shadowRoot.querySelector('c-kvell-home').today).toBe(MONDAY);
         go(el, 'day');
@@ -596,7 +596,7 @@ describe('Kvell app shell, home', () => {
         // The grid still opens on the day last chosen there, and asks for it.
         go(el, 'day');
         await flush();
-        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Tuesday, December 8, 2026');
+        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Tue, Dec 8, 2026');
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: TUESDAY });
         expect(view(el).plan.date).toBe(TUESDAY);
     });
@@ -1162,7 +1162,7 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         const asked = jest.fn();
         el.addEventListener('needdata', asked);
         const date = () => $(el, '.date').textContent;
-        expect([navWords(el), date(), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous day', 'Today', 'Next day'], 'Monday, December 7, 2026', 'Choose a day']);
+        expect([navWords(el), date(), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous day', 'Today', 'Next day'], 'Mon, Dec 7, 2026', 'Choose a day']);
         await pick(el, 'week');
         expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-current'), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous week', 'Today', 'Next week'], 'December 7 to 13, 2026', 'date', 'Choose a week']);
         nav(el, 'next').click();
@@ -1190,7 +1190,7 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         nav(el, 'next').click();
         await flush();
         await pick(el, 'teachers');
-        expect([date(), $(el, 'c-kvell-teacher-day').plan.date]).toEqual(['Thursday, January 7, 2027', '2027-01-07']);
+        expect([date(), $(el, 'c-kvell-teacher-day').plan.date]).toEqual(['Thu, Jan 7, 2027', '2027-01-07']);
     });
 
     test('ACT-16 a cover answered while another Coverage view shows is not said there or on Rooms', async () => {
@@ -1304,10 +1304,10 @@ describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
         // Saturday: the weekday it never opens, and the next open day skips Monday's closed special day.
         for (let i = 0; i < 5; i++) nav(el, 'next').click();
         await flush();
-        expect([view(el).plan.date, view(el).closedText, view(el).nextOpenDay]).toEqual(['2026-12-12', "Not open on Saturday, December 12.", '2026-12-15']);
+        expect([view(el).plan.date, view(el).closedText, view(el).nextOpenDay]).toEqual(['2026-12-12', "Not open on Sat, Dec 12.", '2026-12-15']);
         view(el).dispatchEvent(new CustomEvent('opennextday', { detail: { date: view(el).nextOpenDay } }));
         await flush();
-        expect([view(el).plan.date, view(el).closedText, el.shadowRoot.querySelector('.date').textContent]).toEqual(['2026-12-15', '', 'Tuesday, December 15, 2026']);
+        expect([view(el).plan.date, view(el).closedText, el.shadowRoot.querySelector('.date').textContent]).toEqual(['2026-12-15', '', 'Tue, Dec 15, 2026']);
         // The Teachers view gets the same sentence, "Today" on today.
         el.today = '2026-12-14';
         el.shadowRoot.querySelector('[data-view="teachers"]').click();

@@ -237,13 +237,13 @@ describe('where a block can and can\'t be dropped', () => {
         expect(preview(el).getAttribute('style')).toBe('top:0px;height:360px');
         pointer(block(el, 'm1'), 'pointermove', { x: 340, y: 100 + 60 * PX });
         await flush();
-        expect(preview(el).textContent).toBe("Can't drop here: That's outside the hours on Wednesday, December 9, 7:00 AM to 12:00 PM.");
+        expect(preview(el).textContent).toBe("Can't drop here: That's outside the hours on Wed, Dec 9, 7:00 AM to 12:00 PM.");
         pointer(block(el, 'm1'), 'pointermove', { x: 460, y: 100 });
         await flush();
-        expect(preview(el).textContent).toBe("Can't drop here: Not open on Thursday, December 10.");
+        expect(preview(el).textContent).toBe("Can't drop here: Not open on Thu, Dec 10.");
         pointer(block(el, 'm1'), 'pointermove', { x: 580, y: 100 });
         await flush();
-        expect(preview(el).textContent).toBe("Can't drop here: Friday, December 11 isn't loaded yet.");
+        expect(preview(el).textContent).toBe("Can't drop here: Fri, Dec 11 isn't loaded yet.");
     });
 });
 

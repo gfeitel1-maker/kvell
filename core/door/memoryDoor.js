@@ -45,7 +45,9 @@ const plusDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 864
 const OWN = new Set(['ageGroups', 'rooms', 'teachers', 'specialDays', 'programs', 'programDays', 'messageTemplates', 'calendarEvents', 'requests']);
 const CREATED = ['Kvell_Request__c', 'Kvell_Override__c']; // read with who made them and when
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const REPEATS = { 'Every Week': 'weekly', 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 'Every 4 Weeks': 'every4', 'On Chosen Dates': 'dates' };
+// R36 (D163): every week or on chosen dates; a block once saved to repeat every 2, 3 or 4 weeks is read as it
+// was, a repeat the rules don't know, so it applies on no date until the admin changes it.
+const REPEATS = { 'Every Week': 'weekly', 'On Chosen Dates': 'dates', 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 'Every 4 Weeks': 'every4' };
 
 /** A usual block as Salesforce holds it, in the rules' words, for blockAppliesOn (as kvellRecords reads it). */
 function ruleBlock(b) {
@@ -55,7 +57,6 @@ function ruleBlock(b) {
         effectiveFrom: b.Effective_From__c,
         effectiveUntil: b.Effective_Until__c,
         repeats: REPEATS[b.Repeats__c] ?? b.Repeats__c ?? 'weekly',
-        firstDate: b.First_Date__c ?? null,
         dates: b.Dates__c ?? ''
     };
 }
@@ -151,7 +152,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(ms));
         const hour = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(at)).replace(/\s/g, ' ');
         if (day(at) === day(time)) return `at ${hour}`;
-        return `on ${new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(at))} at ${hour}`;
+        return `on ${new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(at))} at ${hour}`;
     }
 
     function who(r) {
@@ -354,6 +355,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const end = wallClock(step.end);
         const teacher = find('Kvell_Teacher__c', teacherId);
         if (!teacher) throw refused('That teacher is no longer available.');
+        // ACT-76 (D163): a stand-in names the absent teacher whose place they take: someone still there, and not themselves.
+        const standsInFor = step.standsInFor ?? null;
+        if (standsInFor && standsInFor === teacherId) throw refused(`Choose someone other than ${teacher.Name} to put in their place.`);
+        if (standsInFor && !find('Kvell_Teacher__c', standsInFor)) throw refused('That teacher is no longer available.');
         const o = programId ? 'Kvell_Program__c' : 'Kvell_Room__c';
         const place = find(o, programId ?? roomId);
         if (!place) throw refused(programId ? 'That special program is no longer available.' : 'That room is no longer available.');
@@ -382,7 +387,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             // Never the reason (D25).
             throw changed(`${teacher.Name} is now ${word('absent', 'absent')} at that time. ${who(a)} recorded it ${when(modified(a))}. Nothing was saved.`);
         }
-        const fields = { Teacher__c: teacherId, ...(programId ? { Program__c: programId } : { Room__c: roomId }), Date__c: date, Start_Time__c: start, End_Time__c: end };
+        const fields = {
+            Teacher__c: teacherId, ...(programId ? { Program__c: programId } : { Room__c: roomId }), Date__c: date, Start_Time__c: start, End_Time__c: end,
+            ...(standsInFor ? { Stands_In_For__c: standsInFor } : {})
+        };
         const c = insert('Kvell_Cover__c', fields);
         made[step.ref ?? 'cover'] = c.Id;
         return entry('Kvell_Cover__c', c.Id, 'create', step.name || `${teacher.Name} in ${place.Name}, ${spoken(start, end)}`, null, fields);

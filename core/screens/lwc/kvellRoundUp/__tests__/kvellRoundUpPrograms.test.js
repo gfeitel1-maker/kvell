@@ -94,7 +94,7 @@ describe('special programs on Today', () => {
         expect(planText(data, SATURDAY, 'summary').text).toContain('Saturday Family Gym runs today in the Gym');
         const sheet = daySheet(data, SATURDAY);
         expect(sheet.closed).toBe(false);
-        expect(sheet.note).toBe("Not open on Saturday, December 12. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
+        expect(sheet.note).toBe("Not open on Sat, Dec 12. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
         expect(sheet.rooms.map((r) => [r.name, r.needs])).toEqual([['Saturday Family Gym', 'Needs 2']]);
         expect(sheet.covers.map((c) => c.text)).toEqual(['Ana Example in Saturday Family Gym, 9:00 AM to 10:00 AM']);
         // A closed day with no program still has nothing to print.

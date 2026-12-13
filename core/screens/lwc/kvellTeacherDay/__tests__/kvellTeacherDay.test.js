@@ -133,7 +133,7 @@ describe('Coverage\'s Teachers view', () => {
         expect(el.now).toBeNull();
         // SHOW-107: one sentence (D104); the frame gives it with why, and the way to the next open day (SHOW-108).
         const closedDay = render(data, '2026-12-12');
-        expect($(closedDay, '.closed').textContent).toBe('Not open on Saturday, December 12.');
+        expect($(closedDay, '.closed').textContent).toBe('Not open on Sat, Dec 12.');
         expect($(closedDay, '[data-action="next-open-day"]')).toBeNull();
         closedDay.closedText = "Not open today.";
         closedDay.nextOpenDay = '2026-12-14';

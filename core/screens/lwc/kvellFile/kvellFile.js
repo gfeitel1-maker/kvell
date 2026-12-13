@@ -41,7 +41,8 @@ const LISTS = [
     { list: 'absences', kind: 'absence', refs: { teacherId: 'teachers', requestId: 'requests' }, named: 'An absence' },
     { list: 'programs', kind: 'program', refs: { roomId: 'rooms', ageGroupId: 'ageGroups' }, named: 'A special program' },
     { list: 'programDays', kind: 'programDay', refs: { programId: 'programs' }, named: "A special program's day" },
-    { list: 'covers', kind: 'cover', refs: { teacherId: 'teachers', roomId: 'rooms', programId: 'programs' }, named: 'A cover' },
+    // R38 (D163): a stand-in's cover names the absent teacher whose place it takes.
+    { list: 'covers', kind: 'cover', refs: { teacherId: 'teachers', roomId: 'rooms', programId: 'programs', standsInFor: 'teachers' }, named: 'A cover' },
     { list: 'specialDays', kind: 'specialDay', refs: {}, many: { roomIds: 'rooms' }, named: 'A special day' },
     { list: 'overrides', kind: 'override', refs: { roomId: 'rooms' }, named: 'A room marked fine' },
     { list: 'messages', kind: 'message', refs: { teacherId: 'teachers' }, day: 'before', named: 'A message' },
@@ -176,6 +177,9 @@ export function readFile(text) {
         }
     }
     layersOf(records.requests);
+    // FILE-11 (D163): a usual block's first date, kept by an older Kvell for a block every 2, 3 or 4 weeks, is
+    // kept no longer; the block itself comes in as it was (its repeat too), shown for the admin to change.
+    records.usualBlocks = records.usualBlocks.map((b) => without(b, ['firstDate']));
     return { ...file, location: center.name, history: Array.isArray(file.history) ? file.history : [] };
 }
 
@@ -189,7 +193,7 @@ function nameIn({ list, named }, r) {
 function calledIn(def, r, file) {
     const named = nameIn(def, r);
     const whose = r.teacherId ? file.records.teachers.find((t) => t.ref === r.teacherId)?.name : r.roomId && file.records.rooms.find((x) => x.ref === r.roomId)?.name;
-    const day = /^\d{4}-\d\d-\d\d$/.test(r.date ?? '') ? new Date(`${r.date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+    const day = /^\d{4}-\d\d-\d\d$/.test(r.date ?? '') ? new Date(`${r.date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
     return `${named}${whose ? ` for ${whose}` : ''}${day ? ` on ${day}` : ''}`;
 }
 

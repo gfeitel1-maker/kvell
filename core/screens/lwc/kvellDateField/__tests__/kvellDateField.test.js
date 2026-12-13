@@ -194,7 +194,7 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         expect(chosen.getAttribute('tabindex')).toBe('0');
         const today = $(el, '.day.is-today');
         expect(today.getAttribute('aria-current')).toBe('date');
-        expect(today.getAttribute('aria-label')).toBe('Monday, December 7, 2026, today');
+        expect(today.getAttribute('aria-label')).toBe('Mon, Dec 7, 2026, today');
         // A click inside keeps focus where it was.
         const down = new CustomEvent('mousedown', { cancelable: true });
         dialog.dispatchEvent(down);

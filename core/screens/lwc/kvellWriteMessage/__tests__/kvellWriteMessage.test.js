@@ -47,7 +47,7 @@ describe('MSG-48 Write a message: a ready-made message or a blank one, teachers,
         $$(el, '.who input')[2].click(); // Cara Float, by name
         await setValue(el, '[data-fill="Meeting time"]', '3:30 PM');
         expect(text(el, '.preview .kv-label')).toBe('Preview for Cara Float');
-        expect(text(el, '[data-preview="subject"]')).toBe('Staff meeting on Monday, December 7');
+        expect(text(el, '[data-preview="subject"]')).toBe('Staff meeting on Mon, Dec 7');
         expect(text(el, '[data-preview="body"]')).toBe('Hi Cara,\n\nWe meet at 3:30 PM.\n\nSample Center');
         await setValue(el, '[data-field="subject"]', 'Hello');
         await setValue(el, '[data-field="body"]', 'Hello {First name} and {Room}');
@@ -101,7 +101,7 @@ describe('MSG-49 Create makes one draft per teacher, through the door; nothing i
         const [change] = host.sent;
         expect(change).toMatchObject({ type: 'saveRecords', written: true, name: 'Staff meeting' });
         expect(change.changes.map((c) => c.record)).toEqual([
-            expect.objectContaining({ teacherId: 't-ana', date: MONDAY, kind: 'written', channel: 'email', subject: 'Staff meeting on Monday, December 7', body: 'Hi Ana,\n\nWe meet at 3:30 PM.\n\nSample Center', status: 'draft' }),
+            expect.objectContaining({ teacherId: 't-ana', date: MONDAY, kind: 'written', channel: 'email', subject: 'Staff meeting on Mon, Dec 7', body: 'Hi Ana,\n\nWe meet at 3:30 PM.\n\nSample Center', status: 'draft' }),
             expect.objectContaining({ teacherId: 't-ben', kind: 'written', channel: 'copy', body: 'Hi Ben,\n\nWe meet at 3:30 PM.\n\nSample Center' })
         ]);
         const made = host.data().messages;
@@ -201,7 +201,7 @@ describe('MSG-48 MSG-49 HIST-20 MSG-50 the subject, lengths, a room by day, the 
         day.dispatchEvent(new CustomEvent('change'));
         await flush();
         await setValue(el, '[data-action="by-room"]', 'r-tod', 'change');
-        expect(text(el, '.kv-status')).toBe('No teachers are usually in Toddlers on Tuesday, December 8.');
+        expect(text(el, '.kv-status')).toBe('No teachers are usually in Toddlers on Tue, Dec 8.');
         expect($$(el, '.who input').every((i) => !i.checked)).toBe(true);
     });
 

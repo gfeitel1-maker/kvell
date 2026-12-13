@@ -274,7 +274,7 @@ function localDay(iso) {
 
 function dayWords(iso) {
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? 'on a day it doesn\'t say' : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    return Number.isNaN(d.getTime()) ? 'on a day it doesn\'t say' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /** Where the browser downloads the text from: its own memory, or, where the page may not use that, the address itself (shorter files only). */

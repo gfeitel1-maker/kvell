@@ -1,4 +1,4 @@
-import { addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, usualDay } from 'c/coverageRules';
+import { addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, usualDay, absentAllDay, standInCovers } from 'c/coverageRules';
 import { heldDay, isHeld } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural, Plural } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
@@ -181,16 +181,23 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // Messages (U3, U8): the drafts waiting to be checked in To send (R18), as one row, and each
     // message that failed to send, never hidden (R19, MSG-14), each opening in To send.
     const messages = messageRows(data, teacherName);
+    // SHOW-161 (D163): "Sam Example in their place", when someone stands in for them today.
+    const standInSaid = (id) => {
+        const c = standInCovers(data, today, id)[0];
+        return c ? `${teacherName(c.teacherId)} in their place` : '';
+    };
 
     // SHOW-145: who's out today, one item each, by name with the times they are out, never why (D25);
-    // chosen, their week or the day in Coverage.
+    // chosen, their week or the day in Coverage. SHOW-161 (D163): someone out the whole day can have one
+    // person put in their place (`standIn`), said on their row once someone is.
     const out = (open ? plan.teachers : []).filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent'));
     const outRows = out
         .map((t) => ({
             id: `out-${t.teacherId}`,
             mark: '',
             title: teacherName(t.teacherId),
-            detail: t.segments.filter((s) => s.place === 'absent').map((s) => clip(s)).join(' and '),
+            detail: [t.segments.filter((s) => s.place === 'absent').map((s) => clip(s)).join(' and '), standInSaid(t.teacherId)].filter(Boolean).join('; '),
+            ...(absentAllDay(data, today, t.teacherId) ? { standIn: { teacherId: t.teacherId, date: today } } : {}),
             actions: [
                 { key: 'teacher', label: 'Open their week', screen: 'teacher', teacherId: t.teacherId },
                 { key: 'grid', label: 'Open in Coverage' }

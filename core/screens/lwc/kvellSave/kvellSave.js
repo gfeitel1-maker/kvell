@@ -38,7 +38,7 @@ import { BEFORE, AFTER, windowAround, centeredOn } from 'c/coverageHeld';
 export { BEFORE, AFTER, windowAround, centeredOn };
 export const NOTHING_TO_UNDO = 'Nothing to undo.';
 
-const CHANGES = ['addCover', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'whoOpens', 'undo'];
+const CHANGES = ['addCover', 'standIn', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'whoOpens', 'undo'];
 
 let groups = 0; // each action's own group id, so its history entries read together
 
@@ -134,7 +134,7 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         // read, the door's own answer (and any support code) is still what is said.
         let after;
         try {
-            after = await reload(change.cover?.date, before);
+            after = await reload(change.cover?.date ?? change.standIn?.date, before);
         } catch (e) {
             // Saved (or sent) all the same: said as done, with a note that the records couldn't be
             // read again, never as refused (SHOW-134, MSG-42). No messages can be drafted without them.

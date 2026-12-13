@@ -373,8 +373,8 @@ global with sharing class KvellApi {
         return custom != null ? (String) custom : word(noun, noun) + 's';
     }
 
-    /** "Tuesday, December 8". */
+    /** "Tue, Dec 8", written short (D161). */
     private static String longDate(Date d) {
-        return d == null ? 'no date' : Datetime.newInstanceGmt(d, Time.newInstance(12, 0, 0, 0)).formatGmt('EEEE, MMMM d');
+        return d == null ? 'no date' : Datetime.newInstanceGmt(d, Time.newInstance(12, 0, 0, 0)).formatGmt('EEE, MMM d');
     }
 }

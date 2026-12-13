@@ -69,6 +69,7 @@ export default class KvellHome extends LightningElement {
     messageStatus = '';
     focusHeading = null; // a group's heading to focus once drawn (no message left after one was sent)
     printing = false; // the daily plan is drawn, to print once it has rendered
+    standInRow = null; // on a phone, the row whose stand-in is open (SHOW-161)
     planChoice = null; // which plan, as chosen (SETUP-94); null is the default: All rooms
     planKept = { last: null }; // the plan's text, kept while the records, the day and the choice stay the same
     toPrint = false;
@@ -104,6 +105,11 @@ export default class KvellHome extends LightningElement {
      */
     get chosenShown() {
         return Boolean(this.view.chosen) && !this.view.chosen.messageId && !this.phone;
+    }
+
+    /** On a phone, the blocks with the stand-in open under its row, if one is (SHOW-161). */
+    get phoneBlocks() {
+        return this.view.phoneBlocks.map((b) => ({ ...b, rows: b.rows.map((r) => ({ ...r, standInOpen: Boolean(r.standIn) && r.id === this.standInRow })) }));
     }
 
     /** Today's plan (SETUP-94): its two choices, the one chosen checked, and the hint saying what it holds. */
@@ -434,6 +440,11 @@ export default class KvellHome extends LightningElement {
             this.chooseItem(`message-${messageId}`);
             return;
         }
+        // SHOW-161 (D163): on a phone, the stand-in opens (or closes) under the row of someone out all day.
+        if (action === 'stand-in') {
+            this.standInRow = this.standInRow === `out-${teacherId}` ? null : `out-${teacherId}`;
+            return;
+        }
         if (screen) {
             const detail = { screen };
             if (requestId) detail.requestId = requestId;
@@ -547,7 +558,9 @@ function homeView(view) {
  * anything that goes to another screen (Open in Time off, Open in Coverage) a link.
  */
 function phoneActions(row, link) {
-    return row.actions.map((a) => ({
+    // SHOW-161 (D163): someone out the whole day: their stand-in, opened under the row.
+    const actions = row.standIn ? [...row.actions, { key: 'stand-in', label: 'In their place', teacherId: row.standIn.teacherId }] : row.actions;
+    return actions.map((a) => ({
         ...a,
         className: link(a) || a.screen ? 'kv-link kv-link_forward kv-focus' : 'kv-button kv-button_secondary kv-focus full-width',
         ariaLabel: `${a.label}, ${row.title}`

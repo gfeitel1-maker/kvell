@@ -283,11 +283,6 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Kvell_Usual_Block__c.First_Date__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
         <field>Kvell_Usual_Block__c.Dates__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -449,6 +444,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Cover__c.Room__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Cover__c.Stands_In_For__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

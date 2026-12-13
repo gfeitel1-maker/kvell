@@ -17,7 +17,7 @@
             <div class="kv-card kv-surface panel record" data-panel="record">
                 <button class="kv-button kv-focus full-width" data-action="record-absence" onclick={recordAbsence}>{recordLabel}</button>
             </div>
-            <template for:each={view.phoneBlocks} for:item="block">
+            <template for:each={phoneBlocks} for:item="block">
                 <div key={block.key} class="kv-card kv-surface group" data-group={block.key}>
                     <div class="kv-list-head">
                         <h2 class="kv-title" tabindex="-1" data-heading={block.key} aria-label={block.name}>{block.title}<span class="count kv-muted" aria-hidden="true">{block.count}</span></h2>
@@ -35,6 +35,8 @@
                                         data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} data-teacher-id={action.teacherId} onclick={act}>{action.label}</button>
                                 </template>
                             </div>
+                            <!-- SHOW-161 (D163): on a phone, "Put someone in" opens the stand-in under the row. -->
+                            <c-kvell-stand-in lwc:if={row.standInOpen} data={data} date={row.standIn.date} teacher-id={row.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in>
                         </div>
                     </template>
                     <button lwc:if={block.write} class="kv-link kv-link_forward kv-focus write-link" data-action="write-message" onclick={writeMessage}>{block.write}</button>
@@ -76,6 +78,7 @@
                                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
                                         data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} data-teacher-id={action.teacherId} onclick={act}>{action.label}</button>
                                 </template>
+                                <c-kvell-stand-in lwc:if={view.chosen.standIn} data={data} date={view.chosen.standIn.date} teacher-id={view.chosen.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in>
                             </div>
                         </template>
                     </template>
@@ -111,6 +114,8 @@
                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
                         data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} data-teacher-id={action.teacherId} onclick={act}>{action.label}</button>
                 </template>
+                <!-- SHOW-161 (D163): someone out the whole day: one person put in their place. -->
+                <c-kvell-stand-in lwc:if={view.chosen.standIn} data={data} date={view.chosen.standIn.date} teacher-id={view.chosen.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in>
             </div>
             <!-- SHOW-146: at 900px and narrower with nothing picked, the day at a glance (D155: the places fully staffed), leading to Coverage today. -->
             <div lwc:if={ownGlance} class="kv-card kv-surface panel" data-panel="glance">

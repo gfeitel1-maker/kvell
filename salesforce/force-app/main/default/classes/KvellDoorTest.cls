@@ -267,6 +267,50 @@ private class KvellDoorTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 
+    /** A stand-in's change: one cover step for each piece, each naming the teacher stood in for (R38). */
+    private static Map<String, Object> standInChange(Id teacherId, Id standsInFor, Id roomId) {
+        List<Object> steps = new List<Object>();
+        for (List<String> piece : new List<List<String>>{ new List<String>{ '09:00', '10:00' }, new List<String>{ '10:30', '12:00' } }) {
+            steps.add(new Map<String, Object>{
+                'op' => 'cover', 'ref' => 'cover' + steps.size(), 'teacherId' => teacherId, 'roomId' => roomId, 'date' => '2026-12-08',
+                'start' => piece[0], 'end' => piece[1], 'standsInFor' => standsInFor
+            });
+        }
+        return new Map<String, Object>{ 'label' => 'Put Avery Example in for Ana Example on Tue, Dec 8', 'area' => 'Covers', 'action' => 'Added', 'seen' => fresh(), 'steps' => steps };
+    }
+
+    // ACT-76 R38 DATA-45
+    @IsTest
+    static void aStandInSavesAsOneChangeEachCoverNamingWhosePlaceItTakesAndUndoesAsOne() {
+        User dana = admin('Dana');
+        Kvell_Teacher__c ana = teacher('Ana Example');
+        Kvell_Teacher__c avery = teacher('Avery Example');
+        Kvell_Room__c infants = room('Infants 3');
+        Map<String, Object> made;
+        Map<String, Object> refused;
+        Map<String, Object> undone;
+        System.runAs(dana) {
+            refused = send(standInChange(ana.Id, ana.Id, infants.Id));
+            made = send(standInChange(avery.Id, ana.Id, infants.Id));
+        }
+        Assert.areEqual('Choose someone other than Ana Example to put in their place.', refused.get('message'), String.valueOf(refused));
+        Assert.areEqual(true, made.get('ok'), String.valueOf(made));
+        List<Kvell_Cover__c> covers = [SELECT Teacher__c, Stands_In_For__c FROM Kvell_Cover__c ORDER BY Start_Time__c];
+        Assert.areEqual(2, covers.size());
+        for (Kvell_Cover__c c : covers) {
+            Assert.areEqual(avery.Id, c.Teacher__c);
+            Assert.areEqual(ana.Id, c.Stands_In_For__c);
+        }
+        Kvell_Change__c entry = [SELECT Records__c FROM Kvell_Change__c WHERE Id = :(Id) made.get('entryId')];
+        Map<String, Object> first = (Map<String, Object>) ((List<Object>) JSON.deserializeUntyped(entry.Records__c))[0];
+        Assert.areEqual(String.valueOf(ana.Id), ((Map<String, Object>) first.get('after')).get('Stands_In_For__c'));
+        System.runAs(dana) {
+            undone = send(new Map<String, Object>{ 'undo' => made.get('entryId') });
+        }
+        Assert.areEqual(true, undone.get('ok'), String.valueOf(undone));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
+    }
+
     // ---------- a cover's plain refusals (ACT-7), through the door ----------
 
     /** What the door answers a cover step with, as the admin sees it: null when it saved. */
@@ -860,7 +904,7 @@ private class KvellDoorTest {
         Assert.areEqual('09:05:00.000Z', KvellDoor.plain(Time.newInstance(9, 5, 0, 0)));
         Assert.areEqual('2026-12-08T14:00:00.000Z', KvellDoor.plain(Datetime.newInstanceGmt(2026, 12, 8, 14, 0, 0)));
         Assert.areEqual('12:00 PM to 1:30 PM', KvellDoor.spoken(Time.newInstance(12, 0, 0, 0), Time.newInstance(13, 30, 0, 0)));
-        Assert.isTrue(KvellDoor.when(Datetime.newInstanceGmt(2020, 1, 6, 15, 0, 0)).startsWith('on Monday, January 6 at 10:00 AM'));
+        Assert.isTrue(KvellDoor.when(Datetime.newInstanceGmt(2020, 1, 6, 15, 0, 0)).startsWith('on Mon, Jan 6 at 10:00 AM'));
         Assert.isTrue(Pattern.matches('[34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3}', KvellAnswers.supportCode('Testing', new NullPointerException())));
     }
 
@@ -869,26 +913,19 @@ private class KvellDoorTest {
     static void theCoverCheckReadsABlocksRepeatAsTheRulesDo() {
         Kvell_Usual_Block__c weekly = new Kvell_Usual_Block__c();
         Assert.isTrue(KvellDoor.repeatsOnto(weekly, MONDAY));
-        // Every 2 weeks from a Monday: that week, then every other week, never before it.
-        Kvell_Usual_Block__c every2 = new Kvell_Usual_Block__c(Repeats__c = 'Every 2 Weeks', First_Date__c = MONDAY);
-        Assert.isTrue(KvellDoor.repeatsOnto(every2, MONDAY));
-        Assert.isFalse(KvellDoor.repeatsOnto(every2, MONDAY.addDays(7)));
-        Assert.isTrue(KvellDoor.repeatsOnto(every2, MONDAY.addDays(14)));
-        Assert.isFalse(KvellDoor.repeatsOnto(every2, MONDAY.addDays(-14)));
-        Assert.isFalse(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Repeats__c = 'Every 3 Weeks'), MONDAY));
+        Assert.isTrue(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Repeats__c = 'Every Week'), MONDAY.addDays(7)));
         Kvell_Usual_Block__c chosen = new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-08, 2026-12-07');
         Assert.isTrue(KvellDoor.repeatsOnto(chosen, MONDAY));
         Assert.isFalse(KvellDoor.repeatsOnto(chosen, MONDAY.addDays(7)));
     }
 
-    // DATA-42 R36
+    // DATA-42 R36 DATA-46
     @IsTest
-    static void aRotationNeverAppliesBeforeItsFirstDateAndDatesSplitAsEveryPartSplitsThem() {
-        // Every 2 weeks on Mondays, first date Thursday: that week's Monday is before it, so the first is two weeks on.
-        Kvell_Usual_Block__c every2 = new Kvell_Usual_Block__c(Repeats__c = 'Every 2 Weeks', First_Date__c = MONDAY.addDays(3));
-        Assert.isFalse(KvellDoor.repeatsOnto(every2, MONDAY));
-        Assert.isFalse(KvellDoor.repeatsOnto(every2, MONDAY.addDays(7)));
-        Assert.isTrue(KvellDoor.repeatsOnto(every2, MONDAY.addDays(14)));
+    static void aBlockOnceEveryFewWeeksNeverAppliesAndDatesSplitAsEveryPartSplitsThem() {
+        // D163: every 2, 3 or 4 weeks is no longer a repeat Kvell keeps: such a block never applies, as the rules flag it, never every week.
+        for (String old : new List<String>{ 'Every 2 Weeks', 'Every 3 Weeks', 'Every 4 Weeks' }) {
+            for (Integer w = 0; w < 4; w++) Assert.isFalse(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Repeats__c = old), MONDAY.addDays(7 * w)));
+        }
         // Commas, semicolons, spaces and line breaks all separate dates.
         Kvell_Usual_Block__c chosen = new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-01;2026-12-07\n2026-12-14 2026-12-21');
         for (Integer w = 0; w < 3; w++) Assert.isTrue(KvellDoor.repeatsOnto(chosen, MONDAY.addDays(7 * w)));

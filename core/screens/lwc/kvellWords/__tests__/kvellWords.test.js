@@ -105,7 +105,7 @@ describe('D104 D152 one short way to say a closed day', () => {
     const { closedDaySentence } = require('c/kvellWords');
     test('"Not open today." or "Not open on" the date, then a special day\'s name when there is one', () => {
         expect(closedDaySentence('Today', {})).toBe('Not open today.');
-        expect(closedDaySentence('Sunday, December 6', {})).toBe('Not open on Sunday, December 6.');
+        expect(closedDaySentence('Sun, Dec 6', {})).toBe('Not open on Sun, Dec 6.');
         expect(closedDaySentence('Today', {}, 'Labor Day')).toBe('Not open today. Labor Day.');
         expect(closedDaySentence('Today', { closedDay: 'no-school day' }, '  ')).toBe('Not open today.');
         expect(closedDaySentence('Today', { closedDay: 'inservice day' })).toBe('Not open today.');

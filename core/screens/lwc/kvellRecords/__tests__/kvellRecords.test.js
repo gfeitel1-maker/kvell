@@ -256,12 +256,12 @@ describe('DATA-27 a day taken off a repeat is named as that day removed', () => 
     test('the history says which day went and that the rest of the repeat stays', () => {
         const data = { words: {}, center: { specialDays: [{ id: 's1', label: 'Friday early close', date: '2026-12-11', repeatUntil: '2027-01-08', skippedDates: ['2026-12-25'] }] } };
         const skip = (skippedDates) => ({ type: 'saveRecord', kind: 'specialDay', record: { id: 's1', skippedDates } });
-        expect(describeChange(skip(['2026-12-25', '2026-12-18']), data).label).toBe('Removed Friday early close on Friday, December 18 only');
+        expect(describeChange(skip(['2026-12-25', '2026-12-18']), data).label).toBe('Removed Friday early close on Fri, Dec 18 only');
         // Anything else changed on it is a change to the whole repeat, named by its first date.
-        expect(describeChange({ type: 'saveRecord', kind: 'specialDay', record: { id: 's1', closeTime: '15:00' } }, data).label).toBe('Changed Friday early close on Friday, December 11');
-        expect(describeChange(skip([]), data).label).toBe('Changed Friday early close on Friday, December 11');
+        expect(describeChange({ type: 'saveRecord', kind: 'specialDay', record: { id: 's1', closeTime: '15:00' } }, data).label).toBe('Changed Friday early close on Fri, Dec 11');
+        expect(describeChange(skip([]), data).label).toBe('Changed Friday early close on Fri, Dec 11');
         // A special day not held (or held with no days off) is named all the same.
-        expect(describeChange({ type: 'saveRecord', kind: 'specialDay', record: { id: 's9', skippedDates: ['2026-12-18'] } }, { words: {} }).label).toBe('Removed the special day on Friday, December 18 only');
+        expect(describeChange({ type: 'saveRecord', kind: 'specialDay', record: { id: 's9', skippedDates: ['2026-12-18'] } }, { words: {} }).label).toBe('Removed the special day on Fri, Dec 18 only');
     });
 });
 
