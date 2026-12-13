@@ -109,7 +109,8 @@ export function runsOn(d, day) {
 /**
  * A door over `records` (changed in place, so a test can add to them between calls).
  * `start`: the clock's first time (ms); `me`: the signed-in admin's id, whom a call is from unless it names
- * another (`{ by }`, as every call may; where several admins share one door, cloudflare/ names each call's); `users`: { id: first name }, every
+ * another (`{ by }`, as every call may); a door several admins share (cloudflare/) has none, and every
+ * call must say; `users`: { id: first name }, every
  * Kvell admin there is; `overseers`: the ids of those who open every location; `left`: the ids in `users`
  * of those who are Kvell admins no longer. `clock` (ms now, as Date.now) keeps the door's time with a real
  * one, in whole seconds as Salesforce does; `saved` is what `state()` gave, for a door kept somewhere
@@ -137,9 +138,18 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const nameOf = (o, id) => find(o, id)?.Name?.trim() || '(no name)';
     const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : 'a change');
 
+    /**
+     * Who a call is from (CLOUD-3). A door several admins share is built with no `me`, so a call there
+     * that doesn't say is a mistake in its caller, never taken as anyone's.
+     */
+    function asking(by) {
+        if (by == null) throw new Error('Kvell\'s door was asked without saying which admin is asking.');
+        return by;
+    }
+
     /** One call, from `by` (CLOUD-3): every call says who it is from, and nothing of who it was is kept after it. */
     function as(by, call) {
-        actor = by;
+        actor = asking(by);
         try {
             return call();
         } finally {
@@ -817,6 +827,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         },
         /** One change through the door, as KvellDoor.apply answers it; `by` plays another admin. */
         apply(change, { by = me } = {}) {
+            asking(by);
             let parsed = change;
             if (typeof change === 'string') {
                 try {

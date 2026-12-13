@@ -206,6 +206,19 @@ describe('FILE-5 ACCESS-43 HIST-1 the in-memory door makes and undoes as Salesfo
         await expect(empty.file.soFar('file:g')).resolves.toMatchObject({ refs: { center: expect.any(String) } });
     });
 
+    test('CLOUD-3 a door shared by several admins (built with no `me`) refuses a call that doesn\'t say who it is from', async () => {
+        const door = memoryDoor(clone(table.records), { me: null, users: table.users, overseers: ['u1'] });
+        const asked = /which admin/;
+        expect(() => door.load()).toThrow(asked);
+        expect(() => door.whoCanOpen('c1')).toThrow(asked);
+        expect(() => door.apply({ seen: door.now(), label: 'Renamed a room', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 7 } }] })).toThrow(asked);
+        expect(() => door.send([], 'Sent nothing')).toThrow(asked);
+        await expect(door.file.part('c1', 'teachers')).rejects.toThrow(asked);
+        await expect(door.file.soFar('file:g')).rejects.toThrow(asked);
+        expect(door.load(null, null, null, null, { by: 'u1' })).toMatchObject({ me: 'u1', location: 'c1' });
+        expect(door.history).toEqual([]);
+    });
+
     test('ACCESS-43 HIST-1 a change refused after choosing who can open the location leaves who can open it as it was', () => {
         const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users, overseers: ['u1'] });
         const limited = door.apply({ seen: door.now(), label: 'Only the people chosen', steps: [{ op: 'whoOpens', id: 'c1', name: 'Birch Test Center', everyone: false }] });
