@@ -80,24 +80,30 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
 4. A new field or object also needs its place in the Kvell Admin permission set, or nobody can see it.
    Add to Kvell's data; don't rename or remove what is there. Existing records need it.
 5. Check, from Kvell's folder (`npm install` once first): every command in `.mac-checks` (lint, the
-   tests with their coverage, the Node tests of one computer and Cloudflare, and `npm run build:all`).
+   tests with their coverage, the Node tests of one computer and Cloudflare, `npm run build:all`, and the screen check).
 
    All must pass. Never delete, skip or weaken a test to get there; if a test is in the way, tell
    the person what it protects and ask.
 6. Look at it: `npm run preview:build`, then serve the `core/preview` folder
    (any static file server does) and try it, at a computer's width and a phone's. Its people are
    invented and nothing leaves it.
-7. If the change alters what a screen shows, take screenshots before anyone reviews it:
-   - at a computer's width (1440 by 900) and a phone's (375 by 812);
-   - with the changed part open, and anything long on it at its longest (every group opened);
-   - scrolled to the top, the middle and the bottom of the page, and of each long list on it.
+7. If the change alters what a screen shows, look at it in pictures before anyone reviews it:
+   1. Run the screen check, `npm run screens` ([screen-check](../../test/screen-check/SKILL.md)). It
+      takes every main screen at a computer's size, a short laptop's and a phone's, some also at 1024
+      wide and under Salesforce's header, scrolled top, middle and bottom where long, and lists each one that changed, with its difference marked.
+   2. If the change shows something the check doesn't take, take that too:
+      - with the changed part open, and anything long on it at its longest (every group opened);
+      - scrolled to the top, the middle and the bottom of the page, and of each long list on it.
 
-   Look at every one yourself. Check for anything clipped, hidden under something pinned at the top,
-   overlapping, cramped into a narrow column while room sits empty beside it, or columns that no
-   longer line up. Fix what you find and take them again. `skills/tools/browser.mjs` can drive the
-   preview for this, as `skills/design/visual-design/shoot.mjs` does.
-8. Have the change reviewed by someone (or another AI tool) who didn't make it. Give them the
-   screenshots from step 7 along with the change, and say which screens and widths they show.
+      `skills/tools/browser.mjs` can drive the preview for this, as `check.mjs` does.
+   3. Look at every changed picture yourself. Check for anything clipped, hidden under something
+      pinned at the top, overlapping, cramped into a narrow column while room sits empty beside it, or
+      columns that no longer line up. Fix what you find and run it again.
+   4. When every change is meant, accept them (`npm run screens:accept`) and commit the new approved
+      pictures with the change.
+8. Have the change reviewed by someone (or another AI tool) who didn't make it. Give them the pictures
+   from step 7 along with the change: the changed approved pictures in the pull request, and any you
+   took by hand. Say which screens and widths they show.
 9. Add a line to `OUR-CHANGES.md`: the date, what changed for the people using Kvell, why, who asked,
    the statements (`OURS-3`) and the main files. Commit it with the change.
 10. Carry it to every part it belongs in: [update-every-part](../update-every-part/SKILL.md).

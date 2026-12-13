@@ -16,3 +16,4 @@ cloudflare/.dev.vars
 /preview/dist/
 /desktop/dist/
 /cloud/
+.screen-check/

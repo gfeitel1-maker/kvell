@@ -2,8 +2,9 @@
 
 ## What goes here
 
-Measuring and watching real work in Kvell. The automatic tests that run on every change live beside the
-code, not here.
+Measuring and watching real work in Kvell, and the screen check: pictures of the screens compared
+with approved ones before every merge (D164). The other automatic tests that run on every change live
+beside the code, not here.
 
 ## Rules
 
@@ -18,3 +19,4 @@ As well as [the rules for every section](../README.md#rules-for-every-section):
 | Skill | Use it to |
 |---|---|
 | [morning-test](morning-test/SKILL.md) | Time a sick call at 6:40 AM, by machine or with a real admin |
+| [screen-check](screen-check/SKILL.md) | Compare pictures of every main screen with the approved ones; read a failure; accept new pictures |

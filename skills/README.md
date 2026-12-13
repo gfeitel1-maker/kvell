@@ -12,7 +12,7 @@ listed in [MENU.md](../MENU.md).
 | [change](change/README.md) | Making Kvell do something different, in every part | `change-kvell`, `add-protocol-statement`, `update-every-part` |
 | [design](design/README.md) | How Kvell looks and reads | `visual-design`, `styling-conventions` |
 | [move](move/README.md) | Backups, and moving from one place to another | `move-kvell` |
-| [test](test/README.md) | Trying Kvell the way a center would | `morning-test` |
+| [test](test/README.md) | Trying Kvell the way a center would, and the screen check | `morning-test`, `screen-check` |
 | [deliver](deliver/README.md) | Building the Kvell a center picked from the menu | `build-to-order` |
 
 `tools/` holds scripts more than one skill uses. What Kvell does is not here: that is its protocol
