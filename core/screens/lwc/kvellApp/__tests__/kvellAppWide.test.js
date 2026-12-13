@@ -93,10 +93,12 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         try {
             const el = render();
             await flush();
-            expect([watched.length, q(el, '.main').style.getPropertyValue('--kv-head-height')]).toEqual([1, '121px']);
+            // Only the frame's own watch on the heading card; each screen also watches its column (SHOW-167).
+            const frames = () => watched.filter((w) => w.tagName === 'C-KVELL-HEADING');
+            expect([frames().length, q(el, '.main').style.getPropertyValue('--kv-head-height')]).toEqual([1, '121px']);
             go(el, 'rooms');
             await flush();
-            expect(watched.length).toBe(2);
+            expect(frames().length).toBe(2);
         } finally {
             global.ResizeObserver = saved;
         }
