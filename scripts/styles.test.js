@@ -644,8 +644,16 @@ describe('SHOW-172 the tabs on a phone', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
         const phone = shared.slice(shared.indexOf('SHOW-172'));
         const block = phone.slice(0, phone.indexOf('\n}\n'));
-        expect(block).toMatch(/\.kv-tabs \{\s*display: flex;\s*flex-wrap: nowrap;\s*justify-self: stretch;\s*overflow-x: auto;/);
-        expect(block).toMatch(/\.kv-tab \{\s*flex: 1 0 auto;\s*justify-content: center;[^}]*font-size: var\(--kv-text-sm\);\s*white-space: nowrap;/);
+        // 6px inside the row's edges, more than the focus ring's 5px, so the sideways scroll never cuts it.
+        expect(block).toMatch(/\.kv-tabs \{\s*display: flex;\s*flex-wrap: nowrap;\s*justify-self: stretch;\s*overflow-x: auto;\s*padding: calc\(1\.5 \* var\(--kv-space-1\)\);/);
+        expect(fs.readFileSync(path.join(lwc, 'kvellStyles', 'kvellStyles.css'), 'utf8')).toMatch(/--kv-focus-ring: 0 0 0 2px var\(--kv-white\), 0 0 0 5px /);
+        expect(block).toMatch(/\.kv-tab \{\s*flex: 1 0 auto;\s*justify-content: center;\s*padding: var\(--kv-space-2\);\s*white-space: nowrap;\s*\}/);
+        // Words a step smaller only in a row that is a card alone (Time off's, To send's); Coverage's view switch, in no card on a phone, keeps full size.
+        expect(block).toMatch(/\.kv-card > \.kv-tabs > \.kv-tab \{\s*font-size: var\(--kv-text-sm\);\s*\}/);
+        expect(fs.readFileSync(path.join(lwc, 'kvellApp', 'kvellApp.js'), 'utf8')).toContain("return this.wide ? 'view-bar view-card kv-card kv-surface' : 'view-bar';");
+        for (const c of ['kvellLeave', 'kvellToSend']) {
+            expect([c, /<div class="kv-card kv-surface views-card">\s*(<!--[^]*?-->\s*)*<div class="kv-tabs"/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
+        }
         // Inside the phone's own block (below 600px), never wider.
         const before = shared.slice(0, shared.indexOf('SHOW-172'));
         expect(before.lastIndexOf('@media (max-width: 599.98px) {')).toBeGreaterThan(before.lastIndexOf('\n}\n'));

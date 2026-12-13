@@ -1472,21 +1472,26 @@ input[type='radio'] {
     /*
      * SHOW-172: a row of tabs fills its card's width on one line, each tab its words' width and an equal
      * share of the room left, its words centred on one line, every tab one height, so no tab is left alone
-     * on a second line and none wraps. Their words a step smaller so four fit at 375px; a center's longer
-     * words scroll the row sideways rather than wrap (as Setup's sections do, U15).
+     * on a second line and none wraps. In the rows that are a card alone (Time off's, To send's) their words
+     * are a step smaller, so four fit at 375px; Coverage's view switch keeps its words' full size. A center's
+     * longer words scroll the row sideways rather than wrap (as Setup's sections do, U15). The row keeps
+     * 6px inside its edges, more than a focus ring's 5px, so scrolling sideways never cuts the ring off.
      */
     .kv-tabs {
         display: flex;
         flex-wrap: nowrap;
         justify-self: stretch;
         overflow-x: auto;
+        padding: calc(1.5 * var(--kv-space-1));
     }
     .kv-tab {
         flex: 1 0 auto;
         justify-content: center;
         padding: var(--kv-space-2);
-        font-size: var(--kv-text-sm);
         white-space: nowrap;
+    }
+    .kv-card > .kv-tabs > .kv-tab {
+        font-size: var(--kv-text-sm);
     }
 }
 
