@@ -99,7 +99,7 @@ private class KvellLocationsTest {
             Set<Id> ids = new Set<Id>{ records.get(key)[0].Id };
             Assert.areEqual(mapleId, KvellLocations.of(ids).values()[0], key);
         }
-        Assert.areEqual(16, records.size(), 'every list is checked');
+        Assert.areEqual(17, records.size(), 'every list is checked');
     }
 
     // DATA-40
