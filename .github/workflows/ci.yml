@@ -1,17 +1,75 @@
+# Kvell's checks before a merge (D168): they run here on GitHub, free for a public repository.
+# Every one must pass on a pull request's latest commit before it merges. The Salesforce dry run is
+# not here: it needs the org's sign-in, so it runs on the Mac (salesforce/skills/deploy-to-org).
+#
+# The screen check runs on GitHub's Mac with Chrome for Testing held at the version in
+# skills/test/screen-check/approved/chrome-version.txt. When it fails, this run's pictures (every one,
+# with the differences marked) are kept as the artifact "screen-check" for a week, for a builder to look
+# at and, when every change is meant, take as the new approved ones (skills/test/screen-check).
 name: CI
 on:
   pull_request:
   push:
     branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  test:
+  checks:
+    name: Lint, tests and build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run lint
       - run: npx sfdx-lwc-jest --coverage -- --maxWorkers=2
+      - run: node --no-warnings --test windows/server.test.mjs
+      - run: node --no-warnings --test cloudflare/cloud.test.mjs
+      - run: node --no-warnings --test salesforce/connect/hooks.test.mjs
+      - run: npm run -s build:all
+
+  screens:
+    # The screen check (D164) on GitHub's Mac, with Chrome held at the version the approved pictures
+    # were taken with (approved/chrome-version.txt), so the same screens give the same pictures.
+    name: Screen check
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install the pinned Chrome for Testing
+        run: |
+          version="$(sed 's#^.*/##' skills/test/screen-check/approved/chrome-version.txt)"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; then echo "Not a Chrome version: $version"; exit 1; fi
+          out="$(npx -y @puppeteer/browsers@3.3.2 install "chrome@$version" --path "$RUNNER_TEMP/chrome")"
+          echo "$out"
+          chrome="$(printf '%s\n' "$out" | tail -n 1 | cut -d' ' -f2-)"
+          test -x "$chrome"
+          echo "KVELL_CHROME=$chrome" >> "$GITHUB_ENV"
+      - run: npm run -s preview:build
+      - name: Compare the screens with the approved pictures
+        run: npm run -s screens
+      - name: Keep this run's pictures and differences
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screen-check
+          path: .screen-check/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore

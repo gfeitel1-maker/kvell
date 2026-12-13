@@ -1,9 +1,9 @@
-# Kvell's checks before a merge, run on the Mac by `mac-checks` (D107: no GitHub Actions).
+# Kvell's checks run on GitHub before a merge (D168, .github/workflows/ci.yml); this list no longer
+# decides one. `mac-checks` runs it to try the same checks on the Mac first, when wanted. It leaves out
+# the screen check: its approved pictures are made on GitHub's Mac, and this Mac draws text differently.
 npm run lint
 npx sfdx-lwc-jest --coverage -- --maxWorkers=2
 node --no-warnings --test windows/server.test.mjs
 node --no-warnings --test cloudflare/cloud.test.mjs
-npm run -s build:all
-# The screen check (D164): pictures of the main screens against the approved ones, after the preview is built.
-npm run -s screens
 node --no-warnings --test salesforce/connect/hooks.test.mjs
+npm run -s build:all

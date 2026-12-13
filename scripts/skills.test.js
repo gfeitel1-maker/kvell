@@ -107,7 +107,7 @@ test('every part but Salesforce is built by build:all, and the checks run it', (
     const built = scripts['build:all'].split('&&').map((c) => c.trim().replace(/^npm run (-s )?/, ''));
     expect(built).toEqual(['preview:build', ...parts.filter((p) => p !== 'salesforce').map((p) => `${p}:build`)]);
     for (const b of built) expect(scripts[b]).toBeDefined();
-    expect(read('.mac-checks')).toMatch(/^npm run -s build:all$/m);
+    expect(read('.github', 'workflows', 'ci.yml')).toMatch(/^\s*- run: npm run -s build:all$/m);
     // Salesforce is checked by its files' tests here, and in its org by deploy-to-org's dry run.
     expect(JSON.parse(read('sfdx-project.json')).packageDirectories.map((d) => d.path)).toEqual(['salesforce/force-app', 'core/screens']);
 });
