@@ -312,12 +312,13 @@ private class KvellLocationsTest {
     }
 
     /** A history entry of the admin's at Birch, as if a change had touched these records: what Undo would act on. */
-    private static Map<String, Object> undoing(User who, List<Object> records) {
+    private static Map<String, Object> undoing(User who, List<Object> records, Datetime madeAt) {
         Map<String, Object> answer;
         Id here = birch();
         System.runAs(who) {
             Kvell_Change__c entry = new Kvell_Change__c(Center__c = here, Label__c = 'A change', Area__c = 'Rooms', Action__c = 'Changed', Records__c = JSON.serialize(records));
             insert entry;
+            Test.setCreatedDate(entry.Id, madeAt);
             answer = KvellController.applyChange(JSON.serialize(new Map<String, Object>{ 'undo' => entry.Id, 'location' => here }));
         }
         return answer;
@@ -350,9 +351,12 @@ private class KvellLocationsTest {
         Id gym = KvellTestLocations.one('Kvell_Program__c', birch());
         Id theirs = KvellTestLocations.one('Kvell_Room__c', maple());
         update new Kvell_Program__c(Id = gym, Place__c = null, Room__c = theirs);
+        // The change being undone made a second after that save: in its very second, the save (someone
+        // else's, the test's own person) would count as after the change (HIST-3), and Undo would say so first.
+        Datetime madeAt = [SELECT LastModifiedDate FROM Kvell_Program__c WHERE Id = :gym].LastModifiedDate.addSeconds(1);
         Map<String, Object> answer = undoing(admin(), new List<Object>{
             new Map<String, Object>{ 'o' => 'Kvell_Program__c', 'id' => gym, 'op' => 'update', 'name' => 'Gym', 'before' => new Map<String, Object>{ 'Place__c' => 'Gym', 'Room__c' => null }, 'after' => new Map<String, Object>{ 'Place__c' => null } }
-        });
+        }, madeAt);
         Assert.areEqual('That belongs to another location. Nothing was undone.', answer.get('message'), String.valueOf(answer));
         Assert.areEqual(theirs, [SELECT Room__c FROM Kvell_Program__c WHERE Id = :gym].Room__c);
     }
