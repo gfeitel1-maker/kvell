@@ -2,7 +2,9 @@
  * The kinds of record Kvell keeps, and the areas of its history, are written out by hand in several
  * places: in Apex for Salesforce, in JavaScript for the screens, the Kvell file and the door that
  * Windows and Cloudflare use. Adding a kind or an area means changing every one of them; this test
- * fails while any copy disagrees, and names it.
+ * fails while a copy meant to hold every one misses one, or any copy pairs them differently, and
+ * names it. Copies that hold only some by design (the change words' HELD, the preview's and the
+ * demo's tables) are checked to agree, not to be complete; each says why where it is checked.
  *
  * The record kinds' truth is Salesforce's objects (salesforce/force-app/main/default/objects/) and
  * the in-memory door's table of them (core/door/memoryDoor.js, LISTS: object to list). The history
@@ -85,15 +87,23 @@ describe('the kinds of record', () => {
 
         const words = read('core/screens/lwc/kvellChangeWords/kvellChangeWords.js');
         const held = pairs(body(words, /const HELD = \{([\s\S]+?)\};/, 'kvellChangeWords.js'));
-        agree('kvellChangeWords.js HELD', held);
+        agree('kvellChangeWords.js HELD', held); // the kinds a change's words look up by list; partial by design
         // Every kind a change can save alone has its history area; the links are saved with what they link.
         const areaKinds = pairs(body(words, /const AREAS = \{([\s\S]+?)\};/, 'kvellChangeWords.js')).map(([k]) => k);
         expect(sorted(areaKinds)).toEqual(sorted(Object.keys(kindListOf).filter((k) => !['roomAgeGroup', 'specialDayRoom'].includes(k))));
 
+        // The preview's and the demo's tables hold only the kinds they write; they must pair them as the door does.
         agree('core/preview/asRecords.js', pairs(body(read('core/preview/asRecords.js'), /const LISTS = \{([\s\S]+?)\};/, 'asRecords.js')).map(([l, k]) => [k, l]));
         for (const [object, list] of pairs(body(read('core/preview/testRecords.js'), /const LISTS = \{([\s\S]+?)\};/, 'testRecords.js'))) {
             expect(['testRecords.js', object, list]).toEqual(['testRecords.js', object, listOf[object]]);
         }
+        const demo = read('core/preview/demoRecords.js');
+        const loads = [...body(demo, /const LOAD_ORDER = \[([\s\S]+?)\n\];/, 'demoRecords.js').matchAll(/\['(\w+)', '(\w+)'\]/g)].map((m) => [m[2], m[1]]);
+        expect(loads.length).toBeGreaterThan(10);
+        agree('core/preview/demoRecords.js LOAD_ORDER', loads);
+        // Of what the demo loads, those that say their location themselves, as the door's OWN says.
+        const own = quoted(body(memoryDoor, /const OWN = new Set\(\[([^\]]+)\]\)/, 'memoryDoor.js'));
+        expect(sorted(quoted(body(demo, /const AT_A_LOCATION = \[([^\]]+)\]/, 'demoRecords.js')))).toEqual(sorted(loads.map(([, l]) => l).filter((l) => own.includes(l))));
     });
 });
 
@@ -114,5 +124,8 @@ describe('the areas of the history', () => {
         expect(chips).toEqual(AREAS);
         const words = read('core/screens/lwc/kvellChangeWords/kvellChangeWords.js');
         expect(sorted(pairs(body(words, /const AREAS = \{([\s\S]+?)\};/, 'kvellChangeWords.js')).map(([, a]) => a))).toEqual(sorted(AREAS));
+        // The notice of changes made elsewhere names each area's records, except Setup's, which it calls "changes to setup".
+        const nouns = pairs(body(words, /const NOTICE_NOUNS = \{([^}]+)\};/, 'kvellChangeWords.js')).map(([a]) => a);
+        expect(sorted(nouns)).toEqual(sorted(AREAS.filter((a) => a !== 'Setup')));
     });
 });
