@@ -97,3 +97,21 @@ describe('TEACH-61 an admin role beside the others, with no usual week, counted 
         expect(at9(after)).toBe(at9(before) + 1);
     });
 });
+
+describe('TEACH-63 the kind under the name in a teacher\'s details', () => {
+    test('an admin reads "Admin" in the center\'s word; substitutes, floats and everyone else read "Teacher" (D162)', async () => {
+        const data = smallCenter({ teachers: [...smallCenter().teachers, ADMIN, SUB] });
+        const kindOf = async (words, id) => {
+            const el = render({ ...data, words });
+            await flush();
+            $(el, `.kv-row[data-id="${id}"]`).click();
+            await flush();
+            return $(el, '.kv-panel-kind').textContent;
+        };
+        expect(await kindOf(undefined, 't-ida')).toBe('Admin');
+        expect(await kindOf({ admin: 'director' }, 't-ida')).toBe('Director');
+        expect(await kindOf(undefined, 't-sam')).toBe('Teacher');
+        expect(await kindOf(undefined, 't-cara')).toBe('Teacher');
+        expect(await kindOf(undefined, 't-ana')).toBe('Teacher');
+    });
+});

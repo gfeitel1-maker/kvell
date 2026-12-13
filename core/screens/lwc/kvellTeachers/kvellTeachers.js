@@ -1324,9 +1324,10 @@ function editorView(state, words, center) {
     if (!ROLES.includes(draft.role)) roles.unshift({ key: 'other', value: draft.role, label: roleLabel(draft.role, words), selected: true });
     const title = draft.id ? draft.name.trim() || NO_NAME : `New ${word('teacher', words)}`;
     return {
-        // The panel names the chosen teacher, with the kind under it (D68: one panel header).
+        // The panel names the chosen teacher, with the kind under it (D68: one panel header): an admin
+        // is "Admin"; everyone else, substitutes and floaters too, is a teacher (TEACH-63, D162).
         title,
-        kind: draft.id ? Word('teacher', words) : '',
+        kind: draft.id ? Word(draft.role === 'admin' ? 'admin' : 'teacher', words) : '',
         closeLabel: `Close ${title}`,
         // "Not saved yet", Cancel, and Try again after a refusal: only while changes are held (SHOW-134).
         notSavedYet: held ? NOT_SAVED_YET : '',
@@ -1359,10 +1360,13 @@ function channelView(draft, center, words) {
         ...set.map((c) => ({ key: c, value: c, label: CHANNEL_NAMES[c] ?? c, selected: chosen === c }))
     ];
     if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${CHANNEL_NAMES[chosen] ?? chosen} (not set up)`, selected: true });
+    // TEACH-25: said only when it applies: the channel their messages would actually go by (their own
+    // when the center has it set up, otherwise the default, MSG-4) is email, and there is no address.
+    const byEmail = (set.includes(chosen) ? chosen : fallback) === 'email';
     return {
         channels,
         channelLabel: `How they get ${word('messages', words)}`,
-        channelHint: 'Email needs an email address.'
+        channelHint: byEmail && !String(draft.email ?? '').trim() ? 'Email needs an email address.' : ''
     };
 }
 

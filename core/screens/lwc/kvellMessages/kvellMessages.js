@@ -4,7 +4,7 @@ import { toTeacher } from 'c/kvellWhere';
 import { isHeld } from 'c/coverageHeld';
 import { programPlaceText } from 'c/kvellGrid';
 import { placesById, isProgram } from 'c/coveragePlaces';
-import { clock, longDate, shortDate } from 'c/kvellDateTime';
+import { clock, longDate } from 'c/kvellDateTime';
 
 /**
  * Messages to teachers (R18, R19, D27, D29, D30; docs/protocol/messages.md): who a saved change
@@ -206,7 +206,11 @@ export function parseDay(value) {
  */
 export function compose({ data, teacher, date }, was, now, kind = 'new') {
     const plan = planDay(data, date);
-    const changed = changes(was, now).map((c) => {
+    // MSG-54: time in an absent teacher's place that was free before is said once, by whose place it is.
+    const standIns = (data?.covers ?? []).filter((c) => c.teacherId === teacher.id && c.date === date && c.standsInFor);
+    const saidByStandIn = (c) => c.now?.place === 'room' && c.now.covering && c.was.every((w) => !w || w.place === 'onShift')
+        && standIns.some((s) => (s.programId ?? s.roomId) === c.now.roomId && toMinutes(s.start) <= toMinutes(c.start) && toMinutes(c.end) <= toMinutes(s.end));
+    const changed = changes(was, now).filter((c) => !saidByStandIn(c)).map((c) => {
         // Never "instead of not on the plan": time newly on the plan says so after it.
         if (c.was.every((w) => !w)) return `${times(c)}: now ${placeText(c.now, data, true)} (you weren't on the plan then)`;
         const after = c.now ? placeText(c.now, data, true) : 'off the plan';
@@ -220,7 +224,7 @@ export function compose({ data, teacher, date }, was, now, kind = 'new') {
     else if (!now.length) where = `You aren't on the plan that day.`;
     else where = ['Where you are that day:', ...now.map((s) => `- ${times(s)}: ${placeText(s, data, false)}`)].join('\n');
     // MSG-44: the center's own wording for this kind, or Kvell's, with its fill-in fields filled.
-    // MSG-54 (D163): a stand-in is told whose place they take, first: "You're in for Ana Example on Mon, Dec 7: Pre-K 1, 7:30 AM to 12:00 PM and 12:30 PM to 5:30 PM."
+    // MSG-54 (D163): a stand-in is told whose place they take, first: "You're in for Ana Example that day: Pre-K 1, 7:30 AM to 12:00 PM and 12:30 PM to 5:30 PM."
     const standing = standInWords(data, teacher.id, date);
     const changedText = changed.length ? ['What changed:', ...changed.map((l) => `- ${l}`)].join('\n') : '';
     const values = {
@@ -234,9 +238,9 @@ export function compose({ data, teacher, date }, was, now, kind = 'new') {
 
 /**
  * MSG-54 (D163): what a stand-in is told about the absent teacher whose place they take that day, one
- * sentence per teacher stood in for: "You're in for Ana Example on Mon, Dec 7: Pre-K 1, 7:30 AM to 12:00 PM
- * and 12:30 PM to 5:30 PM." Each place once, its times in order. Never why the teacher is away (D25). ''
- * when they stand in for nobody that day.
+ * sentence per teacher stood in for: "You're in for Ana Example that day: Pre-K 1, 7:30 AM to 12:00 PM
+ * and 12:30 PM to 5:30 PM." Each place once, its times in order; the message says the date once, above
+ * it. Never why the teacher is away (D25). '' when they stand in for nobody that day.
  */
 export function standInWords(data, teacherId, date) {
     const mine = (data?.covers ?? []).filter((c) => c.teacherId === teacherId && c.date === date && c.standsInFor);
@@ -249,7 +253,7 @@ export function standInWords(data, teacherId, date) {
             places.set(placeId, [...(places.get(placeId) ?? []), times(c)]);
         }
         const where = [...places].map(([placeId, list]) => `${roomName(data, placeId)}, ${listed(list)}`).join('; ');
-        return `You're in for ${name} on ${shortDate(date)}: ${where}.`;
+        return `You're in for ${name} that day: ${where}.`;
     }).join('\n');
 }
 

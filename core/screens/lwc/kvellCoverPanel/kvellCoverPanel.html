@@ -64,12 +64,13 @@
                             <div class="option-text">
                                 <span class="option-name">{row.name}</span>
                                 <ul class="facts kv-muted">
+                                    <li lwc:if={row.place} data-fact="stand-in">{row.place}</li>
                                     <li>{row.times}</li>
                                 </ul>
                             </div>
-                            <div class="option-actions">
+                            <div class="option-actions" data-asking={row.asking}>
                                 <template lwc:if={row.confirming}>
-                                    <span class="kv-label">{row.question}</span>
+                                    <span class="kv-label question">{row.question}</span>
                                     <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleRemove}>{row.button}</button>
                                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={handleKeep}>Keep</button>
                                 </template>

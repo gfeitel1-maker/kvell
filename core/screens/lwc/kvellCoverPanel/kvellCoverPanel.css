@@ -212,6 +212,21 @@
     gap: var(--kv-space-2);
 }
 
+/* Asking before a cover comes off: the question on a line of its own across the row, its two buttons
+   side by side under it, never split onto two lines (SHOW-166). */
+.option-actions[data-asking='true'] {
+    flex-basis: 100%;
+}
+
+.option-actions[data-asking='true'] .question {
+    flex-basis: 100%;
+    text-align: right;
+}
+
+.option-actions .kv-button {
+    white-space: nowrap;
+}
+
 /* Marking the room fine (D92): an inner box (not a card) under the summary, white with a line, so
    it reads as a quiet fact beside the teachers, never as the hatched "under" mark. The drawn tick is
    the grid's own mark for "marked fine" (SHOW-60). */

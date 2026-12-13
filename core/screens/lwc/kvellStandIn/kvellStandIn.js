@@ -1,12 +1,24 @@
 import { LightningElement, api } from 'lwc';
-import { standInOptions, standInCovers, standInBlockIds, groupCoverOptions } from 'c/coverageRules';
+import { standInOptions, standInCovers, standInBlockIds, standInPieces, groupStandInOptions, toMinutes, toTime } from 'c/coverageRules';
 import { word, Word, count } from 'c/kvellWords';
-import { factLines, groupHeading, effectText, lostTimes, availableText } from 'c/kvellWhere';
+import { whereWords, groupHeading, effectText, lostTimes, availableText } from 'c/kvellWhere';
 import { spoken, NO_NAME } from 'c/kvellGrid';
-import { shortDate } from 'c/kvellDateTime';
+import { shortDate, clock } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, waiting, failedWords } from 'c/kvellSaveTracker';
 import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 import { takeOutChange } from 'c/kvellCoverSession';
+
+/** A group with more people than this starts closed, with its count and Show (SHOW-164). */
+export const OPEN_UP_TO = 8;
+
+/** "a", "a and b", "a, b and c". */
+function listed(items) {
+    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+function capital(text) {
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}
 
 /**
  * R38, ACT-76, ACT-77, SHOW-161 (D163): a whole-day stand-in. When a teacher is absent the whole day,
@@ -17,10 +29,14 @@ import { takeOutChange } from 'c/kvellCoverSession';
  * Shown on Today for someone absent the whole day. With nobody in their place yet: the day the stand-in
  * would take ("They'd take Ana Example's day: Pre-K 1, 7:30 AM to 12:00 PM and 12:30 PM to 5:30 PM"),
  * then everyone active and not absent that day, any role, grouped by the facts for those times as
- * Assign cover groups them (SHOW-100) and alphabetical within each group, with Find. Each row says
- * their role, where they would be taken from, what choosing them would do to other rooms (R4) and
- * when they are available (R37): plain facts, never ranked, starred or suggested (D23). "Put in"
- * sends one change (`standIn`), saved and undone as one step.
+ * Assign cover groups them (SHOW-100; someone already in the absent teacher's room for part of the
+ * day under "already in", R38) and alphabetical within each group, with Find. A big group starts
+ * closed with its count and Show (SHOW-164). Each row is one line, their role and where they'd be
+ * then, with any rooms choosing them would change, plus, when they can take only part of the day, what
+ * would stay uncovered (SHOW-165); Details opens the rest: each place with its times, a break or
+ * planning time lost, what choosing them would do (R4) and when they are available (R37). Plain
+ * facts, never ranked, starred or suggested (D23). "Put in" sends one change (`standIn`) for the part
+ * of the day they can take, saved and undone as one step.
  *
  * With someone in their place: who, and the times; "Take out" asks first (D108) and removes the
  * stand-in's covers as one change.
@@ -38,6 +54,8 @@ export default class KvellStandIn extends LightningElement {
     asking = NOT_ASKING;
     focusNext = null;
     answered = null;
+    opened = {};
+    detailed = {};
 
     @api
     get saved() {
@@ -89,6 +107,26 @@ export default class KvellStandIn extends LightningElement {
         return `${this.nameOf(c[0].teacherId)} is in for ${this.absentName}: ${this.placesSaid(c.map((x) => ({ placeId: x.programId || x.roomId, start: x.start, end: x.end })))}.`;
     }
 
+    /** SHOW-165: the part of the absent teacher's day the stand-in doesn't take: "Toddlers, 12:30 PM to 6:00 PM stays uncovered." */
+    get uncoveredText() {
+        const c = this.current;
+        if (!c.length) return '';
+        const left = [];
+        for (const p of standInPieces(this.data, this.date, this.teacherId)) {
+            const placeId = p.programId || p.roomId;
+            let cursor = toMinutes(p.start);
+            const end = toMinutes(p.end);
+            const mine = c.filter((x) => (x.programId || x.roomId) === placeId).map((x) => [toMinutes(x.start), toMinutes(x.end)]).sort((a, b) => a[0] - b[0]);
+            for (const [from, to] of mine) {
+                if (to <= cursor || from >= end) continue;
+                if (from > cursor) left.push({ placeId, start: toTime(cursor), end: toTime(from) });
+                cursor = Math.max(cursor, to);
+            }
+            if (cursor < end) left.push({ placeId, start: toTime(cursor), end: p.end });
+        }
+        return left.length ? `${this.placesSaid(left)} ${left.length > 1 ? 'stay' : 'stays'} uncovered.` : '';
+    }
+
     get heading() {
         return `In ${this.absentName}'s place`;
     }
@@ -135,13 +173,53 @@ export default class KvellStandIn extends LightningElement {
         return `Find ${word('teacher', this.words)}`;
     }
 
+    get searching() {
+        return this.search.trim() !== '';
+    }
+
     get groups() {
         const typed = this.search.trim().toLowerCase();
         const shown = this.worked.options.filter((o) => !typed || (o.name?.trim() || NO_NAME).toLowerCase().includes(typed));
-        return groupCoverOptions(shown).map((g) => {
-            const heading = groupHeading(g.key, this.words, word('room', this.words));
-            return { key: g.key, headingId: `stand-in-${g.key}`, title: `${heading} · ${g.options.length}`, spoken: `${heading}, ${count(g.options.length, 'teacher', this.words)}`, rows: g.options.map((o) => this.rowOf(o)) };
+        return groupStandInOptions(shown).map((g) => {
+            const heading = this.groupWords(g.key);
+            const n = g.options.length;
+            // SHOW-164: a big group starts closed, with its count; finding someone opens every group.
+            const big = n > OPEN_UP_TO;
+            const open = !big || this.searching || Boolean(this.opened[g.key]);
+            return {
+                key: g.key,
+                headingId: `stand-in-${g.key}`,
+                listId: `stand-in-list-${g.key}`,
+                title: `${heading} · ${n}`,
+                spoken: `${heading}, ${count(n, 'teacher', this.words)}`,
+                open,
+                canToggle: big && !this.searching,
+                expanded: String(open),
+                toggleText: open ? 'Hide' : `Show ${n}`,
+                // Only the first letter lowered, so a name in the heading keeps its capitals.
+                toggleLabel: `${open ? 'Hide' : 'Show'} ${heading.charAt(0).toLowerCase()}${heading.slice(1)}, ${count(n, 'teacher', this.words)}`,
+                // aria-controls names the list only while it is drawn.
+                controls: open ? `stand-in-list-${g.key}` : null,
+                rows: open ? g.options.map((o) => this.rowOf(o)) : []
+            };
         });
+    }
+
+    /** The groups' headings; "Already in Ana Example's room then" for the absent teacher's own rooms. */
+    groupWords(key) {
+        if (key !== 'here') return groupHeading(key, this.words, word('room', this.words));
+        const places = new Set(this.worked.pieces.map((p) => p.programId || p.roomId));
+        return `Already in ${this.absentName}'s ${word(places.size > 1 ? 'rooms' : 'room', this.words)} then`;
+    }
+
+    handleToggleGroup(event) {
+        const key = event.currentTarget.dataset.group;
+        this.opened = { ...this.opened, [key]: !this.opened[key] };
+    }
+
+    handleDetails(event) {
+        const id = event.currentTarget.dataset.teacherId;
+        this.detailed = { ...this.detailed, [id]: !this.detailed[id] };
     }
 
     get noMatches() {
@@ -160,36 +238,127 @@ export default class KvellStandIn extends LightningElement {
         return `No other active ${word('teachers', this.words)} that day.`;
     }
 
-    /** One person's row: their role, where they'd be taken from, what it would do, when they're available. */
+    /** How one fact's place reads in a stand-in's row: "in Threes 2", "already in Twos 1", "free", "on break". */
+    placeWords(f) {
+        if (f.status === 'inThisRoom') return `already in ${this.placeName(f.placeId)}`;
+        if (f.status === 'onShift') return 'free';
+        return whereWords(f, this.words, { name: (id) => this.placeName(id) }).said;
+    }
+
+    /**
+     * SHOW-164: one person's row: one line (their role, where they'd be then, the rooms choosing them
+     * would change), what would stay uncovered when they can take only part of the day (SHOW-165), and
+     * Details: each place with its times, a break lost, what it would do, when they are available.
+     */
     rowOf(o) {
         const name = o.name?.trim() || NO_NAME;
-        const places = { name: (id) => this.placeName(id), here: word('room', this.words) };
+        const role = o.role ? Word(o.role, this.words) : 'No role';
         const available = availableText(o.available);
+        const kinds = [];
+        const times = new Map();
+        for (const f of o.facts) {
+            const said = this.placeWords(f);
+            if (!times.has(said)) {
+                kinds.push(said);
+                times.set(said, []);
+            }
+            times.get(said).push(spoken(f.start, f.end));
+        }
         // SHOW-160: someone with no place on the plan then who said when they are available reads just that.
         const offOnly = o.facts.length > 0 && o.facts.every((f) => f.status === 'notScheduled');
-        const facts = [{ key: 'role', text: o.role ? Word(o.role, this.words) : 'No role' }];
-        if (!(available && offOnly)) factLines(o.facts, o.partial, this.words, places).forEach((text, i) => facts.push({ key: `f${i}`, text }));
-        if (available) facts.push({ key: 'available', text: available });
+        let where;
+        if (offOnly && available) where = available;
+        else if (kinds.length === 1 && kinds[0] === 'free') where = 'Free for all those times';
+        else where = capital(listed(kinds));
+        const rooms = [...new Set(o.effects.map((e) => e.roomId))];
+        const affects = rooms.length === 1 ? `Changes ${this.placeName(rooms[0])}` : rooms.length > 1 ? `Changes ${rooms.length} other ${word('rooms', this.words)}` : '';
+        const lines = kinds.map((k, i) => ({ key: `f${i}`, text: `${capital(k)}, ${listed(times.get(k))}` }));
+        if (available && !offOnly) lines.push({ key: 'available', text: available });
         const effects = o.effects.map((e, i) => ({ key: `e${i}`, ...effectText(e, this.words, (id) => this.placeName(id)) }));
         const lost = lostTimes(o.facts, this.words).map((l, i) => ({ key: `l${i}`, ...l }));
+        const open = Boolean(this.detailed[o.teacherId]);
+        const note = this.missText(o);
+        // Said once: when the note begins with when they are available, the line doesn't say it too.
+        const saidInNote = offOnly && available && note.startsWith('Available');
         return {
             teacherId: o.teacherId,
             name,
-            facts,
-            factsId: `stand-in-facts-${o.teacherId}`,
+            summary: saidInNote ? role : `${role} · ${where}`,
+            affects: affects ? ` · ${affects}` : '',
+            summaryId: `stand-in-summary-${o.teacherId}`,
+            note,
+            noteId: `stand-in-note-${o.teacherId}`,
+            describedBy: note ? `stand-in-summary-${o.teacherId} stand-in-note-${o.teacherId}` : `stand-in-summary-${o.teacherId}`,
+            lines,
             effects,
             hasEffects: effects.length > 0,
             lost,
             hasLost: lost.length > 0,
+            open,
+            expanded: String(open),
+            detailsControls: open ? `stand-in-details-${o.teacherId}` : null,
+            detailsId: `stand-in-details-${o.teacherId}`,
+            detailsText: open ? 'Hide details' : 'Details',
+            detailsLabel: `${open ? 'Hide details' : 'Details'} for ${name}`,
+            cannot: o.takes.length === 0,
             label: `Put ${name} in for ${this.absentName}`
         };
+    }
+
+    /**
+     * SHOW-165: someone who can take only part of the day, said plainly: "Available until 12:30 PM:
+     * Twos 1 from 12:30 PM to 5:30 PM would stay uncovered." or "Out until 12:00 PM: …"; '' when they can
+     * take all of it.
+     */
+    missText(o) {
+        if (!o.misses.length) return '';
+        const pieces = this.worked.pieces;
+        const first = toMinutes(pieces[0].start);
+        const last = toMinutes(pieces[pieces.length - 1].end);
+        const span = (a, label) => {
+            if (toMinutes(a.start) <= first) return `${label} until ${clock(a.end)}`;
+            if (toMinutes(a.end) >= last) return `${label} from ${clock(a.start)}`;
+            return `${label} ${spoken(a.start, a.end)}`;
+        };
+        const reasons = [];
+        if (o.misses.some((m) => m.why === 'absent')) {
+            const missed = o.misses.filter((m) => m.why === 'absent');
+            const overlaps = (a) => missed.some((m) => m.start < a.end && m.end > a.start);
+            reasons.push(...o.out.filter(overlaps).map((a) => span(a, 'Out')));
+        }
+        // When their availability falls wholly inside a time they are out, "Out …" says it all.
+        if (o.misses.some((m) => m.why === 'notAvailable') && !(o.available.length === 0 && reasons.length > 0)) {
+            if (o.available.length === 1) reasons.push(span(o.available[0], 'Available'));
+            else reasons.push(availableText(o.available) || 'Not available that day');
+        }
+        const why = reasons.join('; ');
+        if (!o.takes.length) return `${why}, so they can't take any of ${this.absentName}'s day.`;
+        // Each place once, its stretches joined where one runs on into the next.
+        const order = [];
+        const byPlace = new Map();
+        for (const m of o.misses) {
+            const placeId = m.programId || m.roomId;
+            if (!byPlace.has(placeId)) {
+                order.push(placeId);
+                byPlace.set(placeId, []);
+            }
+            const list = byPlace.get(placeId);
+            const prev = list[list.length - 1];
+            if (prev && prev.end === m.start) prev.end = m.end;
+            else list.push({ start: m.start, end: m.end });
+        }
+        const said = order.map((id) => `${this.placeName(id)} from ${listed(byPlace.get(id).map((x) => `${clock(x.start)} to ${clock(x.end)}`))}`);
+        return `${why}: ${said.join('; ')} would stay uncovered.`;
     }
 
     handlePut(event) {
         if (this.busy) return;
         const teacherId = event.currentTarget.dataset.teacherId;
         const name = this.nameOf(teacherId);
-        const standIn = { teacherId, standsInFor: this.teacherId, date: this.date, pieces: this.worked.pieces, blockIds: standInBlockIds(this.data, this.date, this.teacherId) };
+        // SHOW-165: they take the part of the day they can; the rest stays uncovered and shows short in Coverage.
+        const takes = this.worked.options.find((o) => o.teacherId === teacherId)?.takes ?? [];
+        if (!takes.length) return;
+        const standIn = { teacherId, standsInFor: this.teacherId, date: this.date, pieces: takes, blockIds: standInBlockIds(this.data, this.date, this.teacherId) };
         const sent = track(this.saves, { type: 'standIn', standIn }, { name, removing: false }, 'stand-in');
         this.saves = sent.saves;
         this.status = 'Saving…';

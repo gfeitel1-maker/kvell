@@ -403,4 +403,18 @@ describe('ACT-77 a stand-in\'s cover in Assign cover (D163)', () => {
         el.shadowRoot.querySelector('[data-action="remove"]').click();
         expect(removed.mock.calls[0][0].detail).toEqual({ coverId: 's1' });
     });
+
+    test('SHOW-166 the stand-in\'s row says whose place they are in; asking, the question has its own line and the two buttons stay together', async () => {
+        const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00', assign: false });
+        el.covers = [{ id: 's1', name: 'Cara Float', start: '07:00', end: '12:00', standIn: 'Ana Example' }, { id: 'c2', name: 'Dov Test', start: '09:00', end: '10:00' }];
+        await Promise.resolve();
+        const facts = (id) => [...el.shadowRoot.querySelectorAll(`.option[data-cover-id="${id}"] .facts li`)].map((li) => li.textContent);
+        expect([facts('s1'), facts('c2')]).toEqual([['In Ana Example\'s place', '7:00 AM to 12:00 PM'], ['9:00 AM to 10:00 AM']]);
+        const actions = () => el.shadowRoot.querySelector('.option[data-cover-id="s1"] .option-actions');
+        expect(actions().dataset.asking).toBe('false');
+        actions().querySelector('[data-action="ask-remove"]').click();
+        await Promise.resolve();
+        expect([actions().dataset.asking, actions().querySelector('.question').textContent, [...actions().querySelectorAll('button')].map((b) => b.textContent)])
+            .toEqual(['true', 'Take Cara Float out of Ana Example\'s place?', ['Take out', 'Keep']]);
+    });
 });

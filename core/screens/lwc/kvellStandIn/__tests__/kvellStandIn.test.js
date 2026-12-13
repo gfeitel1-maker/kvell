@@ -1,6 +1,6 @@
 // A whole-day stand-in (D163): one person in an absent teacher's place for the day. Every name is invented.
 import KvellStandIn from 'c/kvellStandIn';
-import { planDay, standInPieces, standInOptions, standInCovers, standInBlockIds, absentAllDay } from 'c/coverageRules';
+import { planDay, standInPieces, standInOptions, standInCovers, standInBlockIds, absentAllDay, groupStandInOptions, groupCoverOptions } from 'c/coverageRules';
 import { toDoorSteps } from 'c/kvellRecords';
 import { describeChange } from 'c/kvellChangeWords';
 import { draftsFor, standInWords } from 'c/kvellMessages';
@@ -54,8 +54,8 @@ describe('R38 the day a stand-in takes', () => {
         ]);
         const by = Object.fromEntries(options.map((o) => [o.teacherId, o]));
         expect(by['t-ida'].facts).toEqual([
-            { status: 'notScheduled', start: '07:00', end: '12:00' },
-            { status: 'notScheduled', start: '12:30', end: '18:00' }
+            { status: 'notScheduled', start: '07:00', end: '12:00', placeId: 'r-tod' },
+            { status: 'notScheduled', start: '12:30', end: '18:00', placeId: 'r-tod' }
         ]);
         // Dov leaves Pre-K to stand in: Pre-K would be under, as any cover says (R4).
         expect(by['t-dov'].effects.some((e) => e.roomId === 'r-pre' && e.kind === 'under')).toBe(true);
@@ -105,16 +105,30 @@ describe('ACT-76 ACT-77 putting someone in, and taking them out, as one change',
 });
 
 describe('MSG-54 the stand-in is told whose place they take', () => {
-    test('MSG-54 "You\'re in for Ana Example on Mon, Dec 7: Toddlers, 7:00 AM to 12:00 PM and 12:30 PM to 6:00 PM."', () => {
+    test('MSG-54 "You\'re in for Ana Example that day: Toddlers, 7:00 AM to 12:00 PM and 12:30 PM to 6:00 PM.", the date said once', () => {
         const before = center();
         const pieces = standInPieces(before, MONDAY, 't-ana');
         const after = { ...before, covers: covers('t-ida', pieces) };
-        expect(standInWords(after, 't-ida', MONDAY)).toBe('You\'re in for Ana Example on Mon, Dec 7: Toddlers, 7:00 AM to 12:00 PM and 12:30 PM to 6:00 PM.');
+        expect(standInWords(after, 't-ida', MONDAY)).toBe('You\'re in for Ana Example that day: Toddlers, 7:00 AM to 12:00 PM and 12:30 PM to 6:00 PM.');
         expect(standInWords(after, 't-cara', MONDAY)).toBe('');
         const out = draftsFor({ before, after, change: { type: 'standIn', standIn: { teacherId: 't-ida', standsInFor: 't-ana', date: MONDAY, pieces } }, today: SUNDAY });
         expect(out.map((d) => d.record.teacherId)).toEqual(['t-ida']);
-        expect(out[0].record.body).toContain('You\'re in for Ana Example on Mon, Dec 7: Toddlers, 7:00 AM to 12:00 PM and 12:30 PM to 6:00 PM.');
-        expect(out[0].record.body).not.toContain('Sick');
+        const body = out[0].record.body;
+        expect(body).toContain('You\'re in for Ana Example that day: Toddlers, 7:00 AM to 12:00 PM and 12:30 PM to 6:00 PM.');
+        expect(body.match(/Dec 7/g)).toHaveLength(1);
+        // Time that was free before is said by whose place it is, not again under What changed.
+        expect(body).not.toContain('What changed');
+        expect(body).not.toContain('instead of');
+        expect(body).not.toContain('Sick');
+    });
+
+    test('MSG-54 a stand-in taken from their own room is still told what they leave', () => {
+        const before = center();
+        const pieces = standInPieces(before, MONDAY, 't-ana');
+        const after = { ...before, covers: covers('t-dov', pieces) };
+        const [draft] = draftsFor({ before, after, change: { type: 'standIn', standIn: { teacherId: 't-dov', standsInFor: 't-ana', date: MONDAY, pieces } }, today: SUNDAY });
+        expect(draft.record.body).toContain('You\'re in for Ana Example that day: Toddlers');
+        expect(draft.record.body).toContain('instead of in Pre-K');
     });
 });
 
@@ -129,9 +143,11 @@ describe('SHOW-161 the stand-in on Today', () => {
         expect($(el, '[data-note="day"]').textContent).toBe('They\'d take Ana Example\'s day on Mon, Dec 7: Toddlers, 7:00 AM to 12:00 PM and 12:30 PM to 6:00 PM. Their break and planning time stay as they are.');
         expect($$(el, '.option-name').map((n) => n.textContent)).toEqual(['Cara Float', 'Dov Test', 'Ida Office', 'Ben Sample']);
         expect($$(el, '.group').map((g) => g.dataset.group)).toEqual(['free', 'elsewhere', 'off', 'here']);
-        expect($(el, '.option[data-teacher-id="t-ida"] [data-fact="role"]').textContent).toBe('Admin');
+        expect($(el, '.option[data-teacher-id="t-ida"] [data-fact="summary"]').textContent).toBe('Admin · Not scheduled');
+        expect($(el, '.option[data-teacher-id="t-cara"] [data-fact="summary"]').textContent).toBe('Float · Free for all those times');
+        expect($(el, '.option[data-teacher-id="t-dov"] [data-fact="summary"]').textContent).toBe('Lead · In Pre-K · Changes Pre-K');
         expect(new Set($$(el, '.option').map((o) => o.className)).size).toBe(1);
-        expect($$(el, 'button').map((b) => b.textContent)).toEqual(['Put in', 'Put in', 'Put in', 'Put in']);
+        expect($$(el, '[data-action="put-in"]').map((b) => b.textContent)).toEqual(['Put in', 'Put in', 'Put in', 'Put in']);
     });
 
     test('SHOW-161 ACT-76 Put in sends one change with its token; the answer is said', async () => {
@@ -139,7 +155,7 @@ describe('SHOW-161 the stand-in on Today', () => {
         const saved = jest.fn();
         el.addEventListener('save', saved);
         await flush();
-        $(el, 'button[data-teacher-id="t-ida"]').click();
+        $(el, '[data-action="put-in"][data-teacher-id="t-ida"]').click();
         await flush();
         const change = saved.mock.calls[0][0].detail.change;
         expect(change).toMatchObject({ type: 'standIn', standIn: { teacherId: 't-ida', standsInFor: 't-ana', date: MONDAY, blockIds: ['b1', 'br'] }, token: expect.any(String) });
@@ -184,5 +200,148 @@ describe('SHOW-161 the stand-in on Today', () => {
         $(el, '[data-action="take-out"]').click();
         await flush();
         expect(saved.mock.calls[0][0].detail.change.changes).toEqual([{ type: 'removeRecord', kind: 'cover', id: 'cv0' }]);
+    });
+});
+
+describe('R38 SHOW-165 someone who can take only part of the day', () => {
+    const SUB = { id: 't-sub', name: 'Sol Substitute', role: 'substitute', active: true };
+    const MORNINGS = { id: 'av1', teacherId: 't-sub', kind: 'available', weekday: 1, start: '07:00', end: '12:00' };
+    const partCenter = (extra = {}) => {
+        const base = center();
+        return { ...base, teachers: [...base.teachers, SUB], usualBlocks: [...base.usualBlocks, MORNINGS], ...extra };
+    };
+    const render = (data) => mount('c-kvell-stand-in', KvellStandIn, { data, date: MONDAY, teacherId: 't-ana' });
+    const $ = (el, s) => el.shadowRoot.querySelector(s);
+
+    test('R38 they take the part of the day they are available and not absent; the rest is what they miss, and why', () => {
+        const data = partCenter({ absences: [OUT, { id: 'ab-dov', teacherId: 't-dov', date: MONDAY, start: '07:00', end: '09:00' }] });
+        const by = Object.fromEntries(standInOptions(data, MONDAY, 't-ana').options.map((o) => [o.teacherId, o]));
+        expect([by['t-sub'].takes, by['t-sub'].misses]).toEqual([
+            [{ roomId: 'r-tod', start: '07:00', end: '12:00' }],
+            [{ roomId: 'r-tod', start: '12:30', end: '18:00', why: 'notAvailable' }]
+        ]);
+        expect([by['t-dov'].takes, by['t-dov'].misses, by['t-dov'].out]).toEqual([
+            [{ roomId: 'r-tod', start: '09:00', end: '12:00' }, { roomId: 'r-tod', start: '12:30', end: '18:00' }],
+            [{ roomId: 'r-tod', start: '07:00', end: '09:00', why: 'absent' }],
+            [{ start: '07:00', end: '09:00' }]
+        ]);
+        // Someone with no availability said and not absent takes all of it.
+        expect([by['t-ida'].takes, by['t-ida'].misses]).toEqual([standInPieces(data, MONDAY, 't-ana'), []]);
+        // What choosing them would do is for the part they take: Dov leaves Pre-K short only from 9:00.
+        expect(by['t-dov'].effects.length).toBeGreaterThan(0);
+        expect(by['t-dov'].effects.every((e) => e.start >= '09:00')).toBe(true);
+    });
+
+    test('SHOW-165 the row says it plainly; Put in sends only the part they take; once in, the rest is said to stay uncovered', async () => {
+        const data = partCenter({ absences: [OUT, { id: 'ab-dov', teacherId: 't-dov', date: MONDAY, start: '07:00', end: '09:00' }] });
+        const el = render(data);
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
+        await flush();
+        expect($(el, '.option[data-teacher-id="t-sub"] [data-fact="uncovered"]').textContent).toBe('Available until 12:00 PM: Toddlers from 12:30 PM to 6:00 PM would stay uncovered.');
+        // The availability is said once, in the note.
+        expect($(el, '.option[data-teacher-id="t-sub"] [data-fact="summary"]').textContent).toBe('Substitute');
+        expect($(el, '.option[data-teacher-id="t-dov"] [data-fact="uncovered"]').textContent).toBe('Out until 9:00 AM: Toddlers from 7:00 AM to 9:00 AM would stay uncovered.');
+        expect($(el, '.option[data-teacher-id="t-ida"] [data-fact="uncovered"]')).toBeNull();
+        const sub = '.option[data-teacher-id="t-sub"]';
+        expect($(el, `${sub} [data-action="put-in"]`).getAttribute('aria-describedby')).toBe(`${$(el, `${sub} [data-fact="summary"]`).id} ${$(el, `${sub} [data-fact="uncovered"]`).id}`);
+        $(el, '[data-action="put-in"][data-teacher-id="t-sub"]').click();
+        await flush();
+        expect(saved.mock.calls[0][0].detail.change.standIn.pieces).toEqual([{ roomId: 'r-tod', start: '07:00', end: '12:00' }]);
+        const inNow = render({ ...data, covers: covers('t-sub', [{ roomId: 'r-tod', start: '07:00', end: '12:00' }]) });
+        await flush();
+        expect($(inNow, '[data-note="stand-in"]').textContent).toBe('Sol Substitute is in for Ana Example: Toddlers, 7:00 AM to 12:00 PM.');
+        expect($(inNow, '[data-note="uncovered"]').textContent).toBe('Toddlers, 12:30 PM to 6:00 PM stays uncovered.');
+    });
+
+    test('SHOW-165 someone who can take none of it is listed with why, and their Put in does nothing', async () => {
+        const data = partCenter({ usualBlocks: [...center().usualBlocks, { ...MORNINGS, start: '06:00', end: '07:00' }] });
+        const el = render(data);
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
+        await flush();
+        expect($(el, '.option[data-teacher-id="t-sub"] [data-fact="uncovered"]').textContent).toBe('Available until 7:00 AM, so they can\'t take any of Ana Example\'s day.');
+        expect($(el, '[data-action="put-in"][data-teacher-id="t-sub"]').disabled).toBe(true);
+        $(el, '[data-action="put-in"][data-teacher-id="t-sub"]').click();
+        await flush();
+        expect(saved).not.toHaveBeenCalled();
+    });
+
+    test('SHOW-165 availability wholly inside a time they are out is said once, as "Out"', async () => {
+        const el = render(partCenter({ absences: [OUT, { id: 'ab-sub', teacherId: 't-sub', date: MONDAY, start: '07:00', end: '12:00' }] }));
+        await flush();
+        expect($(el, '.option[data-teacher-id="t-sub"] [data-fact="uncovered"]').textContent).toBe('Out until 12:00 PM, so they can\'t take any of Ana Example\'s day.');
+    });
+});
+
+describe('R38 SHOW-164 the stand-in list stays short to read', () => {
+    const render = (data) => mount('c-kvell-stand-in', KvellStandIn, { data, date: MONDAY, teacherId: 't-ana' });
+    const $ = (el, s) => el.shadowRoot.querySelector(s);
+    const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
+    /** Nine admins, none on the plan: a big "Not scheduled then" group. */
+    const many = () => {
+        const base = center();
+        const admins = Array.from({ length: 9 }, (_, i) => ({ id: `t-ad${i}`, name: `Admin Person ${i + 1}`, role: 'admin', active: true }));
+        return { ...base, teachers: [...base.teachers, ...admins] };
+    };
+
+    test('R38 someone already in the absent teacher\'s room for part of the day is grouped there, ahead of their break', () => {
+        const data = center({ usualBlocks: [...center().usualBlocks, { id: 'bb', teacherId: 't-ben', kind: 'break', weekday: 1, start: '09:00', end: '09:30' }] });
+        const { options } = standInOptions(data, MONDAY, 't-ana');
+        const ben = (groups) => groups.find((g) => g.options.some((o) => o.teacherId === 't-ben')).key;
+        expect([ben(groupStandInOptions(options)), ben(groupCoverOptions(options))]).toEqual(['here', 'away']);
+    });
+
+    test('SHOW-164 a group of more than eight starts closed with its count and Show; Show opens it; Find opens every group', async () => {
+        const el = render(many());
+        await flush();
+        const toggle = () => $(el, '[data-group="off"] [data-action="toggle-group"]');
+        expect($(el, '[data-group="off"] h4').textContent).toBe('Not scheduled then · 10');
+        expect([toggle().textContent, toggle().getAttribute('aria-expanded'), toggle().getAttribute('aria-controls')]).toEqual(['Show 10', 'false', null]);
+        expect(toggle().getAttribute('aria-label')).toBe('Show not scheduled then, 10 teachers');
+        expect($$(el, '[data-group="off"] .option')).toEqual([]);
+        // A small group is open, with no Show.
+        expect([$(el, '[data-group="free"] [data-action="toggle-group"]'), $$(el, '[data-group="free"] .option').length]).toEqual([null, 1]);
+        toggle().click();
+        await flush();
+        const list = $(el, '[data-group="off"] ul.options');
+        expect([toggle().textContent, toggle().getAttribute('aria-expanded'), toggle().getAttribute('aria-controls'), list.querySelectorAll('.option').length]).toEqual(['Hide', 'true', list.id, 10]);
+        toggle().click();
+        await flush();
+        const find = $(el, '[data-find]');
+        find.value = 'person 9';
+        find.dispatchEvent(new CustomEvent('input'));
+        await flush();
+        expect([toggle(), $$(el, '[data-group="off"] .option-name').map((n) => n.textContent)]).toEqual([null, ['Admin Person 9']]);
+    });
+
+    test('SHOW-164 Show\'s label keeps a name in the heading as written', async () => {
+        const base = center();
+        const extra = Array.from({ length: 9 }, (_, i) => ({ id: `t-tod${i}`, name: `Tod Person ${i + 1}`, role: 'assistant', active: true }));
+        const blocks = extra.map((t) => ({ id: `b-${t.id}`, teacherId: t.id, kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' }));
+        const el = render({ ...base, teachers: [...base.teachers, ...extra], usualBlocks: [...base.usualBlocks, ...blocks] });
+        await flush();
+        expect($(el, '[data-group="here"] [data-action="toggle-group"]').getAttribute('aria-label')).toBe('Show already in Ana Example\'s room then, 10 teachers');
+    });
+
+    test('SHOW-164 each row is one line of facts; Details opens the rest, saying whether it is open', async () => {
+        const data = center({ usualBlocks: [...center().usualBlocks, { id: 'db', teacherId: 't-dov', kind: 'break', weekday: 1, start: '10:00', end: '10:30' }] });
+        const el = render(data);
+        await flush();
+        const row = '.option[data-teacher-id="t-dov"]';
+        const details = () => $(el, `${row} [data-action="details"]`);
+        expect($(el, `${row} [data-fact="summary"]`).textContent).toBe('Lead · In Pre-K and on break · Changes Pre-K');
+        expect([details().textContent, details().getAttribute('aria-expanded'), details().getAttribute('aria-label'), details().getAttribute('aria-controls'), $(el, `${row} [data-details]`)])
+            .toEqual(['Details', 'false', 'Details for Dov Test', null, null]);
+        details().click();
+        await flush();
+        const opened = $(el, `${row} [data-details]`);
+        expect([details().textContent, details().getAttribute('aria-expanded'), details().getAttribute('aria-controls')]).toEqual(['Hide details', 'true', opened.id]);
+        expect([...opened.querySelectorAll('[data-fact]')].map((li) => li.textContent)).toEqual([
+            'In Pre-K, 7:00 AM to 10:00 AM, 10:30 AM to 12:00 PM and 12:30 PM to 6:00 PM',
+            'On break, 10:00 AM to 10:30 AM'
+        ]);
+        expect(opened.textContent).toContain('Their break, 10:00 AM to 10:30 AM, would be lost');
+        expect(opened.querySelector('.effect').textContent).toContain('Pre-K would be 1 under');
     });
 });

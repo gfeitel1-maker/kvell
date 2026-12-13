@@ -1601,24 +1601,36 @@ export function coverOptions(data, date, roomId, start, end) {
  * absent (R3: a whole-day absence leaves none); [] when none. A plain fact for Assign cover: it never moves anyone between groups, nor orders, filters or marks anyone (D23).
  */
 function availableTimes(ctx, teacherId) {
+    const joined = availableBlocks(ctx, teacherId);
+    return joined === null ? [] : withoutAbsences(ctx, teacherId, joined).map(([from, to]) => ({ start: toTime(from), end: toTime(to) }));
+}
+
+/** R37: a teacher's "available" blocks that repeat onto the day, in minutes, joined where they overlap or touch; null when they marked none. */
+function availableBlocks(ctx, teacherId) {
     const times = ctx.allBlocks
         .filter((b) => b.teacherId === teacherId && isAvailability(b) && blockApplies(b, ctx) && !checkTimes(b.start, b.end))
         .map((b) => [toMinutes(b.start), toMinutes(b.end)])
         .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    if (!times.length) return null;
     const joined = [];
     for (const [from, to] of times) {
         const last = joined[joined.length - 1];
         if (last && from <= last[1]) last[1] = Math.max(last[1], to);
         else joined.push([from, to]);
     }
-    let left = joined;
+    return joined;
+}
+
+/** Stretches in minutes, less any time the teacher is absent that day (R3: a whole-day absence leaves none). */
+function withoutAbsences(ctx, teacherId, stretches) {
+    let left = stretches.map(([from, to]) => [from, to]);
     for (const a of ctx.absences.filter((x) => x.teacherId === teacherId)) {
         if (!a.start && !a.end) return [];
         if (checkTimes(a.start, a.end)) continue;
         const [out, back] = [toMinutes(a.start), toMinutes(a.end)];
         left = left.flatMap(([from, to]) => [[from, Math.min(to, out)], [Math.max(from, back), to]].filter(([s, e]) => e > s));
     }
-    return left.map(([from, to]) => ({ start: toTime(from), end: toTime(to) }));
+    return left;
 }
 
 // ---------- a whole-day stand-in (R38, D163) ----------
@@ -1673,10 +1685,15 @@ export function standInBlockIds(data, date, teacherId) {
 /**
  * R38 (D163), R14, D23: who could stand in for an absent teacher on a date, with the plain facts for
  * each, never ranked or suggested: every active teacher (any role) but the one absent and anyone absent
- * the whole day, alphabetical, as Assign cover lists them (groupCoverOptions groups them the same way).
- * For each: their role, the facts for each piece's times (where they'd be taken from, R4: a stand-in
- * leaves their own room as any cover does), what choosing them would do to other rooms, and when they
- * are available (R37). { pieces, options }; no options when there are no pieces.
+ * the whole day, alphabetical, as Assign cover lists them (groupStandInOptions groups them).
+ * For each: their role, the facts for each piece's times, each naming the piece's place (`placeId`;
+ * where they'd be taken from, R4: a stand-in leaves their own room as any cover does), when they are
+ * available (R37), and the part of the day they can take (`takes`: the pieces less any time they are
+ * absent or, when they said when they are available that day, outside it) and the part they can't
+ * (`misses`: [{ roomId or programId, start, end, why: 'absent' | 'notAvailable' }]), which stays
+ * uncovered when they are put in; `out` is their absences that day with times. What choosing them
+ * would do to other rooms is for the part they take. { pieces, options }; no options when there are
+ * no pieces.
  */
 export function standInOptions(data, date, teacherId) {
     const pieces = standInPieces(data, date, teacherId);
@@ -1685,15 +1702,61 @@ export function standInOptions(data, date, teacherId) {
     const teachers = work.ctx.teachers
         .filter((t) => t.active && t.id !== teacherId && !absentAllDay(work.ctx, date, t.id))
         .sort((a, b) => compareNames(a.name, b.name) || byKey(a.id, b.id));
-    const options = teachers.map((teacher) => ({
-        teacherId: teacher.id,
-        name: teacher.name,
-        role: teacher.role,
-        facts: pieces.flatMap((p) => factsInWindow(work.plan, teacher.id, coverPlaceId(p), p.start, p.end)),
-        effects: pieces.flatMap((p) => effectsOf(work, teacher, coverPlaceId(p), p.start, p.end)),
-        available: availableTimes(work.ctx, teacher.id)
-    }));
+    const options = teachers.map((teacher) => {
+        const { takes, misses } = standInParts(work.ctx, teacher.id, pieces);
+        return {
+            teacherId: teacher.id,
+            name: teacher.name,
+            role: teacher.role,
+            facts: pieces.flatMap((p) => factsInWindow(work.plan, teacher.id, coverPlaceId(p), p.start, p.end).map((f) => ({ ...f, placeId: coverPlaceId(p) }))),
+            effects: takes.flatMap((p) => effectsOf(work, teacher, coverPlaceId(p), p.start, p.end)),
+            available: availableTimes(work.ctx, teacher.id),
+            out: work.ctx.absences
+                .filter((a) => a.teacherId === teacher.id && a.start && a.end && !checkTimes(a.start, a.end))
+                .map((a) => ({ start: a.start, end: a.end }))
+                .sort((a, b) => byKey(a.start, b.start)),
+            takes,
+            misses
+        };
+    });
     return { pieces, options };
+}
+
+/**
+ * R38: the pieces of an absent teacher's day one person can take, and the rest. They can be there
+ * except while absent, and, when they said when they are available that day (R37), only then.
+ */
+function standInParts(ctx, teacherId, pieces) {
+    const said = availableBlocks(ctx, teacherId);
+    const free = withoutAbsences(ctx, teacherId, [[0, 24 * 60]]);
+    const can = said === null ? free : withoutAbsences(ctx, teacherId, said);
+    const place = (p) => (p.programId ? { programId: p.programId } : { roomId: p.roomId });
+    const takes = [];
+    const misses = [];
+    for (const p of pieces) {
+        const [s, e] = [toMinutes(p.start), toMinutes(p.end)];
+        let cursor = s;
+        const gap = (from, to) => {
+            // Time they'd be absent is said so; the rest of a gap is outside when they are available.
+            for (let m = from; m < to;) {
+                const absent = !free.some(([a, b]) => a <= m && m < b);
+                let next = m + SLOT_MINUTES;
+                while (next < to && !free.some(([a, b]) => a <= next && next < b) === absent) next += SLOT_MINUTES;
+                misses.push({ ...place(p), start: toTime(m), end: toTime(Math.min(next, to)), why: absent ? 'absent' : 'notAvailable' });
+                m = Math.min(next, to);
+            }
+        };
+        for (const [a, b] of can) {
+            const from = Math.max(s, a);
+            const to = Math.min(e, b);
+            if (to <= from) continue;
+            if (from > cursor) gap(cursor, from);
+            takes.push({ ...place(p), start: toTime(from), end: toTime(to) });
+            cursor = to;
+        }
+        if (cursor < e) gap(cursor, e);
+    }
+    return { takes, misses };
 }
 
 /**
@@ -1740,6 +1803,9 @@ export const COVER_GROUPS = Object.freeze(['free', 'away', 'elsewhere', 'off', '
 /** Where a partial fit goes: the first of these that any part of their stretch has. */
 const PARTIAL_ORDER = ['elsewhere', 'absent', 'away', 'here', 'off', 'free'];
 
+/** Where a partial fit goes in the stand-in list (R38): already in the absent teacher's room comes ahead of a break. */
+const STAND_IN_ORDER = ['elsewhere', 'absent', 'here', 'away', 'off', 'free'];
+
 /** The group one fact's status belongs to. */
 function coverGroupKind(status) {
     switch (status) {
@@ -1760,11 +1826,11 @@ function coverGroupKind(status) {
 }
 
 /** { group, partial } for one teacher's facts for the stretch. No facts reads as not scheduled. */
-export function coverGroupOf(facts) {
+export function coverGroupOf(facts, order = PARTIAL_ORDER) {
     const kinds = new Set((facts ?? []).map((f) => coverGroupKind(f.status)));
     if (kinds.size === 0) return { group: 'off', partial: false };
     if (kinds.size === 1) return { group: [...kinds][0], partial: false };
-    return { group: PARTIAL_ORDER.find((k) => kinds.has(k)), partial: true };
+    return { group: order.find((k) => kinds.has(k)), partial: true };
 }
 
 /**
@@ -1772,10 +1838,10 @@ export function coverGroupOf(facts) {
  * alphabetical by name (letter case and spaces aside), then by id, with groups that hold nobody left
  * out. Each option comes back with `partial` set.
  */
-export function groupCoverOptions(options) {
+export function groupCoverOptions(options, order = PARTIAL_ORDER) {
     const byGroup = new Map(COVER_GROUPS.map((k) => [k, []]));
     for (const option of options ?? []) {
-        const { group, partial } = coverGroupOf(option.facts);
+        const { group, partial } = coverGroupOf(option.facts, order);
         byGroup.get(group).push({ ...option, partial });
     }
     const name = (o) => (typeof o.name === 'string' ? o.name.trim() : '');
@@ -1783,6 +1849,15 @@ export function groupCoverOptions(options) {
         key,
         options: byGroup.get(key).sort((a, b) => compareNames(name(a), name(b)) || String(a.teacherId).localeCompare(String(b.teacherId)))
     }));
+}
+
+/**
+ * R38, SHOW-161: the stand-in list's groups, as Assign cover's, except that someone already in one of
+ * the absent teacher's rooms for part of the day goes under "already in" ahead of their break or
+ * planning time: for that part, putting them in adds no one.
+ */
+export function groupStandInOptions(options) {
+    return groupCoverOptions(options, STAND_IN_ORDER);
 }
 
 function factsInWindow(plan, teacherId, roomId, start, end) {
