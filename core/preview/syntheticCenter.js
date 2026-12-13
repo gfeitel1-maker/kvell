@@ -185,7 +185,7 @@ export function demoCenter() {
     delete float3.email;
     data.teachers.find((x) => x.id === t(95)).preferredChannel = 'copy';
     const sign = '\n\nThank you,\nDemo Center (synthetic)';
-    const monday = 'Monday, December 7';
+    const monday = 'Mon, Dec 7';
     data.messages = [
         { id: 'ms-01', teacherId: t(91), date: DEMO_DATE, status: 'sent', kind: 'new', channel: 'email', subject: `A change to your day on ${monday}`,
             body: `Hi Morgan,\n\nThere's a change to your day on ${monday}.\n\nWhat changed:\n- 7:30 AM to 5:30 PM: now covering Infants 1, instead of on shift and on break\n\nWhere you are that day:\n- 7:30 AM to 5:30 PM: covering Infants 1${sign}`,
@@ -199,8 +199,8 @@ export function demoCenter() {
             body: `Hi Oakley,\n\nThere's a change to your day on ${monday}.\n\nWhat changed:\n- 7:30 AM to 12:30 PM: now covering Threes 6, instead of on shift and on break\n\nWhere you are that day:\n- 7:30 AM to 12:30 PM: covering Threes 6\n- 12:30 PM to 12:45 PM: break\n- 12:45 PM to 5:30 PM: on shift, not placed in a room${sign}`,
             kvellText: '', before: JSON.stringify([{ place: 'onShift', start: '07:30', end: '12:15' }, { place: 'break', start: '12:15', end: '12:45' }, { place: 'onShift', start: '12:45', end: '17:30' }]),
             edited: false, changedSinceEdit: false, sentAt: null, sentBy: null, result: '' },
-        { id: 'ms-04', teacherId: t(94), date: '2026-12-04', status: 'failed', kind: 'new', channel: 'email', subject: 'A change to your day on Friday, December 4',
-            body: `Hi Parker,\n\nThere's a change to your day on Friday, December 4.\n\nWhere you are that day:\n- 7:30 AM to 12:00 PM: covering Twos 2${sign}`,
+        { id: 'ms-04', teacherId: t(94), date: '2026-12-04', status: 'failed', kind: 'new', channel: 'email', subject: 'A change to your day on Fri, Dec 4',
+            body: `Hi Parker,\n\nThere's a change to your day on Fri, Dec 4.\n\nWhere you are that day:\n- 7:30 AM to 12:00 PM: covering Twos 2${sign}`,
             kvellText: '', before: '[]', edited: false, changedSinceEdit: false, sentAt: '2026-12-03T22:40:00.000Z', sentBy: 'Robin Admin',
             result: "Nothing was sent: today's Salesforce email limit has been reached. Try again tomorrow, or copy the message." }
     ];

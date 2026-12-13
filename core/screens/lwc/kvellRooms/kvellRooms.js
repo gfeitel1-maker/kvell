@@ -14,6 +14,7 @@ import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle } from 'c/kvellSaveTracker';
 import { firstInError, summaryWords, hasErrors } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, questionFor, escapeKeeps } from 'c/kvellAskFirst';
+import { watchSide, stopSide } from 'c/kvellSideFit';
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
 const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together too (ROOMS-40)
 
@@ -275,6 +276,8 @@ export default class KvellRooms extends LightningElement {
     }
 
     disconnectedCallback() {
+        stopSide(this.sideWatch);
+        this.sideWatch = null;
         // Leaving the screen never loses what was typed: a draft not saved is kept for when the
         // admin comes back to it, and the saves still waiting go to the frame, which answers them
         // (SHOW-134).
@@ -282,6 +285,8 @@ export default class KvellRooms extends LightningElement {
     }
 
     renderedCallback() {
+        // SHOW-167: the right column stays pinned under the heading card only while both fit in the window.
+        this.sideWatch = watchSide(this.template, this.sideWatch, { split: '.kv-split', head: '.kv-head', side: '.kv-side' });
         if (!this.focusNext) return;
         const target = this.template.querySelector(this.focusNext);
         this.focusNext = null;

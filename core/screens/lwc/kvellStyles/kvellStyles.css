@@ -1224,6 +1224,14 @@ input[type='radio'] {
 .kv-split:has(.kv-panel-open) > .kv-head {
     position: static;
 }
+/*
+ * SHOW-167: pinned only while the heading card and the column under it fit in the window (kvellSideFit
+ * measures it); taller, both scroll with the page as one, so nothing slides up under the card.
+ */
+.kv-split[data-side='tall'] > .kv-head,
+.kv-split[data-side='tall'] > .kv-side {
+    position: static;
+}
 .kv-split:has(> .kv-head) > .kv-main {
     grid-column: 1;
     grid-row: 1 / span 2;
@@ -1416,5 +1424,21 @@ input[type='radio'] {
     }
     .kv-panel.kv-panel-open {
         width: 100%;
+    }
+}
+
+/*
+ * SHOW-168: the first line of each column on one line, from 721px (the nav beside the screen) up. The nav's first item sets
+ * it: its words start 17px under the card's top edge (1px border, the nav's 8px, the item's 8px). A
+ * list card's title and a row of tabs (its card 4px all round it) start there too; the heading card's larger title is centred on
+ * the same line (kvellHeading). Narrower keeps its own spacing.
+ */
+@media (min-width: 721px) {
+    .kv-list-head {
+        padding-top: var(--kv-space-4);
+    }
+
+    .kv-card:has(> .kv-tabs:first-child) {
+        padding: var(--kv-space-1);
     }
 }

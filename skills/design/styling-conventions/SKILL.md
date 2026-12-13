@@ -348,7 +348,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 - Inside the panel card: `.panel { display: grid; gap: var(--kv-space-3); padding: var(--kv-space-4); }`.
 
 **A list card.**
-- **`kv-list-head`**: flex, wrap, space-between, padding 12px 16px. It holds an h2 `kv-title` (name and count) on the left and the secondary "Add …" button on the right. Solid blue is kept for the panel's Save or Accept.
+- **`kv-list-head`**: flex, wrap, space-between, padding 12px 16px (16px on top from 721px up, so a card's title starts where the nav's first item's words do, SHOW-168; a card whose first thing is a row of `kv-tabs` has 4px all round it for the same reason). It holds an h2 `kv-title` (name and count) on the left and the secondary "Add …" button on the right. Solid blue is kept for the panel's Save or Accept.
 - Optional search or filters under it.
 - Optional group heads: **`kv-group-head`**, a line above, an h3 `kv-title` and the count as a `kv-label` (number `aria-hidden`, words in `.sr` or the heading's `aria-label`), padding 12px 16px 8px.
 - Then `kv-row`s, or `kv-empty` when there are none.
