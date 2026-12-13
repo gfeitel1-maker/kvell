@@ -94,6 +94,14 @@ describe('calendar', () => {
         expect(handler.mock.calls[0][0].detail).toEqual({ date: TUESDAY });
     });
 
+    test('SHOW-169 on a phone the week stacks, one day a row, every day as wide as the card', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8');
+        const phone = css.slice(css.indexOf('@media (max-width: 599.98px) {', css.indexOf('SHOW-169')));
+        const block = phone.slice(0, phone.indexOf('\n}\n') + 3);
+        expect(block).toMatch(/\.week \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+        expect(block).toMatch(/\.day \{\s*min-height: 0;/);
+    });
+
     test('SHOW-19 U18 the week is one Tab stop like the month, lists its rooms under by name (three, then how many more), and quiets past days', async () => {
         const flush = () => Promise.resolve();
         // Four rooms under on Monday: Ben and Dov out all morning, and two rooms with nobody in them.
@@ -113,7 +121,10 @@ describe('calendar', () => {
         days()[2].focus();
         await key('ArrowRight');
         expect([stops(), el.shadowRoot.activeElement.dataset.date]).toEqual([['2026-12-10'], '2026-12-10']);
+        // SHOW-169: Up and Down move a day too, as the week reads when it stacks on a phone.
         await key('ArrowUp');
+        expect(stops()).toEqual(['2026-12-09']);
+        await key('ArrowDown');
         expect(stops()).toEqual(['2026-12-10']);
         await key('End');
         expect(stops()).toEqual(['2026-12-13']);

@@ -12,9 +12,9 @@
                     <div class="kv-list-head">
                         <h2 id="year-title" class="kv-title year-title" tabindex="-1" aria-live="polite">{yearTitle}</h2>
                         <span class="year-nav" role="group" aria-label="Choose a school year">
-                            <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousYear}>Previous year</button>
+                            <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousYear}>Previous<span class="year-word"> year</span></button>
                             <button class={thisYearClass} data-nav="this" aria-pressed={thisYearShown} onclick={thisYear}>This school year</button>
-                            <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextYear}>Next year</button>
+                            <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextYear}>Next<span class="year-word"> year</span></button>
                         </span>
                     </div>
                     <!-- One Tab stop for the whole year; arrow keys move between its open days (U18). -->

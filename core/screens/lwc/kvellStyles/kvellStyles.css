@@ -52,6 +52,9 @@
     --kv-blue-deep: color-mix(in srgb, var(--kv-blue) 70%, var(--kv-ink));
     /* The lifted plane (hovered, chosen) and the overlay plane (a drawer): soft, with a real downward offset. */
     --kv-shadow-lift: 0 1px 2px rgba(43, 42, 39, 0.1), 0 4px 12px -2px rgba(43, 42, 39, 0.16);
+    /* More of a column to scroll to, below or above its edge (SHOW-167): a soft shadow just outside that edge. */
+    --kv-shadow-more-below: 0 10px 10px -10px rgba(43, 42, 39, 0.45);
+    --kv-shadow-more-above: 0 -10px 10px -10px rgba(43, 42, 39, 0.45);
     --kv-shadow-overlay: 0 2px 6px rgba(43, 42, 39, 0.08), 0 18px 36px -10px rgba(43, 42, 39, 0.28);
     /*
      * Keyboard focus (U1): a deep blue halo standing off the item with a white gap, so it never looks
@@ -987,7 +990,7 @@ input[type='radio'] {
     position: sticky;
     /* Clear of any header the host keeps fixed over the page (Salesforce's, --kv-host-top). */
     top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
-    max-height: calc(100vh - var(--kv-host-top, 0px) - 2 * var(--kv-space-4));
+    max-height: calc(100vh - var(--kv-host-top, 0px) - 3 * var(--kv-space-4));
     overflow-y: auto;
     min-width: 0;
 }
@@ -1178,8 +1181,8 @@ input[type='radio'] {
  * day, location, the search and Undo, from the frame), then the screen's main buttons
  * (.kv-side-actions), then a summary of the screen (.kv-side-summary) while nothing is picked, or the
  * picked thing's details (a kv-panel) in its place. It stays in view below the host's header
- * (SHOW-133); while something picked is open it scrolls with the page instead, so a long editor is
- * reached and no scrollbar of its own takes width from the details (TEACH-4).
+ * (SHOW-133). Taller than the window can show, it scrolls on its own, so what is open there stays in
+ * view while the middle scrolls, and the end of a long editor is still reached (SHOW-167).
  */
 .kv-side {
     display: grid;
@@ -1187,11 +1190,50 @@ input[type='radio'] {
     align-content: start;
     gap: var(--kv-space-4);
     position: sticky;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4) - var(--kv-space-1));
     min-width: 0;
+    max-height: calc(100vh - var(--kv-host-top, 0px) - 3 * var(--kv-space-4) - 2 * var(--kv-space-1));
 }
-.kv-side:has(.kv-panel-open) {
-    position: static;
+/*
+ * A column that scrolls on its own (SHOW-167; .kv-side, and Today's actions column framed):
+ * - its scrollbar's room is kept from the start (scrollbar-gutter), so where scrollbars take room
+ *   (Windows) nothing moves when it starts to scroll;
+ * - a few px of room inside its edges, the column no wider or lower for it (the margin gives it back),
+ *   so a card's lift and a focus ring are never cut off at its edge;
+ * - while more of it is below, a soft shadow lies just under its bottom edge, and while it is scrolled
+ *   down just over its top edge too, so a card cut at the edge reads as tucked under, more to scroll
+ *   to, not the column's end. The shadow is the column's own, outside its edges, so the cards in it
+ *   never cover it; it follows the column's own scroll (animation-timeline), and a browser without
+ *   that shows none.
+ */
+.kv-side,
+.kv-scrolls {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    padding: var(--kv-space-1);
+    margin: calc(-1 * var(--kv-space-1));
+}
+/* Only where the browser follows a scroll with an animation: elsewhere it would play once and leave the top's shadow on for good. */
+@supports (animation-timeline: scroll()) {
+    .kv-side,
+    .kv-scrolls {
+        animation: kv-more auto linear both;
+        animation-timeline: scroll(self);
+    }
+}
+@keyframes kv-more {
+    0% {
+        box-shadow: var(--kv-shadow-more-below);
+    }
+    1%,
+    99% {
+        box-shadow: var(--kv-shadow-more-above), var(--kv-shadow-more-below);
+    }
+    100% {
+        box-shadow: var(--kv-shadow-more-above);
+    }
 }
 /* Inside the right column the details card scrolls with it, never on its own. */
 .kv-side .kv-panel {
@@ -1210,8 +1252,7 @@ input[type='radio'] {
 }
 /*
  * SHOW-133: the right column stays in view as one: the heading card below the host's header, the rest
- * of the column right under it (the frame measures the heading card, --kv-head-height). While
- * something picked is open the whole column scrolls with the page, as the details do (TEACH-4).
+ * of the column right under it (the frame measures the heading card, --kv-head-height).
  */
 .kv-split > .kv-head {
     grid-column: 2;
@@ -1221,26 +1262,22 @@ input[type='radio'] {
     top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
     z-index: 1;
 }
-.kv-split:has(.kv-panel-open) > .kv-head {
-    position: static;
-}
-/*
- * SHOW-167: pinned only while the heading card and the column under it fit in the window (kvellSideFit
- * measures it); taller, both scroll with the page as one, so nothing slides up under the card.
- */
-.kv-split[data-side='tall'] > .kv-head,
-.kv-split[data-side='tall'] > .kv-side {
-    position: static;
-}
 .kv-split:has(> .kv-head) > .kv-main {
     grid-column: 1;
     grid-row: 1 / span 2;
     min-width: 0;
 }
+/*
+ * SHOW-167: the column under the heading card is pinned right under it and never taller than the window
+ * leaves below it; longer, it scrolls on its own, inside its own edges, so nothing slides under the card.
+ * Its height leaves one space above and below it and the screen's own space at the page's end, so the
+ * end of the page never pushes it up against the card.
+ */
 .kv-split:has(> .kv-head) > .kv-side {
     grid-column: 2;
     grid-row: 2;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4));
+    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));
+    max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4) - 2 * var(--kv-space-1));
 }
 /* A right-column card: its head (kv-list-head) on the card's own padding, its lines under it. */
 .kv-side-card {
@@ -1311,6 +1348,13 @@ input[type='radio'] {
     }
     .kv-panel:not(.kv-panel-open) > .kv-status {
         order: -1;
+    }
+    /*
+     * The pinned column holding an open drawer is lifted to the overlay plane with it: pinned, the column
+     * keeps what is in it on its own layer, and the drawer must cover the heading card above it too.
+     */
+    .kv-side:has(.kv-panel-open) {
+        z-index: 100;
     }
     /* Open: a drawer over the right side, on the overlay plane, with its own scroll. */
     .kv-panel.kv-panel-open {
@@ -1424,6 +1468,30 @@ input[type='radio'] {
     }
     .kv-panel.kv-panel-open {
         width: 100%;
+    }
+    /*
+     * SHOW-172: a row of tabs fills its card's width on one line, each tab its words' width and an equal
+     * share of the room left, its words centred on one line, every tab one height, so no tab is left alone
+     * on a second line and none wraps. In the rows that are a card alone (Time off's, To send's) their words
+     * are a step smaller, so four fit at 375px; Coverage's view switch keeps its words' full size. A center's
+     * longer words scroll the row sideways rather than wrap (as Setup's sections do, U15). The row keeps
+     * 6px inside its edges, more than a focus ring's 5px, so scrolling sideways never cuts the ring off.
+     */
+    .kv-tabs {
+        display: flex;
+        flex-wrap: nowrap;
+        justify-self: stretch;
+        overflow-x: auto;
+        padding: calc(1.5 * var(--kv-space-1));
+    }
+    .kv-tab {
+        flex: 1 0 auto;
+        justify-content: center;
+        padding: var(--kv-space-2);
+        white-space: nowrap;
+    }
+    .kv-card > .kv-tabs > .kv-tab {
+        font-size: var(--kv-text-sm);
     }
 }
 

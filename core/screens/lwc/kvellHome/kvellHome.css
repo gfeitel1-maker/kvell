@@ -42,16 +42,12 @@
     grid-row: 1 / span 2;
 }
 
+/* SHOW-167: never taller than the window leaves under the card; longer, it scrolls on its own. */
 .home_framed > .right {
     grid-column: 2;
     grid-row: 2;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4));
-}
-
-/* SHOW-167: taller than the window can show under the card, the card and the column scroll with the page as one. */
-.home_framed[data-side='tall'] > .head,
-.home_framed[data-side='tall'] > .right {
-    position: static;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));
+    max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4) - 2 * var(--kv-space-1));
 }
 
 .inline-actions {

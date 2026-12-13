@@ -35,6 +35,34 @@
     font-size: var(--kv-text-sm);
 }
 
+/*
+ * SHOW-173: on a phone the three year links share one line under the year's title, spread across the
+ * card, each on one line: "‹ Previous", "This school year", "Next ›". The word "year" is still there for
+ * a screen reader, so each is still named "Previous year" and "Next year".
+ */
+@media (max-width: 599.98px) {
+    .year-nav {
+        display: flex;
+        flex: 1 1 100%;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        gap: var(--kv-space-2);
+    }
+
+    .year-nav .kv-link {
+        white-space: nowrap;
+    }
+
+    .year-word {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
 /* Twelve compact months, as many across as fit (three beside the panel at 1440). */
 .months {
     display: grid;

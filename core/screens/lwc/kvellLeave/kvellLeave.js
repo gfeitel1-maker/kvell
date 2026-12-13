@@ -57,7 +57,6 @@ import {
     filterNoMatches
 } from './leaveAbsences';
 import { activeOn } from 'c/coverageRules';
-import { watchSide, stopSide } from 'c/kvellSideFit';
 
 /** Said while a pasted request saves; it goes once the request opens. */
 const ADDING = 'Adding the request…';
@@ -1474,8 +1473,6 @@ export default class KvellLeave extends LightningElement {
 
     /** The screen goes (another screen chosen): nothing asks (D108); what can't be saved yet is kept for when the admin comes back. */
     disconnectedCallback() {
-        stopSide(this.sideWatch);
-        this.sideWatch = null;
         if (this.req && this.chosenId) keep(this.requestKey(this.chosenId), keptOf(this.req));
         // A new absence in flight with nothing changed after its press: nothing to keep (its save goes
         // to the frame); otherwise what can't be saved yet, or was changed after the press, is kept.
@@ -1500,8 +1497,6 @@ export default class KvellLeave extends LightningElement {
 
     /** A textarea's text can't be bound in the template; keep the add box showing what is held. */
     renderedCallback() {
-        // SHOW-167: the right column stays pinned under the heading card only while both fit in the window.
-        this.sideWatch = watchSide(this.template, this.sideWatch, { split: '.kv-split', head: '.kv-head', side: '.kv-side' });
         const box = this.template.querySelector('textarea[data-field="text"]');
         if (box && box.value !== this.add.text) box.value = this.add.text;
         if (this.focusNote) {

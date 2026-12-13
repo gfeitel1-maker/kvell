@@ -7,7 +7,8 @@ import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
 import { word, Word, count } from 'c/kvellWords';
 
 const MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-const WEEK_MOVES = { ArrowLeft: -1, ArrowRight: 1 };
+// Up and Down move a day too, so the week stacked on a phone (SHOW-169) moves as it reads.
+const WEEK_MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
 // The rooms under a week's day lists by name; more than this and the rest are counted ("+2 more", U18).
 const ROOMS_LISTED = 3;
 

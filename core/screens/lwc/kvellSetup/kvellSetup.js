@@ -12,7 +12,6 @@ import { NO_SAVES, send, settle, waiting, merge, aboutFor, madeBy, outcomeUnknow
 import { NO_ERRORS, hasErrors, summaryWords, emailError } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
-import { watchSide, stopSide } from 'c/kvellSideFit';
 
 let locationTokens = 0; // each location added's own token, so only the answer to it says whether it was
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -513,8 +512,6 @@ export default class KvellSetup extends LightningElement {
      * waiting goes to the frame, which answers it (SHOW-134): nothing is lost with the screen.
      */
     disconnectedCallback() {
-        stopSide(this.sideWatch);
-        this.sideWatch = null;
         let away = this.saves;
         for (const key of this.keys) {
             const st = this.edits[key];
@@ -1517,8 +1514,6 @@ export default class KvellSetup extends LightningElement {
     }
 
     renderedCallback() {
-        // SHOW-167: the right column stays pinned under the heading card only while both fit in the window.
-        this.sideWatch = watchSide(this.template, this.sideWatch, { split: '.setup', head: '.kv-head', side: '.kv-side' });
         // A draft kept from before came back: checked again, so its errors show or it is sent (SHOW-134).
         if (this.resumeLater.length) {
             const later = this.resumeLater;

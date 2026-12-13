@@ -32,16 +32,12 @@
     grid-row: 1 / span 2;
 }
 
+/* SHOW-167: never taller than the window leaves under the card; longer, the sections scroll on their own. */
 .setup > .kv-side {
     grid-column: 2;
     grid-row: 2;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4));
-}
-
-/* SHOW-167: taller than the window can show under the card, the card and the sections scroll with the page as one. */
-.setup[data-side='tall'] > .kv-head,
-.setup[data-side='tall'] > .kv-side {
-    position: static;
+    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));
+    max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4) - 2 * var(--kv-space-1));
 }
 
 .sections {
@@ -179,11 +175,12 @@
     }
 }
 
+/* SHOW-171: a section's form sits in from its card's edges as every card's words do, 16px all round. */
 .form {
     display: grid;
     gap: var(--kv-space-3);
     min-width: 0;
-    padding: var(--kv-space-4) var(--kv-space-5) var(--kv-space-5);
+    padding: var(--kv-space-4);
 }
 
 /* History (D151) and the form take the same place; the form is out of sight while History shows. */

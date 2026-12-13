@@ -93,7 +93,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         try {
             const el = render();
             await flush();
-            // Only the frame's own watch on the heading card; each screen also watches its column (SHOW-167).
+            // The frame's own watch on the heading card.
             const frames = () => watched.filter((w) => w.tagName === 'C-KVELL-HEADING');
             expect([frames().length, q(el, '.main').style.getPropertyValue('--kv-head-height')]).toEqual([1, '121px']);
             go(el, 'rooms');
@@ -104,7 +104,8 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         }
         const fs = require('fs');
         const css = (name) => fs.readFileSync(require('path').join(__dirname, '..', '..', name, `${name}.css`), 'utf8');
-        const UNDER = /top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-head-height, 0px\) \+ (2 \* )?var\(--kv-space-4\)\);/;
+        // The column under the card starts one space under it (less the few px it keeps inside its edges, SHOW-167).
+        const UNDER = /top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-head-height, 0px\) \+ (2 \* )?var\(--kv-space-4\)( - var\(--kv-space-1\))?\);/;
         const STICKY = /\{[^}]*position: sticky;[^}]*z-index: 1;/;
         // Every screen's heading card sticks, and what follows it in the column sticks right under it.
         for (const [file, head, under] of [
@@ -119,8 +120,8 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         // Coverage's right column is its heading card alone (D155): it sticks, with nothing under it.
         const app = css('kvellApp');
         expect([STICKY.test(app.slice(app.indexOf('.coverage-page_wide > .coverage-head '))), app.includes('.coverage-side')]).toEqual([true, false]);
-        // While something picked is open the whole column scrolls with the page (TEACH-4).
-        expect(css('kvellStyles')).toMatch(/\.kv-split:has\(\.kv-panel-open\) > \.kv-head \{\s*position: static;/);
+        // While something picked is open the column stays pinned too (SHOW-167): nothing lets it go.
+        expect(css('kvellStyles')).not.toMatch(/:has\(\.kv-panel-open\)[^{]*\{\s*position: static;/);
     });
 
     test('while loading or moving to another location the heading card stays, with its notices', async () => {

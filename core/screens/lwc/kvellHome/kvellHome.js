@@ -3,7 +3,6 @@ import { roundUp, emptyView, sickReason } from 'c/kvellRoundUp';
 import { planText } from 'c/kvellPrintDay';
 import { word } from 'c/kvellWords';
 import { setupUnfinished } from 'c/kvellSetupItems';
-import { watchSide, stopSide } from 'c/kvellSideFit';
 
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
 export const LINK_LIMIT = 2000;
@@ -246,6 +245,11 @@ export default class KvellHome extends LightningElement {
     }
 
     /** D151: framed, the heading card's place first, set atop the actions column by the grid. */
+    /** Framed, the actions column scrolls on its own when longer than the window (SHOW-167). */
+    get rightClass() {
+        return `right${this.framed ? ' kv-scrolls' : ''}`;
+    }
+
     get homeClass() {
         return `home kv-enter${this.framed ? ' home_framed' : ''}`;
     }
@@ -485,8 +489,6 @@ export default class KvellHome extends LightningElement {
     }
 
     disconnectedCallback() {
-        stopSide(this.sideWatch);
-        this.sideWatch = null;
         window.removeEventListener('afterprint', this.afterPrint);
     }
 
@@ -508,8 +510,6 @@ export default class KvellHome extends LightningElement {
     }
 
     renderedCallback() {
-        // SHOW-167: the right column stays pinned under the heading card only while both fit in the window.
-        this.sideWatch = watchSide(this.template, this.sideWatch, { split: '.home_framed', head: '.head', side: '.right' });
         if (this.focusRow) {
             const id = this.focusRow;
             this.focusRow = null;
