@@ -13,12 +13,28 @@ export const FILE_KEY = 'calendar:file'; // a school-calendar file read and not 
 const FILE_MAX = 2 * 1024 * 1024; // a school's calendar is a few kilobytes; anything this big is something else
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+/** ["add 2 days", "change 1 event"] as "add 2 days and change 1 event". */
+const andList = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '');
+// D158 (SETUP-152): a calendar imported again is listed in three groups, each headed by its name.
+const GROUPS = [
+    { group: 'new', name: 'New', tick: 'Add' },
+    { group: 'changed', name: 'Changed', tick: 'Change' },
+    { group: 'gone', name: 'No longer in the file', tick: 'Remove' }
+];
 
 /** "2 rows have no readable date (rows 4 and 9).": row numbers as in the file. */
 function unreadRowsNote(numbers) {
     const n = numbers.length;
     const shown = n > 8 ? [...numbers.slice(0, 7), `${n - 7} more`] : numbers;
     return `${plural(n, 'row has', 'rows have')} no readable date (${n === 1 ? 'row' : 'rows'} ${nameList(shown.map(String))}).`;
+}
+
+/** A day from the file is held once the records have a whole-center day just like it, its mark too. */
+function holdsDay(data, rec) {
+    return (data.center?.specialDays ?? []).some((x) => x.date === rec.date && (x.label ?? '').trim() === rec.label
+        && Boolean(x.closed) === rec.closed && (x.openTime ?? null) === rec.openTime && (x.closeTime ?? null) === rec.closeTime && !(x.roomIds ?? []).length
+        && (x.repeatUntil ?? null) === (rec.repeatUntil ?? null) && (x.fromCalendar ?? null) === (rec.fromCalendar ?? null));
 }
 
 /**
@@ -50,6 +66,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
     fileProblem = '';
     readingName = ''; // the file being read, named in the drop box until its list is shown
     edits = {}; // the admin's changes to Kvell's guesses, by row key: { kind, time }
+    ticks = {}; // D158: the admin's ticks on a calendar imported again, by row key
     askingAdd = false;
     dragging = false;
     dragDepth = 0; // drag enters less leaves over the card: Safari gives no reliable relatedTarget on drag events
@@ -90,6 +107,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         letGo(FILE_KEY);
         this.file = held.draft.file;
         this.edits = held.draft.edits ?? {};
+        this.ticks = held.draft.ticks ?? {};
     }
 
     /** Leaving: the file's days still waiting go to the frame, which answers them; a file read and not added is held. */
@@ -100,7 +118,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         this.saves = NO_SAVES;
         // A school-calendar file read and not yet added is held too, for when the admin comes back
         // (SETUP-43, SHOW-134); never while its days are being added.
-        if (this.file && !adding) keep(FILE_KEY, { draft: { file: this.file, edits: this.edits }, baseline: {} });
+        if (this.file && !adding) keep(FILE_KEY, { draft: { file: this.file, edits: this.edits, ticks: this.ticks }, baseline: {} });
         else letGo(FILE_KEY);
     }
 
@@ -162,8 +180,8 @@ export default class KvellCalendarFileDrop extends LightningElement {
 
     /**
      * D112: a calendar is in once the school year shown holds a special day for the whole center,
-     * which is what a file's days are. Kvell keeps no mark of where a day came from, so one added
-     * by hand counts too: either way the year has its closures, and the box steps aside for it.
+     * which is what a file's days are. One added by hand counts too, though only a file's days carry
+     * its mark (SETUP-150): either way the year has its closures, and the box steps aside for it.
      */
     get calendarIn() {
         return this.specialDays.some((d) => !(d.roomIds ?? []).length && specialDayDates(d, this.from, this.to).length > 0);
@@ -205,6 +223,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         }
         this.askingAdd = false;
         this.edits = {};
+        this.ticks = {};
         // The latest file wins: a list shown gives way to the file being read, in the box's place,
         // and focus, which may have been on the list, goes to the box's Choose a file.
         if (this.file) this.focusAfter = CHOOSE_FILE;
@@ -274,6 +293,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         this.readingName = '';
         this.file = null;
         this.edits = {};
+        this.ticks = {};
         this.askingAdd = false;
         this.fileProblem = '';
         this.say('List cleared.');
@@ -285,14 +305,17 @@ export default class KvellCalendarFileDrop extends LightningElement {
         if (!this.file) return { events: [], rows: [], problem: null };
         const read = readCalendarFile(this.file.name, this.file, { zone: this.center.timeZone, yearStart: this.year });
         if (read.problem) return { events: [], rows: [], problem: read.problem };
-        const plan = importPlan(read, { data: this.data, from: this.from, to: this.to, edits: this.edits });
+        const plan = importPlan(read, { data: this.data, from: this.from, to: this.to, edits: this.edits, ticks: this.ticks });
         return { ...plan, events: read.events, problem: null, rows: plan.rows.map((r) => this.importRow(r)) };
     }
 
     /** One event's row as the table shows it: its guess to change, and whether it was read or changed. */
     importRow(r) {
+        const tick = GROUPS.find((g) => g.group === r.group)?.tick;
         return {
             ...r,
+            gone: r.group === 'gone',
+            tickLabel: tick ? `${tick} ${r.name}` : '',
             kinds: KINDS.map((k) => ({ ...k, selected: k.value === r.kind })),
             hasTime: r.kind === 'early' || r.kind === 'late',
             timeLabel: r.kind === 'early' ? 'Closes at' : 'Opens at',
@@ -309,6 +332,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
 
     get review() {
         const view = this.importView;
+        if (view.again) return this.againReview(view);
         const days = view.rows.reduce((n, r) => n + r.adds.length, 0);
         const needTime = view.rows.filter((r) => r.problem).length;
         const notes = [...view.unread];
@@ -317,6 +341,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         return {
             title: `From ${this.file.name}: ${plural(view.rows.length, 'event', 'events')} in this school year`,
             rows: view.rows,
+            groups: [{ group: 'all', heading: '', rows: view.rows }],
             hasRows: view.rows.length > 0,
             notes: notes.map((text, i) => ({ key: `n${i}`, text })),
             days,
@@ -328,6 +353,48 @@ export default class KvellCalendarFileDrop extends LightningElement {
             needTime: needTime
                 ? `${plural(needTime, 'row needs', 'rows need')} a time.`
                 : days === 0 ? 'Nothing new to add.' : ''
+        };
+    }
+
+    /** The notes above the list: rows with no date, events in other years, repeats read in part. */
+    notesOf(view, more = []) {
+        const notes = [...more, ...view.unread];
+        if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} in ${view.outside === 1 ? 'another school year' : 'other school years'}.`);
+        if (view.unreadRows?.length) notes.unshift(unreadRowsNote(view.unreadRows));
+        return notes.map((text, i) => ({ key: `n${i}`, text }));
+    }
+
+    /**
+     * D158 (SETUP-152, SETUP-153): a calendar imported again, over days that came from a file: the rows
+     * in their groups (New, Changed, No longer in the file), the events unchanged counted, and one
+     * button applying the rows ticked.
+     */
+    againReview(view) {
+        const ready = view.rows.filter((r) => r.ticked && !r.problem && (r.group !== 'new' || r.adds.length));
+        const days = ready.filter((r) => r.group === 'new').reduce((n, r) => n + r.adds.length, 0);
+        const changed = ready.filter((r) => r.group === 'changed').length;
+        const gone = ready.filter((r) => r.group === 'gone').length;
+        const n = ready.length;
+        const needTime = view.rows.filter((r) => r.ticked && r.problem).length;
+        const counted = [];
+        if (view.unchanged) counted.push(`${plural(view.unchanged, 'event', 'events')} unchanged.`);
+        if (view.notAdded) counted.push(`${plural(view.notAdded, 'event', 'events')} not added: not closures, or already on the calendar.`);
+        const parts = [...(days ? [`add ${plural(days, 'day', 'days')}`] : []), ...(changed ? [`change ${plural(changed, 'event', 'events')}`] : []), ...(gone ? [`remove ${plural(gone, 'event', 'events')}`] : [])];
+        return {
+            title: `From ${this.file.name}: ${plural(view.rows.filter((r) => r.group !== 'gone').length + view.unchanged + view.notAdded, 'event', 'events')} in this school year`,
+            again: true,
+            rows: view.rows,
+            groups: GROUPS.map((g) => ({ ...g, rows: view.rows.filter((r) => r.group === g.group) })).filter((g) => g.rows.length)
+                .map((g) => ({ ...g, heading: `${g.name} · ${g.rows.length}` })),
+            hasRows: view.rows.length > 0,
+            notes: this.notesOf(view, counted),
+            days,
+            ready,
+            addLabel: `Apply ${plural(n, 'change', 'changes')} to the calendar`,
+            askText: `${capital(andList(parts))} for the whole center?`,
+            yesLabel: `Apply ${plural(n, 'change', 'changes')}`,
+            nothing: n === 0,
+            needTime: needTime ? `${plural(needTime, 'row needs', 'rows need')} a time.` : n === 0 ? 'Nothing ticked to apply.' : ''
         };
     }
 
@@ -356,7 +423,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
 
     askAdd() {
         if (this.addDisabled) {
-            this.say(this.addingDays ? 'Still adding…' : 'Nothing new to add.');
+            this.say(this.addingDays ? 'Still adding…' : this.review.again ? 'Nothing ticked to apply.' : 'Nothing new to add.');
             return;
         }
         this.askingAdd = true;
@@ -372,14 +439,22 @@ export default class KvellCalendarFileDrop extends LightningElement {
         if (event.key === 'Escape') this.keepChecking();
     }
 
+    /** D158: a row ticked or unticked; the question, if open, goes, as for any change to the list. */
+    tick(event) {
+        this.ticks = { ...this.ticks, [event.target.dataset.key]: event.target.checked };
+        this.askingAdd = false;
+    }
+
     /** The days ready to add, saved together as one change, answered once (SETUP-48). */
     addDays() {
+        if (this.review.again) {
+            this.applyChanges();
+            return;
+        }
         const rows = this.importView.rows;
         const records = rows.flatMap((r) => r.records);
         this.askingAdd = false;
-        const holds = (data) => records.every((rec) => (data.center?.specialDays ?? []).some((x) => x.date === rec.date && (x.label ?? '').trim() === rec.label
-            && Boolean(x.closed) === rec.closed && (x.openTime ?? null) === rec.openTime && (x.closeTime ?? null) === rec.closeTime && !(x.roomIds ?? []).length
-            && (x.repeatUntil ?? null) === (rec.repeatUntil ?? null)));
+        const holds = (data) => records.every((rec) => holdsDay(data, rec));
         const n = rows.reduce((sum, r) => sum + r.adds.length, 0);
         // D115: a calendar file's days are known to everyone, so adding them drafts no messages.
         const out = send(this.saves, { type: 'saveRecords', fromFile: true, changes: records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })) }, {
@@ -397,6 +472,41 @@ export default class KvellCalendarFileDrop extends LightningElement {
         }, 'year');
         this.saves = out.saves;
         this.say(`Adding ${plural(n, 'day', 'days')}…`);
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
+    }
+
+    /**
+     * D158 (SETUP-153): the rows ticked, saved together as one change with a token and undone as one:
+     * the days each changed or gone row replaces removed, the days of each new or changed row added,
+     * drafting no messages (D115). Days added by hand are never in it.
+     */
+    applyChanges() {
+        const { ready } = this.review;
+        const n = ready.length;
+        const removes = ready.flatMap((r) => r.removes);
+        const records = ready.flatMap((r) => r.records);
+        this.askingAdd = false;
+        const holds = (data) => records.every((rec) => holdsDay(data, rec)) && !(data.center?.specialDays ?? []).some((x) => removes.includes(x.id));
+        const changes = [
+            ...removes.map((id) => ({ type: 'removeRecord', kind: 'specialDay', id })),
+            ...records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record }))
+        ];
+        const out = send(this.saves, { type: 'saveRecords', fromFile: true, changes }, {
+            newDays: records,
+            matches: holds,
+            done: () => {
+                this.file = null;
+                this.edits = {};
+                this.ticks = {};
+                this.say(`Applied ${plural(n, 'change', 'changes')} to the calendar.`);
+                this.dispatchEvent(new CustomEvent('focusyear'));
+            },
+            failed: (why) => {
+                this.say(failedWords('Not every change was applied', why));
+            }
+        }, 'year');
+        this.saves = out.saves;
+        this.say(`Applying ${plural(n, 'change', 'changes')}…`);
         this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }
 }

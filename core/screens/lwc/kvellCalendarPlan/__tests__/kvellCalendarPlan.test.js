@@ -40,7 +40,7 @@ describe('SETUP-47 which days a file adds', () => {
             ['ev-3', 'Summer camp kickoff', 'Thu, Sep 3', 'none', '1 day', []],
             ['ev-5', 'Spirit week', 'Mon, Feb 1 to Fri, Feb 5', 'none', '5 days', []]
         ]);
-        expect(plan.rows[0].records).toEqual([{ label: 'Thanksgiving break', closed: true, openTime: null, closeTime: null, roomIds: [], date: '2026-11-27' }]);
+        expect(plan.rows[0].records).toEqual([{ label: 'Thanksgiving break', closed: true, openTime: null, closeTime: null, roomIds: [], date: '2026-11-27', fromCalendar: expect.any(String) }]);
         const before = importPlan({ events: [ev('Labor Day', '2026-09-07'), ev('Field trip day off', '2026-09-04')] }, { data, from: FROM, to: TO });
         // A day before the dates Kvell holds is added like any other (SETUP-13).
         expect([before.rows[1].facts, before.rows[1].adds]).toEqual(['1 day', ['2026-09-04']]);
@@ -92,6 +92,6 @@ describe('SETUP-73 a school calendar\'s weekly events become repeats', () => {
         expect(eventRecords(ev('Break', '2026-12-21', '2026-12-22'), ['2026-12-21', '2026-12-22'], record)).toEqual([{ ...record, date: '2026-12-21' }, { ...record, date: '2026-12-22' }]);
         const plan = importPlan({ events: [{ ...weekly, name: 'Early release at 3:30' }] }, { data: center(), from: '2026-12-01', to: '2026-12-31' });
         expect(plan.rows[0].facts).toBe('4 days · repeats weekly');
-        expect(plan.rows[0].records).toEqual([{ label: 'Early release at 3:30', closed: false, openTime: null, closeTime: '15:30', roomIds: [], date: '2026-12-04', repeatUntil: '2026-12-25' }]);
+        expect(plan.rows[0].records).toEqual([{ label: 'Early release at 3:30', closed: false, openTime: null, closeTime: '15:30', roomIds: [], date: '2026-12-04', repeatUntil: '2026-12-25', fromCalendar: expect.any(String) }]);
     });
 });

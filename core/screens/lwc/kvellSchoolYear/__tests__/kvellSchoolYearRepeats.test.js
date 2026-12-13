@@ -217,9 +217,10 @@ describe('SETUP-73 a school calendar\'s weekly events become repeats', () => {
         await click(el, '[data-action="add-days"]');
         await click(el, '[data-action="add-yes"]');
         const records = sent()[0].changes.map((c) => c.record);
-        const early = { label: 'Early release', closed: false, openTime: null, closeTime: '13:00', roomIds: [] };
-        const late = { label: 'Late start', closed: false, openTime: '09:00', closeTime: null, roomIds: [] };
-        const shut = { closed: true, openTime: null, closeTime: null, roomIds: [] };
+        const marked = { fromCalendar: expect.stringMatching(/^1 \S+ \S+ name:/) }; // SETUP-150: each carries its event's mark
+        const early = { label: 'Early release', closed: false, openTime: null, closeTime: '13:00', roomIds: [], ...marked };
+        const late = { label: 'Late start', closed: false, openTime: '09:00', closeTime: null, roomIds: [], ...marked };
+        const shut = { closed: true, openTime: null, closeTime: null, roomIds: [], ...marked };
         expect(records).toEqual([
             { ...early, date: '2026-12-04', repeatUntil: '2027-01-29', skippedDates: ['2026-12-18', '2027-01-01'] },
             { ...late, date: '2026-12-07', repeatUntil: '2026-12-14' },

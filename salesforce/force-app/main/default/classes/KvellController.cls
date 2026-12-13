@@ -85,7 +85,7 @@ public with sharing class KvellController {
             WHERE Room__r.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         List<Kvell_Special_Day__c> specialDays = [
-            SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c FROM Kvell_Special_Day__c
+            SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c, From_Calendar__c FROM Kvell_Special_Day__c
             WHERE Center__c = :here WITH USER_MODE ORDER BY Id
         ];
         result.put('specialDays', specialDays);

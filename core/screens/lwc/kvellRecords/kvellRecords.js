@@ -69,6 +69,8 @@ export function toCenterData(raw = {}) {
                 // R23, DATA-25: it repeats every week on its weekday until this date, except the days taken off it.
                 repeatUntil: d.Repeat_Until__c ?? null,
                 skippedDates: datesOf(d.Skipped_Dates__c),
+                // SETUP-150 (D158): the school-calendar event it came from; null for a day added by hand.
+                fromCalendar: d.From_Calendar__c ?? null,
                 roomIds: linked(list('specialDayRooms'), 'Special_Day__c', 'Room__c', d.Id)
             }))
         },
@@ -352,7 +354,8 @@ const FIELDS = {
     },
     specialDay: {
         label: ['Name'], date: ['Date__c'], closed: ['Closed__c'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
-        repeatUntil: ['Repeat_Until__c'], skippedDates: ['Skipped_Dates__c', (list) => (list.length ? list.join(',') : null)]
+        repeatUntil: ['Repeat_Until__c'], skippedDates: ['Skipped_Dates__c', (list) => (list.length ? list.join(',') : null)],
+        fromCalendar: ['From_Calendar__c']
     },
     request: {
         teacherId: ['Teacher__c'], source: ['Source__c', (s) => SOURCE_NAMES[s] ?? s], kind: ['Kind__c', (k) => REQUEST_KIND_NAMES[k] ?? k],

@@ -335,3 +335,16 @@ describe('FILE-9 what a screen is told', () => {
         expect((await told(changing, { do: 'save', id: ID }, { location })).at(-1).error).toMatch(/Something changed/);
     });
 });
+
+describe('SETUP-150 the school calendar\'s mark in a Kvell file', () => {
+    test('SETUP-150 a day\'s mark from the school\'s calendar goes in the file and comes back when it is opened; a day added by hand has none', async () => {
+        const MARK = '1 e1 d1 uid:a@school.example';
+        const data = everything();
+        data.center.specialDays = [...data.center.specialDays, { id: 'sd2', date: '2026-12-21', label: 'Winter break', closed: true, skippedDates: [], roomIds: [], fromCalendar: MARK }];
+        const { door, location, file } = await saved(data);
+        expect(file.records.specialDays.map((d) => [d.label, d.fromCalendar ?? null]).sort()).toEqual([['Closed', null], ['Winter break', MARK]]);
+        const { location: other } = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'Second Example', from: location });
+        const opened = door.records.specialDays.filter((d) => d.Center__c === other);
+        expect(opened.map((d) => [d.Name, d.From_Calendar__c ?? null]).sort()).toEqual([['Closed', null], ['Winter break', MARK]]);
+    });
+});

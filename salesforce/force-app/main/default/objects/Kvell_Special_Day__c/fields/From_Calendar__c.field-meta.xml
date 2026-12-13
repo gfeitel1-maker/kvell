@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>From_Calendar__c</fullName>
+    <description>Set when the day was added from the school's calendar file (D158): Kvell's mark of the event it came from, so the next version of the file can show what changed. Blank for a day added by hand.</description>
+    <inlineHelpText>Filled by Kvell when a day is added from the school's calendar. Blank: added by hand.</inlineHelpText>
+    <label>From the School's Calendar</label>
+    <length>255</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

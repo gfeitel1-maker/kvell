@@ -44,7 +44,7 @@ describe('Salesforce records to rules input', () => {
             channels: [],
             defaultChannel: null,
             setupDone: [],
-            specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], roomIds: ['r1'] }]
+            specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], fromCalendar: null, roomIds: ['r1'] }]
         });
         expect(data.words).toEqual({ room: 'classroom' });
         expect(data.rooms[0]).toEqual({ id: 'r1', name: 'Toddlers 1', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', openTime: null, closeTime: null, ageGroupIds: ['g1'] });
@@ -245,6 +245,8 @@ describe('rules input back to Salesforce records', () => {
             Status__c: 'Set aside', Source__c: 'Paste', Kind__c: 'Vacation', Start_Date__c: '2026-12-21'
         });
         expect(toRecordFields('specialDay', { label: 'Trip', date: '2026-12-08', closed: false, closeTime: '13:00' }).fields).toEqual({ Name: 'Trip', Date__c: '2026-12-08', Closed__c: false, Close_Time__c: '13:00:00.000Z' });
+        // SETUP-150: a day from the school's calendar keeps its mark.
+        expect(toRecordFields('specialDay', { fromCalendar: '1 a b uid:x' }).fields).toEqual({ From_Calendar__c: '1 a b uid:x' });
         for (const kind of ['ageGroup', 'absence', 'cover']) expect(toRecordFields(kind, {}).apiName).toBe(apiNameOf(kind));
         expect(() => toRecordFields('payroll', {})).toThrow('Not a kind Kvell saves: payroll');
     });

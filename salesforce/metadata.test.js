@@ -301,6 +301,21 @@ describe('Salesforce files', () => {
         expect(kinds).toEqual(['New', 'Update', 'Written']);
     });
 
+    test('SETUP-150 a special day keeps the mark of the school-calendar event it came from: a text field the admin may write, read with the records and kept in a Kvell file', () => {
+        const o = objects.find((x) => x.api === 'Kvell_Special_Day__c');
+        const field = o.fields.find((f) => f.file === 'From_Calendar__c.field-meta.xml').doc;
+        expect([text(field, 'type'), text(field, 'length'), text(field, 'required')]).toEqual(['Text', '255', 'false']);
+        const perm = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === 'Kvell_Special_Day__c.From_Calendar__c');
+        expect([text(perm, 'readable'), text(perm, 'editable')]).toEqual(['true', 'true']);
+        const controller = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
+        expect(controller).toMatch(/Skipped_Dates__c, From_Calendar__c FROM Kvell_Special_Day__c/);
+        const file = fs.readFileSync(path.join(root, 'classes/KvellFile.cls'), 'utf8');
+        expect(file).toMatch(/'specialDays' => new List<String>\{ 'Kvell_Special_Day__c', '[^']*From_Calendar__c'/);
+        // Read as the screens' `fromCalendar`; a day added by hand reads as none.
+        const days = (d) => toCenterData({ centers: [{ Id: 'c1' }], specialDays: [{ Id: 's1', Date__c: '2026-12-21', Name: 'Winter break', ...d }] }).center.specialDays[0].fromCalendar;
+        expect([days({ From_Calendar__c: '1 a b uid:x' }), days({})]).toEqual(['1 a b uid:x', null]);
+    });
+
     test('DATA-33 a special program and the days it is placed on hold what the rules read, refusing what the rules refuse', () => {
         const fieldsOf = (api) => objects.find((o) => o.api === api).fields.map((f) => f.file.replace('.field-meta.xml', '')).sort();
         const rulesOf = (api) => objects.find((o) => o.api === api).rules.map((r) => r.file.replace('.validationRule-meta.xml', '')).sort();
