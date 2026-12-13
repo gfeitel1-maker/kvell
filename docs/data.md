@@ -106,7 +106,7 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
 
 Three steps, each in one place:
 
-1. **`KvellController.loadCenter(fromDate, toDate, locationId)`** (Apex) queries, nothing else, one
+1. **`KvellController.loadCenter(fromDate, toDate, locationId, firstDay)`** (Apex) queries, nothing else, one
    location's records (DATA-39): the setup
    records whole, and the dated records in range (up to two months), except special days and
    programs' days, which all come, whatever their dates (SETUP-13), and usual blocks, which come

@@ -221,6 +221,7 @@ export default class KvellSalesforceApp extends LightningElement {
         this.newest = null;
         this.failed = null;
         this.saver = this.newSaver(this.here);
+        this.newYearFrom = ''; // DATA-43: a new school year's first day is one location's, never carried to another
         this.queue = Promise.resolve();
         this.saving = 0;
         this.data = undefined;

@@ -745,6 +745,11 @@ export default class KvellApp extends LightningElement {
         return this.state.date;
     }
 
+    /** R5 (D153): the teachers as held, for what is about one date (Coverage's Teachers view, a cover's panel), which judges that date. */
+    get allTeachers() {
+        return this.state.data?.teachers ?? [];
+    }
+
     /** The search's teachers: a plain list of names, so judged as of today (R5, D153). */
     get teachers() {
         return teachersAsOf(this.state.data, this.state.today)?.teachers ?? [];

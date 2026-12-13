@@ -203,11 +203,13 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
     const general = (text) => errors.push({ field: null, text });
     if (earlierId && !earlier) general("The earlier request can't be found. To accept this one on its own, choose It's a separate request.");
     const teacher = (data?.teachers ?? []).find((t) => t.id === record.teacherId);
-    // R5: judged on the request's first day (one inactive from a later day can still be away before it, D153).
+    // R5: judged on the request's first day (one inactive from a later day can still be away before it, D153);
+    // the days from that day on are skipped below and said.
     if (!cancel && !errors.length && teacher && !activeOn(teacher, record.startDate)) {
         errors.push({ field: 'teacherId', text: `${nameOf(data, record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.` });
     }
     let removed = [];
+    let inactiveDays = 0; // R5 (D153): days on or after the day the teacher is inactive from, never recorded
     if (!errors.length) {
         const last = record.endDate ?? record.startDate;
         let first = record.startDate;
@@ -230,7 +232,8 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
         const theirs = (data?.absences ?? []).filter((a) => a.teacherId === record.teacherId && !gone.has(a.id));
         for (let date = cancel ? null : record.startDate; date && date <= last; date = addDays(date, 1)) {
             const clashes = theirs.filter((a) => a.date === date && overlaps(a, record));
-            if (!isOpenOn(data?.center, date)) closed++; // R34
+            if (teacher && !activeOn(teacher, date)) inactiveDays++;
+            else if (!isOpenOn(data?.center, date)) closed++; // R34
             else if (!held(date)) unheld.push(date);
             else if (covers(clashes, record)) already++;
             else if (clashes.length) partly.push({ date, held: clashes[0] });
@@ -246,7 +249,7 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
             );
         }
         // Every open day already recorded (an Accept whose request alone failed, say): only the request is marked accepted.
-        if (!cancel && !errors.length && !days.length && !already) general('The center is closed on every one of these days.');
+        if (!cancel && !errors.length && !days.length && !already && !inactiveDays) general('The center is closed on every one of these days.');
     }
     // LEAVE-73 (D99): exactly the request's reason, as chosen (or none given), with no mapping.
     const reason = record.reason;
@@ -260,7 +263,8 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
     const count = `${days.length} ${days.length === 1 ? 'day' : 'days'}`;
     const skipped = [
         closed ? `${closed} closed ${closed === 1 ? 'day' : 'days'} skipped` : '',
-        already ? `${already} ${already === 1 ? 'day' : 'days'} already recorded` : ''
+        already ? `${already} ${already === 1 ? 'day' : 'days'} already recorded` : '',
+        inactiveDays ? `${inactiveDays} ${inactiveDays === 1 ? 'day' : 'days'} from ${shortDate(teacher.inactiveFrom)} skipped: ${name} is inactive from then` : ''
     ].filter(Boolean);
     const recorded = days.length ? `Recorded for ${name} on ${count} (${datesText(days[0], days.at(-1))})` : `Nothing new to record for ${name}`;
     const removedDays = removed.map((a) => (a.start || a.end ? `${shortDate(a.date)} (${timesText(a.start, a.end)})` : shortDate(a.date))).join('; ');

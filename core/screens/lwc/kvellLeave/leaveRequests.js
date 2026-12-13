@@ -53,13 +53,17 @@ export function reasonTag(request, reasonNames, words) {
 
 /**
  * What is read from a request's text, as pasted text is when added (its sender, teacher, days, times
- * and reason): only an active teacher is matched (LEAVE-1); "to close" ends at the center's closing
+ * and reason): only a teacher active on its first day is matched (LEAVE-1, R5); "to close" ends at the center's closing
  * time (LEAVE-3); the reason is the closest of the center's own (LEAVE-70). Whether the text lists
  * separate days is shown from the text, never saved.
  */
 export function readFrom(text, day, data, reasonNames) {
-    const guess = readRequest(text, day, (data?.teachers ?? []).filter((t) => activeOn(t, day)), data?.center?.closeTime, openWeekdays(data?.center), reasonNames);
+    const teachers = data?.teachers ?? [];
+    const guess = readRequest(text, day, teachers.filter((t) => t.active !== false), data?.center?.closeTime, openWeekdays(data?.center), reasonNames);
     delete guess.scattered;
+    // R5 (D153): matched only when active on the request's own first day (else the day it counts from).
+    const who = teachers.find((t) => t.id === guess.teacherId);
+    if (who && !activeOn(who, guess.startDate || guess.endDate || day)) guess.teacherId = null;
     return guess;
 }
 

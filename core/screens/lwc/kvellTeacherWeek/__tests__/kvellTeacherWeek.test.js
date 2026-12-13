@@ -663,3 +663,15 @@ describe('TEACH-60 a teacher\'s week while a new school year is prepared', () =>
         expect($(render(smallCenter(), 't-ana'), '[data-new-year]')).toBeNull();
     });
 });
+
+describe('R5 a teacher\'s week for one inactive from a day (D153)', () => {
+    test('R5 TEACH-17 on or after that day: inactive, with no Make inactive or Record absence; before it: active, and the day said', () => {
+        const data = smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: MONDAY } : t)) });
+        const gone = render(data, 't-ben');
+        expect([$(gone, '.inactive')?.textContent, $(gone, '[data-action="inactive"]'), $(gone, '[data-action="absence"]')]).toEqual(['Inactive', null, null]);
+        clearPage();
+        const later = render(smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: '2027-01-04' } : t)) }), 't-ben');
+        expect($(later, '.inactive').textContent).toBe('Inactive from Mon, Jan 4, 2027');
+        expect([Boolean($(later, '[data-action="inactive"]')), Boolean($(later, '[data-action="absence"]'))]).toEqual([true, true]);
+    });
+});

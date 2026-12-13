@@ -51,3 +51,21 @@ describe('R5 a leaver judged on the date in question, not today', () => {
         expect(readFrom('From: Ben Sample <ben@center.test>\nOut sick', AFTER, d, ['Sick']).teacherId ?? '').not.toBe('t-ben');
     });
 });
+
+describe('R5 a request judged by its own days (D153)', () => {
+    test('R5 LEAVE-1 a pasted request is matched by the day it asks for, not the day it arrived', () => {
+        const d = data();
+        // Arrived before the first day, asking for a day after it: not matched.
+        expect(readFrom('From: Ben Sample <ben@center.test>\nOut on Jan 6, 2027', BEFORE, d, ['Sick']).teacherId).toBeNull();
+        // Arrived after it, asking for a day before it: matched.
+        expect(readFrom('From: Ben Sample <ben@center.test>\nOut on Dec 30, 2026', AFTER, d, ['Sick']).teacherId).toBe('t-ben');
+    });
+
+    test('R5 LEAVE-11 a request running past the day they stop records only the days before it, and says so', () => {
+        const draft = { teacherId: 't-ben', reason: 'Sick', startDate: '2026-12-30', endDate: '2027-01-06', wholeDay: true, start: '', end: '' };
+        const p = acceptPlan(data(), { id: 'rq' }, draft);
+        expect(p.errors).toEqual([]);
+        expect(p.changes.filter((c) => c.kind === 'absence').map((c) => c.record.date)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01']);
+        expect(p.done).toBe('Accepted. Recorded for Ben Sample on 3 days (Wed, Dec 30 to Fri, Jan 1); 2 closed days skipped, 3 days from Mon, Jan 4 skipped: Ben Sample is inactive from then.');
+    });
+});

@@ -124,7 +124,9 @@ describe('TEACH-59 Active and a teacher inactive from a later day', () => {
         const saved = listen(el, 'save');
         await choose(el, 't-ben');
         expect($(el, '[data-field="active"]').checked).toBe(false);
-        expect($(el, '[id^="active-hint"]').textContent).toBe('Ticked, they are active again from today, not only from Monday, January 4, 2027. Past days are kept.');
+        expect($(el, '[id^="active-hint"]').textContent).toBe(
+            "Ticked, they are active again from today, not only from Monday, January 4, 2027. Their usual schedule that was ended doesn't come back: Undo brings it back. Past days are kept."
+        );
         await untick(el, true);
         expect(changes(saved)[0]).toMatchObject({ type: 'saveRecord', kind: 'teacher', record: { id: 't-ben', active: true, inactiveFrom: null } });
     });
@@ -164,5 +166,16 @@ describe('TEACH-59 Active and a teacher inactive from a later day', () => {
         await choose(cleared, 't-ben');
         await untick(cleared, true);
         expect(changes(again)[0].record).toMatchObject({ id: 't-ben', active: true, inactiveFrom: null });
+    });
+});
+
+describe('TEACH-59 Active\'s hint for one inactive long before', () => {
+    test('TEACH-59 in new-year mode, one made inactive long ago gets the plain hint', async () => {
+        const data = smallCenter();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false } : t));
+        const el = render(data);
+        await choose(el, 't-ben');
+        expect($(el, '[data-field="active"]').checked).toBe(false);
+        expect($(el, '[id^="active-hint"]').textContent).toBe('Past days are kept.');
     });
 });
