@@ -385,7 +385,7 @@ describe('Salesforce files', () => {
         expect(text(rule('Dates_Needed'), 'errorConditionFormula')).toBe('ISPICKVAL(Repeats__c, "On Chosen Dates") && ISBLANK(Dates__c)');
         // The door's cover check reads the repeat as the rules do, and never counts availability.
         const apex = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
-        expect(apex).toContain("Kind__c != 'Available'");
+        expect(apex).toContain("if (b.Kind__c == 'Available' ||");
         expect(apex).toContain('repeatsOnto(');
     });
 
