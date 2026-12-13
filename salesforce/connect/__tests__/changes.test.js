@@ -110,6 +110,16 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         expect(changes(org)[0].change.steps[0].id).toBe('cv2');
     });
 
+    test('API-28 a cover that is part of a stand-in isn\'t removed here: stand-ins aren\'t offered through the connector yet', async () => {
+        const { org, call } = setup();
+        org.records.covers.push({ Id: 'cv1', Teacher__c: 't-cara', Room__c: 'r1', Date__c: '2026-12-07', Start_Time__c: '09:00:00.000Z', End_Time__c: '12:00:00.000Z', Stands_In_For__c: 't-ana' });
+        expect((await call('remove_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today' })).text).toBe('Cara Float is in Ana Example\'s place on Mon, Dec 7. Stand-ins aren\'t offered here yet: take them out on Kvell\'s Today screen. Nothing was saved.');
+        expect(changes(org)).toEqual([]);
+        const tools = Object.fromEntries(TOOLS.map((t) => [t.name, t.description]));
+        expect(tools.assign_cover).toContain('Stand-ins (one person in an absent teacher\'s place for the whole day) aren\'t offered here yet');
+        expect(tools.remove_cover).toContain('stand-ins aren\'t offered here yet');
+    });
+
     test('a request: found by its teacher and first day; one that changes an earlier one, or is already decided, isn\'t accepted here', async () => {
         const { org, call } = setup();
         expect((await call('accept_request', { teacher: 'Cara Float', first_day: '2026-12-10' })).text).toBe('This request changes an earlier one. Accept it on Kvell\'s Time off screen, where it shows what it will remove first. Nothing was saved.');

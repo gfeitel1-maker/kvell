@@ -190,7 +190,6 @@ const FORMATS = {
     short: format({ weekday: 'short', month: 'short', day: 'numeric' }),
     shortYear: format({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
     monthDay: format({ month: 'short', day: 'numeric' }),
-    monthDayLong: format({ month: 'long', day: 'numeric' }),
     monthYear: format({ month: 'long', year: 'numeric' }),
     weekday: format({ weekday: 'long' })
 };
@@ -242,13 +241,13 @@ export function weekdayName(date) {
 }
 
 /**
- * A week's dates as both week views and the app's bar name them: "December 7 to 13, 2026"; across
- * months "November 30 to December 6, 2026"; across years both years (ROOMS-8, TEACH-13).
+ * A week's dates as both week views and the app's bar name them: "Dec 7 to 13, 2026"; across
+ * months "Nov 30 to Dec 6, 2026"; across years both years (ROOMS-8, TEACH-13).
  */
 export function weekLabel(first, last) {
     const [y1, m1] = first.split('-');
     const [y2, m2] = last.split('-');
-    const day = (date) => said(date, 'monthDayLong');
+    const day = (date) => said(date, 'monthDay');
     if (y1 !== y2) return `${day(first)}, ${y1} to ${day(last)}, ${y2}`;
     if (m1 !== m2) return `${day(first)} to ${day(last)}, ${y2}`;
     return `${day(first)} to ${Number(last.slice(8))}, ${y2}`;

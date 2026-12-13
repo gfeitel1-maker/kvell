@@ -141,6 +141,7 @@ describe('SHOW-161 the stand-in on Today', () => {
         const change = saved.mock.calls[0][0].detail.change;
         expect(change).toMatchObject({ type: 'standIn', standIn: { teacherId: 't-ida', standsInFor: 't-ana', date: MONDAY }, token: expect.any(String) });
         expect(change.standIn.pieces).toHaveLength(2);
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-focus="heading"]'));
         el.saved = { token: change.token, ok: true };
         await flush();
         expect($(el, '[data-note="status"]').textContent).toBe('Put Ida Office in for Ana Example.');
@@ -165,5 +166,20 @@ describe('SHOW-161 the stand-in on Today', () => {
         $(el, '[data-action="take-out"]').click();
         await flush();
         expect(saved.mock.calls[0][0].detail.change).toMatchObject({ type: 'saveRecords', how: 'standInRemoved', teacherId: 't-ida', standsInFor: 't-ana', changes: [{ type: 'removeRecord', kind: 'cover', id: 'cv0' }, { type: 'removeRecord', kind: 'cover', id: 'cv1' }] });
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-focus="heading"]'));
+    });
+
+    test('ACT-77 Take out removes only the named person\'s covers in that place, never another\'s', async () => {
+        const pieces = standInPieces(center(), MONDAY, 't-ana');
+        const other = { id: 'cv-cara', teacherId: 't-cara', date: MONDAY, ...pieces[1], standsInFor: 't-ana' };
+        const el = render(center({ covers: [...covers('t-ida', pieces.slice(0, 1)), other] }));
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
+        await flush();
+        $(el, '[data-action="ask-take-out"]').click();
+        await flush();
+        $(el, '[data-action="take-out"]').click();
+        await flush();
+        expect(saved.mock.calls[0][0].detail.change.changes).toEqual([{ type: 'removeRecord', kind: 'cover', id: 'cv0' }]);
     });
 });

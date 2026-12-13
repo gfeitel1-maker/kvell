@@ -109,7 +109,15 @@ export default class KvellHome extends LightningElement {
 
     /** On a phone, the blocks with the stand-in open under its row, if one is (SHOW-161). */
     get phoneBlocks() {
-        return this.view.phoneBlocks.map((b) => ({ ...b, rows: b.rows.map((r) => ({ ...r, standInOpen: Boolean(r.standIn) && r.id === this.standInRow })) }));
+        return this.view.phoneBlocks.map((b) => ({
+            ...b,
+            rows: b.rows.map((r) => {
+                const standInOpen = Boolean(r.standIn) && r.id === this.standInRow;
+                // "In their place" says whether the stand-in under the row is open; no other action does.
+                const phoneActions = r.phoneActions.map((a) => (a.key === 'stand-in' ? { ...a, expanded: String(standInOpen) } : a));
+                return { ...r, standInOpen, phoneActions };
+            })
+        }));
     }
 
     /** Today's plan (SETUP-94): its two choices, the one chosen checked, and the hint saying what it holds. */

@@ -200,8 +200,11 @@ function sheetDefinitions(words) {
                 { key: 'start', header: 'Starts', aliases: ['starts', 'start', 'start time', 'from', 'begins', 'in', 'time in'], required: true, width: 12 },
                 { key: 'end', header: 'Ends', aliases: ['ends', 'end', 'end time', 'until', 'to', 'out', 'time out'], required: true, width: 12 },
                 // IMPORT-37 (D154, D163): how a row repeats, each column optional; blank is every week.
-                { key: 'repeats', header: 'Repeats', aliases: ['repeats', 'repeat', 'how often', 'frequency', 'pattern'], width: 16 },
-                { key: 'dates', header: 'Dates', aliases: ['dates', 'chosen dates', 'on dates', 'which dates'], width: 24 }
+                { key: 'repeats', header: 'Repeats', aliases: ['repeats', 'repeat', 'how often', 'frequency', 'rotation', 'pattern'], width: 16 },
+                { key: 'dates', header: 'Dates', aliases: ['dates', 'chosen dates', 'on dates', 'which dates'], width: 24 },
+                // IMPORT-42 (D163): an older sheet's rotation start is still recognised, so a filled one is never
+                // passed over and made weekly; not in the template.
+                { key: 'firstDate', header: 'First date', aliases: ['first date', 'first week', 'rotation start', 'cycle start'], width: 14, inTemplate: false }
             ],
             example: ['Ana Example (example)', 'Monday to Friday', w('room'), 'Toddlers 1 (example)', { time: '07:30' }, { time: '15:30' }, 'Every week', '']
         }
@@ -220,7 +223,8 @@ function sheetDefinitions(words) {
             week('start'),
             week('end'),
             week('repeats'),
-            week('dates')
+            week('dates'),
+            week('firstDate')
         ],
         inTemplate: false
     };
@@ -229,7 +233,7 @@ function sheetDefinitions(words) {
 
 /** The template workbook's sheets, for kvellSheets.writeWorkbook: each with its column names and one example row. */
 export function templateSheets(words) {
-    return Object.values(sheetDefinitions(words)).filter((d) => d.inTemplate !== false).map((d) => ({ name: d.title, columns: d.columns, rows: [d.example, ...(d.more ?? [])] }));
+    return Object.values(sheetDefinitions(words)).filter((d) => d.inTemplate !== false).map((d) => ({ name: d.title, columns: d.columns.filter((c) => c.inTemplate !== false), rows: [d.example, ...(d.more ?? [])] }));
 }
 
 // ---------- finding a sheet's kind and its header row ----------
@@ -821,6 +825,11 @@ function repeatOfRow(ctx, r) {
     const t = r.text('repeats');
     if (t && EVERY_FEW_WEEKS.some((a) => nameKey(a) === nameKey(t))) {
         problem(r.section, r.row, `"${t}" isn't read: Kvell repeats a ${ctx.w('usualSchedule')} every week, or on chosen dates. The row was left out.`);
+        return null;
+    }
+    // IMPORT-42: a first date belongs to a rotation, which Kvell no longer keeps; the row isn't made weekly.
+    if (r.text('firstDate')) {
+        problem(r.section, r.row, `A first date ("${r.text('firstDate')}") isn't read: Kvell repeats a ${ctx.w('usualSchedule')} every week, or on chosen dates, with no rotation. The row was left out.`);
         return null;
     }
     let repeats = t ? Object.keys(REPEAT_WORDS).find((k) => REPEAT_WORDS[k].some((a) => nameKey(a) === nameKey(t))) : r.text('dates') ? 'dates' : 'weekly';

@@ -108,6 +108,14 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    - Its records don't belong to a location yet (D119; a deploy says "Cannot add master-detail relationship
      due to existing data rows"): [private-locations](../private-locations/SKILL.md) steps 1 to 4, then [add-locations](../add-locations/SKILL.md);
      when it reaches its step 4, do private-locations step 5 as that step, then add-locations steps 6 and 7. The two have never been run together.
+   - It had Kvell before D163 (`sf data query --target-org kvell --use-tooling-api --query "SELECT Id FROM
+     ValidationRule WHERE ValidationName = 'First_Date_Needed'"` finds one): that old rule still asks a block
+     repeating every 2, 3 or 4 weeks for a First date, so a usual schedule or a Kvell file from before D163 is
+     refused. Remove the rule alone, never the field: `sf project deploy start --target-org kvell --metadata-dir
+     salesforce/skills/deploy-to-org/retire-first-date --dry-run --wait 20`, then the same without `--dry-run`.
+     It deletes only the rule (`destructiveChanges.xml`); the First Date field and what it holds stay in the
+     org, unused, because deleting them deletes data, which is the org owner's call. Once the query finds no rule,
+     skip this. Done in kvell's own org on 2026-12-13.
 
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
 

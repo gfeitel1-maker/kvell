@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- D163: removes only the old First date rule. The First Date field and what it holds stay in the org, unused. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Kvell_Usual_Block__c.First_Date_Needed</members>
+        <name>ValidationRule</name>
+    </types>
+    <version>62.0</version>
+</Package>

@@ -1,7 +1,7 @@
 <template>
     <!-- R38, SHOW-161 (D163): one person in an absent teacher's place for the whole day. -->
     <section class="stand-in" aria-label={heading} onkeydown={handleKey}>
-        <h3 class="kv-title head">{heading}</h3>
+        <h3 class="kv-title head" tabindex="-1" data-focus="heading">{heading}</h3>
         <template lwc:if={hasStandIn}>
             <p class="kv-label" data-note="stand-in">{standInText}</p>
             <div class="kv-actions" lwc:if={confirming}>

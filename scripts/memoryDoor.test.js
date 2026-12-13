@@ -30,7 +30,7 @@ function play(c) {
     return { door, answer: door.apply(change) };
 }
 
-describe('ACT-7 ACT-68 ACT-75 ACT-76 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (scripts/doorCases.json)', () => {
+describe('ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (scripts/doorCases.json)', () => {
     test.each(table.cases.map((c) => [c.name, c]))('%s', (name, c) => {
         const { door, answer } = play(c);
         expect(answer).toMatchObject(c.answer);
@@ -51,6 +51,17 @@ describe('ACT-7 ACT-68 ACT-75 ACT-76 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HI
 });
 
 describe('HIST-3 HIST-6 MSG-12 the in-memory door, beyond the table', () => {
+    test('ACT-78 a stand-in is refused when the absent teacher\'s usual schedule for that day changed since the screen read it', () => {
+        const records = clone(table.records);
+        records.absences.push({ Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-07' });
+        const door = memoryDoor(records, { me: 'u1', users: table.users });
+        const seen = door.now();
+        expect(door.apply({ seen: door.now(), label: 'Added a block', steps: [{ op: 'create', o: 'Kvell_Usual_Block__c', fields: { Teacher__c: 't1', Kind__c: 'Room', Room__c: 'r2', Weekday__c: 'Monday', Start_Time__c: '07:30:00.000Z', End_Time__c: '12:00:00.000Z' } }] }, { by: 'u2' })).toMatchObject({ ok: true });
+        const standIn = { label: 'Put Cara Float in for Ana Example on Mon, Dec 7', steps: [{ op: 'cover', teacherId: 't2', roomId: 'r1', date: '2026-12-07', start: '07:30', end: '12:00', standsInFor: 't1' }] };
+        expect(door.apply({ seen, ...standIn })).toEqual({ ok: false, kind: 'changed', message: 'Jordan changed Ana Example\'s usual schedule at 9:00 AM since you opened it. Nobody was put in their place. Nothing was saved.' });
+        expect(door.apply({ seen: door.now(), ...standIn })).toMatchObject({ ok: true });
+    });
+
     test('DATA-43 a read gives Salesforce\'s time with the records, dated ones only in the dates asked for, and a new school year\'s first month of covers', () => {
         const door = memoryDoor(clone(table.records));
         const read = door.load('2026-12-01', '2026-12-13');

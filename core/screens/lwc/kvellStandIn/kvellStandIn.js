@@ -192,6 +192,8 @@ export default class KvellStandIn extends LightningElement {
         const sent = track(this.saves, { type: 'standIn', standIn }, { name, removing: false }, 'stand-in');
         this.saves = sent.saves;
         this.status = 'Saving…';
+        // SHOW-161: the button pressed goes away with the change, so focus moves to the heading, the status beneath it.
+        this.focusNext = '[data-focus="heading"]';
         this.dispatchEvent(new CustomEvent('save', { detail: { change: sent.change } }));
     }
 
@@ -224,8 +226,9 @@ export default class KvellStandIn extends LightningElement {
     handleTakeOut() {
         if (this.busy) return;
         this.asking = NOT_ASKING;
-        const covers = this.current;
-        const standInId = covers[0].teacherId;
+        // ACT-77: only the named person's covers in this teacher's place that day, never anyone else's.
+        const standInId = this.current[0].teacherId;
+        const covers = this.current.filter((c) => c.teacherId === standInId);
         const change = {
             type: 'saveRecords',
             how: 'standInRemoved',
@@ -237,6 +240,8 @@ export default class KvellStandIn extends LightningElement {
         const sent = track(this.saves, change, { name: this.nameOf(standInId), removing: true }, 'stand-in');
         this.saves = sent.saves;
         this.status = 'Saving…';
+        // SHOW-161: the button pressed goes away with the change, so focus moves to the heading, the status beneath it.
+        this.focusNext = '[data-focus="heading"]';
         this.dispatchEvent(new CustomEvent('save', { detail: { change: sent.change } }));
     }
 

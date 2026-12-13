@@ -1164,10 +1164,10 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         const date = () => $(el, '.date').textContent;
         expect([navWords(el), date(), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous day', 'Today', 'Next day'], 'Mon, Dec 7, 2026', 'Choose a day']);
         await pick(el, 'week');
-        expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-current'), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous week', 'Today', 'Next week'], 'December 7 to 13, 2026', 'date', 'Choose a week']);
+        expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-current'), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous week', 'Today', 'Next week'], 'Dec 7 to 13, 2026', 'date', 'Choose a week']);
         nav(el, 'next').click();
         await flush();
-        expect([date(), $(el, 'c-kvell-calendar').date, nav(el, 'today').getAttribute('aria-current'), asked.mock.calls.at(-1)[0].detail]).toEqual(['December 14 to 20, 2026', '2026-12-14', null, { date: '2026-12-14' }]);
+        expect([date(), $(el, 'c-kvell-calendar').date, nav(el, 'today').getAttribute('aria-current'), asked.mock.calls.at(-1)[0].detail]).toEqual(['Dec 14 to 20, 2026', '2026-12-14', null, { date: '2026-12-14' }]);
         // Today is chosen while the week shown holds today, even on another day of it.
         nav(el, 'previous').click();
         nav(el, 'previous').click();
@@ -1177,7 +1177,7 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         nav(el, 'next').click();
         await flush();
         await pick(el, 'week');
-        expect([date(), nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').className.includes('kv-selected')]).toEqual(['December 7 to 13, 2026', 'date', true]);
+        expect([date(), nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').className.includes('kv-selected')]).toEqual(['Dec 7 to 13, 2026', 'date', true]);
         await pick(el, 'month');
         expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-current')]).toEqual([['Previous month', 'Today', 'Next month'], 'December 2026', 'date']);
         nav(el, 'next').click();

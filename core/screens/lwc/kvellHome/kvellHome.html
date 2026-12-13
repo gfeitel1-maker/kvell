@@ -31,7 +31,7 @@
                             </div>
                             <div class="row-actions" role="group" aria-label={row.title}>
                                 <template for:each={row.phoneActions} for:item="action">
-                                    <button key={action.key} class={action.className} aria-label={action.ariaLabel} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
+                                    <button key={action.key} class={action.className} aria-label={action.ariaLabel} aria-expanded={action.expanded} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
                                         data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} data-teacher-id={action.teacherId} onclick={act}>{action.label}</button>
                                 </template>
                             </div>

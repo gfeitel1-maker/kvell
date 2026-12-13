@@ -903,6 +903,33 @@ describe('IMPORT-37 how a row repeats, and availability (D154, D163)', () => {
         expect(blocks(answered).map((b) => [b.teacher.id, b.repeats])).toEqual([['t-ana', undefined]]);
     });
 
+    test('IMPORT-42 an older sheet\'s Rotation and First date columns are still read: a filled one is left out and said, never made every week', () => {
+        const p = plan({
+            'Usual week': [
+                ['Teacher', 'Days', 'What', 'Room', 'Starts', 'Ends', 'Rotation', 'Rotation start'],
+                ['Ana Example', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', 'Every week', ''],
+                ['Ben Sample', 'Tue', 'Room', 'Toddlers', '08:00', '12:00', 'Fortnightly', ''],
+                ['Dov Test', 'Fri', 'Room', 'Pre-K', '08:00', '12:00', '', '9/8/2026']
+            ],
+            Roster: [
+                [...ROSTER.slice(0, 6), 'Cycle start'],
+                ['Eli Newman', 'Lead', 'Pre-K', 'Tue', '08:00', '12:00', '12/1/2026']
+            ]
+        }, { data: data() });
+        expect(texts(section(p, 'usualWeek').problems)).toEqual([
+            'Row 3: "Fortnightly" isn\'t read: Kvell repeats a usual schedule every week, or on chosen dates. The row was left out.',
+            'Row 4: A first date ("9/8/2026") isn\'t read: Kvell repeats a usual schedule every week, or on chosen dates, with no rotation. The row was left out.'
+        ]);
+        expect(texts(section(p, 'roster').problems)).toEqual(['Row 2: A first date ("12/1/2026") isn\'t read: Kvell repeats a usual schedule every week, or on chosen dates, with no rotation. The row was left out.']);
+        expect(blocks(p).map((b) => [b.teacher.id, b.weekday])).toEqual([['t-ana', 1]]);
+    });
+
+    test('IMPORT-42 the template has no First date column', () => {
+        const week = templateSheets().find((t) => t.name === 'Usual week');
+        expect(week.columns.map((c) => c.header)).not.toContain('First date');
+        expect(week.columns).toHaveLength(week.rows[0].length);
+    });
+
     test('IMPORT-37 R37 "Available" is read as what a row is: it takes no room', () => {
         const p = plan({ 'Usual week': [REPEAT_WEEK, ['Cara Float', 'Mon, Wed', 'Available', 'Toddlers', '08:00', '12:00']] }, { data: data() });
         expect(blocks(p).map((b) => [b.kind, b.room, b.weekday])).toEqual([

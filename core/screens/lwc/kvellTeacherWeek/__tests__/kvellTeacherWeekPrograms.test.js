@@ -56,7 +56,7 @@ describe('special programs on a teacher\'s days', () => {
         expect(saturday.state).toBe('closed');
         expect(saturday.headHint).toBe(", Not open on Sat, Dec 12. Open this day in Coverage.");
         expect(saturday.segments.filter((s) => !s.hidden).map((s) => s.label)).toEqual(['Covering Saturday Family Gym']);
-        expect(week.weekLabel).toBe('December 7 to 12, 2026');
+        expect(week.weekLabel).toBe('Dec 7 to 12, 2026');
         // Someone not in the program: no Saturday.
         expect(buildWeek({ data: data(), today: MONDAY, teacherId: 't-ben', offset: 0 }).columns).toHaveLength(5);
 

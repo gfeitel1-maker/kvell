@@ -916,7 +916,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
         problemsWord: `${Word('problem', words)} notes`,
         facts: facts.join(' · '),
         inactiveNote: !active ? 'Inactive' : stops,
-        // Named by the days it shows, first to last ("December 7 to 11, 2026"), as one room's week (U17).
+        // Named by the days it shows, first to last ("Dec 7 to 11, 2026"), as one room's week (U17).
         weekLabel: weekLabel(days[0].date, days[days.length - 1].date),
         // While the week containing today shows, "This week" is shown chosen (pressed, shaded with a full outline), never faded.
         thisWeekShown: String(offset === 0),

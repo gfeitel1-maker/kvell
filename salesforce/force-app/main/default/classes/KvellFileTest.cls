@@ -126,6 +126,19 @@ private class KvellFileTest {
         }
     }
 
+    // FILE-11 DATA-46
+    @IsTest
+    private static void anOlderFileWithABlockEveryTwoWeeksAndNoFirstDateOpensWithTheRepeatAsItWas() {
+        System.runAs(admin(true)) {
+            String location = made(begin(null, 'Older Example'), 'center');
+            String teacher = made(fill(location, 'Kvell_Teacher__c', new List<Map<String, Object>>{ one('teachers-1', new Map<String, Object>{ 'Name' => 'Ana Example', 'Role__c' => 'Float', 'Active__c' => true }) }), 'teachers-1');
+            String block = made(fill(location, 'Kvell_Usual_Block__c', new List<Map<String, Object>>{ one('usualBlocks-1', new Map<String, Object>{
+                'Teacher__c' => teacher, 'Kind__c' => 'On Shift', 'Weekday__c' => 'Monday', 'Repeats__c' => 'Every 2 Weeks',
+                'Start_Time__c' => '09:00:00.000Z', 'End_Time__c' => '12:00:00.000Z' }) }), 'usualBlocks-1');
+            System.assertEquals('Every 2 Weeks', [SELECT Repeats__c FROM Kvell_Usual_Block__c WHERE Id = :block].Repeats__c);
+        }
+    }
+
     // FILE-5 FILE-8
     @IsTest
     private static void aFileIsBroughtInAndCanGoOn() {

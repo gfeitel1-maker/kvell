@@ -47,11 +47,15 @@ describe('SHOW-161 a stand-in on Today', () => {
         const action = el.shadowRoot.querySelector('[data-group="out"] [data-action="stand-in"]');
         expect([action.textContent, action.getAttribute('aria-label')]).toEqual(['In their place', 'In their place, Ben Sample']);
         expect(standIn(el)).toBeNull();
+        expect(action.getAttribute('aria-expanded')).toBe('false');
         action.click();
         await flush();
         expect(standIn(el).teacherId).toBe('t-ben');
+        expect(el.shadowRoot.querySelector('[data-group="out"] [data-action="stand-in"]').getAttribute('aria-expanded')).toBe('true');
         el.shadowRoot.querySelector('[data-group="out"] [data-action="stand-in"]').click();
         await flush();
         expect(standIn(el)).toBeNull();
+        expect(el.shadowRoot.querySelector('[data-group="out"] [data-action="stand-in"]').getAttribute('aria-expanded')).toBe('false');
+        expect([...el.shadowRoot.querySelectorAll('[data-action]:not([data-action="stand-in"])')].every((b) => !b.hasAttribute('aria-expanded'))).toBe(true);
     });
 });

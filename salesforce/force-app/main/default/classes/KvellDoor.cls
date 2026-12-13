@@ -87,6 +87,7 @@ public with sharing class KvellDoor {
     private static Map<String, Object> run(Map<String, Object> change, String label) {
         Datetime seen = parseSeen(change.get('seen'));
         takenOff.clear();
+        forgetShared();
         List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
         if (steps.isEmpty()) throw new RefusalException('There was nothing to save.');
         Map<String, Object> first = (Map<String, Object>) steps[0];
@@ -94,6 +95,7 @@ public with sharing class KvellDoor {
         if (first.get('op') != 'create' || first.get('o') != 'Kvell_Center__c') arrive((String) change.get('location'), 'Nothing was saved.');
         else mayBegin((String) change.get('location'));
         stay(steps, 'Nothing was saved.');
+        standInsWhole(steps);
         if (isFile((String) change.get('group'))) onlyOpening(steps);
         if (first.get('op') == 'removeLocation') {
             Boolean gone = removeLocation(first, steps.size(), seen);
@@ -288,32 +290,23 @@ public with sharing class KvellDoor {
             step.get('date') == null ? null : Date.valueOf((String) step.get('date')),
             (String) step.get('start'), (String) step.get('end')
         );
-        Kvell_Teacher__c teacher = [SELECT Id, Name FROM Kvell_Teacher__c WHERE Id = :c.Teacher__c WITH USER_MODE FOR UPDATE];
-        // ACT-76 (D163): a stand-in names the absent teacher whose place they take: someone still there, and not themselves.
-        Id standsInFor = (Id) step.get('standsInFor');
-        if (standsInFor != null) {
+        Kvell_Teacher__c teacher = lockedTeacher(c.Teacher__c);
+        // ACT-76, ACT-78 (D163): a stand-in names the absent teacher whose place they take: not themselves,
+        // still absent the whole day, their day as the screen read it (checked once for the change).
+        if (step.get('standsInFor') != null) {
+            Id standsInFor = KvellLocations.idOf(step.get('standsInFor'));
+            if (standsInFor == null || standsInFor.getSObjectType() != Kvell_Teacher__c.SObjectType) throw new RefusalException('That teacher is no longer available.');
             if (standsInFor == c.Teacher__c) throw new RefusalException('Choose someone other than ' + teacher.Name + ' to put in their place.');
-            if ([SELECT Id FROM Kvell_Teacher__c WHERE Id = :standsInFor WITH USER_MODE].isEmpty()) throw new RefusalException('That teacher is no longer available.');
+            standInStillAbsent(standsInFor, c.Date__c, seen);
             c.Stands_In_For__c = standsInFor;
         }
-        SObject place;
-        if (c.Program__c != null) {
-            place = [
-                SELECT Id, Name, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
-                FROM Kvell_Program__c WHERE Id = :c.Program__c WITH USER_MODE FOR UPDATE
-            ];
-        } else {
-            place = [
-                SELECT Id, Name, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
-                FROM Kvell_Room__c WHERE Id = :c.Room__c WITH USER_MODE FOR UPDATE
-            ];
-        }
+        SObject place = lockedPlace(c.Program__c != null ? c.Program__c : c.Room__c);
         String placeName = (String) place.get('Name');
         if ((Datetime) place.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(place, placeName, 'Nothing was saved.'));
         String spokenTimes = spoken(c.Start_Time__c, c.End_Time__c);
         Id roomId = c.Room__c;
         Id programId = c.Program__c;
-        if (programId != null) programDaysUnchanged(programId, placeName, seen);
+        if (programId != null && checkedOnce.add('days:' + programId)) programDaysUnchanged(programId, placeName, seen);
         for (Kvell_Cover__c other : [
             SELECT Id, Teacher__c, Teacher__r.Name, Room__c, Room__r.Name, Program__c, Program__r.Name, Start_Time__c, End_Time__c,
                 LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
@@ -332,25 +325,15 @@ public with sharing class KvellDoor {
             throw new ChangedSinceException(other.Teacher__r.Name + ' is now in ' + placeName + ', '
                 + spoken(other.Start_Time__c, other.End_Time__c) + '. ' + who(other) + ' added it ' + when(other.LastModifiedDate) + '. Nothing was saved.');
         }
-        String weekday = Datetime.newInstanceGmt(c.Date__c, Time.newInstance(12, 0, 0, 0)).formatGmt('EEEE');
         // R36, R37: a block on that weekday or on chosen dates that repeats onto the date; availability places nobody.
-        for (Kvell_Usual_Block__c b : [
-            SELECT Id, Room__r.Name, Kind__c, Repeats__c, Dates__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
-            FROM Kvell_Usual_Block__c
-            WHERE Teacher__c = :c.Teacher__c AND (Weekday__c = :weekday OR Repeats__c = 'On Chosen Dates') AND Kind__c != 'Available'
-                AND Start_Time__c < :c.End_Time__c AND End_Time__c > :c.Start_Time__c
-                AND (Effective_From__c = null OR Effective_From__c <= :c.Date__c) AND (Effective_Until__c = null OR Effective_Until__c >= :c.Date__c)
-            WITH USER_MODE
-        ]) {
+        for (Kvell_Usual_Block__c b : blocksOn(c.Teacher__c, c.Date__c)) {
+            if (b.Kind__c == 'Available' || b.Start_Time__c >= c.End_Time__c || b.End_Time__c <= c.Start_Time__c) continue;
             if (b.LastModifiedDate <= seen || !repeatsOnto(b, c.Date__c)) continue;
             String at = b.Kind__c == 'Room' && b.Room__r != null ? 'in ' + b.Room__r.Name : 'on ' + (b.Kind__c == 'Break' ? word('break', 'break') : b.Kind__c == 'Planning' ? word('planning', 'planning time') : 'shift');
             throw new ChangedSinceException(who(b) + ' changed ' + teacher.Name + '\'s ' + word('usualSchedule', 'usual schedule') + ' ' + when(b.LastModifiedDate)
                 + '. ' + teacher.Name + ' is now ' + at + ' at that time. Nothing was saved.');
         }
-        for (Kvell_Absence__c a : [
-            SELECT Id, Start_Time__c, End_Time__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
-            FROM Kvell_Absence__c WHERE Teacher__c = :c.Teacher__c AND Date__c = :c.Date__c WITH USER_MODE
-        ]) {
+        for (Kvell_Absence__c a : absencesOn(c.Teacher__c, c.Date__c)) {
             Boolean overlaps = a.Start_Time__c == null || (a.Start_Time__c < c.End_Time__c && a.End_Time__c > c.Start_Time__c);
             if (!overlaps || a.LastModifiedDate <= seen) continue;
             // Never the reason (D25).
@@ -367,6 +350,137 @@ public with sharing class KvellDoor {
         else after.put('Room__c', c.Room__c);
         if (c.Stands_In_For__c != null) after.put('Stands_In_For__c', c.Stands_In_For__c);
         return entry('Kvell_Cover__c', c.Id, 'create', name(step, teacher.Name + ' in ' + placeName + ', ' + spokenTimes), null, after);
+    }
+
+    /**
+     * ACT-79 (D163): a stand-in's covers come off together. A change removing some of one person's
+     * covers in an absent teacher's place that day, but not all of them, is refused with where to take
+     * them out (Today), whoever sends it (Coverage, a teacher's week, the connector).
+     */
+    private static void standInsWhole(List<Object> steps) {
+        Set<Id> going = new Set<Id>();
+        for (Object raw : steps) {
+            Map<String, Object> step = (Map<String, Object>) raw;
+            if (step.get('op') != 'delete' || step.get('o') != 'Kvell_Cover__c') continue;
+            Id id = KvellLocations.idOf(step.get('id'));
+            if (id != null) going.add(id);
+        }
+        if (going.isEmpty()) return;
+        Set<String> sets = new Set<String>();
+        Set<Id> absent = new Set<Id>();
+        Set<Date> days = new Set<Date>();
+        for (Kvell_Cover__c c : [SELECT Teacher__c, Stands_In_For__c, Date__c FROM Kvell_Cover__c WHERE Id IN :going AND Stands_In_For__c != null WITH USER_MODE]) {
+            sets.add(c.Teacher__c + ':' + c.Stands_In_For__c + ':' + c.Date__c);
+            absent.add(c.Stands_In_For__c);
+            days.add(c.Date__c);
+        }
+        if (sets.isEmpty()) return;
+        for (Kvell_Cover__c rest : [
+            SELECT Teacher__c, Teacher__r.Name, Stands_In_For__c, Stands_In_For__r.Name, Date__c FROM Kvell_Cover__c
+            WHERE Stands_In_For__c IN :absent AND Date__c IN :days AND Id NOT IN :going WITH USER_MODE
+        ]) {
+            if (!sets.contains(rest.Teacher__c + ':' + rest.Stands_In_For__c + ':' + rest.Date__c)) continue;
+            String dayWords = Datetime.newInstanceGmt(rest.Date__c, Time.newInstance(12, 0, 0, 0)).formatGmt('EEE, MMM d');
+            throw new RefusalException(rest.Teacher__r.Name + ' is in ' + rest.Stands_In_For__r.Name + '\'s place on ' + dayWords
+                + ', so their ' + word('cover', 'cover') + 's that day come off together. To take them out, choose ' + rest.Stands_In_For__r.Name
+                + ' on Today and use Take out. Nothing was saved.');
+        }
+    }
+
+    // ---------- what a change's covers share, read once for the change (a stand-in's many pieces) ----------
+
+    private static Map<Id, Kvell_Teacher__c> teachersLocked = new Map<Id, Kvell_Teacher__c>();
+    private static Map<Id, SObject> placesLocked = new Map<Id, SObject>();
+    private static Map<String, List<Kvell_Usual_Block__c>> blocksRead = new Map<String, List<Kvell_Usual_Block__c>>();
+    private static Map<String, List<Kvell_Absence__c>> absencesRead = new Map<String, List<Kvell_Absence__c>>();
+    private static Set<String> checkedOnce = new Set<String>();
+
+    private static void forgetShared() {
+        teachersLocked.clear();
+        placesLocked.clear();
+        blocksRead.clear();
+        absencesRead.clear();
+        checkedOnce.clear();
+    }
+
+    private static Kvell_Teacher__c lockedTeacher(Id teacherId) {
+        if (!teachersLocked.containsKey(teacherId)) {
+            teachersLocked.put(teacherId, [SELECT Id, Name FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE FOR UPDATE]);
+        }
+        return teachersLocked.get(teacherId);
+    }
+
+    private static SObject lockedPlace(Id placeId) {
+        if (!placesLocked.containsKey(placeId)) {
+            placesLocked.put(placeId, placeId.getSObjectType() == Kvell_Program__c.SObjectType
+                ? (SObject) [
+                    SELECT Id, Name, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                    FROM Kvell_Program__c WHERE Id = :placeId WITH USER_MODE FOR UPDATE
+                ]
+                : (SObject) [
+                    SELECT Id, Name, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                    FROM Kvell_Room__c WHERE Id = :placeId WITH USER_MODE FOR UPDATE
+                ]);
+        }
+        return placesLocked.get(placeId);
+    }
+
+    /** A teacher's usual blocks that may fall on the date: on its weekday or on chosen dates, within their effective dates. */
+    private static List<Kvell_Usual_Block__c> blocksOn(Id teacherId, Date day) {
+        String key = teacherId + ':' + day;
+        if (!blocksRead.containsKey(key)) {
+            String weekday = Datetime.newInstanceGmt(day, Time.newInstance(12, 0, 0, 0)).formatGmt('EEEE');
+            blocksRead.put(key, [
+                SELECT Id, Room__r.Name, Kind__c, Repeats__c, Dates__c, Start_Time__c, End_Time__c,
+                    LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                FROM Kvell_Usual_Block__c
+                WHERE Teacher__c = :teacherId AND (Weekday__c = :weekday OR Repeats__c = 'On Chosen Dates')
+                    AND (Effective_From__c = null OR Effective_From__c <= :day) AND (Effective_Until__c = null OR Effective_Until__c >= :day)
+                WITH USER_MODE
+            ]);
+        }
+        return blocksRead.get(key);
+    }
+
+    private static List<Kvell_Absence__c> absencesOn(Id teacherId, Date day) {
+        String key = teacherId + ':' + day;
+        if (!absencesRead.containsKey(key)) {
+            absencesRead.put(key, [
+                SELECT Id, Start_Time__c, End_Time__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                FROM Kvell_Absence__c WHERE Teacher__c = :teacherId AND Date__c = :day WITH USER_MODE
+            ]);
+        }
+        return absencesRead.get(key);
+    }
+
+    /**
+     * ACT-78 (D163): the teacher a stand-in takes the place of is still absent the whole day, and
+     * neither their absences that day nor their usual schedule for it changed since the screen read
+     * them (the pieces it sent are that day). Checked once for the change, however many pieces.
+     */
+    private static void standInStillAbsent(Id absentId, Date day, Datetime seen) {
+        if (!checkedOnce.add('standIn:' + absentId + ':' + day)) return;
+        List<Kvell_Teacher__c> found = [SELECT Id, Name FROM Kvell_Teacher__c WHERE Id = :absentId WITH USER_MODE];
+        if (found.isEmpty()) throw new RefusalException('That teacher is no longer available.');
+        String absentName = found[0].Name;
+        String dayWords = Datetime.newInstanceGmt(day, Time.newInstance(12, 0, 0, 0)).formatGmt('EEE, MMM d');
+        Boolean allDay = false;
+        for (Kvell_Absence__c a : absencesOn(absentId, day)) {
+            if (a.LastModifiedDate > seen) {
+                throw new ChangedSinceException(who(a) + ' changed when ' + absentName + ' is ' + word('absent', 'absent') + ' on ' + dayWords + ' '
+                    + when(a.LastModifiedDate) + ' since you opened it. Nobody was put in their place. Nothing was saved.');
+            }
+            if (a.Start_Time__c == null && a.End_Time__c == null) allDay = true;
+        }
+        if (!allDay) {
+            throw new RefusalException(absentName + ' isn\'t ' + word('absent', 'absent') + ' the whole day on ' + dayWords
+                + ' any more, so nobody can be put in their place. Nothing was saved.');
+        }
+        for (Kvell_Usual_Block__c b : blocksOn(absentId, day)) {
+            if (b.LastModifiedDate <= seen || !repeatsOnto(b, day)) continue;
+            throw new ChangedSinceException(who(b) + ' changed ' + absentName + '\'s ' + word('usualSchedule', 'usual schedule') + ' '
+                + when(b.LastModifiedDate) + ' since you opened it. Nobody was put in their place. Nothing was saved.');
+        }
     }
 
     /**
@@ -425,18 +539,18 @@ public with sharing class KvellDoor {
             || !Schema.SObjectType.Kvell_Room__c.isAccessible()) {
             throw new RefusalException(KvellAnswers.NO_ACCESS);
         }
-        if ([SELECT Id FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE].isEmpty()) {
+        if (!teachersLocked.containsKey(teacherId) && [SELECT Id FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE].isEmpty()) {
             throw new RefusalException('That teacher is no longer available.');
         }
         if (programId != null) {
-            if ([SELECT Id FROM Kvell_Program__c WHERE Id = :programId WITH USER_MODE].isEmpty()) {
+            if (!placesLocked.containsKey(programId) && [SELECT Id FROM Kvell_Program__c WHERE Id = :programId WITH USER_MODE].isEmpty()) {
                 throw new RefusalException('That special program is no longer available.');
             }
             return new Kvell_Cover__c(
                 Teacher__c = teacherId, Program__c = programId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
             );
         }
-        if ([SELECT Id FROM Kvell_Room__c WHERE Id = :roomId WITH USER_MODE].isEmpty()) {
+        if (!placesLocked.containsKey(roomId) && [SELECT Id FROM Kvell_Room__c WHERE Id = :roomId WITH USER_MODE].isEmpty()) {
             throw new RefusalException('That room is no longer available.');
         }
         return new Kvell_Cover__c(

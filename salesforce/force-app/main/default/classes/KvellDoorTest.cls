@@ -267,16 +267,28 @@ private class KvellDoorTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 
+    private static final Date TUESDAY = MONDAY.addDays(1);
+
     /** A stand-in's change: one cover step for each piece, each naming the teacher stood in for (R38). */
     private static Map<String, Object> standInChange(Id teacherId, Id standsInFor, Id roomId) {
+        return standInChange(teacherId, standsInFor, roomId, new List<List<String>>{ new List<String>{ '09:00', '10:00' }, new List<String>{ '10:30', '12:00' } }, fresh());
+    }
+
+    private static Map<String, Object> standInChange(Object teacherId, Object standsInFor, Id roomId, List<List<String>> pieces, String seen) {
         List<Object> steps = new List<Object>();
-        for (List<String> piece : new List<List<String>>{ new List<String>{ '09:00', '10:00' }, new List<String>{ '10:30', '12:00' } }) {
+        for (List<String> piece : pieces) {
             steps.add(new Map<String, Object>{
-                'op' => 'cover', 'ref' => 'cover' + steps.size(), 'teacherId' => teacherId, 'roomId' => roomId, 'date' => '2026-12-08',
+                'op' => 'cover', 'ref' => 'cover' + steps.size(), 'teacherId' => teacherId, 'roomId' => roomId, 'date' => String.valueOf(TUESDAY),
                 'start' => piece[0], 'end' => piece[1], 'standsInFor' => standsInFor
             });
         }
-        return new Map<String, Object>{ 'label' => 'Put Avery Example in for Ana Example on Tue, Dec 8', 'area' => 'Covers', 'action' => 'Added', 'seen' => fresh(), 'steps' => steps };
+        return new Map<String, Object>{ 'label' => 'Put Avery Example in for Ana Example on Tue, Dec 8', 'area' => 'Covers', 'action' => 'Added', 'seen' => seen, 'steps' => steps };
+    }
+
+    private static Kvell_Absence__c outAllDay(Id teacherId) {
+        Kvell_Absence__c a = new Kvell_Absence__c(Teacher__c = teacherId, Date__c = TUESDAY);
+        insert a;
+        return a;
     }
 
     // ACT-76 R38 DATA-45
@@ -286,6 +298,7 @@ private class KvellDoorTest {
         Kvell_Teacher__c ana = teacher('Ana Example');
         Kvell_Teacher__c avery = teacher('Avery Example');
         Kvell_Room__c infants = room('Infants 3');
+        outAllDay(ana.Id);
         Map<String, Object> made;
         Map<String, Object> refused;
         Map<String, Object> undone;
@@ -308,6 +321,113 @@ private class KvellDoorTest {
             undone = send(new Map<String, Object>{ 'undo' => made.get('entryId') });
         }
         Assert.areEqual(true, undone.get('ok'), String.valueOf(undone));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
+    }
+
+    // ACT-78 DATA-45
+    @IsTest
+    static void aStandInIsRefusedUnlessTheTeacherIsStillOutAllDayAsTheScreenReadIt() {
+        User dana = admin('Dana');
+        Kvell_Teacher__c ana = teacher('Ana Example');
+        Kvell_Teacher__c avery = teacher('Avery Example');
+        Kvell_Room__c infants = room('Infants 3');
+        List<List<String>> morning = new List<List<String>>{ new List<String>{ '09:00', '12:00' } };
+        Map<String, Object> notAnId;
+        Map<String, Object> notOut;
+        System.runAs(dana) {
+            notAnId = send(standInChange(avery.Id, 'someone', infants.Id, morning, fresh()));
+            notOut = send(standInChange(avery.Id, ana.Id, infants.Id, morning, fresh()));
+        }
+        Assert.areEqual('That teacher is no longer available.', notAnId.get('message'), String.valueOf(notAnId));
+        Assert.areEqual('Ana Example isn\'t absent the whole day on Tue, Dec 8 any more, so nobody can be put in their place. Nothing was saved.', notOut.get('message'), String.valueOf(notOut));
+        // Out for part of the day only.
+        insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = TUESDAY, Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0));
+        System.runAs(dana) {
+            notOut = send(standInChange(avery.Id, ana.Id, infants.Id, morning, fresh()));
+        }
+        Assert.areEqual('refused', notOut.get('kind'), String.valueOf(notOut));
+        delete [SELECT Id FROM Kvell_Absence__c];
+        // Their absence recorded after the screen read the day.
+        String danaSaw = seenNow();
+        nextSecond();
+        outAllDay(ana.Id);
+        Map<String, Object> absenceSince;
+        System.runAs(dana) {
+            absenceSince = send(standInChange(avery.Id, ana.Id, infants.Id, morning, danaSaw));
+        }
+        Assert.areEqual('changed', absenceSince.get('kind'), String.valueOf(absenceSince));
+        Assert.isTrue(((String) absenceSince.get('message')).contains('changed when Ana Example is absent on Tue, Dec 8'), (String) absenceSince.get('message'));
+        Assert.isTrue(((String) absenceSince.get('message')).endsWith('Nobody was put in their place. Nothing was saved.'), (String) absenceSince.get('message'));
+        // Their usual schedule for that day changed after the screen read it.
+        String danaSawAgain = seenNow();
+        nextSecond();
+        insert new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Room', Room__c = infants.Id, Weekday__c = 'Tuesday',
+            Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0));
+        Map<String, Object> scheduleSince;
+        System.runAs(dana) {
+            scheduleSince = send(standInChange(avery.Id, ana.Id, infants.Id, morning, danaSawAgain));
+        }
+        Assert.areEqual('changed', scheduleSince.get('kind'), String.valueOf(scheduleSince));
+        Assert.isTrue(((String) scheduleSince.get('message')).contains('changed Ana Example\'s usual schedule'), (String) scheduleSince.get('message'));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
+    }
+
+    // ACT-78 ACT-76
+    @IsTest
+    static void aStandInForAFloatersWholeDayOfManyPiecesSavesWithinOneSave() {
+        User dana = admin('Dana');
+        Kvell_Teacher__c ana = teacher('Ana Example');
+        Kvell_Teacher__c avery = teacher('Avery Example');
+        Kvell_Room__c infants = room('Infants 3');
+        outAllDay(ana.Id);
+        // Fourteen pieces, 7:00 AM to 5:30 PM, each 30 minutes with 15 minutes between.
+        List<List<String>> pieces = new List<List<String>>();
+        for (Integer i = 0; i < 14; i++) {
+            Time at = Time.newInstance(7, 0, 0, 0).addMinutes(45 * i);
+            pieces.add(new List<String>{ String.valueOf(at).left(5), String.valueOf(at.addMinutes(30)).left(5) });
+        }
+        Map<String, Object> made;
+        Integer before;
+        Integer used;
+        System.runAs(dana) {
+            Test.startTest();
+            before = Limits.getQueries();
+            made = send(standInChange(avery.Id, ana.Id, infants.Id, pieces, fresh()));
+            used = Limits.getQueries() - before;
+            Test.stopTest();
+        }
+        Assert.areEqual(true, made.get('ok'), String.valueOf(made));
+        Assert.areEqual(14, [SELECT COUNT() FROM Kvell_Cover__c WHERE Stands_In_For__c = :ana.Id]);
+        Assert.isTrue(used < 50, 'queries for 14 pieces: ' + used);
+    }
+
+    // ACT-79 ACT-77
+    @IsTest
+    static void aStandInsCoversComeOffTogetherNeverOneByOne() {
+        User dana = admin('Dana');
+        Kvell_Teacher__c ana = teacher('Ana Example');
+        Kvell_Teacher__c avery = teacher('Avery Example');
+        Kvell_Room__c infants = room('Infants 3');
+        outAllDay(ana.Id);
+        Map<String, Object> made;
+        System.runAs(dana) {
+            made = send(standInChange(avery.Id, ana.Id, infants.Id));
+        }
+        Assert.areEqual(true, made.get('ok'), String.valueOf(made));
+        List<Kvell_Cover__c> covers = [SELECT Id FROM Kvell_Cover__c ORDER BY Start_Time__c];
+        Map<String, Object> one;
+        Map<String, Object> both;
+        System.runAs(dana) {
+            one = send(new Map<String, Object>{ 'label' => 'Removed a cover', 'area' => 'Covers', 'action' => 'Removed', 'seen' => fresh(),
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Cover__c', 'id' => covers[0].Id, 'name' => 'A cover' } } });
+            both = send(new Map<String, Object>{ 'label' => 'Took Avery Example out of Ana Example\'s place on Tue, Dec 8', 'area' => 'Covers', 'action' => 'Removed', 'seen' => fresh(),
+                'steps' => new List<Object>{
+                    new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Cover__c', 'id' => covers[0].Id, 'name' => 'A cover' },
+                    new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Cover__c', 'id' => covers[1].Id, 'name' => 'A cover' }
+                } });
+        }
+        Assert.areEqual('Avery Example is in Ana Example\'s place on Tue, Dec 8, so their covers that day come off together. To take them out, choose Ana Example on Today and use Take out. Nothing was saved.', one.get('message'), String.valueOf(one));
+        Assert.areEqual(true, both.get('ok'), String.valueOf(both));
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 

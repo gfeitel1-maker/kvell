@@ -131,7 +131,7 @@ function layOut({ data, today, roomId, weeks }) {
     // the nap window, nap said once ("Infants · 8 children · Nap 12:00 PM to 2:00 PM", U17); what the
     // room needs each day shows in its counts (D103) and is said with the day's list.
     const header = { line: [groupNames(room, data), childText(room.childCount), napText(room, words)].join(' · ') };
-    // Named by the days it shows, first to last ("December 7 to 11, 2026"), as one teacher's week (U17).
+    // Named by the days it shows, first to last ("Dec 7 to 11, 2026"), as one teacher's week (U17).
     const base = { ready: true, backLabel, header, monday, changeLabel: `Change the ${word('room', words)}`, weekLabel: weekLabel(dates[0], dates[dates.length - 1]) };
     if (room.active === false) {
         return { ...base, inactive: `This ${word('room', words)} is inactive.` };
