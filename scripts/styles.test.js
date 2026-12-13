@@ -543,8 +543,10 @@ describe('SHOW-168 the first line of each column on one line', () => {
         const nav = read('kvellNav');
         const navDepth = top(value(nav, '.nav', 'padding')) + top(value(nav, '.nav-item', 'padding'));
         const titleDepth = top(value(shared, '.kv-list-head', 'padding-top', wide));
-        const tabsDepth = top(value(shared, '.kv-card:has(> .kv-tabs:first-child)', 'padding-top', wide)) + top(value(shared, '.kv-tabs', 'padding')) + top(value(shared, '.kv-tab', 'padding'));
+        const tabsDepth = top(value(shared, '.kv-card:has(> .kv-tabs:first-child)', 'padding', wide)) + top(value(shared, '.kv-tabs', 'padding')) + top(value(shared, '.kv-tab', 'padding'));
         expect([navDepth, titleDepth, tabsDepth]).toEqual([16, 16, 16]);
+        // The tab bar's card is 4px all round, so the bar sits evenly in it.
+        expect(value(shared, '.kv-card:has(> .kv-tabs:first-child)', 'padding', wide)).toBe('var(--kv-space-1)');
     });
 
     test('SHOW-168 the heading card\'s larger title is centred on that line', () => {
