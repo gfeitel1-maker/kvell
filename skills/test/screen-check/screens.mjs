@@ -1,16 +1,19 @@
-// The pictures the screen check takes (D164): each main screen of the preview, at a computer's width and a
-// phone's. `center` is the preview's ?center= (the demo center when left out); `wide` and `phone` are what to
-// do in the page first (script text, with the helpers in check.mjs's PRELUDE). A long page is taken at its
-// top, middle and bottom; the names say which. Where a panel opens over the page and scrolls by itself (a
+// The pictures the screen check takes (D164): each main screen of the preview, at each size below.
+// `center` is the preview's ?center= (the demo center when left out); `wide` and `phone` are what to do in
+// the page first (script text, with the helpers in check.mjs's PRELUDE); `phoneTop`, where to start a phone's
+// top picture when the page's own top would only repeat another screen's. A long page is taken at its top,
+// middle and bottom; the names say which. Where a panel opens over the page and scrolls by itself (a
 // person's card on a phone), that panel is what is scrolled.
 const eden = `const r = sr('c-kvell-home'); [...r.querySelectorAll('button[data-id]')].find((b) => b.textContent.includes('Eden Cedarline')).click(); await settle();`;
 const edenPhone = `const r = sr('c-kvell-home'); [...r.querySelectorAll('[data-item]')].find((d) => d.textContent.includes('Eden Cedarline')).querySelector('[data-action=stand-in]').click(); await settle();`;
-const allOfThem = `sr('c-kvell-stand-in').querySelector('[data-action=toggle-group]').click(); await settle();`;
+// Every group of the stand-in list opened: the longest it gets.
+const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;
 
 export const SCREENS = [
     { name: 'today', wide: '', phone: '' },
-    // SHOW-161: the stand-in list, every group open (the longest it gets).
-    { name: 'today-stand-in', wide: `${eden} ${allOfThem}`, phone: `${edenPhone} ${allOfThem}` },
+    // SHOW-161: the stand-in list, every group open; on a phone its top picture starts at the list.
+    { name: 'today-stand-in', wide: `${eden} ${allOfThem}`, phone: `${edenPhone} ${allOfThem}`,
+        phoneTop: `return Math.round(sr('c-kvell-stand-in').querySelector('h3').getBoundingClientRect().top + scrollY - 100);` },
     { name: 'coverage-day', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
     { name: 'coverage-week', wide: `nav('Coverage'); await settle(); view('week'); await settle();` },
     { name: 'coverage-teachers', wide: `nav('Coverage'); await settle(); view('teachers'); await settle();` },
@@ -26,7 +29,13 @@ export const SCREENS = [
         field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new Event('change', { bubbles: true })); await settle();` }
 ];
 
+// `only`: the screens a size takes, when not all of them. `host`: a header fixed over the top of the page,
+// as Salesforce's is (138px, kvellSalesforceApp's --kv-host-top), so what sticks must stick below it.
+const SQUEEZED = ['today', 'today-stand-in', 'coverage-day', 'teachers-person', 'time-off'];
 export const SIZES = [
-    { key: '1440', width: 1440, height: 900, phone: false },
-    { key: '375', width: 375, height: 812, phone: true }
+    { key: '1440', width: 1440, height: 900 },
+    { key: '1280', width: 1280, height: 720 },
+    { key: '1024', width: 1024, height: 768, only: SQUEEZED },
+    { key: '375', width: 375, height: 812, phone: true },
+    { key: 'salesforce-1440', width: 1440, height: 900, host: 138, only: ['today', 'today-stand-in', 'teachers-person'] }
 ];

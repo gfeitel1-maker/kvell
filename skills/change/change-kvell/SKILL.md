@@ -89,8 +89,8 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
    invented and nothing leaves it.
 7. If the change alters what a screen shows, look at it in pictures before anyone reviews it:
    1. Run the screen check, `npm run screens` ([screen-check](../../test/screen-check/SKILL.md)). It
-      takes every main screen at a computer's width (1440 by 900) and a phone's (375 by 812), scrolled
-      top, middle and bottom where long, and lists each one that changed, with its difference marked.
+      takes every main screen at a computer's size, a short laptop's and a phone's, some also at 1024
+      wide and under Salesforce's header, scrolled top, middle and bottom where long, and lists each one that changed, with its difference marked.
    2. If the change shows something the check doesn't take, take that too:
       - with the changed part open, and anything long on it at its longest (every group opened);
       - scrolled to the top, the middle and the bottom of the page, and of each long list on it.
