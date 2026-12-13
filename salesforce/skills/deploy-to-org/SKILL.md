@@ -120,4 +120,5 @@ Things an org refused that local checks missed, now guarded by `salesforce/metad
   (`--source-dir` each, `--target-org kvell`), then the dry run and the full deploy with tests. That
   first deploy holds no Apex, so it runs no tests, but it is real: it leaves the new objects, empty, in
   the org. It works only when the permission sets name no class, tab or app the org doesn't have yet;
-  otherwise add those with more `--source-dir`, and their tests then run in it.
+  otherwise (not tried yet) adding them with more `--source-dir` makes that deploy run the tests, which
+  may fail the same way: if it does, stop and report.
