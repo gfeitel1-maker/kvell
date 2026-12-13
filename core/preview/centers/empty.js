@@ -5,7 +5,7 @@
  */
 export function emptyExampleCenter() {
     return {
-        center: { absenceReasons: [], openTime: null, closeTime: null, channels: [], defaultChannel: null, setupDone: [], calendarEvents: null, specialDays: [] },
+        center: { absenceReasons: [], openTime: null, closeTime: null, channels: [], defaultChannel: null, setupDone: [], specialDays: [] },
         words: {},
         ageGroups: [],
         rooms: [],
@@ -19,6 +19,7 @@ export function emptyExampleCenter() {
         requests: [],
         messages: [],
         messageTemplates: [],
+        calendarEvents: [],
         links: { roomAgeGroups: [], specialDayRooms: [] }
     };
 }

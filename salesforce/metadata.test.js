@@ -4,7 +4,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { toCenterData } = require('../core/screens/lwc/kvellRecords/kvellRecords');
+const { toCenterData, toRecordFields } = require('../core/screens/lwc/kvellRecords/kvellRecords');
 
 const repo = path.join(__dirname, '..');
 const root = path.join(repo, 'salesforce/force-app/main/default');
@@ -36,7 +36,7 @@ const objects = fs.readdirSync(objectsDir).map((api) => {
 const permissionSet = parse(path.join(root, 'permissionsets/Kvell_Admin.permissionset-meta.xml'));
 // The history and the support log are written once and never changed (ACCESS-20, ACCESS-21).
 // D119: the objects that name their location themselves; every other hangs off one of them. The support log has none.
-const AT_A_LOCATION = ['Kvell_Age_Group__c', 'Kvell_Change__c', 'Kvell_Message_Template__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Request__c', 'Kvell_Room__c', 'Kvell_Special_Day__c', 'Kvell_Teacher__c'];
+const AT_A_LOCATION = ['Kvell_Age_Group__c', 'Kvell_Calendar_Event__c', 'Kvell_Change__c', 'Kvell_Message_Template__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Request__c', 'Kvell_Room__c', 'Kvell_Special_Day__c', 'Kvell_Teacher__c'];
 const READ_AND_CREATE_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c'];
 
 describe('Salesforce files', () => {
@@ -178,7 +178,7 @@ describe('Salesforce files', () => {
     });
 
     test('ACCESS-9 an admin can delete only what a screen removes (covers among them), never daily counts or requests', () => {
-        const removedByScreens = ['Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c'];
+        const removedByScreens = ['Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c', 'Kvell_Calendar_Event__c'];
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             const api = text(p, 'object');
             expect([api, text(p, 'allowDelete')]).toEqual([api, removedByScreens.includes(api) ? 'true' : 'false']);
@@ -212,16 +212,16 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        // 17 in the loader (requests twice: those in view, then the earlier ones they change), sendMessages'
+        // 18 in the loader (requests twice: those in view, then the earlier ones they change), sendMessages'
         // messages and teachers, changesSince's entries, and loadHistory's entries and their undos.
-        expect(queries.length).toBe(22);
+        expect(queries.length).toBe(23);
         // DATA-39: every one of the loader's is of the one location asked for, itself or through its parent.
         const loading = [...apex.slice(apex.indexOf('records(Date fromDate'), apex.indexOf('applyChange(')).matchAll(/SELECT [\s\S]+?FROM (\w+)([\s\S]*?)\]/g)];
         for (const [, objectApi, rest] of loading.filter(([, api]) => api.startsWith('Kvell_'))) {
             const path = objectApi === 'Kvell_Center__c' ? 'Id = :here' : objectApi === 'Kvell_Special_Day_Room__c' ? 'Special_Day__c IN' : 'Center__c = :here';
             expect([objectApi, rest.includes(path)]).toEqual([objectApi, true]);
         }
-        expect(loading.length).toBe(17);
+        expect(loading.length).toBe(18);
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
@@ -256,7 +256,7 @@ describe('Salesforce files', () => {
         }
         expect(lists.requests.length).toBe(2);
         expect(Object.values(lists).every((queries) => queries.length > 0)).toBe(true);
-        expect(Object.keys(lists).length).toBe(16);
+        expect(Object.keys(lists).length).toBe(17);
         // toCenterData given one record in each list, noting every field it reads.
         const read = {};
         const record = (list) => new Proxy({}, { get: (target, key) => (typeof key === 'string' ? (read[list] ??= new Set()).add(key) && undefined : undefined) });
@@ -316,14 +316,26 @@ describe('Salesforce files', () => {
         expect([days({ From_Calendar__c: '1 a b uid:x' }), days({})]).toEqual(['1 a b uid:x', null]);
     });
 
-    test('SETUP-155 the center keeps its list of the events files added days for: a long text the admin may write, read with the records and kept in a Kvell file', () => {
-        const field = objects.find((x) => x.api === 'Kvell_Center__c').fields.find((f) => f.file === 'Calendar_Events__c.field-meta.xml').doc;
-        expect([text(field, 'type'), text(field, 'length')]).toEqual(['LongTextArea', '131072']);
-        const perm = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === 'Kvell_Center__c.Calendar_Events__c');
-        expect([text(perm, 'readable'), text(perm, 'editable')]).toEqual(['true', 'true']);
-        expect(fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8')).toMatch(/Setup_Done__c, Calendar_Events__c/);
-        expect(fs.readFileSync(path.join(root, 'classes/KvellFile.cls'), 'utf8')).toMatch(/'centers' => new List<String>\{ 'Kvell_Center__c', '[^']*Calendar_Events__c'/);
-        expect(toCenterData({ centers: [{ Id: 'c1', Calendar_Events__c: 'list' }] }).center.calendarEvents).toBe('list');
+    test('SETUP-155 an event a calendar file added days for is its own record of its location, one per school year, read with the records, saved through the door and kept in a Kvell file', () => {
+        const o = objects.find((x) => x.api === 'Kvell_Calendar_Event__c');
+        const center = o.fields.find((f) => f.file === 'Center__c.field-meta.xml').doc;
+        expect([text(center, 'type'), text(center, 'referenceTo')]).toEqual(['MasterDetail', 'Kvell_Center__c']);
+        const fields = ['Dates_Print__c', 'Event_Key__c', 'Event_Print__c', 'First_Day__c', 'Last_Day__c'];
+        expect(o.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['Center__c', ...fields]);
+        for (const f of fields) {
+            const perm = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === `Kvell_Calendar_Event__c.${f}`);
+            expect([f, text(perm, 'readable'), text(perm, 'editable')]).toEqual([f, 'true', 'true']);
+        }
+        const p = [...permissionSet.getElementsByTagName('objectPermissions')].find((x) => text(x, 'object') === 'Kvell_Calendar_Event__c');
+        expect(['allowRead', 'allowCreate', 'allowEdit', 'allowDelete', 'modifyAllRecords', 'viewAllRecords'].map((g) => text(p, g))).toEqual(['true', 'true', 'true', 'true', 'false', 'false']);
+        expect(objects.find((x) => x.api === 'Kvell_Center__c').fields.some((f) => f.file === 'Calendar_Events__c.field-meta.xml')).toBe(false);
+        const door = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        expect(/OBJECTS = new Set<String>\{([^}]+)\}/.exec(door)[1]).toContain('Kvell_Calendar_Event__c');
+        expect(fs.readFileSync(path.join(root, 'classes/KvellLocations.cls'), 'utf8')).toMatch(/'Kvell_Calendar_Event__c' => 'Center__c'/);
+        expect(fs.readFileSync(path.join(root, 'classes/KvellFile.cls'), 'utf8')).toMatch(/'calendarEvents' => new List<String>\{ 'Kvell_Calendar_Event__c', 'Name, Event_Key__c, First_Day__c, Last_Day__c, Event_Print__c, Dates_Print__c' \}/);
+        const read = toCenterData({ calendarEvents: [{ Id: 'e1', Name: 'Winter break', Event_Key__c: 'uid:a', First_Day__c: '2026-12-21', Last_Day__c: '2026-12-25', Event_Print__c: 'p', Dates_Print__c: 'd' }] }).calendarEvents;
+        expect(read).toEqual([{ id: 'e1', name: 'Winter break', key: 'uid:a', first: '2026-12-21', last: '2026-12-25', eventPrint: 'p', datesPrint: 'd' }]);
+        expect(toRecordFields('calendarEvent', { id: 'e1', ...read[0] }).fields).toEqual({ Id: 'e1', Name: 'Winter break', Event_Key__c: 'uid:a', First_Day__c: '2026-12-21', Last_Day__c: '2026-12-25', Event_Print__c: 'p', Dates_Print__c: 'd' });
     });
 
     test('DATA-33 a special program and the days it is placed on hold what the rules read, refusing what the rules refuse', () => {
@@ -439,7 +451,7 @@ describe('Salesforce files', () => {
         const held = new Map([...file.matchAll(/new List<String>\{ '(\w+)', '([^']+)' \}/g)].map((m) => [m[1], fieldsOf(m[2])]));
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         const loads = [...apex.slice(apex.indexOf('records(Date fromDate'), apex.indexOf('applyChange(')).matchAll(/SELECT ([\s\S]+?)\s+FROM (Kvell_\w+)/g)];
-        expect(loads.length).toBe(17);
+        expect(loads.length).toBe(18);
         for (const [, fields, api] of loads) expect([api, fieldsOf(fields).filter((f) => !held.get(api).includes(f))]).toEqual([api, []]);
     });
 

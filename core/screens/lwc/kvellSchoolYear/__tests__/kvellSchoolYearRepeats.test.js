@@ -234,7 +234,7 @@ describe('SETUP-73 a school calendar\'s weekly events become repeats', () => {
             { id: 's-dec', date: '2026-12-18', label: 'Holiday party', closed: true, roomIds: [] },
             ...records.map((r, i) => ({ id: `n${i}`, skippedDates: [], ...r }))
         ]);
-        after.center.calendarEvents = sent()[0].changes.at(-1).record.calendarEvents; // SETUP-155
+        after.calendarEvents = sent()[0].changes.filter((c) => c.kind === 'calendarEvent').map((c, i) => ({ ...c.record, id: `ce${i}` })); // SETUP-155
         await answer(el, after);
         expect(text(el, '.kv-status')).toBe('Added 14 days to the calendar.');
     });

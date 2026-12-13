@@ -11,7 +11,8 @@ import { toRecordFields } from 'c/kvellRecords';
 
 const LISTS = {
     ageGroups: 'ageGroup', teachers: 'teacher', usualBlocks: 'usualBlock', absences: 'absence', covers: 'cover',
-    programs: 'program', programDays: 'programDay', requests: 'request', messages: 'message', overrides: 'override', messageTemplates: 'messageTemplate'
+    programs: 'program', programDays: 'programDay', requests: 'request', messages: 'message', overrides: 'override', messageTemplates: 'messageTemplate',
+    calendarEvents: 'calendarEvent'
 };
 
 const fieldsOf = (kind, record) => {

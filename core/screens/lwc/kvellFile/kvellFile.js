@@ -25,7 +25,7 @@ const CHARACTERS_AT_ONCE = 300000; // and the most text
 /** What Salesforce is asked for, list by list (KvellFile.readPart). */
 const READ = [
     'centers', 'ageGroups', 'rooms', 'roomAgeGroups', 'teachers', 'requests', 'usualBlocks', 'absences', 'programs', 'programDays',
-    'covers', 'specialDays', 'specialDayRooms', 'overrides', 'messages', 'messageTemplates', 'changes'
+    'covers', 'specialDays', 'specialDayRooms', 'overrides', 'messages', 'messageTemplates', 'calendarEvents', 'changes'
 ];
 
 /**
@@ -45,7 +45,8 @@ const LISTS = [
     { list: 'specialDays', kind: 'specialDay', refs: {}, many: { roomIds: 'rooms' }, named: 'A special day' },
     { list: 'overrides', kind: 'override', refs: { roomId: 'rooms' }, named: 'A room marked fine' },
     { list: 'messages', kind: 'message', refs: { teacherId: 'teachers' }, day: 'before', named: 'A message' },
-    { list: 'messageTemplates', kind: 'messageTemplate', refs: {}, named: 'Message wording' }
+    { list: 'messageTemplates', kind: 'messageTemplate', refs: {}, named: 'Message wording' },
+    { list: 'calendarEvents', kind: 'calendarEvent', refs: {}, named: 'An event of the school calendar' }
 ];
 
 /** Who made or sent a record, and when, is the vendor's to record as it is saved: kept in the file, not brought in (FILE-7). */

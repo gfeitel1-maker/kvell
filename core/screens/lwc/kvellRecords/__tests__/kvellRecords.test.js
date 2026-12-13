@@ -44,7 +44,6 @@ describe('Salesforce records to rules input', () => {
             channels: [],
             defaultChannel: null,
             setupDone: [],
-            calendarEvents: null,
             specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], fromCalendar: null, roomIds: ['r1'] }]
         });
         expect(data.words).toEqual({ room: 'classroom' });
@@ -248,7 +247,6 @@ describe('rules input back to Salesforce records', () => {
         expect(toRecordFields('specialDay', { label: 'Trip', date: '2026-12-08', closed: false, closeTime: '13:00' }).fields).toEqual({ Name: 'Trip', Date__c: '2026-12-08', Closed__c: false, Close_Time__c: '13:00:00.000Z' });
         // SETUP-150: a day from the school's calendar keeps its mark.
         expect(toRecordFields('specialDay', { fromCalendar: '1 a b uid:x' }).fields).toEqual({ From_Calendar__c: '1 a b uid:x' });
-        expect(toRecordFields('center', { calendarEvents: 'list' }).fields).toEqual({ Calendar_Events__c: 'list' });
         for (const kind of ['ageGroup', 'absence', 'cover']) expect(toRecordFields(kind, {}).apiName).toBe(apiNameOf(kind));
         expect(() => toRecordFields('payroll', {})).toThrow('Not a kind Kvell saves: payroll');
     });

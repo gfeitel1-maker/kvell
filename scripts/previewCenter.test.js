@@ -60,10 +60,15 @@ describe('preview saves', () => {
     test('SETUP-150 SETUP-153 a calendar applied again saves its marks, drafts no messages, and is undone as one, the day added by hand untouched', async () => {
         const mark = (key) => `1 e1 d1 uid:${key}@school.example`;
         const day = (date, label, key) => ({ type: 'saveRecord', kind: 'specialDay', record: { label, date, closed: true, roomIds: [], fromCalendar: key ? mark(key) : null } });
+        const event = (key, first, record = {}) => ({ type: 'saveRecord', kind: 'calendarEvent', record: { key: `uid:${key}@school.example`, name: key, first, last: first, eventPrint: 'e1', datesPrint: 'd1', ...record } });
         const center = open(withChannels(smallCenter()));
         await center.saver.save({ type: 'saveRecords', changes: [day('2027-02-15', 'Presidents Day', null)] }); // by hand
-        await center.saver.save({ type: 'saveRecords', fromFile: true, changes: [day('2026-12-21', 'Winter break', 'a'), day('2027-01-04', 'Teacher planning day', 'c')] });
+        await center.saver.save({ type: 'saveRecords', fromFile: true, changes: [day('2026-12-21', 'Winter break', 'a'), day('2027-01-04', 'Teacher planning day', 'c'), event('a', '2026-12-21'), event('c', '2027-01-04')] });
         const held = center.data().center.specialDays;
+        // SETUP-155: a record of each event the days came from, its own, not the center's.
+        const events = () => center.data().calendarEvents.map((a) => [a.key, a.first]);
+        expect(events()).toEqual([['uid:a@school.example', '2026-12-21'], ['uid:c@school.example', '2027-01-04']]);
+        const [ea, ec] = center.data().calendarEvents.map((a) => a.id);
         // SETUP-150: the mark is kept and read back; the day added by hand has none.
         expect(held.map((d) => [d.label, d.fromCalendar])).toEqual([['Presidents Day', null], ['Winter break', mark('a')], ['Teacher planning day', mark('c')]]);
         const messages = center.data().messages.length;
@@ -71,9 +76,12 @@ describe('preview saves', () => {
         const applied = await center.saver.save({ type: 'saveRecords', fromFile: true, changes: [
             { type: 'removeRecord', kind: 'specialDay', id: winter },
             { type: 'removeRecord', kind: 'specialDay', id: teacher },
-            day('2026-12-22', 'Winter break', 'a')
+            day('2026-12-22', 'Winter break', 'a'),
+            { type: 'removeRecord', kind: 'calendarEvent', id: ec },
+            event('a', '2026-12-22', { id: ea, datesPrint: 'd2' })
         ] });
         expect([applied.ok, applied.drafted]).toEqual([true, []]);
+        expect(events()).toEqual([['uid:a@school.example', '2026-12-22']]);
         expect(center.data().center.specialDays.map((d) => [d.label, d.date])).toEqual([['Presidents Day', '2027-02-15'], ['Winter break', '2026-12-22']]);
         expect(center.data().messages.length).toBe(messages);
         // One change, one entry in the history, undone as one.
@@ -82,6 +90,7 @@ describe('preview saves', () => {
         expect(center.data().center.specialDays.map((d) => [d.label, d.date, d.fromCalendar]).sort()).toEqual([
             ['Presidents Day', '2027-02-15', null], ['Teacher planning day', '2027-01-04', mark('c')], ['Winter break', '2026-12-21', mark('a')]
         ]);
+        expect(events().sort()).toEqual([['uid:a@school.example', '2026-12-21'], ['uid:c@school.example', '2027-01-04']]);
     });
 
     test('SETUP-106 an item marked done is saved on the center through the door, named in the history, and Undo puts it back on Today', async () => {

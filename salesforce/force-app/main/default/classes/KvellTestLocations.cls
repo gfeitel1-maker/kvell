@@ -3,7 +3,7 @@
 public without sharing class KvellTestLocations {
     public static final Date MONDAY = Date.newInstance(2026, 12, 7);
     public static final List<String> KINDS = new List<String>{
-        'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Teacher__c', 'Kvell_Special_Day__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c',
+        'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Teacher__c', 'Kvell_Special_Day__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c', 'Kvell_Calendar_Event__c',
         'Kvell_Request__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Message__c', 'Kvell_Override__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c'
     };
     private static Id mine;
@@ -60,6 +60,10 @@ public without sharing class KvellTestLocations {
         insert new Kvell_Request__c(Center__c = center, Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out tomorrow');
         insert new Kvell_Message__c(Teacher__c = ana.Id, Date__c = MONDAY, Status__c = 'Draft', Channel__c = 'Copy', Body__c = 'Hello', Kind__c = 'New');
         insert new Kvell_Message_Template__c(Center__c = center, Name = 'Staff meeting', Kind__c = 'Own', Body__c = 'Meeting today');
+        insert new Kvell_Calendar_Event__c(
+            Center__c = center, Name = 'Trip', Event_Key__c = 'uid:trip@example.invalid', First_Day__c = MONDAY, Last_Day__c = MONDAY,
+            Event_Print__c = 'a1', Dates_Print__c = 'b2'
+        );
     }
 
     /** The location's one record of a kind: its own, or through `parent` (Teacher__r, Room__r, Special_Day__r). */

@@ -43,7 +43,7 @@ public with sharing class KvellController {
         Map<String, List<SObject>> result = new Map<String, List<SObject>>();
         result.put('centers', [
             SELECT Id, Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c,
-                Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c, Setup_Done__c, Calendar_Events__c
+                Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c, Setup_Done__c
             FROM Kvell_Center__c WHERE Id = :here WITH USER_MODE
         ]);
         result.put('ageGroups', [
@@ -140,6 +140,11 @@ public with sharing class KvellController {
         // The center's wording for Kvell's drafts and its ready-made messages, with fill-in fields (D116, MSG-44, MSG-46).
         result.put('messageTemplates', [
             SELECT Id, Name, Kind__c, Subject__c, Body__c, Fields__c FROM Kvell_Message_Template__c WHERE Center__c = :here WITH USER_MODE ORDER BY Name, Id
+        ]);
+        // The events of the school's calendar a file added days for, by school year (D158, SETUP-155).
+        result.put('calendarEvents', [
+            SELECT Id, Name, Event_Key__c, First_Day__c, Last_Day__c, Event_Print__c, Dates_Print__c FROM Kvell_Calendar_Event__c
+            WHERE Center__c = :here WITH USER_MODE ORDER BY First_Day__c, Id
         ]);
         result.put('specialDayRooms', [
             SELECT Id, Special_Day__c, Room__c FROM Kvell_Special_Day_Room__c

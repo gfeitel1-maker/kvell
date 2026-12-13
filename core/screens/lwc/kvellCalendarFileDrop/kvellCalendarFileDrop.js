@@ -37,9 +37,13 @@ function holdsDay(data, rec) {
         && (x.repeatUntil ?? null) === (rec.repeatUntil ?? null) && (x.fromCalendar ?? null) === (rec.fromCalendar ?? null));
 }
 
-/** SETUP-155: the center's list of the events added from files is as the plan left it. */
-function holdsAdded(data, added) {
-    return (data.center?.calendarEvents || null) === (added || null);
+/** SETUP-155: the records of the events added from files are as the plan left them. */
+function holdsEvents(data, saves) {
+    const held = data.calendarEvents ?? [];
+    const same = (x, rec) => Object.keys(rec).every((f) => f === 'id' || (x[f] ?? null) === (rec[f] ?? null));
+    return saves.every((c) => (c.type === 'removeRecord'
+        ? !held.some((x) => x.id === c.id)
+        : held.some((x) => (c.record.id ? x.id === c.record.id : true) && same(x, c.record))));
 }
 
 /**
@@ -461,10 +465,10 @@ export default class KvellCalendarFileDrop extends LightningElement {
         const rows = this.importView.rows;
         const records = rows.flatMap((r) => r.records);
         this.askingAdd = false;
-        const { added } = this.importView;
-        const holds = (data) => records.every((rec) => holdsDay(data, rec)) && holdsAdded(data, added);
+        const { calendarEvents } = this.importView;
+        const holds = (data) => records.every((rec) => holdsDay(data, rec)) && holdsEvents(data, calendarEvents);
         const n = rows.reduce((sum, r) => sum + r.adds.length, 0);
-        const changes = [...records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })), ...this.addedChange(added)];
+        const changes = [...records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })), ...calendarEvents];
         // D115: a calendar file's days are known to everyone, so adding them drafts no messages.
         const out = send(this.saves, { type: 'saveRecords', fromFile: true, changes }, {
             newDays: records,
@@ -484,12 +488,6 @@ export default class KvellCalendarFileDrop extends LightningElement {
         this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }
 
-    /** SETUP-155: the center's list of the events added from files, saved with the days when it changes. */
-    addedChange(added) {
-        if ((this.center.calendarEvents || null) === (added || null)) return [];
-        return [{ type: 'saveRecord', kind: 'center', record: { id: this.center.id, calendarEvents: added } }];
-    }
-
     /**
      * D158 (SETUP-153): the rows ticked, saved together as one change with a token and undone as one:
      * the days each changed or gone row replaces removed, the days of each new or changed row added,
@@ -497,16 +495,16 @@ export default class KvellCalendarFileDrop extends LightningElement {
      */
     applyChanges() {
         const { ready } = this.review;
-        const { added } = this.importView;
+        const { calendarEvents } = this.importView;
         const n = ready.length;
         const removes = ready.flatMap((r) => r.removes);
         const records = ready.flatMap((r) => r.records);
         this.askingAdd = false;
-        const holds = (data) => records.every((rec) => holdsDay(data, rec)) && !(data.center?.specialDays ?? []).some((x) => removes.includes(x.id)) && holdsAdded(data, added);
+        const holds = (data) => records.every((rec) => holdsDay(data, rec)) && !(data.center?.specialDays ?? []).some((x) => removes.includes(x.id)) && holdsEvents(data, calendarEvents);
         const changes = [
             ...removes.map((id) => ({ type: 'removeRecord', kind: 'specialDay', id })),
             ...records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })),
-            ...this.addedChange(added)
+            ...calendarEvents
         ];
         const out = send(this.saves, { type: 'saveRecords', fromFile: true, changes }, {
             newDays: records,

@@ -32,9 +32,9 @@ const TEMPLATE_KINDS = { Change: 'change', Update: 'update', Back: 'back', Own: 
 /**
  * raw: the record lists as the Apex loader returns them:
  * { centers, ageGroups, rooms, roomAgeGroups, teachers, usualBlocks, absences, covers,
- *   specialDays, specialDayRooms, overrides, programs, programDays, messageTemplates }. Any list may be missing.
+ *   specialDays, specialDayRooms, overrides, programs, programDays, messageTemplates, calendarEvents }. Any list may be missing.
  * Returns { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, overrides, programs,
- * programDays, messageTemplates, words }.
+ * programDays, messageTemplates, calendarEvents, words }.
  * Daily child counts are never read (R26, D92): Salesforce keeps any there are, unused (DATA-26).
  * The records are one location's (DATA-39), so there is at most one center record.
  */
@@ -59,8 +59,6 @@ export function toCenterData(raw = {}) {
             kvellEmail: center.Kvell_Email__c,
             // The items of the first setup marked done on Today, which have moved to Setup (SETUP-106).
             setupDone: (center.Setup_Done__c ?? '').split(';').map((k) => k.trim()).filter(Boolean),
-            // SETUP-155 (D158): the events a school-calendar file added days for, one a line.
-            calendarEvents: center.Calendar_Events__c ?? null,
             specialDays: list('specialDays').map((d) => ({
                 id: d.Id,
                 date: d.Date__c,
@@ -233,6 +231,17 @@ export function toCenterData(raw = {}) {
             body: t.Body__c ?? '',
             fields: (t.Fields__c ?? '').split('\n').map((f) => f.trim()).filter(Boolean)
         })),
+        // SETUP-155 (D158): the events of the school's calendar a file added days for, one per event per school
+        // year, so the next version of the file shows days removed here by hand. Never shown; not read by the rules.
+        calendarEvents: list('calendarEvents').map((e) => ({
+            id: e.Id,
+            name: e.Name ?? '',
+            key: e.Event_Key__c ?? '',
+            first: e.First_Day__c ?? null,
+            last: e.Last_Day__c ?? null,
+            eventPrint: e.Event_Print__c ?? '',
+            datesPrint: e.Dates_Print__c ?? ''
+        })),
         // The link records' own ids, so a change to a room's age groups or a special day's rooms can
         // add and remove exactly the links that changed.
         links: {
@@ -288,6 +297,7 @@ const API_NAMES = {
     program: 'Kvell_Program__c',
     programDay: 'Kvell_Program_Day__c',
     messageTemplate: 'Kvell_Message_Template__c',
+    calendarEvent: 'Kvell_Calendar_Event__c',
     roomAgeGroup: 'Kvell_Room_Age_Group__c',
     specialDayRoom: 'Kvell_Special_Day_Room__c'
 };
@@ -320,8 +330,7 @@ const FIELDS = {
         absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null,
         channels: ['Channels__c', (list) => list.map(channelName).join(';')], defaultChannel: ['Default_Channel__c', channelName],
         kvellEmail: ['Kvell_Email__c', (v) => v || null],
-        setupDone: ['Setup_Done__c', (list) => list.join(';') || null],
-        calendarEvents: ['Calendar_Events__c']
+        setupDone: ['Setup_Done__c', (list) => list.join(';') || null]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
     room: {
@@ -379,6 +388,11 @@ const FIELDS = {
     messageTemplate: {
         name: ['Name'], kind: ['Kind__c', (k) => TEMPLATE_KIND_NAMES[k] ?? k], subject: ['Subject__c', (v) => v || null], body: ['Body__c'],
         fields: ['Fields__c', (list) => (list.length ? list.join('\n') : null)]
+    },
+    // SETUP-155 (D158): an event a school-calendar file added days for, in one school year.
+    calendarEvent: {
+        name: ['Name'], key: ['Event_Key__c'], first: ['First_Day__c'], last: ['Last_Day__c'],
+        eventPrint: ['Event_Print__c'], datesPrint: ['Dates_Print__c']
     },
     // A link's own record, for a center loaded whole (core/preview/asRecords.js); a change sets links through the door (toDoorSteps).
     roomAgeGroup: { roomId: ['Room__c'], ageGroupId: ['Age_Group__c'] },

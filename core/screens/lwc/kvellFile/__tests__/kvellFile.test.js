@@ -341,12 +341,14 @@ describe('SETUP-150 SETUP-155 the school calendar\'s marks in a Kvell file', () 
         const MARK = '1 e1 d1 uid:a@school.example';
         const data = everything();
         data.center.specialDays = [...data.center.specialDays, { id: 'sd2', date: '2026-12-21', label: 'Winter break', closed: true, skippedDates: [], roomIds: [], fromCalendar: MARK }];
-        data.center.calendarEvents = `2026-12-21 2026-12-21 e1 d9 uid:a@school.example`; // SETUP-155
+        data.calendarEvents = [{ id: 'ce1', name: 'Winter break', key: 'uid:a@school.example', first: '2026-12-21', last: '2026-12-21', eventPrint: 'e1', datesPrint: 'd9' }]; // SETUP-155
         const { door, location, file } = await saved(data);
         expect(file.records.specialDays.map((d) => [d.label, d.fromCalendar ?? null]).sort()).toEqual([['Closed', null], ['Winter break', MARK]]);
         const { location: other } = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'Second Example', from: location });
         const opened = door.records.specialDays.filter((d) => d.Center__c === other);
         expect(opened.map((d) => [d.Name, d.From_Calendar__c ?? null]).sort()).toEqual([['Closed', null], ['Winter break', MARK]]);
-        expect(door.records.centers.find((c) => c.Id === other).Calendar_Events__c).toBe('2026-12-21 2026-12-21 e1 d9 uid:a@school.example');
+        expect(file.records.calendarEvents.map((a) => [a.key, a.first, a.datesPrint])).toEqual([['uid:a@school.example', '2026-12-21', 'd9']]);
+        const events = door.records.calendarEvents.filter((a) => a.Center__c === other);
+        expect(events.map((a) => [a.Name, a.Event_Key__c, a.First_Day__c, a.Last_Day__c, a.Event_Print__c, a.Dates_Print__c])).toEqual([['Winter break', 'uid:a@school.example', '2026-12-21', '2026-12-21', 'e1', 'd9']]);
     });
 });

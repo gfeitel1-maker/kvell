@@ -12,7 +12,7 @@ if (centers.size() != 1) {
     List<String> problems = new List<String>();
     for (String o : new List<String>{
         'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Teacher__c', 'Kvell_Special_Day__c', 'Kvell_Program__c',
-        'Kvell_Program_Day__c', 'Kvell_Message_Template__c', 'Kvell_Request__c', 'Kvell_Change__c'
+        'Kvell_Program_Day__c', 'Kvell_Message_Template__c', 'Kvell_Calendar_Event__c', 'Kvell_Request__c', 'Kvell_Change__c'
     }) {
         // Salesforce changes at most 10,000 records in one run; a second run takes the rest.
         Integer room = 9000 - filled - problems.size();

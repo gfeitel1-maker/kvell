@@ -5,7 +5,7 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 
 | Object | Holds | Parent |
 |---|---|---|
-| `Kvell_Center__c` | A location (D119): hours, open weekdays, words (JSON), absence reasons (one per line), default channel, the events school-calendar files added days for (`Calendar_Events__c`, one a line, D158), the first setup's items marked done (`Setup_Done__c`, keys separated by semicolons, SETUP-106) | none |
+| `Kvell_Center__c` | A location (D119): hours, open weekdays, words (JSON), absence reasons (one per line), default channel, the first setup's items marked done (`Setup_Done__c`, keys separated by semicolons, SETUP-106) | none |
 | `Kvell_Age_Group__c` | Children per teacher, nap children per teacher | Location |
 | `Kvell_Room__c` | Display order, active, child count (upper limit), nap start and end | Location |
 | `Kvell_Room_Age_Group__c` | One age group of a room (several allowed, strictest wins) | Room |
@@ -21,6 +21,7 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 
 | `Kvell_Message__c` | A message to a teacher: date (blank for one the admin wrote about no day, MSG-49), kind (New, Update, or Written by the admin), subject, text, Kvell's text, channel, status, who sent it | Teacher |
 | `Kvell_Message_Template__c` | The center's message wording (D116): kind (Change, Update, Back: the wording of Kvell's own drafts; Own: a ready-made message), name, subject, text with fill-in fields in braces, a ready-made message's own fill-in fields (one per line) | Location |
+| `Kvell_Calendar_Event__c` | An event of the school's calendar that a file added days for, one per event per school year (D158, SETUP-155): its key, the first and last day it added, and fingerprints of the event and of its days. Never shown; it lets the next version of the file see days removed by hand | Location |
 
 The change history and the support log are `Kvell_Change__c` and `Kvell_Support_Log__c` (R16, HIST);
 time-off requests are `Kvell_Request__c`. A change and a request belong to a location; the support
@@ -150,6 +151,7 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 | `programDays` | `{ id, programId, date, repeatUntil, skippedDates, start, end }`: a program placed on a date, repeating weekly as a special day does (R27); blank times are the program's usual ones |
 | `words` | the center's renamed words (not read by the rules; for the screens) |
 | `messageTemplates` | `{ id, name, kind: 'change' / 'update' / 'back' / 'own', subject, body, fields }`: the center's message wording (not read by the rules; for messages, D116) |
+| `calendarEvents` | `{ id, name, key, first, last, eventPrint, datesPrint }`: the events of the school's calendar a file added days for, one per event per school year (not read by the rules; for the calendar file, SETUP-155) |
 
 A missing `active` means active. Anything that doesn't fit is shown as a problem, never dropped
 quietly (docs/rules.md, "Problem kinds").

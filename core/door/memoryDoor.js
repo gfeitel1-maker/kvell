@@ -36,11 +36,11 @@ const LISTS = {
     Kvell_Daily_Count__c: 'dailyCounts', Kvell_Teacher__c: 'teachers', Kvell_Usual_Block__c: 'usualBlocks', Kvell_Absence__c: 'absences',
     Kvell_Cover__c: 'covers', Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms', Kvell_Request__c: 'requests',
     Kvell_Message__c: 'messages', Kvell_Override__c: 'overrides', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays',
-    Kvell_Message_Template__c: 'messageTemplates'
+    Kvell_Message_Template__c: 'messageTemplates', Kvell_Calendar_Event__c: 'calendarEvents'
 };
 const DATED = ['absences', 'covers', 'overrides']; // read only in the dates asked for
 // The records that say their location themselves; every other hangs off a teacher, a room or a special day (docs/data.md).
-const OWN = new Set(['ageGroups', 'rooms', 'teachers', 'specialDays', 'programs', 'programDays', 'messageTemplates', 'requests']);
+const OWN = new Set(['ageGroups', 'rooms', 'teachers', 'specialDays', 'programs', 'programDays', 'messageTemplates', 'calendarEvents', 'requests']);
 const CREATED = ['Kvell_Request__c', 'Kvell_Override__c']; // read with who made them and when
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const REPEATS = { 'Every Week': 'weekly', 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 'Every 4 Weeks': 'every4', 'On Chosen Dates': 'dates' };

@@ -10,7 +10,7 @@ public with sharing class KvellFile {
 
     /** Each list of a file: the object, and the fields kvellRecords reads (salesforce/metadata.test.js checks them). */
     private static final Map<String, List<String>> LISTS = new Map<String, List<String>>{
-        'centers' => new List<String>{ 'Kvell_Center__c', 'Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c, Absence_Reasons__c, Channels__c, Default_Channel__c, Setup_Done__c, Calendar_Events__c' },
+        'centers' => new List<String>{ 'Kvell_Center__c', 'Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c, Absence_Reasons__c, Channels__c, Default_Channel__c, Setup_Done__c' },
         'ageGroups' => new List<String>{ 'Kvell_Age_Group__c', 'Name, Children_Per_Teacher__c, Nap_Children_Per_Teacher__c' },
         'rooms' => new List<String>{ 'Kvell_Room__c', 'Name, Display_Order__c, Active__c, Child_Count__c, Nap_Start__c, Nap_End__c, Open_Time__c, Close_Time__c' },
         'roomAgeGroups' => new List<String>{ 'Kvell_Room_Age_Group__c', 'Room__c, Age_Group__c' },
@@ -26,6 +26,7 @@ public with sharing class KvellFile {
         'requests' => new List<String>{ 'Kvell_Request__c', 'Teacher__c, Source__c, Kind__c, Status__c, Text__c, From__c, Start_Date__c, End_Date__c, Start_Time__c, End_Time__c, Checked__c, Replaces__c, Separate__c, CreatedDate' },
         'messages' => new List<String>{ 'Kvell_Message__c', 'Teacher__c, Date__c, Subject__c, Body__c, Kvell_Text__c, Before__c, Status__c, Channel__c, Kind__c, Edited__c, Edited_By__r.FirstName, Changed_Since_Edit__c, Sent_At__c, Sent_By__r.Name, Result__c' },
         'messageTemplates' => new List<String>{ 'Kvell_Message_Template__c', 'Name, Kind__c, Subject__c, Body__c, Fields__c' },
+        'calendarEvents' => new List<String>{ 'Kvell_Calendar_Event__c', 'Name, Event_Key__c, First_Day__c, Last_Day__c, Event_Print__c, Dates_Print__c' },
         'changes' => new List<String>{ 'Kvell_Change__c', 'Label__c, Area__c, Action__c, From_File__c, CreatedDate, CreatedBy.Name' }
     };
 

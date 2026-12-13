@@ -31,7 +31,7 @@ private class KvellLocationsTest {
     private static void removeEverything() {
         for (String o : new List<String>{
             'Kvell_Cover__c', 'Kvell_Usual_Block__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Special_Day__c', 'Kvell_Request__c',
-            'Kvell_Message_Template__c', 'Kvell_Teacher__c', 'Kvell_Room_Age_Group__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Center__c'
+            'Kvell_Message_Template__c', 'Kvell_Calendar_Event__c', 'Kvell_Teacher__c', 'Kvell_Room_Age_Group__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Center__c'
         }) {
             delete Database.query('SELECT Id FROM ' + o);
         }
