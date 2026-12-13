@@ -294,9 +294,9 @@ export default class KvellCoverPanel extends LightningElement {
             // ACT-77 (D163): a stand-in's cover is taken out with the rest of their day in that teacher's place.
             if (c.standIn) {
                 const label = `Take ${name} out of ${c.standIn}'s place`;
-                return { id: c.id, name, times, confirming: this.confirming === c.id, removeLabel: label, question: `${label}?`, button: 'Take out' };
+                return { id: c.id, name, times, place: `In ${c.standIn}'s place`, confirming: this.confirming === c.id, asking: String(this.confirming === c.id), removeLabel: label, question: `${label}?`, button: 'Take out' };
             }
-            return { id: c.id, name, times, confirming: this.confirming === c.id, removeLabel: `Remove ${name}'s ${word('cover', this.words)}, ${times}`, question: this.removeQuestion, button: 'Remove' };
+            return { id: c.id, name, times, place: '', confirming: this.confirming === c.id, asking: String(this.confirming === c.id), removeLabel: `Remove ${name}'s ${word('cover', this.words)}, ${times}`, question: this.removeQuestion, button: 'Remove' };
         });
     }
 

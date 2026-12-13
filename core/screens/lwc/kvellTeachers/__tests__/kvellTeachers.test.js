@@ -323,8 +323,10 @@ describe('a teacher\'s details', () => {
         expect(options()).toEqual([['', "The center's default (Email)"], ['email', 'Email'], ['copy', 'Copy']]);
         expect(shown()).toBe('');
         expect($(el, '[data-field="preferredChannel"]').closest('label').querySelector('span').textContent).toBe('How they get messages');
+        // Said only when it applies: by email with no address (Ana has none here).
         expect($(el, '[id^="channel-hint"]').textContent).toBe('Email needs an email address.');
         await type(el, '[data-field="preferredChannel"]', 'copy');
+        expect($(el, '[id^="channel-hint"]').textContent).toBe('');
         expect(changes(saved)[0].record).toMatchObject({ id: 't-ana', preferredChannel: 'copy' });
         await choose(el, 't-dov');
         expect([options().at(-1), shown()]).toEqual([['vonage', 'Vonage (not set up)'], 'vonage']);
@@ -334,7 +336,11 @@ describe('a teacher\'s details', () => {
         await choose(none, 't-ana');
         expect([...none.shadowRoot.querySelector('[data-field="preferredChannel"]').options].map((o) => o.textContent)).toEqual(["The center's default (Copy)"]);
         await type(none, '[data-field="name"]', '');
-        expect(none.shadowRoot.querySelector('[id^="channel-hint"]').textContent).toBe('Email needs an email address.');
+        expect(none.shadowRoot.querySelector('[id^="channel-hint"]').textContent).toBe('');
+        // By email with an address filled in: nothing to say.
+        const mailed = render({ ...data, teachers: data.teachers.map((t) => (t.id === 't-ana' ? { ...t, email: 'ana@center.test' } : t)) });
+        await choose(mailed, 't-ana');
+        expect(mailed.shadowRoot.querySelector('[id^="channel-hint"]').textContent).toBe('');
     });
 
     test('TEACH-4 moving to another teacher shows that teacher\'s own role, not the one picked before (which saved)', async () => {

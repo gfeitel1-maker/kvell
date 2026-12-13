@@ -4,6 +4,7 @@
         <h3 class="kv-title head" tabindex="-1" data-focus="heading">{heading}</h3>
         <template lwc:if={hasStandIn}>
             <p class="kv-label" data-note="stand-in">{standInText}</p>
+            <p lwc:if={uncoveredText} class="kv-label kv-warning" data-note="uncovered">{uncoveredText}</p>
             <div class="kv-actions" lwc:if={confirming}>
                 <span class="kv-label">{question}</span>
                 <button class="kv-button kv-button_small kv-focus" data-action="take-out" aria-label={takeOutLabel} disabled={busy} onclick={handleTakeOut}>Take out</button>
@@ -21,29 +22,41 @@
                 <!-- Grouped by the facts for the day's times, alphabetical within each group; nobody ranked or suggested (D23). -->
                 <template for:each={groups} for:item="group">
                     <div key={group.key} class="group" data-group={group.key}>
-                        <h4 class="kv-label group-head" id={group.headingId} aria-label={group.spoken}>{group.title}</h4>
-                        <ul class="options" aria-labelledby={group.headingId}>
+                        <div class="group-head">
+                            <h4 class="kv-label" id={group.headingId} aria-label={group.spoken}>{group.title}</h4>
+                            <button lwc:if={group.canToggle} class="kv-button kv-button_text kv-focus" data-action="toggle-group" data-group={group.key}
+                                aria-expanded={group.expanded} aria-controls={group.listId} aria-label={group.toggleLabel} onclick={handleToggleGroup}>{group.toggleText}</button>
+                        </div>
+                        <ul lwc:if={group.open} class="options" id={group.listId} aria-labelledby={group.headingId}>
                             <template for:each={group.rows} for:item="row">
                                 <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
                                     <div class="option-text">
-                                        <span class="option-name">{row.name}</span>
-                                        <ul class="facts kv-muted" id={row.factsId}>
-                                            <template for:each={row.facts} for:item="fact">
-                                                <li key={fact.key} data-fact={fact.key}>{fact.text}</li>
-                                            </template>
-                                        </ul>
-                                        <ul lwc:if={row.hasLost} class="facts">
-                                            <template for:each={row.lost} for:item="line">
-                                                <li key={line.key} class="kv-warning">{line.text}<span class="when">{line.when}</span>{line.after}</li>
-                                            </template>
-                                        </ul>
-                                        <ul lwc:if={row.hasEffects} class="facts effects">
-                                            <template for:each={row.effects} for:item="effect">
-                                                <li key={effect.key} class="effect">{effect.text}<span class="when">{effect.when}</span></li>
-                                            </template>
-                                        </ul>
+                                        <div class="name-line">
+                                            <span class="option-name">{row.name}</span>
+                                            <button class="kv-button kv-button_text kv-focus details-toggle" data-action="details" data-teacher-id={row.teacherId}
+                                                aria-expanded={row.expanded} aria-controls={row.detailsId} aria-label={row.detailsLabel} onclick={handleDetails}>{row.detailsText}</button>
+                                        </div>
+                                        <p class="summary kv-muted" id={row.summaryId} data-fact="summary">{row.summary}<span lwc:if={row.affects} class="when">{row.affects}</span></p>
+                                        <p lwc:if={row.note} class="summary kv-warning" id={row.noteId} data-fact="uncovered">{row.note}</p>
+                                        <div lwc:if={row.open} id={row.detailsId} class="details" data-details={row.teacherId}>
+                                            <ul class="facts kv-muted">
+                                                <template for:each={row.lines} for:item="line">
+                                                    <li key={line.key} data-fact={line.key}>{line.text}</li>
+                                                </template>
+                                            </ul>
+                                            <ul lwc:if={row.hasLost} class="facts">
+                                                <template for:each={row.lost} for:item="line">
+                                                    <li key={line.key} class="kv-warning">{line.text}<span class="when">{line.when}</span>{line.after}</li>
+                                                </template>
+                                            </ul>
+                                            <ul lwc:if={row.hasEffects} class="facts effects">
+                                                <template for:each={row.effects} for:item="effect">
+                                                    <li key={effect.key} class="effect">{effect.text}<span class="when">{effect.when}</span></li>
+                                                </template>
+                                            </ul>
+                                        </div>
                                     </div>
-                                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-teacher-id={row.teacherId} aria-label={row.label} aria-describedby={row.factsId} disabled={busy} onclick={handlePut}>Put in</button>
+                                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="put-in" data-teacher-id={row.teacherId} aria-label={row.label} aria-describedby={row.describedBy} disabled={row.cannot} onclick={handlePut}>Put in</button>
                                 </li>
                             </template>
                         </ul>

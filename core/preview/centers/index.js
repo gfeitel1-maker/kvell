@@ -13,7 +13,7 @@ export const DEFAULT_CENTER = 'demo';
 
 /** key: { label (for the picker), about (one line for the banner), build(day) }. */
 export const EXAMPLE_CENTERS = Object.freeze({
-    demo: { label: 'Demo center', about: '30 rooms, 95 teachers, all full days, two leads and an assistant in every room.', build: () => demoCenter() },
+    demo: { label: 'Demo center', about: '30 rooms, 97 teachers (a substitute and an admin among them), all full days, two leads and an assistant in every room.', build: () => demoCenter() },
     small: { label: 'Small center', about: '6 rooms, 14 teachers: part-timers on mornings only, a float who covers lunches.', build: smallExampleCenter },
     split: { label: 'Split shifts', about: '6 rooms: split shifts, a teacher in two rooms, a Twos and Threes room, an early room and a late room.', build: splitExampleCenter },
     large: { label: 'Large center', about: '60 rooms in two buildings, 140 teachers with substitutes, short Fridays, one room shut on Wednesday afternoons.', build: largeExampleCenter },

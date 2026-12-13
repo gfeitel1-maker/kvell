@@ -59,6 +59,14 @@ describe('the example centers', () => {
         expect(personName(0)).toBe('Ari Acornvale');
     });
 
+    test.each(KEYS)('the banner\'s counts for %s match its data (rooms, teachers)', (key) => {
+        const { about } = EXAMPLE_CENTERS[key];
+        const data = exampleCenter(key);
+        const said = (noun) => Number(about.match(new RegExp(`(\\d+) ${noun}\\b`))?.[1] ?? NaN);
+        if (/\d+ rooms/.test(about)) expect([key, said('rooms')]).toEqual([key, data.rooms.length]);
+        if (/\d+ teachers/.test(about)) expect([key, said('teachers')]).toEqual([key, data.teachers.length]);
+    });
+
     test('the same input gives the same center', () => {
         for (const key of KEYS) expect(exampleCenter(key)).toEqual(exampleCenter(key));
     });

@@ -24,7 +24,7 @@ describe('SHOW-161 a stand-in on Today', () => {
         // Its Put in reaches the frame as any change does.
         const saved = jest.fn();
         el.addEventListener('save', saved);
-        standIn(el).shadowRoot.querySelector('button[data-teacher-id="t-cara"]').click();
+        standIn(el).shadowRoot.querySelector('[data-action="put-in"][data-teacher-id="t-cara"]').click();
         await flush();
         expect(saved.mock.calls[0][0].detail.change).toMatchObject({ type: 'standIn', standIn: { teacherId: 't-cara', standsInFor: 't-ben', date: MONDAY } });
         rowsOf(el, 'out')[0].click();
