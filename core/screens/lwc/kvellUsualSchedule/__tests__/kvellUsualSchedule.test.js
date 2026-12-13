@@ -1,4 +1,4 @@
-import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
+import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm, planNotReturning } from 'c/kvellUsualSchedule';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (core/preview/testCenters). Today is Monday 7 December 2026.
@@ -185,5 +185,99 @@ describe('TEACH-40 what can be moved, and how a block is named', () => {
 
     test('an intent Kvell does not know is a mistake in the screen, not a refusal', () => {
         expect(() => plan({ action: 'shuffle' })).toThrow('Unknown usual-schedule action: shuffle');
+    });
+});
+
+describe('TEACH-58 a usual week changed for a new school year takes effect from its first day (D153)', () => {
+    const FIRST = '2027-01-04';
+    const inNewYear = (intent, data = center()) => planChange(data, FIRST, intent, MONDAY);
+
+    test('TEACH-58 a change to a block in use ends it the day before the first day and starts the new one on it, said with that day', () => {
+        const out = inNewYear(form({ id: 'm1', roomId: 'r-pre', weekday: '1' }));
+        expect(out.said).toBe('Changing it from Jan 4.');
+        expect(out.change.changes).toEqual([
+            save({ teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 1, start: '08:00', end: '12:00', effectiveFrom: FIRST }),
+            save({ id: 'm1', effectiveUntil: '2027-01-03' })
+        ]);
+        // A new block starts on the first day; a block ending before it isn't on the week then.
+        expect(inNewYear(form({})).change).toEqual(save({ teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 2, start: '08:00', end: '12:00', effectiveFrom: FIRST }));
+        expect(currentBlocks(center(), 't-ana', FIRST).map((b) => b.id)).toEqual(['m1', 'm2', 'm3', 'f1']);
+    });
+
+    test('TEACH-58 Remove, Move and Copy the first day say the first day, not today', () => {
+        expect(inNewYear({ action: 'remove', blockId: 'm1' })).toEqual({ ok: true, change: save({ id: 'm1', effectiveUntil: '2027-01-03' }), said: 'Removing it from Jan 4.' });
+        expect(inNewYear({ action: 'move', blockId: 'm1', to: { weekday: 3, start: '08:00', end: '12:00' } }).said).toBe('Moving Toddlers to Wednesday, 8:00 AM to 12:00 PM, from Jan 4.');
+        expect(inNewYear({ action: 'copyFirstDay', teacherId: 't-ana' }).said).toBe('Copying Monday to the other weekdays from Jan 4.');
+        // Without a new school year, the words are today's as always.
+        expect(plan({ action: 'remove', blockId: 'm1' }).said).toBe('Removing it from today on.');
+    });
+});
+
+describe('SETUP-110 who isn\'t returning for a new school year (D153)', () => {
+    const FIRST = '2027-01-04';
+
+    test('SETUP-110 for a later first day: each one\'s blocks then end the day before it (or are removed), and they are inactive from it; nobody is deleted', () => {
+        const out = planNotReturning(center(), MONDAY, FIRST, ['t-ana']);
+        expect(out).toEqual({
+            ok: true,
+            inactiveNow: false,
+            said: 'Saving 1 teacher not returning from Jan 4.',
+            changed: ['t-ana'],
+            unchanged: [],
+            covers: [],
+            coversTo: '2027-02-04',
+            change: {
+                type: 'saveRecords',
+                how: 'notReturning',
+                startDate: FIRST,
+                teacherIds: ['t-ana'],
+                changes: [
+                    save({ id: 'm1', effectiveUntil: '2027-01-03' }),
+                    save({ id: 'm2', effectiveUntil: '2027-01-03' }),
+                    save({ id: 'm3', effectiveUntil: '2027-01-03' }),
+                    save({ id: 'f1', effectiveUntil: '2027-01-03' }),
+                    { type: 'saveRecord', kind: 'teacher', record: { id: 't-ana', inactiveFrom: FIRST } }
+                ]
+            }
+        });
+        const later = planNotReturning(center([{ id: 'n1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 5, start: '08:00', end: '12:00', effectiveFrom: '2027-02-01' }]), MONDAY, FIRST, ['t-ana']);
+        expect(later.change.changes.at(-2)).toEqual({ type: 'removeRecord', kind: 'usualBlock', id: 'n1' });
+        expect(later.change.changes.filter((c) => c.kind === 'teacher').map((c) => c.record)).toEqual([{ id: 't-ana', inactiveFrom: FIRST }]);
+    });
+
+    test('SETUP-110 one with nothing left to change is left out; covers from the first day on are counted, not changed', () => {
+        const data = center();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: FIRST } : t));
+        data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ben');
+        data.covers = [
+            { id: 'c0', teacherId: 't-ana', roomId: 'r-tod', date: '2027-01-03', start: '08:00', end: '09:00' },
+            { id: 'c1', teacherId: 't-ana', roomId: 'r-tod', date: FIRST, start: '08:00', end: '09:00' }
+        ];
+        const out = planNotReturning(data, MONDAY, FIRST, ['t-ana', 't-ben']);
+        expect([out.changed, out.unchanged, out.covers, out.change.teacherIds]).toEqual([['t-ana'], ['t-ben'], [{ teacherId: 't-ana', count: 1 }], ['t-ana']]);
+        expect(out.change.changes.some((c) => c.type === 'removeRecord' && c.kind === 'cover')).toBe(false);
+        expect(planNotReturning(data, MONDAY, FIRST, ['t-ben'])).toEqual({
+            ok: false,
+            why: 'Nothing needed changing: Ben Sample is already on no usual schedule and inactive from Jan 4.',
+            unchanged: ['t-ben']
+        });
+    });
+
+    test('SETUP-110 for a first day that is today: their blocks end yesterday and they are made inactive now', () => {
+        const out = planNotReturning(center(), MONDAY, MONDAY, ['t-ana', 't-ben']);
+        expect(out.inactiveNow).toBe(true);
+        expect(out.said).toBe('Making 2 teachers inactive from today.');
+        expect(out.change.changes.filter((c) => c.kind === 'teacher')).toEqual([
+            { type: 'saveRecord', kind: 'teacher', record: { id: 't-ana', active: false } },
+            { type: 'saveRecord', kind: 'teacher', record: { id: 't-ben', active: false } }
+        ]);
+        expect(out.change.changes.filter((c) => c.kind === 'usualBlock').map((c) => c.record?.id ?? c.id)).toEqual(['m1', 'm2', 'm3', 'f1']);
+    });
+
+    test('SETUP-110 nobody ticked, or only someone inactive or unknown, sends nothing and says why', () => {
+        const data = center();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false } : t));
+        expect(planNotReturning(data, MONDAY, FIRST, [])).toEqual({ ok: false, why: "Tick each teacher who isn't returning first.", unchanged: [] });
+        expect(planNotReturning(data, MONDAY, FIRST, ['t-ben', 'nobody']).ok).toBe(false);
     });
 });

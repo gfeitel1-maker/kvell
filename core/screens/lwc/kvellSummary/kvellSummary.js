@@ -2,6 +2,7 @@ import { word, Word } from 'c/kvellWords';
 import { NO_NAME } from 'c/kvellGrid';
 import { channelFor } from 'c/kvellMessages';
 import { roundUp } from 'c/kvellRoundUp';
+import { activeOn } from 'c/coverageRules';
 
 /**
  * D155: what still needs the admin on the screen where it is fixed (SHOW-150, SHOW-151, SHOW-156), in
@@ -42,7 +43,7 @@ export function roomsSummary(data, today) {
  * opens that teacher. The teachers in no room are the list's own (kvellTeachers adds them).
  */
 export function teachersSummary(data, today) {
-    const teachers = (data?.teachers ?? []).filter((t) => t.active !== false);
+    const teachers = (data?.teachers ?? []).filter((t) => activeOn(t, today)); // R5: as of today (D153)
     const noLead = needsOn(data, today, 'teachers');
     // As messages are really routed (channelFor, MSG-4, MSG-9): a teacher whose messages fall to Copy
     // only for want of an address, who would go by email if they had one.

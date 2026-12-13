@@ -220,7 +220,7 @@ private class KvellFileTest {
     }
 
     private static Boolean offered(String location) {
-        for (Object l : (List<Object>) KvellController.loadCenter(Date.newInstance(2026, 12, 1), Date.newInstance(2026, 12, 31), location).get('locations')) {
+        for (Object l : (List<Object>) KvellController.loadCenter(Date.newInstance(2026, 12, 1), Date.newInstance(2026, 12, 31), location, null).get('locations')) {
             Map<String, Object> one = (Map<String, Object>) l;
             if (String.valueOf(one.get('id')) == location) return (Boolean) one.get('removable');
         }

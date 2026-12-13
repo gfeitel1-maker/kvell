@@ -186,3 +186,12 @@ describe('SHOW-42 heads that line up and an absence that never reads as closed (
         expect(shared).toMatch(/\.kv-mark-absent > \.kv-on-mark \{\s*font-weight: 400;\s*color: var\(--kv-muted\);/);
     });
 });
+
+describe('R5 Coverage\'s Teachers view on a day before a leaver\'s last', () => {
+    test('R5 SHOW-42 one inactive from a later day (D153) shows on the days they still work, not from that day', () => {
+        const data = smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: '2026-12-14' } : t)) });
+        expect(all(render(data, MONDAY), '.teacher-name').map((b) => b.textContent)).toContain('Ben Sample');
+        clearPage();
+        expect(all(render(data, '2026-12-14'), '.teacher-name').map((b) => b.textContent)).not.toContain('Ben Sample');
+    });
+});

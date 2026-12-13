@@ -1225,3 +1225,15 @@ describe('SETUP-103 ACCESS-48 removing an empty location', () => {
         expect(inApp(el, '[data-note="frame"]').textContent).toContain("Cedar Example is no longer available.");
     });
 });
+
+describe('DATA-43 a new school year belongs to one location', () => {
+    test('DATA-43 SHOW-137 a first day chosen at one location is not carried to another', async () => {
+        const el = await opened();
+        app(el).dispatchEvent(new CustomEvent('newyear', { detail: { from: '2027-09-01' } }));
+        await settle();
+        expect(loadCenter.mock.calls.at(-1)[0].firstDay).toBe('2027-09-01');
+        await choose(el, 'maple');
+        expect(loadCenter.mock.calls.at(-1)[0]).toMatchObject({ locationId: 'maple' });
+        expect(loadCenter.mock.calls.at(-1)[0].firstDay).toBeUndefined();
+    });
+});

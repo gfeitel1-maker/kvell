@@ -60,6 +60,21 @@ afterEach(() => {
 });
 
 describe('Kvell in Salesforce', () => {
+    test('DATA-43 SETUP-109 a new school year\'s first day chosen: the records are read again with its first month of covers, and every read after; cleared, no more', async () => {
+        const el = render();
+        await flush();
+        app(el).dispatchEvent(new CustomEvent('newyear', { detail: { from: '2027-09-01' } }));
+        await flush();
+        expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-08', firstDay: '2027-09-01' });
+        const calls = loadCenter.mock.calls.length;
+        app(el).dispatchEvent(new CustomEvent('newyear', { detail: { from: '2027-09-01' } }));
+        await flush();
+        expect(loadCenter.mock.calls.length).toBe(calls);
+        app(el).dispatchEvent(new CustomEvent('newyear', { detail: { from: '' } }));
+        await flush();
+        expect(loadCenter.mock.calls.at(-1)[0].firstDay).toBeUndefined();
+    });
+
     test("ACT-1 ACT-3 loads a week before to five weeks after today, as the rules input, on the center's today", async () => {
         const el = render();
         await flush();

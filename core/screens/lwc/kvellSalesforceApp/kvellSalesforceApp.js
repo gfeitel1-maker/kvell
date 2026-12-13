@@ -154,6 +154,19 @@ export default class KvellSalesforceApp extends LightningElement {
         return event.currentTarget?.dataset?.visit !== undefined && Number(event.currentTarget.dataset.visit) !== this.visit.key;
     }
 
+    /**
+     * SETUP-109, DATA-43: a new school year's first day chosen or cleared on the screens: every read
+     * from now on brings its first month's covers too, and the records are read again for it now.
+     */
+    newYearFrom = '';
+    handleNewYear(event) {
+        if (this.isStale(event)) return;
+        const from = event.detail?.from || '';
+        if (from === this.newYearFrom) return;
+        this.newYearFrom = from;
+        if (this.data?.range) this.load(this.centeredOn());
+    }
+
     handleSwitchLocation(event) {
         if (!this.isStale(event)) this.goTo(event.detail.id);
     }
@@ -208,6 +221,7 @@ export default class KvellSalesforceApp extends LightningElement {
         this.newest = null;
         this.failed = null;
         this.saver = this.newSaver(this.here);
+        this.newYearFrom = ''; // DATA-43: a new school year's first day is one location's, never carried to another
         this.queue = Promise.resolve();
         this.saving = 0;
         this.data = undefined;
@@ -341,7 +355,8 @@ export default class KvellSalesforceApp extends LightningElement {
         const { here } = this;
         this.loading = { from, to };
         try {
-            const answer = await loadCenter({ fromDate: from, toDate: to, locationId: here.id });
+            // DATA-43: with a new school year being prepared, its first month's covers come too.
+            const answer = await loadCenter({ fromDate: from, toDate: to, locationId: here.id, firstDay: this.newYearFrom || undefined });
             if (ticket !== this.latest) return;
             const arrived = answer?.location ?? undefined;
             const last = this.nameOf(here.id) ?? here.name;

@@ -1,0 +1,46 @@
+<template>
+    <div class="new-year">
+        <!-- SETUP-109 (D153): the first day, then what it means, said once; nothing before it changes. -->
+        <c-kvell-date-field data-field="from" label="First day of the new school year" hint="Today or later" value={fieldValue} today={today} min={today}
+            error={dateError} onchange={chooseDate}></c-kvell-date-field>
+
+        <template lwc:if={hasFrom}>
+            <p class="kv-box kv-box_quiet plain" data-plain>{plainText}</p>
+            <div class="kv-actions actions">
+                <button class="kv-button kv-button_secondary kv-focus" data-action="import" onclick={openImport}>{importLabel}</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="teachers" onclick={openTeachers}>{teachersLabel}</button>
+                <button class="kv-button kv-button_text kv-focus" data-action="back-to-today" onclick={backToToday}>Back to today</button>
+            </div>
+
+            <!-- SETUP-110: who isn't returning, ticked, then confirmed; never a deletion. -->
+            <fieldset class="kv-fieldset leavers">
+                <legend>Who isn't returning</legend>
+                <p class="kv-label">{leaversHint}</p>
+                <template lwc:if={hasPeople}>
+                    <ul class="people">
+                        <template for:each={people} for:item="p">
+                            <li key={p.id}>
+                                <label class="kv-check">
+                                    <input type="checkbox" class="kv-focus" data-id={p.id} checked={p.checked} aria-describedby={p.describedBy} onchange={tick} />
+                                    <span>{p.name}</span>
+                                    <span lwc:if={p.note} id={p.noteId} class="kv-label note">{p.note}</span>
+                                </label>
+                            </li>
+                        </template>
+                    </ul>
+                </template>
+                <p lwc:else class="kv-empty">{noneText}</p>
+            </fieldset>
+            <div class="kv-actions">
+                <button class="kv-button kv-focus" data-action="leavers" aria-disabled={noneTicked} onclick={askLeavers}>{leaversLabel}</button>
+            </div>
+            <!-- The question names the group, so it is read as the confirm button takes focus (as Kvell's other ask-first lines). -->
+            <div lwc:if={asking} class="kv-ask" role="group" aria-labelledby="leavers-question" onkeydown={askKey}>
+                <p id="leavers-question" data-question>{question}</p>
+                <button class="kv-button kv-focus" data-action="leavers-yes" onclick={confirmLeavers}>{confirmLabel}</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="leavers-no" onclick={cancelAsk}>Cancel</button>
+            </div>
+        </template>
+        <p class="kv-status kv-label status" role="status">{status}</p>
+    </div>
+</template>

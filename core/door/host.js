@@ -75,13 +75,14 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
     }
 
     const methods = {
-        'KvellController.loadCenter': ({ fromDate, toDate, locationId }) => {
+        'KvellController.loadCenter': ({ fromDate, toDate, locationId, firstDay }) => {
             const real = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d); // never February 30
             const days = (Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`)) / 86400000;
             if (!real(fromDate) || !real(toDate) || !(days >= 0 && days <= 62)) {
                 throw refusal('Choose a date range of up to two months.');
             }
-            return door.load(fromDate, toDate, locationId || null);
+            // DATA-43: a new school year's first day, when one is held; anything else is none.
+            return door.load(fromDate, toDate, locationId || null, real(firstDay) ? firstDay : null);
         },
         'KvellController.applyChange': ({ change }) => door.apply(change),
         'KvellController.changesSince': async ({ since, locationId }) => {

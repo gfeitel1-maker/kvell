@@ -59,3 +59,25 @@ describe('SHOW-21 every screen in one frame, described once', () => {
         expect(q(el, 'c-kvell-teachers').teacherId ?? null).toBeNull();
     });
 });
+
+describe('TEACH-58 SETUP-109 a new school year\'s first day, held by the frame for this tab', () => {
+    test('TEACH-58 SETUP-109 the day chosen in Setup reaches Setup and Teachers; Back to today on Teachers clears it for both', async () => {
+        const el = createElement('c-kvell-app', { is: KvellApp });
+        el.data = smallCenter();
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        await flush();
+        q(el, 'c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'setup' } }));
+        await flush();
+        expect(q(el, 'c-kvell-setup').from).toBe('');
+        q(el, 'c-kvell-setup').dispatchEvent(new CustomEvent('newyear', { detail: { from: '2027-01-04' } }));
+        await flush();
+        expect(q(el, 'c-kvell-setup').from).toBe('2027-01-04');
+        q(el, 'c-kvell-setup').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
+        await flush();
+        expect(q(el, 'c-kvell-teachers').from).toBe('2027-01-04');
+        q(el, 'c-kvell-teachers').dispatchEvent(new CustomEvent('newyear', { detail: { from: '' } }));
+        await flush();
+        expect(q(el, 'c-kvell-teachers').from).toBe('');
+    });
+});

@@ -3,6 +3,9 @@ import { kvellHost, deliverHere, midnightIn, NO_EMAIL } from '../host.js';
 import { memoryDoor } from 'kvell-door/memoryDoor';
 import { recordsOf } from 'kvell-test/asRecords';
 import { smallCenter } from 'kvell-test/testCenters';
+import { toCenterData } from 'c/kvellRecords';
+import { windowAround } from 'c/coverageHeld';
+import { planNotReturning } from 'c/kvellUsualSchedule';
 
 const MESSAGES = [
     { id: 'm-mail', teacherId: 't-ana', date: '2026-12-07', subject: 'Monday', body: 'Text', status: 'draft', channel: 'email', kind: 'new' },
@@ -118,5 +121,44 @@ describe('Kvell here answers the screens as Salesforce does', () => {
         expect((await host.call('KvellController.sendMessages', { messageIds: [mail, copy], label: 'Sent 1 message' })).map((m) => m.Id)).toEqual([mail]);
         await expect(host.call('KvellController.sendMessages', { messageIds: [], label: 'x' })).rejects.toMatchObject({ body: { message: 'Choose a message to send.' } });
         await expect(host.call('KvellController.sendMessages', { messageIds: ['gone'], label: 'x' })).rejects.toMatchObject({ body: { message: expect.stringMatching(/^Nothing was sent/) } });
+    });
+});
+
+describe('DATA-43 a new school year prepared months ahead is held after any reload', () => {
+    // Today is Thursday 10 June 2027; the new school year starts Wednesday 1 September 2027.
+    const TODAY = '2027-06-10';
+    const FIRST = '2027-09-01';
+
+    test('DATA-43 a load around today brings usual blocks starting on the first day, and with the first day the covers in its first month only, not far absences; SETUP-110 can then end them', async () => {
+        const data = smallCenter();
+        data.usualBlocks = [
+            { ...data.usualBlocks[0], effectiveUntil: '2027-08-31' },
+            { id: 'b1-new', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 1, start: '08:00', end: '16:00', effectiveFrom: FIRST },
+            ...data.usualBlocks.slice(1)
+        ];
+        data.covers = [
+            { id: 'c-may', teacherId: 't-ana', roomId: 'r-tod', date: '2027-05-03', start: '08:00', end: '09:00' },
+            { id: 'c-sep', teacherId: 't-ana', roomId: 'r-tod', date: '2027-09-03', start: '08:00', end: '09:00' },
+            { id: 'c-oct', teacherId: 't-ana', roomId: 'r-pre', date: '2027-10-04', start: '08:00', end: '09:00' }
+        ];
+        data.absences = [{ id: 'a-sep', teacherId: 't-ben', date: '2027-09-03', start: '07:00', end: '18:00' }];
+        const { host, here } = setUp(data);
+        const { from, to } = windowAround(TODAY);
+        // With no new school year held, only the window's covers (none here).
+        const plain = toCenterData((await host.call('KvellController.loadCenter', { fromDate: from, toDate: to, locationId: here })).records);
+        expect(plain.covers).toEqual([]);
+        const loaded = await host.call('KvellController.loadCenter', { fromDate: from, toDate: to, locationId: here, firstDay: FIRST });
+        const held = toCenterData(loaded.records);
+        expect(held.usualBlocks.map((b) => b.id).sort()).toEqual(['b1', 'b1-new', 'b2', 'b3', 'b4']);
+        // Sep 1 to Oct 2: bounded both ways (October 4 is past it, May 3 before the window).
+        expect(held.covers.map((c) => c.id)).toEqual(['c-sep']);
+        expect(held.absences).toEqual([]);
+        // So who isn't returning, chosen in June for September, ends their far block and names their covers.
+        const plan = planNotReturning(held, TODAY, FIRST, ['t-ana']);
+        expect(plan.change.changes.map((c) => c.type === 'removeRecord' ? ['remove', c.id] : [c.record.id, c.record.effectiveUntil ?? c.record.inactiveFrom])).toEqual([
+            ['remove', 'b1-new'],
+            ['t-ana', FIRST]
+        ]);
+        expect([plan.covers, plan.coversTo]).toEqual([[{ teacherId: 't-ana', count: 1 }], '2027-10-02']);
     });
 });

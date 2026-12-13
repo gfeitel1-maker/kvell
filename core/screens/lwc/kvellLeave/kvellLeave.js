@@ -56,6 +56,7 @@ import {
     recordFormView,
     filterNoMatches
 } from './leaveAbsences';
+import { activeOn } from 'c/coverageRules';
 
 /** Said while a pasted request saves; it goes once the request opens. */
 const ADDING = 'Adding the request…';
@@ -192,7 +193,8 @@ export default class KvellLeave extends LightningElement {
         const wanted = String(asked.reason ?? '').trim().toLowerCase();
         const reason = this.reasons.find((r) => r.trim().toLowerCase() === wanted) ?? '';
         // A teacher found on Today (U8, SHOW-69): chosen when active, focus going on to the date.
-        const found = asked.teacherId && this.activeTeachers.some((t) => t.id === asked.teacherId);
+        // R5: active on the day asked for (D153).
+        const found = asked.teacherId && activeTeachers(this.teachers, asked.date || this.form.date || this._today).some((t) => t.id === asked.teacherId);
         this.openRecord(null, { ...this.emptyForm(), date: asked.date || this.form.date, reason, teacherId: found ? asked.teacherId : '' }, { fresh: true });
         this.focusNext = found ? null : '[data-panel="record"] [data-field="teacherId"]';
         this.focusDate = Boolean(found);
@@ -448,8 +450,9 @@ export default class KvellLeave extends LightningElement {
     }
 
     /** Active teachers by name, for choosing one. */
+    /** R5: those active on the day being recorded, else today (D153). */
     get activeTeachers() {
-        return activeTeachers(this.teachers);
+        return activeTeachers(this.teachers, this.form?.date || this._today);
     }
 
     // ---------- the switcher (D155) ----------
@@ -1223,7 +1226,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get recordSearchShown() {
-        return recordSearchShown(this.recordSearch, this.form.teacherId, this.editingId, this.teachers);
+        return recordSearchShown(this.recordSearch, this.form.teacherId, this.editingId, this.teachers, this.form.date || this._today);
     }
 
     /** The center's absence reasons, as Record absence offers them. */
@@ -1254,9 +1257,10 @@ export default class KvellLeave extends LightningElement {
         if (name === 'request') {
             const id = this.draft?.teacherId ?? '';
             // A teacher no longer active still shows as chosen rather than vanishing.
-            const inactive = this.teachers.some((t) => t.id === id && t.active === false);
+            const inactive = this.teachers.some((t) => t.id === id && !activeOn(t, this.draft?.startDate || this._today));
             const text = id ? `${this.teacherName(id)}${inactive ? ' (inactive)' : ''}` : '';
-            return { search: this.draftSearch ?? text, chosen: id, text, options: this.activeTeachers };
+            // R5: those active on the request's first day (D153).
+            return { search: this.draftSearch ?? text, chosen: id, text, options: activeTeachers(this.teachers, this.draft?.startDate || this._today) };
         }
         const text = this.teacherFilter ? this.teacherName(this.teacherFilter) : '';
         return { search: this.filterSearch ?? text, chosen: this.teacherFilter, text, options: [{ id: '', name: 'Everyone' }, ...teacherFilterOptions(this.absences, this.teachers, this.teacherFilter)] };

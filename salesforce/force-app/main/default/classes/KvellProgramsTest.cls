@@ -72,7 +72,7 @@ private class KvellProgramsTest {
         insert later;
         Map<String, List<SObject>> records;
         System.runAs(admin('Dana')) {
-            records = (Map<String, List<SObject>>) KvellController.loadCenter(SATURDAY, SATURDAY.addDays(6), null).get('records');
+            records = (Map<String, List<SObject>>) KvellController.loadCenter(SATURDAY, SATURDAY.addDays(6), null, null).get('records');
         }
         Assert.areEqual(2, records.get('programs').size());
         Set<Id> days = new Map<Id, SObject>(records.get('programDays')).keySet();

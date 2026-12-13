@@ -651,3 +651,27 @@ describe('TEACH-13 TEACH-53 the week named by the days it shows, and a lead said
         expect($(render(data, 't-ben'), '.facts').textContent).toBe('Assistant · qualified as lead');
     });
 });
+
+describe('TEACH-60 a teacher\'s week while a new school year is prepared', () => {
+    test('TEACH-60 says changes here start today and where to change who is where from the first day; nothing with no day or one that is today', async () => {
+        const el = mount('c-kvell-teacher-week', KvellTeacherWeek, { data: smallCenter(), today: MONDAY, teacherId: 't-ana', from: '2027-01-04' });
+        expect($(el, '[data-new-year]').textContent).toBe('Changes here start today. To change who is where from Monday, January 4, 2027, use Teachers.');
+        expect($(el, '[data-new-year]').getAttribute('role')).toBe('note');
+        el.from = MONDAY;
+        await flush();
+        expect($(el, '[data-new-year]')).toBeNull();
+        expect($(render(smallCenter(), 't-ana'), '[data-new-year]')).toBeNull();
+    });
+});
+
+describe('R5 a teacher\'s week for one inactive from a day (D153)', () => {
+    test('R5 TEACH-17 on or after that day: inactive, with no Make inactive or Record absence; before it: active, and the day said', () => {
+        const data = smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: MONDAY } : t)) });
+        const gone = render(data, 't-ben');
+        expect([$(gone, '.inactive')?.textContent, $(gone, '[data-action="inactive"]'), $(gone, '[data-action="absence"]')]).toEqual(['Inactive', null, null]);
+        clearPage();
+        const later = render(smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: '2027-01-04' } : t)) }), 't-ben');
+        expect($(later, '.inactive').textContent).toBe('Inactive from Mon, Jan 4, 2027');
+        expect([Boolean($(later, '[data-action="inactive"]')), Boolean($(later, '[data-action="absence"]'))]).toEqual([true, true]);
+    });
+});

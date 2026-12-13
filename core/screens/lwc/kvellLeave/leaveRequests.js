@@ -1,4 +1,4 @@
-import { openWeekdays } from 'c/coverageRules';
+import { openWeekdays, activeOn } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { readRequest, requestReason } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';
@@ -53,13 +53,21 @@ export function reasonTag(request, reasonNames, words) {
 
 /**
  * What is read from a request's text, as pasted text is when added (its sender, teacher, days, times
- * and reason): only an active teacher is matched (LEAVE-1); "to close" ends at the center's closing
+ * and reason): only a teacher active on its first day is matched (LEAVE-1, R5); "to close" ends at the center's closing
  * time (LEAVE-3); the reason is the closest of the center's own (LEAVE-70). Whether the text lists
  * separate days is shown from the text, never saved.
  */
 export function readFrom(text, day, data, reasonNames) {
-    const guess = readRequest(text, day, (data?.teachers ?? []).filter((t) => t.active !== false), data?.center?.closeTime, openWeekdays(data?.center), reasonNames);
+    const teachers = data?.teachers ?? [];
+    const read = (pool) => readRequest(text, day, pool, data?.center?.closeTime, openWeekdays(data?.center), reasonNames);
+    const guess = read(teachers.filter((t) => t.active !== false));
     delete guess.scattered;
+    // R5 (D153): matched only when active on the request's own first day (else the day it counts from).
+    // With no such single match (an address a former teacher shared, say), matched again over only
+    // those active that day.
+    const when = guess.startDate || guess.endDate || day;
+    const who = teachers.find((t) => t.id === guess.teacherId);
+    if (!who || !activeOn(who, when)) guess.teacherId = read(teachers.filter((t) => activeOn(t, when))).teacherId ?? null;
     return guess;
 }
 

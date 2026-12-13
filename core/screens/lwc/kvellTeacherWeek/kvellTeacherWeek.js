@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, toMinutes, toTime, checkTimes, blockAppliesOn, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, todayIn } from 'c/coverageRules';
+import { addDays, weekdayOf, toMinutes, toTime, checkTimes, blockAppliesOn, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, todayIn, activeOn, isDate } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, weekDays, closedDayText } from 'c/kvellGrid';
 import { placesById, placeName, coverPlaceId, coverPlaceFields, inPlaceOrder } from 'c/coveragePlaces';
@@ -133,7 +133,7 @@ export default class KvellTeacherWeek extends LightningElement {
         }
         const teacher = (this.input.data?.teachers ?? []).find((t) => t.id === settled.teacherId);
         const why = !value.ok && typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '';
-        if (teacher?.active === false) this.status = `${this.view.name} is now inactive.`;
+        if (teacher && !activeOn(teacher, this.input.today)) this.status = `${this.view.name} is now inactive.`;
         else this.status = `${this.view.name} is still active${why ? `: ${why}` : ''}.`;
     }
 
@@ -143,6 +143,17 @@ export default class KvellTeacherWeek extends LightningElement {
     }
     set today(value) {
         this.change({ today: value });
+    }
+
+    /** TEACH-60 (D153): a new school year's first day while one is prepared; this screen still works from today. */
+    @api from = '';
+
+    /** TEACH-60: said while a new school year is prepared, since changes here start today, not on its first day. */
+    get newYearNote() {
+        const { today } = this.input;
+        return typeof this.from === 'string' && today && this.from > today
+            ? `Changes here start today. To change who is where from ${longDate(this.from, today)}, use ${Word('teachers', this.input.data?.words)}.`
+            : '';
     }
 
     @api
@@ -878,7 +889,9 @@ export function buildWeek({ data, today, teacherId, offset }) {
     const facts = [role];
     // "qualified as lead" only when the role isn't lead, as the Teachers list says it (TEACH-1, U17).
     if (teacher.qualifiedLead && teacher.role !== 'lead') facts.push(`qualified as ${word('lead', words)}`);
-    const active = teacher.active !== false;
+    // R5 (D153): as of today; one stopping on a later day is still active now, and that day is said.
+    const active = activeOn(teacher, today);
+    const stops = active && isDate(teacher.inactiveFrom) ? `Inactive from ${shortDate(teacher.inactiveFrom, today)}` : '';
     const named = teacher.name?.trim();
     return {
         ready: true,
@@ -895,7 +908,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
         // No plural is made by adding "s" to the center's word (TEACH-24): "notes" carries it.
         problemsWord: `${Word('problem', words)} notes`,
         facts: facts.join(' · '),
-        inactiveNote: !active ? 'Inactive' : '',
+        inactiveNote: !active ? 'Inactive' : stops,
         // Named by the days it shows, first to last ("December 7 to 11, 2026"), as one room's week (U17).
         weekLabel: weekLabel(days[0].date, days[days.length - 1].date),
         // While the week containing today shows, "This week" is shown chosen (pressed, shaded with a full outline), never faded.

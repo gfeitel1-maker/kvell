@@ -49,7 +49,7 @@ describe('Salesforce records to rules input', () => {
         expect(data.words).toEqual({ room: 'classroom' });
         expect(data.rooms[0]).toEqual({ id: 'r1', name: 'Toddlers 1', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', openTime: null, closeTime: null, ageGroupIds: ['g1'] });
         expect(data.teachers.map((t) => t.role)).toEqual(['lead', 'assistant', 'float']);
-        expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100', preferredChannel: null });
+        expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, inactiveFrom: null, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100', preferredChannel: null });
         expect(data.teachers[1].qualifiedLead).toBe(false);
         expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', reason: 'Sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false, replacesId: undefined, separate: false, added: undefined }]);
         expect(data.links).toEqual({ roomAgeGroups: [{ id: 'x1', roomId: 'r1', ageGroupId: 'g1' }], specialDayRooms: [{ id: 'y1', specialDayId: 's1', roomId: 'r1' }] });
@@ -260,5 +260,14 @@ describe('DATA-27 a day taken off a repeat is named as that day removed', () => 
         expect(describeChange(skip([]), data).label).toBe('Changed Friday early close on Friday, December 11');
         // A special day not held (or held with no days off) is named all the same.
         expect(describeChange({ type: 'saveRecord', kind: 'specialDay', record: { id: 's9', skippedDates: ['2026-12-18'] } }, { words: {} }).label).toBe('Removed the special day on Friday, December 18 only');
+    });
+});
+
+describe('DATA-44 a teacher\'s Inactive From', () => {
+    test('DATA-44 read as inactiveFrom (blank is null) and written back as Inactive_From__c, cleared with null', () => {
+        const data = toCenterData({ teachers: [{ Id: 't1', Name: 'Ana Example', Active__c: true, Inactive_From__c: '2027-09-01' }, { Id: 't2', Name: 'Ben Sample', Active__c: true }] });
+        expect(data.teachers.map((t) => t.inactiveFrom)).toEqual(['2027-09-01', null]);
+        expect(toRecordFields('teacher', { id: 't1', inactiveFrom: '2027-09-01' }).fields).toEqual({ Id: 't1', Inactive_From__c: '2027-09-01' });
+        expect(toRecordFields('teacher', { id: 't1', inactiveFrom: null }).fields).toEqual({ Id: 't1', Inactive_From__c: null });
     });
 });

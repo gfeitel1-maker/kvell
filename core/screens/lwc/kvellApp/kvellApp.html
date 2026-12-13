@@ -110,7 +110,7 @@
                         <c-kvell-calendar lwc:if={isCalendarView} data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
                         <p lwc:elseif={isLoading} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
                         <p lwc:elseif={isUnworkable} class="loading kv-card kv-surface kv-notice" role="status">{unworkableNote}</p>
-                        <c-kvell-teacher-day lwc:elseif={isTeachersView} plan={plan} teachers={teachers} rooms={places} words={words} now={nowClock} closed-text={closedNote} next-open-day={nextOpen} onopenteacher={openTeacher} onopennextday={openNextOpenDay}></c-kvell-teacher-day>
+                        <c-kvell-teacher-day lwc:elseif={isTeachersView} plan={plan} teachers={allTeachers} rooms={places} words={words} now={nowClock} closed-text={closedNote} next-open-day={nextOpen} onopenteacher={openTeacher} onopennextday={openNextOpenDay}></c-kvell-teacher-day>
                         <div lwc:else class="body">
                             <c-kvell-daily-view
                                 class="day"
@@ -137,7 +137,7 @@
                                     options={options}
                                     covers={panelCovers}
                                     staffing={staffing}
-                                    teachers={teachers}
+                                    teachers={allTeachers}
                                     rooms={places}
                                     words={words}
                                     onchoose={chooseCover}
@@ -156,7 +156,7 @@
                 <c-kvell-rooms lwc:if={isRooms} query={query} data={data} today={today} saved={saved} room-id={target.roomId} age-group-id={target.ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay}>
                     <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}></c-kvell-heading>
                 </c-kvell-rooms>
-                <c-kvell-teachers lwc:if={isTeachers} query={query} data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay}>
+                <c-kvell-teachers lwc:if={isTeachers} query={query} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnewyear={setNewYear} onnavigate={navigate} onopenday={openDay}>
                     <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}></c-kvell-heading>
                 </c-kvell-teachers>
                 <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
@@ -169,7 +169,7 @@
                     <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}></c-kvell-heading></div>
                     <c-kvell-overview class="page-main" rows={overview} label={overviewLabel} onopen={openLocation}></c-kvell-overview>
                 </div>
-                <c-kvell-setup lwc:if={isSetup} data={data} today={today} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay}>
+                <c-kvell-setup lwc:if={isSetup} data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay}>
                     <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}></c-kvell-heading>
                 </c-kvell-setup>
                 <div lwc:if={isRoom} class={pageClass}>
@@ -178,7 +178,7 @@
                 </div>
                 <div lwc:if={isTeacher} class={pageClass}>
                     <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}></c-kvell-heading></div>
-                    <c-kvell-teacher-week class="page-main" data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
+                    <c-kvell-teacher-week class="page-main" data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
                 </div>
             </template>
             </div>
@@ -193,7 +193,7 @@
                 options={options}
                 covers={panelCovers}
                 staffing={staffing}
-                teachers={teachers}
+                teachers={allTeachers}
                 rooms={places}
                 words={words}
                 onchoose={chooseCover}

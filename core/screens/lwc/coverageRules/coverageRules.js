@@ -120,6 +120,31 @@ export function checkTimes(start, end) {
     return e > s ? null : 'endNotAfterStart';
 }
 
+/**
+ * R5 (D153): a teacher is active on a date unless marked inactive, or inactive from a day on or
+ * before it (`inactiveFrom`, set for one not returning at a new school year). Missing "active" means
+ * active. The one test every screen and the rules use.
+ */
+export function activeOn(teacher, date) {
+    if (!teacher || teacher.active === false) return false;
+    return !(isDate(teacher.inactiveFrom) && typeof date === 'string' && teacher.inactiveFrom <= date);
+}
+
+/**
+ * R5: the records with each teacher inactive from their `inactiveFrom` on, as of `today`: for the
+ * screens, which judge who is active by today. The same object when nobody's day has come, so
+ * nothing is planned again needlessly; one kept per data set and day otherwise.
+ */
+const asOfCache = new WeakMap();
+export function teachersAsOf(data, today) {
+    if (!data?.teachers || !today || !data.teachers.some((t) => t?.active !== false && isDate(t?.inactiveFrom) && t.inactiveFrom <= today)) return data;
+    const held = asOfCache.get(data);
+    if (held?.today === today) return held.out;
+    const out = { ...data, teachers: data.teachers.map((t) => (t?.active !== false && !activeOn(t, today) ? { ...t, active: false } : t)) };
+    asOfCache.set(data, { today, out });
+    return out;
+}
+
 /** A real calendar date written "YYYY-MM-DD" ("2026-02-30" is not one). */
 export function isDate(value) {
     try {
@@ -405,7 +430,8 @@ function prepare(data, date) {
     const seen = new Set();
     const early = { problems, seen };
     // R12: one record per id; a repeated id is kept once and shown. Missing "active" means active.
-    const teachers = uniqueById(early, data.teachers, 'teacher').map((t) => ({ ...t, active: t.active !== false }));
+    // R5 (D153): one inactive from a day (not returning at a new school year) is inactive from that day on.
+    const teachers = uniqueById(early, data.teachers, 'teacher').map((t) => ({ ...t, active: activeOn(t, date) }));
     const rooms = uniqueById(early, data.rooms, 'room').map((r) => ({ ...r, active: r.active !== false }));
     const ageGroups = uniqueById(early, data.ageGroups, 'ageGroup');
     const ctx = {

@@ -16,7 +16,7 @@
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, readDate, clock, shortDate } from 'c/kvellDateTime';
 import { emailError } from 'c/kvellFieldErrors';
-import { openWeekdays, blocksMeet, repeatLanding, splitDates, isDate, addDays, weekdayOf } from 'c/coverageRules';
+import { openWeekdays, blocksMeet, repeatLanding, splitDates, isDate, addDays, weekdayOf, activeOn } from 'c/coverageRules';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -396,9 +396,11 @@ const offMark = (t) => minutesOf(t) % 5 !== 0;
 
 /**
  * files: [{ fileName, sheets: [{ name, rows }] }] from kvellSheets. data: the records Kvell holds
- * (the rules input). answers: { questionId: value } given so far in this import.
+ * (the rules input). answers: { questionId: value } given so far in this import. `from`: the first day
+ * of a new school year (IMPORT-39, D153), today or later: every usual block the import changes takes
+ * effect from that day instead of today (the old ones end the day before it), so nothing before it changes.
  */
-export function planImport({ files, data, today, words, answers = {} }) {
+export function planImport({ files, data, today, from, words, answers = {} }) {
     const defs = sheetDefinitions(words);
     const w = (k) => word(k, words);
     const plan = {
@@ -412,7 +414,9 @@ export function planImport({ files, data, today, words, answers = {} }) {
             teachers: new Set((data?.teachers ?? []).map((t) => t.id)),
             blocks: new Set((data?.usualBlocks ?? []).map((b) => b.id))
         },
-        today
+        today,
+        // IMPORT-39: the day the import's usual blocks start: a new school year's first day, else today.
+        from: isDate(from) && (!today || from > today) ? from : today
     };
     plan.unread = [];
     const sources = { ageGroups: [], rooms: [], teachers: [], roster: [], usualWeek: [] };
@@ -753,7 +757,7 @@ function planTeachers(ctx, sources) {
     const held = ctx.data.teachers ?? [];
     const known = planRecords(ctx, sources, 'teachers', {
         one: 'teacher',
-        facts: (t) => [Word(t.role, ctx.words), t.email, t.active === false ? 'inactive' : ''].filter(Boolean).join(', '),
+        facts: (t) => [Word(t.role, ctx.words), t.email, !activeOn(t, ctx.today) ? 'inactive' : ''].filter(Boolean).join(', '),
         // A roster names a teacher once per room or set of days: their details come from their first row (IMPORT-33).
         repeatSaid: (r) => {
             if (r.section.kind !== 'roster') return true;
@@ -889,8 +893,10 @@ function repeatWords(block, today) {
  */
 function planBlocks(ctx, sources, rosterSources = []) {
     const today = ctx.today;
+    // IMPORT-39: Kvell's week as it stands on the day the import takes effect (today, or a new school year's first day).
+    const on = ctx.plan.from;
+    const current = (b) => !b.effectiveUntil || b.effectiveUntil >= on;
     const blocks = ctx.data.usualBlocks ?? [];
-    const current = (b) => !b.effectiveUntil || b.effectiveUntil >= today;
     const roomName = (ref) => ref?.name ?? (ctx.data.rooms ?? []).find((x) => x.id === ref?.id)?.name ?? '?';
     const wanted = new Map(); // teacher key -> [{ row, block, section, name, source }]
     const repeats = new Map(); // a row and the row it repeats -> { r, dup, days }: said once for the row
@@ -1004,7 +1010,7 @@ function planBlocks(ctx, sources, rosterSources = []) {
                 `week:${teacherId}`,
                 `The file has a different ${ctx.w('usualSchedule')} for ${list[0].name} on ${daysPhrase(daysDiffer)}.${detail} Which one is right?`,
                 [
-                    { value: 'replace', label: "The file's, starting today" },
+                    { value: 'replace', label: `The file's, starting ${on === today ? 'today' : shortDate(on, today)}` },
                     { value: 'add', label: 'Both' },
                     { value: 'keep', label: 'The current one' }
                 ],
@@ -1021,7 +1027,7 @@ function planBlocks(ctx, sources, rosterSources = []) {
         if (answer !== 'replace') continue;
         for (const b of against.filter((h) => daysDiffer.includes(dayOf(h)) && !inFile(h))) {
             ctx.plan.steps.ends.push({ ...fromRow(list[0].section, list[0].row), block: b });
-            list[0].section.changes.push({ row: list[0].row, text: `Row ${list[0].row}: ${list[0].name}'s ${daysPhrase([dayOf(b)])} ${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)}${repeatWords(heldBlock(b), today)} ${b.effectiveFrom && b.effectiveFrom >= today ? 'is removed' : 'ends yesterday'}.` });
+            list[0].section.changes.push({ row: list[0].row, text: `Row ${list[0].row}: ${list[0].name}'s ${daysPhrase([dayOf(b)])} ${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)}${repeatWords(heldBlock(b), today)} ${b.effectiveFrom && b.effectiveFrom >= on ? 'is removed' : on === today ? 'ends yesterday' : `ends on ${shortDate(dayBefore(on), today)}`}.` });
         }
     }
     // A roster's row says its teacher and its placement together, in row order: an unchanged teacher
@@ -1505,12 +1511,13 @@ export function phaseChanges(phase, plan, data) {
                 skipped.push(s.row);
                 continue;
             }
-            push(teacherId, { type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { teacherId, kind: s.block.kind, roomId: s.block.kind === 'room' ? roomId : null, weekday: s.block.weekday, start: s.block.start, end: s.block.end, effectiveFrom: plan.today, effectiveUntil: null, ...repeatPart(s.block) } });
+            push(teacherId, { type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { teacherId, kind: s.block.kind, roomId: s.block.kind === 'room' ? roomId : null, weekday: s.block.weekday, start: s.block.start, end: s.block.end, effectiveFrom: plan.from ?? plan.today, effectiveUntil: null, ...repeatPart(s.block) } });
         }
         // Each teacher's blocks from the file first, then their old ones ended, so a refusal never leaves a day empty (as TEACH-9).
         for (const s of plan.steps.ends) {
-            if (s.block.effectiveFrom && s.block.effectiveFrom >= plan.today) push(s.block.teacherId, { type: 'removeRecord', kind: 'usualBlock', id: s.block.id, row: s.row, from: s.from });
-            else push(s.block.teacherId, { type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { id: s.block.id, effectiveUntil: dayBefore(plan.today) } });
+            const on = plan.from ?? plan.today;
+            if (s.block.effectiveFrom && s.block.effectiveFrom >= on) push(s.block.teacherId, { type: 'removeRecord', kind: 'usualBlock', id: s.block.id, row: s.row, from: s.from });
+            else push(s.block.teacherId, { type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { id: s.block.id, effectiveUntil: dayBefore(on) } });
         }
         changes.push(...[...teachers.values()].flat());
     }
@@ -1542,7 +1549,7 @@ export function phaseOutcome(phase, plan, data, sent) {
         let ok;
         if (c.type === 'removeRecord') ok = !(data?.usualBlocks ?? []).some((b) => b.id === c.id);
         else if (c.kind === 'usualBlock' && c.record.id) ok = (data?.usualBlocks ?? []).some((b) => b.id === c.record.id && b.effectiveUntil === c.record.effectiveUntil);
-        else if (c.kind === 'usualBlock') ok = (data?.usualBlocks ?? []).some((b) => !plan.before.blocks.has(b.id) && b.teacherId === c.record.teacherId && b.kind === c.record.kind && (b.roomId ?? null) === (c.record.roomId ?? null) && dayOf(b) === c.record.weekday && b.start === c.record.start && b.end === c.record.end && repeatKey(b) === repeatKey(c.record) && (!b.effectiveUntil || b.effectiveUntil >= plan.today));
+        else if (c.kind === 'usualBlock') ok = (data?.usualBlocks ?? []).some((b) => !plan.before.blocks.has(b.id) && b.teacherId === c.record.teacherId && b.kind === c.record.kind && (b.roomId ?? null) === (c.record.roomId ?? null) && dayOf(b) === c.record.weekday && b.start === c.record.start && b.end === c.record.end && repeatKey(b) === repeatKey(c.record) && (!b.effectiveUntil || b.effectiveUntil >= (plan.from ?? plan.today)));
         else {
             const list = data?.[LISTS[phase]] ?? [];
             const held = c.record.id ? list.find((x) => x.id === c.record.id) : findNew(plan, data, LISTS[phase], c.record.name);

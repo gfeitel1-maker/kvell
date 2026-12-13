@@ -1,5 +1,6 @@
 <template>
     <div class="import">
+        <p lwc:if={newYearText} class="kv-box kv-box_quiet new-year">{newYearText}</p>
         <p class="kv-status kv-label" role="status">{status}</p>
 
         <template lwc:if={isChoosing}>
