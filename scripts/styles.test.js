@@ -559,3 +559,71 @@ describe('SHOW-168 the first line of each column on one line', () => {
         expect(Math.abs(headingTop + 24 / 2 - (16 + 9))).toBeLessThanOrEqual(1);
     });
 });
+
+// SHOW-167: the column under the heading card stays pinned right under it, never taller than the window
+// leaves below it, and longer it scrolls on its own, so what is open there stays in view while the middle
+// scrolls and nothing slides under the card. A browser measured it at 1440x900, 1280x720 and under a 138px
+// header (the screen check, skills/test/screen-check); here the rules that make it so are held.
+describe('SHOW-167 the column under the heading card scrolls on its own', () => {
+    const read = (c) => fs.readFileSync(path.join(lwc, c, `${c}.css`), 'utf8');
+    const rule = (css, sel) => {
+        const at = css.indexOf(`${sel} {`);
+        return at < 0 ? '' : css.slice(at, css.indexOf('}', at) + 1);
+    };
+    const UNDER_MAX = 'max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4));';
+
+    test.each([
+        ['kvellStyles', '.kv-split:has(> .kv-head) > .kv-side'],
+        ['kvellHome', '.home_framed > .right'],
+        ['kvellSetup', '.setup > .kv-side']
+    ])('SHOW-167 %s: %s is capped to the window under the card and scrolls on its own', (file, sel) => {
+        const own = rule(read(file), sel);
+        expect(own).toContain(UNDER_MAX);
+        // Its own overflow, or the shared .kv-side's (Setup's column is a .kv-side).
+        const scrolls = /overflow-y: auto;/.test(own) || (/\.kv-side$/.test(sel) && /overflow-y: auto;/.test(rule(read('kvellStyles'), '.kv-side')));
+        expect(scrolls).toBe(true);
+    });
+
+    test('SHOW-167 nothing unpins the column or the heading card: not something open, not a tall column', () => {
+        for (const file of ['kvellStyles', 'kvellHome', 'kvellSetup']) {
+            const css = read(file);
+            expect([file, /:has\(\.kv-panel-open\)[^{]*\{\s*position: static;/.test(css), css.includes('data-side')]).toEqual([file, false, false]);
+        }
+    });
+
+    test('SHOW-167 below 1180px the pinned column holding an open drawer is on the overlay plane with it, over the heading card', () => {
+        const shared = read('kvellStyles');
+        const narrow = shared.slice(shared.indexOf('@media (max-width: 1179.98px) {'));
+        const block = narrow.slice(0, narrow.indexOf('\n}\n'));
+        const drawer = Number(block.match(/\.kv-panel\.kv-panel-open \{[^}]*z-index: (\d+);/)[1]);
+        expect(Number(block.match(/\.kv-side:has\(\.kv-panel-open\) \{\s*z-index: (\d+);/)[1])).toBe(drawer);
+        expect(Number(rule(shared, '.kv-split > .kv-head').match(/z-index: (\d+);/)[1])).toBeLessThan(drawer);
+    });
+
+    test('SHOW-167 every screen with a column under its heading card is one of those above', () => {
+        const pinned = fs.readdirSync(lwc).filter((c) => {
+            const file = path.join(lwc, c, `${c}.html`);
+            if (!fs.existsSync(file)) return false;
+            const html = fs.readFileSync(file, 'utf8');
+            return /<slot name="head">/.test(html) && /class="kv-side"|class="right"/.test(html);
+        });
+        expect(pinned.sort()).toEqual(['kvellHome', 'kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeachers']);
+        for (const c of pinned.filter((n) => !['kvellHome', 'kvellSetup'].includes(n))) {
+            expect([c, /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
+        }
+    });
+});
+
+// SHOW-172: on a phone a row of tabs fills its card's width on one line, each tab an equal share.
+describe('SHOW-172 the tabs on a phone', () => {
+    test('SHOW-172 one line, as wide as the card, every tab its words\' width and an equal share of the rest, its words centred', () => {
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        const phone = shared.slice(shared.indexOf('SHOW-172'));
+        const block = phone.slice(0, phone.indexOf('\n}\n'));
+        expect(block).toMatch(/\.kv-tabs \{\s*display: flex;\s*flex-wrap: nowrap;\s*justify-self: stretch;/);
+        expect(block).toMatch(/\.kv-tab \{\s*flex: 1 1 auto;\s*justify-content: center;[^}]*text-align: center;/);
+        // Inside the phone's own block (below 600px), never wider.
+        const before = shared.slice(0, shared.indexOf('SHOW-172'));
+        expect(before.lastIndexOf('@media (max-width: 599.98px) {')).toBeGreaterThan(before.lastIndexOf('\n}\n'));
+    });
+});

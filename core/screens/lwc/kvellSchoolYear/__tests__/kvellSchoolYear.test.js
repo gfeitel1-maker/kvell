@@ -1427,3 +1427,19 @@ describe('D158 the school\'s calendar imported again', () => {
         expect(text(back, '[data-action="add-days"]')).toBe('Apply 1 change to the calendar');
     });
 });
+
+describe('SHOW-173 the year links on a phone', () => {
+    test('SHOW-173 one line spread across the card, each link on one line, still named "Previous year" and "Next year"', () => {
+        const el = render();
+        expect(['previous', 'this', 'next'].map((n) => $(el, `[data-nav="${n}"]`).textContent)).toEqual(['Previous year', 'This school year', 'Next year']);
+        expect([$(el, '[data-nav="previous"] .year-word'), $(el, '[data-nav="next"] .year-word')].every(Boolean)).toBe(true);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSchoolYear.css'), 'utf8');
+        const phone = css.slice(css.indexOf('@media (max-width: 599.98px) {', css.indexOf('SHOW-173')));
+        const block = phone.slice(0, phone.indexOf('\n}\n'));
+        expect(block).toMatch(/\.year-nav \{[^}]*flex-wrap: nowrap;[^}]*justify-content: space-between;/);
+        expect(block).toMatch(/\.year-nav \.kv-link \{\s*white-space: nowrap;/);
+        // Hidden from sight only: never display: none, which would take the word from a screen reader too.
+        expect(block).toMatch(/\.year-word \{[^}]*clip-path: inset\(50%\);/);
+        expect(block).not.toMatch(/\.year-word \{[^}]*display: none/);
+    });
+});

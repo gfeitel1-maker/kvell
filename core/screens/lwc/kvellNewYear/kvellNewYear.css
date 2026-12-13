@@ -1,6 +1,6 @@
 @import 'c/kvellStyles';
 
-/* A new school year (SETUP-109, SETUP-110): the first day, what it means, then who isn't returning, one to a line. */
+/* A new school year (SETUP-109, SETUP-110): the first day, what it means, then who isn't returning. */
 .plain,
 .actions,
 .leavers,
@@ -8,10 +8,22 @@
     margin: var(--kv-space-3) 0 0;
 }
 
+/*
+ * SHOW-170: the names fill the card's width in columns (as many as fit, 14rem or wider each), read down
+ * each column in name order, the order Tab and a screen reader take too; one column on a phone.
+ * Each name keeps its line whole, with room to tap.
+ */
 .people {
     list-style: none;
     margin: var(--kv-space-2) 0 0;
     padding: 0;
+    columns: 14rem;
+    column-gap: var(--kv-space-5);
+}
+
+.people > li {
+    break-inside: avoid;
+    padding: 2px 0;
 }
 
 .note {

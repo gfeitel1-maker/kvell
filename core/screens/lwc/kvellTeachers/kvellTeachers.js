@@ -13,7 +13,6 @@ import { summaryWords, firstInError, fieldAria, emailError } from 'c/kvellFieldE
 import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 import { teachersSummary, listed } from 'c/kvellSummary';
 import { plain } from 'c/kvellSearch';
-import { watchSide, stopSide } from 'c/kvellSideFit';
 
 export { kindLabel };
 
@@ -383,8 +382,6 @@ export default class KvellTeachers extends LightningElement {
      * the saves still waiting go to the frame, which answers them (SHOW-134).
      */
     disconnectedCallback() {
-        stopSide(this.sideWatch);
-        this.sideWatch = null;
         this.connected = false;
         this.keepDrafts();
         handOff(merge(merge(this.away, this.state.teacher?.saves), this.state.block?.saves));
@@ -402,8 +399,6 @@ export default class KvellTeachers extends LightningElement {
      * options change or the admin has picked one before, so the value is set after every render.
      */
     renderedCallback() {
-        // SHOW-167: the right column stays pinned under the heading card only while both fit in the window.
-        this.sideWatch = watchSide(this.template, this.sideWatch, { split: '.kv-split', head: '.kv-head', side: '.kv-side' });
         for (const select of this.template.querySelectorAll('select[data-field]')) {
             if (select.value !== select.dataset.value) select.value = select.dataset.value;
         }

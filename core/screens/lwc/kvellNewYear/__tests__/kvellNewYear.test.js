@@ -253,6 +253,18 @@ describe('SHOW-162 SHOW-163 the "Not returning" question and button (D161, D163)
         expect(css).toMatch(/\.leavers-actions\s*\{[^}]*margin: var\(--kv-space-3\) 0 0;/);
     });
 
+    test('SHOW-170 the names fill the width in columns read down in name order, each name whole', () => {
+        const fs = require('fs');
+        const path = require('path');
+        const css = fs.readFileSync(path.join(__dirname, '..', 'kvellNewYear.css'), 'utf8');
+        // CSS columns keep the page's order, so Tab and a screen reader go down each column as it reads.
+        expect(css).toMatch(/\.people \{[^}]*columns: 14rem;/);
+        expect(css).toMatch(/\.people > li \{[^}]*break-inside: avoid;/);
+        // One list, in name order, never a grid that reorders it.
+        const html = fs.readFileSync(path.join(__dirname, '..', 'kvellNewYear.html'), 'utf8');
+        expect((html.match(/<ul class="people">/g) || []).length).toBe(1);
+    });
+
     test('SHOW-163 the question writes its dates short: never "Monday, January 4, 2027"', async () => {
         const el = render();
         await tick(el, 't-ben');

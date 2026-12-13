@@ -1650,6 +1650,12 @@ describe('setup after the round 2 review', () => {
         expect([$(el, '.kv-list-head h2').className, el.shadowRoot.querySelector('.kv-panel-title')]).toEqual(['kv-title', null]);
     });
 
+    test('SHOW-171 a section\'s form sits 16px in from its card\'s edges, as every card\'s words do', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
+        expect(css).toMatch(/\n\.form \{[^}]*padding: var\(--kv-space-4\);/);
+        expect(css).not.toMatch(/\n\.form \{[^}]*--kv-space-5/);
+    });
+
     test('SETUP-1 SHOW-155 D151 wider than 900px the form takes the middle and the sections sit in the right column under the heading card; at 900px and below the form takes the full width, the sections one line above it in the shared tabs\' look; long inputs stop at 28rem', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
         // D151: wide, two columns, so the form keeps its width at 1180px and up (never squeezed by a third column).
