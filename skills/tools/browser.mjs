@@ -10,7 +10,6 @@ import { join } from 'node:path';
 const CHROME = process.env.KVELL_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Finds an element through every shadow root: the preview's screens are Lightning components.
 /**
  * Removes a Chrome profile, trying again while Chrome's helpers let go of it. Never throws: a profile
  * that can't be removed is left in the temporary folder, and the words returned say so ('' when gone),
@@ -25,6 +24,7 @@ export function removeProfile(profile, { retries = 10 } = {}) {
     }
 }
 
+// Finds an element through every shadow root: the preview's screens are Lightning components.
 export const DEEP = `function deep(root, sel, out=[]) { root.querySelectorAll('*').forEach(e => { if (e.matches(sel)) out.push(e); if (e.shadowRoot) deep(e.shadowRoot, sel, out); }); return out; }`;
 
 /**
