@@ -262,6 +262,12 @@ private class KvellFileTest {
         update new List<SObject>{ new Kvell_Program__c(Id = KvellTestLocations.one('Kvell_Program__c', location), Place__c = null, Room__c = KvellTestLocations.one('Kvell_Room__c', location)) };
         Kvell_Cover__c c = new Kvell_Cover__c(Id = KvellTestLocations.one('Kvell_Cover__c', location), Room__c = null, Program__c = KvellTestLocations.one('Kvell_Program__c', location));
         update c;
+        // The file's last entry a second after its records (saved here as the test's own person, not
+        // Dana): in their very second, someone else's save would count as since (HIST-3).
+        Long second = Datetime.now().getTime() / 1000;
+        while (Datetime.now().getTime() / 1000 == second) {
+            continue;
+        }
         arrived(dana, location, KvellTestLocations.one('Kvell_Request__c', location));
         System.runAs(dana) {
             KvellLocations.MOST_AT_ONCE = 8;
