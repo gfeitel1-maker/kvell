@@ -341,6 +341,14 @@ describe('a teacher\'s details', () => {
         const mailed = render({ ...data, teachers: data.teachers.map((t) => (t.id === 't-ana' ? { ...t, email: 'ana@center.test' } : t)) });
         await choose(mailed, 't-ana');
         expect(mailed.shadowRoot.querySelector('[id^="channel-hint"]').textContent).toBe('');
+        // Judged by the channel actually used (MSG-4): a saved one not set up falls back to the default.
+        const hintFor = async (center, preferredChannel) => {
+            const el2 = render({ ...data, center: { ...data.center, ...center }, teachers: data.teachers.map((t) => (t.id === 't-ana' ? { ...t, email: '', preferredChannel } : t)) });
+            await choose(el2, 't-ana');
+            return el2.shadowRoot.querySelector('[id^="channel-hint"]').textContent;
+        };
+        expect(await hintFor({ channels: ['email', 'copy'], defaultChannel: 'email' }, 'vonage')).toBe('Email needs an email address.');
+        expect(await hintFor({ channels: ['copy'], defaultChannel: 'copy' }, 'email')).toBe('');
     });
 
     test('TEACH-4 moving to another teacher shows that teacher\'s own role, not the one picked before (which saved)', async () => {

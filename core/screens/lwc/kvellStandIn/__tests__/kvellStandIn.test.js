@@ -266,6 +266,12 @@ describe('R38 SHOW-165 someone who can take only part of the day', () => {
         await flush();
         expect(saved).not.toHaveBeenCalled();
     });
+
+    test('SHOW-165 availability wholly inside a time they are out is said once, as "Out"', async () => {
+        const el = render(partCenter({ absences: [OUT, { id: 'ab-sub', teacherId: 't-sub', date: MONDAY, start: '07:00', end: '12:00' }] }));
+        await flush();
+        expect($(el, '.option[data-teacher-id="t-sub"] [data-fact="uncovered"]').textContent).toBe('Out until 12:00 PM, so they can\'t take any of Ana Example\'s day.');
+    });
 });
 
 describe('R38 SHOW-164 the stand-in list stays short to read', () => {
@@ -291,7 +297,7 @@ describe('R38 SHOW-164 the stand-in list stays short to read', () => {
         await flush();
         const toggle = () => $(el, '[data-group="off"] [data-action="toggle-group"]');
         expect($(el, '[data-group="off"] h4').textContent).toBe('Not scheduled then · 10');
-        expect([toggle().textContent, toggle().getAttribute('aria-expanded'), toggle().getAttribute('aria-controls')]).toEqual(['Show 10', 'false', expect.stringMatching(/^stand-in-list-off/)]);
+        expect([toggle().textContent, toggle().getAttribute('aria-expanded'), toggle().getAttribute('aria-controls')]).toEqual(['Show 10', 'false', null]);
         expect(toggle().getAttribute('aria-label')).toBe('Show not scheduled then, 10 teachers');
         expect($$(el, '[data-group="off"] .option')).toEqual([]);
         // A small group is open, with no Show.
@@ -309,6 +315,15 @@ describe('R38 SHOW-164 the stand-in list stays short to read', () => {
         expect([toggle(), $$(el, '[data-group="off"] .option-name').map((n) => n.textContent)]).toEqual([null, ['Admin Person 9']]);
     });
 
+    test('SHOW-164 Show\'s label keeps a name in the heading as written', async () => {
+        const base = center();
+        const extra = Array.from({ length: 9 }, (_, i) => ({ id: `t-tod${i}`, name: `Tod Person ${i + 1}`, role: 'assistant', active: true }));
+        const blocks = extra.map((t) => ({ id: `b-${t.id}`, teacherId: t.id, kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' }));
+        const el = render({ ...base, teachers: [...base.teachers, ...extra], usualBlocks: [...base.usualBlocks, ...blocks] });
+        await flush();
+        expect($(el, '[data-group="here"] [data-action="toggle-group"]').getAttribute('aria-label')).toBe('Show already in Ana Example\'s room then, 10 teachers');
+    });
+
     test('SHOW-164 each row is one line of facts; Details opens the rest, saying whether it is open', async () => {
         const data = center({ usualBlocks: [...center().usualBlocks, { id: 'db', teacherId: 't-dov', kind: 'break', weekday: 1, start: '10:00', end: '10:30' }] });
         const el = render(data);
@@ -316,7 +331,8 @@ describe('R38 SHOW-164 the stand-in list stays short to read', () => {
         const row = '.option[data-teacher-id="t-dov"]';
         const details = () => $(el, `${row} [data-action="details"]`);
         expect($(el, `${row} [data-fact="summary"]`).textContent).toBe('Lead · In Pre-K and on break · Changes Pre-K');
-        expect([details().textContent, details().getAttribute('aria-expanded'), details().getAttribute('aria-label'), $(el, `${row} [data-details]`)]).toEqual(['Details', 'false', 'Details for Dov Test', null]);
+        expect([details().textContent, details().getAttribute('aria-expanded'), details().getAttribute('aria-label'), details().getAttribute('aria-controls'), $(el, `${row} [data-details]`)])
+            .toEqual(['Details', 'false', 'Details for Dov Test', null, null]);
         details().click();
         await flush();
         const opened = $(el, `${row} [data-details]`);

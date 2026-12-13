@@ -196,7 +196,10 @@ export default class KvellStandIn extends LightningElement {
                 canToggle: big && !this.searching,
                 expanded: String(open),
                 toggleText: open ? 'Hide' : `Show ${n}`,
-                toggleLabel: `${open ? 'Hide' : 'Show'} ${heading.toLowerCase()}, ${count(n, 'teacher', this.words)}`,
+                // Only the first letter lowered, so a name in the heading keeps its capitals.
+                toggleLabel: `${open ? 'Hide' : 'Show'} ${heading.charAt(0).toLowerCase()}${heading.slice(1)}, ${count(n, 'teacher', this.words)}`,
+                // aria-controls names the list only while it is drawn.
+                controls: open ? `stand-in-list-${g.key}` : null,
                 rows: open ? g.options.map((o) => this.rowOf(o)) : []
             };
         });
@@ -293,6 +296,7 @@ export default class KvellStandIn extends LightningElement {
             hasLost: lost.length > 0,
             open,
             expanded: String(open),
+            detailsControls: open ? `stand-in-details-${o.teacherId}` : null,
             detailsId: `stand-in-details-${o.teacherId}`,
             detailsText: open ? 'Hide details' : 'Details',
             detailsLabel: `${open ? 'Hide details' : 'Details'} for ${name}`,
@@ -322,7 +326,8 @@ export default class KvellStandIn extends LightningElement {
             const overlaps = (a) => missed.some((m) => m.start < a.end && m.end > a.start);
             reasons.push(...o.out.filter(overlaps).map((a) => span(a, 'Out')));
         }
-        if (o.misses.some((m) => m.why === 'notAvailable')) {
+        // When their availability falls wholly inside a time they are out, "Out …" says it all.
+        if (o.misses.some((m) => m.why === 'notAvailable') && !(o.available.length === 0 && reasons.length > 0)) {
             if (o.available.length === 1) reasons.push(span(o.available[0], 'Available'));
             else reasons.push(availableText(o.available) || 'Not available that day');
         }

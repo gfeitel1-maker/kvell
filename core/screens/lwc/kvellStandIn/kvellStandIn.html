@@ -25,7 +25,7 @@
                         <div class="group-head">
                             <h4 class="kv-label" id={group.headingId} aria-label={group.spoken}>{group.title}</h4>
                             <button lwc:if={group.canToggle} class="kv-button kv-button_text kv-focus" data-action="toggle-group" data-group={group.key}
-                                aria-expanded={group.expanded} aria-controls={group.listId} aria-label={group.toggleLabel} onclick={handleToggleGroup}>{group.toggleText}</button>
+                                aria-expanded={group.expanded} aria-controls={group.controls} aria-label={group.toggleLabel} onclick={handleToggleGroup}>{group.toggleText}</button>
                         </div>
                         <ul lwc:if={group.open} class="options" id={group.listId} aria-labelledby={group.headingId}>
                             <template for:each={group.rows} for:item="row">
@@ -34,7 +34,7 @@
                                         <div class="name-line">
                                             <span class="option-name">{row.name}</span>
                                             <button class="kv-button kv-button_text kv-focus details-toggle" data-action="details" data-teacher-id={row.teacherId}
-                                                aria-expanded={row.expanded} aria-controls={row.detailsId} aria-label={row.detailsLabel} onclick={handleDetails}>{row.detailsText}</button>
+                                                aria-expanded={row.expanded} aria-controls={row.detailsControls} aria-label={row.detailsLabel} onclick={handleDetails}>{row.detailsText}</button>
                                         </div>
                                         <p class="summary kv-muted" id={row.summaryId} data-fact="summary">{row.summary}<span lwc:if={row.affects} class="when">{row.affects}</span></p>
                                         <p lwc:if={row.note} class="summary kv-warning" id={row.noteId} data-fact="uncovered">{row.note}</p>

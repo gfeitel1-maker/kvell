@@ -1360,8 +1360,9 @@ function channelView(draft, center, words) {
         ...set.map((c) => ({ key: c, value: c, label: CHANNEL_NAMES[c] ?? c, selected: chosen === c }))
     ];
     if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${CHANNEL_NAMES[chosen] ?? chosen} (not set up)`, selected: true });
-    // TEACH-25: said only when it applies: their messages would go by email and there is no address.
-    const byEmail = (chosen || fallback) === 'email';
+    // TEACH-25: said only when it applies: the channel their messages would actually go by (their own
+    // when the center has it set up, otherwise the default, MSG-4) is email, and there is no address.
+    const byEmail = (set.includes(chosen) ? chosen : fallback) === 'email';
     return {
         channels,
         channelLabel: `How they get ${word('messages', words)}`,
