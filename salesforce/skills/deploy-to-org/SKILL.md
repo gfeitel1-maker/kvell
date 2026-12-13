@@ -17,6 +17,11 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    [private-locations](../private-locations/SKILL.md) instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
    `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 20`.
    It changes nothing. Fix every component failure it lists, then repeat.
+   A change that adds a new kind of record (a new object) fails here in KvellAccessTest with "sObject
+   type '…' is not supported": its tests' admins get Kvell Admin as the org holds it, without the new
+   object. Deploy the objects and Kvell Admin alone first (no Apex, so no tests run):
+   `sf project deploy start --target-org kvell --wait 20 --source-dir salesforce/force-app/main/default/objects --source-dir salesforce/force-app/main/default/permissionsets/Kvell_Admin.permissionset-meta.xml`,
+   then dry-run again.
 3. **Deploy.** The same command without `--dry-run`. Then run the Apex tests on their own:
    `sf apex run test --target-org kvell --test-level RunLocalTests --wait 20`. A deploy once
    reported every test passing while two failed when run alone, so done means `Status: Succeeded`
