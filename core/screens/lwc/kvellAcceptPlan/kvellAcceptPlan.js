@@ -232,8 +232,8 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
         const theirs = (data?.absences ?? []).filter((a) => a.teacherId === record.teacherId && !gone.has(a.id));
         for (let date = cancel ? null : record.startDate; date && date <= last; date = addDays(date, 1)) {
             const clashes = theirs.filter((a) => a.date === date && overlaps(a, record));
-            if (teacher && !activeOn(teacher, date)) inactiveDays++;
-            else if (!isOpenOn(data?.center, date)) closed++; // R34
+            if (!isOpenOn(data?.center, date)) closed++; // R34, counted as closed first
+            else if (teacher && !activeOn(teacher, date)) inactiveDays++;
             else if (!held(date)) unheld.push(date);
             else if (covers(clashes, record)) already++;
             else if (clashes.length) partly.push({ date, held: clashes[0] });

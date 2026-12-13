@@ -69,3 +69,22 @@ describe('R5 a request judged by its own days (D153)', () => {
         expect(p.done).toBe('Accepted. Recorded for Ben Sample on 3 days (Wed, Dec 30 to Fri, Jan 1); 2 closed days skipped, 3 days from Mon, Jan 4 skipped: Ben Sample is inactive from then.');
     });
 });
+
+describe('R5 a shared address and closed days (D153)', () => {
+    test('R5 LEAVE-1 an address a former teacher also had matches the one active on the request\'s day', () => {
+        const d = data();
+        d.teachers = d.teachers.map((t) =>
+            t.id === 't-ana' ? { ...t, email: 'room@center.test' } : t.id === 't-cara' ? { ...t, email: 'room@center.test', inactiveFrom: '2026-12-01' } : t
+        );
+        expect(readFrom('From: room@center.test\nOut on Dec 30, 2026', BEFORE, d, ['Sick']).teacherId).toBe('t-ana');
+        // Before Cara stopped, the address is both of theirs: nobody is guessed.
+        expect(readFrom('From: room@center.test\nOut on Nov 30, 2026', '2026-11-25', d, ['Sick']).teacherId).toBeNull();
+    });
+
+    test('R5 LEAVE-11 closed days are counted as closed before days they are inactive', () => {
+        const d = data();
+        d.teachers = d.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: '2027-01-02' } : t));
+        const p = acceptPlan(d, { id: 'rq' }, { teacherId: 't-ben', reason: 'Sick', startDate: '2026-12-30', endDate: '2027-01-06', wholeDay: true, start: '', end: '' });
+        expect(p.done).toBe('Accepted. Recorded for Ben Sample on 3 days (Wed, Dec 30 to Fri, Jan 1); 2 closed days skipped, 3 days from Sat, Jan 2 skipped: Ben Sample is inactive from then.');
+    });
+});

@@ -179,3 +179,16 @@ describe('TEACH-59 Active\'s hint for one inactive long before', () => {
         expect($(el, '[id^="active-hint"]').textContent).toBe('Past days are kept.');
     });
 });
+
+describe('TEACH-59 Active\'s hint for one stopping on another day still ahead', () => {
+    test('TEACH-59 in new-year mode, one inactive from a day before the first day gets the explanation with their own day', async () => {
+        const data = smallCenter();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: '2026-12-21' } : t));
+        const el = render(data);
+        await choose(el, 't-ben');
+        expect($(el, '[data-field="active"]').checked).toBe(false);
+        expect($(el, '[id^="active-hint"]').textContent).toBe(
+            "Ticked, they are active again from today, not only from Monday, December 21. Their usual schedule that was ended doesn't come back: Undo brings it back. Past days are kept."
+        );
+    });
+});

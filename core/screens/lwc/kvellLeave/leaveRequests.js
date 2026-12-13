@@ -59,11 +59,15 @@ export function reasonTag(request, reasonNames, words) {
  */
 export function readFrom(text, day, data, reasonNames) {
     const teachers = data?.teachers ?? [];
-    const guess = readRequest(text, day, teachers.filter((t) => t.active !== false), data?.center?.closeTime, openWeekdays(data?.center), reasonNames);
+    const read = (pool) => readRequest(text, day, pool, data?.center?.closeTime, openWeekdays(data?.center), reasonNames);
+    const guess = read(teachers.filter((t) => t.active !== false));
     delete guess.scattered;
     // R5 (D153): matched only when active on the request's own first day (else the day it counts from).
+    // With no such single match (an address a former teacher shared, say), matched again over only
+    // those active that day.
+    const when = guess.startDate || guess.endDate || day;
     const who = teachers.find((t) => t.id === guess.teacherId);
-    if (who && !activeOn(who, guess.startDate || guess.endDate || day)) guess.teacherId = null;
+    if (!who || !activeOn(who, when)) guess.teacherId = read(teachers.filter((t) => activeOn(t, when))).teacherId ?? null;
     return guess;
 }
 

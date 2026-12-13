@@ -1294,9 +1294,9 @@ function activeHint(state) {
         const saved = state.teacher?.ed.baseline?.active ?? true;
         const schedule = word('usualSchedule', state.data?.words);
         if (saved) return `Unticked, nothing changes until ${longDate(today, realToday)}, the new school year's first day: their ${schedule} ends the day before and they are inactive from then. Past days are kept.`;
-        // Only one not returning from this first day: ticking takes effect today, and an ended schedule stays ended.
-        if (t && t.active !== false && t.inactiveFrom === today) {
-            return `Ticked, they are active again from today, not only from ${longDate(today, realToday)}. Their ${schedule} that was ended doesn't come back: Undo brings it back. Past days are kept.`;
+        // One stopping on a day still ahead: ticking takes effect today, and an ended schedule stays ended.
+        if (t && t.active !== false && isDate(t.inactiveFrom) && t.inactiveFrom > realToday) {
+            return `Ticked, they are active again from today, not only from ${longDate(t.inactiveFrom, realToday)}. Their ${schedule} that was ended doesn't come back: Undo brings it back. Past days are kept.`;
         }
         return 'Past days are kept.';
     }
