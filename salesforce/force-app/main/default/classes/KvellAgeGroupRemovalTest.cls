@@ -157,6 +157,9 @@ private class KvellAgeGroupRemovalTest {
         User jordan = admin('Jordan');
         Kvell_Age_Group__c preK = ageGroup('Pre-K');
         Kvell_Program__c gym = program('Family Gym');
+        // Dana reads a second after the setup's saves (the test's own person's): in their very second they
+        // would count as since (HIST-3), and the removal would name them, not Jordan's change.
+        nextSecond();
         String danaSaw = seenNow();
         nextSecond();
         System.runAs(jordan) {
@@ -180,7 +183,8 @@ private class KvellAgeGroupRemovalTest {
         Assert.areEqual(4, [SELECT COUNT() FROM Kvell_Room_Age_Group__c]);
         Assert.areEqual(preK.Id, program('Family Gym').Age_Group__c);
 
-        // A room given the age group since is refused too, naming the room.
+        // A room given the age group since is refused too, naming the room (read a second after Jordan's last save).
+        nextSecond();
         String danaSawAgain = seenNow();
         nextSecond();
         Kvell_Room__c tod = room('Toddlers 1');
