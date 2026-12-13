@@ -7,7 +7,7 @@ import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat } from 'c/kvellUsualSchedule';
 import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
-import { NO_SESSION, arrive, hear, say, slot, inSlot } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved } from 'c/kvellEditorSession';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria, emailError } from 'c/kvellFieldErrors';
@@ -107,7 +107,6 @@ export default class KvellTeachers extends LightningElement {
     // today: the day the screen works from (a new school year's first day while one is prepared, TEACH-58); realToday: the center's.
     state = { data: undefined, today: undefined, realToday: undefined, from: '', query: '', chosenId: null, session: NO_TEACHERS_SESSION, teacher: null, block: null, copying: false, removing: NOT_ASKING, drop: null, justSaved: null, status: '' };
     view = buildView(this.state);
-    actions = NO_SAVES; // the actions sent and not yet answered: Move…, Copy…, a drop, Remove, Copy the first day
     rowDrag = null; // a block row being dragged: { id, pointerId, x, y, dragging }
     focusNext = null; // where focus goes after the next render
     wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
@@ -118,7 +117,21 @@ export default class KvellTeachers extends LightningElement {
         return this.state.session.away;
     }
     set away(saves) {
-        this.state = { ...this.state, session: { ...this.state.session, away: saves } };
+        this.take(withAway(this.state.session, saves));
+    }
+
+    /** The actions sent and not yet answered (Move…, Copy…, a drop, Remove, Copy the first day): the status line counts them. */
+    get actions() {
+        return this.state.session.actions ?? NO_SAVES;
+    }
+    set actions(saves) {
+        this.take(withActions(this.state.session, saves));
+    }
+
+    /** The session as it now is, with what is read from it, and the view drawn again. */
+    take(s) {
+        this.state = { ...this.state, session: s, teacher: s.editing, block: slot(s, 'block').editing, status: s.status };
+        this.view = buildView(this.state);
     }
 
     @api
@@ -220,6 +233,11 @@ export default class KvellTeachers extends LightningElement {
     answerClosed(settled, change) {
         // A change finished after it and kept: sent now that the first is saved (SHOW-134).
         if (change) this.send(change);
+        // Kvell's own words for a new block, mid-sentence: "Your last change to the new block on …".
+        if (settled.kind === 'block' && settled.isNew) {
+            const later = `Your last change to ${settled.name} `;
+            this.take(moved(this.state.session, settled.key, settled.key, (w) => w.replace(later, `Your last change to ${settled.name.replace(/^The /, 'the ')} `)));
+        }
         if (settled.ok && settled.isNew) this.rekeyLater(settled);
         if (settled.ok && settled.lands) this.update({ justSaved: settled.lands });
     }
@@ -237,6 +255,7 @@ export default class KvellTeachers extends LightningElement {
             if (!made) return;
             letGo(settled.key);
             keep(teacherKey(made.id), { draft: { ...later.draft, id: made.id }, baseline: draftOf(made, this.state.today) });
+            this.take(moved(this.state.session, settled.key, teacherKey(made.id)));
             return;
         }
         const mine = currentBlocks(this.state.data, settled.teacherId, this.state.today);
@@ -245,6 +264,7 @@ export default class KvellTeachers extends LightningElement {
         letGo(settled.key);
         const form = { ...later.draft, id: landed.id };
         keep(blockKey(settled.teacherId, form), { draft: form, baseline: formOfBlock(landed, form.key) });
+        this.take(moved(this.state.session, settled.key, blockKey(settled.teacherId, form)));
     }
 
     /** An editor going while its save waits hands that save to the screen, which still answers it. */
@@ -410,10 +430,9 @@ export default class KvellTeachers extends LightningElement {
             const key = block && !block.ed.draft.mode ? blockKey(chosenId, block.ed.draft) : '';
             s = inSlot(s, 'block', (v) => ({ ...v, key, editing: block }));
         }
-        s = say(s, 'status' in changes ? status : s.status);
         // A block's "Remove it?" is asked again; anything done meanwhile resets it.
-        this.state = { ...this.state, removing: NOT_ASKING, ...rest, session: s, teacher: s.editing, block: slot(s, 'block').editing, status: s.status };
-        this.view = buildView(this.state);
+        this.state = { ...this.state, removing: NOT_ASKING, ...rest };
+        this.take(say(s, 'status' in changes ? status : s.status));
     }
 
     /**

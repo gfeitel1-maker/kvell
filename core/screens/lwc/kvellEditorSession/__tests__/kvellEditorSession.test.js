@@ -1,6 +1,7 @@
 // One editing screen's editor session (SHOW-134). Every name here is invented.
-import { NO_SESSION, arrive, leave, open, putAway, close, discard, rekey, type, save, hear, follow, cancel, say, slot, inSlot } from 'c/kvellEditorSession';
-import { SAVING, SAVED, forgetOrphans, isWaiting, start } from 'c/kvellAutosave';
+import { NO_SESSION, arrive, leave, open, putAway, close, discard, rekey, type, save, hear, follow, cancel, say, slot, inSlot, withAway, withActions, moved } from 'c/kvellEditorSession';
+import { SAVING, SAVED, forgetOrphans, isWaiting, start, typed, keptOf } from 'c/kvellAutosave';
+import { NO_SAVES, send as track } from 'c/kvellSaveTracker';
 import { kept, keep, forgetKept } from 'c/kvellDraft';
 
 const ROOM = { id: 'r1', name: 'Pre-K', childCount: '12' };
@@ -211,6 +212,51 @@ describe('SHOW-134 an editing screen\'s editor session', () => {
         const reopened = inSlot(failed, 'block', (v) => ({ ...v, key: BLOCK, editing: start(BLOCK_ROOM) }));
         expect(reopened.status).not.toBe(failed.status);
         expect(inSlot(reopened, 'block', (v) => ({ ...v, key: '', editing: null })).status).not.toBe(failed.status);
+    });
+
+    test('a failure\'s words go once it is dealt with, even when the screen has said the line again meanwhile', () => {
+        const { session, first, block } = both();
+        const refused = hear(session, { token: block, ok: false, error: 'No.' }).session;
+        const words = slot(refused, 'block').editing.status;
+        const saved = hear(refused, { token: first, ok: true }).session;
+        expect(saved.status).toBe(words);
+        const again = say(saved, saved.status); // a screen carrying the line forward
+        const cancelled = inSlot(again, 'block', (v) => cancel(v));
+        expect(cancelled.status).not.toBe(words);
+        const closed = inSlot(say(saved, saved.status), 'block', (v) => ({ ...v, key: '', editing: null }));
+        expect(closed.status).not.toBe(words);
+    });
+
+    test('the screen\'s own sends (a Move, a Remove) count as waiting: "Saved." doesn\'t stand while one is unanswered', () => {
+        const { session, first, block } = both();
+        const moving = track(NO_SAVES, { type: 'saveRecord' }, {}, 'block');
+        const withMove = withActions(session, moving.saves);
+        const saved = hear(hear(withMove, { token: block, ok: true }).session, { token: first, ok: true }).session;
+        expect(saved.status).toBe(SAVING);
+        expect(withActions(saved, NO_SAVES).status).toBe(SAVED);
+        // The screen's own words about the Move stand.
+        expect(say(withActions(saved, moving.saves), 'Moving the block.').status).toBe('Moving the block.');
+    });
+
+    test('a closed editor\'s later change, kept and not sent, is not saved for the line: it stays until that record is opened, under its new key once made', () => {
+        const { session, first, block } = both();
+        const closed = inSlot(session, 'block', (v) => close(putAway(v).session));
+        keep(BLOCK, keptOf(typed(start(BLOCK_ROOM), 'childCount', 'x')));
+        const heard = hear(closed, { token: block, ok: true });
+        const words = heard.session.status;
+        expect(words).toMatch(/isn't saved yet\. Open it again to finish\./);
+        expect(hear(heard.session, { token: first, ok: true }).session.status).toBe(words);
+        const made = moved(hear(heard.session, { token: first, ok: true }).session, BLOCK, 'rooms:block:b9');
+        expect(made.status).toBe(words);
+        const opened = inSlot(made, 'block', (v) => ({ ...v, key: 'rooms:block:b9', editing: start(BLOCK_ROOM) }));
+        expect(opened.status).not.toBe(words);
+    });
+
+    test('saves handed to the session after the fact are counted on the line at once', () => {
+        const { session } = both();
+        const quiet = withAway(inSlot(session, 'block', (v) => ({ ...v, key: '', editing: null })), NO_SAVES);
+        const back = withAway(quiet, session.slots.block.editing.saves);
+        expect(back.status).toBe(SAVING);
     });
 
     test('reopening the first editor while its save waits keeps every slot', () => {

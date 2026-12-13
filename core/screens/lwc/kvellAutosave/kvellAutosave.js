@@ -252,8 +252,7 @@ export function answerAway(saves, saved) {
         if (later) letGo(settled.key);
         return { saves: out.saves, settled, status: SAVED, kept: null, change: null };
     }
-    // Mid-sentence, Kvell's own words for a record ("The new block on Monday") take a small "the"; a name ("The Oaks") keeps its capital.
-    const laterWords = `Your last change to ${who.replace(/^The (?=[a-z])/, 'the ')} isn't saved yet. Open it again to finish.`;
+    const laterWords = `Your last change to ${who} isn't saved yet. Open it again to finish.`;
     // A new record's later change waits for the screen to find the record it made.
     if (settled.isNew || !settled.redo) return { saves: out.saves, settled, status: laterWords, kept: null, change: null };
     const next = finish(resume({ draft: later.draft, baseline: settled.draft }), { ...settled.redo, byHand: true });

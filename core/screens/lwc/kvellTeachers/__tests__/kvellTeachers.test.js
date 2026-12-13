@@ -2594,6 +2594,35 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         expect(status(el)).not.toContain('Open it again');
     });
 
+    test('TEACH-4 SHOW-134 a closed block\'s failure leaves the line once it is dealt with, even after the screen carried the line forward', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await openBlock(el, 'b6');
+        await type(el, '[data-form] [data-field="end"]', '12:45');
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        el.saved = { token: tokenOf(saved, 0), ok: false, error: 'No.' };
+        await flush();
+        const failed = "The block on Monday wasn't saved. Open it again to finish.";
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        el.saved = { token: tokenOf(saved, 1), ok: true };
+        await flush();
+        // Another block opened and closed unchanged: the line is carried forward as it is.
+        await openBlock(el, 'b1');
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        expect(status(el)).toBe(failed);
+        // Dealt with: opened again, then Try again saves it.
+        await openBlock(el, 'b6');
+        expect(status(el)).not.toBe(failed);
+        $(el, '[data-action="retry-block"]').click();
+        await flush();
+        el.saved = { token: tokenOf(saved, 2), ok: true };
+        await flush();
+        expect(status(el)).toBe('Saved.');
+    });
+
     test('TEACH-4 SHOW-134 an Undo\'s answer takes "Saved." off the line', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
@@ -2624,10 +2653,17 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         el.data = { ...data, usualBlocks: [...data.usualBlocks, block('nb', 't-ana', 'break', 3, '10:00', '10:30', { effectiveFrom: MONDAY })] };
         el.saved = { token: tokenOf(saved, 0), ok: true };
         await flush();
-        expect(status(el)).toBe("Your last change to the new block on Wednesday isn't saved yet. Open it again to finish.");
+        const later = "Your last change to the new block on Wednesday isn't saved yet. Open it again to finish.";
+        expect(status(el)).toBe(later);
+        // Not saved: another save's "Saved." doesn't take its place, until the block is opened.
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        el.saved = { token: tokenOf(saved, 1), ok: true };
+        await flush();
+        expect(status(el)).toBe(later);
         await openBlock(el, 'nb');
         expect($(el, '[data-form] [data-field="end"]').value).toBe('10:45');
-        expect(changes(saved)[1]).toMatchObject({ type: 'saveRecord', kind: 'usualBlock', record: { id: 'nb', end: '10:45' } });
+        expect(status(el)).not.toBe(later);
+        expect(changes(saved)[2]).toMatchObject({ type: 'saveRecord', kind: 'usualBlock', record: { id: 'nb', end: '10:45' } });
     });
 
     test('TEACH-6 SHOW-134 a new teacher refused, yet in the records by the name sent, becomes the teacher being changed, so they are never added twice', async () => {
@@ -2676,9 +2712,14 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         await flush();
         expect(saved).toHaveBeenCalledTimes(1);
         expect(status(el)).toBe('Moving Toddlers to Wednesday, 7:00 AM to 6:00 PM, from today on.');
+        // The Move still unanswered: a teacher's save doesn't make the line say "Saved."
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        el.saved = { token: tokenOf(saved, 1), ok: true };
+        await flush();
+        expect(status(el)).toBe('Saving…');
         $(el, '[data-form] [data-action="cancel-block"]').click();
         await flush();
-        expect([$(el, '[data-form]'), status(el)]).toEqual([null, '']);
+        expect([$(el, '[data-form]'), status(el)]).toEqual([null, 'Saving…']);
         el.saved = { token: tokenOf(saved, 0), ok: false, error: 'No.' };
         await flush();
         expect(status(el)).toBe("Ana Example's block on Tuesday (Toddlers) wasn't moved: No.");
