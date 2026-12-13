@@ -1,6 +1,6 @@
 import { coverOptions, coverRefusal } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
-import { NO_NAME, spoken, coverRemovedText, alsoCoverTimes } from 'c/kvellGrid';
+import { NO_NAME, spoken, coverRemovedText, takenOutText, alsoCoverTimes } from 'c/kvellGrid';
 import { placesById, placeName, nextPlaceUnder, coverPlaceFields, compareNames } from 'c/coveragePlaces';
 import { longDate } from 'c/kvellDateTime';
 import { notSavedWords } from 'c/kvellSaveTracker';
@@ -39,7 +39,7 @@ export function assignCover({ data, date, plan, dayCovers = [], request }) {
     const staffing = at && Number.isInteger(at.need) ? { have: at.have, need: at.need } : null;
     const covers = dayCovers
         .filter((c) => c.roomId === request.roomId && typeof c.start === 'string' && typeof c.end === 'string' && c.start < request.end && c.end > request.start)
-        .map((c) => ({ id: c.id, name: teacherName(data, c.teacherId), start: c.start, end: c.end }))
+        .map((c) => ({ id: c.id, name: teacherName(data, c.teacherId), start: c.start, end: c.end, ...(c.standsInFor ? { standIn: teacherName(data, c.standsInFor) } : {}) }))
         .sort((a, b) => a.start.localeCompare(b.start) || compareNames(a.name, b.name));
     if (request.assign === false) return { options: [], covers, staffing, refused: false };
     if (coverRefusal(data, date, request.roomId, request.start, request.end)) return { options: [], covers, staffing, refused: true };
@@ -88,6 +88,37 @@ export function chooseRemove(session, { data, record, token, home = false }) {
 }
 
 /**
+ * ACT-77 (D163): taking someone out of an absent teacher's place, from any of their covers there: all of
+ * that person's covers in that teacher's place that day, and no one else's, in one change, the same
+ * change Today's Take out sends, on any date.
+ */
+export function takeOutChange(data, cover) {
+    const { teacherId, standsInFor, date } = cover;
+    const ids = (data?.covers ?? []).filter((c) => c.teacherId === teacherId && c.standsInFor === standsInFor && c.date === date).map((c) => c.id);
+    return { type: 'saveRecords', how: 'standInRemoved', teacherId, standsInFor, date, changes: ids.map((id) => ({ type: 'removeRecord', kind: 'cover', id })) };
+}
+
+/** ACT-77: how Take out is named and asked: "Take Sam Example out of Ana Example's place" (label) and the question. */
+export function takeOutWords(data, cover) {
+    const label = `Take ${teacherName(data, cover.teacherId)} out of ${teacherName(data, cover.standsInFor)}'s place`;
+    return { label, question: `${label}?` };
+}
+
+/**
+ * ACT-77 on the grid (D163): a cover that is part of a stand-in, its Take out asked and answered: that
+ * person taken out of the teacher's place that day, with a token, said once its answer comes back.
+ * Returns { session, change }.
+ */
+export function chooseTakeOut(session, { data, record, token, home = false }) {
+    const pending = { removing: true, home, takeOut: true, teacher: teacherName(data, record.teacherId), absent: teacherName(data, record.standsInFor), date: record.date };
+    const next = quiet(session);
+    return {
+        session: { ...next, pending: { ...next.pending, [token]: pending } },
+        change: { ...takeOutChange(data, record), token }
+    };
+}
+
+/**
  * The answer `saved` ({ token, ok, error }) to a change: when it answers a cover of this session,
  * the cover is no longer waited for and, where it is said (`where`: 'home' for Today, 'grid' for
  * Coverage's Rooms view, else null), its sentence is added to what was said, in the center's
@@ -107,7 +138,10 @@ export function answer(session, saved, { data, date, where }) {
     let said;
     let next = null; // the ways on only after a cover saved
     let also = result.also;
-    if (pending.removing) {
+    if (pending.takeOut) {
+        said = takenOutText({ ...pending, on }, saved);
+        also = null;
+    } else if (pending.removing) {
         said = coverRemovedText({ ...pending, on }, saved, words);
         also = null;
     } else if (saved.ok) {

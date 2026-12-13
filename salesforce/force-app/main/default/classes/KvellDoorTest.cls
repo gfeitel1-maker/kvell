@@ -369,6 +369,17 @@ private class KvellDoorTest {
         }
         Assert.areEqual('changed', scheduleSince.get('kind'), String.valueOf(scheduleSince));
         Assert.isTrue(((String) scheduleSince.get('message')).contains('changed Ana Example\'s usual schedule'), (String) scheduleSince.get('message'));
+        // A block their day was worked out from, removed since: the screen sends the blocks it used.
+        Kvell_Usual_Block__c used = [SELECT Id FROM Kvell_Usual_Block__c WHERE Teacher__c = :ana.Id];
+        delete used;
+        Map<String, Object> withBlocks = standInChange(avery.Id, ana.Id, infants.Id, morning, fresh());
+        for (Object step : (List<Object>) withBlocks.get('steps')) ((Map<String, Object>) step).put('standInBlocks', new List<Object>{ String.valueOf(used.Id) });
+        Map<String, Object> blockGone;
+        System.runAs(dana) {
+            blockGone = send(withBlocks);
+        }
+        Assert.areEqual('changed', blockGone.get('kind'), String.valueOf(blockGone));
+        Assert.areEqual('Part of Ana Example\'s usual schedule for Tue, Dec 8 was removed or moved since you opened it. Nobody was put in their place. Nothing was saved.', blockGone.get('message'));
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 
@@ -426,7 +437,7 @@ private class KvellDoorTest {
                     new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Cover__c', 'id' => covers[1].Id, 'name' => 'A cover' }
                 } });
         }
-        Assert.areEqual('Avery Example is in Ana Example\'s place on Tue, Dec 8, so their covers that day come off together. To take them out, choose Ana Example on Today and use Take out. Nothing was saved.', one.get('message'), String.valueOf(one));
+        Assert.areEqual('Avery Example is in Ana Example\'s place on Tue, Dec 8, so their covers that day come off together. To take them out, choose "Take Avery Example out of Ana Example\'s place" in Coverage or in Avery Example\'s week. Nothing was saved.', one.get('message'), String.valueOf(one));
         Assert.areEqual(true, both.get('ok'), String.valueOf(both));
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
     }

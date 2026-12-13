@@ -291,7 +291,12 @@ export default class KvellCoverPanel extends LightningElement {
         return (this.covers ?? []).map((c) => {
             const name = c.name?.trim() || NO_NAME;
             const times = spoken(c.start, c.end);
-            return { id: c.id, name, times, confirming: this.confirming === c.id, removeLabel: `Remove ${name}'s ${word('cover', this.words)}, ${times}` };
+            // ACT-77 (D163): a stand-in's cover is taken out with the rest of their day in that teacher's place.
+            if (c.standIn) {
+                const label = `Take ${name} out of ${c.standIn}'s place`;
+                return { id: c.id, name, times, confirming: this.confirming === c.id, removeLabel: label, question: `${label}?`, button: 'Take out' };
+            }
+            return { id: c.id, name, times, confirming: this.confirming === c.id, removeLabel: `Remove ${name}'s ${word('cover', this.words)}, ${times}`, question: this.removeQuestion, button: 'Remove' };
         });
     }
 

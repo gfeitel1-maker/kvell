@@ -1,11 +1,12 @@
 import { LightningElement, api } from 'lwc';
-import { standInOptions, standInCovers, groupCoverOptions } from 'c/coverageRules';
+import { standInOptions, standInCovers, standInBlockIds, groupCoverOptions } from 'c/coverageRules';
 import { word, Word, count } from 'c/kvellWords';
 import { factLines, groupHeading, effectText, lostTimes, availableText } from 'c/kvellWhere';
 import { spoken, NO_NAME } from 'c/kvellGrid';
 import { shortDate } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, waiting, failedWords } from 'c/kvellSaveTracker';
 import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
+import { takeOutChange } from 'c/kvellCoverSession';
 
 /**
  * R38, ACT-76, ACT-77, SHOW-161 (D163): a whole-day stand-in. When a teacher is absent the whole day,
@@ -188,7 +189,7 @@ export default class KvellStandIn extends LightningElement {
         if (this.busy) return;
         const teacherId = event.currentTarget.dataset.teacherId;
         const name = this.nameOf(teacherId);
-        const standIn = { teacherId, standsInFor: this.teacherId, date: this.date, pieces: this.worked.pieces };
+        const standIn = { teacherId, standsInFor: this.teacherId, date: this.date, pieces: this.worked.pieces, blockIds: standInBlockIds(this.data, this.date, this.teacherId) };
         const sent = track(this.saves, { type: 'standIn', standIn }, { name, removing: false }, 'stand-in');
         this.saves = sent.saves;
         this.status = 'Saving…';
@@ -228,15 +229,7 @@ export default class KvellStandIn extends LightningElement {
         this.asking = NOT_ASKING;
         // ACT-77: only the named person's covers in this teacher's place that day, never anyone else's.
         const standInId = this.current[0].teacherId;
-        const covers = this.current.filter((c) => c.teacherId === standInId);
-        const change = {
-            type: 'saveRecords',
-            how: 'standInRemoved',
-            teacherId: standInId,
-            standsInFor: this.teacherId,
-            date: this.date,
-            changes: covers.map((c) => ({ type: 'removeRecord', kind: 'cover', id: c.id }))
-        };
+        const change = takeOutChange(this.data, this.current[0]);
         const sent = track(this.saves, change, { name: this.nameOf(standInId), removing: true }, 'stand-in');
         this.saves = sent.saves;
         this.status = 'Saving…';

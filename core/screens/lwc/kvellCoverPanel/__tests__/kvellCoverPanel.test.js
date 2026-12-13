@@ -384,3 +384,23 @@ describe('SHOW-32 Assign cover as in the approved Option B (D80, U2)', () => {
             });
     });
 });
+
+describe('ACT-77 a stand-in\'s cover in Assign cover (D163)', () => {
+    test('ACT-77 it offers Take out, named for whose place it is, asks first, then sends remove for it', async () => {
+        const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00', assign: false });
+        el.covers = [{ id: 's1', name: 'Cara Float', start: '07:00', end: '12:00', standIn: 'Ana Example' }, { id: 'c2', name: 'Dov Test', start: '09:00', end: '10:00' }];
+        const removed = jest.fn();
+        el.addEventListener('remove', removed);
+        await Promise.resolve();
+        const asks = all(el, '[data-action="ask-remove"]');
+        expect(asks.map((b) => [b.textContent, b.getAttribute('aria-label')])).toEqual([
+            ['Take out', 'Take Cara Float out of Ana Example\'s place'],
+            ['Remove', 'Remove Dov Test\'s cover, 9:00 AM to 10:00 AM']
+        ]);
+        asks[0].click();
+        await Promise.resolve();
+        expect(el.shadowRoot.querySelector('.option[data-cover-id="s1"] .kv-label').textContent).toBe('Take Cara Float out of Ana Example\'s place?');
+        el.shadowRoot.querySelector('[data-action="remove"]').click();
+        expect(removed.mock.calls[0][0].detail).toEqual({ coverId: 's1' });
+    });
+});

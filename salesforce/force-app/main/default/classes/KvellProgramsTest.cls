@@ -277,6 +277,39 @@ private class KvellProgramsTest {
         Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Program_Day__c]);
     }
 
+    // ACT-75 ACT-79
+    @IsTest
+    static void aPlacedDayRemovedTakesAStandInsOtherCoversThatDayWithItsProgramPieceSoTheStandInIsNeverSplit() {
+        Kvell_Program_Day__c day = [SELECT Id FROM Kvell_Program_Day__c];
+        Kvell_Teacher__c ana = new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Ana Example', Role__c = 'Lead', Active__c = true);
+        insert ana;
+        Id avery = [SELECT Id FROM Kvell_Teacher__c WHERE Name = 'Avery Example'].Id;
+        Id preK = [SELECT Id FROM Kvell_Room__c].Id;
+        // Avery in Ana's place on a Saturday: the gym in the morning, Pre-K 1 after; another day, a cover of their own in Pre-K 1.
+        insert new List<Kvell_Cover__c>{
+            new Kvell_Cover__c(Teacher__c = avery, Program__c = gym().Id, Date__c = SATURDAY, Stands_In_For__c = ana.Id,
+                Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0)),
+            new Kvell_Cover__c(Teacher__c = avery, Room__c = preK, Date__c = SATURDAY, Stands_In_For__c = ana.Id,
+                Start_Time__c = Time.newInstance(13, 0, 0, 0), End_Time__c = Time.newInstance(15, 0, 0, 0)),
+            new Kvell_Cover__c(Teacher__c = avery, Room__c = preK, Date__c = SATURDAY.addDays(-1),
+                Start_Time__c = Time.newInstance(13, 0, 0, 0), End_Time__c = Time.newInstance(15, 0, 0, 0))
+        };
+        Map<String, Object> removed;
+        Map<String, Object> back;
+        System.runAs(admin('Dana')) {
+            removed = send(change('Removed Saturday Family Gym on every Saturday', new List<Object>{
+                new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Program_Day__c', 'id' => day.Id, 'name' => 'Saturday Family Gym on Saturday' }
+            }));
+            Assert.areEqual(true, removed.get('ok'), String.valueOf(removed));
+            List<Kvell_Cover__c> left = [SELECT Date__c, Stands_In_For__c FROM Kvell_Cover__c];
+            Assert.areEqual(1, left.size());
+            Assert.areEqual(null, left[0].Stands_In_For__c);
+            back = send(new Map<String, Object>{ 'undo' => removed.get('entryId') });
+        }
+        Assert.areEqual(true, back.get('ok'), String.valueOf(back));
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Cover__c WHERE Stands_In_For__c = :ana.Id]);
+    }
+
     // ACT-75
     @IsTest
     static void aRepeatShortenedOrADateTakenOffTakesThoseDatesCoversOnly() {

@@ -297,7 +297,7 @@ public with sharing class KvellDoor {
             Id standsInFor = KvellLocations.idOf(step.get('standsInFor'));
             if (standsInFor == null || standsInFor.getSObjectType() != Kvell_Teacher__c.SObjectType) throw new RefusalException('That teacher is no longer available.');
             if (standsInFor == c.Teacher__c) throw new RefusalException('Choose someone other than ' + teacher.Name + ' to put in their place.');
-            standInStillAbsent(standsInFor, c.Date__c, seen);
+            standInStillAbsent(standsInFor, c.Date__c, seen, step.get('standInBlocks'));
             c.Stands_In_For__c = standsInFor;
         }
         SObject place = lockedPlace(c.Program__c != null ? c.Program__c : c.Room__c);
@@ -354,8 +354,8 @@ public with sharing class KvellDoor {
 
     /**
      * ACT-79 (D163): a stand-in's covers come off together. A change removing some of one person's
-     * covers in an absent teacher's place that day, but not all of them, is refused with where to take
-     * them out (Today), whoever sends it (Coverage, a teacher's week, the connector).
+     * covers in an absent teacher's place that day, but not all of them, is refused with how to take
+     * them out on any date (Take out, in Coverage or their week), whoever sends it.
      */
     private static void standInsWhole(List<Object> steps) {
         Set<Id> going = new Set<Id>();
@@ -382,8 +382,8 @@ public with sharing class KvellDoor {
             if (!sets.contains(rest.Teacher__c + ':' + rest.Stands_In_For__c + ':' + rest.Date__c)) continue;
             String dayWords = Datetime.newInstanceGmt(rest.Date__c, Time.newInstance(12, 0, 0, 0)).formatGmt('EEE, MMM d');
             throw new RefusalException(rest.Teacher__r.Name + ' is in ' + rest.Stands_In_For__r.Name + '\'s place on ' + dayWords
-                + ', so their ' + word('cover', 'cover') + 's that day come off together. To take them out, choose ' + rest.Stands_In_For__r.Name
-                + ' on Today and use Take out. Nothing was saved.');
+                + ', so their ' + word('cover', 'cover') + 's that day come off together. To take them out, choose "Take ' + rest.Teacher__r.Name
+                + ' out of ' + rest.Stands_In_For__r.Name + '\'s place" in Coverage or in ' + rest.Teacher__r.Name + '\'s week. Nothing was saved.');
         }
     }
 
@@ -456,9 +456,11 @@ public with sharing class KvellDoor {
     /**
      * ACT-78 (D163): the teacher a stand-in takes the place of is still absent the whole day, and
      * neither their absences that day nor their usual schedule for it changed since the screen read
-     * them (the pieces it sent are that day). Checked once for the change, however many pieces.
+     * them (the pieces it sent are that day): none of the blocks the screen worked the day out from
+     * (`blocksUsed`, their ids) is gone, and none there was saved since. Checked once for the change,
+     * however many pieces.
      */
-    private static void standInStillAbsent(Id absentId, Date day, Datetime seen) {
+    private static void standInStillAbsent(Id absentId, Date day, Datetime seen, Object blocksUsed) {
         if (!checkedOnce.add('standIn:' + absentId + ':' + day)) return;
         List<Kvell_Teacher__c> found = [SELECT Id, Name FROM Kvell_Teacher__c WHERE Id = :absentId WITH USER_MODE];
         if (found.isEmpty()) throw new RefusalException('That teacher is no longer available.');
@@ -475,6 +477,20 @@ public with sharing class KvellDoor {
         if (!allDay) {
             throw new RefusalException(absentName + ' isn\'t ' + word('absent', 'absent') + ' the whole day on ' + dayWords
                 + ' any more, so nobody can be put in their place. Nothing was saved.');
+        }
+        // A block the screen worked their day out from that is no longer there for that day (removed since).
+        Set<String> held = new Set<String>();
+        for (Kvell_Usual_Block__c b : blocksOn(absentId, day)) {
+            if (repeatsOnto(b, day)) held.add(String.valueOf(b.Id));
+        }
+        if (blocksUsed instanceof List<Object>) {
+            for (Object used : (List<Object>) blocksUsed) {
+                Id usedId = KvellLocations.idOf(used);
+                if (usedId == null || !held.contains(String.valueOf(usedId))) {
+                    throw new ChangedSinceException('Part of ' + absentName + '\'s ' + word('usualSchedule', 'usual schedule') + ' for ' + dayWords
+                        + ' was removed or moved since you opened it. Nobody was put in their place. Nothing was saved.');
+                }
+            }
         }
         for (Kvell_Usual_Block__c b : blocksOn(absentId, day)) {
             if (b.LastModifiedDate <= seen || !repeatsOnto(b, day)) continue;
@@ -1126,7 +1142,46 @@ public with sharing class KvellDoor {
             gone.add(c);
             takenOff.add(c.Id);
         }
+        out.addAll(standInsWith(gone, names, seen));
         if (!gone.isEmpty()) delete as user gone;
+        return out;
+    }
+
+    /**
+     * ACT-75, ACT-79 (D163): a program's cover taken off that is a piece of a stand-in takes the rest of
+     * that stand-in's day with it (the same person in the same teacher's place that date), so a stand-in
+     * is never split. Adds them to `gone`; their history entries are returned.
+     */
+    private static List<Map<String, Object>> standInsWith(List<SObject> gone, List<String> names, Datetime seen) {
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        Set<String> sets = new Set<String>();
+        Set<Id> absent = new Set<Id>();
+        Set<Date> days = new Set<Date>();
+        Set<Id> goneIds = new Set<Id>();
+        for (SObject c : gone) {
+            goneIds.add(c.Id);
+            if (c.get('Stands_In_For__c') == null) continue;
+            sets.add(c.get('Teacher__c') + ':' + c.get('Stands_In_For__c') + ':' + c.get('Date__c'));
+            absent.add((Id) c.get('Stands_In_For__c'));
+            days.add((Date) c.get('Date__c'));
+        }
+        if (sets.isEmpty()) return out;
+        goneIds.addAll(takenOff);
+        for (SObject c : Database.queryWithBinds(
+            'SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name, Teacher__r.Name, Stands_In_For__r.Name, ' + String.join(names, ', ')
+                + ' FROM Kvell_Cover__c WHERE Stands_In_For__c IN :absent AND Date__c IN :days AND Id NOT IN :goneIds FOR UPDATE',
+            new Map<String, Object>{ 'absent' => absent, 'days' => days, 'goneIds' => goneIds }, AccessLevel.USER_MODE
+        )) {
+            if (!sets.contains(c.get('Teacher__c') + ':' + c.get('Stands_In_For__c') + ':' + c.get('Date__c'))) continue;
+            String coverLabel = ((String) c.getSObject('Teacher__r').get('Name')).trim() + '\'s ' + word('cover', 'cover') + ' in '
+                + ((String) c.getSObject('Stands_In_For__r').get('Name')).trim() + '\'s place on ' + ((Date) c.get('Date__c')).format();
+            if (seen != null && (Datetime) c.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(c, coverLabel, 'Nothing was saved.'));
+            Map<String, Object> fields = new Map<String, Object>();
+            for (String field : names) fields.put(field, plain(c.get(field)));
+            out.add(entry('Kvell_Cover__c', c.Id, 'delete', coverLabel, fields, null));
+            gone.add(c);
+            takenOff.add(c.Id);
+        }
         return out;
     }
 

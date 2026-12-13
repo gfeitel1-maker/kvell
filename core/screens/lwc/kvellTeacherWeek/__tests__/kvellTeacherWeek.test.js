@@ -579,6 +579,32 @@ describe('ACT-18 SHOW-135 removing a cover from a teacher\'s week: asked first, 
         expect(block(el)).toBeNull();
     });
 
+    test('ACT-77 a stand-in\'s cover offers Take out, asks first and takes that person out of the teacher\'s place for the whole day, on a past day too', async () => {
+        const standIn = (id, roomId, start, end) => ({ id, teacherId: 't-cara', roomId, date: TUESDAY, start, end, standsInFor: 't-ana' });
+        const data = smallCenter({ covers: [standIn('s1', 'r-pre', '08:00', '12:00'), standIn('s2', 'r-tod', '13:00', '15:00'), { id: 'c9', teacherId: 't-cara', roomId: 'r-pre', date: TUESDAY, start: '16:00', end: '17:00' }] });
+        // Today is Thursday: Tuesday is past.
+        const el = render(data, 't-cara', '2026-12-10');
+        const saved = listen(el, 'save');
+        const first = $(el, 'button.seg_cover[data-cover-id="s1"]');
+        expect(first.querySelectorAll('.sr')[1].textContent).toBe(' Take Cara Float out of Ana Example\'s place.');
+        first.click();
+        await flush();
+        expect($(el, '.kv-ask p').textContent).toBe('Take Cara Float out of Ana Example\'s place?');
+        expect($(el, '.kv-ask').getAttribute('aria-label')).toBe('Take Cara Float out of Ana Example\'s place');
+        expect($(el, '[data-action="cover-remove"]').textContent).toBe('Take out');
+        $(el, '[data-action="cover-remove"]').click();
+        await flush();
+        const change = saved.mock.calls.at(-1)[0].detail.change;
+        expect(change).toEqual({
+            type: 'saveRecords', how: 'standInRemoved', teacherId: 't-cara', standsInFor: 't-ana', date: TUESDAY,
+            changes: [{ type: 'removeRecord', kind: 'cover', id: 's1' }, { type: 'removeRecord', kind: 'cover', id: 's2' }], token: change.token
+        });
+        expect($(el, '.status').textContent).toBe('Taking Cara Float out of Ana Example\'s place.');
+        el.saved = { token: change.token, ok: true, error: null };
+        await flush();
+        expect($(el, '.status').textContent).toBe('Took Cara Float out of Ana Example\'s place on Tue, Dec 8.');
+    });
+
     test('another teacher clears the question and any removal waited for; a cover no longer held asks nothing', async () => {
         const data = coverData();
         const el = render(data, 't-cara');

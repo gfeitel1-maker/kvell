@@ -546,6 +546,22 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
         expect([host.data().covers, host.data().programDays.map((d) => d.id)]).toEqual([[], ['pd-club']]);
     });
 
+    test('ACT-75 ACT-79 a stand-in\'s piece in the program takes the rest of that stand-in\'s day with it, named in the question, in the same save', async () => {
+        const standIn = [
+            { id: 's1', teacherId: 't-cara', programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00', standsInFor: 't-ana' },
+            { id: 's2', teacherId: 't-cara', roomId: 'r-pre', date: SATURDAY, start: '13:00', end: '15:00', standsInFor: 't-ana' }
+        ];
+        const el = render(center({ covers: standIn }));
+        const sent = tokenedSaves(el);
+        await click(el, `.day[data-date="${SATURDAY}"]`);
+        await click(el, '[data-remove-placed="pd-gym"]');
+        expect(text(el, '.covers-note')).toBe('Only Sat, Dec 12 removes 2 covers: Cara Float in Ana Example\'s place, Sat, Dec 12; Cara Float in Ana Example\'s place, Sat, Dec 12. Every Saturday removes 2 covers: Cara Float in Ana Example\'s place, Sat, Dec 12; Cara Float in Ana Example\'s place, Sat, Dec 12.');
+        await click(el, '[data-confirm-placed-all="pd-gym"]');
+        expect(sent().at(-1)).toEqual({ type: 'saveRecords', changes: [
+            { type: 'removeRecord', kind: 'programDay', id: 'pd-gym' }, { type: 'removeRecord', kind: 'cover', id: 's1' }, { type: 'removeRecord', kind: 'cover', id: 's2' }
+        ] });
+    });
+
     test('ACT-75 a single day says "Its 1 cover goes with it", lists the first three and how many more, in the center\'s words', async () => {
         const club = (id, teacherId, start) => ({ id, teacherId, programId: 'p-club', date: MONDAY, start, end: '18:00' });
         const one = render(center({ covers: [club('k1', 't-cara', '15:30')] }));

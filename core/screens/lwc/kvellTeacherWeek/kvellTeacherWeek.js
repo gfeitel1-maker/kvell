@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { addDays, weekdayOf, toMinutes, toTime, checkTimes, blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, todayIn, activeOn, isDate } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
-import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, weekDays, closedDayText } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, takenOutText, weekDays, closedDayText } from 'c/kvellGrid';
+import { takeOutChange, takeOutWords } from 'c/kvellCoverSession';
 import { placesById, placeName, coverPlaceId, coverPlaceFields, inPlaceOrder } from 'c/coveragePlaces';
 import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
@@ -53,6 +54,12 @@ const SNAP_MINUTES = 5;
  * 'cover', id, token } } or a cover assigned ({ type: 'addCover', cover, token }, TEACH-21) or a usual block moved or copied ({ type: 'saveRecord' | 'saveRecords', …, how: 'move' | 'copy', token },
  * TEACH-42; `how` names it "Moved" or "Copied" in the history, HIST-6), each settled when `saved` answers its token.
  */
+/** What choosing a cover block does, said to a screen reader: remove it, or take a stand-in out (ACT-77). */
+function removeHintOf(data, coverId, words) {
+    const record = (data?.covers ?? []).find((c) => c.id === coverId);
+    return record?.standsInFor ? ` ${takeOutWords(data, record).label}.` : ` Remove this ${word('cover', words)}.`;
+}
+
 export default class KvellTeacherWeek extends LightningElement {
     input = { data: undefined, today: undefined, teacherId: undefined, offset: 0 };
     view = buildWeek(this.input);
@@ -126,6 +133,10 @@ export default class KvellTeacherWeek extends LightningElement {
                 this.status = `${teacher} is now ${word('covering', words)} ${place} on ${longDate(date)}, ${spoken(start, end)}.`;
                 if (this.assigning === settled.form) this.closeAssign();
             } else this.status = notSavedWords(`${Word('cover', words)} for ${teacher} in ${place} on ${longDate(date)}`, value.error);
+            return;
+        }
+        if (settled.what === 'takeOut') {
+            this.status = takenOutText(settled, value);
             return;
         }
         if (settled.what === 'remove') {
@@ -440,10 +451,26 @@ export default class KvellTeacherWeek extends LightningElement {
         const what = word('cover', words);
         this.menu = null;
         this.assigning = null;
+        // ACT-77 (D163): a stand-in's cover takes that person out of the teacher's place for the day, on any date.
+        if (cover.standsInFor) {
+            const { label, question } = takeOutWords(data, cover);
+            this.removing = ask(coverId, question, {
+                segKey,
+                date: cover.date,
+                label,
+                button: 'Take out',
+                takeOut: cover,
+                pending: { teacher: this.view.name, absent: (data.teachers ?? []).find((t) => t.id === cover.standsInFor)?.name?.trim() || NO_NAME, on: ` on ${day}` }
+            });
+            this.status = '';
+            this.focusNext = '[data-action="cover-remove"]';
+            return;
+        }
         this.removing = ask(coverId, `Remove this ${what}? ${this.view.name} ${word('covering', words)} ${room}, ${day}, ${spoken(cover.start, cover.end)}.`, {
             segKey,
             date: cover.date,
             label: `Remove this ${what}`,
+            button: 'Remove',
             pending: { teacher: this.view.name, room, on: ` on ${day}`, start: cover.start, end: cover.end }
         });
         this.status = '';
@@ -466,8 +493,14 @@ export default class KvellTeacherWeek extends LightningElement {
      * in Salesforce's words. The block goes with the reload, so focus goes to its day's heading.
      */
     removeCover() {
-        const { id: coverId, date, pending } = this.removing;
+        const { id: coverId, date, pending, takeOut } = this.removing;
         this.removing = NOT_ASKING;
+        if (takeOut) {
+            this.status = `Taking ${pending.teacher} out of ${pending.absent}'s place.`;
+            this.focusNext = `.day-head[data-date="${date}"]`;
+            this.send(takeOutChange(this.input.data, takeOut), { what: 'takeOut', ...pending });
+            return;
+        }
         this.status = `Removing ${pending.teacher}'s ${word('cover', this.input.data?.words)}.`;
         this.focusNext = `.day-head[data-date="${date}"]`;
         this.send({ type: 'removeRecord', kind: 'cover', id: coverId }, { what: 'remove', ...pending });
@@ -879,7 +912,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
                     title: said,
                     // A cover block is a button: choosing it asks to remove it (ACT-18).
                     coverId: cover ? s.coverId : undefined,
-                    removeHint: cover ? ` Remove this ${word('cover', words)}.` : undefined,
+                    removeHint: cover ? removeHintOf(data, s.coverId, words) : undefined,
                     blockId: movable?.id,
                     moveHint: movable ? ` Move or copy this block of the ${word('usualSchedule', words)}.` : undefined
                 });

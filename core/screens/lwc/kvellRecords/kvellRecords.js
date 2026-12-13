@@ -452,9 +452,11 @@ export function toDoorSteps(change, data) {
     if (change?.type === 'standIn') {
         // R38, ACT-76 (D163): one person put in an absent teacher's place for the whole day: a cover for each
         // piece of that teacher's day, each naming them, in one change, so it is saved and undone as one.
-        const { teacherId, standsInFor, date, pieces } = change.standIn;
+        // ACT-78: each carries the absent teacher's blocks the day was worked out from, so the door sees one removed since.
+        const { teacherId, standsInFor, date, pieces, blockIds } = change.standIn;
         return (pieces ?? []).map((p, i) => ({
-            op: 'cover', ref: `cover${i}`, teacherId, ...(p.programId ? { programId: p.programId } : { roomId: p.roomId }), date, start: p.start, end: p.end, standsInFor
+            op: 'cover', ref: `cover${i}`, teacherId, ...(p.programId ? { programId: p.programId } : { roomId: p.roomId }), date, start: p.start, end: p.end, standsInFor,
+            standInBlocks: blockIds ?? []
         }));
     }
     if (change?.type === 'whoOpens') {

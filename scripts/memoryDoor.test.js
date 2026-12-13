@@ -50,7 +50,36 @@ describe('ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 R38 ROOMS-47 HIST-2 HI
     });
 });
 
-describe('HIST-3 HIST-6 MSG-12 the in-memory door, beyond the table', () => {
+describe('HIST-3 HIST-6 MSG-12 ACT-75 ACT-78 ACT-79 the in-memory door, beyond the table', () => {
+    test('ACT-78 a stand-in is refused when a block the absent teacher\'s day was worked out from was removed since', () => {
+        const records = clone(table.records);
+        records.absences.push({ Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-07' });
+        records.usualBlocks.push({ Id: 'b-ana', Teacher__c: 't1', Kind__c: 'Room', Room__c: 'r1', Weekday__c: 'Monday', Start_Time__c: '07:30:00.000Z', End_Time__c: '12:00:00.000Z' });
+        const door = memoryDoor(records, { me: 'u1', users: table.users });
+        const seen = door.now();
+        expect(door.apply({ seen: door.now(), label: 'Removed a block', steps: [{ op: 'delete', o: 'Kvell_Usual_Block__c', id: 'b-ana' }] }, { by: 'u2' })).toMatchObject({ ok: true });
+        const standIn = { label: 'Put Cara Float in for Ana Example on Mon, Dec 7', steps: [{ op: 'cover', teacherId: 't2', roomId: 'r1', date: '2026-12-07', start: '07:30', end: '12:00', standsInFor: 't1', standInBlocks: ['b-ana'] }] };
+        expect(door.apply({ seen, ...standIn })).toEqual({ ok: false, kind: 'changed', message: 'Part of Ana Example\'s usual schedule for Mon, Dec 7 was removed or moved since you opened it. Nobody was put in their place. Nothing was saved.' });
+        expect(door.apply({ seen: door.now(), ...standIn, steps: [{ ...standIn.steps[0], standInBlocks: [] }] })).toMatchObject({ ok: true });
+    });
+
+    test('ACT-75 ACT-79 a program\'s day removed takes a stand-in\'s other covers that day with its program piece; Undo brings them back', () => {
+        const records = clone(table.records);
+        records.covers.push(
+            { Id: 's1', Teacher__c: 't2', Program__c: 'p1', Date__c: '2026-12-12', Start_Time__c: '09:00:00.000Z', End_Time__c: '12:00:00.000Z', Stands_In_For__c: 't1' },
+            { Id: 's2', Teacher__c: 't2', Room__c: 'r1', Date__c: '2026-12-12', Start_Time__c: '13:00:00.000Z', End_Time__c: '15:00:00.000Z', Stands_In_For__c: 't1' },
+            { Id: 's3', Teacher__c: 't2', Room__c: 'r1', Date__c: '2026-12-11', Start_Time__c: '13:00:00.000Z', End_Time__c: '15:00:00.000Z' }
+        );
+        const door = memoryDoor(records, { me: 'u1', users: table.users });
+        const removed = door.apply({ seen: door.now(), label: 'Removed Saturday Family Gym', area: 'Setup', action: 'Removed', steps: [{ op: 'delete', o: 'Kvell_Program_Day__c', id: 'pd1' }] });
+        expect(removed).toMatchObject({ ok: true });
+        expect(door.records.covers.map((c) => c.Id)).toEqual(['s3']);
+        expect(door.history.at(-1).records.map((r) => r.name)).toContain('Cara Float\'s cover in Ana Example\'s place on 12/12/2026');
+        expect(door.apply({ undo: removed.entryId })).toMatchObject({ ok: true });
+        expect(door.records.covers).toHaveLength(5);
+        expect(door.records.covers.filter((c) => c.Stands_In_For__c === 't1')).toHaveLength(2);
+    });
+
     test('ACT-78 a stand-in is refused when the absent teacher\'s usual schedule for that day changed since the screen read it', () => {
         const records = clone(table.records);
         records.absences.push({ Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-07' });

@@ -38,7 +38,7 @@
             </div>
             <div lwc:if={removing} class="kv-ask" role="group" aria-label={removing.label} onkeydown={coverKey}>
                 <p>{removing.question}</p>
-                <button class="kv-button kv-focus" data-action="cover-remove" onclick={removeCover}>Remove</button>
+                <button class="kv-button kv-focus" data-action="cover-remove" onclick={removeCover}>{removing.button}</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="cover-keep" onclick={keepCover}>Keep</button>
             </div>
             <!-- A usual block chosen (TEACH-43): what it is, then Move… and Copy…, each opening the same small form. -->

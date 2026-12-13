@@ -69,11 +69,11 @@
                             </div>
                             <div class="option-actions">
                                 <template lwc:if={row.confirming}>
-                                    <span class="kv-label">{removeQuestion}</span>
-                                    <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleRemove}>Remove</button>
+                                    <span class="kv-label">{row.question}</span>
+                                    <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleRemove}>{row.button}</button>
                                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={handleKeep}>Keep</button>
                                 </template>
-                                <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleAskRemove}>Remove</button>
+                                <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleAskRemove}>{row.button}</button>
                             </div>
                         </li>
                     </template>

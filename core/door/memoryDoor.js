@@ -360,7 +360,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const standsInFor = step.standsInFor ?? null;
         if (standsInFor && standsInFor === teacherId) throw refused(`Choose someone other than ${teacher.Name} to put in their place.`);
         if (standsInFor && !find('Kvell_Teacher__c', standsInFor)) throw refused('That teacher is no longer available.');
-        if (standsInFor) standInStillAbsent(standsInFor, date, seen);
+        if (standsInFor) standInStillAbsent(standsInFor, date, seen, step.standInBlocks);
         const o = programId ? 'Kvell_Program__c' : 'Kvell_Room__c';
         const place = find(o, programId ?? roomId);
         if (!place) throw refused(programId ? 'That special program is no longer available.' : 'That room is no longer available.');
@@ -411,14 +411,15 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const [y, m, d] = rest.Date__c.split('-').map(Number);
         const dayWords = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
         const absent = nameOf('Kvell_Teacher__c', rest.Stands_In_For__c);
-        throw refused(`${nameOf('Kvell_Teacher__c', rest.Teacher__c)} is in ${absent}'s place on ${dayWords}, so their ${word('cover', 'cover')}s that day come off together. To take them out, choose ${absent} on Today and use Take out. Nothing was saved.`);
+        const name = nameOf('Kvell_Teacher__c', rest.Teacher__c);
+        throw refused(`${name} is in ${absent}'s place on ${dayWords}, so their ${word('cover', 'cover')}s that day come off together. To take them out, choose "Take ${name} out of ${absent}'s place" in Coverage or in ${name}'s week. Nothing was saved.`);
     }
 
     /**
      * ACT-78 (D163): the teacher a stand-in takes the place of is still absent the whole day, and
      * neither their absences that day nor their usual schedule for it changed since the screen read them.
      */
-    function standInStillAbsent(absentId, date, seen) {
+    function standInStillAbsent(absentId, date, seen, blocksUsed) {
         const absentName = nameOf('Kvell_Teacher__c', absentId);
         const [y, m, d] = String(date).split('-').map(Number);
         const dayWords = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
@@ -429,6 +430,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         if (!theirs.some((a) => !a.Start_Time__c && !a.End_Time__c)) {
             throw refused(`${absentName} isn't ${word('absent', 'absent')} the whole day on ${dayWords} any more, so nobody can be put in their place. Nothing was saved.`);
+        }
+        // A block the screen worked their day out from that is no longer there for that day (removed since).
+        const held = new Set(records.usualBlocks.filter((b) => b.Teacher__c === absentId && blockAppliesOn(ruleBlock(b), date)).map((b) => b.Id));
+        if (Array.isArray(blocksUsed) && blocksUsed.some((id) => !held.has(id))) {
+            throw changed(`Part of ${absentName}'s ${word('usualSchedule', 'usual schedule')} for ${dayWords} was removed or moved since you opened it. Nobody was put in their place. Nothing was saved.`);
         }
         const block = records.usualBlocks.find((b) => b.Teacher__c === absentId && blockAppliesOn(ruleBlock(b), date) && modified(b) > seen);
         if (block) {
@@ -602,11 +608,22 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const last = before.Repeat_Until__c ?? first;
         const others = records.programDays.filter((d) => d.Program__c === programId && d.Id !== before.Id);
         const out = [];
+        const sets = new Set();
         for (const c of records.covers.filter((x) => x.Program__c === programId && x.Date__c >= first && x.Date__c <= last)) {
             const day = c.Date__c;
             if (!runsOn(before, day) || runsOn(still, day) || others.some((d) => runsOn(d, day))) continue;
             const [y, m, d] = day.split('-').map(Number);
             const coverLabel = `${nameOf('Kvell_Teacher__c', c.Teacher__c)}'s ${word('cover', 'cover')} in ${label} on ${m}/${d}/${y}`;
+            if (modified(c) > seen) throw changed(changedText(c, coverLabel));
+            out.push(entry('Kvell_Cover__c', c.Id, 'delete', coverLabel, without(c), null));
+            if (c.Stands_In_For__c) sets.add(`${c.Teacher__c}:${c.Stands_In_For__c}:${c.Date__c}`);
+            remove('Kvell_Cover__c', c.Id);
+            takenOff.add(c.Id);
+        }
+        // ACT-75, ACT-79 (D163): a stand-in's piece taken off takes the rest of that stand-in's day with it.
+        for (const c of records.covers.filter((x) => x.Stands_In_For__c && sets.has(`${x.Teacher__c}:${x.Stands_In_For__c}:${x.Date__c}`) && !takenOff.has(x.Id))) {
+            const [y, m, d] = c.Date__c.split('-').map(Number);
+            const coverLabel = `${nameOf('Kvell_Teacher__c', c.Teacher__c)}'s ${word('cover', 'cover')} in ${nameOf('Kvell_Teacher__c', c.Stands_In_For__c)}'s place on ${m}/${d}/${y}`;
             if (modified(c) > seen) throw changed(changedText(c, coverLabel));
             out.push(entry('Kvell_Cover__c', c.Id, 'delete', coverLabel, without(c), null));
             remove('Kvell_Cover__c', c.Id);

@@ -1,6 +1,6 @@
 // A whole-day stand-in (D163): one person in an absent teacher's place for the day. Every name is invented.
 import KvellStandIn from 'c/kvellStandIn';
-import { planDay, standInPieces, standInOptions, standInCovers, absentAllDay } from 'c/coverageRules';
+import { planDay, standInPieces, standInOptions, standInCovers, standInBlockIds, absentAllDay } from 'c/coverageRules';
 import { toDoorSteps } from 'c/kvellRecords';
 import { describeChange } from 'c/kvellChangeWords';
 import { draftsFor, standInWords } from 'c/kvellMessages';
@@ -82,13 +82,16 @@ describe('R38 the day a stand-in takes', () => {
 });
 
 describe('ACT-76 ACT-77 putting someone in, and taking them out, as one change', () => {
-    test('ACT-76 one change: a cover step for each piece, each naming whose place it takes; said in the history', () => {
+    test('ACT-76 ACT-78 one change: a cover step for each piece, each naming whose place it takes and the blocks their day came from; said in the history', () => {
         const data = center();
         const pieces = standInPieces(data, MONDAY, 't-ana');
-        const change = { type: 'standIn', standIn: { teacherId: 't-ida', standsInFor: 't-ana', date: MONDAY, pieces } };
+        const blockIds = standInBlockIds(data, MONDAY, 't-ana');
+        expect(blockIds).toEqual(['b1', 'br']);
+        expect(standInBlockIds(data, '2026-12-08', 't-ana')).toEqual([]);
+        const change = { type: 'standIn', standIn: { teacherId: 't-ida', standsInFor: 't-ana', date: MONDAY, pieces, blockIds } };
         expect(toDoorSteps(change, data)).toEqual([
-            { op: 'cover', ref: 'cover0', teacherId: 't-ida', roomId: 'r-tod', date: MONDAY, start: '07:00', end: '12:00', standsInFor: 't-ana' },
-            { op: 'cover', ref: 'cover1', teacherId: 't-ida', roomId: 'r-tod', date: MONDAY, start: '12:30', end: '18:00', standsInFor: 't-ana' }
+            { op: 'cover', ref: 'cover0', teacherId: 't-ida', roomId: 'r-tod', date: MONDAY, start: '07:00', end: '12:00', standsInFor: 't-ana', standInBlocks: ['b1', 'br'] },
+            { op: 'cover', ref: 'cover1', teacherId: 't-ida', roomId: 'r-tod', date: MONDAY, start: '12:30', end: '18:00', standsInFor: 't-ana', standInBlocks: ['b1', 'br'] }
         ]);
         expect(describeChange(change, data)).toEqual({ label: 'Put Ida Office in for Ana Example on Mon, Dec 7', area: 'Covers', action: 'Added' });
     });
@@ -139,7 +142,7 @@ describe('SHOW-161 the stand-in on Today', () => {
         $(el, 'button[data-teacher-id="t-ida"]').click();
         await flush();
         const change = saved.mock.calls[0][0].detail.change;
-        expect(change).toMatchObject({ type: 'standIn', standIn: { teacherId: 't-ida', standsInFor: 't-ana', date: MONDAY }, token: expect.any(String) });
+        expect(change).toMatchObject({ type: 'standIn', standIn: { teacherId: 't-ida', standsInFor: 't-ana', date: MONDAY, blockIds: ['b1', 'br'] }, token: expect.any(String) });
         expect(change.standIn.pieces).toHaveLength(2);
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-focus="heading"]'));
         el.saved = { token: change.token, ok: true };

@@ -71,15 +71,20 @@ export function placedDates(day) {
 
 /**
  * ACT-75: the covers placed for a program (in the records held) on the dates a removal takes off it,
- * a date another of its placed days still runs on left out; by date, then teacher.
+ * a date another of its placed days still runs on left out; by date, then teacher. ACT-79 (D163): a
+ * stand-in's piece takes the rest of that stand-in's day with it, each named in that teacher's place.
  */
 export function coversTakenOff(data, day, dates) {
     const others = (data?.programDays ?? []).filter((x) => x.id !== day.id && x.programId === day.programId);
     const off = new Set(dates.filter((date) => !others.some((o) => programDayOccurs(o, date))));
     const teacher = (id) => (data?.teachers ?? []).find((t) => t.id === id)?.name?.trim() || NO_NAME;
-    return (data?.covers ?? [])
-        .filter((c) => c.programId === day.programId && off.has(c.date))
-        .map((c) => ({ ...c, who: teacher(c.teacherId) }))
+    const covers = data?.covers ?? [];
+    const program = covers.filter((c) => c.programId === day.programId && off.has(c.date));
+    const key = (c) => `${c.teacherId}:${c.standsInFor}:${c.date}`;
+    const standIns = new Set(program.filter((c) => c.standsInFor).map(key));
+    const rest = covers.filter((c) => c.standsInFor && standIns.has(key(c)) && !program.includes(c));
+    return [...program, ...rest]
+        .map((c) => ({ ...c, who: c.standsInFor ? `${teacher(c.teacherId)} in ${teacher(c.standsInFor)}'s place` : teacher(c.teacherId) }))
         .sort((a, b) => String(a.date).localeCompare(String(b.date)) || compareNames(a.who, b.who) || String(a.start).localeCompare(String(b.start)));
 }
 

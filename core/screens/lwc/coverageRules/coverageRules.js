@@ -1662,6 +1662,15 @@ export function standInPieces(data, date, teacherId) {
 }
 
 /**
+ * R38, ACT-78 (D163): the ids of a teacher's usual blocks that apply on a date (any kind), sorted: the
+ * day a stand-in's pieces were worked out from, sent with the change so the door can tell when one of
+ * them was removed since.
+ */
+export function standInBlockIds(data, date, teacherId) {
+    return (data?.usualBlocks ?? []).filter((b) => b.teacherId === teacherId && blockAppliesOn(b, date)).map((b) => b.id).sort();
+}
+
+/**
  * R38 (D163), R14, D23: who could stand in for an absent teacher on a date, with the plain facts for
  * each, never ranked or suggested: every active teacher (any role) but the one absent and anyone absent
  * the whole day, alphabetical, as Assign cover lists them (groupCoverOptions groups them the same way).

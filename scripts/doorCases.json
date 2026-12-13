@@ -50,7 +50,7 @@
                 ] } }
             ],
             "change": { "label": "Removed a cover", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "new-3" }] },
-            "answer": { "ok": false, "kind": "refused", "message": "Cara Float is in Ana Example's place on Mon, Dec 7, so their covers that day come off together. To take them out, choose Ana Example on Today and use Take out. Nothing was saved." },
+            "answer": { "ok": false, "kind": "refused", "message": "Cara Float is in Ana Example's place on Mon, Dec 7, so their covers that day come off together. To take them out, choose \"Take Cara Float out of Ana Example's place\" in Coverage or in Cara Float's week. Nothing was saved." },
             "counts": { "covers": 4 }
         },
         {
