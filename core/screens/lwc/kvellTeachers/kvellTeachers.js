@@ -523,6 +523,11 @@ export default class KvellTeachers extends LightningElement {
             return '';
         }
         keep(teacherKey(st.ed.draft.id), keptOf(st));
+        // Refused while open and now put away: not saved, for the line, until they are opened again (TEACH-4).
+        if (heldReason(st) === 'refused') {
+            const name = st.ed.draft.id ? st.ed.baseline.name.trim() || NO_NAME : `The new ${word('teacher', this.words)}`;
+            this.take(failedAway(this.state.session, teacherKey(st.ed.draft.id), `${name} wasn't saved. Open it again to finish.`));
+        }
         // Its Add already pressed and still being made: it goes on by itself, so nothing says to press again.
         if (!st.ed.draft.id && isWaiting(st)) return '';
         if (!st.ed.draft.id) return `The new ${word('teacher', this.words)} isn't added yet.`;

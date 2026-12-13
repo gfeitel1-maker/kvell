@@ -2623,6 +2623,25 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         expect(status(el)).toBe('Saved.');
     });
 
+    test('TEACH-4 SHOW-134 a teacher refused while open, then closed, stays on the line as not saved until they are opened again', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        el.saved = { token: tokenOf(saved, 0), ok: false, error: 'No.' };
+        await flush();
+        $(el, '[data-action="close"]').click();
+        await flush();
+        await choose(el, 't-ben');
+        await type(el, '[data-field="mobile"]', '555-0100');
+        el.saved = { token: tokenOf(saved, 1), ok: true };
+        await flush();
+        const failed = "Ana Example wasn't saved. Open it again to finish.";
+        expect(status(el)).toBe(failed);
+        await choose(el, 't-ana');
+        expect([$(el, '[data-field="email"]').value, status(el) === failed]).toEqual(['ana@example.org', false]);
+    });
+
     test('TEACH-4 SHOW-134 a block form refused while open, then closed, stays on the line as not saved until it is opened again', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
