@@ -22,6 +22,7 @@ import { fileWork } from 'c/kvellFile';
 import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { toCenterData, toDoorSteps } from 'c/kvellRecords';
 import { atAGlance } from 'c/kvellRoundUp';
+import { rulesReady } from 'c/kvellRules';
 
 const ME = 'preview-you';
 const JORDAN = 'preview-jordan';
@@ -141,6 +142,8 @@ function showLocation(id) {
         setTimeout(() => (next.announced = `Now showing ${name}.`)); // SHOW-139
     });
 }
+// The rules are made ready before any screen is shown, as the frame in Salesforce waits for them (kvellRules).
+await rulesReady();
 // ?form=1 shows the teacher's time-off form as a teacher sees it from the link (FORM-1). Nothing is
 // sent; busy@example.invalid plays an address that has reached today's limit (FORM-9).
 if (new URLSearchParams(location.search).has('form')) {

@@ -1,11 +1,14 @@
 /**
  * The rules' one doorway (docs/rules.md, the COVER part of the protocol). Every screen and the
- * connector ask Kvell's rules through here, never coverageRules itself, so the rules can be built
- * another way (Rust, as WebAssembly or turned into plain JavaScript) by changing this module alone.
- * The plain date and time helpers (toMinutes, addDays, …) are kvellDateTime's, not the rules'.
+ * connector ask Kvell's rules through here, never coverageRules itself, so building the rules another
+ * way (Rust, as WebAssembly or turned into plain JavaScript) changes what this module loads, not the
+ * screens. Two other places still reach coverageRules and move with it: kvellDateTime, which shares
+ * the plain date and time helpers (toMinutes, addDays, …) kept there, and the door in memory
+ * (core/door/memoryDoor.js), which loads blockAppliesOn (R36) by its path.
  *
  * Loading: `rulesReady()` answers a promise that settles once the rules can be asked. The frame
- * waits for it with the first read of the records, so it has settled before the first screen draws;
+ * waits for it with the first read of the records, and the preview before it shows a screen, so it
+ * has settled before the first screen draws;
  * after that every rule below answers at once, as a plain function call, as it always has. Today the
  * rules are this repository's JavaScript, loaded with this module, so it has settled already. A build
  * that has to fetch and start the rules (WebAssembly does, and can't start synchronously) starts

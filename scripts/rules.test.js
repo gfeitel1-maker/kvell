@@ -27,20 +27,35 @@ describe('the coverage rules stand alone', () => {
 
 describe('the rules have one doorway', () => {
     // The screens and the connector ask the rules through kvellRules alone, and take the plain date and
-    // time helpers from kvellDateTime, so the rules can be built another way by changing one module.
-    // Tests may reach coverageRules itself; so may the parts that load it by its path in plain Node
-    // (core/door/memoryDoor.js, core/preview/demoRecords.js, skills/test/morning-test).
+    // time helpers from kvellDateTime. Anything else that reaches coverageRules is named here, with why.
+    const SKIP = ['node_modules', '.git', '.claude', '.sf', '.sfdx', 'coverage', 'dist', 'public', '.wrangler', '.screen-check', '__tests__'];
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
         const full = path.join(dir, e.name);
-        if (e.isDirectory()) return e.name === '__tests__' ? [] : walk(full);
-        return /\.(m?js)$/.test(e.name) ? [full] : [];
+        if (e.isDirectory()) return SKIP.includes(e.name) ? [] : walk(full);
+        return /\.[cm]?js$/.test(e.name) && !/\.test\.[cm]?js$/.test(e.name) ? [full] : [];
+    });
+    // Any way of naming the module in code: import or export from, import(), require(), in any quotes.
+    const NAMES_RULES = /(['"`])(?:c\/coverageRules|[^'"`]*coverageRules\/coverageRules(?:\.js)?)\1/;
+    const code = (f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const REACHES = {
+        'core/screens/lwc/kvellRules/kvellRules.js': 'the doorway itself',
+        'core/screens/lwc/kvellDateTime/kvellDateTime.js': 'shares the plain date and time helpers kept there',
+        'core/door/memoryDoor.js': 'the door in memory, loaded by its path in plain Node, uses R36 (blockAppliesOn) until it is rewritten (step 4)',
+        'core/preview/demoRecords.js': 'the demo loader, run by its path in plain Node, uses addDays',
+        'skills/test/morning-test/morning.mjs': 'the morning test, run by its path in plain Node, plans a day',
+        'core/screens/lwc/coverageRules/coverageRules.js': 'the rules'
+    };
+
+    test('only the doorway, kvellDateTime and the named plain-Node parts reach coverageRules', () => {
+        const reaching = walk(root).filter((f) => NAMES_RULES.test(code(f))).map((f) => path.relative(root, f).split(path.sep).join('/'));
+        expect(reaching.sort()).toEqual(Object.keys(REACHES).filter((f) => f !== 'core/screens/lwc/coverageRules/coverageRules.js').sort());
     });
 
-    test('only kvellRules and kvellDateTime import coverageRules', () => {
-        const importers = [...walk(path.join(root, 'core/screens/lwc')), ...walk(path.join(root, 'salesforce/connect'))]
-            .filter((f) => /from 'c\/coverageRules'|coverageRules\/coverageRules/.test(fs.readFileSync(f, 'utf8')))
-            .map((f) => path.relative(root, f));
-        expect(importers.sort()).toEqual(['core/screens/lwc/kvellDateTime/kvellDateTime.js', 'core/screens/lwc/kvellRules/kvellRules.js']);
+    test('the check sees every way of naming the rules', () => {
+        for (const line of ["import { planDay } from 'c/coverageRules';", 'import { planDay } from "c/coverageRules";', "const r = await import('c/coverageRules');", "const r = require('../core/screens/lwc/coverageRules/coverageRules');", "export { planDay } from '../coverageRules/coverageRules.js';"]) {
+            expect([line, NAMES_RULES.test(line)]).toEqual([line, true]);
+        }
+        expect(NAMES_RULES.test("import { planDay } from 'c/kvellRules';")).toBe(false);
     });
 
     test('the doorway hands on the rules unchanged, and says when they are ready', async () => {
