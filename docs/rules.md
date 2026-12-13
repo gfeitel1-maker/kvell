@@ -6,7 +6,7 @@ The rules are written out in full in the project wiki (`../wiki/product/spec.md`
 page maps each rule number to its code and its tests. Every rule marked **built** here must have
 at least one test that names its number (`scripts/protocol.test.js`).
 
-Code: `core/screens/lwc/coverageRules/coverageRules.js`
+Code: `core/screens/lwc/coverageRules/coverageRules.js`, asked through one doorway, `core/screens/lwc/kvellRules/kvellRules.js`
 Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
 
 | Rule | In plain words | Status |

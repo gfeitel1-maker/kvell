@@ -1,9 +1,9 @@
 import { LightningElement, api } from 'lwc';
-import { standInOptions, standInCovers, standInBlockIds, standInPieces, groupStandInOptions, toMinutes, toTime } from 'c/coverageRules';
+import { standInOptions, standInCovers, standInBlockIds, standInPieces, groupStandInOptions } from 'c/kvellRules';
 import { word, Word, count } from 'c/kvellWords';
 import { whereWords, groupHeading, effectText, lostTimes, availableText } from 'c/kvellWhere';
 import { spoken, NO_NAME } from 'c/kvellGrid';
-import { shortDate, clock } from 'c/kvellDateTime';
+import { shortDate, clock, toMinutes, toTime } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, waiting, failedWords } from 'c/kvellSaveTracker';
 import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 import { takeOutChange } from 'c/kvellCoverSession';

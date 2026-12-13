@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { word, aWord, count } from 'c/kvellWords';
 import { factLines, groupHeading, effectText, lostTimes, absentText, availableText } from 'c/kvellWhere';
-import { checkTimes, groupCoverOptions } from 'c/coverageRules';
+import { groupCoverOptions } from 'c/kvellRules';
+import { checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 
 const focused = new WeakSet(); // panels that have taken focus once (not a field, so no re-render)

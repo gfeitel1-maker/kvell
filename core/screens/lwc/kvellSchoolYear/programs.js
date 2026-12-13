@@ -1,4 +1,4 @@
-import { programDayDates } from 'c/coverageRules';
+import { programDayDates } from 'c/kvellRules';
 import { word, count } from 'c/kvellWords';
 import { spoken, programLine } from 'c/kvellGrid';
 import { isDate, shortDate } from 'c/kvellDateTime';

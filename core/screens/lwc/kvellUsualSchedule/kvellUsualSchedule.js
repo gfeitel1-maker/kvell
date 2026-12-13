@@ -1,7 +1,7 @@
-import { addDays, checkTimes, toMinutes, openWeekdays, isDate, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, everyFewWeeks, activeOn } from 'c/coverageRules';
+import { openWeekdays, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, everyFewWeeks, activeOn } from 'c/kvellRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
-import { monthDay, shortDate, timeWords } from 'c/kvellDateTime';
+import { monthDay, shortDate, timeWords, addDays, checkTimes, toMinutes, isDate } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 
 /**

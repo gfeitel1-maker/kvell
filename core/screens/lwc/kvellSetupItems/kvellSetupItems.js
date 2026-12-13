@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word, count } from 'c/kvellWords';
-import { activeOn } from 'c/coverageRules';
+import { activeOn } from 'c/kvellRules';
 
 let sentCount = 0; // Mark done's tokens, unique in the tab
 

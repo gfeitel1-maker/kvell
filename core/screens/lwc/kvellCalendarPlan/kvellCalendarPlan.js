@@ -7,10 +7,10 @@
  * Plain JavaScript with no Salesforce code, over the coverage rules and the Calendar's rules.
  */
 
-import { toMinutes, weekdayOf, openWeekdays, specialDaysOn, specialDayDates } from 'c/coverageRules';
+import { openWeekdays, specialDaysOn, specialDayDates } from 'c/kvellRules';
 import { eventDates, guessEvent, plusDays, timeInText } from 'c/kvellCalendarFile';
 import { LABEL_MAX, minutesOf, timeProblem, usualHours } from 'c/kvellCalendarRules';
-import { clock, shortDate } from 'c/kvellDateTime';
+import { clock, shortDate, toMinutes, weekdayOf } from 'c/kvellDateTime';
 
 /** What an event can mean, as the admin chooses it on its row. */
 export const KINDS = Object.freeze([

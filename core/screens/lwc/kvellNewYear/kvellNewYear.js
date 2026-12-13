@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, isDate, activeOn } from 'c/coverageRules';
+import { activeOn } from 'c/kvellRules';
 import { word, count } from 'c/kvellWords';
-import { longDate, monthDay } from 'c/kvellDateTime';
+import { longDate, monthDay, addDays, isDate } from 'c/kvellDateTime';
 import { compareNames, nameOf } from 'c/coveragePlaces';
 import { planNotReturning, currentBlocks } from 'c/kvellUsualSchedule';
 import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';

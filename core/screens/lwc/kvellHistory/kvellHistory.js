@@ -1,7 +1,6 @@
 import { LightningElement, api } from 'lwc';
-import { addDays } from 'c/coverageRules';
 import { Plural } from 'c/kvellWords';
-import { longDate } from 'c/kvellDateTime';
+import { longDate, addDays } from 'c/kvellDateTime';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
 
 // The history's areas (Kvell_Change__c.Area__c), each named in the center's words for its chip.

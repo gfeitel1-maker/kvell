@@ -1,10 +1,10 @@
-import { planDay, addDays, toMinutes, toTime, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability, activeOn } from 'c/coverageRules';
+import { planDay, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability, activeOn } from 'c/kvellRules';
 import { word, aWord } from 'c/kvellWords';
 import { toTeacher } from 'c/kvellWhere';
 import { isHeld } from 'c/coverageHeld';
 import { programPlaceText } from 'c/kvellGrid';
 import { placesById, isProgram } from 'c/coveragePlaces';
-import { clock, longDate } from 'c/kvellDateTime';
+import { clock, longDate, addDays, toMinutes, toTime } from 'c/kvellDateTime';
 
 /**
  * Messages to teachers (R18, R19, D27, D29, D30; docs/protocol/messages.md): who a saved change

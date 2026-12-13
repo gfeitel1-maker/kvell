@@ -3,7 +3,7 @@ import { compareNames } from 'c/coveragePlaces';
 import { Word } from 'c/kvellWords';
 import { NOT_SAVED_YET, heldReason } from 'c/kvellAutosave';
 import { firstInError, summaryWords } from 'c/kvellFieldErrors';
-import { activeOn } from 'c/coverageRules';
+import { activeOn } from 'c/kvellRules';
 
 /**
  * What Time off's two parts (requests, and absence records) share: the request statuses, the

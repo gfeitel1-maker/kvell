@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, toMinutes, toTime, checkTimes, blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, todayIn, activeOn, isDate } from 'c/coverageRules';
+import { blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, activeOn } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, takenOutText, weekDays, closedDayText } from 'c/kvellGrid';
 import { takeOutChange, takeOutWords } from 'c/kvellCoverSession';
@@ -7,7 +7,7 @@ import { placesById, placeName, coverPlaceId, coverPlaceFields, inPlaceOrder } f
 import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
 import { whereWords, factLines, effectText, lostTimes, absentText } from 'c/kvellWhere';
-import { weekLabel, longDate, shortDate, timeWords } from 'c/kvellDateTime';
+import { weekLabel, longDate, shortDate, timeWords, addDays, weekdayOf, toMinutes, toTime, checkTimes, todayIn, isDate } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, waiting, failedWords, notSavedWords } from 'c/kvellSaveTracker';
 import { ask, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 

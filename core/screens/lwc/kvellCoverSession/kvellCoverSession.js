@@ -1,4 +1,4 @@
-import { coverOptions, coverRefusal } from 'c/coverageRules';
+import { coverOptions, coverRefusal } from 'c/kvellRules';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, takenOutText, alsoCoverTimes } from 'c/kvellGrid';
 import { placesById, placeName, nextPlaceUnder, coverPlaceFields, compareNames } from 'c/coveragePlaces';

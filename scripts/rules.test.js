@@ -24,3 +24,29 @@ describe('the coverage rules stand alone', () => {
         expect(code.match(/^\s*import\b.*$|\bimport\s*\(|\brequire\s*\(|^\s*export\s.*\bfrom\s/gm)).toBeNull();
     });
 });
+
+describe('the rules have one doorway', () => {
+    // The screens and the connector ask the rules through kvellRules alone, and take the plain date and
+    // time helpers from kvellDateTime, so the rules can be built another way by changing one module.
+    // Tests may reach coverageRules itself; so may the parts that load it by its path in plain Node
+    // (core/door/memoryDoor.js, core/preview/demoRecords.js, skills/test/morning-test).
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) return e.name === '__tests__' ? [] : walk(full);
+        return /\.(m?js)$/.test(e.name) ? [full] : [];
+    });
+
+    test('only kvellRules and kvellDateTime import coverageRules', () => {
+        const importers = [...walk(path.join(root, 'core/screens/lwc')), ...walk(path.join(root, 'salesforce/connect'))]
+            .filter((f) => /from 'c\/coverageRules'|coverageRules\/coverageRules/.test(fs.readFileSync(f, 'utf8')))
+            .map((f) => path.relative(root, f));
+        expect(importers.sort()).toEqual(['core/screens/lwc/kvellDateTime/kvellDateTime.js', 'core/screens/lwc/kvellRules/kvellRules.js']);
+    });
+
+    test('the doorway hands on the rules unchanged, and says when they are ready', async () => {
+        const rules = require('../core/screens/lwc/coverageRules/coverageRules');
+        const doorway = require('../core/screens/lwc/kvellRules/kvellRules');
+        for (const [name, value] of Object.entries(doorway)) if (name !== 'rulesReady') expect([name, value]).toEqual([name, rules[name]]);
+        await expect(doorway.rulesReady()).resolves.toBeUndefined();
+    });
+});

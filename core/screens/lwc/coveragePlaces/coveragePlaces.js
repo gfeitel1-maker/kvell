@@ -8,7 +8,7 @@
  * a cover's place) are kept in coverageRules, which imports nothing, and handed on from here.
  */
 
-import { coverPlaceId, programWhere, compareNames } from 'c/coverageRules';
+import { coverPlaceId, programWhere, compareNames } from 'c/kvellRules';
 
 export { coverPlaceId, programWhere, compareNames };
 

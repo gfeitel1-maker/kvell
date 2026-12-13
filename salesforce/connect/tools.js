@@ -7,7 +7,7 @@
  * A tool's run(session, args, { confirm }) answers { text } or { text, error: true }, or { ask } when
  * Kvell asks first (nothing was done): { message, would, confirm, minutes }.
  */
-import { planDay, coverOptions, addDays, weekdayOf, toMinutes, dayStatus, groupCoverOptions, coverGroupOf, activeOn } from 'c/coverageRules';
+import { planDay, coverOptions, dayStatus, groupCoverOptions, coverGroupOf, activeOn } from 'c/kvellRules';
 import { word, Word, plural, Plural, count } from 'c/kvellWords';
 import { whereWords, factLines, groupHeading, availableText } from 'c/kvellWhere';
 import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, programLine } from 'c/kvellGrid';
@@ -15,7 +15,7 @@ import { placeName, coverPlaceId, coverPlaceFields, compareNames } from 'c/cover
 import { roundUp } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
 import { acceptPlan, alreadyAbsent, draftOf, timeErrors, shortDate, datesText, isNew } from 'c/kvellAcceptPlan';
-import { isDate, fullDate, longDate } from 'c/kvellDateTime';
+import { isDate, fullDate, longDate, addDays, weekdayOf, toMinutes } from 'c/kvellDateTime';
 import { KvellAnswer } from './session.js';
 import { NoAnswer } from './salesforce.js';
 

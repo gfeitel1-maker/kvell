@@ -1,9 +1,9 @@
 import { LightningElement, api } from 'lwc';
-import { weekdayOf, specialDayDates, openWeekdays, isOpenOn } from 'c/coverageRules';
+import { specialDayDates, openWeekdays, isOpenOn } from 'c/kvellRules';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { closedDayText } from 'c/kvellGrid';
 import { calendarNeeds } from 'c/kvellSummary';
-import { clock, shortDate, fullDate, monthDay, monthYear } from 'c/kvellDateTime';
+import { clock, shortDate, fullDate, monthDay, monthYear, weekdayOf } from 'c/kvellDateTime';
 import { nameOf } from 'c/coveragePlaces';
 import { plusDays } from 'c/kvellCalendarFile';
 import {

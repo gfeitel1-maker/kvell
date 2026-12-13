@@ -14,9 +14,9 @@
  * before, since a new record's id is only known once it is saved.
  */
 import { word, Word } from 'c/kvellWords';
-import { readTime as readAnyTime, readDate, clock, shortDate } from 'c/kvellDateTime';
+import { readTime as readAnyTime, readDate, clock, shortDate, splitDates, isDate } from 'c/kvellDateTime';
 import { emailError } from 'c/kvellFieldErrors';
-import { openWeekdays, blocksMeet, repeatLanding, splitDates, isDate, activeOn, everyFewWeeks } from 'c/coverageRules';
+import { openWeekdays, blocksMeet, repeatLanding, activeOn, everyFewWeeks } from 'c/kvellRules';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

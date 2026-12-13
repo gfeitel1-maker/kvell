@@ -14,7 +14,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { toCenterData } from 'c/kvellRecords';
-import { addDays, todayIn } from 'c/coverageRules';
+import { addDays, todayIn } from 'c/kvellDateTime';
 import { windowAround, centeredOn, saveSequence } from 'c/kvellSave';
 
 export { windowAround };
