@@ -526,9 +526,11 @@ private class KvellControllerTest {
         User kvellAdmin = admin();
         Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c WHERE Name = 'Ana Example' LIMIT 1];
         ana.Inactive_From__c = MONDAY.addDays(90);
-        update ana;
         Map<String, List<SObject>> result;
         System.runAs(kvellAdmin) {
+            // Inside runAs: making the admin's permission set assignment is setup work, and a record
+            // updated after it in the same context fails as mixed work when the test runs on its own.
+            update ana;
             result = loaded(MONDAY, MONDAY.addDays(6));
         }
         Date read;
