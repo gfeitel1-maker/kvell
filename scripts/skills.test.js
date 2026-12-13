@@ -112,6 +112,16 @@ test('every part but Salesforce is built by build:all, and the checks run it', (
     expect(JSON.parse(read('sfdx-project.json')).packageDirectories.map((d) => d.path)).toEqual(['salesforce/force-app', 'core/screens']);
 });
 
+// The checks that decide a merge run on GitHub (D168). This reads the pull request's own copy of the
+// workflow, so it catches a line dropped by accident, not one taken out on purpose.
+test('the checks on GitHub run lint, the full Jest suite and the screen check', () => {
+    const ci = read('.github', 'workflows', 'ci.yml');
+    expect(ci).toMatch(/^\s*- run: npm run lint$/m);
+    expect(ci).toMatch(/^\s*- run: npx sfdx-lwc-jest --coverage -- --maxWorkers=2$/m);
+    expect(ci).toMatch(/^\s*run: npm run -s screens$/m);
+    expect(ci).toMatch(/^\s*runs-on: macos-/m);
+});
+
 test('every link inside the skills, the sheets and the menu leads somewhere', () => {
     const lost = [];
     const docs = [...walk(path.join(root, 'skills')), ...parts.flatMap((p) => walk(path.join(root, p, 'skills'))), path.join(root, 'MENU.md')];

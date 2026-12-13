@@ -69,7 +69,8 @@ start so.
 
 1. Get the failed run's pictures into an empty folder outside the repository: the run's ID is in its
    address (`…/actions/runs/<id>`), then
-   `gh run download <id> --repo gfeitel1-maker/kvell --name screen-check --dir <empty folder>`.
+   `gh run download <id> --repo "$(gh repo view --json nameWithOwner --jq .nameWithOwner)" --name screen-check --dir <empty folder>`,
+   from Kvell's folder.
    Below, `.screen-check/` means that folder (or, for a run on your own computer, the one in the repository).
 2. Open `.screen-check/report.txt`. It lists each changed picture and why:
    - **pixels differ**: the screen looks different.
@@ -105,6 +106,19 @@ nothing changed in Kvell. To move it:
 3. If so, accept them all (section 3) in that pull request, naming the new version in it. If one screen
    is laid out differently, that is a real change: report it.
 
+### When GitHub's Mac changes
+
+The job runs on GitHub's `macos-15` machine, which GitHub updates every few weeks. A new macOS or new
+fonts there can shift many pictures with Chrome and Kvell unchanged. To tell:
+
+1. Open the failed job's "Set up job" step: it names the machine's image and its version. Compare with
+   the last run that passed.
+2. Run the last passing `main` run again (its page, "Re-run all jobs"). If it now fails the same way,
+   the machine changed, not your pull request.
+3. Then read that failed `main` run's pictures (section 2). The differences should be small and
+   everywhere (letters, edges). If so, accept them all (section 3) in a pull request of their own with
+   nothing else changed, naming the image version in it. If one screen is laid out differently, report it.
+
 ## 3. Accept new pictures
 
 The new approved pictures come from GitHub's failed run, never from your own computer, so they match what
@@ -123,6 +137,17 @@ Never accept pictures just to make the check pass.
 
 Take them from GitHub's run: `npm run screens:accept` takes pictures on the computer it runs on, and
 GitHub's check fails on those.
+
+### A copy kept off GitHub
+
+A center's copy kept somewhere other than GitHub has no run to take pictures from, and GitHub's pictures
+won't match its own computer's. Pick one, and write the choice in the copy's `OUR-CHANGES.md`:
+
+- **Its own approved pictures:** on the one computer that runs its checks, run
+  `npm run screens:accept`, look at every picture (section 2, step 4), and commit them. They stand for
+  that computer and its Chrome only; after either changes, make them again the same way.
+- **Its own GitHub repository:** push the copy there; `.github/workflows/ci.yml` runs as it does here,
+  and this section's steps hold.
 
 ## 4. Add a screen
 
