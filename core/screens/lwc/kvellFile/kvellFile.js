@@ -25,7 +25,7 @@ const CHARACTERS_AT_ONCE = 300000; // and the most text
 /** What Salesforce is asked for, list by list (KvellFile.readPart). */
 const READ = [
     'centers', 'ageGroups', 'rooms', 'roomAgeGroups', 'teachers', 'requests', 'usualBlocks', 'absences', 'programs', 'programDays',
-    'covers', 'specialDays', 'specialDayRooms', 'overrides', 'messages', 'messageTemplates', 'changes'
+    'covers', 'specialDays', 'specialDayRooms', 'overrides', 'messages', 'messageTemplates', 'calendarEvents', 'changes'
 ];
 
 /**
@@ -45,7 +45,9 @@ const LISTS = [
     { list: 'specialDays', kind: 'specialDay', refs: {}, many: { roomIds: 'rooms' }, named: 'A special day' },
     { list: 'overrides', kind: 'override', refs: { roomId: 'rooms' }, named: 'A room marked fine' },
     { list: 'messages', kind: 'message', refs: { teacherId: 'teachers' }, day: 'before', named: 'A message' },
-    { list: 'messageTemplates', kind: 'messageTemplate', refs: {}, named: 'Message wording' }
+    { list: 'messageTemplates', kind: 'messageTemplate', refs: {}, named: 'Message wording' },
+    // SETUP-155 (D158): a file saved before Kvell kept these has none, and opens as one with none.
+    { list: 'calendarEvents', kind: 'calendarEvent', refs: {}, named: 'An event of the school calendar', since: true }
 ];
 
 /** Who made or sent a record, and when, is the vendor's to record as it is saved: kept in the file, not brought in (FILE-7). */
@@ -156,10 +158,12 @@ export function readFile(text) {
     const { center } = records;
     if (!center?.name || !center.openTime || !center.closeTime || !center.timeZone || !Array.isArray(center.openWeekdays)) throw damaged();
     const lists = new Map();
-    for (const { list } of LISTS) {
+    for (const { list, since } of LISTS) {
+        const older = since && records[list] === undefined && file.counts?.[list] === undefined;
+        if (older) records[list] = [];
         const rows = records[list];
         // Every record the file says it holds, and no name used twice: one cut short or edited is never half brought in.
-        if (!Array.isArray(rows) || rows.length !== file.counts?.[list]) throw damaged();
+        if (!Array.isArray(rows) || rows.length !== (older ? 0 : file.counts?.[list])) throw damaged();
         if (rows.some((r) => !r || typeof r !== 'object' || typeof r.ref !== 'string')) throw damaged();
         lists.set(list, new Set(rows.map((r) => r.ref)));
         if (lists.get(list).size !== rows.length) throw damaged();

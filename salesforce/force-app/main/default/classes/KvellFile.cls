@@ -19,13 +19,14 @@ public with sharing class KvellFile {
         'absences' => new List<String>{ 'Kvell_Absence__c', 'Teacher__c, Date__c, Start_Time__c, End_Time__c, Reason__c, Request__c' },
         'covers' => new List<String>{ 'Kvell_Cover__c', 'Teacher__c, Room__c, Program__c, Date__c, Start_Time__c, End_Time__c' },
         'overrides' => new List<String>{ 'Kvell_Override__c', 'Room__c, Date__c, Start_Time__c, End_Time__c, Note__c, CreatedDate, CreatedBy.FirstName, CreatedBy.Name' },
-        'specialDays' => new List<String>{ 'Kvell_Special_Day__c', 'Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c' },
+        'specialDays' => new List<String>{ 'Kvell_Special_Day__c', 'Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c, From_Calendar__c' },
         'specialDayRooms' => new List<String>{ 'Kvell_Special_Day_Room__c', 'Special_Day__c, Room__c' },
         'programs' => new List<String>{ 'Kvell_Program__c', 'Name, Active__c, Room__c, Place__c, Start_Time__c, End_Time__c, Age_Group__c, Child_Count__c, Staff_Needed__c' },
         'programDays' => new List<String>{ 'Kvell_Program_Day__c', 'Program__c, Date__c, Repeat_Until__c, Skipped_Dates__c, Start_Time__c, End_Time__c' },
         'requests' => new List<String>{ 'Kvell_Request__c', 'Teacher__c, Source__c, Kind__c, Status__c, Text__c, From__c, Start_Date__c, End_Date__c, Start_Time__c, End_Time__c, Checked__c, Replaces__c, Separate__c, CreatedDate' },
         'messages' => new List<String>{ 'Kvell_Message__c', 'Teacher__c, Date__c, Subject__c, Body__c, Kvell_Text__c, Before__c, Status__c, Channel__c, Kind__c, Edited__c, Edited_By__r.FirstName, Changed_Since_Edit__c, Sent_At__c, Sent_By__r.Name, Result__c' },
         'messageTemplates' => new List<String>{ 'Kvell_Message_Template__c', 'Name, Kind__c, Subject__c, Body__c, Fields__c' },
+        'calendarEvents' => new List<String>{ 'Kvell_Calendar_Event__c', 'Name, Event_Key__c, First_Day__c, Last_Day__c, Event_Print__c, Dates_Print__c' },
         'changes' => new List<String>{ 'Kvell_Change__c', 'Label__c, Area__c, Action__c, From_File__c, CreatedDate, CreatedBy.Name' }
     };
 

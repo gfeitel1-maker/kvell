@@ -14,13 +14,14 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 | `Kvell_Usual_Block__c` | Kind (room, break, planning, on shift, available), room, weekday, start, end, effective from and until, repeats (every week, every 2, 3 or 4 weeks, on chosen dates), first date, dates | Teacher |
 | `Kvell_Absence__c` | Date, start and end (both blank = whole day), reason | Teacher |
 | `Kvell_Cover__c` | Room or special program (exactly one), date, start, end | Teacher |
-| `Kvell_Special_Day__c` | Date, closed all day, opens, closes | Location |
+| `Kvell_Special_Day__c` | Date, closed all day, opens, closes, the school-calendar event it came from (D158) | Location |
 | `Kvell_Special_Day_Room__c` | A room the special day applies to (none = whole center) | Special day |
 | `Kvell_Program__c` | A special program (D106): active, room or place, usual start and end, age group with child count or staff needed | Location |
 | `Kvell_Program_Day__c` | A special program placed on a date, repeating weekly until a last date, days taken off, its own times (blank: the usual) | Location, and Program (lookup, restrict delete) |
 
 | `Kvell_Message__c` | A message to a teacher: date (blank for one the admin wrote about no day, MSG-49), kind (New, Update, or Written by the admin), subject, text, Kvell's text, channel, status, who sent it | Teacher |
 | `Kvell_Message_Template__c` | The center's message wording (D116): kind (Change, Update, Back: the wording of Kvell's own drafts; Own: a ready-made message), name, subject, text with fill-in fields in braces, a ready-made message's own fill-in fields (one per line) | Location |
+| `Kvell_Calendar_Event__c` | An event of the school's calendar that a file added days for, one per event per school year (D158, SETUP-155): its key, the first and last day it added, and fingerprints of the event and of its days. Never shown; it lets the next version of the file see days removed by hand | Location |
 
 The change history and the support log are `Kvell_Change__c` and `Kvell_Support_Log__c` (R16, HIST);
 time-off requests are `Kvell_Request__c`. A change and a request belong to a location; the support
@@ -141,7 +142,7 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 
 | Key | Each record |
 |---|---|
-| `center` | `openTime`, `closeTime`, `openWeekdays` (list), `timeZone`, `specialDays`: `{ id, date, label, closed, openTime, closeTime, roomIds }`, `leadRequired` (true turns on the lead check, R13a; off by default, D74; Kvell has no setting for it, D135) |
+| `center` | `openTime`, `closeTime`, `openWeekdays` (list), `timeZone`, `specialDays`: `{ id, date, label, closed, openTime, closeTime, repeatUntil, skippedDates, fromCalendar, roomIds }` (`fromCalendar`: the mark of the school-calendar event the day was added from, null when added by hand; not read by the rules, D158), `leadRequired` (true turns on the lead check, R13a; off by default, D74; Kvell has no setting for it, D135) |
 | `ageGroups` | `{ id, name, childrenPerTeacher, napChildrenPerTeacher }` |
 | `rooms` | `{ id, name, displayOrder, active, childCount, napStart, napEnd, ageGroupIds }` |
 | `dailyCounts` | `{ id, roomId, date, count, source }` |
@@ -153,6 +154,7 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 | `programDays` | `{ id, programId, date, repeatUntil, skippedDates, start, end }`: a program placed on a date, repeating weekly as a special day does (R27); blank times are the program's usual ones |
 | `words` | the center's renamed words (not read by the rules; for the screens) |
 | `messageTemplates` | `{ id, name, kind: 'change' / 'update' / 'back' / 'own', subject, body, fields }`: the center's message wording (not read by the rules; for messages, D116) |
+| `calendarEvents` | `{ id, name, key, first, last, eventPrint, datesPrint }`: the events of the school's calendar a file added days for, one per event per school year (not read by the rules; for the calendar file, SETUP-155) |
 
 A missing `active` means active. Anything that doesn't fit is shown as a problem, never dropped
 quietly (docs/rules.md, "Problem kinds").

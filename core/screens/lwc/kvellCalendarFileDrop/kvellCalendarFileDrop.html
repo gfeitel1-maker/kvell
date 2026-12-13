@@ -25,29 +25,37 @@
                 <table class="kv-table events">
                     <caption class="sr">Events in the file, and what to treat each as</caption>
                     <thead>
-                        <tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">Treat as</th></tr>
+                        <tr><th lwc:if={review.again} scope="col" class="apply"><span class="sr">Apply</span></th><th scope="col">When</th><th scope="col">Event</th><th scope="col">Treat as</th></tr>
                     </thead>
-                    <tbody>
-                        <template for:each={review.rows} for:item="r">
-                            <tr key={r.key} class={r.className} data-key={r.key}>
-                                <td class="when">{r.when}<span lwc:if={r.times} class="kv-label event-days">{r.times}</span></td>
-                                <td class="event"><span class="event-name">{r.name}</span><span class="kv-label event-days">{r.facts}</span></td>
-                                <td class="guess">
-                                    <div class="guess-controls">
-                                        <label class="sr" for={r.kindId}>What {r.name} means</label>
-                                        <select id={r.kindId} class="kv-select guess-kind" data-key={r.key} aria-describedby={r.saidId} onchange={editKind}>
-                                            <template for:each={r.kinds} for:item="k">
-                                                <option key={k.value} value={k.value} selected={k.selected}>{k.label}</option>
-                                            </template>
-                                        </select>
-                                        <c-kvell-time-field lwc:if={r.hasTime} class="guess-time" data-key={r.key} label={r.timeLabel} value={r.time}
-                                            error={r.problem} onchange={editTime}></c-kvell-time-field>
-                                    </div>
-                                    <span id={r.saidId} class="kv-label said">{r.said}</span>
-                                </td>
-                            </tr>
-                        </template>
-                    </tbody>
+                    <!-- D158: a calendar imported again is listed in its groups (New, Changed, No longer in the file), each headed. -->
+                    <template for:each={review.groups} for:item="g">
+                        <tbody key={g.group}>
+                            <tr lwc:if={g.heading} class="group-head"><th scope="rowgroup" colspan="4" class="kv-label">{g.heading}</th></tr>
+                            <template for:each={g.rows} for:item="r">
+                                <tr key={r.key} class={r.className} data-key={r.key}>
+                                    <td lwc:if={r.tickLabel} class="apply"><input type="checkbox" class="kv-focus" data-key={r.key} aria-label={r.tickLabel} checked={r.ticked} onchange={tick} /></td>
+                                    <td class="when">{r.when}<span lwc:if={r.times} class="kv-label event-days">{r.times}</span></td>
+                                    <td class="event"><span class="event-name">{r.name}</span><span class="kv-label event-days">{r.facts}</span><span lwc:if={r.was} class="kv-label was">{r.was}</span></td>
+                                    <td class="guess">
+                                        <span lwc:if={r.gone}>{r.guess}</span>
+                                        <template lwc:else>
+                                            <div class="guess-controls">
+                                                <label class="sr" for={r.kindId}>What {r.name} means</label>
+                                                <select id={r.kindId} class="kv-select guess-kind" data-key={r.key} aria-describedby={r.saidId} onchange={editKind}>
+                                                    <template for:each={r.kinds} for:item="k">
+                                                        <option key={k.value} value={k.value} selected={k.selected}>{k.label}</option>
+                                                    </template>
+                                                </select>
+                                                <c-kvell-time-field lwc:if={r.hasTime} class="guess-time" data-key={r.key} label={r.timeLabel} value={r.time}
+                                                    error={r.problem} onchange={editTime}></c-kvell-time-field>
+                                            </div>
+                                            <span id={r.saidId} class="kv-label said">{r.said}</span>
+                                        </template>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </template>
                 </table>
             </div>
             <div class="kv-actions">

@@ -20,12 +20,12 @@ import { placeName, coverPlaceId } from 'c/coveragePlaces';
 const AREAS = {
     cover: 'Covers', absence: 'Absences', usualBlock: 'Schedules', room: 'Rooms', ageGroup: 'Rooms', dailyCount: 'Rooms',
     teacher: 'Teachers', center: 'Setup', specialDay: 'Setup', request: 'Requests', message: 'Messages', override: 'Rooms',
-    program: 'Setup', programDay: 'Setup', messageTemplate: 'Messages'
+    program: 'Setup', programDay: 'Setup', messageTemplate: 'Messages', calendarEvent: 'Setup'
 };
 const HELD = {
     ageGroup: 'ageGroups', room: 'rooms', teacher: 'teachers', usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', request: 'requests',
     message: 'messages', dailyCount: 'dailyCounts', override: 'overrides', program: 'programs', programDay: 'programDays',
-    messageTemplate: 'messageTemplates'
+    messageTemplate: 'messageTemplates', calendarEvent: 'calendarEvents'
 };
 
 /** HIST-20: what each kind of Kvell's drafts is about, as its wording is named ("Kvell's wording for a change"). */
@@ -202,7 +202,8 @@ export function describeChange(change, data) {
         const label = change.add ? `Let ${change.add.name} open ${place}` : change.remove ? `Stopped letting ${change.remove.name} open ${place}` : change.everyone ? `Let every Kvell admin open ${place}` : `Let only the people chosen open ${place}`;
         return { label, area: 'Setup', action: 'Changed' };
     }
-    const parts = partsOf(change);
+    // SETUP-155: the events a calendar file's days came from are saved with them, but aren't among the things changed.
+    const parts = partsOf(change).filter((p) => p.kind !== 'calendarEvent');
     if (!parts.length) return { label: 'A change', area: 'Setup', action: 'Changed' };
     if (change.written) {
         // HIST-20, MSG-49: messages the admin wrote, one per teacher: "Wrote 3 messages: Staff meeting".

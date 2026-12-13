@@ -236,7 +236,10 @@ function shapeEvent(e) {
         startTime: allDay ? null : e.start.time,
         endTime: allDay ? null : end.time,
         rule: e.rule ?? null,
-        exdates: e.exdates
+        exdates: e.exdates,
+        // SETUP-151 (D158): what names this event in the next version of the file.
+        uid: e.uid || null,
+        recurrenceId: e.recurrenceId ?? null
     };
 }
 

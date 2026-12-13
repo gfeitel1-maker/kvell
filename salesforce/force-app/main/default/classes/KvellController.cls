@@ -96,7 +96,7 @@ public with sharing class KvellController {
             WHERE Room__r.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         List<Kvell_Special_Day__c> specialDays = [
-            SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c FROM Kvell_Special_Day__c
+            SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c, From_Calendar__c FROM Kvell_Special_Day__c
             WHERE Center__c = :here WITH USER_MODE ORDER BY Id
         ];
         result.put('specialDays', specialDays);
@@ -151,6 +151,11 @@ public with sharing class KvellController {
         // The center's wording for Kvell's drafts and its ready-made messages, with fill-in fields (D116, MSG-44, MSG-46).
         result.put('messageTemplates', [
             SELECT Id, Name, Kind__c, Subject__c, Body__c, Fields__c FROM Kvell_Message_Template__c WHERE Center__c = :here WITH USER_MODE ORDER BY Name, Id
+        ]);
+        // The events of the school's calendar a file added days for, by school year (D158, SETUP-155).
+        result.put('calendarEvents', [
+            SELECT Id, Name, Event_Key__c, First_Day__c, Last_Day__c, Event_Print__c, Dates_Print__c FROM Kvell_Calendar_Event__c
+            WHERE Center__c = :here WITH USER_MODE ORDER BY First_Day__c, Id
         ]);
         result.put('specialDayRooms', [
             SELECT Id, Special_Day__c, Room__c FROM Kvell_Special_Day_Room__c

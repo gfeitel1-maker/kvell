@@ -13,6 +13,7 @@ public with sharing class KvellLocations {
         'Kvell_Age_Group__c' => 'Center__c', 'Kvell_Room__c' => 'Center__c', 'Kvell_Teacher__c' => 'Center__c',
         'Kvell_Special_Day__c' => 'Center__c', 'Kvell_Program__c' => 'Center__c', 'Kvell_Program_Day__c' => 'Center__c',
         'Kvell_Message_Template__c' => 'Center__c', 'Kvell_Request__c' => 'Center__c', 'Kvell_Change__c' => 'Center__c',
+        'Kvell_Calendar_Event__c' => 'Center__c',
         'Kvell_Room_Age_Group__c' => 'Room__r.Center__c', 'Kvell_Daily_Count__c' => 'Room__r.Center__c', 'Kvell_Override__c' => 'Room__r.Center__c',
         'Kvell_Usual_Block__c' => 'Teacher__r.Center__c', 'Kvell_Absence__c' => 'Teacher__r.Center__c',
         'Kvell_Cover__c' => 'Teacher__r.Center__c', 'Kvell_Message__c' => 'Teacher__r.Center__c',

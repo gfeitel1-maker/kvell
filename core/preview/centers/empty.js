@@ -19,6 +19,7 @@ export function emptyExampleCenter() {
         requests: [],
         messages: [],
         messageTemplates: [],
+        calendarEvents: [],
         links: { roomAgeGroups: [], specialDayRooms: [] }
     };
 }

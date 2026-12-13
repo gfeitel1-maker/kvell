@@ -151,8 +151,21 @@
     font-weight: 600;
 }
 
-.event-days {
+.event-days,
+.was {
     display: block;
+}
+
+/* D158: a calendar imported again: each group headed by its name and count, a tick on each row. */
+.group-head th {
+    padding-top: var(--kv-space-3);
+    text-align: start;
+    font-weight: 600;
+}
+
+.apply {
+    width: 1px;
+    vertical-align: top;
 }
 
 /* An event Kvell won't add stays listed, quieter, so it can still be changed. */
