@@ -106,7 +106,7 @@ export default class KvellHome extends LightningElement {
      */
     /** SHOW-161: the chosen item's card points to the stand-in, which opens under the row in the middle. */
     get standInBelow() {
-        return 'Who is in their place, or could be, is under their name on the left.';
+        return 'Who is in their place, or could be, is under their name in the list.';
     }
 
     get chosenShown() {

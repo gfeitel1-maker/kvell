@@ -15,6 +15,12 @@
     margin: 0;
 }
 
+/* Its own width in the middle's wide column, not stretched across it. */
+.stand-in > [data-action='ask-take-out'],
+.stand-in > .kv-actions {
+    justify-self: start;
+}
+
 .find {
     margin-top: var(--kv-space-1);
 }

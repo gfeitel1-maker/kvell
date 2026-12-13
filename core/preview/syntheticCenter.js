@@ -185,7 +185,7 @@ export function demoCenter() {
     delete float3.email;
     data.teachers.find((x) => x.id === t(95)).preferredChannel = 'copy';
     const sign = '\n\nThank you,\nDemo Center (synthetic)';
-    const monday = 'Monday, December 7';
+    const monday = 'Mon, Dec 7';
     data.messages = [
         { id: 'ms-01', teacherId: t(91), date: DEMO_DATE, status: 'sent', kind: 'new', channel: 'email', subject: `A change to your day on ${monday}`,
             body: `Hi Morgan,\n\nThere's a change to your day on ${monday}.\n\nWhat changed:\n- 7:30 AM to 5:30 PM: now covering Infants 1, instead of on shift and on break\n\nWhere you are that day:\n- 7:30 AM to 5:30 PM: covering Infants 1${sign}`,

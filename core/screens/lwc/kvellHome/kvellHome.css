@@ -78,7 +78,8 @@
         padding: var(--kv-space-2) var(--kv-space-4) var(--kv-space-3);
     }
 
-    [data-panel='chosen'] {
+    /* With .panel, so the card's own display: grid further down never shows it again beside the actions under the row. */
+    .panel[data-panel='chosen'] {
         display: none;
     }
 }

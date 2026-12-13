@@ -25,7 +25,7 @@ describe('SHOW-161 a stand-in on Today', () => {
         expect(place.querySelector('c-kvell-stand-in')).toBe(standIn(el));
         const panel = el.shadowRoot.querySelector('[data-panel="chosen"]');
         expect(panel.querySelector('c-kvell-stand-in')).toBeNull();
-        expect(panel.querySelector('[data-note="stand-in-below"]').textContent).toBe('Who is in their place, or could be, is under their name on the left.');
+        expect(panel.querySelector('[data-note="stand-in-below"]').textContent).toBe('Who is in their place, or could be, is under their name in the list.');
         expect([standIn(el).teacherId, standIn(el).date]).toEqual(['t-ben', MONDAY]);
         // Its Put in reaches the frame as any change does.
         const saved = jest.fn();
@@ -63,5 +63,14 @@ describe('SHOW-161 a stand-in on Today', () => {
         expect(standIn(el)).toBeNull();
         expect(el.shadowRoot.querySelector('[data-group="out"] [data-action="stand-in"]').getAttribute('aria-expanded')).toBe('false');
         expect([...el.shadowRoot.querySelectorAll('[data-action]:not([data-action="stand-in"])')].every((b) => !b.hasAttribute('aria-expanded'))).toBe(true);
+    });
+
+    test('SHOW-161 at 900px and narrower the chosen card is hidden, so its links show once, under the row; Take out keeps its own width', () => {
+        const fs = require('fs');
+        const path = require('path');
+        const css = (c) => fs.readFileSync(path.join(__dirname, '..', '..', c, `${c}.css`), 'utf8');
+        // More specific than the card's own display: grid, which comes later in the file.
+        expect(css('kvellHome')).toMatch(/@media \(max-width: 900px\) \{[\s\S]*?\.panel\[data-panel='chosen'\] \{\s*display: none;/);
+        expect(css('kvellStandIn')).toMatch(/\.stand-in > \[data-action='ask-take-out'\],\s*\.stand-in > \.kv-actions \{\s*justify-self: start;/);
     });
 });
