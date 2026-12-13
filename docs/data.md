@@ -125,14 +125,16 @@ Three steps, each in one place:
    field `toCenterData` reads is one `loadCenter` queries.
 3. **`coverageRules.planDay(data, date)`** works out the day.
 
-The Windows version (Part B) will replace steps 1 and 2 with its own loader and keep step 3.
+Kvell on one computer and on Cloudflare hold the same Salesforce-shaped records in the in-memory door
+(`core/door/memoryDoor.js`), and `core/door/host.js` answers step 1 from them, so steps 2 and 3 are the
+same code everywhere.
 
 Saving goes the other way through one module, **`kvellSave`** (plain JavaScript, no Salesforce
 imports): a change is described (`kvellChangeWords.describeChange`, plain words, no field names) and turned into door steps (`kvellRecords.toDoorSteps`), sent
 to the door, the records read again, and the messages it calls for drafted and saved, one change at
 a time. Where it is sent is an adapter: Aura in `kvellSalesforceApp`, REST in the connector
 (`salesforce/connect/session.js`), and the in-memory door (`core/door/memoryDoor.js`) in the preview and the
-tests. The in-memory door holds Salesforce-shaped records and refuses what KvellDoor refuses; one
+tests; on one computer and on Cloudflare, `kvellSalesforceApp`'s same calls reach that door through `core/door/host.js`. The in-memory door holds Salesforce-shaped records and refuses what KvellDoor refuses; one
 table of cases (`scripts/doorCases.json`) checks it.
 
 ## Rules input

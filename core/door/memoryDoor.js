@@ -1,6 +1,8 @@
 /**
- * Kvell's door in memory: one stand-in for Salesforce behind KvellController.loadCenter, KvellDoor
- * and sendMessages, for the preview and the tests (the connector's and the save sequence's). It holds
+ * Kvell's door in memory: the record keeper of Kvell on one computer (windows/) and on Cloudflare
+ * (cloudflare/), reached through core/door/host.js, and of the preview and the tests (the connector's
+ * and the save sequence's). It answers as KvellController.loadCenter, KvellDoor and sendMessages do in
+ * Salesforce; windows/ and cloudflare/ keep what it holds after every change. It holds
  * Salesforce-shaped records ({ centers, rooms, covers, ... } as loadCenter returns them), takes a
  * change as the door does ({ label, area, action, group, seen, words, steps } or { undo, words }),
  * runs its steps all or nothing, keeps the history, and answers in the door's own words and kinds:
