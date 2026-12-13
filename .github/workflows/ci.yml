@@ -35,6 +35,7 @@ jobs:
       - run: node --no-warnings --test windows/server.test.mjs
       - run: node --no-warnings --test cloudflare/cloud.test.mjs
       - run: node --no-warnings --test salesforce/connect/hooks.test.mjs
+      - run: node --no-warnings --test skills/tools/browser.test.mjs
       - run: npm run -s build:all
 
   screens:

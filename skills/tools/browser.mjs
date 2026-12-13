@@ -11,6 +11,20 @@ const CHROME = process.env.KVELL_CHROME || '/Applications/Google Chrome.app/Cont
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Finds an element through every shadow root: the preview's screens are Lightning components.
+/**
+ * Removes a Chrome profile, trying again while Chrome's helpers let go of it. Never throws: a profile
+ * that can't be removed is left in the temporary folder, and the words returned say so ('' when gone),
+ * so a cleanup never fails or hides the result of the run that used it.
+ */
+export function removeProfile(profile, { retries = 10 } = {}) {
+    try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: retries, retryDelay: 200 });
+        return '';
+    } catch (e) {
+        return `Chrome's profile was left at ${profile} (${e.code ?? e.message}).`;
+    }
+}
+
 export const DEEP = `function deep(root, sel, out=[]) { root.querySelectorAll('*').forEach(e => { if (e.matches(sel)) out.push(e); if (e.shadowRoot) deep(e.shadowRoot, sel, out); }); return out; }`;
 
 /**
@@ -26,7 +40,7 @@ export async function startChrome({ width, height, port, profile, prelude = '', 
         '--disable-extensions', `--window-size=${width},${height}`, ...args, 'about:blank'], { stdio: 'ignore' });
     const giveUp = (e) => {
         chrome.kill();
-        rmSync(profile, { recursive: true, force: true });
+        removeProfile(profile);
         throw e;
     };
     let url;
@@ -90,7 +104,9 @@ export async function startChrome({ width, height, port, profile, prelude = '', 
         if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'js error');
         return r.result.value;
     };
-    // Waits for Chrome to be gone (forced after 5s) before removing its profile, which it writes to until then.
+    // Waits for Chrome to be gone (forced after 5s) before removing its profile, which it writes to until
+    // then; its helpers may hold on a moment longer (removeProfile tries again, and leaves it if it must).
+    // Returns what removeProfile says.
     const close = async () => {
         if (chrome.exitCode === null && chrome.signalCode === null) {
             const gone = new Promise((r) => chrome.once('exit', r));
@@ -100,7 +116,7 @@ export async function startChrome({ width, height, port, profile, prelude = '', 
                 await gone;
             }
         }
-        rmSync(profile, { recursive: true, force: true });
+        return removeProfile(profile);
     };
     return { send, js, on, close };
 }

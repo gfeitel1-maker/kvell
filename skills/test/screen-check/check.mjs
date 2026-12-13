@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
-import { startChrome, sleep } from '../../tools/browser.mjs';
+import { startChrome, sleep, removeProfile } from '../../tools/browser.mjs';
 import { SCREENS, SIZES } from './screens.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -87,15 +87,24 @@ const pageErrors = [];
 let browser = null;
 const profile = join(tmpdir(), `kvell-screen-check-${process.pid}`);
 
-/** Stops Chrome and the server and removes Chrome's profile; safe to call twice. */
+/**
+ * Stops Chrome and the server and removes Chrome's profile; safe to call twice. A cleanup that fails
+ * never fails the check or hides its result: a profile left behind is only said.
+ */
 let stopped = false;
 let interrupted = false;
 async function stop() {
     if (stopped) return;
     stopped = true;
     server.close();
-    if (browser) await browser.close();
-    rmSync(profile, { recursive: true, force: true });
+    let left = '';
+    try {
+        if (browser) left = await browser.close();
+    } catch (e) {
+        left = `Chrome didn't close cleanly (${e.message}).`;
+    }
+    left ||= removeProfile(profile);
+    if (left) console.error(left);
 }
 for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, async () => {
