@@ -225,6 +225,7 @@ describe('SETUP-110 who isn\'t returning for a new school year (D153)', () => {
             changed: ['t-ana'],
             unchanged: [],
             covers: [],
+            coversTo: '2027-02-04',
             change: {
                 type: 'saveRecords',
                 how: 'notReturning',

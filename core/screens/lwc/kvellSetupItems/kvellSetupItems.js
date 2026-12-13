@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word, count } from 'c/kvellWords';
+import { activeOn } from 'c/coverageRules';
 
 let sentCount = 0; // Mark done's tokens, unique in the tab
 
@@ -54,7 +55,7 @@ export function setupFacts(data, today) {
     const noGroup = rooms.filter((r) => !(r.ageGroupIds ?? []).length);
     if (noGroup.length) missing.rooms.push(`${names(noGroup)} ${noGroup.length === 1 ? 'has' : 'have'} no ${w('ageGroup')}.`);
     // 4. Teachers, each with a usual week from today on; a substitute is called in to cover and needs none (TEACH-52).
-    const teachers = (d.teachers ?? []).filter((t) => t.active !== false);
+    const teachers = (d.teachers ?? []).filter((t) => activeOn(t, today)); // R5: as of today (D153)
     missing.teachers = teachers.length ? [] : [`No ${w('teachers')} yet.`];
     const blocks = d.usualBlocks ?? [];
     const noWeek = teachers.filter((t) => t.role !== 'substitute' && !blocks.some((b) => b.teacherId === t.id && (!b.effectiveUntil || !today || b.effectiveUntil >= today)));

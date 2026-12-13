@@ -1,4 +1,4 @@
-import { addDays, checkTimes, isOpenOn } from 'c/coverageRules';
+import { addDays, checkTimes, isOpenOn, activeOn } from 'c/coverageRules';
 import { isHeld } from 'c/coverageHeld';
 import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word, aWord } from 'c/kvellWords';
@@ -203,7 +203,8 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
     const general = (text) => errors.push({ field: null, text });
     if (earlierId && !earlier) general("The earlier request can't be found. To accept this one on its own, choose It's a separate request.");
     const teacher = (data?.teachers ?? []).find((t) => t.id === record.teacherId);
-    if (!cancel && !errors.length && teacher?.active === false) {
+    // R5: judged on the request's first day (one inactive from a later day can still be away before it, D153).
+    if (!cancel && !errors.length && teacher && !activeOn(teacher, record.startDate)) {
         errors.push({ field: 'teacherId', text: `${nameOf(data, record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.` });
     }
     let removed = [];

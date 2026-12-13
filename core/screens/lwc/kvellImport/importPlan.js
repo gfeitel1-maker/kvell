@@ -16,7 +16,7 @@
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, readDate, clock, shortDate } from 'c/kvellDateTime';
 import { emailError } from 'c/kvellFieldErrors';
-import { openWeekdays, blocksMeet, repeatLanding, splitDates, isDate, addDays, weekdayOf } from 'c/coverageRules';
+import { openWeekdays, blocksMeet, repeatLanding, splitDates, isDate, addDays, weekdayOf, activeOn } from 'c/coverageRules';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -757,7 +757,7 @@ function planTeachers(ctx, sources) {
     const held = ctx.data.teachers ?? [];
     const known = planRecords(ctx, sources, 'teachers', {
         one: 'teacher',
-        facts: (t) => [Word(t.role, ctx.words), t.email, t.active === false ? 'inactive' : ''].filter(Boolean).join(', '),
+        facts: (t) => [Word(t.role, ctx.words), t.email, !activeOn(t, ctx.today) ? 'inactive' : ''].filter(Boolean).join(', '),
         // A roster names a teacher once per room or set of days: their details come from their first row (IMPORT-33).
         repeatSaid: (r) => {
             if (r.section.kind !== 'roster') return true;

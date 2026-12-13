@@ -4,11 +4,14 @@
  * without an org. Runs as the signed-in admin: sharing and field access apply (user mode).
  */
 public with sharing class KvellController {
+    /** DATA-43: with a new school year's first day, its covers are read from that day to this many days after. */
+    private static final Integer FIRST_DAY_COVERS = 31;
+
     /**
      * Everything needed to plan the dates from fromDate to toDate (both included): the setup
      * records whole (special programs among them), and the dated records (absences, overrides) in
-     * range; usual blocks still in force from fromDate on and covers from fromDate on, however far
-     * ahead (DATA-43). Special days, and the days special programs are placed on,
+     * range; usual blocks still in force from fromDate on, however far ahead, and with firstDay (a new
+     * school year's first day, D153, or null) the covers from it to 31 days after too (DATA-43). Special days, and the days special programs are placed on,
      * all come, whatever their dates, so the Calendar can show a whole school year and Setup can list,
      * check and change any of them (SETUP-13).
      * Daily child counts are not read: ratio is judged by each room's set child count (R26, D92).
@@ -23,7 +26,7 @@ public with sharing class KvellController {
      * `now` as when they were read (D93, HIST-3). `me` is the signed-in admin.
      */
     @AuraEnabled(cacheable=false)
-    public static Map<String, Object> loadCenter(Date fromDate, Date toDate, String locationId) {
+    public static Map<String, Object> loadCenter(Date fromDate, Date toDate, String locationId, Date firstDay) {
         if (fromDate == null || toDate == null || toDate < fromDate || fromDate.daysBetween(toDate) > 62) {
             throw refusal('Choose a date range of up to two months.');
         }
@@ -35,12 +38,12 @@ public with sharing class KvellController {
         for (Kvell_Center__c c : all) locations.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name, 'limited' => limited.contains(c.Id), 'removable' => c.Id == here && all.size() > 1 && KvellDoor.untouchedFromFile(here) });
         return new Map<String, Object>{
             'now' => stamp.get('now'), 'me' => stamp.get('me'), 'location' => here, 'locations' => locations,
-            'noneToOpen' => KvellLocations.noneToOpen(all), 'records' => records(fromDate, toDate, here)
+            'noneToOpen' => KvellLocations.noneToOpen(all), 'records' => records(fromDate, toDate, here, firstDay)
         };
     }
 
     /** The records loadCenter answers with, all of one location, read as the signed-in admin (user mode). */
-    private static Map<String, List<SObject>> records(Date fromDate, Date toDate, Id here) {
+    private static Map<String, List<SObject>> records(Date fromDate, Date toDate, Id here, Date firstDay) {
         Map<String, List<SObject>> result = new Map<String, List<SObject>>();
         result.put('centers', [
             SELECT Id, Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c,
@@ -76,11 +79,15 @@ public with sharing class KvellController {
             SELECT Id, Teacher__c, Date__c, Start_Time__c, End_Time__c, Reason__c, Request__c FROM Kvell_Absence__c
             WHERE Teacher__r.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
-        // Covers from the first date on, however far ahead, so what a teacher leaving at a new school
-        // year still has can be named (D153, DATA-43).
+        // Covers in range, and while a new school year is prepared, those in the month from its first
+        // day too (that day to 31 days after), so a leaver's can be named (D153, DATA-43). Bounded both ways.
+        Date newFrom = firstDay == null ? fromDate : firstDay;
+        Date newTo = firstDay == null ? toDate : firstDay.addDays(FIRST_DAY_COVERS);
         result.put('covers', [
             SELECT Id, Teacher__c, Room__c, Program__c, Date__c, Start_Time__c, End_Time__c FROM Kvell_Cover__c
-            WHERE Teacher__r.Center__c = :here AND Date__c >= :fromDate WITH USER_MODE ORDER BY Id
+            WHERE Teacher__r.Center__c = :here
+                AND ((Date__c >= :fromDate AND Date__c <= :toDate) OR (Date__c >= :newFrom AND Date__c <= :newTo))
+            WITH USER_MODE ORDER BY Id
         ]);
         // Rooms the admin marked fine for a time (D92, R20), with who marked them and when.
         result.put('overrides', [

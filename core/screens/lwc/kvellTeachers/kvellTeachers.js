@@ -5,7 +5,7 @@ import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords } from 'c/kvellUsualSchedule';
+import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning } from 'c/kvellUsualSchedule';
 import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, latestRecords, NOT_SAVED_YET, undid } from 'c/kvellAutosave';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
@@ -572,7 +572,7 @@ export default class KvellTeachers extends LightningElement {
         const isNew = !draft.id;
         const out = finish(st, {
             check: (d) => this.checkTeacher(d, st.ed.baseline),
-            change: (record) => ({ type: 'saveRecord', kind: 'teacher', record }),
+            change: (record) => this.teacherChange(record),
             about: { kind: 'teacher', isNew, id: draft.id, known: isNew ? idsOf(this.teachers()) : null, key: teacherKey(draft.id) },
             prefix: 'teacher',
             name: draft.name.trim() || (isNew ? `The new ${word('teacher', this.words)}` : NO_NAME),
@@ -623,6 +623,20 @@ export default class KvellTeachers extends LightningElement {
         if (draft.active) return { active: true, inactiveFrom: null };
         if (this.state.today !== this.state.realToday) return { active: held.active !== false, inactiveFrom: this.state.today };
         return { active: false };
+    }
+
+    /**
+     * TEACH-59 (SETUP-110): unticking Active while a new school year is prepared does what "Who isn't
+     * returning" does: their usual blocks end the day before its first day, in the one change with
+     * their record, so both routes leave the same result. Anything else is the record alone.
+     */
+    teacherChange(record) {
+        const { today, realToday } = this.state;
+        if (!record.id || !record.inactiveFrom || today === realToday) return { type: 'saveRecord', kind: 'teacher', record };
+        const plan = planNotReturning(this.state.data, realToday, record.inactiveFrom, [record.id]);
+        const ends = plan.ok ? plan.change.changes.filter((c) => c.kind !== 'teacher') : [];
+        if (!ends.length) return { type: 'saveRecord', kind: 'teacher', record };
+        return { type: 'saveRecords', changes: [...ends, { type: 'saveRecord', kind: 'teacher', record }], how: 'notReturning', startDate: record.inactiveFrom, teacherIds: [record.id] };
     }
 
     /** Try again, after Salesforce refused (or another admin changed it too): the draft sent again, with the records as now read. */
@@ -1276,7 +1290,11 @@ function activeHint(state) {
     const t = id ? (state.data?.teachers ?? []).find((x) => x.id === id) : null;
     const { today, realToday } = state;
     if (today && realToday && today !== realToday) {
-        return `Unticked, nothing changes until ${longDate(today, realToday)}, the new school year's first day: they are inactive from then. Past days are kept.`;
+        // Ticked as saved: unticking stops them at the first day. Unticked as saved: ticking takes effect today.
+        const saved = state.teacher?.ed.baseline?.active ?? true;
+        return saved
+            ? `Unticked, nothing changes until ${longDate(today, realToday)}, the new school year's first day: their ${word('usualSchedule', state.data?.words)} ends the day before and they are inactive from then. Past days are kept.`
+            : `Ticked, they are active again from today, not only from ${longDate(today, realToday)}. Past days are kept.`;
     }
     if (t && activeOn(t, today) && isDate(t.inactiveFrom)) return `Inactive from ${longDate(t.inactiveFrom, today)}. Past days are kept.`;
     return 'Past days are kept.';

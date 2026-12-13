@@ -129,7 +129,7 @@ describe('DATA-43 a new school year prepared months ahead is held after any relo
     const TODAY = '2027-06-10';
     const FIRST = '2027-09-01';
 
-    test('DATA-43 a load around today brings usual blocks starting on the first day and covers from then on, not far absences; SETUP-110 can then end them', async () => {
+    test('DATA-43 a load around today brings usual blocks starting on the first day, and with the first day the covers in its first month only, not far absences; SETUP-110 can then end them', async () => {
         const data = smallCenter();
         data.usualBlocks = [
             { ...data.usualBlocks[0], effectiveUntil: '2027-08-31' },
@@ -144,10 +144,14 @@ describe('DATA-43 a new school year prepared months ahead is held after any relo
         data.absences = [{ id: 'a-sep', teacherId: 't-ben', date: '2027-09-03', start: '07:00', end: '18:00' }];
         const { host, here } = setUp(data);
         const { from, to } = windowAround(TODAY);
-        const loaded = await host.call('KvellController.loadCenter', { fromDate: from, toDate: to, locationId: here });
+        // With no new school year held, only the window's covers (none here).
+        const plain = toCenterData((await host.call('KvellController.loadCenter', { fromDate: from, toDate: to, locationId: here })).records);
+        expect(plain.covers).toEqual([]);
+        const loaded = await host.call('KvellController.loadCenter', { fromDate: from, toDate: to, locationId: here, firstDay: FIRST });
         const held = toCenterData(loaded.records);
         expect(held.usualBlocks.map((b) => b.id).sort()).toEqual(['b1', 'b1-new', 'b2', 'b3', 'b4']);
-        expect(held.covers.map((c) => c.id)).toEqual(['c-sep', 'c-oct']);
+        // Sep 1 to Oct 2: bounded both ways (October 4 is past it, May 3 before the window).
+        expect(held.covers.map((c) => c.id)).toEqual(['c-sep']);
         expect(held.absences).toEqual([]);
         // So who isn't returning, chosen in June for September, ends their far block and names their covers.
         const plan = planNotReturning(held, TODAY, FIRST, ['t-ana']);
@@ -155,6 +159,6 @@ describe('DATA-43 a new school year prepared months ahead is held after any relo
             ['remove', 'b1-new'],
             ['t-ana', FIRST]
         ]);
-        expect(plan.covers).toEqual([{ teacherId: 't-ana', count: 2 }]);
+        expect([plan.covers, plan.coversTo]).toEqual([[{ teacherId: 't-ana', count: 1 }], '2027-10-02']);
     });
 });

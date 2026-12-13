@@ -180,7 +180,9 @@ describe('SETUP-110 who isn\'t returning', () => {
             { id: 'c-now', teacherId: 't-ana', roomId: 'r-pre', date: MONDAY, start: '08:00', end: '09:00' },
             { id: 'c-1', teacherId: 't-ana', roomId: 'r-pre', date: FIRST, start: '08:00', end: '09:00' },
             { id: 'c-2', teacherId: 't-ana', roomId: 'r-pre', date: '2027-01-11', start: '08:00', end: '09:00' },
-            { id: 'c-3', teacherId: 't-dov', roomId: 'r-tod', date: '2027-01-05', start: '08:00', end: '09:00' }
+            { id: 'c-3', teacherId: 't-dov', roomId: 'r-tod', date: '2027-01-05', start: '08:00', end: '09:00' },
+            // Past the month read with the first day (DATA-43): not counted.
+            { id: 'c-4', teacherId: 't-dov', roomId: 'r-tod', date: '2027-02-05', start: '08:00', end: '09:00' }
         ];
         const el = render({ data });
         const host = testHost(el, data);
@@ -188,11 +190,11 @@ describe('SETUP-110 who isn\'t returning', () => {
         await tick(el, 't-dov');
         await press(el, 'leavers');
         expect($(el, '.kv-ask p').textContent).toBe(
-            "Ana Example and Dov Test: not returning from Monday, January 4, 2027? Their usual schedule ends on Sunday, January 3, 2027 and they are inactive from Jan 4, so today's coverage stays as it is. Ana Example has 2 covers from Jan 4 on; they stay until you change them. Dov Test has 1 cover from Jan 4 on; it stays until you change it. Nobody is deleted, and Undo takes it back."
+            "Ana Example and Dov Test: not returning from Monday, January 4, 2027? Their usual schedule ends on Sunday, January 3, 2027 and they are inactive from Jan 4, so today's coverage stays as it is. Ana Example has 2 covers from Jan 4 to Feb 4; they stay until you change them. Dov Test has 1 cover from Jan 4 to Feb 4; it stays until you change it. Nobody is deleted, and Undo takes it back."
         );
         await press(el, 'leavers-yes');
         await host.settle();
-        expect(host.data().covers.map((c) => c.id).sort()).toEqual(['c-1', 'c-2', 'c-3', 'c-now']);
+        expect(host.data().covers.map((c) => c.id).sort()).toEqual(['c-1', 'c-2', 'c-3', 'c-4', 'c-now']);
     });
 
     test('SETUP-110 DATA-43 prepared months ahead: today June 10, the first day September 1', async () => {

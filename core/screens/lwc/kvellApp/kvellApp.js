@@ -745,16 +745,9 @@ export default class KvellApp extends LightningElement {
         return this.state.date;
     }
 
+    /** The search's teachers: a plain list of names, so judged as of today (R5, D153). */
     get teachers() {
-        return this.shownData?.teachers ?? [];
-    }
-
-    /**
-     * R5 (D153): the records as the screens are given them: a teacher inactive from a day on or before
-     * today (not returning at a new school year) is shown inactive. The rules judge each date themselves.
-     */
-    get shownData() {
-        return teachersAsOf(this.state.data, this.state.today);
+        return teachersAsOf(this.state.data, this.state.today)?.teachers ?? [];
     }
 
     /**
@@ -999,7 +992,10 @@ export default class KvellApp extends LightningElement {
     newYearFrom = '';
 
     setNewYear(event) {
+        event.stopPropagation();
         this.newYearFrom = event.detail?.from || '';
+        // DATA-43: the frame reads the first month's covers with every load while it is held.
+        this.dispatchEvent(new CustomEvent('newyear', { detail: { from: this.newYearFrom } }));
     }
 
     /**

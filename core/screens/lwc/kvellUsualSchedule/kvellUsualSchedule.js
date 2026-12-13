@@ -322,8 +322,9 @@ function blockErrors(b, words) {
  * Active. Nobody is ever deleted (ACCESS-3), and their covers are left as they are (the admin's call).
  * A teacher with nothing to change is left out of the change (`unchanged`); when nobody has anything,
  * nothing is sent.
- * Answers { ok: true, change, said, inactiveNow, changed, unchanged, covers } or { ok: false, why,
- * unchanged }; `covers` is [{ teacherId, count }]: each one's covers on or after the first day.
+ * Answers { ok: true, change, said, inactiveNow, changed, unchanged, covers, coversTo } or { ok: false,
+ * why, unchanged }; `covers` is [{ teacherId, count }]: each one's covers from the first day to
+ * `coversTo`, the month read for it (DATA-43: covers further ahead aren't read).
  */
 export function planNotReturning(data, today, from, teacherIds) {
     const teachers = data?.teachers ?? [];
@@ -349,14 +350,18 @@ export function planNotReturning(data, today, from, teacherIds) {
         if (stop) changes.push({ type: 'saveRecord', kind: 'teacher', record: { id, ...stop } });
         changed.push(id);
     }
+    const coversTo = addDays(on, FIRST_DAY_COVERS);
     const covers = changed
-        .map((id) => ({ teacherId: id, count: (data?.covers ?? []).filter((c) => c.teacherId === id && typeof c.date === 'string' && c.date >= on).length }))
+        .map((id) => ({ teacherId: id, count: (data?.covers ?? []).filter((c) => c.teacherId === id && typeof c.date === 'string' && c.date >= on && c.date <= coversTo).length }))
         .filter((c) => c.count > 0);
     if (!changed.length) return { ok: false, why: `Nothing needed changing: ${andNames(unchanged.map((id) => nameOf(byId(id))))} ${unchanged.length === 1 ? 'is' : 'are'} already on no ${word('usualSchedule', words)} and inactive from ${monthDay(on)}.`, unchanged };
     const who = count(changed.length, 'teacher', words);
     const said = inactiveNow ? `Making ${who} inactive from today.` : `Saving ${who} not returning from ${monthDay(on)}.`;
-    return { ok: true, change: { type: 'saveRecords', changes, how: 'notReturning', startDate: on, teacherIds: changed }, said, inactiveNow, changed, unchanged, covers };
+    return { ok: true, change: { type: 'saveRecords', changes, how: 'notReturning', startDate: on, teacherIds: changed }, said, inactiveNow, changed, unchanged, covers, coversTo };
 }
+
+/** DATA-43: the days after a new school year's first day whose covers are read with it (as KvellController's FIRST_DAY_COVERS). */
+export const FIRST_DAY_COVERS = 31;
 
 /** ["a", "b", "c"] as "a, b and c". */
 function andNames(list) {

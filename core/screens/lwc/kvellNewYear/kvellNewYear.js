@@ -229,7 +229,7 @@ export default class KvellNewYear extends LightningElement {
         ];
         for (const c of plan.covers) {
             const covers = count(c.count, 'cover', this.words);
-            parts.push(`${nameOfId(c.teacherId)} has ${covers} from ${monthDay(on)} on; ${c.count === 1 ? 'it stays' : 'they stay'} until you change ${c.count === 1 ? 'it' : 'them'}.`);
+            parts.push(`${nameOfId(c.teacherId)} has ${covers} from ${monthDay(on)} to ${monthDay(plan.coversTo)}; ${c.count === 1 ? 'it stays' : 'they stay'} until you change ${c.count === 1 ? 'it' : 'them'}.`);
         }
         if (plan.unchanged.length) parts.push(this.unchangedWords(plan.unchanged));
         parts.push('Nobody is deleted, and Undo takes it back.');

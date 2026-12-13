@@ -1,4 +1,4 @@
-import { addDays, planDay, dayStatus } from 'c/coverageRules';
+import { addDays, planDay, dayStatus, activeOn } from 'c/coverageRules';
 import { NO_NAME, daySummary } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
 import { word, Word, aWord, count } from 'c/kvellWords';
@@ -69,7 +69,7 @@ export function recordCheck(f, editing, { data, words, isHeld, need }) {
     const errors = [];
     const add = (field, text) => errors.push({ field, text });
     const keeps = Boolean(editing) && (data?.absences ?? []).some((a) => a.id === editing && a.teacherId === f.teacherId);
-    if (!keeps && !activeTeachers(teachers).some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', words)}.`);
+    if (!keeps && !activeTeachers(teachers, f.date).some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', words)}.`);
     if (!isDate(f.date)) add('date', 'Enter the date.');
     if (!f.wholeDay) timeErrors(f.start, f.end).forEach((text) => add('times', text));
     const record = { ...(editing ? { id: editing } : {}), teacherId: f.teacherId, date: f.date, start: f.wholeDay ? null : f.start, end: f.wholeDay ? null : f.end, reason: f.reason || null };
@@ -108,7 +108,8 @@ export function teacherFilterOptions(absences, teachers, teacherFilter) {
 
 /** Absences held, newest first, with their reason (the only place it shows, D25). */
 export function absenceRows(absences, teachers, { teacherFilter, editingId, words }) {
-    const inactive = new Set(teachers.filter((t) => t.active === false).map((t) => t.id));
+    // R5: "(inactive)" as of the absence's own day (D153).
+    const inactiveOn = (id, date) => teachers.some((t) => t.id === id && !activeOn(t, date));
     return absences
         .filter((a) => !teacherFilter || a.teacherId === teacherFilter)
         .map((a) => ({ a, name: teacherName(teachers, a.teacherId) }))
@@ -118,7 +119,7 @@ export function absenceRows(absences, teachers, { teacherFilter, editingId, word
             return {
                 id: a.id,
                 date: when,
-                teacher: inactive.has(a.teacherId) ? `${name} (inactive)` : name,
+                teacher: inactiveOn(a.teacherId, a.date) ? `${name} (inactive)` : name,
                 times: timesText(a.start, a.end),
                 reason: a.reason?.trim() || '—',
                 changeLabel: `Change ${name}'s ${word('absence', words)} on ${when}`,
@@ -176,11 +177,11 @@ export function recordHead(a, teachers, words) {
 }
 
 /** What Record absence's teacher box shows: what is typed, or the teacher chosen (an inactive one said so). */
-export function recordSearchShown(recordSearch, id, editingId, teachers) {
+export function recordSearchShown(recordSearch, id, editingId, teachers, date) {
     if (recordSearch !== null) return recordSearch;
     // An absence held with no teacher shows as such, rather than as an empty box.
     if (!id) return editingId ? teacherName(teachers, id) : '';
-    const inactive = teachers.some((t) => t.id === id && t.active === false);
+    const inactive = teachers.some((t) => t.id === id && !activeOn(t, date));
     return `${teacherName(teachers, id)}${inactive ? ' (inactive)' : ''}`;
 }
 

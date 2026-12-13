@@ -1,0 +1,53 @@
+import { recordCheck, absenceRows, recordSearchShown } from '../leaveAbsences';
+import { activeTeachers } from '../leaveShared';
+import { readFrom } from '../leaveRequests';
+import { acceptPlan } from 'c/kvellAcceptPlan';
+import { teachersInRoom } from 'c/kvellMessages';
+import { smallCenter } from 'kvell-test/testCenters';
+
+// R5 (D153): a teacher not returning is inactive from the new school year's first day, Jan 4, 2027,
+// and still active on the days before it. Each screen that acts on a date judges that date. Every name is invented.
+const FIRST = '2027-01-04';
+const BEFORE = '2026-12-30';
+const AFTER = '2027-01-06';
+
+function data() {
+    const d = smallCenter();
+    d.teachers = d.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: FIRST, email: 'ben@center.test' } : t));
+    d.center = { ...d.center, absenceReasons: ['Sick'] };
+    d.requests = [];
+    d.range = { from: '2026-12-01', to: '2027-01-31' };
+    return d;
+}
+
+describe('R5 a leaver judged on the date in question, not today', () => {
+    test('R5 LEAVE-1 recording an absence: chosen on a day before their first inactive day, refused on or after it', () => {
+        const d = data();
+        const check = (date) => recordCheck({ teacherId: 't-ben', date, wholeDay: true }, null, { data: d, words: d.words, isHeld: () => true, need: () => {} });
+        expect(check(BEFORE).errors).toEqual({});
+        expect(Object.keys(check(AFTER).errors)).toEqual(['teacherId']);
+        expect(activeTeachers(d.teachers, BEFORE).map((t) => t.id)).toContain('t-ben');
+        expect(activeTeachers(d.teachers, FIRST).map((t) => t.id)).not.toContain('t-ben');
+    });
+
+    test('R5 an absence is marked "(inactive)" by its own day', () => {
+        const d = data();
+        const rows = absenceRows([{ id: 'a1', teacherId: 't-ben', date: BEFORE }, { id: 'a2', teacherId: 't-ben', date: AFTER }], d.teachers, { words: d.words });
+        expect(rows.map((r) => [r.id, r.teacher])).toEqual([['a2', 'Ben Sample (inactive)'], ['a1', 'Ben Sample']]);
+        expect([recordSearchShown(null, 't-ben', null, d.teachers, BEFORE), recordSearchShown(null, 't-ben', null, d.teachers, AFTER)]).toEqual(['Ben Sample', 'Ben Sample (inactive)']);
+    });
+
+    test('R5 LEAVE-10 Accept takes a request from a day before it and refuses one from it on', () => {
+        const draft = { teacherId: 't-ben', reason: 'Sick', endDate: '', wholeDay: true, start: '', end: '' };
+        expect(acceptPlan(data(), { id: 'rq' }, { ...draft, startDate: BEFORE }).errors).toEqual([]);
+        expect(acceptPlan(data(), { id: 'rq' }, { ...draft, startDate: AFTER }).errors.map((e) => e.field)).toEqual(['teacherId']);
+    });
+
+    test('R5 MSG-48 a room\'s teachers on a day chosen; LEAVE-1 a pasted request is matched by its day', () => {
+        const d = data();
+        expect(teachersInRoom(d, 'r-tod', { day: '2026-12-28' })).toEqual(['t-ana', 't-ben']);
+        expect(teachersInRoom(d, 'r-tod', { day: FIRST })).toEqual(['t-ana']);
+        expect(readFrom('From: Ben Sample <ben@center.test>\nOut sick', BEFORE, d, ['Sick']).teacherId).toBe('t-ben');
+        expect(readFrom('From: Ben Sample <ben@center.test>\nOut sick', AFTER, d, ['Sick']).teacherId ?? '').not.toBe('t-ben');
+    });
+});

@@ -120,7 +120,6 @@ export function checkTimes(start, end) {
     return e > s ? null : 'endNotAfterStart';
 }
 
-/** A real calendar date written "YYYY-MM-DD" ("2026-02-30" is not one). */
 /**
  * R5 (D153): a teacher is active on a date unless marked inactive, or inactive from a day on or
  * before it (`inactiveFrom`, set for one not returning at a new school year). Missing "active" means
@@ -146,6 +145,7 @@ export function teachersAsOf(data, today) {
     return out;
 }
 
+/** A real calendar date written "YYYY-MM-DD" ("2026-02-30" is not one). */
 export function isDate(value) {
     try {
         weekdayOf(value);

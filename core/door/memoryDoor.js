@@ -38,7 +38,9 @@ const LISTS = {
     Kvell_Message__c: 'messages', Kvell_Override__c: 'overrides', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays',
     Kvell_Message_Template__c: 'messageTemplates'
 };
-const DATED = ['absences', 'covers', 'overrides']; // read only in the dates asked for (covers: from the first on, DATA-43)
+const DATED = ['absences', 'covers', 'overrides']; // read only in the dates asked for (covers: also a new year's month, DATA-43)
+const FIRST_DAY_COVERS = 31; // DATA-43: a new school year's covers are read from its first day to this many days after
+const plusDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 // The records that say their location themselves; every other hangs off a teacher, a room or a special day (docs/data.md).
 const OWN = new Set(['ageGroups', 'rooms', 'teachers', 'specialDays', 'programs', 'programDays', 'messageTemplates', 'requests']);
 const CREATED = ['Kvell_Request__c', 'Kvell_Override__c']; // read with who made them and when
@@ -690,10 +692,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         },
         /**
          * HIST-3, as KvellController.loadCenter answers: Salesforce's time first, then the records
-         * (absences and marked-fine rooms only in the dates asked for, covers from the first of them on, when given), of one
+         * (absences, covers and marked-fine rooms only in the dates asked for, when given, and covers in the month from
+         * `firstDay`, a new school year's first day, DATA-43), of one
          * location: the one asked for, else the first by name (DATA-39).
          */
-        load(from, to, location) {
+        load(from, to, location, firstDay = null) {
             tick(0);
             const at = now();
             const locations = byName().map((c) => ({ id: c.Id, name: c.Name, limited: Boolean(c.Only_People_Chosen__c), removable: false }));
@@ -702,8 +705,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             for (const l of locations) l.removable = l.id === mine && locations.length > 1 && untouchedFromFile(mine);
             const out = clone(records);
             if (records.centers.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
-            // DATA-43 (D153): covers from the first date on, however far ahead, as KvellController reads them.
-            if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => r.Date__c >= from && (key === 'covers' || r.Date__c <= to));
+            // DATA-43 (D153): covers in range, and with a new school year's first day the month from it too, as KvellController reads them.
+            const inMonth = (d) => Boolean(firstDay) && d >= firstDay && d <= plusDays(firstDay, FIRST_DAY_COVERS);
+            if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => (r.Date__c >= from && r.Date__c <= to) || (key === 'covers' && inMonth(r.Date__c)));
             return { now: at, me, location: mine, locations, noneToOpen: !locations.length && records.centers.length > 0, records: out };
         },
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */

@@ -115,7 +115,7 @@ private class KvellAccessTest {
         Id mapleId = maple();
         Id birchId = birch();
         System.runAs(who('Blake')) {
-            Map<String, Object> asked = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), mapleId);
+            Map<String, Object> asked = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), mapleId, null);
             Assert.areEqual(birchId, asked.get('location'), 'theirs, never the one asked for');
             Assert.areEqual(1, ((List<Object>) asked.get('locations')).size());
             Assert.isFalse(JSON.serialize(asked).contains('Maple'));
@@ -231,7 +231,7 @@ private class KvellAccessTest {
         Id mapleId = maple();
         Id room = KvellTestLocations.one('Kvell_Room__c', mapleId);
         System.runAs(who('Oakley')) {
-            Map<String, Object> loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), mapleId);
+            Map<String, Object> loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), mapleId, null);
             Assert.areEqual(mapleId, loaded.get('location'));
             Assert.areEqual(2, ((List<Object>) loaded.get('locations')).size());
             Assert.areEqual(1, ((Map<String, List<SObject>>) loaded.get('records')).get('absences').size());
@@ -674,11 +674,11 @@ private class KvellAccessTest {
     static void theScreensAreToldWhichLocationsAreLimited() {
         walls();
         System.runAs(who('Blake')) {
-            Assert.areEqual(true, ((List<Map<String, Object>>) KvellController.loadCenter(MONDAY, MONDAY, birch()).get('locations'))[0].get('limited'));
+            Assert.areEqual(true, ((List<Map<String, Object>>) KvellController.loadCenter(MONDAY, MONDAY, birch(), null).get('locations'))[0].get('limited'));
         }
         sent(who('Oakley'), birch(), new Map<String, Object>{ 'everyone' => true });
         System.runAs(who('Blake')) {
-            Assert.areEqual(false, ((List<Map<String, Object>>) KvellController.loadCenter(MONDAY, MONDAY, birch()).get('locations'))[0].get('limited'));
+            Assert.areEqual(false, ((List<Map<String, Object>>) KvellController.loadCenter(MONDAY, MONDAY, birch(), null).get('locations'))[0].get('limited'));
         }
     }
 
@@ -705,7 +705,7 @@ private class KvellAccessTest {
         } };
         Id mapleId = maple();
         System.runAs(who('Sam')) {
-            Map<String, Object> loaded = KvellController.loadCenter(MONDAY, MONDAY, mapleId);
+            Map<String, Object> loaded = KvellController.loadCenter(MONDAY, MONDAY, mapleId, null);
             Assert.isNull(loaded.get('location'));
             Assert.areEqual(true, loaded.get('noneToOpen'));
             Assert.areEqual(0, ((List<Object>) loaded.get('locations')).size());
@@ -721,7 +721,7 @@ private class KvellAccessTest {
             }
         }
         System.runAs(who('Blake')) {
-            Assert.areEqual(false, KvellController.loadCenter(MONDAY, MONDAY, null).get('noneToOpen'));
+            Assert.areEqual(false, KvellController.loadCenter(MONDAY, MONDAY, null, null).get('noneToOpen'));
             // A second one, from what a tab at a location they can't open still holds, is refused too.
             refusal(change(mapleId, new List<Object>{ first }));
         }

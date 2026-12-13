@@ -1,4 +1,4 @@
-import { openWeekdays } from 'c/coverageRules';
+import { openWeekdays, activeOn } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { readRequest, requestReason } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';
@@ -58,7 +58,7 @@ export function reasonTag(request, reasonNames, words) {
  * separate days is shown from the text, never saved.
  */
 export function readFrom(text, day, data, reasonNames) {
-    const guess = readRequest(text, day, (data?.teachers ?? []).filter((t) => t.active !== false), data?.center?.closeTime, openWeekdays(data?.center), reasonNames);
+    const guess = readRequest(text, day, (data?.teachers ?? []).filter((t) => activeOn(t, day)), data?.center?.closeTime, openWeekdays(data?.center), reasonNames);
     delete guess.scattered;
     return guess;
 }

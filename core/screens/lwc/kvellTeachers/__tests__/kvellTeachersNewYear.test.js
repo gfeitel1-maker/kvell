@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, listen, changes, resetPage } from 'kvell-test/testSupport';
+import { testHost } from 'kvell-test/testHost';
 
 // D153: a new school year's usual weeks, prepared on Teachers from its first day (TEACH-58). Every name is invented.
 const FIRST = '2027-01-04';
@@ -87,10 +88,45 @@ describe('TEACH-59 Active and a teacher inactive from a later day', () => {
         const saved = listen(el, 'save');
         await choose(el, 't-ben');
         expect($(el, '#active-hint, [id^="active-hint"]').textContent).toBe(
-            "Unticked, nothing changes until Monday, January 4, 2027, the new school year's first day: they are inactive from then. Past days are kept."
+            "Unticked, nothing changes until Monday, January 4, 2027, the new school year's first day: their usual schedule ends the day before and they are inactive from then. Past days are kept."
         );
         await untick(el, false);
-        expect(changes(saved)[0].record).toMatchObject({ id: 't-ben', active: true, inactiveFrom: FIRST });
+        // The same result as "Who isn't returning" (SETUP-110): their block ends the day before, in one change with the record.
+        const sent = changes(saved)[0];
+        expect([sent.type, sent.how, sent.startDate, sent.teacherIds]).toEqual(['saveRecords', 'notReturning', FIRST, ['t-ben']]);
+        expect(sent.changes).toEqual([
+            { type: 'saveRecord', kind: 'usualBlock', record: { id: 'b2', effectiveUntil: '2027-01-03' } },
+            { type: 'saveRecord', kind: 'teacher', record: expect.objectContaining({ id: 't-ben', active: true, inactiveFrom: FIRST }) }
+        ]);
+    });
+
+    test('TEACH-59 SETUP-110 unticking Active in new-year mode, through the door, leaves what Not returning leaves, and Undo takes it back', async () => {
+        const el = render(smallCenter());
+        const host = testHost(el, smallCenter());
+        el.from = FIRST;
+        await flush();
+        await choose(el, 't-ben');
+        await untick(el, false);
+        await host.settle();
+        expect(host.data().usualBlocks.find((b) => b.id === 'b2').effectiveUntil).toBe('2027-01-03');
+        expect(host.data().teachers.find((t) => t.id === 't-ben')).toMatchObject({ active: true, inactiveFrom: FIRST });
+        expect(host.door.history.at(-1).label).toBe('Not returning from Monday, January 4: Ben Sample');
+        el.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo' } } }));
+        await host.settle();
+        expect(host.data().usualBlocks.find((b) => b.id === 'b2').effectiveUntil ?? null).toBeNull();
+        expect(host.data().teachers.find((t) => t.id === 't-ben').inactiveFrom).toBeNull();
+    });
+
+    test('TEACH-59 in new-year mode, one already not returning: ticking Active again takes effect today, and the hint says so', async () => {
+        const data = smallCenter();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: FIRST } : t));
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await choose(el, 't-ben');
+        expect($(el, '[data-field="active"]').checked).toBe(false);
+        expect($(el, '[id^="active-hint"]').textContent).toBe('Ticked, they are active again from today, not only from Monday, January 4, 2027. Past days are kept.');
+        await untick(el, true);
+        expect(changes(saved)[0]).toMatchObject({ type: 'saveRecord', kind: 'teacher', record: { id: 't-ben', active: true, inactiveFrom: null } });
     });
 
     test('TEACH-59 working from today, a stop planned for a later day is said on the row and under Active, kept when Active is left alone, and cleared by ticking it', async () => {
