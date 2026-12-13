@@ -1,4 +1,4 @@
-import { importPlan, eventKey, readMark, dayPrint, fileGroups } from 'c/kvellCalendarPlan';
+import { importPlan, eventKey, readMark, dayPrint, fileGroups, readAdded, writeAdded } from 'c/kvellCalendarPlan';
 import { readCalendarFile } from 'c/kvellCalendarFile';
 import { smallCenter } from 'kvell-test/testCenters';
 
@@ -8,9 +8,9 @@ import { smallCenter } from 'kvell-test/testCenters';
 const FROM = '2026-09-01';
 const TO = '2027-08-31';
 
-function center(specialDays = []) {
+function center(specialDays = [], calendarEvents = null) {
     const data = smallCenter();
-    data.center = { ...data.center, id: 'ctr', timeZone: 'America/New_York', specialDays };
+    data.center = { ...data.center, id: 'ctr', timeZone: 'America/New_York', specialDays, calendarEvents };
     return data;
 }
 
@@ -19,9 +19,9 @@ const ev = (name, start, end = start, more = {}) => ({ name, start, end, startTi
 
 /** The records a plan adds, as the records come back once saved (ids given, as Salesforce reads them). */
 function saved(data, plan, prefix) {
-    const added = plan.rows.filter((r) => r.ticked !== false).flatMap((r) => r.records).map((r, i) => ({ id: `${prefix}${i}`, repeatUntil: null, skippedDates: [], ...r }));
-    const removed = new Set(plan.rows.filter((r) => r.ticked).flatMap((r) => r.removes ?? []));
-    return center([...data.center.specialDays.filter((d) => !removed.has(d.id)), ...added]);
+    const added = plan.rows.filter((r) => r.ready !== false).flatMap((r) => r.records).map((r, i) => ({ id: `${prefix}${i}`, repeatUntil: null, skippedDates: [], ...r }));
+    const removed = new Set(plan.rows.filter((r) => r.ready).flatMap((r) => r.removes ?? []));
+    return center([...data.center.specialDays.filter((d) => !removed.has(d.id)), ...added], plan.added);
 }
 
 const HAND = { id: 'h1', date: '2027-02-15', label: 'Presidents Day', closed: true, openTime: null, closeTime: null, roomIds: [], fromCalendar: null };
@@ -82,11 +82,14 @@ describe('SETUP-151 an event is found again by its key, else by its name nearby'
     });
 
     test('SETUP-151 a spreadsheet\'s event moved within a month is the same event changed; moved further, it is new and the old days gone', () => {
-        const v1 = [ev('Spring break', '2027-03-22', '2027-03-26')];
+        const labor = ev('Labor Day', '2026-09-07');
+        const v1 = [labor, ev('Spring break', '2027-03-22', '2027-03-26')];
         const data = saved(center(), importPlan({ events: v1 }, { data: center(), from: FROM, to: TO }), 's');
-        const near = importPlan({ events: [ev('Spring break', '2027-03-29', '2027-04-02')] }, { data, from: FROM, to: TO });
-        expect(near.rows.map((r) => [r.group, r.name, r.when, r.was])).toEqual([['changed', 'Spring break', 'Mon, Mar 29 to Fri, Apr 2', 'Was Mon, Mar 22 to Fri, Mar 26, Closed']]);
-        const far = importPlan({ events: [ev('Spring break', '2027-05-03', '2027-05-07')] }, { data, from: FROM, to: TO });
+        const near = importPlan({ events: [labor, ev('Spring break', '2027-03-29', '2027-04-02')] }, { data, from: FROM, to: TO });
+        // Found by its name only, it may be a removal and a new day: unticked, and said so.
+        expect(near.rows.map((r) => [r.group, r.name, r.when, r.was, r.facts, r.ticked])).toEqual([['changed', 'Spring break', 'Mon, Mar 29 to Fri, Apr 2', 'Was Mon, Mar 22 to Fri, Mar 26, Closed',
+            '5 days · matched by name: Spring break, Mon, Mar 22 → Mon, Mar 29?', false]]);
+        const far = importPlan({ events: [labor, ev('Spring break', '2027-05-03', '2027-05-07')] }, { data, from: FROM, to: TO });
         expect(far.rows.map((r) => [r.group, r.when])).toEqual([['new', 'Mon, May 3 to Fri, May 7'], ['gone', 'Mon, Mar 22 to Fri, Mar 26']]);
         // A calendar that gave its events new UIDs: found by the name, nearby.
         const uids = saved(center(), importPlan({ events: [ev('Spring break', '2027-03-22', '2027-03-26', { uid: 'old' })] }, { data: center(), from: FROM, to: TO }), 'u');
@@ -94,9 +97,9 @@ describe('SETUP-151 an event is found again by its key, else by its name nearby'
         expect([fresh.rows, fresh.unchanged]).toEqual([[], 1]);
         // Not by anything else: another name on the same days is not the same event. Its days are already
         // closed by the old ones, so it adds nothing, until the old ones are ticked to be removed.
-        const renamed = importPlan({ events: [ev('Spring recess', '2027-03-22', '2027-03-26')] }, { data, from: FROM, to: TO });
+        const renamed = importPlan({ events: [labor, ev('Spring recess', '2027-03-22', '2027-03-26')] }, { data, from: FROM, to: TO });
         expect([renamed.rows.map((r) => [r.group, r.ticked]), renamed.notAdded]).toEqual([[['gone', false]], 1]);
-        const instead = importPlan({ events: [ev('Spring recess', '2027-03-22', '2027-03-26')] }, { data, from: FROM, to: TO, ticks: { [renamed.rows[0].key]: true } });
+        const instead = importPlan({ events: [labor, ev('Spring recess', '2027-03-22', '2027-03-26')] }, { data, from: FROM, to: TO, ticks: { [renamed.rows[0].key]: true } });
         expect(instead.rows.map((r) => [r.group, r.adds.length, r.ticked])).toEqual([['new', 5, true], ['gone', 0, true]]);
     });
 });
@@ -142,7 +145,8 @@ describe('SETUP-152 a file read again lists what is new, changed and no longer i
         const changed = importPlan({ events: [ev('Winter break', '2026-12-21', '2026-12-31', { uid: 'a@school.example' })] }, { data, from: FROM, to: TO });
         const winter = changed.rows.find((r) => r.group === 'changed');
         expect([winter.facts, winter.ticked]).toEqual(['9 days, plus 2 already closed · changed here by hand', false]);
-        expect(changed.rows.filter((r) => r.group === 'gone').map((r) => r.ticked)).toEqual([false, false]);
+        // SETUP-152: the file covers Dec 21 to 31 only, so the days of the others are counted, not gone.
+        expect([changed.rows.filter((r) => r.group === 'gone'), changed.outsideFile]).toEqual([[], 2]);
     });
 
     test('SETUP-152 a changed event starts from its days\' kind and time, the admin\'s choice last time; a time the file now writes is read again', () => {
@@ -170,5 +174,78 @@ describe('SETUP-152 a file read again lists what is new, changed and no longer i
         const longer = importPlan({ events: [weekly('2027-02-26')] }, { data, from: FROM, to: TO });
         expect(longer.rows.map((r) => [r.group, r.facts, r.ticked, r.removes])).toEqual([['changed', '13 days · repeats weekly · changed here by hand', false, [repeat.id]]]);
         expect(longer.rows[0].records).toEqual([expect.objectContaining({ date: '2026-12-04', repeatUntil: '2027-02-26', closeTime: '15:30' })]);
+    });
+});
+
+describe('SETUP-155 Kvell remembers what a file added, so what the admin removed by hand stays removed', () => {
+    test('SETUP-155 the center\'s list: one line an event, its first and last day, its print, the days it added and its key', () => {
+        const plan = importPlan({ events: V1 }, { data: center([HAND]), from: FROM, to: TO });
+        const added = readAdded(plan.added);
+        expect([...added.keys()].sort()).toEqual(['uid:a@school.example', 'uid:b@school.example', 'uid:c@school.example']);
+        expect(added.get('uid:a@school.example')).toMatchObject({ first: '2026-12-21', last: '2026-12-25' });
+        expect(writeAdded(added)).toBe(plan.added);
+        expect([writeAdded(new Map()), readAdded(null).size, readAdded('not a line').size]).toEqual([null, 0, 0]);
+    });
+
+    test('SETUP-155 SETUP-152 a day of an event removed by hand: kept when the file didn\'t change it; changed, it starts unticked', () => {
+        const data = firstImport();
+        data.center.specialDays = data.center.specialDays.filter((d) => d.date !== '2026-12-23');
+        expect(importPlan({ events: V1 }, { data, from: FROM, to: TO }).rows).toEqual([]);
+        const longer = importPlan({ events: [...V1.slice(1), ev('Winter break', '2026-12-21', '2026-12-31', { uid: 'a@school.example' })] }, { data, from: FROM, to: TO });
+        expect(longer.rows.map((r) => [r.group, r.facts, r.ticked])).toEqual([['changed', '9 days, plus 2 already closed · changed here by hand', false]]);
+    });
+
+    test('SETUP-155 SETUP-152 every day of an event removed by hand: counted, not offered, while the file hasn\'t changed it; changed, offered unticked', () => {
+        const data = firstImport();
+        data.center.specialDays = data.center.specialDays.filter((d) => d.label !== 'Teacher planning day');
+        const same = importPlan({ events: V1 }, { data, from: FROM, to: TO });
+        expect([same.rows, same.removedByHand, same.unchanged]).toEqual([[], 1, 2]);
+        const moved = [...V1.slice(0, 2), ev('Teacher planning day', '2027-01-05', '2027-01-05', { uid: 'c@school.example' }), V1[3]];
+        const plan = importPlan({ events: moved }, { data, from: FROM, to: TO });
+        expect(plan.rows.map((r) => [r.group, r.name, r.facts, r.ticked, r.ready])).toEqual([['new', 'Teacher planning day', '1 day · removed here by hand', false, false]]);
+        // Ticked and applied, the list takes its new days.
+        const ticked = importPlan({ events: moved }, { data, from: FROM, to: TO, ticks: { 'ev-2': true } });
+        expect(readAdded(ticked.added).get('uid:c@school.example')).toMatchObject({ first: '2027-01-05', last: '2027-01-05' });
+        // Gone from the file too: it drops off the list once the next file is applied.
+        // (Within the dates the file covers: a file ending before Jan 4 would leave it on the list.)
+        const later = [...V1.filter((e) => e.uid !== 'c@school.example'), ev('Picnic', '2027-05-14')];
+        const gone = importPlan({ events: later }, { data, from: FROM, to: TO });
+        expect([gone.rows, readAdded(gone.added).has('uid:c@school.example')]).toEqual([[], false]);
+        expect(readAdded(importPlan({ events: V1.filter((e) => e.uid !== 'c@school.example') }, { data, from: FROM, to: TO }).added).has('uid:c@school.example')).toBe(true);
+    });
+});
+
+describe('SETUP-151 SETUP-152 SETUP-153 the review\'s fixes', () => {
+    test('SETUP-151 an identical file is all unchanged, two events with one UID included', () => {
+        const twice = [ev('No school', '2026-10-09', '2026-10-09', { uid: 'x' }), ev('No school', '2026-11-13', '2026-11-13', { uid: 'x' })];
+        const plan = importPlan({ events: twice }, { data: center(), from: FROM, to: TO });
+        expect(plan.rows.flatMap((r) => r.records).map((r) => readMark(r.fromCalendar).key)).toEqual(['uid:x', 'uid:x#2']);
+        const again = importPlan({ events: twice }, { data: saved(center(), plan, 'x'), from: FROM, to: TO });
+        expect([again.rows, again.unchanged]).toEqual([[], 2]);
+    });
+
+    test('SETUP-153 a changed event that still needs a time isn\'t applied, so its days still keep another event\'s out', () => {
+        const data = firstImport();
+        const v2 = [...V1, ev('Half day at 12:00', '2026-12-09', '2026-12-09', { uid: 'h@school.example' })];
+        v2[1] = ev('Early release at 12:00', '2026-12-10', '2026-12-10', { uid: 'b@school.example' });
+        const needs = importPlan({ events: v2 }, { data, from: FROM, to: TO, edits: { 'ev-1': { kind: 'early', time: '' } } });
+        expect(needs.rows.map((r) => [r.group, r.ticked, r.ready, r.problem])).toEqual([['changed', true, false, 'Choose the time it closes.']]);
+        expect(needs.notAdded).toBe(2); // Picture day, and the half day on a day still shortened
+        const fine = importPlan({ events: v2 }, { data, from: FROM, to: TO });
+        expect(fine.rows.map((r) => [r.group, r.name, r.ready, r.adds])).toEqual([['new', 'Half day at 12:00', true, ['2026-12-09']], ['changed', 'Early release at 12:00', true, ['2026-12-10']]]);
+    });
+
+    test('SETUP-152 only days within the dates the file covers are gone; the rest are counted, and a file for another year lists nothing', () => {
+        const data = firstImport();
+        const autumn = importPlan({ events: [ev('Picture day', '2026-10-01'), ev('Early release at 12:00', '2026-12-09', '2026-12-09', { uid: 'b@school.example' })] }, { data, from: FROM, to: TO });
+        expect([autumn.rows, autumn.unchanged, autumn.outsideFile]).toEqual([[], 1, 2]);
+        const other = importPlan({ events: [ev('Labor Day', '2027-09-06')] }, { data, from: FROM, to: TO });
+        expect([other.rows, other.outside, other.outsideFile, other.added]).toEqual([[], 1, 3, data.center.calendarEvents]);
+    });
+
+    test('SETUP-46 a name is cut to 80 characters and trimmed', () => {
+        const long = `${'a'.repeat(79)} and more words`;
+        const plan = importPlan({ events: [ev(long, '2026-10-12', '2026-10-12', { uid: 'l' })] }, { data: center(), from: FROM, to: TO, edits: { 'ev-0': { kind: 'closed' } } });
+        expect(plan.rows[0].records[0].label).toBe('a'.repeat(79));
     });
 });

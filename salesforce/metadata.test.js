@@ -316,6 +316,16 @@ describe('Salesforce files', () => {
         expect([days({ From_Calendar__c: '1 a b uid:x' }), days({})]).toEqual(['1 a b uid:x', null]);
     });
 
+    test('SETUP-155 the center keeps its list of the events files added days for: a long text the admin may write, read with the records and kept in a Kvell file', () => {
+        const field = objects.find((x) => x.api === 'Kvell_Center__c').fields.find((f) => f.file === 'Calendar_Events__c.field-meta.xml').doc;
+        expect([text(field, 'type'), text(field, 'length')]).toEqual(['LongTextArea', '131072']);
+        const perm = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === 'Kvell_Center__c.Calendar_Events__c');
+        expect([text(perm, 'readable'), text(perm, 'editable')]).toEqual(['true', 'true']);
+        expect(fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8')).toMatch(/Setup_Done__c, Calendar_Events__c/);
+        expect(fs.readFileSync(path.join(root, 'classes/KvellFile.cls'), 'utf8')).toMatch(/'centers' => new List<String>\{ 'Kvell_Center__c', '[^']*Calendar_Events__c'/);
+        expect(toCenterData({ centers: [{ Id: 'c1', Calendar_Events__c: 'list' }] }).center.calendarEvents).toBe('list');
+    });
+
     test('DATA-33 a special program and the days it is placed on hold what the rules read, refusing what the rules refuse', () => {
         const fieldsOf = (api) => objects.find((o) => o.api === api).fields.map((f) => f.file.replace('.field-meta.xml', '')).sort();
         const rulesOf = (api) => objects.find((o) => o.api === api).rules.map((r) => r.file.replace('.validationRule-meta.xml', '')).sort();

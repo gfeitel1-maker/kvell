@@ -202,7 +202,8 @@ export function describeChange(change, data) {
         const label = change.add ? `Let ${change.add.name} open ${place}` : change.remove ? `Stopped letting ${change.remove.name} open ${place}` : change.everyone ? `Let every Kvell admin open ${place}` : `Let only the people chosen open ${place}`;
         return { label, area: 'Setup', action: 'Changed' };
     }
-    const parts = partsOf(change);
+    // SETUP-155: the center's list saved with a calendar file's days isn't one of the things changed.
+    const parts = change?.fromFile ? partsOf(change).filter((p) => p.kind !== 'center') : partsOf(change);
     if (!parts.length) return { label: 'A change', area: 'Setup', action: 'Changed' };
     if (change.written) {
         // HIST-20, MSG-49: messages the admin wrote, one per teacher: "Wrote 3 messages: Staff meeting".

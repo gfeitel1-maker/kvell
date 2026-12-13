@@ -735,6 +735,7 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         await click(el, '[data-action="add-yes"]');
         const held = FIRST_TIME();
         held.center.specialDays.push({ ...sent()[0].changes[0].record, id: 'n1' });
+        held.center.calendarEvents = sent()[0].changes.at(-1).record.calendarEvents; // SETUP-155
         await answer(el, held);
         expect(text(el, '.kv-status')).toBe('Added 1 day to the calendar.');
         expect(text(el, '.drop-words')).toBe('Drop a calendar here');
@@ -981,14 +982,16 @@ describe('SETUP-48 adding the days, asked first', () => {
             day1('2026-12-08', 'Early release', false, null, '12:00'),
             day1('2027-01-12', 'Delayed opening', false, '10:00', null)
         ];
-        expect(sent()).toEqual([{ type: 'saveRecords', fromFile: true, changes }]); // D115: no messages drafted for a file's days
+        // D115: no messages drafted for a file's days; SETUP-155: the center's list of what files added goes with them.
+        expect(sent()).toEqual([{ type: 'saveRecords', fromFile: true, changes: [...changes, { type: 'saveRecord', kind: 'center', record: { id: 'ctr', calendarEvents: expect.any(String) } }] }]);
         expect(text(el, '.kv-status')).toBe('Adding 4 days…');
         expect($(el, '[data-action="add-days"]').getAttribute('aria-disabled')).toBe('true');
         await click(el, '[data-action="add-days"]');
         expect(text(el, '.kv-status')).toBe('Still adding…');
         await drop(el, fakeFile('other.csv', 'Date,Name\n9/7/2026,X'));
         expect(text(el, '.file-problem')).toBe('Still saving. Please try again in a moment.');
-        const saved = sent()[0].changes;
+        const saved = sent()[0].changes.filter((c) => c.kind === 'specialDay');
+        const list = sent()[0].changes.at(-1).record.calendarEvents;
         const half = center();
         half.center.specialDays.push({ ...saved[0].record, fromCalendar: null, id: 'n1' }); // as a day with no mark, so the list stays as it was
         await answer(el, half, false, 'One was refused.');
@@ -998,6 +1001,8 @@ describe('SETUP-48 adding the days, asked first', () => {
         await click(el, '[data-action="add-yes"]');
         const all = center();
         all.center.specialDays.push(...saved.map((c, i) => ({ ...c.record, id: `n${i}` })));
+        all.center.calendarEvents = sent()[1].changes.at(-1).record.calendarEvents;
+        expect(list).toEqual(expect.any(String));
         await answer(el, all);
         expect(text(el, '.kv-status')).toBe('Added 3 days to the calendar.');
         expect($(el, '.review')).toBeNull();
@@ -1330,7 +1335,8 @@ describe('D158 the school\'s calendar imported again', () => {
         await click(el, '[data-action="add-days"]');
         await click(el, '[data-action="add-yes"]');
         const after = center();
-        after.center.specialDays.push(...sent()[0].changes.map((c, i) => ({ ...c.record, id: `n${i}` })));
+        after.center.specialDays.push(...sent()[0].changes.filter((c) => c.kind === 'specialDay').map((c, i) => ({ ...c.record, id: `n${i}` })));
+        after.center.calendarEvents = sent()[0].changes.at(-1).record.calendarEvents;
         await answer(el, after);
         expect(text(el, '.kv-status')).toBe('Added 4 days to the calendar.');
         return { el, sent, after };
@@ -1370,14 +1376,16 @@ describe('D158 the school\'s calendar imported again', () => {
         const change = sent()[1];
         expect(change.fromFile).toBe(true); // D115: no messages drafted
         expect(change.changes.filter((c) => c.type === 'removeRecord').map((c) => c.id)).toEqual(['n0', 'n1', 'n2', 'n3']);
-        expect(change.changes.filter((c) => c.type === 'saveRecord').map((c) => [c.record.date, c.record.label, /^1 \S+ \S+ uid:/.test(c.record.fromCalendar)])).toEqual([
+        expect(change.changes.at(-1)).toEqual({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', calendarEvents: expect.stringContaining('uid:e@school.example') } });
+        expect(change.changes.filter((c) => c.kind === 'specialDay' && c.type === 'saveRecord').map((c) => [c.record.date, c.record.label, /^1 \S+ \S+ uid:/.test(c.record.fromCalendar)])).toEqual([
             ['2027-03-01', 'No school, staff day', true],
             ['2026-12-21', 'Winter break', true], ['2026-12-22', 'Winter break', true], ['2026-12-23', 'Winter break', true], ['2026-12-24', 'Winter break', true]
         ]);
         expect(text(el, '.kv-status')).toBe('Applying 3 changes…');
         // Done only once the records hold it all: the days removed gone, the days added there.
         const next = center();
-        next.center.specialDays.push(...change.changes.filter((c) => c.type === 'saveRecord').map((c, i) => ({ ...c.record, id: `m${i}` })));
+        next.center.specialDays.push(...change.changes.filter((c) => c.kind === 'specialDay' && c.type === 'saveRecord').map((c, i) => ({ ...c.record, id: `m${i}` })));
+        next.center.calendarEvents = change.changes.at(-1).record.calendarEvents;
         await answer(el, after); // the records as they were: not done
         expect(text(el, '.kv-status')).toBe("Not every change was applied: Salesforce didn't confirm it.");
         await click(el, '[data-action="add-days"]');

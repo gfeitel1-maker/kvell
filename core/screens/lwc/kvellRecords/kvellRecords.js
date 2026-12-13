@@ -59,6 +59,8 @@ export function toCenterData(raw = {}) {
             kvellEmail: center.Kvell_Email__c,
             // The items of the first setup marked done on Today, which have moved to Setup (SETUP-106).
             setupDone: (center.Setup_Done__c ?? '').split(';').map((k) => k.trim()).filter(Boolean),
+            // SETUP-155 (D158): the events a school-calendar file added days for, one a line.
+            calendarEvents: center.Calendar_Events__c ?? null,
             specialDays: list('specialDays').map((d) => ({
                 id: d.Id,
                 date: d.Date__c,
@@ -318,7 +320,8 @@ const FIELDS = {
         absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null,
         channels: ['Channels__c', (list) => list.map(channelName).join(';')], defaultChannel: ['Default_Channel__c', channelName],
         kvellEmail: ['Kvell_Email__c', (v) => v || null],
-        setupDone: ['Setup_Done__c', (list) => list.join(';') || null]
+        setupDone: ['Setup_Done__c', (list) => list.join(';') || null],
+        calendarEvents: ['Calendar_Events__c']
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
     room: {

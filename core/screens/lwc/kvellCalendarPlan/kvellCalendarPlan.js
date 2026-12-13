@@ -152,6 +152,7 @@ const normal = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerC
  * SETUP-151: what finds an event again in the next version of the school's file. An iCalendar
  * event's UID (with its RECURRENCE-ID when it is one changed day of a repeat), which a calendar
  * keeps when an event is moved or renamed; else, as a spreadsheet has no UID, its name and first day.
+ * Two events of one file with the same key are told apart by their order (importPlan adds "#2").
  */
 export function eventKey(e) {
     const raw = e.uid ? `uid:${e.uid}${e.recurrenceId ? `@${e.recurrenceId}` : ''}` : `name:${normal(labelOf(e))}@${e.start}`;
@@ -180,6 +181,29 @@ export function readMark(mark) {
     return m ? { event: m[1], day: m[2], key: m[3] } : null;
 }
 
+/**
+ * SETUP-155: the center's list of the events a file added days for, one a line: "<first day> <last
+ * day> <the event> <the days added> <its key>", so a day of one removed by hand since, or every day of
+ * it, shows. Read as Map(key -> { first, last, event, dates, key }).
+ */
+export function readAdded(text) {
+    const out = new Map();
+    for (const line of String(text ?? '').split('\n')) {
+        const m = /^(\d{4}-\d{2}-\d{2}) (\d{4}-\d{2}-\d{2}) (\S+) (\S+) (.+)$/.exec(line.trim());
+        if (m) out.set(m[5], { first: m[1], last: m[2], event: m[3], dates: m[4], key: m[5] });
+    }
+    return out;
+}
+
+/** The list written back, in key order (null when empty). */
+export function writeAdded(added) {
+    const lines = [...added.values()].sort((a, b) => (a.key < b.key ? -1 : 1)).map((a) => `${a.first} ${a.last} ${a.event} ${a.dates} ${a.key}`);
+    return lines.length ? lines.join('\n') : null;
+}
+
+/** The days an event added, as the center's list keeps them. */
+const addedOf = (key, print, dates) => ({ first: dates[0], last: dates[dates.length - 1], event: print, dates: fingerprint(dates.join(',')), key });
+
 /** What a day means, as a row chooses it: { kind, time }. */
 function kindOf(d) {
     if (d.closed) return { kind: 'closed', time: null };
@@ -194,9 +218,10 @@ const whenOf = (dates) => (dates.length === 1 ? shortDate(dates[0]) : `${shortDa
 /**
  * SETUP-152: the days in the school year shown that came from a calendar file, by the event they came
  * from: { key, prints (the event as the file said it), days, label, dates, first, edited (one was
- * changed by hand since) }. Days added by hand carry no mark and are never here.
+ * changed or removed by hand since, by its print or the center's list `added`) }. Days added by hand
+ * carry no mark and are never here.
  */
-export function fileGroups(data, from, to) {
+export function fileGroups(data, from, to, added = new Map()) {
     const groups = new Map();
     for (const d of data?.center?.specialDays ?? []) {
         const mark = readMark(d.fromCalendar);
@@ -213,6 +238,9 @@ export function fileGroups(data, from, to) {
         g.dates = [...new Set(g.dates)].sort();
         g.first = g.dates[0];
         g.days.sort((a, b) => (a.date < b.date ? -1 : 1));
+        // A day of it removed by hand: the days left aren't the days it added.
+        const was = added.get(g.key);
+        if (was && was.dates !== fingerprint(g.dates.join(','))) g.edited = true;
     }
     return groups;
 }
@@ -221,23 +249,23 @@ const NEARBY_DAYS = 31; // a moved event is found by its name within a month of 
 
 /**
  * SETUP-151: each event (`items`: { key, e, dates, mark }) to the days that came from it last time: by
- * its key first; then, for the events and days left, by the same name with the nearest first day
- * within a month (an event a spreadsheet moved, or a calendar that gave its events new UIDs).
- * Returns Map(item key -> group).
+ * its key first; then, for the events and days left (but those in `skip`), by the same name with the
+ * nearest first day within a month (an event a spreadsheet moved, or a calendar that gave its events
+ * new UIDs). Returns Map(item key -> { group, byName }).
  */
-export function matchEvents(items, groups) {
+export function matchEvents(items, groups, skip = new Set()) {
     const matched = new Map();
     const taken = new Set();
     for (const it of items) {
         const g = groups.get(it.mark);
         if (g && !taken.has(g.key)) {
-            matched.set(it.key, g);
+            matched.set(it.key, { group: g, byName: false });
             taken.add(g.key);
         }
     }
     const pairs = [];
     items.forEach((it, order) => {
-        if (matched.has(it.key)) return;
+        if (matched.has(it.key) || skip.has(it.mark)) return;
         for (const g of groups.values()) {
             if (taken.has(g.key) || normal(g.label) !== normal(labelOf(it.e))) continue;
             const apart = Math.abs(Date.parse(it.dates[0]) - Date.parse(g.first)) / 86400000;
@@ -247,7 +275,7 @@ export function matchEvents(items, groups) {
     pairs.sort((a, b) => a.apart - b.apart || a.order - b.order);
     for (const { it, g } of pairs) {
         if (matched.has(it.key) || taken.has(g.key)) continue;
-        matched.set(it.key, g);
+        matched.set(it.key, { group: g, byName: true });
         taken.add(g.key);
     }
     return matched;
@@ -257,6 +285,7 @@ export function matchEvents(items, groups) {
 function goneRow(g, tick) {
     const key = `gone-${g.days[0].id}`;
     const { kind, time } = kindOf(g.days[0]);
+    const ticked = tick(key, false);
     return {
         key,
         group: 'gone',
@@ -273,8 +302,15 @@ function goneRow(g, tick) {
         records: [],
         was: '',
         removes: g.days.map((d) => d.id),
-        ticked: tick(key, false)
+        markKey: g.key,
+        ticked,
+        ready: ticked
     };
+}
+
+/** The kind and time a row will have: the admin's change, else where it starts. */
+function chosen(edit, base) {
+    return { kind: edit?.kind ?? base.kind, time: edit && 'time' in edit ? edit.time : base.time ?? '' };
 }
 
 /**
@@ -282,21 +318,26 @@ function goneRow(g, tick) {
  * school year `from` to `to`: a row for each event with a day in it (keyed `ev-<its place in the
  * file>`, the admin's `edits` by those keys), how many events fall outside the year, the warnings for
  * events whose repeats Kvell couldn't read in full, and the file's rows with no date Kvell could read.
- * Each day a row adds carries its event's mark (SETUP-150).
+ * Each day a row adds carries its event's mark (SETUP-150); `added` is the center's list of the
+ * events added from files as it is to be once the plan is applied (SETUP-155).
  *
- * D158 (SETUP-152): when the year already holds days from a calendar file (`again`), each row has a
- * `group`: 'new' (an event with no days from the file yet), 'changed' (the file now says something
- * else: `was` says how its days are, `removes` the days it replaces) or 'gone' (days from an event no
- * longer in the file, which only `removes`); events unchanged are counted (`unchanged`), and so are new
- * ones that would add nothing as Kvell reads them (`notAdded`). `ticked` says whether a row is to be
- * applied: by the admin's `ticks` (by row key), else new yes, changed yes unless one of its days was
- * changed by hand, gone no.
+ * D158 (SETUP-152): when the year already holds days from a calendar file, or the center's list says
+ * it did (`again`), each row has a `group`: 'new' (an event with no days from the file), 'changed'
+ * (the file now says something else: `was` says how its days are, `removes` the days it replaces) or
+ * 'gone' (days from an event no longer in the file, within the dates it covers, which only `removes`).
+ * Counted, not listed: events unchanged (`unchanged`), new ones that would add nothing as Kvell reads
+ * them (`notAdded`), events whose every day was removed by hand that the file hasn't changed
+ * (`removedByHand`), and days from events outside the dates the file covers (`outsideFile`). `ticked`
+ * says whether a row is to be applied: by the admin's `ticks` (by row key), else new yes but one whose
+ * days were removed by hand, changed yes but one changed by hand since or found by its name only,
+ * gone no; `ready`, whether Apply takes it.
  */
 export function importPlan(read, { data, from, to, edits = {}, ticks = {} }) {
     const planned = new Map(); // date -> kinds added from this file, so a date isn't added twice
     let outside = 0;
     const unread = [];
     const items = [];
+    const seen = new Map(); // key -> how many events of the file have it so far
     (read?.events ?? []).forEach((e, i) => {
         const key = `ev-${i}`;
         const { dates, unread: why } = eventDates(e, from, to);
@@ -305,72 +346,115 @@ export function importPlan(read, { data, from, to, edits = {}, ticks = {} }) {
             outside++;
             return;
         }
-        items.push({ key, e, dates, mark: eventKey(e), print: eventPrint(e, dates) });
+        const base = eventKey(e);
+        const n = (seen.get(base) ?? 0) + 1;
+        seen.set(base, n);
+        items.push({ key, e, dates, mark: n > 1 ? `${base}#${n}` : base, print: eventPrint(e, dates) });
     });
-    const groups = fileGroups(data, from, to);
-    const out = { outside, unread, unreadRows: read?.unreadRows, again: groups.size > 0, unchanged: 0, notAdded: 0 };
+    const added = readAdded(data?.center?.calendarEvents);
+    const inYear = [...added.values()].filter((a) => a.first <= to && a.last >= from);
+    const groups = fileGroups(data, from, to, added);
+    const out = { outside, unread, unreadRows: read?.unreadRows, again: groups.size > 0 || inYear.length > 0, unchanged: 0, notAdded: 0, removedByHand: 0, outsideFile: 0 };
     const markFor = (it) => ({ key: it.mark, print: it.print });
     if (!out.again) {
         // SETUP-154: the first time, as before, each day added now carrying its mark.
-        return { ...out, rows: items.map((it) => eventRow(it.key, it.e, it.dates, { data, edit: edits[it.key], planned, mark: markFor(it) })) };
+        const rows = items.map((it) => ({ ...eventRow(it.key, it.e, it.dates, { data, edit: edits[it.key], planned, mark: markFor(it) }), mark: it.mark, print: it.print }));
+        for (const r of rows) if (r.adds.length && !r.problem) added.set(r.mark, addedOf(r.mark, r.print, r.adds));
+        return { ...out, rows: rows.map(({ mark, print, ...r }) => r), added: writeAdded(added) }; // eslint-disable-line no-unused-vars
     }
-    const matched = matchEvents(items, groups);
+    // SETUP-152: the dates the file covers in the year; days from an earlier file outside them aren't "gone".
+    const covers = items.length ? [items.map((it) => it.dates[0]).sort()[0], items.map((it) => it.dates[it.dates.length - 1]).sort().at(-1)] : null;
+    const within = (date) => Boolean(covers) && date >= covers[0] && date <= covers[1];
+    // Events whose every day was removed by hand: on the center's list, with no day left.
+    const emptied = new Set(inYear.filter((a) => !groups.has(a.key)).map((a) => a.key));
+    const matched = matchEvents(items, groups, emptied);
     const same = (it, g) => g.prints.size === 1 && g.prints.has(it.print);
     const tick = (key, yes) => (key in ticks ? Boolean(ticks[key]) : yes);
-    const taken = new Set(matched.values());
-    const gone = [...groups.values()].filter((g) => !taken.has(g)).sort((a, b) => (a.first < b.first ? -1 : 1)).map((g) => goneRow(g, tick));
-    // The days a ticked row replaces (a changed event's, or a gone one's) no longer count as already on
-    // the calendar for any other event; a changed event's own never do, for its own row.
-    const changes = (it) => (matched.get(it.key) && !same(it, matched.get(it.key)) ? matched.get(it.key) : null);
-    const replaced = new Set(gone.filter((r) => r.ticked).flatMap((r) => r.removes));
-    for (const it of items) if (changes(it) && tick(it.key, !changes(it).edited)) changes(it).days.forEach((d) => replaced.add(d.id));
+    const taken = new Set([...matched.values()].map((m) => m.group));
+    const left = [...groups.values()].filter((g) => !taken.has(g)).sort((a, b) => (a.first < b.first ? -1 : 1));
+    out.outsideFile = left.filter((g) => !within(g.first)).length;
+    const gone = left.filter((g) => within(g.first)).map((g) => goneRow(g, tick));
+    // How each event found again starts: its days' kind and time, the admin's choice last time, but a
+    // time the file now writes is read again; and whether it is ticked, and can be applied.
+    const changing = new Map();
+    for (const it of items) {
+        const m = matched.get(it.key);
+        if (!m || same(it, m.group)) continue;
+        const g = m.group;
+        const was = kindOf(g.days[0]);
+        const guessed = guessEvent(it.e, { openTime: data?.center?.openTime });
+        const written = timeInText(String(it.e.name ?? '').toLowerCase()) || it.e.startTime;
+        const base = { kind: was.kind, time: guessed.kind === was.kind && guessed.time && written ? guessed.time : was.time };
+        const { kind, time } = chosen(edits[it.key], base);
+        const ticked = tick(it.key, !g.edited && !m.byName);
+        changing.set(it.key, { g, byName: m.byName, was, base, ticked, ready: ticked && !importTimeProblem(kind, time, data) });
+    }
+    // The days a row Apply takes replaces (a changed event's, or a gone one's) no longer count as already
+    // on the calendar for any other event; a changed event's own never do, for its own row.
+    const replaced = new Set(gone.filter((r) => r.ready).flatMap((r) => r.removes));
+    for (const c of changing.values()) if (c.ready) c.g.days.forEach((d) => replaced.add(d.id));
     const without = (ids) => ({ ...data, center: { ...data?.center, specialDays: (data?.center?.specialDays ?? []).filter((d) => !replaced.has(d.id) && !ids.has(d.id)) } });
     const view = without(new Set());
     const byKey = new Map();
     // The events found again go first, so their days come before a new event's on the same date.
     for (const it of items) {
-        const g = matched.get(it.key);
-        if (!g) continue;
-        if (same(it, g)) {
+        if (!matched.has(it.key)) continue;
+        const c = changing.get(it.key);
+        if (!c) {
             out.unchanged++;
             continue;
         }
-        const ticked = tick(it.key, !g.edited);
-        const was = kindOf(g.days[0]);
-        const guessed = guessEvent(it.e, { openTime: data?.center?.openTime });
-        // The admin's choice from last time stands, but a time the file now writes is read again.
-        const written = timeInText(String(it.e.name ?? '').toLowerCase()) || it.e.startTime;
-        const base = { kind: was.kind, time: guessed.kind === was.kind && guessed.time && written ? guessed.time : was.time };
-        // Unticked, its days aren't planned, so they don't keep another event's days out.
-        const own = { data: without(new Set(g.days.map((d) => d.id))), edit: edits[it.key], planned: ticked ? planned : new Map(planned), base, mark: markFor(it) };
-        const row = eventRow(it.key, it.e, it.dates, own);
+        const { g, was, base, ticked, ready } = c;
+        // Not taken by Apply, its days aren't planned, so they don't keep another event's days out.
+        const row = eventRow(it.key, it.e, it.dates, { data: without(new Set(g.days.map((d) => d.id))), edit: edits[it.key], planned: ready ? planned : new Map(planned), base, mark: markFor(it) });
         const renamed = normal(g.label) !== normal(labelOf(it.e)) ? `${g.label.trim()}, ` : '';
+        const facts = [row.facts, ...(g.edited ? ['changed here by hand'] : []), ...(c.byName ? [`matched by name: ${g.label.trim()}, ${shortDate(g.first)} → ${shortDate(it.dates[0])}?`] : [])];
         byKey.set(it.key, {
             ...row,
-            facts: g.edited ? `${row.facts} · changed here by hand` : row.facts,
+            facts: facts.join(' · '),
             group: 'changed',
             was: `Was ${renamed}${whenOf(g.dates)}, ${guessWords(was.kind, was.time)}`,
             removes: g.days.map((d) => d.id),
-            ticked
+            markKey: g.key,
+            mark: it.mark,
+            print: it.print,
+            ticked,
+            ready
         });
     }
     for (const it of items) {
         if (matched.has(it.key)) continue;
+        const byHand = emptied.has(it.mark);
+        // Every day of it removed by hand, and the file hasn't changed it: left alone, counted.
+        if (byHand && added.get(it.mark).event === it.print) {
+            out.removedByHand++;
+            continue;
+        }
+        const ticked = tick(it.key, !byHand);
         // Which group a new event is in is Kvell's own reading of it, so a row the admin changes stays where it is.
         const plain = eventRow(it.key, it.e, it.dates, { data: view, planned: new Map(planned) });
-        const ticked = tick(it.key, true);
         const row = eventRow(it.key, it.e, it.dates, { data: view, edit: edits[it.key], planned: ticked ? planned : new Map(planned), mark: markFor(it) });
         if (!plain.adds.length && !plain.problem) {
             out.notAdded++;
             continue;
         }
-        byKey.set(it.key, { ...row, group: 'new', was: '', removes: [], ticked });
+        const facts = byHand ? `${row.facts} · removed here by hand` : row.facts;
+        byKey.set(it.key, { ...row, facts, group: 'new', was: '', removes: [], mark: it.mark, print: it.print, ticked, ready: ticked && !row.problem && row.adds.length > 0 });
     }
-    const inOrder = items.map((it) => byKey.get(it.key)).filter(Boolean);
-    return { ...out, rows: [...inOrder.filter((r) => r.group === 'new'), ...inOrder.filter((r) => r.group === 'changed'), ...gone] };
+    // SETUP-155: the center's list as it will be once applied.
+    const inFile = new Set(items.map((it) => it.mark));
+    for (const a of inYear) if (emptied.has(a.key) && !inFile.has(a.key) && within(a.first)) added.delete(a.key);
+    for (const r of gone) if (r.ready) added.delete(r.markKey);
+    for (const r of byKey.values()) {
+        if (!r.ready) continue;
+        if (r.markKey) added.delete(r.markKey);
+        if (r.adds.length) added.set(r.mark, addedOf(r.mark, r.print, r.adds));
+    }
+    const inOrder = items.map((it) => byKey.get(it.key)).filter(Boolean).map(({ mark, print, ...r }) => r); // eslint-disable-line no-unused-vars
+    return { ...out, rows: [...inOrder.filter((r) => r.group === 'new'), ...inOrder.filter((r) => r.group === 'changed'), ...gone], added: writeAdded(added) };
 }
 
-/** The name a day from this event is saved under. */
+/** The name a day from this event is saved under: up to 80 characters, trimmed. */
 function labelOf(e) {
-    return e.name?.trim().slice(0, LABEL_MAX) || 'From the school calendar';
+    return String(e.name ?? '').trim().slice(0, LABEL_MAX).trim() || 'From the school calendar';
 }

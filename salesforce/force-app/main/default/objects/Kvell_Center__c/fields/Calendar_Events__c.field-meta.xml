@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Calendar_Events__c</fullName>
+    <description>Kvell's list of the events a school-calendar file added days for (D158, SETUP-155), one a line: first day, last day, a fingerprint of the event, a fingerprint of the days added, and its key. It lets the next version of the file show days removed by hand.</description>
+    <inlineHelpText>Filled by Kvell when the school's calendar is added. Don't change it here.</inlineHelpText>
+    <label>School Calendar Events Added</label>
+    <length>131072</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

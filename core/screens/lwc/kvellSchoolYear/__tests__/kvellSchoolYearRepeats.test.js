@@ -216,7 +216,7 @@ describe('SETUP-73 a school calendar\'s weekly events become repeats', () => {
         expect(facts[3]).toBe('2 days');
         await click(el, '[data-action="add-days"]');
         await click(el, '[data-action="add-yes"]');
-        const records = sent()[0].changes.map((c) => c.record);
+        const records = sent()[0].changes.filter((c) => c.kind === 'specialDay').map((c) => c.record);
         const marked = { fromCalendar: expect.stringMatching(/^1 \S+ \S+ name:/) }; // SETUP-150: each carries its event's mark
         const early = { label: 'Early release', closed: false, openTime: null, closeTime: '13:00', roomIds: [], ...marked };
         const late = { label: 'Late start', closed: false, openTime: '09:00', closeTime: null, roomIds: [], ...marked };
@@ -234,6 +234,7 @@ describe('SETUP-73 a school calendar\'s weekly events become repeats', () => {
             { id: 's-dec', date: '2026-12-18', label: 'Holiday party', closed: true, roomIds: [] },
             ...records.map((r, i) => ({ id: `n${i}`, skippedDates: [], ...r }))
         ]);
+        after.center.calendarEvents = sent()[0].changes.at(-1).record.calendarEvents; // SETUP-155
         await answer(el, after);
         expect(text(el, '.kv-status')).toBe('Added 14 days to the calendar.');
     });
