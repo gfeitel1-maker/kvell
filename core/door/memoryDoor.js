@@ -1,6 +1,8 @@
 /**
- * Kvell's door in memory: one stand-in for Salesforce behind KvellController.loadCenter, KvellDoor
- * and sendMessages, for the preview and the tests (the connector's and the save sequence's). It holds
+ * Kvell's door in memory: the record keeper of Kvell on one computer (windows/) and on Cloudflare
+ * (cloudflare/), reached through core/door/host.js, and of the preview and the tests (the connector's
+ * and the save sequence's). It answers as KvellController.loadCenter, KvellDoor and sendMessages do in
+ * Salesforce; windows/ and cloudflare/ keep what it holds after every change. It holds
  * Salesforce-shaped records ({ centers, rooms, covers, ... } as loadCenter returns them), takes a
  * change as the door does ({ label, area, action, group, seen, words, steps } or { undo, words }),
  * runs its steps all or nothing, keeps the history, and answers in the door's own words and kinds:
@@ -108,7 +110,9 @@ export function runsOn(d, day) {
 
 /**
  * A door over `records` (changed in place, so a test can add to them between calls).
- * `start`: the clock's first time (ms); `me`: the signed-in admin's id; `users`: { id: first name }, every
+ * `start`: the clock's first time (ms); `me`: the signed-in admin's id, whom a call is from unless it names
+ * another (`{ by }`, as every call may); a door several admins share (cloudflare/) has none, and every
+ * call must say; `users`: { id: first name }, every
  * Kvell admin there is; `overseers`: the ids of those who open every location; `left`: the ids in `users`
  * of those who are Kvell admins no longer. `clock` (ms now, as Date.now) keeps the door's time with a real
  * one, in whole seconds as Salesforce does; `saved` is what `state()` gave, for a door kept somewhere
@@ -125,7 +129,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         time = clock ? Math.max(time + step, Math.floor(clock() / 1000) * 1000) : time + step;
     };
     let words = {};
-    let actor = me;
+    let actor = null; // the admin the call under way is from, for that call only (`as`)
     let here = null; // the location the change under way is at
 
     const now = () => new Date(time).toISOString();
@@ -135,6 +139,25 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const word = (key, fallback) => (typeof words[key] === 'string' && words[key].trim() ? words[key].trim() : fallback);
     const nameOf = (o, id) => find(o, id)?.Name?.trim() || '(no name)';
     const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : 'a change');
+
+    /**
+     * Who a call is from (CLOUD-3). A door several admins share is built with no `me`, so a call there
+     * that doesn't say is a mistake in its caller, never taken as anyone's.
+     */
+    function asking(by) {
+        if (by == null) throw new Error('Kvell\'s door was asked without saying which admin is asking.');
+        return by;
+    }
+
+    /** One call, from `by` (CLOUD-3): every call says who it is from, and nothing of who it was is kept after it. */
+    function as(by, call) {
+        actor = asking(by);
+        try {
+            return call();
+        } finally {
+            actor = null;
+        }
+    }
 
     function zone() {
         const center = records.centers.find((c) => c.Id === here);
@@ -752,11 +775,6 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         state() {
             return { time, n, touched: [...touchedAt], chosen: [...chosen] };
         },
-        /** CLOUD-3: the admin the next calls are from, where several share one door (cloudflare/). */
-        actAs(person) {
-            me = person;
-            actor = person;
-        },
         /** Moves the clock on (ms), as time passes between a read and a change. */
         wait(ms) {
             time += ms;
@@ -767,47 +785,51 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
          * `firstDay`, a new school year's first day, DATA-43), of one
          * location: the one asked for, else the first by name (DATA-39).
          */
-        load(from, to, location, firstDay = null) {
-            tick(0);
-            const at = now();
-            const locations = byName().map((c) => ({ id: c.Id, name: c.Name, limited: Boolean(c.Only_People_Chosen__c), removable: false }));
-            const mine = (locations.find((l) => l.id === location) ?? locations[0])?.id ?? null;
-            actor = me;
-            for (const l of locations) l.removable = l.id === mine && locations.length > 1 && untouchedFromFile(mine);
-            const out = clone(records);
-            if (records.centers.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
-            // DATA-43 (D153): covers in range, and with a new school year's first day the month from it too, as KvellController reads them.
-            const inMonth = (d) => Boolean(firstDay) && d >= firstDay && d <= plusDays(firstDay, FIRST_DAY_COVERS);
-            if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => (r.Date__c >= from && r.Date__c <= to) || (key === 'covers' && inMonth(r.Date__c)));
-            return { now: at, me, location: mine, locations, noneToOpen: !locations.length && records.centers.length > 0, records: out };
+        load(from, to, location, firstDay = null, { by = me } = {}) {
+            return as(by, () => {
+                tick(0);
+                const at = now();
+                const locations = byName().map((c) => ({ id: c.Id, name: c.Name, limited: Boolean(c.Only_People_Chosen__c), removable: false }));
+                const mine = (locations.find((l) => l.id === location) ?? locations[0])?.id ?? null;
+                for (const l of locations) l.removable = l.id === mine && locations.length > 1 && untouchedFromFile(mine);
+                const out = clone(records);
+                if (records.centers.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
+                // DATA-43 (D153): covers in range, and with a new school year's first day the month from it too, as KvellController reads them.
+                const inMonth = (d) => Boolean(firstDay) && d >= firstDay && d <= plusDays(firstDay, FIRST_DAY_COVERS);
+                if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => (r.Date__c >= from && r.Date__c <= to) || (key === 'covers' && inMonth(r.Date__c)));
+                return { now: at, me: by, location: mine, locations, noneToOpen: !locations.length && records.centers.length > 0, records: out };
+            });
         },
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
         file: {
-            part: async (location, list) => {
+            part: async (location, list, after, { by = me } = {}) => as(by, () => {
                 if (!open().some((c) => c.Id === location)) throw new Error(GONE());
                 if (list !== 'changes') return { records: clone(records[list].filter((r) => records.centers.length < 2 || locationOf(list, r) === location)), more: false };
                 const entries = history.filter((e) => e.location === location);
                 return { records: entries.map((e) => ({ Id: e.id, Label__c: e.label, Area__c: e.area, Action__c: e.action, From_File__c: e.from, CreatedDate: e.at, CreatedBy: { Name: e.by } })), more: false };
-            },
+            }),
             look: async (location, since) => ({ now: (tick(0), now()), entries: since ? history.filter((e) => e.location === location && e.at > since) : [] }),
-            soFar: async (group) => {
-                const entries = history.filter((e) => e.group === group && e.byId === me && records.centers.some((c) => c.Id === e.location));
+            soFar: async (group, { by = me } = {}) => as(by, () => {
+                const entries = history.filter((e) => e.group === group && e.byId === by && records.centers.some((c) => c.Id === e.location));
                 const location = entries.at(-1)?.location;
                 if (!location || !onlyFrom(location, group)) return null;
                 return { location, refs: Object.fromEntries(entries.flatMap((e) => e.records).filter((r) => r.from).map((r) => [r.from, r.id])) };
-            }
+            })
         },
         /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */
-        whoCanOpen(location) {
-            const c = open().find((x) => x.Id === location);
-            if (!c) throw new Error(GONE());
-            const canChange = overseers.includes(me);
-            const how = (id) => (left.includes(id) ? (chosen.has(`${c.Id} ${id}`) ? 'gone' : null) : overseers.includes(id) ? 'overseer' : c.OwnerId === id ? 'owner' : chosen.has(`${c.Id} ${id}`) ? 'chosen' : null);
-            const people = Object.entries(users).map(([id, name]) => ({ id, name, opens: !left.includes(id) && opens(id, c), how: how(id) })).filter((p) => (canChange ? p.how || !left.includes(p.id) : p.opens));
-            return { location, everyone: !c.Only_People_Chosen__c, canChange, more: false, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
+        whoCanOpen(location, { by = me } = {}) {
+            return as(by, () => {
+                const c = open().find((x) => x.Id === location);
+                if (!c) throw new Error(GONE());
+                const canChange = overseers.includes(by);
+                const how = (id) => (left.includes(id) ? (chosen.has(`${c.Id} ${id}`) ? 'gone' : null) : overseers.includes(id) ? 'overseer' : c.OwnerId === id ? 'owner' : chosen.has(`${c.Id} ${id}`) ? 'chosen' : null);
+                const people = Object.entries(users).map(([id, name]) => ({ id, name, opens: !left.includes(id) && opens(id, c), how: how(id) })).filter((p) => (canChange ? p.how || !left.includes(p.id) : p.opens));
+                return { location, everyone: !c.Only_People_Chosen__c, canChange, more: false, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
+            });
         },
         /** One change through the door, as KvellDoor.apply answers it; `by` plays another admin. */
         apply(change, { by = me } = {}) {
+            asking(by);
             let parsed = change;
             if (typeof change === 'string') {
                 try {
@@ -817,18 +839,13 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 }
             }
             words = parsed?.words && typeof parsed.words === 'object' ? parsed.words : {};
-            actor = by;
             tick(1000);
-            try {
-                return atomically(() => {
-                    if (parsed.undo) return undo(parsed.undo, parsed.location);
-                    const seen = Date.parse(parsed.seen ?? '');
-                    if (Number.isNaN(seen)) throw refused('That didn\'t go through. Please reload the page and try again.');
-                    return run(parsed, Math.floor(seen / 1000) * 1000);
-                });
-            } finally {
-                actor = me;
-            }
+            return as(by, () => atomically(() => {
+                if (parsed.undo) return undo(parsed.undo, parsed.location);
+                const seen = Date.parse(parsed.seen ?? '');
+                if (Number.isNaN(seen)) throw refused('That didn\'t go through. Please reload the page and try again.');
+                return run(parsed, Math.floor(seen / 1000) * 1000);
+            }));
         },
         /**
          * MSG-12, as KvellController.sendMessages: each draft or failed message sent, failed with words, or
@@ -836,12 +853,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
          * in place of Salesforce's email (the preview sends nothing).
          */
         send(ids, label, { by = me, deliver } = {}) {
-            actor = by;
-            tick(1000);
-            const from = new Set(ids.map((id) => find('Kvell_Message__c', id)).filter(Boolean).map((m) => locationOf('messages', m)));
-            if (from.size > 1) return { ok: false, kind: 'refused', message: `Those ${word('messages', 'messages')} are from more than one ${word('location', 'location')}, so nothing was sent.` };
-            here = [...from][0] ?? (records.centers.length === 1 ? records.centers[0].Id : null);
-            try {
+            return as(by, () => {
+                tick(1000);
+                const from = new Set(ids.map((id) => find('Kvell_Message__c', id)).filter(Boolean).map((m) => locationOf('messages', m)));
+                if (from.size > 1) return { ok: false, kind: 'refused', message: `Those ${word('messages', 'messages')} are from more than one ${word('location', 'location')}, so nothing was sent.` };
+                here = [...from][0] ?? (records.centers.length === 1 ? records.centers[0].Id : null);
                 const results = [];
                 for (const id of ids) {
                     const m = find('Kvell_Message__c', id);
@@ -861,9 +877,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 }
                 const entryId = log(label, 'Messages', 'Sent', null, [], null);
                 return { ok: true, entryId, results };
-            } finally {
-                actor = me;
-            }
+            });
         }
     };
 }

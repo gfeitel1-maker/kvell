@@ -9,7 +9,7 @@ import { sortPlaces } from 'c/coveragePlaces';
 import { keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, failedWords } from 'c/kvellSaveTracker';
 import { hasErrors, summaryWords } from 'c/kvellFieldErrors';
-import { activeOn } from 'c/coverageRules';
+import { activeOn } from 'c/kvellRules';
 
 const KEY = 'write:message';
 const BLANK = '';

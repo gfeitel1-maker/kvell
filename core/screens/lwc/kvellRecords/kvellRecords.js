@@ -1,5 +1,5 @@
 import { parseWords } from 'c/kvellWords';
-import { splitDates } from 'c/coverageRules';
+import { splitDates } from 'c/kvellDateTime';
 import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
 
 /**

@@ -56,7 +56,7 @@ import {
     recordFormView,
     filterNoMatches
 } from './leaveAbsences';
-import { activeOn } from 'c/coverageRules';
+import { activeOn } from 'c/kvellRules';
 
 /** Said while a pasted request saves; it goes once the request opens. */
 const ADDING = 'Adding the request…';

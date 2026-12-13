@@ -17,7 +17,8 @@ import { atAGlance } from 'c/kvellRoundUp';
 import { fileWork } from 'c/kvellFile';
 import { word, aWord } from 'c/kvellWords';
 import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
-import { todayIn } from 'c/coverageRules';
+import { todayIn } from 'c/kvellDateTime';
+import { rulesReady } from 'c/kvellRules';
 
 const LOOK_EVERY = 20000; // how often to look for changes made elsewhere while the tab is in view (HIST-11)
 const READ_ALL_EVERY = 120000; // how long after All locations was read it is read again while on screen (SHOW-141)
@@ -355,8 +356,9 @@ export default class KvellSalesforceApp extends LightningElement {
         const { here } = this;
         this.loading = { from, to };
         try {
-            // DATA-43: with a new school year being prepared, its first month's covers come too.
-            const answer = await loadCenter({ fromDate: from, toDate: to, locationId: here.id, firstDay: this.newYearFrom || undefined });
+            // DATA-43: with a new school year being prepared, its first month's covers come too. The rules
+            // are made ready alongside, so they answer before any screen draws from these records.
+            const [answer] = await Promise.all([loadCenter({ fromDate: from, toDate: to, locationId: here.id, firstDay: this.newYearFrom || undefined }), rulesReady()]);
             if (ticket !== this.latest) return;
             const arrived = answer?.location ?? undefined;
             const last = this.nameOf(here.id) ?? here.name;

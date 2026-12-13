@@ -72,9 +72,8 @@ export class Place {
             throw Object.assign(new Error('unread'), { body: { message: "Kvell couldn't read what it keeps. Please try again in a minute." } });
         }
         this.know(person);
-        // One call at a time: nothing below waits on anything outside this place, so no other call starts
-        // between choosing who is asking and writing what they changed.
-        this.door.actAs(person.id);
+        // One call at a time, each told to the door as this person's: nothing below waits on anything outside
+        // this place, so no other call starts between answering and writing what they changed.
         const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud });
         const value = await host.call(name, params);
         if (host.changes(name)) {

@@ -1,9 +1,9 @@
-import { addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, usualDay, absentAllDay, standInCovers } from 'c/coverageRules';
+import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, usualDay, absentAllDay, standInCovers } from 'c/kvellRules';
 import { heldDay, isHeld } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural, Plural } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
-import { weekLabel, longDate, shortDate, monthYear } from 'c/kvellDateTime';
+import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
 import { datesText, isNew, timesText } from 'c/kvellAcceptPlan';
 
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

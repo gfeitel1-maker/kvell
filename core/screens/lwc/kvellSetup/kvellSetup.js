@@ -1,11 +1,11 @@
 import { LightningElement, api } from 'lwc';
 import { setupDoneOf } from 'c/kvellSetupItems';
-import { checkTimes, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/coverageRules';
+import { specialDayDates, openWeekdays as openWeekdaysOf } from 'c/kvellRules';
 import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, specialDayDraft, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
-import { isDate, shortDate } from 'c/kvellDateTime';
+import { isDate, shortDate, checkTimes } from 'c/kvellDateTime';
 import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, takeOrphans, undid } from 'c/kvellAutosave';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, merge, aboutFor, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';

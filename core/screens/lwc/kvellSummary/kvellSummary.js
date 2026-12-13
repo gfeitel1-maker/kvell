@@ -2,7 +2,7 @@ import { word, Word } from 'c/kvellWords';
 import { NO_NAME } from 'c/kvellGrid';
 import { channelFor } from 'c/kvellMessages';
 import { roundUp } from 'c/kvellRoundUp';
-import { activeOn } from 'c/coverageRules';
+import { activeOn } from 'c/kvellRules';
 
 /**
  * D155: what still needs the admin on the screen where it is fixed (SHOW-150, SHOW-151, SHOW-156), in

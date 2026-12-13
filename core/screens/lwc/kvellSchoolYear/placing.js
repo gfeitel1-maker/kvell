@@ -1,7 +1,7 @@
-import { weekdayOf, programDayDates, programDayOccurs } from 'c/coverageRules';
+import { programDayDates, programDayOccurs } from 'c/kvellRules';
 import { word, count } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
-import { clock, shortDate, shortDateYear, fullDate } from 'c/kvellDateTime';
+import { clock, shortDate, shortDateYear, fullDate, weekdayOf } from 'c/kvellDateTime';
 import { NO_NAME, nameOf, compareNames } from 'c/coveragePlaces';
 import { WEEKDAYS, minutesOf, repeats, repeatWords, repeatFields, placedHours } from 'c/kvellCalendarRules';
 import { programFacts } from './programs';

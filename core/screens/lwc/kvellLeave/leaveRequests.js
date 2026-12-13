@@ -1,4 +1,4 @@
-import { openWeekdays, activeOn } from 'c/coverageRules';
+import { openWeekdays, activeOn } from 'c/kvellRules';
 import { word, Word } from 'c/kvellWords';
 import { readRequest, requestReason } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';

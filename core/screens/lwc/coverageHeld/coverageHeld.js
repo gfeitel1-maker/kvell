@@ -12,7 +12,8 @@
  * ACT-17, SHOW-22): today's week and month and the 31 days after today.
  */
 
-import { planDay, addDays, weekdayOf } from 'c/coverageRules';
+import { planDay } from 'c/kvellRules';
+import { addDays, weekdayOf } from 'c/kvellDateTime';
 
 export const BEFORE = 7; // days read before a date, or from the first of its month if earlier
 export const AFTER = 31; // and after it; at most 61 days in all, inside the loader's 62 (ACT-3)

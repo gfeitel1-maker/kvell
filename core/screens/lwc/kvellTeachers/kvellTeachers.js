@@ -1,8 +1,8 @@
 import { LightningElement, api } from 'lwc';
-import { checkTimes, openWeekdays, isDate, repeatOf, datesOf, everyFewWeeks, activeOn, teachersAsOf } from 'c/coverageRules';
+import { openWeekdays, repeatOf, datesOf, everyFewWeeks, activeOn, teachersAsOf } from 'c/kvellRules';
 import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
 import { comparePlaces, compareNames } from 'c/coveragePlaces';
-import { monthDay, shortDate, longDate } from 'c/kvellDateTime';
+import { monthDay, shortDate, longDate, checkTimes, isDate } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning } from 'c/kvellUsualSchedule';

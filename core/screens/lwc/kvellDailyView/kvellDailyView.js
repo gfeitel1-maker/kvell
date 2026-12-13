@@ -1,8 +1,8 @@
 import { LightningElement, api } from 'lwc';
-import { toMinutes, dayStatus } from 'c/coverageRules';
+import { dayStatus } from 'c/kvellRules';
 import { word, Word, count, closedDaySentence } from 'c/kvellWords';
 import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, COLUMN_PX, timeRange, hourMarks, coverageColumn, shownColumns, fillColumns, spoken } from 'c/kvellGrid';
-import { clock, longDate } from 'c/kvellDateTime';
+import { clock, longDate, toMinutes } from 'c/kvellDateTime';
 import { inPlaceOrder, nextPlaceUnder, coverPlaceId } from 'c/coveragePlaces';
 
 const EXPAND_PX = 360; // the least room a widened column gives its details (Assign cover, who is covering)

@@ -1,10 +1,10 @@
 import { LightningElement, api } from 'lwc';
-import { toMinutes, dayStatus, activeOn } from 'c/coverageRules';
+import { dayStatus, activeOn } from 'c/kvellRules';
 import { sortPlaces, compareNames } from 'c/coveragePlaces';
 import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { whereWords } from 'c/kvellWhere';
 import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, fillColumns, spoken } from 'c/kvellGrid';
-import { clock, longDate } from 'c/kvellDateTime';
+import { clock, longDate, toMinutes } from 'c/kvellDateTime';
 
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
 

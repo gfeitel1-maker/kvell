@@ -1,5 +1,4 @@
-import { addDays, weekdayOf, isDate } from 'c/coverageRules';
-import { readTime } from 'c/kvellDateTime';
+import { readTime, addDays, weekdayOf, isDate } from 'c/kvellDateTime';
 
 /**
  * Reading a time-off request (D65): who sent it, which days and times it is about, and which of the
