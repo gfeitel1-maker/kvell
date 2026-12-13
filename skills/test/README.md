@@ -3,7 +3,7 @@
 ## What goes here
 
 Measuring and watching real work in Kvell, and the screen check: pictures of the screens compared
-with approved ones before every merge (D164). The other automatic tests that run on every change live
+with approved ones before every merge (D164), on GitHub's Mac (D168). The other automatic tests that run on every change live
 beside the code, not here.
 
 ## Rules

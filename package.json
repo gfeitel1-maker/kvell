@@ -24,6 +24,7 @@
     "@babel/eslint-parser": "^8.1.5",
     "@eslint/js": "^10.0.1",
     "@lwc/rollup-plugin": "^9.6.1",
+    "@puppeteer/browsers": "3.3.2",
     "@rollup/plugin-node-resolve": "^16.0.3",
     "@rollup/plugin-replace": "^6.0.3",
     "@salesforce/sfdx-lwc-jest": "^8.0.2",

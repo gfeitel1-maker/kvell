@@ -1,12 +1,13 @@
 // A throwaway headless Chrome for the skills that drive Kvell's preview (visual-design/shoot.mjs,
 // morning-test/morning.mjs): started on its own debugging port and profile, spoken to over the
 // DevTools protocol, and removed with its profile when closed.
-/* global setTimeout, clearTimeout, fetch, WebSocket */
+/* global process, setTimeout, clearTimeout, fetch, WebSocket */
 import { spawn } from 'node:child_process';
 import { rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+// KVELL_CHROME names another Chrome to start, such as the pinned Chrome for Testing the screen check uses on GitHub.
+const CHROME = process.env.KVELL_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Finds an element through every shadow root: the preview's screens are Lightning components.
