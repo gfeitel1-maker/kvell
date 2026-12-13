@@ -52,6 +52,9 @@
     --kv-blue-deep: color-mix(in srgb, var(--kv-blue) 70%, var(--kv-ink));
     /* The lifted plane (hovered, chosen) and the overlay plane (a drawer): soft, with a real downward offset. */
     --kv-shadow-lift: 0 1px 2px rgba(43, 42, 39, 0.1), 0 4px 12px -2px rgba(43, 42, 39, 0.16);
+    /* More of a column to scroll to, below or above its edge (SHOW-167): a soft shadow just outside that edge. */
+    --kv-shadow-more-below: 0 10px 10px -10px rgba(43, 42, 39, 0.45);
+    --kv-shadow-more-above: 0 -10px 10px -10px rgba(43, 42, 39, 0.45);
     --kv-shadow-overlay: 0 2px 6px rgba(43, 42, 39, 0.08), 0 18px 36px -10px rgba(43, 42, 39, 0.28);
     /*
      * Keyboard focus (U1): a deep blue halo standing off the item with a white gap, so it never looks
@@ -1187,12 +1190,50 @@ input[type='radio'] {
     align-content: start;
     gap: var(--kv-space-4);
     position: sticky;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4) - var(--kv-space-1));
     min-width: 0;
-    max-height: calc(100vh - var(--kv-host-top, 0px) - 3 * var(--kv-space-4));
+    max-height: calc(100vh - var(--kv-host-top, 0px) - 3 * var(--kv-space-4) - 2 * var(--kv-space-1));
+}
+/*
+ * A column that scrolls on its own (SHOW-167; .kv-side, and Today's actions column framed):
+ * - its scrollbar's room is kept from the start (scrollbar-gutter), so where scrollbars take room
+ *   (Windows) nothing moves when it starts to scroll;
+ * - a few px of room inside its edges, the column no wider or lower for it (the margin gives it back),
+ *   so a card's lift and a focus ring are never cut off at its edge;
+ * - while more of it is below, a soft shadow lies just under its bottom edge, and while it is scrolled
+ *   down just over its top edge too, so a card cut at the edge reads as tucked under, more to scroll
+ *   to, not the column's end. The shadow is the column's own, outside its edges, so the cards in it
+ *   never cover it; it follows the column's own scroll (animation-timeline), and a browser without
+ *   that shows none.
+ */
+.kv-side,
+.kv-scrolls {
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    padding: var(--kv-space-1);
+    margin: calc(-1 * var(--kv-space-1));
+}
+/* Only where the browser follows a scroll with an animation: elsewhere it would play once and leave the top's shadow on for good. */
+@supports (animation-timeline: scroll()) {
+    .kv-side,
+    .kv-scrolls {
+        animation: kv-more auto linear both;
+        animation-timeline: scroll(self);
+    }
+}
+@keyframes kv-more {
+    0% {
+        box-shadow: var(--kv-shadow-more-below);
+    }
+    1%,
+    99% {
+        box-shadow: var(--kv-shadow-more-above), var(--kv-shadow-more-below);
+    }
+    100% {
+        box-shadow: var(--kv-shadow-more-above);
+    }
 }
 /* Inside the right column the details card scrolls with it, never on its own. */
 .kv-side .kv-panel {
@@ -1235,8 +1276,8 @@ input[type='radio'] {
 .kv-split:has(> .kv-head) > .kv-side {
     grid-column: 2;
     grid-row: 2;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4));
-    max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4));
+    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));
+    max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4) - 2 * var(--kv-space-1));
 }
 /* A right-column card: its head (kv-list-head) on the card's own padding, its lines under it. */
 .kv-side-card {
@@ -1430,19 +1471,22 @@ input[type='radio'] {
     }
     /*
      * SHOW-172: a row of tabs fills its card's width on one line, each tab its words' width and an equal
-     * share of the room left, its words centred (wrapping inside the tab only when the row can't fit them),
-     * so no tab is left alone on a second line.
+     * share of the room left, its words centred on one line, every tab one height, so no tab is left alone
+     * on a second line and none wraps. Their words a step smaller so four fit at 375px; a center's longer
+     * words scroll the row sideways rather than wrap (as Setup's sections do, U15).
      */
     .kv-tabs {
         display: flex;
         flex-wrap: nowrap;
         justify-self: stretch;
+        overflow-x: auto;
     }
     .kv-tab {
-        flex: 1 1 auto;
+        flex: 1 0 auto;
         justify-content: center;
         padding: var(--kv-space-2);
-        text-align: center;
+        font-size: var(--kv-text-sm);
+        white-space: nowrap;
     }
 }
 

@@ -245,6 +245,11 @@ export default class KvellHome extends LightningElement {
     }
 
     /** D151: framed, the heading card's place first, set atop the actions column by the grid. */
+    /** Framed, the actions column scrolls on its own when longer than the window (SHOW-167). */
+    get rightClass() {
+        return `right${this.framed ? ' kv-scrolls' : ''}`;
+    }
+
     get homeClass() {
         return `home kv-enter${this.framed ? ' home_framed' : ''}`;
     }

@@ -36,8 +36,8 @@
 .setup > .kv-side {
     grid-column: 2;
     grid-row: 2;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4));
-    max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4));
+    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));
+    max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4) - 2 * var(--kv-space-1));
 }
 
 .sections {

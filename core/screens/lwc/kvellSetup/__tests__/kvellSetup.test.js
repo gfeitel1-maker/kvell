@@ -1663,7 +1663,7 @@ describe('setup after the round 2 review', () => {
         expect(css).toMatch(/\.setup > \.form,\s*\.setup > \.history \{\s*grid-column: 1;\s*grid-row: 1 \/ span 2;/);
         // SHOW-133: the sections sit in the right column (with Setup needs) right under the heading card, both staying in view.
         expect(css).toMatch(/\.setup > \.kv-head \{[^}]*position: sticky;/);
-        expect(css).toMatch(/\.setup > \.kv-side \{\s*grid-column: 2;\s*grid-row: 2;\s*top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-head-height, 0px\) \+ 2 \* var\(--kv-space-4\)\);/);
+        expect(css).toMatch(/\.setup > \.kv-side \{\s*grid-column: 2;\s*grid-row: 2;\s*top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-head-height, 0px\) \+ 2 \* var\(--kv-space-4\) - var\(--kv-space-1\)\);/);
         // U15: one line, never wrapping (scrolling sideways when too narrow), on the sunken track with the chosen one raised white.
         const narrow = css.slice(css.indexOf('@media (max-width: 900px)'));
         expect(narrow).toMatch(/^@media \(max-width: 900px\) \{[^@]*\.setup \{\s*grid-template-columns: minmax\(0, 1fr\);[^}]*\}[^@]*\.setup > \.kv-head \{\s*display: none;[^@]*\.sections \{[^}]*display: flex;\s*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*background: var\(--kv-well\);/);

@@ -104,7 +104,8 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         }
         const fs = require('fs');
         const css = (name) => fs.readFileSync(require('path').join(__dirname, '..', '..', name, `${name}.css`), 'utf8');
-        const UNDER = /top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-head-height, 0px\) \+ (2 \* )?var\(--kv-space-4\)\);/;
+        // The column under the card starts one space under it (less the few px it keeps inside its edges, SHOW-167).
+        const UNDER = /top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-head-height, 0px\) \+ (2 \* )?var\(--kv-space-4\)( - var\(--kv-space-1\))?\);/;
         const STICKY = /\{[^}]*position: sticky;[^}]*z-index: 1;/;
         // Every screen's heading card sticks, and what follows it in the column sticks right under it.
         for (const [file, head, under] of [

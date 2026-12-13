@@ -427,7 +427,9 @@ describe('the side panel holds its content (U1)', () => {
             const root = document.getElementById('host').attachShadow({ mode: 'open' });
             // A scrollbar that takes room, as on Windows (where centers run Kvell) and Linux CI, and a wide font
             // (Verdana where it exists) standing in for whatever font a center's computers use; a Mac hides both.
-            root.innerHTML = '<style>::-webkit-scrollbar { width: 15px; height: 15px; } :host, * { font-family: Verdana !important; } ' + ${JSON.stringify(css)} + '</style>' + ${JSON.stringify(markup)};
+            // scrollbar-width: auto lets the 15px scrollbar through where Kvell asks for a thin one (Chrome ignores
+            // ::-webkit-scrollbar beside scrollbar-width), so a Mac lays it out as Windows does.
+            root.innerHTML = '<style>::-webkit-scrollbar { width: 15px; height: 15px; } :host, * { font-family: Verdana !important; scrollbar-width: auto !important; } ' + ${JSON.stringify(css)} + '</style>' + ${JSON.stringify(markup)};
             const panel = root.querySelector('.kv-panel');
             const edge = panel.getBoundingClientRect().right + 0.5;
             const out = [...panel.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge)
@@ -438,7 +440,10 @@ describe('the side panel holds its content (U1)', () => {
                 const inner = panel.getBoundingClientRect().left + panel.clientWidth + 0.5;
                 for (const e of panel.querySelectorAll('*')) if (e.getBoundingClientRect().right > inner) out.push('wider: ' + e.tagName.toLowerCase() + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().width));
             }
-            document.title = JSON.stringify({ width: Math.round(panel.getBoundingClientRect().width), out });
+            // The room the right column keeps for its own scrollbar (SHOW-167), beside the panel: none in the drawer.
+            const side = panel.closest('.kv-side');
+            const gutter = getComputedStyle(panel).position === 'fixed' ? 0 : side.offsetWidth - side.clientWidth;
+            document.title = JSON.stringify({ width: Math.round(panel.getBoundingClientRect().width), gutter, out });
         </script></body></html>`);
         const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-extensions', `--user-data-dir=${path.join(dir, 'profile')}`,
             `--window-size=${width},${height}`, '--virtual-time-budget=2000', '--dump-dom', `file://${page}`];
@@ -450,14 +455,16 @@ describe('the side panel holds its content (U1)', () => {
         return JSON.parse(title[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
     }
 
-    test('TEACH-4 at 1440px and in the 1024px drawer, nothing in the teacher panel is wider than its 380px', async () => {
+    test('TEACH-4 at 1440px and in the 1024px drawer, nothing in the teacher panel is wider than its 380px (at 1440, less the column\'s scrollbar)', async () => {
         // Missing evidence is never a pass: with no Chrome to lay it out, this fails and says so.
         expect([chrome ? 'Chrome found' : 'No Chrome: set CHROME_PATH to a Chrome or Chromium']).toEqual(['Chrome found']);
         const markup = await editorMarkup();
         expect(markup).toContain(LONG_NAME);
         expect(markup).toContain('Planning time');
-        expect(overflowAt(markup, 1440, 900)).toEqual({ width: 380, out: [] });
-        expect(overflowAt(markup, 1024, 768)).toEqual({ width: 380, out: [] });
+        // At 1440 the panel is in the right column, which keeps its 15px scrollbar's room (SHOW-167): the panel is
+        // the column's 380px less that, and the heading card above keeps its 380.
+        expect(overflowAt(markup, 1440, 900)).toEqual({ width: 365, gutter: 15, out: [] });
+        expect(overflowAt(markup, 1024, 768)).toEqual({ width: 380, gutter: 0, out: [] });
     }, 90000);
 });
 
@@ -570,7 +577,8 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
         const at = css.indexOf(`${sel} {`);
         return at < 0 ? '' : css.slice(at, css.indexOf('}', at) + 1);
     };
-    const UNDER_MAX = 'max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4));';
+    const UNDER_MAX = 'max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4) - 2 * var(--kv-space-1));';
+    const UNDER_TOP = 'top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));';
 
     test.each([
         ['kvellStyles', '.kv-split:has(> .kv-head) > .kv-side'],
@@ -578,10 +586,26 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
         ['kvellSetup', '.setup > .kv-side']
     ])('SHOW-167 %s: %s is capped to the window under the card and scrolls on its own', (file, sel) => {
         const own = rule(read(file), sel);
-        expect(own).toContain(UNDER_MAX);
-        // Its own overflow, or the shared .kv-side's (Setup's column is a .kv-side).
-        const scrolls = /overflow-y: auto;/.test(own) || (/\.kv-side$/.test(sel) && /overflow-y: auto;/.test(rule(read('kvellStyles'), '.kv-side')));
-        expect(scrolls).toBe(true);
+        expect([own.includes(UNDER_TOP), own.includes(UNDER_MAX)]).toEqual([true, true]);
+    });
+
+    test('SHOW-167 the column that scrolls keeps its scrollbar\'s room, a few px inside its edges, and shows a shadow at an edge where more is', () => {
+        const shared = read('kvellStyles');
+        const scrolling = rule(shared, '.kv-side,\n.kv-scrolls');
+        for (const part of ['overflow-y: auto;', 'scrollbar-gutter: stable;', 'padding: var(--kv-space-1);', 'margin: calc(-1 * var(--kv-space-1));']) {
+            expect([part, scrolling.includes(part)]).toEqual([part, true]);
+        }
+        // The shadows follow the column's own scroll, only where the browser can (elsewhere none at all): below
+        // while more is below, above while it is scrolled down, both between; the column's own, so no card covers it.
+        const supports = shared.slice(shared.indexOf('@supports (animation-timeline: scroll()) {'));
+        expect(supports.slice(0, supports.indexOf('\n}\n'))).toMatch(/\.kv-side,\s*\.kv-scrolls \{\s*animation: kv-more auto linear both;\s*animation-timeline: scroll\(self\);/);
+        expect(shared).toMatch(/@keyframes kv-more \{\s*0% \{\s*box-shadow: var\(--kv-shadow-more-below\);\s*\}\s*1%,\s*99% \{\s*box-shadow: var\(--kv-shadow-more-above\), var\(--kv-shadow-more-below\);\s*\}\s*100% \{\s*box-shadow: var\(--kv-shadow-more-above\);/);
+        expect(shared).toMatch(/--kv-shadow-more-below: 0 10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
+        expect(shared).toMatch(/--kv-shadow-more-above: 0 -10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
+        // Today's actions column is one of them only while framed (wider than 900px).
+        const home = fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.js'), 'utf8');
+        expect(home).toContain("return `right${this.framed ? ' kv-scrolls' : ''}`;");
+        expect(fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.html'), 'utf8')).toContain('<aside class={rightClass}');
     });
 
     test('SHOW-167 nothing unpins the column or the heading card: not something open, not a tall column', () => {
@@ -605,7 +629,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
             const file = path.join(lwc, c, `${c}.html`);
             if (!fs.existsSync(file)) return false;
             const html = fs.readFileSync(file, 'utf8');
-            return /<slot name="head">/.test(html) && /class="kv-side"|class="right"/.test(html);
+            return /<slot name="head">/.test(html) && /class="kv-side"|class={rightClass}/.test(html);
         });
         expect(pinned.sort()).toEqual(['kvellHome', 'kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeachers']);
         for (const c of pinned.filter((n) => !['kvellHome', 'kvellSetup'].includes(n))) {
@@ -616,12 +640,12 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
 
 // SHOW-172: on a phone a row of tabs fills its card's width on one line, each tab an equal share.
 describe('SHOW-172 the tabs on a phone', () => {
-    test('SHOW-172 one line, as wide as the card, every tab its words\' width and an equal share of the rest, its words centred', () => {
+    test('SHOW-172 one line, as wide as the card, every tab its words\' width and an equal share of the rest, its words centred on one line', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
         const phone = shared.slice(shared.indexOf('SHOW-172'));
         const block = phone.slice(0, phone.indexOf('\n}\n'));
-        expect(block).toMatch(/\.kv-tabs \{\s*display: flex;\s*flex-wrap: nowrap;\s*justify-self: stretch;/);
-        expect(block).toMatch(/\.kv-tab \{\s*flex: 1 1 auto;\s*justify-content: center;[^}]*text-align: center;/);
+        expect(block).toMatch(/\.kv-tabs \{\s*display: flex;\s*flex-wrap: nowrap;\s*justify-self: stretch;\s*overflow-x: auto;/);
+        expect(block).toMatch(/\.kv-tab \{\s*flex: 1 0 auto;\s*justify-content: center;[^}]*font-size: var\(--kv-text-sm\);\s*white-space: nowrap;/);
         // Inside the phone's own block (below 600px), never wider.
         const before = shared.slice(0, shared.indexOf('SHOW-172'));
         expect(before.lastIndexOf('@media (max-width: 599.98px) {')).toBeGreaterThan(before.lastIndexOf('\n}\n'));
