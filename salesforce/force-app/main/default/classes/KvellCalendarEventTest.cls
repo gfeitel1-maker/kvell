@@ -69,7 +69,7 @@ private class KvellCalendarEventTest {
             }));
             // The same event (one UID) a school year later: a record of its own.
             nextYear = send(change('Added 1 day', new List<Object>{ event('create', 'r0', null, WINTER.addYears(1), WINTER.addYears(1)) }));
-            loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null);
+            loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null, null);
         }
         Assert.areEqual(true, made.get('ok'), String.valueOf(made));
         Assert.areEqual(true, nextYear.get('ok'), String.valueOf(nextYear));

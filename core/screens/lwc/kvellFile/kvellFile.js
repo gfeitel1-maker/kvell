@@ -159,10 +159,11 @@ export function readFile(text) {
     if (!center?.name || !center.openTime || !center.closeTime || !center.timeZone || !Array.isArray(center.openWeekdays)) throw damaged();
     const lists = new Map();
     for (const { list, since } of LISTS) {
-        if (since && records[list] === undefined && file.counts?.[list] === undefined) records[list] = [];
+        const older = since && records[list] === undefined && file.counts?.[list] === undefined;
+        if (older) records[list] = [];
         const rows = records[list];
         // Every record the file says it holds, and no name used twice: one cut short or edited is never half brought in.
-        if (!Array.isArray(rows) || rows.length !== file.counts?.[list]) throw damaged();
+        if (!Array.isArray(rows) || rows.length !== (older ? 0 : file.counts?.[list])) throw damaged();
         if (rows.some((r) => !r || typeof r !== 'object' || typeof r.ref !== 'string')) throw damaged();
         lists.set(list, new Set(rows.map((r) => r.ref)));
         if (lists.get(list).size !== rows.length) throw damaged();
