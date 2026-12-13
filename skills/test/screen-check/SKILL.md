@@ -34,8 +34,7 @@ A page longer than the window is also taken at its bottom, and a very long one a
 say which: `1440-today-stand-in-middle.png`.
 
 The approved pictures are in `approved/`. They are made on GitHub's Mac, by Chrome for Testing at the
-version in `approved/chrome-version.txt`; any other computer, or any other Chrome, draws text a pixel
-differently. A run's own pictures go to `.screen-check/` at the top of the repository, which git ignores.
+version in `approved/chrome-version.txt`, with scroll bars that take no room. A run's own pictures go to `.screen-check/` at the top of the repository, which git ignores.
 
 ## 1. Run it
 
@@ -58,8 +57,10 @@ seven days: go to section 2.
      forever: each step to Chrome gives up after 30 seconds, and the whole run after 10 minutes. Stopping it
      with Ctrl-C closes Chrome and cleans up.
 
-   Text drawn a pixel differently from GitHub's Mac shows up here as small differences on many pictures.
-   Read them as noise; look for what moved, clipped or overlapped. Only GitHub's run decides.
+   Another Chrome version draws text a pixel differently, and a computer whose scroll bars take room
+   (a Mac with a mouse and no trackpad, or Windows) narrows the right column. Either shows up as
+   differences on many pictures with nothing changed in Kvell. Look past those for what your change
+   moved, clipped or overlapped. Only GitHub's run decides.
 
 To take only some screens while working, add `-- --only today,rooms`; it takes the screens whose names
 start so.
