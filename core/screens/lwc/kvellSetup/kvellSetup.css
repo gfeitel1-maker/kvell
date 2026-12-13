@@ -38,6 +38,12 @@
     top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4));
 }
 
+/* SHOW-167: taller than the window can show under the card, the card and the sections scroll with the page as one. */
+.setup[data-side='tall'] > .kv-head,
+.setup[data-side='tall'] > .kv-side {
+    position: static;
+}
+
 .sections {
     display: grid;
     gap: 2px;

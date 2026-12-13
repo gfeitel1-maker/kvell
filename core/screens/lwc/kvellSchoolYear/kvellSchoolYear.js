@@ -24,6 +24,7 @@ import {
     PLACING_RELATED, placingKey, newPlacing, placedDraft, programsByDate, placedWords, placedDates, coversTakenOff, coversCount, withCovers, coversGone,
     chosenProgramRows, placingOptions, placingTitle, usualTime, placingRepeatNote, noProgramsToPlace, placingRecord, placedSaved, placedWhen, coversDropped
 } from './placing';
+import { watchSide, stopSide } from 'c/kvellSideFit';
 
 export { programFacts };
 
@@ -267,6 +268,8 @@ export default class KvellSchoolYear extends LightningElement {
      * shown, so each open editor's draft not saved is kept as it is, for when the admin comes back.
      */
     disconnectedCallback() {
+        stopSide(this.sideWatch);
+        this.sideWatch = null;
         this.leaving = true;
         this.closeEditors();
         // Every save still waiting goes to the frame, which answers it: nothing is lost with the
@@ -1713,6 +1716,8 @@ export default class KvellSchoolYear extends LightningElement {
     // ---------- shared ----------
 
     renderedCallback() {
+        // SHOW-167: the right column stays pinned under the heading card only while both fit in the window.
+        this.sideWatch = watchSide(this.template, this.sideWatch, { split: '.kv-split', head: '.kv-head', side: '.kv-side' });
         if (this.editorFocus) {
             this.template.querySelector('c-kvell-special-day-editor')?.focusOn(this.editorFocus);
             this.editorFocus = null;

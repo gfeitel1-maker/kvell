@@ -1224,6 +1224,14 @@ input[type='radio'] {
 .kv-split:has(.kv-panel-open) > .kv-head {
     position: static;
 }
+/*
+ * SHOW-167: pinned only while the heading card and the column under it fit in the window (kvellSideFit
+ * measures it); taller, both scroll with the page as one, so nothing slides up under the card.
+ */
+.kv-split[data-side='tall'] > .kv-head,
+.kv-split[data-side='tall'] > .kv-side {
+    position: static;
+}
 .kv-split:has(> .kv-head) > .kv-main {
     grid-column: 1;
     grid-row: 1 / span 2;

@@ -78,7 +78,10 @@
                                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
                                         data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} data-teacher-id={action.teacherId} onclick={act}>{action.label}</button>
                                 </template>
-                                <c-kvell-stand-in lwc:if={view.chosen.standIn} data={data} date={view.chosen.standIn.date} teacher-id={view.chosen.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in>
+                            </div>
+                            <!-- SHOW-161: wider than a phone, who could be put in their place opens right under the chosen row, using the middle's width (D79: opened in place). -->
+                            <div lwc:if={row.standInShown} key={row.standInKey} class="stand-in-place" data-panel="stand-in">
+                                <c-kvell-stand-in data={data} date={row.standIn.date} teacher-id={row.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in>
                             </div>
                         </template>
                     </template>
@@ -114,8 +117,8 @@
                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
                         data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} data-teacher-id={action.teacherId} onclick={act}>{action.label}</button>
                 </template>
-                <!-- SHOW-161 (D163): someone out the whole day: one person put in their place. -->
-                <c-kvell-stand-in lwc:if={view.chosen.standIn} data={data} date={view.chosen.standIn.date} teacher-id={view.chosen.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in>
+                <!-- SHOW-161: someone out the whole day: who could be put in their place is under their row in the middle. -->
+                <p lwc:if={view.chosen.standIn} class="kv-label detail" data-note="stand-in-below">{standInBelow}</p>
             </div>
             <!-- SHOW-146: at 900px and narrower with nothing picked, the day at a glance (D155: the places fully staffed), leading to Coverage today. -->
             <div lwc:if={ownGlance} class="kv-card kv-surface panel" data-panel="glance">

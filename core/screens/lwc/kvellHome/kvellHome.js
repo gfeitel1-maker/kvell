@@ -3,6 +3,7 @@ import { roundUp, emptyView, sickReason } from 'c/kvellRoundUp';
 import { planText } from 'c/kvellPrintDay';
 import { word } from 'c/kvellWords';
 import { setupUnfinished } from 'c/kvellSetupItems';
+import { watchSide, stopSide } from 'c/kvellSideFit';
 
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
 export const LINK_LIMIT = 2000;
@@ -103,6 +104,11 @@ export default class KvellHome extends LightningElement {
      * On a phone each item's actions sit under it, so the chosen item's card is not shown; a message
      * chosen shows its own card instead (D113).
      */
+    /** SHOW-161: the chosen item's card points to the stand-in, which opens under the row in the middle. */
+    get standInBelow() {
+        return 'Who is in their place, or could be, is under their name on the left.';
+    }
+
     get chosenShown() {
         return Boolean(this.view.chosen) && !this.view.chosen.messageId && !this.phone;
     }
@@ -479,6 +485,8 @@ export default class KvellHome extends LightningElement {
     }
 
     disconnectedCallback() {
+        stopSide(this.sideWatch);
+        this.sideWatch = null;
         window.removeEventListener('afterprint', this.afterPrint);
     }
 
@@ -500,6 +508,8 @@ export default class KvellHome extends LightningElement {
     }
 
     renderedCallback() {
+        // SHOW-167: the right column stays pinned under the heading card only while both fit in the window.
+        this.sideWatch = watchSide(this.template, this.sideWatch, { split: '.home_framed', head: '.head', side: '.right' });
         if (this.focusRow) {
             const id = this.focusRow;
             this.focusRow = null;
@@ -547,7 +557,15 @@ function homeView(view) {
     // SHOW-157 (D155): a group with nothing in it isn't drawn.
     const groups = view.groups.filter((g) => g.hasRows).map((g) => ({
         ...g,
-        rows: g.rows.map((r) => ({ ...r, hasMark: g.key === 'coverage', inlineShown: r.isChosen && !r.messageId, phoneActions: phoneActions(r, link) }))
+        rows: g.rows.map((r) => ({
+            ...r,
+            hasMark: g.key === 'coverage',
+            inlineShown: r.isChosen && !r.messageId,
+            // SHOW-161: someone out the whole day, chosen: who could be put in their place opens right under their row, in the middle's width.
+            standInShown: r.isChosen && Boolean(r.standIn),
+            standInKey: `stand-in-${r.id}`,
+            phoneActions: phoneActions(r, link)
+        }))
     }));
     return {
         ...view,

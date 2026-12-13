@@ -13,13 +13,19 @@ afterEach(() => {
 });
 
 describe('SHOW-161 a stand-in on Today', () => {
-    test('SHOW-161 chosen, someone out the whole day shows who could be put in their place; out for part of the day does not', async () => {
+    test('SHOW-161 chosen, someone out the whole day shows who could be put in their place, under their row in the middle; out for part of the day does not', async () => {
         const el = mount('c-kvell-home', KvellHome, { data: smallCenter({ absences: [absent('t-ben', null, null), absent('t-ana', '13:00', '14:00')] }), today: MONDAY });
         await flush();
         rowsOf(el, 'out')[1].click();
         await flush();
+        // Opened in the middle, right under the chosen row, once; the chosen card points to it.
+        const place = group(el, 'out').querySelector('[data-panel="stand-in"]');
+        expect(place.previousElementSibling.previousElementSibling.dataset.id).toBe(rowsOf(el, 'out')[1].dataset.id);
+        expect(el.shadowRoot.querySelectorAll('c-kvell-stand-in')).toHaveLength(1);
+        expect(place.querySelector('c-kvell-stand-in')).toBe(standIn(el));
         const panel = el.shadowRoot.querySelector('[data-panel="chosen"]');
-        expect(panel.querySelector('c-kvell-stand-in')).not.toBeNull();
+        expect(panel.querySelector('c-kvell-stand-in')).toBeNull();
+        expect(panel.querySelector('[data-note="stand-in-below"]').textContent).toBe('Who is in their place, or could be, is under their name on the left.');
         expect([standIn(el).teacherId, standIn(el).date]).toEqual(['t-ben', MONDAY]);
         // Its Put in reaches the frame as any change does.
         const saved = jest.fn();

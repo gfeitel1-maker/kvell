@@ -48,8 +48,19 @@
     top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4));
 }
 
+/* SHOW-167: taller than the window can show under the card, the card and the column scroll with the page as one. */
+.home_framed[data-side='tall'] > .head,
+.home_framed[data-side='tall'] > .right {
+    position: static;
+}
+
 .inline-actions {
     display: none;
+}
+
+/* SHOW-161: the stand-in under the chosen row, on the row's own padding, using the middle's width. */
+.stand-in-place {
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
 }
 
 @media (max-width: 900px) {

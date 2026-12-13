@@ -77,6 +77,26 @@
     flex: 1 1 0;
     min-width: 0;
     overflow-wrap: anywhere;
+    /* SHOW-164: with room (Today's middle), the name and the line of facts sit on one line; narrower, the facts go under the name. */
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--kv-space-3);
+}
+
+/* The names take one width, so each line of facts starts at the same place down the list. */
+.option-text > .name-line {
+    flex: 0 0 12.5rem;
+    max-width: 100%;
+}
+
+.option-text > .summary {
+    flex: 1 1 20rem;
+}
+
+.option-text > [data-fact='uncovered'],
+.option-text > .details {
+    flex-basis: 100%;
 }
 
 .option-name {
