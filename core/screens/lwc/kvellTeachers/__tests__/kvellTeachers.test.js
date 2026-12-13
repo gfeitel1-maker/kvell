@@ -2536,15 +2536,15 @@ describe('SHOW-134 round 4: a new teacher or block refused, or answered late, is
 });
 
 /*
- * Pinned before the screen's editors move into the editor session (kvellEditorSession, step 0):
- * how the teacher's editor, a block's form and the screen's actions share one status line, and the
- * saves that are answered after their editor has gone. What these say is what the screen does now.
+ * The teacher's editor and a block's form share one status line (kvellEditorSession's slots): it says
+ * "Saving…" while either waits, and a failure until that editor saves or is dealt with, so "Saved."
+ * never stands while something isn't (SHOW-134). Also the saves answered after their editor has gone.
  */
 describe('SHOW-134 the teacher, a block and the status line they share', () => {
     const status = (el) => $(el, '.status').textContent;
     const tokenOf = (handler, i) => changes(handler)[i].token;
 
-    test('TEACH-4 TEACH-9 SHOW-134 the status line says what the last answer said, whichever editor it was for', async () => {
+    test('TEACH-4 TEACH-9 SHOW-134 the status line says "Saving…" while the teacher or a block waits, and a block\'s failure until it is dealt with, whatever else saves', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
         await choose(el, 't-ana');
@@ -2552,22 +2552,28 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         await openBlock(el, 'b6');
         await type(el, '[data-form] [data-field="end"]', '12:45');
         expect([saved.mock.calls.length, status(el)]).toEqual([2, 'Saving…']);
-        // The teacher's answer while the block's save still waits.
+        // The teacher's answer while the block's save still waits: still saving.
         el.saved = { token: tokenOf(saved, 0), ok: true };
         await flush();
-        expect(status(el)).toBe('Saved.');
+        expect(status(el)).toBe('Saving…');
         // The block refused: its words, and its form keeps what was typed.
         el.saved = { token: tokenOf(saved, 1), ok: false, error: 'No.' };
         await flush();
         expect([status(el), $(el, '[data-form] [data-field="end"]').value]).toEqual(["The block on Monday wasn't saved.", '12:45']);
-        // The teacher saved again: "Saved." takes the line, though the block is still not saved.
+        // The teacher saved again: the block's failure stays on the line, since it still isn't saved.
         await type(el, '[data-field="mobile"]', '555-0100');
         el.saved = { token: tokenOf(saved, 2), ok: true };
         await flush();
-        expect([status(el), Boolean($(el, '[data-action="retry-block"]'))]).toEqual(['Saved.', true]);
+        expect([status(el), Boolean($(el, '[data-action="retry-block"]'))]).toEqual(["The block on Monday wasn't saved.", true]);
+        // Dealt with: Try again saves it, and then the line can say "Saved."
+        $(el, '[data-action="retry-block"]').click();
+        await flush();
+        el.saved = { token: tokenOf(saved, 3), ok: true };
+        await flush();
+        expect(status(el)).toBe('Saved.');
     });
 
-    test('TEACH-4 SHOW-134 a save answered after its block form closed says so on the line until the next answer, and opening it again brings back what was typed', async () => {
+    test('TEACH-4 SHOW-134 a save refused after its block form closed stays on the line, naming the block and what to do, until the block is opened again', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
         await choose(el, 't-ana');
@@ -2582,9 +2588,10 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         expect(status(el)).toBe('Saving…');
         el.saved = { token: tokenOf(saved, 1), ok: true };
         await flush();
-        expect(status(el)).toBe('Saved.');
+        expect(status(el)).toBe("The block on Monday wasn't saved. Open it again to finish.");
         await openBlock(el, 'b6');
         expect([$(el, '[data-form] [data-field="end"]').value, Boolean($(el, '[data-action="retry-block"]'))]).toEqual(['12:45', true]);
+        expect(status(el)).not.toContain('Open it again');
     });
 
     test('TEACH-4 SHOW-134 an Undo\'s answer takes "Saved." off the line', async () => {
@@ -2617,8 +2624,7 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         el.data = { ...data, usualBlocks: [...data.usualBlocks, block('nb', 't-ana', 'break', 3, '10:00', '10:30', { effectiveFrom: MONDAY })] };
         el.saved = { token: tokenOf(saved, 0), ok: true };
         await flush();
-        // As the screen says it today, capital and all.
-        expect(status(el)).toBe("Your last change to The new block on Wednesday isn't saved yet. Open it again to finish.");
+        expect(status(el)).toBe("Your last change to the new block on Wednesday isn't saved yet. Open it again to finish.");
         await openBlock(el, 'nb');
         expect($(el, '[data-form] [data-field="end"]').value).toBe('10:45');
         expect(changes(saved)[1]).toMatchObject({ type: 'saveRecord', kind: 'usualBlock', record: { id: 'nb', end: '10:45' } });
@@ -2653,7 +2659,7 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         expect([$(el, '[data-form]'), status(el)]).toEqual([null, 'Saved.']);
     });
 
-    test('TEACH-44 Move… pressed again while its save waits sends nothing; its answer after the form was put away leaves the line as it was', async () => {
+    test('TEACH-44 Move… pressed again while its save waits sends nothing; refused after its form was put away, the line says so, naming the teacher and the block', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
         await choose(el, 't-ana');
@@ -2675,6 +2681,6 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         expect([$(el, '[data-form]'), status(el)]).toEqual([null, '']);
         el.saved = { token: tokenOf(saved, 0), ok: false, error: 'No.' };
         await flush();
-        expect(status(el)).toBe('');
+        expect(status(el)).toBe("Ana Example's block on Tuesday (Toddlers) wasn't moved: No.");
     });
 });

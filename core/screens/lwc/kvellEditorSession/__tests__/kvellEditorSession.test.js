@@ -1,6 +1,6 @@
 // One editing screen's editor session (SHOW-134). Every name here is invented.
 import { NO_SESSION, arrive, leave, open, putAway, close, discard, rekey, type, save, hear, follow, cancel, say, slot, inSlot } from 'c/kvellEditorSession';
-import { SAVING, SAVED, forgetOrphans, isWaiting } from 'c/kvellAutosave';
+import { SAVING, SAVED, forgetOrphans, isWaiting, start } from 'c/kvellAutosave';
 import { kept, keep, forgetKept } from 'c/kvellDraft';
 
 const ROOM = { id: 'r1', name: 'Pre-K', childCount: '12' };
@@ -200,6 +200,17 @@ describe('SHOW-134 an editing screen\'s editor session', () => {
         expect(afterFirst.status).toBe("the block wasn't saved. Open it again to finish.");
         const opened = inSlot(afterFirst, 'block', (v) => open(v, BLOCK, BLOCK_ROOM));
         expect(opened.session.status).not.toBe(afterFirst.status);
+    });
+
+    test('a closed editor\'s failure is dealt with once an editor is open on its record again, however the screen opened it', () => {
+        const { session, first, block } = both();
+        const closed = inSlot(session, 'block', (v) => close(putAway(v).session));
+        const failed = hear(hear(closed, { token: block, ok: false, error: 'No.' }).session, { token: first, ok: true }).session;
+        expect(failed.status).toBe("the block wasn't saved. Open it again to finish.");
+        // A screen that builds its editors itself puts one in the slot under the same key.
+        const reopened = inSlot(failed, 'block', (v) => ({ ...v, key: BLOCK, editing: start(BLOCK_ROOM) }));
+        expect(reopened.status).not.toBe(failed.status);
+        expect(inSlot(reopened, 'block', (v) => ({ ...v, key: '', editing: null })).status).not.toBe(failed.status);
     });
 
     test('reopening the first editor while its save waits keeps every slot', () => {

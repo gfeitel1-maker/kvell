@@ -13,9 +13,10 @@
  * editing } }), changed only through `inSlot`; every editor shares `away` and the status line. A slot's
  * keys start as the screen's own (`arrive`'s `mine`), so its saves come back when the screen does.
  *
- * With slots, the one status line speaks for every editor (SHOW-134, honest saves): "Saving…" while
- * any editor's save waits; an editor's failure (refused, or not known to have saved) stays until that
- * editor saves or is dealt with (cancelled, opened again); only then what the last call said. A
+ * With slots, the one status line speaks for every editor (SHOW-134, honest saves): "Saved." never
+ * stands while something isn't. While any editor's save waits it says "Saving…"; an editor's failure
+ * (refused, or not known to have saved) comes back in place of "Saved." until that editor saves or is
+ * dealt with (cancelled, opened again). Other words the screen says about what just happened stand. A
  * session without slots says what the last call said, as it always has.
  *
  *   arrive(s, mine)              -> the screen is shown: its saves handed to the frame when it last
@@ -73,9 +74,14 @@ export const NO_SESSION = Object.freeze({ key: '', editing: null, away: NO_SAVES
 
 const slotted = (s) => Object.keys(s.slots ?? {}).length > 0;
 
-/** The status line with slots: "Saving…" while any save waits; a failure until it is dealt with; else `said`. */
+/**
+ * The status line with slots. Words the screen has just said about what happened (a refusal, "Moving
+ * …", "Still saving…") stand; but "Saved." (or nothing) never stands while a save waits ("Saving…")
+ * or an editor's failure isn't dealt with (its words).
+ */
 function line(s, said) {
     if (!slotted(s)) return said;
+    if (said && said !== SAVED && said !== SAVING) return said;
     const editors = [s.editing, ...Object.values(s.slots).map((x) => x.editing)].filter(Boolean);
     if (waiting(s.away) || editors.some(isWaiting)) return SAVING;
     const failed = editors.find((e) => heldReason(e) === 'refused');
@@ -83,7 +89,16 @@ function line(s, said) {
     if (s.failed?.length) return s.failed.at(-1).status;
     return said;
 }
-const shown = (s) => (slotted(s) ? { ...s, status: line(s, s.status) } : s);
+/** With slots: a closed editor's failure is dealt with once an editor is open on its record again (its words go too). */
+function shown(s) {
+    if (!slotted(s)) return s;
+    const open = new Set([s.key, ...Object.values(s.slots).map((x) => x.key)].filter(Boolean));
+    const dealt = (s.failed ?? []).filter((f) => open.has(f.key));
+    if (!dealt.length) return { ...s, status: line(s, s.status) };
+    const said = dealt.some((f) => f.status === s.status) ? '' : s.status;
+    const now = { ...s, failed: s.failed.filter((f) => !open.has(f.key)) };
+    return { ...now, status: line(now, said) };
+}
 
 export function say(s, status) {
     return shown({ ...s, status });

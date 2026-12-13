@@ -182,6 +182,16 @@ describe('SHOW-134 autosave for one editor', () => {
         keep('k3', keptOf(typed(a.st, 'childCount', 'x')));
         const held = answerAway(a.st.saves, { token: a.change.token, ok: true });
         expect([held.change, held.status, kept('k3').draft.childCount]).toEqual([null, "Your last change to Pre-K isn't saved yet. Open it again to finish.", 'x']);
+        // Mid-sentence, Kvell's own words for a record take a small "the"; a name that starts with "The" keeps it.
+        const later = (name, key) => {
+            const x = finish(typed(start(ROOM), 'childCount', '7'), { ...opts, name, about: { key } });
+            keep(key, keptOf(typed(x.st, 'childCount', 'y')));
+            return answerAway(x.st.saves, { token: x.change.token, ok: true }).status;
+        };
+        expect([later('The new block on Monday', 'k6'), later('The Oaks', 'k7')]).toEqual([
+            "Your last change to the new block on Monday isn't saved yet. Open it again to finish.",
+            "Your last change to The Oaks isn't saved yet. Open it again to finish."
+        ]);
         // A new one: the screen finds what it made first.
         const made = finish(typed(start(ROOM), 'childCount', '5'), { ...opts, about: { key: 'k4', isNew: true } });
         keep('k4', keptOf(typed(made.st, 'name', 'Later')));
