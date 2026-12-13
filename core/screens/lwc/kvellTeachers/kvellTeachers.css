@@ -236,3 +236,8 @@
     align-items: center;
     gap: var(--kv-space-1);
 }
+
+/* TEACH-58 (D153): while a new school year is prepared, said under Add teacher. */
+.new-year {
+    margin: var(--kv-space-3) 0 var(--kv-space-2);
+}

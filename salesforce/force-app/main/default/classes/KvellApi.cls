@@ -129,7 +129,7 @@ global with sharing class KvellApi {
     private static Map<String, Object> center(String fromText, String toText, String location) {
         Date fromDate = dateOf(fromText);
         Date toDate = dateOf(toText);
-        Map<String, Object> loaded = KvellController.loadCenter(fromDate, toDate, locationOf(location));
+        Map<String, Object> loaded = KvellController.loadCenter(fromDate, toDate, locationOf(location), null);
         Map<String, List<SObject>> records = (Map<String, List<SObject>>) loaded.get('records');
         for (SObject a : records.get('absences')) a.put('Reason__c', null);
         for (SObject r : records.get('requests')) r.put('Text__c', null);

@@ -107,10 +107,13 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
 
 Three steps, each in one place:
 
-1. **`KvellController.loadCenter(fromDate, toDate, locationId)`** (Apex) queries, nothing else, one
+1. **`KvellController.loadCenter(fromDate, toDate, locationId, firstDay)`** (Apex) queries, nothing else, one
    location's records (DATA-39): the setup
    records whole, and the dated records in range (up to two months), except special days and
-   programs' days, which all come, whatever their dates (SETUP-13). It runs as the signed-in
+   programs' days, which all come, whatever their dates (SETUP-13), and usual blocks, which come
+   from the first date on however far ahead, so a new school year prepared months ahead is held;
+   with `firstDay` (that year's first day, while one is prepared) the covers from it to 31 days
+   after come too (DATA-43). It runs as the signed-in
    admin, with sharing and field access applied (user mode). It reads Salesforce's time first and
    answers `{ now, me, location, locations, noneToOpen, records }`, so a change made from the records carries when they were read
    (HIST-3).

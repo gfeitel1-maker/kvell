@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, dayStatus, nextOpenDay } from 'c/coverageRules';
+import { addDays, weekdayOf, dayStatus, nextOpenDay, teachersAsOf } from 'c/coverageRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
 import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
@@ -745,8 +745,14 @@ export default class KvellApp extends LightningElement {
         return this.state.date;
     }
 
-    get teachers() {
+    /** R5 (D153): the teachers as held, for what is about one date (Coverage's Teachers view, a cover's panel), which judges that date. */
+    get allTeachers() {
         return this.state.data?.teachers ?? [];
+    }
+
+    /** The search's teachers: a plain list of names, so judged as of today (R5, D153). */
+    get teachers() {
+        return teachersAsOf(this.state.data, this.state.today)?.teachers ?? [];
     }
 
     /**
@@ -981,6 +987,20 @@ export default class KvellApp extends LightningElement {
     /** A screen asked for by another screen (with the room, teacher or request it is about). */
     navigate(event) {
         this.show(event.detail);
+    }
+
+    /**
+     * SETUP-109, TEACH-58 (D153): the first day of a new school year being prepared, chosen in Setup,
+     * or '' to work from today again. Held for this tab only, never saved: Setup's import and Teachers
+     * work from it while it is set, each saying so.
+     */
+    newYearFrom = '';
+
+    setNewYear(event) {
+        event.stopPropagation();
+        this.newYearFrom = event.detail?.from || '';
+        // DATA-43: the frame reads the first month's covers with every load while it is held.
+        this.dispatchEvent(new CustomEvent('newyear', { detail: { from: this.newYearFrom } }));
     }
 
     /**

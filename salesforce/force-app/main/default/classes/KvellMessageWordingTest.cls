@@ -114,7 +114,7 @@ private class KvellMessageWordingTest {
                 'op' => 'create', 'o' => 'Kvell_Message_Template__c', 'ref' => 'r0', 'name' => 'A change',
                 'fields' => new Map<String, Object>{ 'Name' => 'A change', 'Kind__c' => 'Change', 'Subject__c' => '{Day}', 'Body__c' => 'Hello {First name}\n{What changed}' }
             }));
-            loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null);
+            loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null, null);
             putBack = send(change('Put back Kvell\'s wording for messages about a change', 'Removed', new Map<String, Object>{
                 'op' => 'delete', 'o' => 'Kvell_Message_Template__c', 'id' => made.get('ids') == null ? null : ((Map<String, Object>) made.get('ids')).get('r0'), 'name' => 'A change'
             }));
@@ -149,7 +149,7 @@ private class KvellMessageWordingTest {
         Map<String, Object> loaded;
         System.runAs(dana) {
             written = send(new Map<String, Object>{ 'label' => 'Wrote 2 messages', 'area' => 'Messages', 'action' => 'Added', 'seen' => fresh(), 'steps' => steps });
-            loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null);
+            loaded = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null, null);
         }
         Assert.areEqual(true, written.get('ok'), String.valueOf(written));
         List<SObject> messages = ((Map<String, List<SObject>>) loaded.get('records')).get('messages');

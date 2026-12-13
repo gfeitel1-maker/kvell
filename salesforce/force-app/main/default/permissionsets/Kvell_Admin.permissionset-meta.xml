@@ -243,6 +243,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Kvell_Teacher__c.Inactive_From__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Kvell_Teacher__c.Mobile__c</field>
         <readable>true</readable>
     </fieldPermissions>

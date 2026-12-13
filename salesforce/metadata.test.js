@@ -243,7 +243,7 @@ describe('Salesforce files', () => {
 
     test('DATA-1 DATA-5 every field kvellRecords reads from the loader\'s answer is one the loader queries', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
-        const body = /Map<String, List<SObject>> records\(Date fromDate, Date toDate, Id here\) \{([\s\S]+?)\n {4}\}/.exec(apex)[1];
+        const body = /Map<String, List<SObject>> records\(Date fromDate, Date toDate, Id here, Date firstDay\) \{([\s\S]+?)\n {4}\}/.exec(apex)[1];
         // Each list the loader answers with, and each query that fills it, separately: a query in the
         // answer itself, or one put into a list it answers with (the earlier requests added to requests).
         // A lookup's own name, Sent_By__r.Name, counts as Sent_By__r.

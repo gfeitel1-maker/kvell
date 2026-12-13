@@ -200,3 +200,8 @@
 .seg-label {
     overflow-wrap: anywhere;
 }
+
+/* TEACH-60: while a new school year is prepared, that changes here start today. */
+.new-year {
+    margin: 0 0 var(--kv-space-3);
+}

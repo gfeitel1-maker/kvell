@@ -11,6 +11,7 @@ import { letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle, failedWords } from 'c/kvellSaveTracker';
 import { summaryWords, hasErrors } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
+import { activeOn } from 'c/coverageRules';
 
 /** How each kind of Kvell's drafts is named in the list: what the message is about (MSG-44). */
 const KIND_TITLES = {
@@ -402,7 +403,7 @@ export default class KvellMessageWording extends LightningElement {
         const d = this.draft;
         if (!d) return { subject: '', body: '' };
         const data = this.records ?? {};
-        const teacher = (data.teachers ?? []).filter((t) => t.active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0] ?? { name: 'Ana Example' };
+        const teacher = (data.teachers ?? []).filter((t) => activeOn(t, this.today)).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0] ?? { name: 'Ana Example' };
         const date = this.today || '2026-12-07';
         const rooms = (data.rooms ?? []).filter((r) => r.active !== false).map((r) => String(r.name ?? '').trim()).filter(Boolean);
         const [a = 'Toddlers 1', b = 'Pre-K 2'] = rooms;

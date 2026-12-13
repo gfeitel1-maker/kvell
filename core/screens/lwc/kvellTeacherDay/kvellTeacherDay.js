@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { toMinutes, dayStatus } from 'c/coverageRules';
+import { toMinutes, dayStatus, activeOn } from 'c/coverageRules';
 import { sortPlaces, compareNames } from 'c/coveragePlaces';
 import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { whereWords } from 'c/kvellWhere';
@@ -167,7 +167,8 @@ function layOut({ plan, teachers, rooms, words, now, width }) {
     const roomOrder = sortPlaces([...roomsById.values()]).map((r) => r.id);
     const rank = (roomId) => (roomId && roomOrder.includes(roomId) ? roomOrder.indexOf(roomId) : roomOrder.length);
     const working = plan.teachers
-        .filter((t) => recordsById.get(t.teacherId)?.active !== false && t.segments.length > 0)
+        // R5: active on the day shown (one inactive from a later day still worked it, D153).
+        .filter((t) => activeOn(recordsById.get(t.teacherId) ?? {}, plan.date) && t.segments.length > 0)
         .map((t) => ({ ...t, name: recordsById.get(t.teacherId)?.name?.trim() || NO_NAME, home: roomOrder.includes(t.homeRoomId) ? t.homeRoomId : null }))
         .sort((a, b) => rank(a.home) - rank(b.home) || compareNames(a.name, b.name));
     if (!working.length) return empty;

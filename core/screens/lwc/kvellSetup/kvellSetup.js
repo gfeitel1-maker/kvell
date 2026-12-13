@@ -124,6 +124,7 @@ const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
  */
 export default class KvellSetup extends LightningElement {
     @api today;
+    @api from = ''; // SETUP-109: the first day of a new school year being prepared (the frame holds it), or ''
     @api history; // Setup's History section's entries, from whatever holds the records (R16, D151)
     @api locations = []; // every location the admin can open: [{ id, name, limited (kept to the people chosen) }]
     @api fileWork; // the Kvell file being saved or opened (kvellFilePanel)
@@ -200,7 +201,7 @@ export default class KvellSetup extends LightningElement {
         return this.section;
     }
     set startSection(value) {
-        if (!value || value === this.section || ![...SECTIONS, 'special', 'import', 'file', 'firstSetup', 'history'].includes(value)) return;
+        if (!value || value === this.section || ![...SECTIONS, 'special', 'import', 'newYear', 'file', 'firstSetup', 'history'].includes(value)) return;
         // As choosing a section does: what can be saved in the one open is, the rest kept (SHOW-134).
         if (SECTIONS.includes(this.section) && heldReason(this.edits[this.section]) !== 'refused') this.finishSection(this.section);
         this.section = value;
@@ -360,6 +361,8 @@ export default class KvellSetup extends LightningElement {
             // SETUP-100: only where there are several to keep apart, or the one isn't every admin's.
             ...(this.hasWhoOpens ? [{ key: 'whoOpens', label: `Who can open this ${word('location', this.words)}` }] : []),
             { key: 'import', label: 'Import from a spreadsheet', short: 'Import' },
+            // SETUP-109 (D153): next year prepared ahead of time, from a chosen first day.
+            { key: 'newYear', label: 'New school year', short: 'New year' },
             { key: 'file', label: 'Back up or move', short: 'Back up' },
             // SETUP-107 (D155): First setup, once an item of it is marked done on Today (or while it is open).
             ...(this.hasFirstSetup ? [{ key: 'firstSetup', label: 'First setup' }] : []),
@@ -456,6 +459,21 @@ export default class KvellSetup extends LightningElement {
 
     get isFile() {
         return this.section === 'file';
+    }
+
+    get isNewYear() {
+        return this.section === 'newYear';
+    }
+
+    /** SETUP-109: the first day chosen, or none: the frame holds it, for the import and Teachers too. */
+    passNewYear(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('newyear', { detail: event.detail }));
+    }
+
+    /** SETUP-109: "Import … for it" opens the import, which then works from that day (IMPORT-39). */
+    openImport() {
+        this.section = 'import';
     }
 
     passFile(event) {

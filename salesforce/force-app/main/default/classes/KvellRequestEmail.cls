@@ -96,7 +96,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
             }
             Set<Id> byAddress = new Set<Id>();
             Set<Id> byName = new Set<Id>();
-            for (Kvell_Teacher__c t : [SELECT Name, Email__c, Center__c FROM Kvell_Teacher__c WHERE Active__c = true AND Center__c IN :theirs WITH SYSTEM_MODE]) {
+            for (Kvell_Teacher__c t : [SELECT Name, Email__c, Center__c FROM Kvell_Teacher__c WHERE Active__c = true AND (Inactive_From__c = null OR Inactive_From__c > TODAY) AND Center__c IN :theirs WITH SYSTEM_MODE]) {
                 for (String a : addresses) if (a.equalsIgnoreCase(t.Email__c)) byAddress.add(t.Center__c);
                 if (named(text, t.Name)) byName.add(t.Center__c);
             }

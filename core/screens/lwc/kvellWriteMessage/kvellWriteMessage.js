@@ -9,6 +9,7 @@ import { sortPlaces } from 'c/coveragePlaces';
 import { keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, failedWords } from 'c/kvellSaveTracker';
 import { hasErrors, summaryWords } from 'c/kvellFieldErrors';
+import { activeOn } from 'c/coverageRules';
 
 const KEY = 'write:message';
 const BLANK = '';
@@ -127,7 +128,7 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get teachers() {
-        return (this.records?.teachers ?? []).filter((t) => t.active !== false).sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
+        return (this.records?.teachers ?? []).filter((t) => activeOn(t, this.today)).sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
     }
 
     get startChoices() {

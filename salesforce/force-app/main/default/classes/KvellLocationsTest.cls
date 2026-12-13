@@ -82,9 +82,9 @@ private class KvellLocationsTest {
         Id mapleId = maple();
         Id birchId = birch();
         System.runAs(admin()) {
-            maples = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), mapleId);
-            firsts = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null);
-            strangers = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), 'not a location');
+            maples = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), mapleId, null);
+            firsts = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null, null);
+            strangers = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), 'not a location', null);
         }
         Assert.areEqual(mapleId, maples.get('location'));
         Assert.areEqual(birchId, firsts.get('location'), 'the first by name, not by Id');
@@ -110,7 +110,7 @@ private class KvellLocationsTest {
         update mine;
         Map<String, List<SObject>> records;
         System.runAs(admin()) {
-            records = (Map<String, List<SObject>>) KvellController.loadCenter(MONDAY, MONDAY, birchId).get('records');
+            records = (Map<String, List<SObject>>) KvellController.loadCenter(MONDAY, MONDAY, birchId, null).get('records');
         }
         Assert.areEqual(1, records.get('requests').size());
     }
@@ -121,7 +121,7 @@ private class KvellLocationsTest {
         removeEverything();
         Map<String, Object> loaded;
         System.runAs(admin()) {
-            loaded = KvellController.loadCenter(MONDAY, MONDAY, null);
+            loaded = KvellController.loadCenter(MONDAY, MONDAY, null, null);
         }
         Assert.isNull(loaded.get('location'));
         Assert.areEqual(0, ((List<Object>) loaded.get('locations')).size());

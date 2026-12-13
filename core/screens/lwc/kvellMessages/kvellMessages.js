@@ -1,4 +1,4 @@
-import { planDay, addDays, toMinutes, toTime, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability } from 'c/coverageRules';
+import { planDay, addDays, toMinutes, toTime, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability, activeOn } from 'c/coverageRules';
 import { word, aWord } from 'c/kvellWords';
 import { toTeacher } from 'c/kvellWhere';
 import { isHeld } from 'c/coverageHeld';
@@ -442,7 +442,8 @@ export function teachersInRoom(data, roomId, { day, today } = {}) {
         : new Set((data?.usualBlocks ?? [])
             .filter((b) => b.kind === 'room' && b.roomId === roomId && (!today || ((!b.effectiveFrom || b.effectiveFrom <= today) && (!b.effectiveUntil || b.effectiveUntil >= today))))
             .map((b) => b.teacherId));
-    return (data?.teachers ?? []).filter((t) => ids.has(t.id) && t.active !== false).map((t) => t.id);
+    // R5: active on the day chosen, else today (D153).
+    return (data?.teachers ?? []).filter((t) => ids.has(t.id) && activeOn(t, day || today)).map((t) => t.id);
 }
 
 /**

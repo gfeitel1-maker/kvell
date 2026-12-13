@@ -503,7 +503,7 @@ private class KvellDoorTest {
                     'op' => 'update', 'o' => 'Kvell_Center__c', 'id' => center, 'name' => 'Test Center', 'fields' => new Map<String, Object>{ 'Setup_Done__c' => 'center;rooms' }
                 } }
             });
-            loaded = (Map<String, List<SObject>>) KvellController.loadCenter(MONDAY, MONDAY, null).get('records');
+            loaded = (Map<String, List<SObject>>) KvellController.loadCenter(MONDAY, MONDAY, null, null).get('records');
             undone = send(new Map<String, Object>{ 'undo' => marked.get('entryId') });
         }
         Assert.areEqual(true, marked.get('ok'), String.valueOf(marked));

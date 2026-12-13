@@ -99,6 +99,8 @@ export function toCenterData(raw = {}) {
             name: t.Name,
             role: ROLES[t.Role__c] ?? t.Role__c,
             active: t.Active__c,
+            // R5, DATA-44 (D153): the first day they count as inactive, for one not returning at a new school year.
+            inactiveFrom: t.Inactive_From__c ?? null,
             qualifiedLead: Boolean(t.Qualified_As_Lead__c),
             email: t.Email__c,
             mobile: t.Mobile__c,
@@ -339,7 +341,7 @@ const FIELDS = {
         openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime]
     },
     teacher: {
-        name: ['Name'], role: ['Role__c', (r) => ROLE_NAMES[r] ?? r], active: ['Active__c'],
+        name: ['Name'], role: ['Role__c', (r) => ROLE_NAMES[r] ?? r], active: ['Active__c'], inactiveFrom: ['Inactive_From__c', (v) => v || null],
         qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c'], preferredChannel: ['Preferred_Channel__c', channelName]
     },
     usualBlock: {

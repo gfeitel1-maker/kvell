@@ -31,6 +31,11 @@
         <div class="kv-side">
             <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
                 <button class={view.addClass} data-action="add" onclick={addTeacher}>{view.addLabel}</button>
+                <!-- TEACH-58 (D153): while a new school year is prepared, the screen says so, and how to go back to today. -->
+                <template lwc:if={view.newYear}>
+                    <p class="new-year" role="note" data-new-year>{view.newYear}</p>
+                    <button class="kv-button kv-button_text kv-focus" data-action="back-to-today" onclick={backToToday}>Back to today</button>
+                </template>
             </div>
             <!-- SHOW-151 (D155): with nothing chosen, what is fixed here, only when there is any; each part only when it holds someone. -->
             <section lwc:if={view.summary} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="summary" aria-labelledby="teachers-summary-title">
@@ -113,7 +118,7 @@
                                     aria-describedby="active-hint" onchange={editField} />
                                 <span>Active</span>
                             </label>
-                            <span id="active-hint" class="kv-label">Past days are kept.</span>
+                            <span id="active-hint" class="kv-label">{view.activeHint}</span>
                         </div>
                     </div>
                     <div lwc:if={view.editor.isNew} class="kv-actions">

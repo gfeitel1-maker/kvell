@@ -3,6 +3,7 @@ import { compareNames } from 'c/coveragePlaces';
 import { Word } from 'c/kvellWords';
 import { NOT_SAVED_YET, heldReason } from 'c/kvellAutosave';
 import { firstInError, summaryWords } from 'c/kvellFieldErrors';
+import { activeOn } from 'c/coverageRules';
 
 /**
  * What Time off's two parts (requests, and absence records) share: the request statuses, the
@@ -40,10 +41,10 @@ export function teacherName(teachers, id) {
     return teachers.find((t) => t.id === id)?.name?.trim() || NO_NAME;
 }
 
-/** Active teachers by name, for choosing one. */
-export function activeTeachers(teachers) {
+/** Active teachers by name, for choosing one: active on `date` (R5: one inactive from a later day still is, D153). */
+export function activeTeachers(teachers, date) {
     return teachers
-        .filter((t) => t.active !== false)
+        .filter((t) => activeOn(t, date))
         .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME }))
         .sort((a, b) => compareNames(a.name, b.name));
 }

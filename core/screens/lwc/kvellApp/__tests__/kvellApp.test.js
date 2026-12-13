@@ -1342,3 +1342,29 @@ describe('Kvell app shell, links between screens', () => {
         expect(el.shadowRoot.querySelector('c-kvell-to-send').shadowRoot.querySelector('[data-panel="message"]')).toBeNull();
     });
 });
+
+describe('R5 a leaver on the days before they stopped (D153)', () => {
+    const $ = (el, selector) => el.shadowRoot.querySelector(selector);
+    const pick = async (el, key) => {
+        $(el, `[data-view="${key}"]`).click();
+        await flush();
+    };
+
+    test('R5 SHOW-42 Coverage\'s Teachers view shows one inactive from today on a day before it, as the rooms do; the search, a plain list, leaves them out', async () => {
+        const data = smallCenter();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: MONDAY } : t));
+        data.usualBlocks = [...data.usualBlocks, { id: 'b-fri', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 5, start: '07:00', end: '18:00' }];
+        const el = await renderDay(data);
+        await pick(el, 'teachers');
+        const names = () => [...$(el, 'c-kvell-teacher-day').shadowRoot.querySelectorAll('.teacher-name')].map((b) => b.textContent);
+        expect(names()).not.toContain('Ben Sample');
+        for (let i = 0; i < 3; i++) {
+            nav(el, 'previous').click();
+            await flush();
+        }
+        expect($(el, 'c-kvell-teacher-day').plan.date).toBe('2026-12-04');
+        expect(names()).toContain('Ben Sample');
+        // The search finds active ones only: as of today, Ben is not.
+        expect(el.shadowRoot.querySelector('c-kvell-search.search').teachers.find((t) => t.id === 't-ben').active).toBe(false);
+    });
+});

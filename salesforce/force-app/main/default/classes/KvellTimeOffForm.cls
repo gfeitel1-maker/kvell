@@ -167,7 +167,8 @@ public with sharing class KvellTimeOffForm {
         /** The location's one active teacher with this address, or null when none or more than one has it. */
         Id activeTeacher(Id here, String address) {
             List<Kvell_Teacher__c> found = [
-                SELECT Id FROM Kvell_Teacher__c WHERE Center__c = :here AND Email__c = :address AND Active__c = true WITH SYSTEM_MODE LIMIT 2
+                SELECT Id FROM Kvell_Teacher__c WHERE Center__c = :here AND Email__c = :address AND Active__c = true
+                    AND (Inactive_From__c = null OR Inactive_From__c > TODAY) WITH SYSTEM_MODE LIMIT 2
             ];
             return found.size() == 1 ? found[0].Id : null;
         }

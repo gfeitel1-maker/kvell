@@ -1,8 +1,8 @@
-import { addDays, checkTimes, toMinutes, openWeekdays, isDate, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding } from 'c/coverageRules';
+import { addDays, checkTimes, toMinutes, openWeekdays, isDate, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, activeOn } from 'c/coverageRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
 import { monthDay, shortDate, timeWords } from 'c/kvellDateTime';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, count } from 'c/kvellWords';
 
 /**
  * The usual-schedule rules (TEACH-8, TEACH-9, TEACH-40 to TEACH-44): given the records, today and
@@ -33,18 +33,24 @@ import { word, Word } from 'c/kvellWords';
  * A block that already applied before today is never edited (TEACH-9): it ends the day before today
  * and the change starts today as a new block, sent as one change with the new block first, so a
  * refusal leaves the old one standing.
+ *
+ * `realToday` (TEACH-58, D153): the center's today, when `today` is instead the first day of a new
+ * school year being prepared; every rule above then reads that day as today, and the words name it
+ * ("from Sep 1" rather than "from today on").
  */
-export function planChange(data, today, intent) {
+export function planChange(data, today, intent, realToday = today) {
+    // TEACH-58: while a new school year is prepared, `today` is its first day and the words say so.
+    const when = onWords(today, realToday);
     switch (intent.action) {
         case 'save':
-            return planSave(data, today, intent.teacherId, intent.block);
+            return planSave(data, today, intent.teacherId, intent.block, when);
         case 'move':
         case 'copy':
-            return planMove(data, today, blockOf(data, intent.blockId), intent.to, intent.action === 'copy');
+            return planMove(data, today, blockOf(data, intent.blockId), intent.to, intent.action === 'copy', when);
         case 'remove':
-            return planRemove(today, blockOf(data, intent.blockId));
+            return planRemove(today, blockOf(data, intent.blockId), when);
         case 'copyFirstDay':
-            return planCopyFirstDay(data, today, intent.teacherId);
+            return planCopyFirstDay(data, today, intent.teacherId, when);
         default:
             throw new Error(`Unknown usual-schedule action: ${intent.action}`);
     }
@@ -62,6 +68,11 @@ const EVERY = { every2: 2, every3: 3, every4: 4 };
 const WEEKLY = Object.freeze({ repeats: 'weekly', firstDate: null, dates: [] });
 
 const save = (record) => ({ type: 'saveRecord', kind: 'usualBlock', record });
+
+/** TEACH-58: "from today on", or "from Sep 1" while a new school year is prepared. */
+export function onWords(on, realToday = on) {
+    return !on || on === realToday ? 'from today on' : `from ${monthDay(on)}`;
+}
 
 /** A block's chosen dates, each once, in order. */
 const chosenDates = (b) => [...new Set(datesOf(b))].sort();
@@ -145,7 +156,7 @@ export function moveForm(block, data, open) {
 // ---------- the plans ----------
 
 /** TEACH-8, TEACH-9: a block form's save. */
-function planSave(data, today, teacherId, b) {
+function planSave(data, today, teacherId, b, when = 'from today on') {
     const errors = blockErrors(b, data?.words);
     if (Object.keys(errors).length) return refusal(errors);
     const onDates = repeatOf(b) === 'dates';
@@ -163,7 +174,7 @@ function planSave(data, today, teacherId, b) {
     if (!startedBefore(original, today)) return sending(save({ id: original.id, ...cleared, ...fields }), 'Changing it.', 'Changing it.', failed, fields);
     // One save: the new block first, so if it is refused the old one still stands.
     const created = save(withUntil({ teacherId, ...fields, effectiveFrom: today }, original.effectiveUntil));
-    const said = 'Changing it from today on.';
+    const said = `Changing it ${when}.`;
     return sending({ type: 'saveRecords', changes: [created, retireOf(original, today)] }, said, said, failed, fields);
 }
 
@@ -176,7 +187,7 @@ function planSave(data, today, teacherId, b) {
  * started yet moves in place; a copy is a new block from today (or the block's own later start),
  * keeping its end date. A move to where the block already is sends nothing.
  */
-function planMove(data, today, b, to, copy) {
+function planMove(data, today, b, to, copy, onToday = 'from today on') {
     const refused = moveRefusal(data, b, to, copy, today);
     if (refused) return refusal({ [refused.field]: refused.text });
     const fields = { weekday: Number(to.weekday), start: to.start, end: to.end };
@@ -195,15 +206,15 @@ function planMove(data, today, b, to, copy) {
         change = { type: 'saveRecords', changes: [save(withUntil({ ...kept, effectiveFrom: today }, b.effectiveUntil)), retireOf(b, today)] };
     }
     const what = blockWhat(b, data);
-    const when = from === null ? '' : from === today ? ', from today on' : `, from ${monthDay(from)}`;
+    const when = from === null ? '' : from === today ? `, ${onToday}` : `, from ${monthDay(from)}`;
     const place = `${DAY_NAMES[fields.weekday]}, ${spoken(fields.start, fields.end)}${when}`;
     const lands = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields, ...repeatFields(b) };
     return sending(change, `${copy ? 'Copying' : 'Moving'} ${what} to ${place}.`, `${copy ? 'Copied' : 'Moved'} ${what} to ${place}.`, `${what} wasn't ${copy ? 'copied' : 'moved'}`, lands);
 }
 
 /** TEACH-9: taken off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
-function planRemove(today, b) {
-    const said = startedBefore(b, today) ? 'Removing it from today on.' : 'Removing it.';
+function planRemove(today, b, when = 'from today on') {
+    const said = startedBefore(b, today) ? `Removing it ${when}.` : 'Removing it.';
     return { ok: true, change: retireOf(b, today), said };
 }
 
@@ -213,7 +224,7 @@ function planRemove(today, b) {
  * Refused, with nothing sent, when the first day has no block, one Salesforce would refuse, or one
  * in a room the coverage rules skip (which would spread that problem to every other day).
  */
-function planCopyFirstDay(data, today, teacherId) {
+function planCopyFirstDay(data, today, teacherId, when = 'from today on') {
     const words = data?.words;
     const roomsById = new Map((data?.rooms ?? []).map((r) => [r.id, r]));
     const shown = weekDays(data?.center);
@@ -240,7 +251,7 @@ function planCopyFirstDay(data, today, teacherId) {
             created.push(save(withUntil(record, b.effectiveUntil)));
         }
     }
-    const said = `Copying ${DAY_NAMES[source]} to the other weekdays from today on.`;
+    const said = `Copying ${DAY_NAMES[source]} to the other weekdays ${when}.`;
     return { ok: true, change: { type: 'saveRecords', changes: [...created, ...retired] }, said, source, targets };
 }
 
@@ -301,6 +312,60 @@ function blockErrors(b, words) {
     else if (repeat === 'dates' && !datesOf(b).length) errors.dates = 'Choose at least one date.';
     else if (repeat === 'dates' && datesOf(b).some((d) => !isDate(d))) errors.dates = `"${datesOf(b).find((d) => !isDate(d))}" isn't a date.`;
     return errors;
+}
+
+/**
+ * SETUP-110 (D153): the teachers who aren't returning for a new school year whose first day is `from`
+ * (today or later), as one change: every usual block of theirs still on the schedule that day ends the
+ * day before it (or is removed, if it would only start on or after it), so nothing before that day
+ * changes, and they are inactive from it (R5): from a later day by `inactiveFrom`, from today by
+ * Active. Nobody is ever deleted (ACCESS-3), and their covers are left as they are (the admin's call).
+ * A teacher with nothing to change is left out of the change (`unchanged`); when nobody has anything,
+ * nothing is sent.
+ * Answers { ok: true, change, said, inactiveNow, changed, unchanged, covers, coversTo } or { ok: false,
+ * why, unchanged }; `covers` is [{ teacherId, count }]: each one's covers from the first day to
+ * `coversTo`, the month read for it (DATA-43: covers further ahead aren't read).
+ */
+export function planNotReturning(data, today, from, teacherIds) {
+    const teachers = data?.teachers ?? [];
+    const words = data?.words;
+    const byId = (id) => teachers.find((t) => t.id === id);
+    const ids = [...new Set(teacherIds ?? [])].filter((id) => activeOn(byId(id), today));
+    if (!ids.length) return { ok: false, why: `Tick each ${word('teacher', words)} who isn't returning first.`, unchanged: [] };
+    const on = isDate(from) && from > today ? from : today;
+    const inactiveNow = on === today;
+    const changes = [];
+    const changed = [];
+    const unchanged = [];
+    for (const id of ids) {
+        const t = byId(id);
+        const ends = currentBlocks(data, id, on).map((b) => retireOf(b, on));
+        // Already inactive from that day or before: nothing more to say about them.
+        const stop = inactiveNow ? { active: false } : isDate(t.inactiveFrom) && t.inactiveFrom <= on ? null : { inactiveFrom: on };
+        if (!ends.length && !stop) {
+            unchanged.push(id);
+            continue;
+        }
+        changes.push(...ends);
+        if (stop) changes.push({ type: 'saveRecord', kind: 'teacher', record: { id, ...stop } });
+        changed.push(id);
+    }
+    const coversTo = addDays(on, FIRST_DAY_COVERS);
+    const covers = changed
+        .map((id) => ({ teacherId: id, count: (data?.covers ?? []).filter((c) => c.teacherId === id && typeof c.date === 'string' && c.date >= on && c.date <= coversTo).length }))
+        .filter((c) => c.count > 0);
+    if (!changed.length) return { ok: false, why: `Nothing needed changing: ${andNames(unchanged.map((id) => nameOf(byId(id))))} ${unchanged.length === 1 ? 'is' : 'are'} already on no ${word('usualSchedule', words)} and inactive from ${monthDay(on)}.`, unchanged };
+    const who = count(changed.length, 'teacher', words);
+    const said = inactiveNow ? `Making ${who} inactive from today.` : `Saving ${who} not returning from ${monthDay(on)}.`;
+    return { ok: true, change: { type: 'saveRecords', changes, how: 'notReturning', startDate: on, teacherIds: changed }, said, inactiveNow, changed, unchanged, covers, coversTo };
+}
+
+/** DATA-43: the days after a new school year's first day whose covers are read with it (as KvellController's FIRST_DAY_COVERS). */
+export const FIRST_DAY_COVERS = 31;
+
+/** ["a", "b", "c"] as "a, b and c". */
+function andNames(list) {
+    return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] ?? '';
 }
 
 /** Taking a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
