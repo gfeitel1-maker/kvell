@@ -65,6 +65,8 @@
  *                                   back with the session as a whole in place of the view
  *   withAway(s, saves)           -> for a screen that hands saves away itself: they are the session's
  *   withActions(s, saves)        -> the screen's own sends not yet answered, counted by the line
+ *   failedAway(s, key, words)    -> the refused editor under `key` closed: not saved for the line
+ *                                   until its record is opened again
  *   moved(s, from, to, words?)   -> a closed record's failure follows it to its new key once made,
  *                                   in the screen's words(old) when given
  *
@@ -122,6 +124,19 @@ export function withAway(s, saves) {
 /** With slots: the screen's own sends (a Move, a Remove) not yet answered; the line counts them as waiting. */
 export function withActions(s, saves) {
     return shown({ ...s, actions: saves });
+}
+
+/**
+ * The editor open under `key`, refused, closed (its draft kept by the screen): not saved for the line,
+ * in `words`, until its record is opened again.
+ */
+export function failedAway(s, key, words) {
+    // A save of it still waiting is handed away, so its answer is still heard.
+    const editor = s.key === key ? s.editing : Object.values(s.slots ?? {}).find((x) => x.key === key)?.editing;
+    const away = isWaiting(editor) ? merge(s.away, editor.saves) : s.away;
+    const slots = Object.fromEntries(Object.entries(s.slots ?? {}).map(([n, x]) => [n, x.key === key ? { key: '', editing: null } : x]));
+    const closed = s.key === key ? { ...s, key: '', editing: null, slots } : { ...s, slots };
+    return shown({ ...closed, away, failed: [...(s.failed ?? []).filter((f) => f.key !== key), { key, status: words }] });
 }
 
 /**

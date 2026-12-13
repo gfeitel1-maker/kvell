@@ -7,7 +7,7 @@ import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat } from 'c/kvellUsualSchedule';
 import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
-import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved, failedAway } from 'c/kvellEditorSession';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria, emailError } from 'c/kvellFieldErrors';
@@ -547,6 +547,11 @@ export default class KvellTeachers extends LightningElement {
             return '';
         }
         keep(blockKey(this.state.chosenId, form), keptOf(next));
+        // Refused while open and now put away: not saved, for the line, until it is opened again (TEACH-4).
+        if (heldReason(next) === 'refused') {
+            const words = `${blockName(form, weekdayNumber(next.ed.baseline.weekday ?? form.weekday))} wasn't saved. Open it again to finish.`;
+            this.take(failedAway(this.state.session, blockKey(this.state.chosenId, form), words));
+        }
         if (!form.id && making) return '';
         if (!form.id) return `The new block on ${DAY_NAMES[form.day]} isn't added yet.`;
         const day = weekdayNumber(next.ed.baseline.weekday);

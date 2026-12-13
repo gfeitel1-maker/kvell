@@ -1,5 +1,5 @@
 // One editing screen's editor session (SHOW-134). Every name here is invented.
-import { NO_SESSION, arrive, leave, open, putAway, close, discard, rekey, type, save, hear, follow, cancel, say, slot, inSlot, withAway, withActions, moved } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, leave, open, putAway, close, discard, rekey, type, save, hear, follow, cancel, say, slot, inSlot, withAway, withActions, moved, failedAway } from 'c/kvellEditorSession';
 import { SAVING, SAVED, forgetOrphans, isWaiting, start, typed, keptOf } from 'c/kvellAutosave';
 import { NO_SAVES, send as track } from 'c/kvellSaveTracker';
 import { kept, keep, forgetKept } from 'c/kvellDraft';
@@ -249,6 +249,19 @@ describe('SHOW-134 an editing screen\'s editor session', () => {
         const made = moved(hear(heard.session, { token: first, ok: true }).session, BLOCK, 'rooms:block:b9');
         expect(made.status).toBe(words);
         const opened = inSlot(made, 'block', (v) => ({ ...v, key: 'rooms:block:b9', editing: start(BLOCK_ROOM) }));
+        expect(opened.status).not.toBe(words);
+    });
+
+    test('an editor closed while refused is not saved for the line, until its record is opened again', () => {
+        const { session, first, block } = both();
+        const words = "the block wasn't saved. Open it again to finish.";
+        // A save still waiting is handed away when its editor closes, and still heard.
+        expect(isWaiting({ saves: failedAway(session, BLOCK, words).away })).toBe(true);
+        const refused = hear(session, { token: block, ok: false, error: 'No.' }).session;
+        const closed = failedAway(refused, BLOCK, words);
+        expect(slot(closed, 'block').editing).toBeNull();
+        expect(hear(closed, { token: first, ok: true }).session.status).toBe(words);
+        const opened = inSlot(closed, 'block', (v) => ({ ...v, key: BLOCK, editing: start(BLOCK_ROOM) }));
         expect(opened.status).not.toBe(words);
     });
 
