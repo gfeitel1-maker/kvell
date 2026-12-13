@@ -75,7 +75,7 @@ export function demoTreeFiles(data, { date = DEMO_DATE, centerName = data.center
         ageGroups: data.ageGroups.map((g) => ({ ...g, id: refOf(g.id) })),
         rooms: data.rooms.map((r) => ({ ...r, id: refOf(r.id), ageGroupIds: (r.ageGroupIds ?? []).map(at) })),
         teachers: data.teachers.map((t) => ({ ...t, id: refOf(t.id) })),
-        usualBlocks: data.usualBlocks.map((b) => ({ ...b, id: refOf(b.id), teacherId: at(b.teacherId), roomId: at(b.roomId), effectiveFrom: on(b.effectiveFrom), effectiveUntil: on(b.effectiveUntil), ...(b.firstDate ? { firstDate: moved(b.firstDate) } : {}), ...(b.dates ? { dates: b.dates.map(moved) } : {}) })),
+        usualBlocks: data.usualBlocks.map((b) => ({ ...b, id: refOf(b.id), teacherId: at(b.teacherId), roomId: at(b.roomId), effectiveFrom: on(b.effectiveFrom), effectiveUntil: on(b.effectiveUntil), ...(b.dates ? { dates: b.dates.map(moved) } : {}) })),
         absences: data.absences.filter((a) => !a.requestId).map((a) => ({ ...a, id: refOf(a.id), teacherId: at(a.teacherId), date: on(a.date) })),
         // DATA-32: special programs and the days they are placed on, before the covers that staff them.
         programs: (data.programs ?? []).map((p) => ({ ...p, id: refOf(p.id), active: p.active !== false, roomId: at(p.roomId), ageGroupId: at(p.ageGroupId) })),
@@ -87,7 +87,7 @@ export function demoTreeFiles(data, { date = DEMO_DATE, centerName = data.center
             repeatUntil: moved(d.repeatUntil),
             skippedDates: (d.skippedDates ?? []).map(moved)
         })),
-        covers: data.covers.map((v) => ({ ...v, id: refOf(v.id), teacherId: at(v.teacherId), roomId: at(v.roomId), programId: at(v.programId), date: on(v.date) })),
+        covers: data.covers.map((v) => ({ ...v, id: refOf(v.id), teacherId: at(v.teacherId), roomId: at(v.roomId), programId: at(v.programId), ...(v.standsInFor ? { standsInFor: at(v.standsInFor) } : {}), date: on(v.date) })),
         // DATA-38: the center's ready-made messages (D116).
         messageTemplates: (data.messageTemplates ?? []).map((t) => ({ ...t, id: refOf(t.id) }))
     };

@@ -42,15 +42,29 @@ describe('SHOW-159 R37 availability in Assign cover', () => {
         await flush();
         const order = all(without, '.option-name').map((n) => n.textContent);
         clearPage();
-        const data = { ...base, teachers, usualBlocks: [...base.usualBlocks, available('av1', 't-sub', '08:00', '12:00'), available('av2', 't-ben', '13:00', '15:00'), available('av3', 't-dov', '08:00', '12:00', { repeats: 'every2', firstDate: '2026-12-14' })] };
+        const data = { ...base, teachers, usualBlocks: [...base.usualBlocks, available('av1', 't-sub', '08:00', '12:00'), available('av2', 't-ben', '13:00', '15:00'), available('av3', 't-dov', '08:00', '12:00', { weekday: null, repeats: 'dates', dates: ['2026-12-14'] })] };
         const el = render(data, request);
         await flush();
         expect(all(el, '.option-name').map((n) => n.textContent)).toEqual(order);
         expect(facts(el, 't-sub')).toContain('Available 8:00 AM to 12:00 PM');
         expect(facts(el, 't-ben')).toContain('Available 1:00 PM to 3:00 PM');
-        // Not on this week of the rotation: nothing said.
+        // Not on this date: nothing said.
         expect(facts(el, 't-dov').some((f) => f.startsWith('Available'))).toBe(false);
         // Nothing is highlighted: no row carries a mark the others don't.
         expect(new Set(all(el, '.option').map((o) => o.className)).size).toBe(1);
+    });
+});
+
+describe('SHOW-160 someone not scheduled who said when they are available reads just that (D163)', () => {
+    test('SHOW-160 a substitute with availability reads only "Available …"; with none, "Not scheduled" stays; anyone on the plan keeps their facts', async () => {
+        const base = smallCenter();
+        const teachers = [...base.teachers, { id: 't-sub', name: 'Zed Standby', role: 'substitute', active: true }, { id: 't-new', name: 'Yan Standby', role: 'substitute', active: true }];
+        const data = { ...base, teachers, usualBlocks: [...base.usualBlocks, available('av1', 't-sub', '07:30', '12:30'), available('av2', 't-ben', '13:00', '15:00')] };
+        const el = render(data, request);
+        await flush();
+        expect(facts(el, 't-sub')).toEqual(['Available 7:30 AM to 12:30 PM']);
+        expect(facts(el, 't-new')).toEqual(['Not scheduled, 9:00 AM to 10:00 AM']);
+        expect(facts(el, 't-ben')[0]).not.toMatch(/^Available/);
+        expect(facts(el, 't-ben')).toContain('Available 1:00 PM to 3:00 PM');
     });
 });

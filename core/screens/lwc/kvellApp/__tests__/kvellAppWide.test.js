@@ -37,8 +37,8 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         await flush();
         expect([q(el, '.toolbar'), q(el, '.app').className]).toEqual([null, 'app app_wide']);
         const screens = [
-            ['home', 'c-kvell-home', 'Today', 'Monday, December 7, 2026'],
-            ['day', '.coverage-head', 'Coverage', 'Monday, December 7, 2026'],
+            ['home', 'c-kvell-home', 'Today', 'Mon, Dec 7, 2026'],
+            ['day', '.coverage-head', 'Coverage', 'Mon, Dec 7, 2026'],
             ['calendar', 'c-kvell-school-year', 'Calendar', ''],
             ['rooms', 'c-kvell-rooms', 'Rooms', ''],
             ['teachers', 'c-kvell-teachers', 'Teachers', ''],

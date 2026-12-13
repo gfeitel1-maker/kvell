@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { checkTimes, openWeekdays, isDate, repeatOf, datesOf, activeOn, teachersAsOf } from 'c/coverageRules';
+import { checkTimes, openWeekdays, isDate, repeatOf, datesOf, everyFewWeeks, activeOn, teachersAsOf } from 'c/coverageRules';
 import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
 import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate } from 'c/kvellDateTime';
@@ -17,20 +17,21 @@ import { plain } from 'c/kvellSearch';
 export { kindLabel };
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const ROLES = ['lead', 'assistant', 'float', 'substitute'];
+// TEACH-61 (D163): admin is a fifth role.
+const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
-// TEACH-56 (D154): how a block repeats, as the Repeats list offers it.
-const REPEAT_CHOICES = [['weekly', 'Every week'], ['every2', 'Every 2 weeks'], ['every3', 'Every 3 weeks'], ['every4', 'Every 4 weeks'], ['dates', 'On chosen dates']];
+// TEACH-56 (D154, D163): how a block repeats, as the Repeats list offers it: every week, or on chosen dates.
+const REPEAT_CHOICES = [['weekly', 'Every week'], ['dates', 'On chosen dates']];
 // What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field).
 export const LIMITS = { name: 80, email: 80, mobile: 40 };
 const DRAG_START_PX = 4; // a press that moves less than this is a click, not a drag
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 // The order of the teacher's fields and a block's, for focus on the first in error.
 const TEACHER_ORDER = ['name', 'role', 'email', 'mobile'];
-const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats', 'firstDate', 'dates'];
+const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats', 'dates'];
 // A block's start and end share one error, "times". Choosing how it repeats shows what that choice
-// still needs, on the field at fault: the first date or the dates (TEACH-56).
-const BLOCK_ERROR_OF = { start: 'times', end: 'times', repeats: ['repeats', 'firstDate', 'dates'] };
+// still needs, on the field at fault: the dates (TEACH-56).
+const BLOCK_ERROR_OF = { start: 'times', end: 'times', repeats: ['repeats', 'dates'] };
 
 /** The errors worth showing while the admin is still filling a form in: only on the fields they have changed. */
 function touchedOnly(errors, ed, errorOf = {}) {
@@ -44,7 +45,7 @@ const teacherKey = (id) => `teachers:teacher:${id ?? 'new'}`;
 /** A block as its form holds it (the shape a Change form opens with). */
 const formOfBlock = (b, key) => ({ key, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '', ...repeatOfForm(b) });
 /** TEACH-56: a block's repeat as its form holds it: the chosen dates as one text, separated by commas. */
-const repeatOfForm = (b) => ({ repeats: repeatOf(b), firstDate: b.firstDate ?? '', dates: [...new Set(datesOf(b))].sort().join(',') });
+const repeatOfForm = (b) => ({ repeats: repeatOf(b), dates: [...new Set(datesOf(b))].sort().join(',') });
 /** The block a new block's draft made: on its day (or on chosen dates), of its kind and room, at its start. */
 const madeOf = (draft) => (b) => (repeatOf(draft) === 'dates' ? repeatOf(b) === 'dates' : weekdayNumber(b.weekday) === weekdayNumber(draft.weekday))
     && b.kind === draft.kind && (b.roomId ?? '') === (draft.kind === 'room' ? draft.roomId ?? '' : '') && b.start === draft.start;
@@ -727,7 +728,7 @@ export default class KvellTeachers extends LightningElement {
     startBlock(event) {
         const day = Number(event.currentTarget.dataset.day);
         const status = this.finishAndKeepBlock();
-        this.openBlock({ key: ++formKeys, id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '', repeats: 'weekly', firstDate: '', dates: '' }, '[data-form] [data-field="kind"]', status);
+        this.openBlock({ key: ++formKeys, id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '', repeats: 'weekly', dates: '' }, '[data-form] [data-field="kind"]', status);
     }
 
     /**
@@ -768,7 +769,7 @@ export default class KvellTeachers extends LightningElement {
     /** A list in the block form changed: kept in the draft only, saved once the list is left (SHOW-134). */
     typeBlock(event) {
         const { field } = event.target.dataset;
-        const groups = [['start', 'end', 'times'], ['kind', 'roomId'], ['repeats', 'firstDate', 'dates']];
+        const groups = [['start', 'end', 'times'], ['kind', 'roomId'], ['repeats', 'dates']];
         this.update({ block: typed(this.state.block, field, event.target.value, groups) });
     }
 
@@ -782,7 +783,7 @@ export default class KvellTeachers extends LightningElement {
         if (!isDate(date)) return;
         event.target.value = '';
         const dates = [...new Set([...datesOf({ dates: this.state.block.ed.draft.dates }), date])].sort().join(',');
-        this.update({ block: typed(this.state.block, 'dates', dates, [['repeats', 'firstDate', 'dates']]) });
+        this.update({ block: typed(this.state.block, 'dates', dates, [['repeats', 'dates']]) });
         this.finishBlock();
     }
 
@@ -791,7 +792,7 @@ export default class KvellTeachers extends LightningElement {
         const gone = event.currentTarget.dataset.date;
         const dates = datesOf({ dates: this.state.block.ed.draft.dates }).filter((d) => d !== gone).join(',');
         this.focusNext = '[data-form] [data-field="addDate"]';
-        this.update({ block: typed(this.state.block, 'dates', dates, [['repeats', 'firstDate', 'dates']]) });
+        this.update({ block: typed(this.state.block, 'dates', dates, [['repeats', 'dates']]) });
         this.finishBlock();
     }
 
@@ -1213,6 +1214,8 @@ export function buildView(state) {
                 active: activeOn(t, today),
                 placed,
                 substitute: t.role === 'substitute',
+                // TEACH-61 (D163): an admin is called in when needed, with no usual week, as a substitute is.
+                admin: t.role === 'admin',
                 pressed: String(chosen),
                 unsaved: keptIds.has(t.id),
                 className: `kv-row kv-focus teacher${chosen ? ' kv-selected' : ''}`
@@ -1223,10 +1226,11 @@ export function buildView(state) {
     const group = (key, title, list) => ({ key, title, rows: list, count: String(list.length), spoken: `${title}, ${count(list.length, 'teacher', words)}` });
     const groups = [
         // One pair, both in the center's plural for rooms, so neither guesses "a" or "an" (TEACH-24).
-        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && r.placed)),
-        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && !r.placed)),
-        // Substitutes are called in to cover, so they need no usual week and are never "not placed" (TEACH-50).
+        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && !r.admin && r.placed)),
+        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && !r.admin && !r.placed)),
+        // Substitutes are called in to cover, so they need no usual week and are never "not placed" (TEACH-50); admins too (TEACH-61).
         group('substitutes', Word('substitutes', words), rows.filter((r) => r.active && r.substitute)),
+        group('admins', Word('admins', words), rows.filter((r) => r.active && r.admin)),
         group('inactive', 'Inactive', rows.filter((r) => !r.active))
     ].filter((g) => g.rows.length);
 
@@ -1265,14 +1269,19 @@ function workingDay(from, today) {
 
 /**
  * SHOW-151 (D155): what Teachers fixes, each part only when it holds someone, the card only when one
- * does: the teachers in no room (the list's own "Not placed" group), the rooms with no lead on their usual
+ * does: the teachers in no room (the list's own "Not placed" group), those with a block once set to every 2, 3
+ * or 4 weeks (TEACH-62), the rooms with no lead on their usual
  * schedule today, and who has no way to be messaged (teachersSummary). A teacher's name opens them.
  */
 function summaryView(data, today, rows, words) {
-    const unplaced = rows.filter((r) => r.active && !r.substitute && !r.placed).map((r) => ({ id: r.id, text: r.name }));
+    const unplaced = rows.filter((r) => r.active && !r.substitute && !r.admin && !r.placed).map((r) => ({ id: r.id, text: r.name }));
+    // TEACH-62 (D163): whoever has a block still on the schedule set to every 2, 3 or 4 weeks, which counts on no day until changed.
+    const old = new Set(currentBlocks(data, null, today, true).filter((b) => everyFewWeeks(b)).map((b) => b.teacherId));
+    const oldRepeats = rows.filter((r) => old.has(r.id)).map((r) => ({ id: r.id, text: r.name }));
     const s = teachersSummary(data, today);
     const parts = [
         { key: 'unplaced', title: `Not placed in ${word('rooms', words)} · ${unplaced.length}`, opens: true, ...listed(unplaced) },
+        { key: 'repeats', title: `A repeat to change · ${oldRepeats.length}`, opens: true, ...listed(oldRepeats) },
         { key: 'nolead', title: s.noLeadTitle, opens: false, ...s.noLead },
         { key: 'unreachable', title: s.unreachableTitle, opens: true, ...s.unreachable }
     ]
@@ -1529,14 +1538,19 @@ function blockForm(block, errors, words, rooms, roomsById, data, open, today) {
 }
 
 /**
- * TEACH-56 (D154, D155): the block form's Repeats list, and only what its choice needs: a first date
- * for every 2, 3 or 4 weeks; the dates chosen, each with its Remove, and "Add a date" for chosen
- * dates. A repeat Kvell doesn't know stays shown as it is until another is chosen.
+ * TEACH-56 (D154, D155, D163): the block form's Repeats list, Every week or On chosen dates, and only what
+ * its choice needs: the dates chosen, each with its Remove, and "Add a date". A repeat Kvell doesn't know
+ * stays shown as it is until another is chosen; TEACH-62: one once every 2, 3 or 4 weeks is shown so
+ * ("Every 2 weeks (no longer used)"), its error on Repeats from the moment the form opens.
  */
 function repeatForm(block, errors, today) {
     const repeat = repeatOf(block);
+    const every = everyFewWeeks(block);
     const repeats = REPEAT_CHOICES.map(([value, label]) => ({ key: value, value, label, selected: repeat === value }));
-    if (!REPEAT_CHOICES.some(([value]) => value === repeat)) repeats.unshift({ key: 'other', value: String(repeat), label: `Repeats "${repeat}"`, selected: true });
+    if (!REPEAT_CHOICES.some(([value]) => value === repeat)) {
+        repeats.unshift({ key: 'other', value: String(repeat), label: every ? `Every ${every} weeks (no longer used)` : `Repeats "${repeat}"`, selected: true });
+    }
+    const oldRepeat = every ? `Kvell no longer repeats a block every ${every} weeks. Choose Every week or On chosen dates.` : '';
     const onDates = repeat === 'dates';
     const chosen = [...new Set(datesOf({ dates: block.dates }))].sort().map((d) => {
         const said = isDate(d) ? shortDate(d, today) : d;
@@ -1545,15 +1559,12 @@ function repeatForm(block, errors, today) {
     return {
         showRepeats: true,
         repeats,
-        repeatsError: errors.repeats ?? '',
-        repeatsInvalid: errors.repeats ? 'true' : 'false',
+        repeatsError: errors.repeats ?? oldRepeat,
+        repeatsInvalid: errors.repeats || oldRepeat ? 'true' : 'false',
         repeatsErrorId: 'block-repeats-error',
-        // The first date and the dates carry their own errors, so focus goes to the field at fault.
-        firstDateError: errors.firstDate ?? '',
-        firstDateInvalid: errors.firstDate ? 'true' : 'false',
+        // The dates carry their own errors, so focus goes to the field at fault.
         datesError: errors.dates ?? '',
         datesInvalid: errors.dates ? 'true' : 'false',
-        showFirstDate: ['every2', 'every3', 'every4'].includes(repeat),
         showDates: onDates,
         chosenDates: chosen,
         hasChosenDates: chosen.length > 0,

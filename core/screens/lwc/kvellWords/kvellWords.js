@@ -16,6 +16,9 @@ export const DEFAULT_WORDS = Object.freeze({
     float: 'float',
     substitute: 'substitute',
     substitutes: 'substitutes',
+    // D163: a fifth role, an admin put in a room when needed (TEACH-61).
+    admin: 'admin',
+    admins: 'admins',
     usualSchedule: 'usual schedule',
     break: 'break',
     planning: 'planning time',
@@ -47,6 +50,7 @@ const PLURAL_KEYS = Object.freeze({
     ageGroup: 'ageGroups',
     teacher: 'teachers',
     substitute: 'substitutes',
+    admin: 'admins',
     reason: 'reasons',
     request: 'requests',
     program: 'programs',

@@ -71,10 +71,10 @@ describe('API-3 API-4 reads are the screens\' own, and every answer names the ce
         expect(org.calls[0]).toEqual({ get: 'center', params: windowAround('2026-12-07') });
         expect(windowAround('2026-12-07')).toEqual({ from: '2026-11-30', to: '2027-01-07' });
         expect(session.seen).toBe(SEEN);
-        expect(answer.text.split('\n')[0]).toBe('Maple Test Center · Monday, December 7, 2026 (today at the center)');
+        expect(answer.text.split('\n')[0]).toBe('Maple Test Center · Mon, Dec 7, 2026 (today at the center)');
         const tomorrow = await call('read_day', { date: 'tomorrow' });
-        expect(tomorrow.text.split('\n')[0]).toBe('Maple Test Center · Tuesday, December 8, 2026');
-        expect(longDate('2026-12-24')).toBe('Thursday, December 24, 2026');
+        expect(tomorrow.text.split('\n')[0]).toBe('Maple Test Center · Tue, Dec 8, 2026');
+        expect(longDate('2026-12-24')).toBe('Thu, Dec 24, 2026');
     });
 
     test('a center Kvell can\'t read is said in Kvell\'s words, and a time zone it doesn\'t know falls back to the computer\'s', async () => {
@@ -160,8 +160,8 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         expect(quiet).toContain('Covers\n- None.');
         expect(quiet).toContain('Absent\n- Nobody.');
         org.records.specialDays.push({ Id: 's1', Name: 'Snow day', Date__c: '2026-12-09', Closed__c: true });
-        expect((await call('read_day', { date: '2026-12-09' })).text).toContain('Not open on Wednesday, December 9. Snow day. Nobody is planned in.');
-        expect((await call('read_day', { date: '2026-12-12' })).text).toContain('Not open on Saturday, December 12. Nobody is planned in.');
+        expect((await call('read_day', { date: '2026-12-09' })).text).toContain('Not open on Wed, Dec 9. Snow day. Nobody is planned in.');
+        expect((await call('read_day', { date: '2026-12-12' })).text).toContain('Not open on Sat, Dec 12. Nobody is planned in.');
     });
 
     test('a teacher\'s week says where they are each day; a room\'s week its needs, problems and covers', async () => {
@@ -263,11 +263,11 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         );
         const msgs = (await call('read_messages_to_send', {})).text;
         expect(msgs).toContain('Messages waiting in To send: 3');
-        expect(msgs).toContain('- To Ana Example, Tuesday, December 8, 2026. By email. Update; Changed since you edited.\n    Hi Ana,\n    You cover Infants 3.');
-        expect(msgs).toContain('- To Dov Test, Tuesday, December 8, 2026. Can\'t go by email: Dov Test has no email address.');
-        expect(msgs).toContain('- To Ben Sample, Monday, December 7, 2026. Copy it and send it yourself.');
-        expect(msgs).toContain('- Didn\'t go: to Cara Float, Monday, December 7, 2026: Salesforce didn\'t send it: bad address');
-        expect(msgs).toContain('- Didn\'t go: to Cara Float, Sunday, December 6, 2026: no reason given');
+        expect(msgs).toContain('- To Ana Example, Tue, Dec 8, 2026. By email. Update; Changed since you edited.\n    Hi Ana,\n    You cover Infants 3.');
+        expect(msgs).toContain('- To Dov Test, Tue, Dec 8, 2026. Can\'t go by email: Dov Test has no email address.');
+        expect(msgs).toContain('- To Ben Sample, Mon, Dec 7, 2026. Copy it and send it yourself.');
+        expect(msgs).toContain('- Didn\'t go: to Cara Float, Mon, Dec 7, 2026: Salesforce didn\'t send it: bad address');
+        expect(msgs).toContain('- Didn\'t go: to Cara Float, Sun, Dec 6, 2026: no reason given');
         // MSG-50: a message the admin wrote about no day says so, never "null"; the list says drafts aren't all from changes.
         org.records.messages.push(
             { Id: 'm6', Teacher__c: 't-dov', Date__c: null, Status__c: 'Draft', Kind__c: 'Written', Channel__c: 'Copy', Body__c: 'Staff meeting' },

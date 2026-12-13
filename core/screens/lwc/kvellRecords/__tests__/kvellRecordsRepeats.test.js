@@ -18,35 +18,36 @@ function records(usualBlocks) {
     };
 }
 
-describe('DATA-42 R36 R37 a usual block\'s repeat and availability', () => {
-    test('DATA-42 the repeat picklist, first date and chosen dates become the rules\' repeats, firstDate and dates; blank is every week', () => {
+describe('DATA-42 DATA-46 R36 R37 a usual block\'s repeat and availability', () => {
+    test('DATA-42 DATA-46 the repeat picklist and chosen dates become the rules\' repeats and dates; blank is every week; a retired every-few-weeks value is read as it was, never as every week (D163)', () => {
         const data = toCenterData(
             records([
                 block({ Id: 'b1' }),
-                block({ Id: 'b2', Repeats__c: 'Every 2 Weeks', First_Date__c: '2026-12-14' }),
+                block({ Id: 'b2', Repeats__c: 'Every 2 Weeks', First_Date__c: '2026-12-07' }),
                 block({ Id: 'b3', Repeats__c: 'On Chosen Dates', Weekday__c: null, Dates__c: '2026-12-09,2026-12-08' }),
                 block({ Id: 'b4', Teacher__c: 't2', Kind__c: 'Available', Room__c: null }),
                 block({ Id: 'b5', Repeats__c: 'Every 5 Weeks' })
             ])
         );
         expect(data.usualBlocks.map((b) => [b.id, b.kind, b.weekday, b.repeats, b.firstDate, b.dates])).toEqual([
-            ['b1', 'room', 1, 'weekly', null, []],
-            ['b2', 'room', 1, 'every2', '2026-12-14', []],
-            ['b3', 'room', null, 'dates', null, ['2026-12-09', '2026-12-08']],
-            ['b4', 'available', 1, 'weekly', null, []],
-            ['b5', 'room', 1, 'Every 5 Weeks', null, []]
+            ['b1', 'room', 1, 'weekly', undefined, []],
+            ['b2', 'room', 1, 'every2', undefined, []],
+            ['b3', 'room', null, 'dates', undefined, ['2026-12-09', '2026-12-08']],
+            ['b4', 'available', 1, 'weekly', undefined, []],
+            ['b5', 'room', 1, 'Every 5 Weeks', undefined, []]
         ]);
-        // Read by the rules: b2 is on the other week, b3 on its dates only, b5 flagged, b4 places nobody.
+        // Read by the rules: b2 never applies and is flagged (even on the first date it once had), b3 on its
+        // dates only, b5 flagged, b4 places nobody.
         const plan = planDay(data, MONDAY);
         expect(plan.teachers.find((t) => t.teacherId === 't1').segments).toEqual([{ place: 'room', roomId: 'r1', start: '07:00', end: '12:00' }]);
         expect(plan.teachers.find((t) => t.teacherId === 't2').segments).toEqual([]);
-        expect(plan.problems.map((p) => [p.kind, p.recordId])).toEqual([['badRepeat', 'b5']]);
+        expect(plan.problems.map((p) => [p.kind, p.recordId])).toEqual([['badRepeat', 'b2'], ['badRepeat', 'b5']]);
         expect(coverOptions(data, MONDAY, 'r1', '13:00', '14:00').find((o) => o.teacherId === 't2').available).toEqual([{ start: '07:00', end: '12:00' }]);
     });
 
-    test('DATA-42 written back by name: the repeat\'s picklist value, the first date, the chosen dates as one list, as written (DATA-2); every week clears them', () => {
-        expect(toRecordFields('usualBlock', { kind: 'available', repeats: 'every3', firstDate: '2026-12-14' }).fields).toEqual({ Kind__c: 'Available', Repeats__c: 'Every 3 Weeks', First_Date__c: '2026-12-14' });
+    test('DATA-42 DATA-46 written back by name: the repeat\'s picklist value, the chosen dates as one list, as written (DATA-2); every week clears them; an old repeat is written back as it was', () => {
+        expect(toRecordFields('usualBlock', { kind: 'available', repeats: 'every3' }).fields).toEqual({ Kind__c: 'Available', Repeats__c: 'Every 3 Weeks' });
         expect(toRecordFields('usualBlock', { weekday: null, repeats: 'dates', dates: ['2026-12-09', '2026-12-08'] }).fields).toEqual({ Weekday__c: null, Repeats__c: 'On Chosen Dates', Dates__c: '2026-12-09,2026-12-08' });
-        expect(toRecordFields('usualBlock', { repeats: 'weekly', firstDate: null, dates: [] }).fields).toEqual({ Repeats__c: 'Every Week', First_Date__c: null, Dates__c: null });
+        expect(toRecordFields('usualBlock', { repeats: 'weekly', dates: [] }).fields).toEqual({ Repeats__c: 'Every Week', Dates__c: null });
     });
 });

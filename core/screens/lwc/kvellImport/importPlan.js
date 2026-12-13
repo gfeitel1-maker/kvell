@@ -16,7 +16,7 @@
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, readDate, clock, shortDate } from 'c/kvellDateTime';
 import { emailError } from 'c/kvellFieldErrors';
-import { openWeekdays, blocksMeet, repeatLanding, splitDates, isDate, addDays, weekdayOf, activeOn } from 'c/coverageRules';
+import { openWeekdays, blocksMeet, repeatLanding, splitDates, isDate, activeOn, everyFewWeeks } from 'c/coverageRules';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -52,9 +52,11 @@ function sheetDefinitions(words) {
         lead: [w('lead'), 'lead', 'lead teacher', 'head teacher', 'teacher'],
         assistant: [w('assistant'), 'assistant', 'assistant teacher', 'aide'],
         float: [w('float'), 'float', 'floater', 'floating'],
-        substitute: [w('substitute'), 'substitute', 'substitute teacher', 'sub', 'supply', 'supply teacher', 'on call']
+        substitute: [w('substitute'), 'substitute', 'substitute teacher', 'sub', 'supply', 'supply teacher', 'on call'],
+        // IMPORT-41 (D163): an admin, the fifth role.
+        admin: [w('admin'), 'admin', 'administrator', 'director', 'office']
     };
-    /** A role from the file ("Lead", "Asst", "Sub"): 'lead', 'assistant', 'float' or 'substitute', or a question. */
+    /** A role from the file ("Lead", "Asst", "Sub"): 'lead', 'assistant', 'float', 'substitute' or 'admin', or a question. */
     const roleOf = (cell, ask) => {
         const t = cellText(cell);
         const found = Object.keys(roles).find((k) => roles[k].some((a) => nameKey(a) === nameKey(t)));
@@ -146,7 +148,7 @@ function sheetDefinitions(words) {
                     field: 'role',
                     read: roleOf,
                     said: fromTo('role', (v) => w(v)),
-                    needed: (name) => `"${name}" has no role. Write ${w('lead')}, ${w('assistant')}, ${w('float')} or ${w('substitute')}.`
+                    needed: (name) => `"${name}" has no role. Write ${w('lead')}, ${w('assistant')}, ${w('float')}, ${w('substitute')} or ${w('admin')}.`
                 },
                 {
                     key: 'qualified',
@@ -197,12 +199,14 @@ function sheetDefinitions(words) {
                 { key: 'room', header: W('room'), aliases: [w('room'), 'room', 'classroom', 'where'], width: 22 },
                 { key: 'start', header: 'Starts', aliases: ['starts', 'start', 'start time', 'from', 'begins', 'in', 'time in'], required: true, width: 12 },
                 { key: 'end', header: 'Ends', aliases: ['ends', 'end', 'end time', 'until', 'to', 'out', 'time out'], required: true, width: 12 },
-                // IMPORT-37 (D154): how a row repeats, each column optional; blank is every week.
+                // IMPORT-37 (D154, D163): how a row repeats, each column optional; blank is every week.
                 { key: 'repeats', header: 'Repeats', aliases: ['repeats', 'repeat', 'how often', 'frequency', 'rotation', 'pattern'], width: 16 },
-                { key: 'firstDate', header: 'First date', aliases: ['first date', 'first week', 'rotation start', 'cycle start'], width: 14 },
-                { key: 'dates', header: 'Dates', aliases: ['dates', 'chosen dates', 'on dates', 'which dates'], width: 24 }
+                { key: 'dates', header: 'Dates', aliases: ['dates', 'chosen dates', 'on dates', 'which dates'], width: 24 },
+                // IMPORT-42 (D163): an older sheet's rotation start is still recognised, so a filled one is never
+                // passed over and made weekly; not in the template.
+                { key: 'firstDate', header: 'First date', aliases: ['first date', 'first week', 'rotation start', 'cycle start'], width: 14, inTemplate: false }
             ],
-            example: ['Ana Example (example)', 'Monday to Friday', w('room'), 'Toddlers 1 (example)', { time: '07:30' }, { time: '15:30' }, 'Every week', '', '']
+            example: ['Ana Example (example)', 'Monday to Friday', w('room'), 'Toddlers 1 (example)', { time: '07:30' }, { time: '15:30' }, 'Every week', '']
         }
     };
     // A roster (D153, IMPORT-33): one sheet naming each teacher and their room, with the Teachers
@@ -219,8 +223,8 @@ function sheetDefinitions(words) {
             week('start'),
             week('end'),
             week('repeats'),
-            week('firstDate'),
-            week('dates')
+            week('dates'),
+            week('firstDate')
         ],
         inTemplate: false
     };
@@ -229,7 +233,7 @@ function sheetDefinitions(words) {
 
 /** The template workbook's sheets, for kvellSheets.writeWorkbook: each with its column names and one example row. */
 export function templateSheets(words) {
-    return Object.values(sheetDefinitions(words)).filter((d) => d.inTemplate !== false).map((d) => ({ name: d.title, columns: d.columns, rows: [d.example, ...(d.more ?? [])] }));
+    return Object.values(sheetDefinitions(words)).filter((d) => d.inTemplate !== false).map((d) => ({ name: d.title, columns: d.columns.filter((c) => c.inTemplate !== false), rows: [d.example, ...(d.more ?? [])] }));
 }
 
 // ---------- finding a sheet's kind and its header row ----------
@@ -802,44 +806,38 @@ const KIND_SAID = (ctx, kind, roomName) => (kind === 'room' ? roomName : kind ==
 
 const REPEAT_WORDS = {
     weekly: ['every week', 'weekly', 'each week'],
-    every2: ['every 2 weeks', 'every two weeks', 'every other week', 'alternate weeks', 'fortnightly', 'every second week'],
-    every3: ['every 3 weeks', 'every three weeks', 'every third week'],
-    every4: ['every 4 weeks', 'every four weeks', 'every fourth week'],
     dates: ['on chosen dates', 'chosen dates', 'on dates', 'dates', 'dates only', 'on these dates', 'specific dates']
 };
-const REPEAT_LABELS = { weekly: 'Every week', every2: 'Every 2 weeks', every3: 'Every 3 weeks', every4: 'Every 4 weeks', dates: 'On chosen dates' };
-const EVERY_WEEKS = { every2: 2, every3: 3, every4: 4 };
+const REPEAT_LABELS = { weekly: 'Every week', dates: 'On chosen dates' };
+// IMPORT-40 (D163): a usual schedule repeats every week; a row asking for every few weeks isn't read, never made weekly.
+const EVERY_FEW_WEEKS = ['every 2 weeks', 'every two weeks', 'every other week', 'alternate weeks', 'fortnightly', 'every second week',
+    'every 3 weeks', 'every three weeks', 'every third week', 'every 4 weeks', 'every four weeks', 'every fourth week'];
 
 /**
- * IMPORT-37 (D154, R36): how a row repeats, from its Repeats, First date and Dates: { repeats,
- * firstDate?, dates? }; null when it can't be used (said for the row, which is left out); undefined
- * while a question waits. Blank Repeats is every week, or on chosen dates when Dates are given.
- * Words Kvell doesn't know ("biweekly" could be twice a week) are asked about, never guessed.
- * Every 2, 3 or 4 weeks needs a First date, the first date it happens; chosen dates need Dates.
- * What a repeat doesn't use is left out and said.
+ * IMPORT-37 (D154, D163, R36): how a row repeats, from its Repeats and Dates: { repeats, dates? }; null
+ * when it can't be used (said for the row, which is left out); undefined while a question waits. Blank
+ * Repeats is every week, or on chosen dates when Dates are given. Words Kvell doesn't know are asked
+ * about, never guessed; IMPORT-40: every 2, 3 or 4 weeks (or every other week) isn't a repeat
+ * Kvell keeps, so the row isn't read, and that is said. Chosen dates need Dates. What a repeat doesn't
+ * use is left out and said.
  */
 function repeatOfRow(ctx, r) {
     const t = r.text('repeats');
+    if (t && EVERY_FEW_WEEKS.some((a) => nameKey(a) === nameKey(t))) {
+        problem(r.section, r.row, `"${t}" isn't read: Kvell repeats a ${ctx.w('usualSchedule')} every week, or on chosen dates. The row was left out.`);
+        return null;
+    }
+    // IMPORT-42: a first date belongs to a rotation, which Kvell no longer keeps; the row isn't made weekly.
+    if (r.text('firstDate')) {
+        problem(r.section, r.row, `A first date ("${r.text('firstDate')}") isn't read: Kvell repeats a ${ctx.w('usualSchedule')} every week, or on chosen dates, with no rotation. The row was left out.`);
+        return null;
+    }
     let repeats = t ? Object.keys(REPEAT_WORDS).find((k) => REPEAT_WORDS[k].some((a) => nameKey(a) === nameKey(t))) : r.text('dates') ? 'dates' : 'weekly';
     if (!repeats) {
         repeats = ask(ctx, `repeats:${nameKey(t)}`, `How often does "${t}" on the ${r.section.title} sheet repeat?`, Object.keys(REPEAT_LABELS).map((k) => ({ value: k, label: REPEAT_LABELS[k] })), r.row, r.section);
         if (repeats === undefined) return undefined;
     }
     const readOne = (v) => readDate(v, { today: ctx.today, date1904: r.date1904 });
-    if (EVERY_WEEKS[repeats]) {
-        if (!r.text('firstDate')) {
-            problem(r.section, r.row, `every ${EVERY_WEEKS[repeats]} weeks needs a First date: the first date it happens. The row was left out.`);
-            return null;
-        }
-        const firstDate = readOne(r.get('firstDate'));
-        if (!firstDate) {
-            problem(r.section, r.row, `"${r.text('firstDate')}" isn't a date Kvell can read. Write it like 9/8/2026. The row was left out.`);
-            return null;
-        }
-        if (r.text('dates')) problem(r.section, r.row, `Dates are only read for a block on chosen dates, so Kvell left out "${r.text('dates')}".`);
-        return { repeats, firstDate };
-    }
-    if (r.text('firstDate')) problem(r.section, r.row, `a First date is only read for every 2, 3 or 4 weeks, so Kvell left out "${r.text('firstDate')}".`);
     if (repeats !== 'dates') {
         if (r.text('dates')) problem(r.section, r.row, `Dates are only read for a block on chosen dates, so Kvell left out "${r.text('dates')}".`);
         return { repeats };
@@ -874,16 +872,14 @@ function datesInCell(text) {
 
 /**
  * How a block repeats, in words for a plan's line, its dates said as the Teachers screen says them
- * (shortDate: the year added when it isn't today's): '' every week, ", every 2 weeks from Mon, Dec 21",
- * ", on Tue, Dec 8 and Tue, Dec 22".
+ * (shortDate: the year added when it isn't today's): '' every week, ", on Tue, Dec 8 and Tue, Dec 22".
+ * A block Kvell holds that once repeated every few weeks (D163) is said as the Teachers screen says it.
  */
 function repeatWords(block, today) {
     if (!block.repeats || block.repeats === 'weekly') return '';
     const day = (d) => (isDate(d) ? shortDate(d, today) : d);
     if (block.repeats === 'dates') return `, on ${andList(block.dates.map(day))}`;
-    // From the first date it lands on (R36), not the date as typed.
-    const first = repeatLanding(block).split(':')[1];
-    return `, every ${EVERY_WEEKS[block.repeats]} weeks from ${day(first || block.firstDate)}`;
+    return everyFewWeeks(block) ? `, every ${everyFewWeeks(block)} weeks (no longer used)` : `, repeats "${block.repeats}"`;
 }
 
 /**
@@ -1058,7 +1054,7 @@ function resolveRoster(ctx, source) {
             continue;
         }
         if (!r.text('room')) {
-            if (teacherRole(ctx, teacher) !== 'substitute') problem(r.section, r.row, `no ${ctx.w('room')}, so ${teacher.name} isn't placed.`);
+            if (!['substitute', 'admin'].includes(teacherRole(ctx, teacher))) problem(r.section, r.row, `no ${ctx.w('room')}, so ${teacher.name} isn't placed.`);
             continue;
         }
         const room = rosterRoom(ctx, r, r.text('room'));
@@ -1399,34 +1395,21 @@ function dayOf(b) {
     return b.repeats === 'dates' ? null : b.weekday;
 }
 
-/** IMPORT-37: what a repeat adds to a block: nothing for every week; a rotation's first date; the chosen dates. */
+/** IMPORT-37: what a repeat adds to a block: nothing for every week; the chosen dates; any other repeat as it is. */
 function repeatPart(x) {
     if (!x?.repeats || x.repeats === 'weekly') return {};
     if (x.repeats === 'dates') return { repeats: 'dates', dates: [...new Set(splitDates(x.dates))].sort() };
-    return { repeats: x.repeats, firstDate: x.firstDate ?? null };
+    return { repeats: x.repeats };
 }
 
 /** A block's repeat as one value, to compare two blocks: by the dates it lands on, not as typed (R36). */
 const repeatKey = (b) => repeatLanding({ weekday: b.weekday, ...repeatPart(b) });
 
-/**
- * The Monday of the week a rotation first lands on (R36), or '': a row's days of one rotation that
- * first land in different weeks (Mon to Fri from a Wednesday: Monday and Tuesday two weeks on) are said
- * apart, each with the date it lands on.
- */
-function landingWeek(b) {
-    const first = repeatKey(b).split(':')[1];
-    return EVERY_WEEKS[b.repeats] && isDate(first) ? addDays(first, 1 - weekdayOf(first)) : '';
-}
-
-/**
- * One line per row for blocks alike but for their day: say(first, "Monday to Friday"). Rotations are
- * grouped by the week they first land in, too (landingWeek).
- */
+/** One line per row for blocks alike but for their day: say(first, "Monday to Friday"). */
 function byRow(items, say) {
     const groups = new Map();
     for (const x of items) {
-        const key = `${x.row}|${x.block.kind}|${x.block.room?.id ?? x.block.room?.name ?? ''}|${x.block.start}|${x.block.end}|${JSON.stringify(repeatPart(x.block))}|${landingWeek(x.block)}`;
+        const key = `${x.row}|${x.block.kind}|${x.block.room?.id ?? x.block.room?.name ?? ''}|${x.block.start}|${x.block.end}|${JSON.stringify(repeatPart(x.block))}`;
         groups.set(key, [...(groups.get(key) ?? []), x]);
     }
     for (const g of groups.values()) say(g[0], daysPhrase(g.map((x) => x.block.weekday)));

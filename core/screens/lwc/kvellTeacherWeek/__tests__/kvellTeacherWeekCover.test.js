@@ -38,7 +38,7 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
         expect($(el, '.kv-ask').getAttribute('aria-label')).toBe('Assign as cover');
         expect(el.shadowRoot.activeElement).toBe(field(el, 'date'));
         expect(['date', 'placeId', 'start', 'end'].map((f) => field(el, f).value)).toEqual([TUESDAY, '', '', '']);
-        expect([...field(el, 'date').options].map((o) => o.textContent)[0]).toBe('Monday, December 7');
+        expect([...field(el, 'date').options].map((o) => o.textContent)[0]).toBe('Mon, Dec 7');
         expect([...field(el, 'placeId').options].map((o) => o.textContent)).toEqual(['Choose a room', 'Toddlers', 'Pre-K']);
         action(el, 'assign-cancel').click();
         await flush();
@@ -104,7 +104,7 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
         expect(host.sent).toHaveLength(1);
         expect($(el, '.status').textContent).toBe('Saving…');
         await host.answer();
-        expect($(el, '.status').textContent).toBe('Cara Float is now covering Pre-K on Tuesday, December 8, 10:00 AM to 11:00 AM.');
+        expect($(el, '.status').textContent).toBe('Cara Float is now covering Pre-K on Tue, Dec 8, 10:00 AM to 11:00 AM.');
         expect($(el, '.kv-ask')).toBeNull();
         expect($(el, 'button.seg_cover')).not.toBeNull();
         expect(texts(el, '[data-message-id] .kv-tag')).toEqual(['Waiting']);
@@ -120,7 +120,7 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
         await settle();
         await host.settle();
         await flush();
-        expect($(el, '.status').textContent).toBe('Cover for Cara Float in Pre-K on Monday, December 7 wasn\'t saved: Someone changed this.');
+        expect($(el, '.status').textContent).toBe('Cover for Cara Float in Pre-K on Mon, Dec 7 wasn\'t saved: Someone changed this.');
         expect(field(el, 'placeId').value).toBe('r-pre');
         expect(action(el, 'assign-save').getAttribute('aria-disabled')).toBe('false');
         // Pressed again with the form open, the button only goes to it.
@@ -178,9 +178,9 @@ describe('TEACH-22 a teacher\'s messages on their week', () => {
         const rows = () => $$(el, '[data-message-id]').map((r) => [r.dataset.messageId, r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, r.querySelector('.kv-tag').textContent]);
         expect($(el, '#week-messages, [id^="week-messages"]').textContent).toBe('Messages');
         expect(rows()).toEqual([
-            ['m-mon', 'About m-mon', 'Monday, December 7', 'Failed'],
+            ['m-mon', 'About m-mon', 'Mon, Dec 7', 'Failed'],
             ['m-none', 'About m-none', 'No date', 'Waiting'],
-            ['m-tue', 'About m-tue', 'Tuesday, December 8', 'Sent']
+            ['m-tue', 'About m-tue', 'Tue, Dec 8', 'Sent']
         ]);
         $(el, '[data-message-id="m-tue"]').click();
         expect(went.mock.calls[0][0].detail).toEqual({ screen: 'tosend', messageId: 'm-tue' });

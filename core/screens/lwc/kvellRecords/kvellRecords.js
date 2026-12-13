@@ -14,9 +14,12 @@ import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
 
 const WEEKDAYS = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
 const KINDS = { Room: 'room', Break: 'break', Planning: 'planning', 'On Shift': 'onShift', Available: 'available' };
-// R36 (D154): how a usual block repeats.
-const REPEATS = { 'Every Week': 'weekly', 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 'Every 4 Weeks': 'every4', 'On Chosen Dates': 'dates' };
-const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float', Substitute: 'substitute' };
+// R36 (D154, D163): how a usual block repeats. A block saved before D163 to repeat every 2, 3 or 4 weeks
+// is read as it was ('every2' to 'every4'), so the rules show it for the admin to change, never as every week.
+const REPEATS = { 'Every Week': 'weekly', 'On Chosen Dates': 'dates' };
+const RETIRED_REPEATS = { 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 'Every 4 Weeks': 'every4' };
+// D163: admin is a fifth role, beside lead, assistant, float and substitute.
+const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float', Substitute: 'substitute', Admin: 'admin' };
 const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form' };
 // A request's old kinds, from before it held one of the center's own reasons (D99). `kind` still reads
 // them for the screens not moved to `reason` yet; `reason` is the field as it is (DATA-28).
@@ -116,9 +119,8 @@ export function toCenterData(raw = {}) {
             end: wallClock(b.End_Time__c),
             effectiveFrom: b.Effective_From__c,
             effectiveUntil: b.Effective_Until__c,
-            // R36, DATA-42 (D154): how it repeats (blank is every week), the first date of a rotation, the chosen dates.
-            repeats: REPEATS[b.Repeats__c] ?? b.Repeats__c ?? 'weekly',
-            firstDate: b.First_Date__c ?? null,
+            // R36, DATA-42 (D154, D163): how it repeats (blank is every week) and the chosen dates.
+            repeats: REPEATS[b.Repeats__c] ?? RETIRED_REPEATS[b.Repeats__c] ?? b.Repeats__c ?? 'weekly',
             dates: datesOf(b.Dates__c)
         })),
         // The reason travels only for the absences table; the rules never read it (D25).
@@ -140,7 +142,9 @@ export function toCenterData(raw = {}) {
             ...(c.Room__c || !c.Program__c ? { roomId: c.Room__c } : {}),
             date: c.Date__c,
             start: wallClock(c.Start_Time__c),
-            end: wallClock(c.End_Time__c)
+            end: wallClock(c.End_Time__c),
+            // R38, DATA-45 (D163): the absent teacher this cover puts its teacher in the place of, for the whole day.
+            ...(c.Stands_In_For__c ? { standsInFor: c.Stands_In_For__c } : {})
         })),
         // DATA-29: special programs (D106), set up once, and the days they are placed on (R27).
         programs: list('programs').map((p) => ({
@@ -307,7 +311,8 @@ const API_NAMES = {
 const invert = (table) => Object.fromEntries(Object.entries(table).map(([k, v]) => [v, k]));
 const WEEKDAY_NAMES = invert(WEEKDAYS);
 const KIND_NAMES = invert(KINDS);
-const REPEAT_NAMES = invert(REPEATS);
+// A block read with a repeat Kvell no longer offers is written back as it was (a Kvell file opened, FILE-11).
+const REPEAT_NAMES = invert({ ...REPEATS, ...RETIRED_REPEATS });
 const ROLE_NAMES = invert(ROLES);
 const SOURCE_NAMES = invert(SOURCES);
 const REQUEST_KIND_NAMES = invert(REQUEST_KINDS);
@@ -348,14 +353,17 @@ const FIELDS = {
         teacherId: ['Teacher__c'], kind: ['Kind__c', (k) => KIND_NAMES[k] ?? k], roomId: ['Room__c'],
         weekday: ['Weekday__c', (d) => WEEKDAY_NAMES[d] ?? d], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         effectiveFrom: ['Effective_From__c'], effectiveUntil: ['Effective_Until__c'],
-        repeats: ['Repeats__c', (r) => REPEAT_NAMES[r] ?? r], firstDate: ['First_Date__c', (v) => v || null],
+        repeats: ['Repeats__c', (r) => REPEAT_NAMES[r] ?? r],
         dates: ['Dates__c', (list) => (datesOf(Array.isArray(list) ? list.join(',') : list).join(',') || null)]
     },
     absence: {
         teacherId: ['Teacher__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime], reason: ['Reason__c'],
         requestId: ['Request__c']
     },
-    cover: { teacherId: ['Teacher__c'], roomId: ['Room__c'], programId: ['Program__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime] },
+    cover: {
+        teacherId: ['Teacher__c'], roomId: ['Room__c'], programId: ['Program__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
+        standsInFor: ['Stands_In_For__c']
+    },
     // DATA-30: a special program and the days it is placed on (D106).
     program: {
         name: ['Name'], active: ['Active__c'], roomId: ['Room__c', (v) => v || null], place: ['Place__c', (v) => v || null],
@@ -440,6 +448,16 @@ export function toDoorSteps(change, data) {
         // ACT-67: a cover for a special program names it instead of a room.
         if (programId) return [{ op: 'cover', ref: 'cover', teacherId, programId, date, start, end }];
         return [{ op: 'cover', ref: 'cover', teacherId, roomId, date, start, end }];
+    }
+    if (change?.type === 'standIn') {
+        // R38, ACT-76 (D163): one person put in an absent teacher's place for the whole day: a cover for each
+        // piece of that teacher's day, each naming them, in one change, so it is saved and undone as one.
+        // ACT-78: each carries the absent teacher's blocks the day was worked out from, so the door sees one removed since.
+        const { teacherId, standsInFor, date, pieces, blockIds } = change.standIn;
+        return (pieces ?? []).map((p, i) => ({
+            op: 'cover', ref: `cover${i}`, teacherId, ...(p.programId ? { programId: p.programId } : { roomId: p.roomId }), date, start: p.start, end: p.end, standsInFor,
+            standInBlocks: blockIds ?? []
+        }));
     }
     if (change?.type === 'whoOpens') {
         const what = change.add ? { add: change.add.id } : change.remove ? { remove: change.remove.id } : { everyone: change.everyone };

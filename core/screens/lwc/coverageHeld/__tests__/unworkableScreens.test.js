@@ -53,7 +53,7 @@ describe('ACT-2 a held day the rules can not plan says so on every screen, never
         const view = roundUp({ data: broken(), today: MONDAY, calendar: true });
         const monday = view.week.find((d) => d.date === MONDAY);
         expect(monday.facts.map((f) => f.text)).toEqual(["Check hours"]);
-        expect(monday.label).toBe(`Mon 7 Today, Monday, December 7: Check the center's opening hours in Setup.`);
+        expect(monday.label).toBe(`Mon 7 Today, Mon, Dec 7: Check the center's opening hours in Setup.`);
         const cell = view.month.days.find((d) => d.date === MONDAY);
         expect(cell.facts.map((f) => f.text)).toEqual(["Check hours"]);
         expect(cell.label).toContain(`Check the center's opening hours in Setup.`);

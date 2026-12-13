@@ -31,7 +31,8 @@
                 </template>
                 <p lwc:else class="kv-empty">{noneText}</p>
             </fieldset>
-            <div class="kv-actions">
+            <!-- SHOW-162 (D163): the normal gap between the list and its button. -->
+            <div class="kv-actions leavers-actions">
                 <button class="kv-button kv-focus" data-action="leavers" aria-disabled={noneTicked} onclick={askLeavers}>{leaversLabel}</button>
             </div>
             <!-- The question names the group, so it is read as the confirm button takes focus (as Kvell's other ask-first lines). -->

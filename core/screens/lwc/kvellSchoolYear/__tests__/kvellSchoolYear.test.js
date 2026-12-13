@@ -183,16 +183,16 @@ describe('SETUP-40 the school year', () => {
 
     test('SETUP-40 every mark is said in words on hover and to screen readers, today included', () => {
         const el = render();
-        expect(day(el, '2026-11-26').getAttribute('aria-label')).toBe('Thursday, November 26, 2026: Thanksgiving · Closed day');
+        expect(day(el, '2026-11-26').getAttribute('aria-label')).toBe('Thu, Nov 26, 2026: Thanksgiving · Closed day');
         expect(day(el, '2026-11-26').title).toBe(day(el, '2026-11-26').getAttribute('aria-label'));
-        expect(day(el, '2026-12-18').getAttribute('aria-label')).toBe('Friday, December 18, 2026: Pre-K trip: Pre-K is closed');
-        expect(day(el, '2026-12-24').getAttribute('aria-label')).toBe('Thursday, December 24, 2026: Early close · Closes at 1:00 PM');
-        expect(day(el, MONDAY).getAttribute('aria-label')).toBe('Monday, December 7, 2026, today: open as usual');
+        expect(day(el, '2026-12-18').getAttribute('aria-label')).toBe('Fri, Dec 18, 2026: Pre-K trip: Pre-K is closed');
+        expect(day(el, '2026-12-24').getAttribute('aria-label')).toBe('Thu, Dec 24, 2026: Early close · Closes at 1:00 PM');
+        expect(day(el, MONDAY).getAttribute('aria-label')).toBe('Mon, Dec 7, 2026, today: open as usual');
         expect(day(el, MONDAY).classList).toContain('day_today');
         // Today is marked on a day the center doesn't open too (a weekend), as a bold blue number.
         const weekend = render(center(), '2026-12-06');
         expect([...day(weekend, '2026-12-06').classList]).toEqual(['day', 'day_off', 'day_today']);
-        expect(day(weekend, '2026-12-06').title).toBe('Sunday, December 6, 2026, today: the center is closed on these days');
+        expect(day(weekend, '2026-12-06').title).toBe('Sun, Dec 6, 2026, today: the center is closed on these days');
     });
 
     test('SETUP-40 SHOW-156 D151 the year\'s special days are the Calendar\'s summary, in the right column under its heading card, a run of open days with the same one on one line (U13)', () => {
@@ -280,8 +280,8 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         expect(text(el, '.kv-side .year-notes-hint')).toBe('Choose a day to see or change it.');
         await click(el, '.day[data-date="2026-11-26"]');
         expect($(el, 'aside').className).toBe('side kv-panel kv-panel-open');
-        expect($(el, 'aside').getAttribute('aria-label')).toBe('Thursday, November 26, 2026: details');
-        expect(text(el, '.kv-panel-title')).toBe('Thursday, November 26, 2026');
+        expect($(el, 'aside').getAttribute('aria-label')).toBe('Thu, Nov 26, 2026: details');
+        expect(text(el, '.kv-panel-title')).toBe('Thu, Nov 26, 2026');
         expect(text(el, '.kv-panel-kind')).toBe('1 special day (past)');
         expect(focused(el)).toBe($(el, '.kv-panel-title'));
         expect(day(el, '2026-11-26').classList).toContain('kv-selected');
@@ -327,7 +327,7 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         await type($(el, '[data-special="label"]'), '');
         // Another day: the editor gives way without a word; nothing could be saved, so nothing is sent.
         await click(el, '.day[data-date="2026-12-09"]');
-        expect([text(el, '.kv-panel-title'), $(el, '.editor'), text(el, '.kv-status'), sent()]).toEqual(['Wednesday, December 9, 2026', null, '', []]);
+        expect([text(el, '.kv-panel-title'), $(el, '.editor'), text(el, '.kv-status'), sent()]).toEqual(['Wed, Dec 9, 2026', null, '', []]);
         // Back on the day, Add special day brings back what was kept.
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');

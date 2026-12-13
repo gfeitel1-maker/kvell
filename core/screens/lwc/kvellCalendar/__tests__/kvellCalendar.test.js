@@ -85,8 +85,8 @@ describe('calendar', () => {
         expect(days[0].querySelector('.tile')).toBeNull();
         expect(days.map((d) => facts(d, '.day-fact'))).toEqual([['1 absent', '1 under'], ['2 under'], ['2 under'], ['2 under'], ['2 under'], ['Closed day'], ['Closed day']]);
         // U18: the date said once, as the month says it, then the counts and the rooms under by name and time.
-        expect(days[0].getAttribute('aria-label')).toBe('Monday, December 7, Today: 1 room under, 1 teacher absent. Under: Toddlers, 9:00 AM to 11:00 AM');
-        expect(days[1].getAttribute('aria-label')).toMatch(/^Tuesday, December 8: /);
+        expect(days[0].getAttribute('aria-label')).toBe('Mon, Dec 7, Today: 1 room under, 1 teacher absent. Under: Toddlers, 9:00 AM to 11:00 AM');
+        expect(days[1].getAttribute('aria-label')).toMatch(/^Tue, Dec 8: /);
         // Today is the shared pill, the same as every week shows it; the week says who is out.
         expect(days[0].querySelector('.kv-today').textContent).toBe('Today');
         const handler = opened(el);
@@ -142,24 +142,24 @@ describe('calendar', () => {
         const byDate = (date) => cells.find((c) => c.dataset.date === date);
         expect(cells).toHaveLength(35);
         expect(byDate('2026-11-30').className).toBe('cell cell_outside');
-        expect(byDate('2026-12-01').getAttribute('aria-label')).toBe('Tuesday, December 1: not loaded yet');
+        expect(byDate('2026-12-01').getAttribute('aria-label')).toBe('Tue, Dec 1: not loaded yet');
         // U10: "1 under", not a bare number; the special day named, not a corner triangle.
-        expect([facts(byDate(MONDAY), '.cell-fact'), byDate(MONDAY).getAttribute('aria-label').startsWith('Monday, December 7, Today: ')]).toEqual([['1 absent', '1 under'], true]);
+        expect([facts(byDate(MONDAY), '.cell-fact'), byDate(MONDAY).getAttribute('aria-label').startsWith('Mon, Dec 7, Today: ')]).toEqual([['1 absent', '1 under'], true]);
         expect(byDate(MONDAY).className).toBe('cell kv-target kv-focus kv-mark-under');
         expect([facts(byDate(TUESDAY), '.cell-fact'), facts(byDate('2026-12-10'), '.cell-fact')]).toEqual([['Pajama day'], []]);
         // Today in the month is the shared kv-today pill too, named in words.
         expect([byDate(MONDAY).querySelector('.kv-today').textContent, byDate(TUESDAY).querySelector('.kv-today')]).toEqual(['Today', null]);
-        expect(byDate(TUESDAY).getAttribute('aria-label')).toBe('Tuesday, December 8: All covered. Pajama day');
+        expect(byDate(TUESDAY).getAttribute('aria-label')).toBe('Tue, Dec 8: All covered. Pajama day');
         expect(byDate('2026-12-09').className).toBe('cell kv-target kv-focus kv-mark-nolead');
-        expect(byDate('2026-12-09').getAttribute('aria-label')).toBe('Wednesday, December 9: 1 with no lead. Special day');
+        expect(byDate('2026-12-09').getAttribute('aria-label')).toBe('Wed, Dec 9: 1 with no lead. Special day');
         // The week marks special days as the month does, with their name, and says no lead only when there is some.
         const weekEl = render(data);
-        expect(weekEl.shadowRoot.querySelector('[data-card="week"]').getAttribute('aria-label')).toBe('Week, December 7 to 13, 2026');
+        expect(weekEl.shadowRoot.querySelector('[data-card="week"]').getAttribute('aria-label')).toBe('Week, Dec 7 to 13, 2026');
         const weekDays = all(weekEl, '.week .day');
         expect([weekDays[1].className, weekDays[1].querySelector('.day-special').textContent]).toEqual(['day kv-target kv-focus', 'Pajama day']);
-        expect(weekDays[1].getAttribute('aria-label')).toBe('Tuesday, December 8: All covered. Pajama day');
+        expect(weekDays[1].getAttribute('aria-label')).toBe('Tue, Dec 8: All covered. Pajama day');
         expect([weekDays[2].className, weekDays[2].querySelector('.day-special').textContent, facts(weekDays[2], '.day-fact')]).toEqual(['day kv-target kv-focus kv-mark-nolead', 'Special day', ['1 with no lead']]);
-        expect(weekDays[2].getAttribute('aria-label')).toBe('Wednesday, December 9: 1 with no lead. Special day');
+        expect(weekDays[2].getAttribute('aria-label')).toBe('Wed, Dec 9: 1 with no lead. Special day');
         expect(weekDays[0].querySelector('.day-special')).toBeNull();
         expect([weekDays[3].className, facts(weekDays[3], '.day-fact')]).toEqual(['day kv-target kv-focus', ['Not loaded yet']]);
         expect(byDate('2026-12-05').className).toContain('kv-mark-closed');
@@ -185,12 +185,12 @@ describe('calendar', () => {
         expect([facts(monday, '.day-fact'), facts(monday, '.day-room'), monday.getAttribute('aria-label')]).toEqual([
             ['1 absent', '1 under'],
             ['Toddlers9:00 AM to 10:00 AM and 1 more time'],
-            'Monday, December 7, Today: 1 room under, 1 teacher absent. Under: Toddlers, 9:00 AM to 10:00 AM and 1 more time'
+            'Mon, Dec 7, Today: 1 room under, 1 teacher absent. Under: Toddlers, 9:00 AM to 10:00 AM and 1 more time'
         ]);
         const cell = all(month(data), '.month .cell').find((c) => c.dataset.date === MONDAY);
         expect(facts(cell, '.cell-fact')).toEqual(['1 absent', '1 under']);
         const wednesday = all(el, '.week .day')[2];
-        expect([facts(wednesday, '.day-fact'), wednesday.querySelector('.day-room'), wednesday.getAttribute('aria-label')]).toEqual([['All covered'], null, 'Wednesday, December 9: All covered']);
+        expect([facts(wednesday, '.day-fact'), wednesday.querySelector('.day-room'), wednesday.getAttribute('aria-label')]).toEqual([['All covered'], null, 'Wed, Dec 9: All covered']);
     });
 
     test('SHOW-19 the calendar is right across months and years, on a Sunday, and with three or more rooms under', async () => {
@@ -230,7 +230,7 @@ describe('calendar', () => {
         const words = { room: 'class', rooms: 'classes', absent: 'away', closedDay: 'Day off', teacher: 'educator' };
         const el = render(smallCenter({ words, absences: [absent('t-ben', '09:00', '11:00')] }));
         const days = all(el, '.week .day');
-        expect(days[0].getAttribute('aria-label')).toBe('Monday, December 7, Today: 1 class under, 1 educator away. Under: Toddlers, 9:00 AM to 11:00 AM');
+        expect(days[0].getAttribute('aria-label')).toBe('Mon, Dec 7, Today: 1 class under, 1 educator away. Under: Toddlers, 9:00 AM to 11:00 AM');
         expect(days[5].getAttribute('aria-label')).toMatch(/: Day off$/);
         expect(facts(all(month(smallCenter({ words, absences: [absent('t-ben', '09:00', '11:00')] })), '.month .cell').find((c) => c.dataset.date === MONDAY), '.cell-fact')).toEqual(['1 away', '1 under']);
         expect(facts(days[0], '.day-fact')).toEqual(['1 away', '1 under']);
@@ -260,7 +260,7 @@ describe('calendar', () => {
         const snow = smallCenter({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's2', date: TUESDAY, closed: true, label: 'Snow day' }] } });
         const tuesday = all(render(snow), '.week .day')[1];
         expect([tuesday.className, tuesday.querySelector('.day-special').textContent, facts(tuesday, '.day-fact')]).toEqual(['day kv-target kv-focus kv-mark-closed', 'Snow day', ['Closed day']]);
-        expect(tuesday.getAttribute('aria-label')).toBe('Tuesday, December 8: closed day. Snow day');
+        expect(tuesday.getAttribute('aria-label')).toBe('Tue, Dec 8: closed day. Snow day');
     });
 
     test('SHOW-19 a room\'s need unknown is said in the week, not "All covered"', () => {
@@ -272,13 +272,13 @@ describe('calendar', () => {
     test('SHOW-19 SHOW-41 Coverage\'s date moves the week and the month; the calendar has no moves of its own', async () => {
         const el = render(smallCenter());
         const label = (node, card) => node.shadowRoot.querySelector(`[data-card="${card}"]`).getAttribute('aria-label');
-        expect([label(el, 'week'), el.shadowRoot.querySelector('[data-nav]'), el.shadowRoot.querySelector('[data-card="month"]'), el.kind, el.date]).toEqual(['Week, December 7 to 13, 2026', null, null, 'week', undefined]);
+        expect([label(el, 'week'), el.shadowRoot.querySelector('[data-nav]'), el.shadowRoot.querySelector('[data-card="month"]'), el.kind, el.date]).toEqual(['Week, Dec 7 to 13, 2026', null, null, 'week', undefined]);
         el.date = '2026-12-16';
         await Promise.resolve();
-        expect([label(el, 'week'), all(el, '.week .day')[0].dataset.date]).toEqual(['Week, December 14 to 20, 2026', '2026-12-14']);
+        expect([label(el, 'week'), all(el, '.week .day')[0].dataset.date]).toEqual(['Week, Dec 14 to 20, 2026', '2026-12-14']);
         el.date = '2026-12-06';
         await Promise.resolve();
-        expect(label(el, 'week')).toBe('Week, November 30 to December 6, 2026');
+        expect(label(el, 'week')).toBe('Week, Nov 30 to Dec 6, 2026');
         el.kind = 'month';
         el.date = '2027-01-08';
         await Promise.resolve();
@@ -289,7 +289,7 @@ describe('calendar', () => {
         expect(label(el, 'month')).toBe('Month, November 2026');
         el.kind = 'anything';
         await Promise.resolve();
-        expect(label(el, 'week')).toBe('Week, November 30 to December 6, 2026');
+        expect(label(el, 'week')).toBe('Week, Nov 30 to Dec 6, 2026');
     });
 
     test('SHOW-19 closed days have a solid edge on the sunken well, never dashes; month cells are one height', () => {
@@ -298,7 +298,7 @@ describe('calendar', () => {
         expect(own).toMatch(/\.day\.kv-mark-closed,\s*\.cell\.kv-mark-closed \{\s*background: var\(--kv-well\);/);
         expect(own).toMatch(/\.cell \{[^}]*\sheight: 72px;[^}]*overflow: hidden;/);
         const sat = all(month(smallCenter()), '.month .cell').find((c) => c.dataset.date === '2026-12-12');
-        expect([sat.classList.contains('kv-mark-closed'), sat.getAttribute('title')]).toEqual([true, 'Saturday, December 12: closed day']);
+        expect([sat.classList.contains('kv-mark-closed'), sat.getAttribute('title')]).toEqual([true, 'Sat, Dec 12: closed day']);
     });
 
     test('SHOW-19 dates shown that the records don\'t hold are asked for, once, through the frame', async () => {

@@ -17,7 +17,7 @@ describe('IMPORT-4 the template', () => {
     test('IMPORT-4 IMPORT-31 four sheets with their column names and example rows (a substitute on Teachers), which an import leaves out', async () => {
         const sheets = templateSheets(undefined);
         expect(sheets.map((s) => s.name)).toEqual(['Age groups', 'Rooms', 'Teachers', 'Usual week']);
-        expect(sheets.map((s) => s.columns.map((c) => c.header))).toEqual([AGE, ROOMS, TEACHERS, [...WEEK, 'Repeats', 'First date', 'Dates']]);
+        expect(sheets.map((s) => s.columns.map((c) => c.header))).toEqual([AGE, ROOMS, TEACHERS, [...WEEK, 'Repeats', 'Dates']]);
         // Written, read back by Kvell's own reader, and imported: the example rows only say they were left out.
         const read = await readSpreadsheet('template.xlsx', writeWorkbook(sheets));
         const p = planImport({ files: [read], data: empty(), today: MONDAY, answers: {} });
@@ -232,7 +232,7 @@ describe('IMPORT-9 questions instead of guesses, each asked once and remembered 
         const sheets = { Teachers: [TEACHERS, ['Eli Newman', 'Asst'], ['Fay Rowe', 'asst']], 'Usual week': [WEEK, ['Ana Example', 'Tuesday', 'Duty', null, '08:00', '09:00']] };
         const asked = plan(sheets);
         expect(asked.questions.map((q) => [q.id, q.choices.map((c) => c.value), q.rows])).toEqual([
-            ['role:asst', ['lead', 'assistant', 'float', 'substitute'], [2, 3]],
+            ['role:asst', ['lead', 'assistant', 'float', 'substitute', 'admin'], [2, 3]],
             ['kind:duty', ['room', 'break', 'planning', 'onShift', 'available'], [2]]
         ]);
         const p = plan(sheets, { answers: { 'role:asst': 'assistant', 'kind:duty': 'onShift' } });
@@ -277,7 +277,7 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
     test('IMPORT-10 teacher values', () => {
         const p = plan({ Teachers: [TEACHERS, ['Eli Newman', null], ['Fay Rowe', 'Lead', 'sometimes'], ['Gil Park', 'Lead', null, 'gil at example', 'x'.repeat(41)], ['x'.repeat(81), 'Lead'], [null, 'Lead'], ['Hal Ross', 'Lead', null, null, null, 'maybe'], ['Eli Newman', 'Lead']] }, { data: empty() });
         expect(texts(section(p, 'teachers').problems)).toEqual([
-            'Row 2: "Eli Newman" has no role. Write lead, assistant, float or substitute.',
+            'Row 2: "Eli Newman" has no role. Write lead, assistant, float, substitute or admin.',
             'Row 3: "sometimes" in Qualified as lead isn\'t yes or no.',
             'Row 4: "gil at example" isn\'t an email address Kvell can use, so it was left out.',
             'Row 4: the mobile number is longer than 40 characters, so it was left out.',
@@ -505,7 +505,7 @@ describe('IMPORT-33 a one-sheet roster adds the teachers and places them', () =>
         const s = section(p, 'roster');
         expect(s.waiting).toEqual([3, 4]);
         expect(texts(s.problems)).toEqual([
-            'Row 5: "Fay Rowe" has no role. Write lead, assistant, float or substitute.',
+            'Row 5: "Fay Rowe" has no role. Write lead, assistant, float, substitute or admin.',
             'Row 6: skipped, because "Fay Rowe" wasn\'t added (Roster, row 5).',
             "Row 7: Gus Hale's role and email differ from Teachers, row 2, so Kvell used Teachers, row 2."
         ]);
@@ -572,6 +572,13 @@ describe('IMPORT-34 where a roster places each teacher', () => {
         expect(p.steps.teachers.map((x) => [x.record.name, x.record.role])).toEqual([['Sam Sub', 'substitute'], ['Sue Sub', 'substitute'], ['Eli Newman', 'lead']]);
         expect(blocksOf(p)).toEqual([['r-pre', 5, '07:00', '18:00']]);
         expect(texts(section(p, 'roster').problems)).toEqual(["Row 4: no room, so Eli Newman isn't placed."]);
+    });
+
+    test('IMPORT-41 TEACH-61 an admin is read from Admin, Administrator or Director, and needs no room, as a substitute (D163)', () => {
+        const p = plan({ Roster: [ROSTER, ['Ida Office', 'Admin'], ['Ira Office', 'Director', 'Pre-K', 'Fri'], ['Isa Office', 'administrator']] }, { data: smallCenter({ usualBlocks: [] }) });
+        expect(p.steps.teachers.map((x) => [x.record.name, x.record.role])).toEqual([['Ida Office', 'admin'], ['Ira Office', 'admin'], ['Isa Office', 'admin']]);
+        expect(blocksOf(p)).toEqual([['r-pre', 5, '07:00', '18:00']]);
+        expect(texts(section(p, 'roster').problems)).toEqual([]);
     });
 
     test('IMPORT-34 with no times and a center with no hours yet, the teachers are added and nobody is placed, said once', () => {
@@ -843,61 +850,84 @@ describe('IMPORT-33 IMPORT-34 IMPORT-35 a roster never makes up a week Kvell alr
     });
 });
 
-describe('IMPORT-37 how a row repeats, and availability (D154)', () => {
-    const REPEAT_WEEK = [...WEEK, 'Repeats', 'First date', 'Dates'];
-    const ROSTER = ['Name', 'Role', 'Room', 'Days', 'Starts', 'Ends', 'Repeats', 'First date', 'Dates'];
+describe('IMPORT-37 how a row repeats, and availability (D154, D163)', () => {
+    const REPEAT_WEEK = [...WEEK, 'Repeats', 'Dates'];
+    const ROSTER = ['Name', 'Role', 'Room', 'Days', 'Starts', 'Ends', 'Repeats', 'Dates'];
     const data = () => smallCenter({ usualBlocks: [] });
     const blocks = (p) => p.steps.blocks.map((x) => x.block);
 
-    test('IMPORT-37 R36 every week by default, every 2, 3 or 4 weeks from a first date, or on chosen dates (no days needed)', () => {
+    test('IMPORT-37 R36 every week by default, or on chosen dates (no days needed)', () => {
         const p = plan({
             'Usual week': [
                 REPEAT_WEEK,
                 ['Ana Example', 'Mon', 'Room', 'Toddlers', '08:00', '12:00'],
-                ['Ben Sample', 'Tue', 'Room', 'Toddlers', '08:00', '12:00', 'Every other week', '12/8/2026'],
-                ['Cara Float', 'Wed', 'Room', 'Pre-K', '08:00', '12:00', 'every 3 weeks', '12/9/2026'],
-                ['Dov Test', null, 'Room', 'Pre-K', '13:00', '15:00', 'On chosen dates', null, '12/22/2026, Dec 15, 2026']
+                ['Ben Sample', 'Tue', 'Room', 'Toddlers', '08:00', '12:00', 'Every week'],
+                ['Dov Test', null, 'Room', 'Pre-K', '13:00', '15:00', 'On chosen dates', '12/22/2026, Dec 15, 2026']
             ]
         }, { data: data() });
         expect(texts(section(p, 'usualWeek').problems)).toEqual([]);
-        expect(blocks(p).map((b) => [b.teacher.id, b.weekday, b.repeats, b.firstDate, b.dates])).toEqual([
-            ['t-ana', 1, undefined, undefined, undefined],
-            ['t-ben', 2, 'every2', '2026-12-08', undefined],
-            ['t-cara', 3, 'every3', '2026-12-09', undefined],
-            ['t-dov', null, 'dates', undefined, ['2026-12-15', '2026-12-22']]
+        expect(blocks(p).map((b) => [b.teacher.id, b.weekday, b.repeats, b.dates])).toEqual([
+            ['t-ana', 1, undefined, undefined],
+            ['t-ben', 2, undefined, undefined],
+            ['t-dov', null, 'dates', ['2026-12-15', '2026-12-22']]
         ]);
         expect(texts(section(p, 'usualWeek').adds)).toEqual([
             "Row 2: add Ana Example's Monday, Toddlers 8:00 AM to 12:00 PM.",
-            "Row 3: add Ben Sample's Tuesday, Toddlers 8:00 AM to 12:00 PM, every 2 weeks from Tue, Dec 8.",
-            "Row 4: add Cara Float's Wednesday, Pre-K 8:00 AM to 12:00 PM, every 3 weeks from Wed, Dec 9.",
-            "Row 5: add Dov Test's chosen dates, Pre-K 1:00 PM to 3:00 PM, on Tue, Dec 15 and Tue, Dec 22."
+            "Row 3: add Ben Sample's Tuesday, Toddlers 8:00 AM to 12:00 PM.",
+            "Row 4: add Dov Test's chosen dates, Pre-K 1:00 PM to 3:00 PM, on Tue, Dec 15 and Tue, Dec 22."
         ]);
     });
 
-    test('IMPORT-37 a repeat word Kvell doesn\'t know is asked, never guessed; a rotation needs its first date; dates must be dates; what a repeat doesn\'t use is said', () => {
+    test('IMPORT-37 IMPORT-40 a repeat word Kvell doesn\'t know is asked, never guessed; every 2, 3 or 4 weeks isn\'t read and is said, never made every week; dates must be dates', () => {
         const sheets = {
             'Usual week': [
                 REPEAT_WEEK,
-                ['Ana Example', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', 'Biweekly', '12/7/2026'],
+                ['Ana Example', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', 'Sometimes'],
                 ['Ben Sample', 'Tue', 'Room', 'Toddlers', '08:00', '12:00', 'Every 2 weeks'],
-                ['Cara Float', null, 'Room', 'Pre-K', '08:00', '12:00', 'On chosen dates', null, 'soon, 12/9/2026'],
-                ['Dov Test', 'Fri', 'Room', 'Pre-K', '08:00', '12:00', 'Every week', '12/11/2026']
+                ['Cara Float', null, 'Room', 'Pre-K', '08:00', '12:00', 'On chosen dates', 'soon, 12/9/2026'],
+                ['Dov Test', 'Fri', 'Room', 'Pre-K', '08:00', '12:00', 'every other week'],
+                ['Ana Example', 'Thu', 'Room', 'Pre-K', '08:00', '12:00', 'Every 4 weeks']
             ]
         };
         const asked = plan(sheets, { data: data() });
         expect(asked.questions.map((q) => [q.id, q.text, q.choices.map((c) => c.value)])).toEqual([
-            ['repeats:biweekly', 'How often does "Biweekly" on the Usual week sheet repeat?', ['weekly', 'every2', 'every3', 'every4', 'dates']]
+            ['repeats:sometimes', 'How often does "Sometimes" on the Usual week sheet repeat?', ['weekly', 'dates']]
         ]);
         expect(texts(section(asked, 'usualWeek').problems)).toEqual([
-            'Row 3: every 2 weeks needs a First date: the first date it happens. The row was left out.',
+            'Row 3: "Every 2 weeks" isn\'t read: Kvell repeats a usual schedule every week, or on chosen dates. The row was left out.',
             'Row 4: "soon" isn\'t a date Kvell can read. Write dates like 9/8/2026, separated by commas. The row was left out.',
-            'Row 5: a First date is only read for every 2, 3 or 4 weeks, so Kvell left out "12/11/2026".'
+            'Row 5: "every other week" isn\'t read: Kvell repeats a usual schedule every week, or on chosen dates. The row was left out.',
+            'Row 6: "Every 4 weeks" isn\'t read: Kvell repeats a usual schedule every week, or on chosen dates. The row was left out.'
         ]);
-        const answered = plan(sheets, { data: data(), answers: { 'repeats:biweekly': 'every2' } });
-        expect(blocks(answered).map((b) => [b.teacher.id, b.repeats, b.firstDate])).toEqual([
-            ['t-ana', 'every2', '2026-12-07'],
-            ['t-dov', undefined, undefined]
+        const answered = plan(sheets, { data: data(), answers: { 'repeats:sometimes': 'weekly' } });
+        expect(blocks(answered).map((b) => [b.teacher.id, b.repeats])).toEqual([['t-ana', undefined]]);
+    });
+
+    test('IMPORT-42 an older sheet\'s Rotation and First date columns are still read: a filled one is left out and said, never made every week', () => {
+        const p = plan({
+            'Usual week': [
+                ['Teacher', 'Days', 'What', 'Room', 'Starts', 'Ends', 'Rotation', 'Rotation start'],
+                ['Ana Example', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', 'Every week', ''],
+                ['Ben Sample', 'Tue', 'Room', 'Toddlers', '08:00', '12:00', 'Fortnightly', ''],
+                ['Dov Test', 'Fri', 'Room', 'Pre-K', '08:00', '12:00', '', '9/8/2026']
+            ],
+            Roster: [
+                [...ROSTER.slice(0, 6), 'Cycle start'],
+                ['Eli Newman', 'Lead', 'Pre-K', 'Tue', '08:00', '12:00', '12/1/2026']
+            ]
+        }, { data: data() });
+        expect(texts(section(p, 'usualWeek').problems)).toEqual([
+            'Row 3: "Fortnightly" isn\'t read: Kvell repeats a usual schedule every week, or on chosen dates. The row was left out.',
+            'Row 4: A first date ("9/8/2026") isn\'t read: Kvell repeats a usual schedule every week, or on chosen dates, with no rotation. The row was left out.'
         ]);
+        expect(texts(section(p, 'roster').problems)).toEqual(['Row 2: A first date ("12/1/2026") isn\'t read: Kvell repeats a usual schedule every week, or on chosen dates, with no rotation. The row was left out.']);
+        expect(blocks(p).map((b) => [b.teacher.id, b.weekday])).toEqual([['t-ana', 1]]);
+    });
+
+    test('IMPORT-42 the template has no First date column', () => {
+        const week = templateSheets().find((t) => t.name === 'Usual week');
+        expect(week.columns.map((c) => c.header)).not.toContain('First date');
+        expect(week.columns).toHaveLength(week.rows[0].length);
     });
 
     test('IMPORT-37 R37 "Available" is read as what a row is: it takes no room', () => {
@@ -910,60 +940,32 @@ describe('IMPORT-37 how a row repeats, and availability (D154)', () => {
         expect(texts(section(p, 'usualWeek').adds)).toEqual(["Row 2: add Cara Float's Monday and Wednesday, available 8:00 AM to 12:00 PM."]);
     });
 
-    test('IMPORT-37 a roster row on chosen dates, or rotating, places on those weeks only; two rotations on other weeks don\'t overlap', () => {
+    test('IMPORT-37 IMPORT-40 a roster row on chosen dates places on those dates only; one every 2 weeks isn\'t read', () => {
         const p = plan({
             Roster: [
                 ROSTER,
-                ['Eli Newman', 'Lead', 'Toddlers', 'Mon', '08:00', '12:00', 'Every 2 weeks', '12/7/2026'],
-                ['Eli Newman', 'Lead', 'Pre-K', 'Mon', '08:00', '12:00', 'Every 2 weeks', '12/14/2026'],
-                ['Fay Rowe', 'Lead', 'Pre-K', null, '08:00', '12:00', 'On chosen dates', null, '12/9/2026']
+                ['Eli Newman', 'Lead', 'Toddlers', 'Mon', '08:00', '12:00'],
+                ['Eli Newman', 'Lead', 'Pre-K', 'Tue', '08:00', '12:00', 'Every 2 weeks'],
+                ['Fay Rowe', 'Lead', 'Pre-K', null, '08:00', '12:00', 'On chosen dates', '12/9/2026']
             ]
         }, { data: data() });
-        expect(texts(section(p, 'roster').problems)).toEqual([]);
-        expect(blocks(p).map((b) => [b.teacher.name, b.room.id, b.weekday, b.repeats, b.firstDate ?? b.dates])).toEqual([
-            ['Eli Newman', 'r-tod', 1, 'every2', '2026-12-07'],
-            ['Eli Newman', 'r-pre', 1, 'every2', '2026-12-14'],
+        expect(texts(section(p, 'roster').problems)).toEqual(['Row 3: "Every 2 weeks" isn\'t read: Kvell repeats a usual schedule every week, or on chosen dates. The row was left out.']);
+        expect(blocks(p).map((b) => [b.teacher.name, b.room.id, b.weekday, b.repeats, b.dates])).toEqual([
+            ['Eli Newman', 'r-tod', 1, undefined, undefined],
             ['Fay Rowe', 'r-pre', null, 'dates', ['2026-12-09']]
         ]);
-        const meet = plan({
-            Roster: [ROSTER, ['Eli Newman', 'Lead', 'Toddlers', 'Mon', '08:00', '12:00', 'Every 2 weeks', '12/7/2026'], ['Eli Newman', 'Lead', 'Pre-K', 'Mon', '08:00', '12:00', 'Every 2 weeks', '12/21/2026']]
-        }, { data: data() });
-        expect(texts(section(meet, 'roster').problems)).toEqual(["Rows 2 and 3: Eli Newman would be in Toddlers and Pre-K at the same time, so rows 2 and 3 aren't placed. Add days or times to place them."]);
-    });
-
-    test('IMPORT-37 R36 a row\'s days of one rotation that first land in different weeks are said apart, each from the date it lands on, with the year when it isn\'t this one', () => {
-        // Monday to Friday every 2 weeks from Wednesday Dec 9: Wednesday to Friday land that week, Monday and Tuesday two weeks on.
-        const p = plan({ 'Usual week': [REPEAT_WEEK, ['Ben Sample', 'Mon to Fri', 'Room', 'Toddlers', '08:00', '12:00', 'Every 2 weeks', '12/9/2026']] }, { data: data() });
-        expect(texts(section(p, 'usualWeek').adds)).toEqual([
-            "Row 2: add Ben Sample's Monday and Tuesday, Toddlers 8:00 AM to 12:00 PM, every 2 weeks from Mon, Dec 21.",
-            "Row 2: add Ben Sample's Wednesday to Friday, Toddlers 8:00 AM to 12:00 PM, every 2 weeks from Wed, Dec 9."
-        ]);
-        const next = plan({ 'Usual week': [REPEAT_WEEK, ['Ben Sample', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', 'Every 3 weeks', '12/31/2026']] }, { data: data() });
-        expect(texts(section(next, 'usualWeek').adds)).toEqual(["Row 2: add Ben Sample's Monday, Toddlers 8:00 AM to 12:00 PM, every 3 weeks from Mon, Jan 18, 2027."]);
-    });
-
-    test('IMPORT-37 R36 a rotation Kvell holds is the same when it lands on the same dates, whatever first date is typed; a different first Monday is a change', () => {
-        const held = () => smallCenter({ usualBlocks: [{ id: 'k1', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:00', end: '12:00', repeats: 'every2', firstDate: '2026-12-08' }] });
-        const row = (first) => ({ 'Usual week': [REPEAT_WEEK, ['Ben Sample', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', 'Every 2 weeks', first]] });
-        // Held from Tuesday Dec 8: its first Monday is Dec 21, as a first date of Dec 21 says.
-        const same = plan(row('12/21/2026'), { data: held() });
-        expect([same.steps.blocks, same.questions]).toEqual([[], []]);
-        expect(texts(section(same, 'usualWeek').same)).toEqual(["Row 2: Ben Sample's Monday, Toddlers 8:00 AM to 12:00 PM, every 2 weeks from Mon, Dec 21"]);
-        // From Dec 14 it lands on the other weeks: a different week, asked about.
-        const other = plan(row('12/14/2026'), { data: held() });
-        expect(other.questions.map((q) => q.id)).toEqual(['week:t-ben']);
     });
 
     test('IMPORT-37 what Kvell saves carries the repeat, and is found again once saved (IMPORT-15)', () => {
-        const p = plan({ 'Usual week': [REPEAT_WEEK, ['Ben Sample', 'Tue', 'Room', 'Toddlers', '08:00', '12:00', 'Every 2 weeks', '12/8/2026']] }, { data: data() });
+        const p = plan({ 'Usual week': [REPEAT_WEEK, ['Ben Sample', null, 'Room', 'Toddlers', '08:00', '12:00', 'On chosen dates', '12/8/2026']] }, { data: data() });
         const { changes } = phaseChanges('blocks', p, data());
         expect(changes.map((c) => c.record)).toEqual([
-            { teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 2, start: '08:00', end: '12:00', effectiveFrom: MONDAY, effectiveUntil: null, repeats: 'every2', firstDate: '2026-12-08' }
+            { teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: null, start: '08:00', end: '12:00', effectiveFrom: MONDAY, effectiveUntil: null, repeats: 'dates', dates: ['2026-12-08'] }
         ]);
         const saved = (repeat) => ({ ...data(), usualBlocks: [{ id: 'new1', ...changes[0].record, ...repeat }] });
         expect(phaseOutcome('blocks', p, saved({}), changes)).toEqual({ saved: [2], notSaved: [] });
-        // Saved every week instead: not what was asked, so not counted as saved.
-        expect(phaseOutcome('blocks', p, saved({ repeats: 'weekly', firstDate: null }), changes)).toEqual({ saved: [], notSaved: [2] });
+        // Saved on other dates instead: not what was asked, so not counted as saved.
+        expect(phaseOutcome('blocks', p, saved({ dates: ['2026-12-15'] }), changes)).toEqual({ saved: [], notSaved: [2] });
     });
 });
 
@@ -1039,11 +1041,11 @@ describe('IMPORT-39 a new school year: the import takes effect from its first da
         expect(phaseOutcome('blocks', p, after, changes)).toEqual({ saved: [2], notSaved: [] });
     });
 
-    test('IMPORT-39 D154 a roster in a new school year: rotations keep the first date given, every block starts on the first day', () => {
-        const ROSTER = ['Name', 'Role', 'Room', 'Days', 'Starts', 'Ends', 'Repeats', 'First date'];
+    test('IMPORT-39 D154 a roster in a new school year: chosen dates are kept, every block starts on the first day', () => {
+        const ROSTER = ['Name', 'Role', 'Room', 'Days', 'Starts', 'Ends', 'Repeats', 'Dates'];
         const data = smallCenter({ usualBlocks: [] });
-        const p = newYear({ Roster: [ROSTER, ['Ben Sample', 'Assistant', 'Toddlers', 'Tue', '08:00', '12:00', 'Every other week', '12/8/2026']] }, { data });
-        expect(strip(phaseChanges('blocks', p, data).changes).map((c) => [c.record.effectiveFrom, c.record.repeats, c.record.firstDate])).toEqual([[FIRST, 'every2', '2026-12-08']]);
+        const p = newYear({ Roster: [ROSTER, ['Ben Sample', 'Assistant', 'Toddlers', null, '08:00', '12:00', 'On chosen dates', '1/12/2027']] }, { data });
+        expect(strip(phaseChanges('blocks', p, data).changes).map((c) => [c.record.effectiveFrom, c.record.repeats, c.record.dates])).toEqual([[FIRST, 'dates', ['2027-01-12']]]);
     });
 
     test('IMPORT-39 with no first day, or one before today, the import takes effect from today as always', () => {

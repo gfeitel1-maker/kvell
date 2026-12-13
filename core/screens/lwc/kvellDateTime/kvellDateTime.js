@@ -189,10 +189,7 @@ const format = (options) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', 
 const FORMATS = {
     short: format({ weekday: 'short', month: 'short', day: 'numeric' }),
     shortYear: format({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
-    long: format({ weekday: 'long', month: 'long', day: 'numeric' }),
-    longYear: format({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
     monthDay: format({ month: 'short', day: 'numeric' }),
-    monthDayLong: format({ month: 'long', day: 'numeric' }),
     monthYear: format({ month: 'long', year: 'numeric' }),
     weekday: format({ weekday: 'long' })
 };
@@ -215,14 +212,17 @@ export function shortDateYear(date) {
     return said(date, 'shortYear');
 }
 
-/** "Tuesday, December 8", as a sentence or heading names a day; with ", 2027" when `today` is given and it isn't this year. */
+/**
+ * As a sentence or heading names a day. D161: dates are written short, "Mar 1" style, so this is
+ * shortDate: "Tue, Dec 8"; with ", 2027" when `today` is given and it isn't this year.
+ */
 export function longDate(date, today) {
-    return said(date, otherYear(date, today) ? 'longYear' : 'long');
+    return shortDate(date, today);
 }
 
-/** "Tuesday, December 8, 2026": a day in full, always with its year (printed plans, a calendar's days, the connector). */
+/** A day always with its year (printed plans, a calendar's days, the connector), short (D161): "Tue, Dec 8, 2026". */
 export function fullDate(date) {
-    return said(date, 'longYear');
+    return said(date, 'shortYear');
 }
 
 /** "Dec 8": the month and day alone. */
@@ -241,13 +241,13 @@ export function weekdayName(date) {
 }
 
 /**
- * A week's dates as both week views and the app's bar name them: "December 7 to 13, 2026"; across
- * months "November 30 to December 6, 2026"; across years both years (ROOMS-8, TEACH-13).
+ * A week's dates as both week views and the app's bar name them: "Dec 7 to 13, 2026"; across
+ * months "Nov 30 to Dec 6, 2026"; across years both years (ROOMS-8, TEACH-13).
  */
 export function weekLabel(first, last) {
     const [y1, m1] = first.split('-');
     const [y2, m2] = last.split('-');
-    const day = (date) => said(date, 'monthDayLong');
+    const day = (date) => said(date, 'monthDay');
     if (y1 !== y2) return `${day(first)}, ${y1} to ${day(last)}, ${y2}`;
     if (m1 !== m2) return `${day(first)} to ${day(last)}, ${y2}`;
     return `${day(first)} to ${Number(last.slice(8))}, ${y2}`;

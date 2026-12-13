@@ -24,10 +24,10 @@ afterEach(() => {
 
 describe('SHOW-149 the heading card: the screen\'s title, its day, the location, the search and Undo', () => {
     test('the title, the day where there is one, Undo saying what it would undo, the search and the frame\'s note', () => {
-        const el = render({ day: 'Monday, December 7, 2026', undoDisabled: 'false', undoTitle: 'Undo: Added a cover', note: 'Undone.' });
+        const el = render({ day: 'Mon, Dec 7, 2026', undoDisabled: 'false', undoTitle: 'Undo: Added a cover', note: 'Undone.' });
         const undo = $(el, '[data-action="undo"]');
         expect([$(el, 'h1').textContent, $(el, '.day').textContent, undo.getAttribute('aria-label'), undo.getAttribute('aria-disabled'), Boolean($(el, 'c-kvell-search')), $(el, '[data-note="frame"]').textContent])
-            .toEqual(['Rooms', 'Monday, December 7, 2026', 'Undo: Added a cover', 'false', true, 'Undone.']);
+            .toEqual(['Rooms', 'Mon, Dec 7, 2026', 'Undo: Added a cover', 'false', true, 'Undone.']);
         const undone = listen(el, 'undo');
         undo.click();
         expect(undone).toHaveBeenCalledTimes(1);

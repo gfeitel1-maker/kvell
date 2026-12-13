@@ -136,3 +136,19 @@ describe('HIST-1 HIST-3 the save sequence', () => {
         expect(saver.undoable()).toBeNull();
     });
 });
+
+describe('ACT-76 a stand-in through the save sequence', () => {
+    test('ACT-76 one change, one door call with its cover steps and label, read again around its day, and offered to Undo as one', async () => {
+        const data = { ...DATA, teachers: [{ id: 't1', name: 'Ana Example' }, { id: 't2', name: 'Ida Office' }] };
+        const { door, calls } = adapter();
+        door.held = () => ({ data, seen: '2026-12-07T14:00:00.000Z' });
+        const saver = saveSequence(door, { now: () => 1 });
+        const pieces = [{ roomId: 'r1', start: '07:00', end: '12:00' }, { roomId: 'r1', start: '12:30', end: '18:00' }];
+        const result = await saver.save({ type: 'standIn', standIn: { teacherId: 't2', standsInFor: 't1', date: '2026-12-08', pieces } });
+        expect(result).toMatchObject({ ok: true, entryIds: ['e1'] });
+        expect(door.apply).toHaveBeenCalledTimes(1);
+        expect(door.apply.mock.calls[0][0].steps.map((s) => [s.op, s.standsInFor, s.start])).toEqual([['cover', 't1', '07:00'], ['cover', 't1', '12:30']]);
+        expect(calls.slice(0, 2)).toEqual([['apply', 'Put Ida Office in for Ana Example on Tue, Dec 8'], ['reload', '2026-12-08', false]]);
+        expect(saver.undoable()).toEqual({ label: 'Put Ida Office in for Ana Example on Tue, Dec 8' });
+    });
+});

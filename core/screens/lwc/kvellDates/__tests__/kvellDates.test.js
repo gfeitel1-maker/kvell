@@ -1,7 +1,7 @@
 import { readRequest, readableText, closestReason, requestReason } from 'c/kvellDates';
 import { weekLabel } from 'c/kvellDateTime';
 
-// Monday, December 7, 2026. Every address and name here is invented.
+// Mon, Dec 7, 2026. Every address and name here is invented.
 const TODAY = '2026-12-07';
 const TEACHERS = [
     { id: 't-ana', email: 'Ana.Example@Center.test' },
@@ -64,7 +64,7 @@ describe('LEAVE-2 which days', () => {
     });
 
     test('LEAVE-2 D82 "next Tuesday" sent on a Sunday is the coming Tuesday: weeks run Monday to Sunday', () => {
-        // Sunday, December 6, 2026: next week starts the next day, so its Tuesday is two days later.
+        // Sun, Dec 6, 2026: next week starts the next day, so its Tuesday is two days later.
         expect(dates('Out next Tuesday', '2026-12-06')).toEqual(['2026-12-08', null]);
         expect(dates('Out Tuesday', '2026-12-06')).toEqual(['2026-12-08', null]);
         expect(dates('Out Tuesday next week', '2026-12-06')).toEqual(['2026-12-08', null]);
@@ -129,7 +129,7 @@ describe('LEAVE-2 which days', () => {
     });
 
     test('"sat" and "sun" are everyday words too: read as days only with a sign they are', () => {
-        // Sunday, December 6, 2026: a sick note's first day must not jump to the weekend.
+        // Sun, Dec 6, 2026: a sick note's first day must not jump to the weekend.
         expect(dates('I sat up all night with a fever, I will not be in today', '2026-12-06')).toEqual(['2026-12-06', null]);
         expect(dates('I am sick. My kids sat with me. Out Dec 9', '2026-12-06')).toEqual(['2026-12-09', null]);
         expect(dates('Too much sun yesterday, I am sick, out tomorrow', '2026-12-06')).toEqual(['2026-12-07', null]);
@@ -161,7 +161,7 @@ describe('LEAVE-2 which days', () => {
 
     test('the date an email was sent is never read as a day off; "tomorrow" counts from it', () => {
         expect(dates('Date: Fri, 4 Dec 2026 08:14:00 -0500\nSubject: out\n\nI will be out tomorrow')).toEqual(['2026-12-05', null]);
-        expect(dates('Sent: Friday, December 4, 2026 8:14 AM\nTo: office@center.test\n\nOut Monday')).toEqual([TODAY, null]);
+        expect(dates('Sent: Fri, Dec 4, 2026 8:14 AM\nTo: office@center.test\n\nOut Monday')).toEqual([TODAY, null]);
         // A sent date after today (a wrong clock) is ignored; so is one with no year.
         expect(dates('Date: Thu, 10 Dec 2026 08:14\n\nout tomorrow')).toEqual(['2026-12-08', null]);
         expect(dates('Date: Friday Dec 4\n\nout tomorrow')).toEqual(['2026-12-08', null]);
@@ -381,14 +381,14 @@ describe('LEAVE-1 LEAVE-2 header lines count only where an email has them', () =
         expect(dates('From: ana.example@center.test\n\nName: Ana\nDate: Friday Dec 11\nReason: sick')).toEqual(['2026-12-11', null]);
         expect(read('From: Dec 21\nTo: Dec 23')).toMatchObject({ from: null, startDate: '2026-12-21', endDate: '2026-12-23' });
         // A From line that is not a date starts an email's headers anywhere (Outlook, pasted).
-        expect(dates('Please see below\n\nFrom: Ana Example\nSent: Tuesday, December 1, 2026 7:00 AM\nTo: Office\nSubject: out\n\nOut tomorrow')).toEqual(['2026-12-02', null]);
+        expect(dates('Please see below\n\nFrom: Ana Example\nSent: Tue, Dec 1, 2026 7:00 AM\nTo: Office\nSubject: out\n\nOut tomorrow')).toEqual(['2026-12-02', null]);
         expect(read('See below\n\nFrom: Ben <ben@center.test>\nDate: Fri, 4 Dec 2026 10:00\nTo: office@center.test\n\nOut tomorrow')).toMatchObject({ teacherId: 't-ben', startDate: '2026-12-05' });
     });
 
     test('B12: in a forwarded email, "tomorrow" counts from the teacher\'s own email', () => {
         const g = read('From: director@center.test\nDate: Fri, 4 Dec 2026 10:00:00 -0500\n\nFYI\n\n---------- Forwarded message ---------\nFrom: Ana <ana.example@center.test>\nDate: Tue, 1 Dec 2026 07:00:00 -0500\nSubject: out\n\nI will be out tomorrow');
         expect([g.teacherId, g.startDate]).toEqual(['t-ana', '2026-12-02']);
-        const outlook = read('From: office@center.test\nDate: Fri, 4 Dec 2026 10:00\n\n________________________________\nFrom: Ben <ben@center.test>\nSent: Tuesday, December 1, 2026 7:00 AM\n\nOut tomorrow');
+        const outlook = read('From: office@center.test\nDate: Fri, 4 Dec 2026 10:00\n\n________________________________\nFrom: Ben <ben@center.test>\nSent: Tue, Dec 1, 2026 7:00 AM\n\nOut tomorrow');
         expect([outlook.teacherId, outlook.startDate]).toEqual(['t-ben', '2026-12-02']);
         // No date with the teacher's From line: the first one given.
         expect(read('From: office@center.test\nDate: Fri, 4 Dec 2026 10:00\n\n-----Original Message-----\nFrom: Ben <ben@center.test>\n\nOut tomorrow').startDate).toBe('2026-12-05');
@@ -457,7 +457,7 @@ describe('LEAVE-2 more ways days are written', () => {
     });
 
     test('Outlook\'s "Sent:" line with its year is the date the email was sent', () => {
-        expect(dates('Sent: Friday, December 4, 2026 8:14 AM\nTo: office@center.test\n\nOut tomorrow')).toEqual(['2026-12-05', null]);
+        expect(dates('Sent: Fri, Dec 4, 2026 8:14 AM\nTo: office@center.test\n\nOut tomorrow')).toEqual(['2026-12-05', null]);
     });
 });
 
@@ -552,9 +552,9 @@ describe('LEAVE-6 LEAVE-13 a large broken file is read quickly', () => {
 
 describe('ROOMS-8 TEACH-13 a week is named by its dates the same way on both week views', () => {
     test('one month says it once; across months both months; across years both years', () => {
-        expect(weekLabel('2026-12-07', '2026-12-13')).toBe('December 7 to 13, 2026');
-        expect(weekLabel('2026-11-30', '2026-12-06')).toBe('November 30 to December 6, 2026');
-        expect(weekLabel('2026-12-28', '2027-01-03')).toBe('December 28, 2026 to January 3, 2027');
+        expect(weekLabel('2026-12-07', '2026-12-13')).toBe('Dec 7 to 13, 2026');
+        expect(weekLabel('2026-11-30', '2026-12-06')).toBe('Nov 30 to Dec 6, 2026');
+        expect(weekLabel('2026-12-28', '2027-01-03')).toBe('Dec 28, 2026 to Jan 3, 2027');
     });
 });
 

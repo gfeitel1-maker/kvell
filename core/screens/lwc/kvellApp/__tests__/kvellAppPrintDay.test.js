@@ -53,7 +53,7 @@ describe('SETUP-96 Print day on Coverage', () => {
         expect(print).toHaveBeenCalledTimes(1);
         expect(q(el, 'main').className).toBe('main main_printing');
         const sheet = plan.shadowRoot;
-        expect(sheet.querySelector('h1').textContent).toBe('Day summary · Monday, December 7');
+        expect(sheet.querySelector('h1').textContent).toBe('Day summary · Mon, Dec 7');
         expect(sheet.querySelector('[data-part="out"] h2').textContent).toBe('Absent');
         expect(sheet.querySelector('[data-part="out"] p').textContent).toBe('Ben Sample');
         expect([...sheet.querySelectorAll('.day-rooms thead th')].map((th) => th.textContent)).toEqual(['Room', 'Needs', 'The day']);
@@ -95,12 +95,12 @@ describe('SETUP-96 Print day on Coverage', () => {
         expect([q(el, 'c-kvell-print-plan'), print.mock.calls.length]).toEqual([null, 0]);
 
         const closed = await renderDay(smallCenter());
-        for (let i = 0; i < 4; i++) await goTo(closed, 'next'); // Saturday, December 12
+        for (let i = 0; i < 4; i++) await goTo(closed, 'next'); // Sat, Dec 12
         expect(button(closed).getAttribute('aria-disabled')).toBe('false');
         button(closed).click();
         await flush();
         const sheet = q(closed, 'c-kvell-print-plan').shadowRoot;
-        expect([sheet.querySelector('h1').textContent, sheet.querySelector('.note').textContent]).toEqual(['Day summary · Saturday, December 12', "Not open on Saturday, December 12."]);
+        expect([sheet.querySelector('h1').textContent, sheet.querySelector('.note').textContent]).toEqual(['Day summary · Sat, Dec 12', "Not open on Sat, Dec 12."]);
         expect(print).toHaveBeenCalledTimes(1);
     });
     test("SETUP-96 unusable on a day that can't be worked out, saying why to the keyboard and screen reader too", async () => {

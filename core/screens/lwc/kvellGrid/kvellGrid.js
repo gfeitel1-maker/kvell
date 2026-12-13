@@ -452,6 +452,12 @@ export function problemWords(stretch, planned, words) {
  * covers which room and when, or that it wasn't removed and why, in the refusal's own words.
  * `on` names the day (" on Tuesday, December 8") or is empty for the day shown.
  */
+/** ACT-77 (D163): what a stand-in taken out says: "Took Sam Example out of Ana Example's place on Mon, Dec 7." */
+export function takenOutText({ teacher, absent, on = '' }, answer) {
+    if (answer.ok) return `Took ${teacher} out of ${absent}'s place${on}.`;
+    return failedWords(`${teacher} wasn't taken out of ${absent}'s place${on}`, answer.error);
+}
+
 export function coverRemovedText({ teacher, room, on = '', start, end }, answer, words) {
     if (answer.ok) return `Removed: ${teacher} is no longer ${word('covering', words)} ${room}${on}, ${spoken(start, end)}.`;
     return failedWords(`${Word('cover', words)} for ${teacher} in ${room}${on} wasn't removed`, answer.error);

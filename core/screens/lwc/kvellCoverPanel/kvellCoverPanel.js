@@ -291,7 +291,12 @@ export default class KvellCoverPanel extends LightningElement {
         return (this.covers ?? []).map((c) => {
             const name = c.name?.trim() || NO_NAME;
             const times = spoken(c.start, c.end);
-            return { id: c.id, name, times, confirming: this.confirming === c.id, removeLabel: `Remove ${name}'s ${word('cover', this.words)}, ${times}` };
+            // ACT-77 (D163): a stand-in's cover is taken out with the rest of their day in that teacher's place.
+            if (c.standIn) {
+                const label = `Take ${name} out of ${c.standIn}'s place`;
+                return { id: c.id, name, times, confirming: this.confirming === c.id, removeLabel: label, question: `${label}?`, button: 'Take out' };
+            }
+            return { id: c.id, name, times, confirming: this.confirming === c.id, removeLabel: `Remove ${name}'s ${word('cover', this.words)}, ${times}`, question: this.removeQuestion, button: 'Remove' };
         });
     }
 
@@ -346,9 +351,12 @@ export default class KvellCoverPanel extends LightningElement {
         const lostId = `lost-${o.teacherId}`;
         const lost = lostTimes(o.facts, this.words).map((l, i) => ({ key: `l${i}`, ...l }));
         // A partial fit says each part on one line (SHOW-101): "Free 10:45 AM to 11:00 AM, then in Threes 2".
-        const facts = factLines(o.facts, o.partial, this.words, this.places).map((text, i) => ({ key: `f${i}`, text }));
         // SHOW-159: when they said they can be called in that day, one more plain fact; never an order or a mark (D23).
         const available = availableText(o.available);
+        // SHOW-160 (D163): someone with no place on the plan then, who said when they are available, reads
+        // just "Available 7:30 AM to 12:30 PM": "Not scheduled" before it says nothing more.
+        const offOnly = (o.facts ?? []).length > 0 && o.facts.every((f) => f.status === 'notScheduled');
+        const facts = available && offOnly ? [] : factLines(o.facts, o.partial, this.words, this.places).map((text, i) => ({ key: `f${i}`, text }));
         if (available) facts.push({ key: 'available', text: available });
         return {
             teacherId: o.teacherId,

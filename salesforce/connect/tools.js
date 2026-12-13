@@ -384,6 +384,11 @@ async function removeCover(session, args, ctx) {
         throw new Refusal(`${teacher.name.trim()} isn't ${word('covering', words)} ${room.name.trim()}${start ? ` from ${spoken(start, start).split(' to ')[0]}` : ''} on ${shortDate(date)}. That day's ${plural('cover', words)}: ${that.length ? that.join('; ') : 'none'}.`);
     }
     const cover = theirs[0];
+    // API-28 (D163): a stand-in's covers come off together, on Today; the connector doesn't offer stand-ins yet.
+    if (cover.standsInFor) {
+        const absent = nameOf(data.teachers, cover.standsInFor);
+        throw new Refusal(`${teacher.name.trim()} is in ${absent}'s place on ${shortDate(date)}. Stand-ins aren't offered here yet: in Kvell's Coverage, choose "Take ${teacher.name.trim()} out of ${absent}'s place".`);
+    }
     const result = await session.save({ type: 'removeRecord', kind: 'cover', id: cover.id }, ctx);
     const said = coverRemovedText({ teacher: teacher.name.trim(), room: room.name.trim(), on: ` on ${longDate(date)}`, start: cover.start, end: cover.end }, { ok: true }, words);
     return afterChange(session, result, said, date);
@@ -514,12 +519,12 @@ const ACTIONS = [
     {
         name: 'assign_cover', title: 'Assign a cover', change: true,
         params: { teacher: TEACHER, room: PLACE, date: DATE, start: TIME('Start'), end: TIME('End') }, required: ['teacher', 'room', 'date', 'start', 'end'], run: assignCover,
-        description: 'Places a teacher the person chose in a room, or in a special program on a day it runs, for a stretch, as Assign cover does; Kvell checks it again and drafts the teacher a message in To send. It saves one cover. It is never Kvell\'s choice, and it sends nothing.'
+        description: 'Places a teacher the person chose in a room, or in a special program on a day it runs, for a stretch, as Assign cover does; Kvell checks it again and drafts the teacher a message in To send. It saves one cover. It is never Kvell\'s choice, and it sends nothing. Stand-ins (one person in an absent teacher\'s place for the whole day) aren\'t offered here yet: they are put in on Kvell\'s Today screen and taken out in Coverage or the teacher\'s week.'
     },
     {
         name: 'remove_cover', title: 'Remove a cover', change: true,
         params: { teacher: TEACHER, room: PLACE, date: DATE, start: TIME('The cover\'s start, when they have more than one there that day') }, required: ['teacher', 'room', 'date'], run: removeCover,
-        description: 'Removes one cover, as Remove on the grid does, and drafts the teacher a message in To send. It removes one cover. It does not remove an absence, and it sends nothing.'
+        description: 'Removes one cover, as Remove on the grid does, and drafts the teacher a message in To send. It removes one cover. It does not remove an absence, and it sends nothing. A cover that is part of a stand-in isn\'t removed here: stand-ins aren\'t offered here yet, and come off whole, with Take out in Kvell\'s Coverage.'
     },
     {
         name: 'accept_request', title: 'Accept a time off request', change: true, params: { teacher: TEACHER, first_day: FIRST_DAY }, required: ['teacher', 'first_day'], run: acceptRequest,

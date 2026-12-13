@@ -48,8 +48,8 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
         expect(text(el, '.kv-panel-kind')).toBe("Kvell's wording");
         expect($(el, '[data-field="body"]').value).toBe(KVELL_WORDING.change.body);
         expect($$(el, '.kv-chip').map((c) => c.textContent)).toEqual(['First name', 'Day', 'What changed', 'Where they are', 'Center']);
-        expect(text(el, '[data-preview="subject"]')).toBe('A change to your day on Monday, December 7');
-        expect(text(el, '[data-preview="body"]')).toMatch(/^Hi Ana,\n\nThere's a change to your day on Monday, December 7\.\n\nWhat changed:\n- 9:00 AM to 12:00 PM: now covering Toddlers/);
+        expect(text(el, '[data-preview="subject"]')).toBe('A change to your day on Mon, Dec 7');
+        expect(text(el, '[data-preview="body"]')).toMatch(/^Hi Ana,\n\nThere's a change to your day on Mon, Dec 7\.\n\nWhat changed:\n- 9:00 AM to 12:00 PM: now covering Toddlers/);
         expect(text(el, '[data-preview="body"]')).toMatch(/Thank you,\nSample Center$/);
         expect($(el, '[data-action="back-to-kvell"]')).toBeNull();
         // A day back to how it was has no subject and fewer fields.

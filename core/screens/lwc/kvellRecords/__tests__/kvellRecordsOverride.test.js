@@ -53,13 +53,13 @@ describe('ACT-60 ACT-61 marking a room fine, and removing the mark, through the 
 
     test('ACT-60 the history names the room, the day and the times, under Rooms', () => {
         const change = { type: 'saveRecord', kind: 'override', record: { roomId: 'r1', date: MONDAY, start: '09:00', end: '10:15', note: '' } };
-        expect(describeChange(change, DATA)).toEqual({ label: 'Marked Infants 3 fine on Monday, December 7, 9:00 AM to 10:15 AM: fewer children', area: 'Rooms', action: 'Added' });
+        expect(describeChange(change, DATA)).toEqual({ label: 'Marked Infants 3 fine on Mon, Dec 7, 9:00 AM to 10:15 AM: fewer children', area: 'Rooms', action: 'Added' });
     });
 
     test('ACT-61 removing a mark is one delete, named for a refusal and for the history', () => {
         const change = { type: 'removeRecord', kind: 'override', id: 'o1' };
         expect(toDoorSteps(change, DATA)).toEqual([{ op: 'delete', o: 'Kvell_Override__c', id: 'o1', name: 'the fine mark on Infants 3' }]);
         expect(recordName(change, DATA)).toBe('the fine mark on Infants 3');
-        expect(describeChange(change, DATA)).toEqual({ label: 'Removed the fine mark on Infants 3 on Monday, December 7, 9:00 AM to 10:15 AM', area: 'Rooms', action: 'Removed' });
+        expect(describeChange(change, DATA)).toEqual({ label: 'Removed the fine mark on Infants 3 on Mon, Dec 7, 9:00 AM to 10:15 AM', area: 'Rooms', action: 'Removed' });
     });
 });

@@ -28,7 +28,7 @@ describe('R18 MSG-1 a saved change that moves a teacher drafts a message; nothin
         expect(m.id).toBeUndefined();
         expect(parseDay(m.before)).toEqual([{ place: 'onShift', start: '07:00', end: '18:00' }]);
         expect(m.body).toBe(m.kvellText);
-        expect(m.subject).toBe('A change to your day on Monday, December 7');
+        expect(m.subject).toBe('A change to your day on Mon, Dec 7');
         expect(Object.keys(m)).not.toContain('sentAt');
     });
 
@@ -189,7 +189,7 @@ describe('MSG-6 a change undone before sending leaves nothing to tell', () => {
         expect(records(draftsFor({ before: held, after: undone, change: { type: 'removeRecord', kind: 'cover', id: 'v1' }, today: SUNDAY }))).toEqual([{ id: 'm1', status: 'discarded' }]);
         const edited = { ...held, messages: [{ ...held.messages[0], edited: true }] };
         const [out] = records(draftsFor({ before: edited, after: { ...undone, messages: edited.messages }, change: { type: 'removeRecord', kind: 'cover', id: 'v1' }, today: SUNDAY }));
-        expect(out).toEqual({ id: 'm1', changedSinceEdit: true, kvellText: 'Hi Cara,\n\nYour day on Monday, December 7 is back to how it was. Nothing has changed after all.\n\nThank you,\nSample Center' });
+        expect(out).toEqual({ id: 'm1', changedSinceEdit: true, kvellText: 'Hi Cara,\n\nYour day on Mon, Dec 7 is back to how it was. Nothing has changed after all.\n\nThank you,\nSample Center' });
     });
 });
 
@@ -197,8 +197,8 @@ describe('MSG-7 after a message has gone, a further change is an update', () => 
     test('a sent message about the date makes the new draft an update', () => {
         const before = { ...center(), messages: [{ id: 'm0', teacherId: 't-cara', date: MONDAY, status: 'sent' }] };
         const [m] = records(draftsFor({ before, after: withCover(before), change: { type: 'addCover', cover }, today: SUNDAY }));
-        expect([m.kind, m.subject]).toEqual(['update', 'Update: your day on Monday, December 7']);
-        expect(m.body).toContain('Another change to your day on Monday, December 7.');
+        expect([m.kind, m.subject]).toEqual(['update', 'Update: your day on Mon, Dec 7']);
+        expect(m.body).toContain('Another change to your day on Mon, Dec 7.');
     });
 });
 
@@ -208,7 +208,7 @@ describe('MSG-8 the text: plain, short, in the center\'s words, never a reason',
         const after = withCover(before);
         const { text } = compose({ data: after, teacher: after.teachers[2], date: MONDAY }, dayOf(before, 't-cara', MONDAY), dayOf(after, 't-cara', MONDAY));
         expect(text).toBe([
-            'Hi Cara,', '', "There's a change to your day on Monday, December 7.", '',
+            'Hi Cara,', '', "There's a change to your day on Mon, Dec 7.", '',
             'What changed:', '- 9:00 AM to 10:00 AM: now covering Pre-K, instead of on shift', '',
             'Where you are that day:', '- 7:00 AM to 9:00 AM: on shift, not placed in a room', '- 9:00 AM to 10:00 AM: covering Pre-K', '- 10:00 AM to 6:00 PM: on shift, not placed in a room',
             '', 'Thank you,', 'Sample Center'
@@ -251,7 +251,7 @@ describe('MSG-8 the text: plain, short, in the center\'s words, never a reason',
 
     test('times, dates and kept days read as people say them', () => {
         expect([clock('00:05'), clock('12:00'), clock('13:30'), clock('24:00')]).toEqual(['12:05 AM', '12:00 PM', '1:30 PM', '12:00 AM']);
-        expect(longDate(NEXT_MONDAY)).toBe('Monday, December 14');
+        expect(longDate(NEXT_MONDAY)).toBe('Mon, Dec 14');
         expect([parseDay('not json'), parseDay('{"a":1}'), parseDay(undefined), parseDay([{ place: 'break' }])]).toEqual([[], [], [], [{ place: 'break' }]]);
         expect([sameDay(undefined, []), sameDay([{ a: 1 }], [])]).toEqual([true, false]);
     });

@@ -33,7 +33,7 @@ describe('TEACH-58 Teachers while a new school year is prepared', () => {
     test('TEACH-58 the screen says it shows the new school year and that today\'s coverage stays; Back to today asks the frame to stop', async () => {
         const el = render(smallCenter());
         expect($(el, '[data-new-year]').textContent).toBe(
-            "For the new school year, from Monday, January 4, 2027: teachers show as they will be then, and a change to a usual schedule starts that day. Today's coverage stays as it is."
+            "For the new school year, from Mon, Jan 4, 2027: teachers show as they will be then, and a change to a usual schedule starts that day. Today's coverage stays as it is."
         );
         const asked = listen(el, 'newyear');
         $(el, '[data-action="back-to-today"]').click();
@@ -88,7 +88,7 @@ describe('TEACH-59 Active and a teacher inactive from a later day', () => {
         const saved = listen(el, 'save');
         await choose(el, 't-ben');
         expect($(el, '#active-hint, [id^="active-hint"]').textContent).toBe(
-            "Unticked, nothing changes until Monday, January 4, 2027, the new school year's first day: their usual schedule ends the day before and they are inactive from then. Past days are kept."
+            "Unticked, nothing changes until Mon, Jan 4, 2027, the new school year's first day: their usual schedule ends the day before and they are inactive from then. Past days are kept."
         );
         await untick(el, false);
         // The same result as "Who isn't returning" (SETUP-110): their block ends the day before, in one change with the record.
@@ -110,7 +110,7 @@ describe('TEACH-59 Active and a teacher inactive from a later day', () => {
         await host.settle();
         expect(host.data().usualBlocks.find((b) => b.id === 'b2').effectiveUntil).toBe('2027-01-03');
         expect(host.data().teachers.find((t) => t.id === 't-ben')).toMatchObject({ active: true, inactiveFrom: FIRST });
-        expect(host.door.history.at(-1).label).toBe('Not returning from Monday, January 4: Ben Sample');
+        expect(host.door.history.at(-1).label).toBe('Not returning from Mon, Jan 4: Ben Sample');
         el.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo' } } }));
         await host.settle();
         expect(host.data().usualBlocks.find((b) => b.id === 'b2').effectiveUntil ?? null).toBeNull();
@@ -125,7 +125,7 @@ describe('TEACH-59 Active and a teacher inactive from a later day', () => {
         await choose(el, 't-ben');
         expect($(el, '[data-field="active"]').checked).toBe(false);
         expect($(el, '[id^="active-hint"]').textContent).toBe(
-            "Ticked, they are active again from today, not only from Monday, January 4, 2027. Their usual schedule that was ended doesn't come back: Undo brings it back. Past days are kept."
+            "Ticked, they are active again from today, not only from Mon, Jan 4, 2027. Their usual schedule that was ended doesn't come back: Undo brings it back. Past days are kept."
         );
         await untick(el, true);
         expect(changes(saved)[0]).toMatchObject({ type: 'saveRecord', kind: 'teacher', record: { id: 't-ben', active: true, inactiveFrom: null } });
@@ -139,7 +139,7 @@ describe('TEACH-59 Active and a teacher inactive from a later day', () => {
         expect($(el, '.kv-row[data-id="t-ben"]').textContent).toContain(', inactive from Jan 4');
         await choose(el, 't-ben');
         expect($(el, '[data-field="active"]').checked).toBe(true);
-        expect($(el, '[id^="active-hint"]').textContent).toBe('Inactive from Monday, January 4, 2027. Past days are kept.');
+        expect($(el, '[id^="active-hint"]').textContent).toBe('Inactive from Mon, Jan 4, 2027. Past days are kept.');
         const mobile = $(el, '[data-field="mobile"]');
         mobile.value = '555-0102';
         mobile.dispatchEvent(new CustomEvent('change'));
@@ -188,7 +188,7 @@ describe('TEACH-59 Active\'s hint for one stopping on another day still ahead', 
         await choose(el, 't-ben');
         expect($(el, '[data-field="active"]').checked).toBe(false);
         expect($(el, '[id^="active-hint"]').textContent).toBe(
-            "Ticked, they are active again from today, not only from Monday, December 21. Their usual schedule that was ended doesn't come back: Undo brings it back. Past days are kept."
+            "Ticked, they are active again from today, not only from Mon, Dec 21. Their usual schedule that was ended doesn't come back: Undo brings it back. Past days are kept."
         );
     });
 });

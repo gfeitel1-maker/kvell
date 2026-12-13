@@ -1,4 +1,4 @@
-import { addDays, checkTimes, toMinutes, openWeekdays, isDate, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, activeOn } from 'c/coverageRules';
+import { addDays, checkTimes, toMinutes, openWeekdays, isDate, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, everyFewWeeks, activeOn } from 'c/coverageRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
 import { monthDay, shortDate, timeWords } from 'c/kvellDateTime';
@@ -12,9 +12,9 @@ import { word, Word, count } from 'c/kvellWords';
  * what it says and send what it returns.
  *
  * `planChange(data, today, intent)`, where intent is one of
- * - { action: 'save', teacherId, block: { id?, weekday, kind, roomId, start, end, repeats?, firstDate?,
- *   dates? } }: a block form's save, a new block (no id) or a change to one; how it repeats (R36,
- *   TEACH-56) as the rules read it, `dates` a list or dates separated by commas;
+ * - { action: 'save', teacherId, block: { id?, weekday, kind, roomId, start, end, repeats?, dates? } }:
+ *   a block form's save, a new block (no id) or a change to one; how it repeats (R36, TEACH-56) as the
+ *   rules read it, every week or on chosen dates, `dates` a list or dates separated by commas;
  * - { action: 'move' | 'copy', blockId, to: { weekday, start, end } }: Move… / Copy… or a drop;
  * - { action: 'remove', blockId }: taking a block off the schedule;
  * - { action: 'copyFirstDay', teacherId }: the first shown weekday's blocks replacing every other's.
@@ -63,9 +63,8 @@ const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
 const AWAY = ['break', 'planning'];
 const layerOf = (kind) => (AWAY.includes(kind) ? 'away' : kind === 'available' ? 'available' : 'work');
 const NOTHING = Object.freeze({ ok: true, change: null, said: 'Nothing changed.' });
-const EVERY = { every2: 2, every3: 3, every4: 4 };
 // What a block's repeat is cleared to when it goes back to every week.
-const WEEKLY = Object.freeze({ repeats: 'weekly', firstDate: null, dates: [] });
+const WEEKLY = Object.freeze({ repeats: 'weekly', dates: [] });
 
 const save = (record) => ({ type: 'saveRecord', kind: 'usualBlock', record });
 
@@ -79,37 +78,33 @@ const chosenDates = (b) => [...new Set(datesOf(b))].sort();
 
 /**
  * R36, TEACH-56: what a block's repeat writes. Nothing for every week, so a weekly block is saved as
- * before; a rotation's repeat and first date; chosen dates' repeat and dates.
+ * before; chosen dates' repeat and dates; any other repeat as it is (blockErrors refuses it first).
  */
 function repeatFields(b) {
     const repeat = repeatOf(b);
     if (repeat === 'weekly') return {};
     if (repeat === 'dates') return { repeats: 'dates', dates: chosenDates(b) };
-    return { repeats: repeat, firstDate: b.firstDate };
+    return { repeats: repeat };
 }
 
 /**
- * TEACH-56: how a block repeats, in words, for its row: '' every week, "Every 2 weeks from Mon, Dec 28"
- * (the first date it lands on, R36), or "On Tue, Sep 8 and Tue, Sep 22". Dates already past are left out of the list.
+ * TEACH-56: how a block repeats, in words, for its row: '' every week, or "On Tue, Sep 8 and Tue, Sep 22".
+ * Dates already past are left out of the list. TEACH-62 (D163): a block once set to every 2, 3 or 4
+ * weeks says what is wrong and what to do (OLD_REPEAT_WORDS); any other repeat Kvell doesn't know, as written.
  */
 export function repeatWords(b, today) {
     const repeat = repeatOf(b);
     if (repeat === 'weekly') return '';
-    if (EVERY[repeat]) {
-        if (!isDate(b.firstDate)) return `Every ${EVERY[repeat]} weeks, no first date`;
-        // From the first date it lands on (R36), not the date as typed.
-        const first = repeatLanding(b).split(':')[1];
-        return `Every ${EVERY[repeat]} weeks from ${isDate(first) ? shortDate(first, today) : monthDay(b.firstDate)}`;
-    }
+    if (everyFewWeeks(b)) return oldRepeatWords(b);
     if (repeat !== 'dates') return `Repeats "${repeat}"`;
     const dates = chosenDates(b).filter((d) => isDate(d) && (!today || d >= today)).map((d) => shortDate(d, today));
     if (!dates.length) return 'No dates to come';
     return `On ${dates.length > 1 ? `${dates.slice(0, -1).join(', ')} and ${dates[dates.length - 1]}` : dates[0]}`;
 }
 
-/** Blocks still on the schedule today or later (the rest are history and stay as they were). */
-export function currentBlocks(data, teacherId, today) {
-    return (data?.usualBlocks ?? []).filter((b) => b.teacherId === teacherId && (!b.effectiveUntil || b.effectiveUntil >= today));
+/** Blocks still on the schedule today or later (the rest are history and stay as they were); everyone's with `anyone`. */
+export function currentBlocks(data, teacherId, today, anyone = false) {
+    return (data?.usualBlocks ?? []).filter((b) => (anyone || b.teacherId === teacherId) && (!b.effectiveUntil || b.effectiveUntil >= today));
 }
 
 /** True when a block already applied before today, so changing it must not rewrite those days (TEACH-9). */
@@ -118,8 +113,16 @@ export function startedBefore(block, today) {
 }
 
 /**
+ * TEACH-62 (D163): a block once set to repeat every 2, 3 or 4 weeks, which Kvell no longer does, in plain
+ * words: what it is, that it counts on no day, and what to do. Never turned into every week by Kvell.
+ */
+export function oldRepeatWords(b) {
+    return `Every ${everyFewWeeks(b)} weeks, which Kvell no longer does, so it isn't counted. Change it to every week or chosen dates.`;
+}
+
+/**
  * A block that can be moved or copied: still on the schedule today or later, a kind Kvell knows, on a
- * weekday (every week or every few weeks, a repeat Kvell knows; not on chosen dates), with times it can read.
+ * weekday (every week, a repeat Kvell knows; not on chosen dates), with times it can read.
  */
 export function canMove(b, today) {
     return (!b.effectiveUntil || b.effectiveUntil >= today) && KINDS.includes(b.kind) && isWeekday(weekdayNumber(b.weekday)) && !checkTimes(b.start, b.end)
@@ -192,7 +195,6 @@ function planMove(data, today, b, to, copy, onToday = 'from today on') {
     if (refused) return refusal({ [refused.field]: refused.text });
     const fields = { weekday: Number(to.weekday), start: to.start, end: to.end };
     if (!copy && sameBlock(b, { kind: b.kind, roomId: b.roomId ?? null, ...fields, ...repeatFields(b) })) return NOTHING;
-    // A block every few weeks keeps its rotation (R36): its first date's week still counts.
     const kept = { teacherId: b.teacherId, kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields, ...repeatFields(b) };
     let change;
     let from = null;
@@ -279,7 +281,7 @@ function moveRefusal(data, b, to, copy, today) {
     if (!checkTimes(openTime, closeTime) && (start < toMinutes(openTime) || end > toMinutes(closeTime))) {
         return { field: 'times', text: `That's outside the center's hours, ${spoken(openTime, closeTime)}.` };
     }
-    // Another of the same layer at those times on a date both fall on (R36: a rotation only clashes in the weeks it shares).
+    // Another of the same layer at those times on a date both fall on (R36: a block on chosen dates only clashes on the dates it shares).
     const moved = { ...b, weekday: day, effectiveFrom: b.effectiveFrom && b.effectiveFrom > today ? b.effectiveFrom : today };
     const clash = currentBlocks(data, b.teacherId, today)
         .filter((o) => (copy || o.id !== b.id) && !checkTimes(o.start, o.end) && layerOf(o.kind) === layerOf(b.kind))
@@ -291,8 +293,9 @@ function moveRefusal(data, b, to, copy, today) {
 
 /**
  * TEACH-8: a block's fields refused in words (R11, and a room only and always for kind "room").
- * TEACH-56: how it repeats, under `repeats`: a repeat Kvell knows, a rotation's first date, and at
- * least one chosen date, each a real date; a block on chosen dates needs no day.
+ * TEACH-56: how it repeats, under `repeats`: every week or on chosen dates (TEACH-62: a block once every
+ * 2, 3 or 4 weeks is asked to choose one), and at least one chosen date, each a real date; a block on
+ * chosen dates needs no day.
  */
 function blockErrors(b, words) {
     const errors = {};
@@ -306,9 +309,8 @@ function blockErrors(b, words) {
         const refused = checkTimes(b.start, b.end);
         if (refused) errors.times = timeWords(refused);
     }
-    if (!REPEATS.includes(repeat)) errors.repeats = 'Choose how it repeats.';
-    else if (EVERY[repeat] && !b.firstDate) errors.firstDate = 'Choose the first date it happens.';
-    else if (EVERY[repeat] && !isDate(b.firstDate)) errors.firstDate = `"${b.firstDate}" isn't a date. Choose the first date it happens.`;
+    if (everyFewWeeks(b)) errors.repeats = `Kvell no longer repeats a block every ${everyFewWeeks(b)} weeks. Choose Every week or On chosen dates.`;
+    else if (!REPEATS.includes(repeat)) errors.repeats = 'Choose how it repeats.';
     else if (repeat === 'dates' && !datesOf(b).length) errors.dates = 'Choose at least one date.';
     else if (repeat === 'dates' && datesOf(b).some((d) => !isDate(d))) errors.dates = `"${datesOf(b).find((d) => !isDate(d))}" isn't a date.`;
     return errors;
@@ -376,7 +378,7 @@ function retireOf(b, today) {
 
 /** Two blocks the same: what, where, when and how they repeat (R36). */
 export function sameBlock(original, fields) {
-    // By the dates it lands on, not as typed: a rotation's rhythm and first applying date (repeatLanding).
+    // By the dates it lands on, not as typed (repeatLanding): chosen dates in any order are the same.
     const repeat = (x) => repeatLanding(x);
     const day = (x) => (repeatOf(x) === 'dates' ? null : weekdayNumber(x.weekday));
     return original.kind === fields.kind && (original.roomId ?? null) === (fields.roomId ?? null) && day(original) === day(fields)

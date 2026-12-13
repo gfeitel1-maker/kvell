@@ -48,9 +48,9 @@ describe('SETUP-95 the plan as plain text, for Email and Text', () => {
 
     test('SETUP-95 All rooms: the title as its subject, then each room with what it needs, its hours and each stretch with who is in it', () => {
         const { subject, text } = planText(busy(), MONDAY, 'all');
-        expect(subject).toBe('Daily plan · Monday, December 7');
+        expect(subject).toBe('Daily plan · Mon, Dec 7');
         const lines = text.split('\n');
-        expect(lines.slice(0, 5)).toEqual(['Daily plan · Monday, December 7', 'Maple Street Early Learning', 'Monday, December 7, 2026', '', 'Toddlers']);
+        expect(lines.slice(0, 5)).toEqual(['Daily plan · Mon, Dec 7', 'Maple Street Early Learning', 'Mon, Dec 7, 2026', '', 'Toddlers']);
         expect(lines[5]).toBe('Needs 2, 1 at nap, open 7:00 AM to 6:00 PM');
         expect(lines).toContain('9:00 AM to 11:00 AM: 1 of 2 (1 under). Ana Example');
         expect(lines).toContain('Pre-K');
@@ -62,9 +62,9 @@ describe('SETUP-95 the plan as plain text, for Email and Text', () => {
 
     test('SETUP-95 Daily summary: who is absent, the covers, the rooms under and every room in a line, in the center\'s words', () => {
         const { subject, text } = planText(busy(), MONDAY, 'summary');
-        expect(subject).toBe('Day summary · Monday, December 7');
+        expect(subject).toBe('Day summary · Mon, Dec 7');
         expect(text).toBe([
-            'Day summary · Monday, December 7', 'Maple Street Early Learning', 'Monday, December 7, 2026',
+            'Day summary · Mon, Dec 7', 'Maple Street Early Learning', 'Mon, Dec 7, 2026',
             '', 'Absent today: Ben Sample',
             '', 'Covers:', '- Cara Float in Pre-K, 7:00 AM to 10:00 AM',
             '', 'Rooms under:', '- Toddlers: 1 of 2 (1 under), 9:00 AM to 11:00 AM',
@@ -77,8 +77,8 @@ describe('SETUP-95 the plan as plain text, for Email and Text', () => {
     });
 
     test('SETUP-95 a closed day, a day not loaded and no data say so or give nothing', () => {
-        expect(planText(smallCenter(), SATURDAY, 'all').text).toBe("Daily plan · Saturday, December 12\nSaturday, December 12, 2026\n\nNot open today.");
-        expect(planText({ ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } }, MONDAY, 'summary').text).toBe("Day summary · Monday, December 7\nMonday, December 7, 2026\n\nToday is still loading.");
+        expect(planText(smallCenter(), SATURDAY, 'all').text).toBe("Daily plan · Sat, Dec 12\nSat, Dec 12, 2026\n\nNot open today.");
+        expect(planText({ ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } }, MONDAY, 'summary').text).toBe("Day summary · Mon, Dec 7\nMon, Dec 7, 2026\n\nToday is still loading.");
         expect([planText(null, MONDAY, 'all'), planText(smallCenter(), null, 'summary'), dailyPlan(null, MONDAY), summarySheet(smallCenter(), null)]).toEqual([null, null, null, null]);
     });
 });
@@ -152,7 +152,7 @@ describe('SETUP-97 the Daily summary for a day other than today', () => {
         data.center = { ...data.center, specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: true, roomIds: ['r-pre'] }] };
         // Printed on Tuesday for Monday.
         const s = summarySheet(data, MONDAY, TUESDAY);
-        expect([s.title, s.date, s.outHead, s.out, s.dayHead, s.note]).toEqual(['Day summary · Monday, December 7', 'Monday, December 7, 2026', 'Absent', 'Ben Sample', 'The day', '']);
+        expect([s.title, s.date, s.outHead, s.out, s.dayHead, s.note]).toEqual(['Day summary · Mon, Dec 7', 'Mon, Dec 7, 2026', 'Absent', 'Ben Sample', 'The day', '']);
         expect(s.rooms.map((r) => [r.name, r.needs, r.today])).toEqual([
             ['Toddlers', 'Needs 2, 1 at nap', '1 of 2 (1 under), 9:00 AM to 11:00 AM; absent: Ben Sample'],
             ['Pre-K', 'Closed', 'Closed']
@@ -171,11 +171,11 @@ describe('SETUP-97 the Daily summary for a day other than today', () => {
     });
 
     test('SETUP-97 a closed day, a closed day with special programs, and a day not loaded, each named by its date', () => {
-        expect(summarySheet(smallCenter(), SATURDAY, MONDAY).note).toBe("Not open on Saturday, December 12.");
-        expect(summarySheet(programCenter(), SATURDAY, MONDAY).dayNote).toBe("Not open on Saturday, December 12. Saturday Family Gym runs that day in the Gym, 9:00 AM to 12:00 PM.");
+        expect(summarySheet(smallCenter(), SATURDAY, MONDAY).note).toBe("Not open on Sat, Dec 12.");
+        expect(summarySheet(programCenter(), SATURDAY, MONDAY).dayNote).toBe("Not open on Sat, Dec 12. Saturday Family Gym runs that day in the Gym, 9:00 AM to 12:00 PM.");
         expect(summarySheet(programCenter(), SATURDAY).dayNote).toContain('Saturday Family Gym runs today in the Gym');
         const notHeld = { ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } };
-        expect(summarySheet(notHeld, MONDAY, TUESDAY).note).toBe('Monday, December 7 is still loading.');
+        expect(summarySheet(notHeld, MONDAY, TUESDAY).note).toBe('Mon, Dec 7 is still loading.');
         expect(summarySheet(notHeld, MONDAY).note).toBe('Today is still loading.');
     });
 });

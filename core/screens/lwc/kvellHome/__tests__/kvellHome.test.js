@@ -334,8 +334,8 @@ describe('home', () => {
         const { planText } = require('c/kvellPrintDay');
         const all = planText(el.data, MONDAY, 'all');
         const email = actions[1].getAttribute('href');
-        expect(email).toBe(`mailto:?subject=${encodeURIComponent('Daily plan · Monday, December 7')}&body=${encodeURIComponent(all.text.replace(/\n/g, '\r\n'))}`);
-        expect(email).toMatch(/^mailto:\?subject=Daily%20plan%20%C2%B7%20Monday%2C%20December%207&body=Daily%20plan/);
+        expect(email).toBe(`mailto:?subject=${encodeURIComponent('Daily plan · Mon, Dec 7')}&body=${encodeURIComponent(all.text.replace(/\n/g, '\r\n'))}`);
+        expect(email).toMatch(/^mailto:\?subject=Daily%20plan%20%C2%B7%20Mon%2C%20Dec%207&body=Daily%20plan/);
         expect(email).toContain('%0D%0A');
         // Text: an sms: link with no number and the plan as its body.
         expect(actions[2].getAttribute('href')).toBe(`sms:?&body=${encodeURIComponent(all.text)}`);
@@ -347,7 +347,7 @@ describe('home', () => {
         await flush();
         expect(plan.querySelector('[id^="plan-hint"]').textContent).toBe('The day on one page.');
         const summary = planText(el.data, MONDAY, 'summary');
-        expect(decodeURIComponent(plan.querySelector('[data-action="email"]').getAttribute('href'))).toBe(`mailto:?subject=Day summary · Monday, December 7&body=${summary.text.replace(/\n/g, '\r\n')}`);
+        expect(decodeURIComponent(plan.querySelector('[data-action="email"]').getAttribute('href'))).toBe(`mailto:?subject=Day summary · Mon, Dec 7&body=${summary.text.replace(/\n/g, '\r\n')}`);
         expect(decodeURIComponent(plan.querySelector('[data-action="text"]').getAttribute('href'))).toContain('Absent today: Ben Sample');
         // A short plan opens the app as it is: nothing is copied and nothing is said.
         const writeText = jest.fn().mockResolvedValue();
@@ -373,7 +373,7 @@ describe('home', () => {
         const email = plan.querySelector('[data-action="email"]');
         const text = plan.querySelector('[data-action="text"]');
         expect(PASTE_LINE).toBe("Paste today's plan here.");
-        expect(decodeURIComponent(email.getAttribute('href'))).toBe("mailto:?subject=Daily plan · Monday, December 7&body=Paste today's plan here.");
+        expect(decodeURIComponent(email.getAttribute('href'))).toBe("mailto:?subject=Daily plan · Mon, Dec 7&body=Paste today's plan here.");
         expect(decodeURIComponent(text.getAttribute('href'))).toBe("sms:?&body=Paste today's plan here.");
         const go = jest.spyOn(openApp, 'go').mockImplementation(() => {});
         const order = [];
@@ -474,7 +474,7 @@ describe('home', () => {
         expect(right()).toEqual(['message-status', 'message', 'plan', 'coming-up']);
         expect([card(el).single, rowsOf(el, 'messages')[0].className]).toEqual(['m1', 'kv-row kv-focus kv-selected']);
         expect([inCard(el, '.kv-tabs'), inCard(el, '[data-list]'), inCard(el, '.kv-panel'), inCard(el, '[data-action="send-next"]')]).toEqual([null, null, null, null]);
-        expect([inCard(el, 'h2').textContent, inCard(el, '.kv-panel-kind').textContent]).toEqual(['Ana Example', 'Message for Monday, December 7']);
+        expect([inCard(el, 'h2').textContent, inCard(el, '.kv-panel-kind').textContent]).toEqual(['Ana Example', 'Message for Mon, Dec 7']);
         expect(card(el).shadowRoot.activeElement).toBe(inCard(el, 'h2'));
         // Its text saves itself as on To send; Send sends it, through the frame with its own token.
         const box = inCard(el, 'textarea[data-field="body"]');
@@ -1062,7 +1062,7 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         // On a Friday the next open day is Monday, named; the next 7 days run to the next Friday.
         const friday = render(data, '2026-12-11');
         const fri = panel(friday, 'coming-up');
-        expect([fri.querySelector('h3').textContent, texts('tomorrow', fri), texts('later', fri)]).toEqual(['Monday, December 14', [['Cara Float, Whole day', '2026-12-14']], [['Cara Float, Tue, Dec 15', '2026-12-15']]]);
+        expect([fri.querySelector('h3').textContent, texts('tomorrow', fri), texts('later', fri)]).toEqual(['Mon, Dec 14', [['Cara Float, Whole day', '2026-12-14']], [['Cara Float, Tue, Dec 15', '2026-12-15']]]);
         // Nothing coming up: each part says so; a closed special day says so.
         const quiet = render(everyDay({ center: { ...smallCenter().center, specialDays: [{ id: 's', date: '2026-12-25', label: ' ', closed: true }] } }));
         expect([...panel(quiet, 'coming-up').querySelectorAll('[data-soon]')].map((p) => p.textContent)).toEqual(['No one absent.', 'No one else absent in the next 7 days.', '(no name), Fri, Dec 25, closed']);

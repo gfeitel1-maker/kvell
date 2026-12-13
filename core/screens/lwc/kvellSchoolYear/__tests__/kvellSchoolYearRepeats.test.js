@@ -86,7 +86,7 @@ describe('SETUP-71 the Calendar shows each repeat on every day it applies', () =
         expect(day(el, '2026-12-25').className).not.toContain('day_early');
         expect(day(el, '2027-02-05').className).not.toContain('day_early');
         expect(day(el, '2026-12-10').className).not.toContain('day_early');
-        expect(day(el, '2026-12-11').getAttribute('aria-label')).toBe('Friday, December 11, 2026: Friday early close · Closes at 3:30 PM, every Friday until Fri, Jan 29, 2027 (1 day taken off)');
+        expect(day(el, '2026-12-11').getAttribute('aria-label')).toBe('Fri, Dec 11, 2026: Friday early close · Closes at 3:30 PM, every Friday until Fri, Jan 29, 2027 (1 day taken off)');
         // Said once a month in the year's list of special days (U13).
         const notes = (node, prefix) => $$(node, '.kv-side .year-notes .note').map((n) => n.textContent).filter((n) => n.includes(prefix));
         expect(notes(el, 'Dec')).toEqual(['Fridays, Dec 4 to 18 Friday early close · Closes at 3:30 PM']);
@@ -114,7 +114,7 @@ describe('SETUP-72 removing a repeat on one day asks: that day only, or every da
         expect(text(el, '.row-actions .kv-label')).toBe('Remove it?');
         expect(text(el, '[data-confirm="s-fri"]')).toBe('Only Fri, Dec 18');
         expect(text(el, '[data-confirm-all="s-fri"]')).toBe('Every Friday');
-        expect($(el, '[data-confirm="s-fri"]').getAttribute('aria-label')).toBe('Remove Friday early close on Friday, December 18, 2026 only; the rest of the repeat stays');
+        expect($(el, '[data-confirm="s-fri"]').getAttribute('aria-label')).toBe('Remove Friday early close on Fri, Dec 18, 2026 only; the rest of the repeat stays');
         await click(el, '[data-confirm="s-fri"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { id: 's-fri', skippedDates: ['2026-12-18', '2026-12-25'] } }]);
         await answer(el, center([{ ...FRIDAYS, skippedDates: ['2026-12-18', '2026-12-25'] }]));

@@ -56,7 +56,7 @@ describe('special programs to and from Salesforce', () => {
     test('ACT-67 a cover chosen for a special program goes to the door naming the program, not a room', () => {
         const cover = { teacherId: 't1', programId: 'p1', date: '2026-12-12', start: '09:00', end: '12:00' };
         expect(toDoorSteps({ type: 'addCover', cover }, toCenterData(RAW))).toEqual([{ op: 'cover', ref: 'cover', teacherId: 't1', programId: 'p1', date: '2026-12-12', start: '09:00', end: '12:00' }]);
-        expect(describeChange({ type: 'addCover', cover }, toCenterData(RAW)).label).toBe('Added a cover, Avery Elmstead in Saturday Family Gym on Saturday, December 12, 9:00 AM to 12:00 PM');
+        expect(describeChange({ type: 'addCover', cover }, toCenterData(RAW)).label).toBe('Added a cover, Avery Elmstead in Saturday Family Gym on Sat, Dec 12, 9:00 AM to 12:00 PM');
     });
 
     test('HIST-15 a special program and the days it is placed on are named in the history in plain words, in the center\'s words', () => {
@@ -64,17 +64,17 @@ describe('special programs to and from Salesforce', () => {
         const save = (kind, record) => ({ type: 'saveRecord', kind, record });
         expect(describeChange(save('program', { name: 'Story Hour' }), data)).toEqual({ label: 'Added a special program, Story Hour', area: 'Setup', action: 'Added' });
         expect(describeChange(save('programDay', { programId: 'p1', date: '2026-12-26', repeatUntil: '2027-01-09' }), data).label)
-            .toBe('Placed Saturday Family Gym on Saturday, December 26, every week until Saturday, January 9');
-        expect(describeChange(save('programDay', { programId: 'p2', date: '2026-12-08' }), data).label).toBe('Placed After-School Club on Tuesday, December 8');
-        expect(describeChange(save('programDay', { id: 'd1', skippedDates: ['2026-12-19', 'someday', '2026-12-12'] }), data).label).toBe('Took Saturday Family Gym off on Saturday, December 12 only');
-        expect(describeChange({ type: 'removeRecord', kind: 'programDay', id: 'd2' }, data).label).toBe('Took After-School Club off on Monday, December 7');
-        expect(describeChange(save('programDay', { id: 'd2', start: '15:00' }), data).label).toBe('Changed After-School Club on Monday, December 7');
+            .toBe('Placed Saturday Family Gym on Sat, Dec 26, every week until Sat, Jan 9');
+        expect(describeChange(save('programDay', { programId: 'p2', date: '2026-12-08' }), data).label).toBe('Placed After-School Club on Tue, Dec 8');
+        expect(describeChange(save('programDay', { id: 'd1', skippedDates: ['2026-12-19', 'someday', '2026-12-12'] }), data).label).toBe('Took Saturday Family Gym off on Sat, Dec 12 only');
+        expect(describeChange({ type: 'removeRecord', kind: 'programDay', id: 'd2' }, data).label).toBe('Took After-School Club off on Mon, Dec 7');
+        expect(describeChange(save('programDay', { id: 'd2', start: '15:00' }), data).label).toBe('Changed After-School Club on Mon, Dec 7');
         const renamed = { ...data, words: { program: 'event' } };
         expect(describeChange(save('program', { name: 'Open House' }), renamed).label).toBe('Added an event, Open House');
-        expect(recordName({ type: 'removeRecord', kind: 'programDay', id: 'd2' }, data)).toBe('After-School Club on Monday, December 7');
+        expect(recordName({ type: 'removeRecord', kind: 'programDay', id: 'd2' }, data)).toBe('After-School Club on Mon, Dec 7');
         expect(recordName({ type: 'removeRecord', kind: 'cover', id: 'v1' }, data)).toBe("Avery Elmstead's cover in Saturday Family Gym");
         expect(toDoorSteps(save('programDay', { programId: 'p1', date: '2026-12-26' }), data)).toEqual([
-            { op: 'create', o: 'Kvell_Program_Day__c', ref: 'r0', fields: { Program__c: 'p1', Date__c: '2026-12-26' }, name: 'Saturday Family Gym on Saturday, December 26' }
+            { op: 'create', o: 'Kvell_Program_Day__c', ref: 'r0', fields: { Program__c: 'p1', Date__c: '2026-12-26' }, name: 'Saturday Family Gym on Sat, Dec 26' }
         ]);
     });
 });

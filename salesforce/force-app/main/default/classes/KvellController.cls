@@ -69,7 +69,7 @@ public with sharing class KvellController {
         // school year prepared months ahead is held (D153, DATA-43).
         result.put('usualBlocks', [
             SELECT Id, Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c,
-                Effective_From__c, Effective_Until__c, Repeats__c, First_Date__c, Dates__c
+                Effective_From__c, Effective_Until__c, Repeats__c, Dates__c
             FROM Kvell_Usual_Block__c
             WHERE Teacher__r.Center__c = :here
                 AND (Effective_Until__c = null OR Effective_Until__c >= :fromDate)
@@ -84,7 +84,7 @@ public with sharing class KvellController {
         Date newFrom = firstDay == null ? fromDate : firstDay;
         Date newTo = firstDay == null ? toDate : firstDay.addDays(FIRST_DAY_COVERS);
         result.put('covers', [
-            SELECT Id, Teacher__c, Room__c, Program__c, Date__c, Start_Time__c, End_Time__c FROM Kvell_Cover__c
+            SELECT Id, Teacher__c, Room__c, Program__c, Date__c, Start_Time__c, End_Time__c, Stands_In_For__c FROM Kvell_Cover__c
             WHERE Teacher__r.Center__c = :here
                 AND ((Date__c >= :fromDate AND Date__c <= :toDate) OR (Date__c >= :newFrom AND Date__c <= :newTo))
             WITH USER_MODE ORDER BY Id

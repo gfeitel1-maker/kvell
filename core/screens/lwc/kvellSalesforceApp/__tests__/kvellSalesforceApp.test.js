@@ -178,7 +178,7 @@ describe('Kvell in Salesforce', () => {
         save(el, { type: 'addCover', cover });
         await flush();
         expect(doorCalls()).toEqual([{
-            label: 'Added a cover, Ana Example in Toddlers 1 on Monday, December 7, 9:00 AM to 10:00 AM',
+            label: 'Added a cover, Ana Example in Toddlers 1 on Mon, Dec 7, 9:00 AM to 10:00 AM',
             area: 'Covers', action: 'Added', group: expect.any(String), seen: SEEN, words: {},
             steps: [{ op: 'cover', ref: 'cover', teacherId: 't1', roomId: 'r1', date: '2026-12-07', start: '09:00', end: '10:00' }]
         }]);
@@ -352,7 +352,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         app(el).shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'day' } }));
         await flush();
         expect(app(el).today).toBe('2026-12-08');
-        expect(app(el).shadowRoot.querySelector('.date').textContent).toBe('Tuesday, December 8, 2026');
+        expect(app(el).shadowRoot.querySelector('.date').textContent).toBe('Tue, Dec 8, 2026');
         expect(app(el).shadowRoot.querySelector('c-kvell-daily-view').plan.date).toBe('2026-12-08');
     });
 
@@ -393,7 +393,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         save(el, { type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: '2026-12-09', closed: true, roomIds: ['r1'] } });
         await settle();
         expect(doorCalls()[1]).toMatchObject({
-            label: 'Added a special day, Trip on Wednesday, December 9', area: 'Setup', action: 'Added',
+            label: 'Added a special day, Trip on Wed, Dec 9', area: 'Setup', action: 'Added',
             steps: [
                 { op: 'create', o: 'Kvell_Special_Day__c', ref: 'r0', fields: { Name: 'Trip', Date__c: '2026-12-09', Closed__c: true } },
                 { op: 'links', kind: 'specialDayRooms', parent: '@r0', wanted: ['r1'] }
@@ -701,7 +701,7 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
         save(el, { type: 'addCover', cover: COVER, token: 'k1' });
         await settle();
         const drafts = doorCalls()[1];
-        expect(drafts).toMatchObject({ label: 'Drafted a message to Ana Example on Monday, December 7', area: 'Messages', action: 'Added', seen: SEEN });
+        expect(drafts).toMatchObject({ label: 'Drafted a message to Ana Example on Mon, Dec 7', area: 'Messages', action: 'Added', seen: SEEN });
         expect(drafts.steps).toHaveLength(1);
         expect(drafts.steps[0].fields).toMatchObject({ Teacher__c: 't1', Date__c: '2026-12-07', Status__c: 'Draft', Kind__c: 'New', Channel__c: 'Copy', Edited__c: false });
         expect(drafts.steps[0].fields.Body__c).toContain("now covering Toddlers 1 (you weren't on the plan then)");
@@ -798,7 +798,7 @@ describe('R15 HIST-7 HIST-8 HIST-9 Undo in Salesforce', () => {
         await settle();
         expect(doorCalls().at(-1)).toEqual({ undo: 'e2', words: {} });
         expect(app(el).saved).toEqual({ token: 'undo-1', ok: true, error: null, said: 'Undone: changed Toddlers 1.' });
-        expect(app(el).undoable).toEqual({ label: 'Added a cover, Ana Example in Toddlers 1 on Monday, December 7, 9:00 AM to 10:00 AM' });
+        expect(app(el).undoable).toEqual({ label: 'Added a cover, Ana Example in Toddlers 1 on Mon, Dec 7, 9:00 AM to 10:00 AM' });
         // An undo's own answer is said by the frame beside Undo, never twice in the alert.
         expect(alertText(el)).toBeUndefined();
         applyChange.mockResolvedValueOnce({ ok: true, entryId: 'u2', said: 'Undone: added a cover.', touched: [] });

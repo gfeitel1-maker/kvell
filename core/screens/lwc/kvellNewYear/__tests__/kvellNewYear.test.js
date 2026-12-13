@@ -76,7 +76,7 @@ describe('SETUP-109 the first day of a new school year', () => {
     test('SETUP-109 once chosen it says plainly the changes are for the new year and today is unaffected, and leads to the import, Teachers, and back to today', async () => {
         const el = render();
         expect($(el, '[data-plain]').textContent).toBe(
-            "Changes here are for the new school year, starting Monday, January 4, 2027. Today's coverage is unaffected: who is in which room changes on that day."
+            "Changes here are for the new school year, starting Mon, Jan 4, 2027. Today's coverage is unaffected: who is in which room changes on that day."
         );
         expect($$(el, '.actions button').map((b) => b.textContent)).toEqual(['Import rooms and teachers for it', "Change a teacher's usual schedule", 'Back to today']);
         const opened = listen(el, 'openimport');
@@ -107,7 +107,7 @@ describe('SETUP-110 who isn\'t returning', () => {
         expect($(el, '[data-action="leavers"]').textContent).toBe('Not returning: 1 teacher…');
         await press(el, 'leavers');
         expect($(el, '.kv-ask p').textContent).toBe(
-            "Ben Sample: not returning from Monday, January 4, 2027? Their usual schedule ends on Sunday, January 3, 2027 and they are inactive from Jan 4, so today's coverage stays as it is. Nobody is deleted, and Undo takes it back."
+            "Ben Sample: not returning from Mon, Jan 4, 2027? Their usual schedule ends on Sun, Jan 3, 2027 and they are inactive from Jan 4, so today's coverage stays as it is. Nobody is deleted, and Undo takes it back."
         );
         // The question names the confirm group, so it is read as focus reaches the confirm button.
         const question = $(el, '[data-question]');
@@ -135,13 +135,13 @@ describe('SETUP-110 who isn\'t returning', () => {
         expect(data.usualBlocks.filter((b) => ['t-ana', 't-dov'].includes(b.teacherId)).map((b) => [b.id, b.effectiveUntil])).toEqual([['b1', '2027-01-03'], ['b4', '2027-01-03']]);
         // Active until the first day, so today's coverage stays as it is; inactive from it (R5).
         expect(data.teachers.filter((t) => ['t-ana', 't-dov'].includes(t.id)).map((t) => [t.active, t.inactiveFrom])).toEqual([[true, FIRST], [true, FIRST]]);
-        expect($(el, '.status').textContent).toBe('Ana Example and Dov Test are on no usual schedule and inactive from Monday, January 4, 2027. Until then nothing changes.');
+        expect($(el, '.status').textContent).toBe('Ana Example and Dov Test are on no usual schedule and inactive from Mon, Jan 4, 2027. Until then nothing changes.');
         // The list says what was done, tied to the tick as its description, not in place of its name.
         expect(people(el).filter(([id]) => id === 't-ana')).toEqual([['t-ana', 'Inactive from Jan 4']]);
         const box = $(el, 'input[data-id="t-ana"]');
         expect([box.getAttribute('aria-label'), box.getAttribute('aria-describedby')]).toEqual([null, $(el, 'li .note').id]);
         expect($(el, 'input[data-id="t-ben"]').getAttribute('aria-describedby')).toBeNull();
-        expect(host.door.history.at(-1).label).toBe('Not returning from Monday, January 4: Ana Example and Dov Test');
+        expect(host.door.history.at(-1).label).toBe('Not returning from Mon, Jan 4: Ana Example and Dov Test');
         el.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo' } } }));
         await host.settle();
         expect(host.data().usualBlocks.filter((b) => ['b1', 'b4'].includes(b.id)).map((b) => b.effectiveUntil ?? null)).toEqual([null, null]);
@@ -161,7 +161,7 @@ describe('SETUP-110 who isn\'t returning', () => {
         await tick(el, 't-ben');
         await press(el, 'leavers');
         expect($(el, '.kv-ask p').textContent).toBe(
-            "Ben Sample: not returning from Monday, January 4, 2027? Their usual schedule ends on Sunday, January 3, 2027 and they are inactive from Jan 4, so today's coverage stays as it is. Nothing needed changing for Ana Example: already on no usual schedule and inactive from Jan 4. Nobody is deleted, and Undo takes it back."
+            "Ben Sample: not returning from Mon, Jan 4, 2027? Their usual schedule ends on Sun, Jan 3, 2027 and they are inactive from Jan 4, so today's coverage stays as it is. Nothing needed changing for Ana Example: already on no usual schedule and inactive from Jan 4. Nobody is deleted, and Undo takes it back."
         );
         await press(el, 'leavers-yes');
         await host.settle();
@@ -169,9 +169,9 @@ describe('SETUP-110 who isn\'t returning', () => {
         expect(host.sent[0].teacherIds).toEqual(['t-ben']);
         expect(host.sent[0].changes.some((c) => c.record?.id === 't-ana' || c.id === 'b1')).toBe(false);
         expect($(el, '.status').textContent).toBe(
-            'Ben Sample is on no usual schedule and inactive from Monday, January 4, 2027. Until then nothing changes. Nothing needed changing for Ana Example: already on no usual schedule and inactive from Jan 4.'
+            'Ben Sample is on no usual schedule and inactive from Mon, Jan 4, 2027. Until then nothing changes. Nothing needed changing for Ana Example: already on no usual schedule and inactive from Jan 4.'
         );
-        expect(host.door.history.at(-1).label).toBe('Not returning from Monday, January 4: Ben Sample');
+        expect(host.door.history.at(-1).label).toBe('Not returning from Mon, Jan 4: Ben Sample');
     });
 
     test('SETUP-110 covers on or after the first day are named in the question and left as they are', async () => {
@@ -190,7 +190,7 @@ describe('SETUP-110 who isn\'t returning', () => {
         await tick(el, 't-dov');
         await press(el, 'leavers');
         expect($(el, '.kv-ask p').textContent).toBe(
-            "Ana Example and Dov Test: not returning from Monday, January 4, 2027? Their usual schedule ends on Sunday, January 3, 2027 and they are inactive from Jan 4, so today's coverage stays as it is. Ana Example has 2 covers from Jan 4 to Feb 4; they stay until you change them. Dov Test has 1 cover from Jan 4 to Feb 4; it stays until you change it. Nobody is deleted, and Undo takes it back."
+            "Ana Example and Dov Test: not returning from Mon, Jan 4, 2027? Their usual schedule ends on Sun, Jan 3, 2027 and they are inactive from Jan 4, so today's coverage stays as it is. Ana Example has 2 covers from Jan 4 to Feb 4; they stay until you change them. Dov Test has 1 cover from Jan 4 to Feb 4; it stays until you change it. Nobody is deleted, and Undo takes it back."
         );
         await press(el, 'leavers-yes');
         await host.settle();
@@ -208,10 +208,10 @@ describe('SETUP-110 who isn\'t returning', () => {
         document.body.appendChild(el);
         const host = testHost(el, data, { today: TODAY, at: Date.UTC(2027, 5, 10, 14, 0) });
         await flush();
-        expect($(el, '[data-plain]').textContent).toMatch(/^Changes here are for the new school year, starting Wednesday, September 1\./);
+        expect($(el, '[data-plain]').textContent).toMatch(/^Changes here are for the new school year, starting Wed, Sep 1\./);
         await tick(el, 't-ben');
         await press(el, 'leavers');
-        expect($(el, '.kv-ask p').textContent).toMatch(/^Ben Sample: not returning from Wednesday, September 1\? Their usual schedule ends on Tuesday, August 31 and they are inactive from Sep 1/);
+        expect($(el, '.kv-ask p').textContent).toMatch(/^Ben Sample: not returning from Wed, Sep 1\? Their usual schedule ends on Tue, Aug 31 and they are inactive from Sep 1/);
         await press(el, 'leavers-yes');
         await host.settle();
         const after = host.data();
@@ -223,7 +223,7 @@ describe('SETUP-110 who isn\'t returning', () => {
     test('SETUP-110 confirmed on the first day itself: they are made inactive now, their week ending yesterday; a refusal is said', async () => {
         const el = render({ from: MONDAY });
         const host = testHost(el, smallCenter());
-        expect($(el, '[data-plain]').textContent).toBe('Changes here are for the new school year, starting today, Monday, December 7.');
+        expect($(el, '[data-plain]').textContent).toBe('Changes here are for the new school year, starting today, Mon, Dec 7.');
         await tick(el, 't-ben');
         await press(el, 'leavers');
         expect($(el, '[data-action="leavers-yes"]').textContent).toBe('Make inactive');
@@ -239,5 +239,26 @@ describe('SETUP-110 who isn\'t returning', () => {
         await host.settle();
         expect($(el, '.status').textContent).toMatch(/^Who isn't returning wasn't saved/);
         expect(host.data().teachers.find((t) => t.id === 't-ana').active).not.toBe(false);
+    });
+});
+
+describe('SHOW-162 SHOW-163 the "Not returning" question and button (D161, D163)', () => {
+    test('SHOW-162 the button stands apart from the last name with the normal gap', () => {
+        const fs = require('fs');
+        const path = require('path');
+        const dir = path.join(__dirname, '..');
+        const html = fs.readFileSync(path.join(dir, 'kvellNewYear.html'), 'utf8');
+        const css = fs.readFileSync(path.join(dir, 'kvellNewYear.css'), 'utf8');
+        expect(html).toMatch(/class="kv-actions leavers-actions"[\s\S]*data-action="leavers"/);
+        expect(css).toMatch(/\.leavers-actions\s*\{[^}]*margin: var\(--kv-space-3\) 0 0;/);
+    });
+
+    test('SHOW-163 the question writes its dates short: never "Monday, January 4, 2027"', async () => {
+        const el = render();
+        await tick(el, 't-ben');
+        await press(el, 'leavers');
+        const question = $(el, '[data-question]').textContent;
+        expect(question).toContain('not returning from Mon, Jan 4, 2027?');
+        expect(question).not.toMatch(/Monday|January/);
     });
 });

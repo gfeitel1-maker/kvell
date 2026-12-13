@@ -21,26 +21,26 @@ const remove = (kind, id) => ({ type: 'removeRecord', kind, id });
 describe('HIST-6 a change named for the history, in the center\'s words, never with an absence reason', () => {
     test.each([
         [{ type: 'addCover', cover: { teacherId: 't1', roomId: 'r1', date: MONDAY, start: '10:45', end: '11:15' } },
-            'Added a cover, Avery Elmstead in Infants 3 on Monday, December 7, 10:45 AM to 11:15 AM', 'Covers', 'Added'],
-        [remove('cover', 'v1'), 'Removed a cover, Avery Elmstead in Infants 3 on Monday, December 7, 10:45 AM to 11:15 AM', 'Covers', 'Removed'],
-        [save('cover', { id: 'v1', end: '12:00' }), 'Changed a cover, Avery Elmstead in Infants 3 on Monday, December 7, 10:45 AM to 12:00 PM', 'Covers', 'Changed'],
-        [save('absence', { teacherId: 't2', date: MONDAY, start: '09:00', end: '12:00', reason: 'Private reason' }), 'Recorded an absence, Blair Cedarline on Monday, December 7, 9:00 AM to 12:00 PM', 'Absences', 'Added'],
-        [remove('absence', 'a1'), 'Removed an absence, Blair Cedarline on Monday, December 7', 'Absences', 'Removed'],
+            'Added a cover, Avery Elmstead in Infants 3 on Mon, Dec 7, 10:45 AM to 11:15 AM', 'Covers', 'Added'],
+        [remove('cover', 'v1'), 'Removed a cover, Avery Elmstead in Infants 3 on Mon, Dec 7, 10:45 AM to 11:15 AM', 'Covers', 'Removed'],
+        [save('cover', { id: 'v1', end: '12:00' }), 'Changed a cover, Avery Elmstead in Infants 3 on Mon, Dec 7, 10:45 AM to 12:00 PM', 'Covers', 'Changed'],
+        [save('absence', { teacherId: 't2', date: MONDAY, start: '09:00', end: '12:00', reason: 'Private reason' }), 'Recorded an absence, Blair Cedarline on Mon, Dec 7, 9:00 AM to 12:00 PM', 'Absences', 'Added'],
+        [remove('absence', 'a1'), 'Removed an absence, Blair Cedarline on Mon, Dec 7', 'Absences', 'Removed'],
         [save('usualBlock', { id: 'b1', end: '14:00' }), "Changed Blair Cedarline's usual schedule", 'Schedules', 'Changed'],
         [save('room', { name: 'Twos 1' }), 'Added a room, Twos 1', 'Rooms', 'Added'],
         [save('room', { id: 'r1', childCount: 9 }), 'Changed Infants 3', 'Rooms', 'Changed'],
         [save('ageGroup', { id: 'g1', childrenPerTeacher: 3 }), 'Changed Infants', 'Rooms', 'Changed'],
         [save('teacher', { name: 'Casey Dovetail' }), 'Added a teacher, Casey Dovetail', 'Teachers', 'Added'],
         [save('center', { openTime: '07:30' }), "Changed the center's settings", 'Setup', 'Changed'],
-        [save('specialDay', { label: 'Snow day', date: '2026-12-09', closed: true }), 'Added a special day, Snow day on Wednesday, December 9', 'Setup', 'Added'],
-        [save('specialDay', { id: 's1', closed: true }), 'Changed Trip on Monday, December 7', 'Setup', 'Changed'],
-        [remove('specialDay', 's1'), 'Removed a special day, Trip on Monday, December 7', 'Setup', 'Removed'],
+        [save('specialDay', { label: 'Snow day', date: '2026-12-09', closed: true }), 'Added a special day, Snow day on Wed, Dec 9', 'Setup', 'Added'],
+        [save('specialDay', { id: 's1', closed: true }), 'Changed Trip on Mon, Dec 7', 'Setup', 'Changed'],
+        [remove('specialDay', 's1'), 'Removed a special day, Trip on Mon, Dec 7', 'Setup', 'Removed'],
         [save('request', { teacherId: 't2', text: 'Out' }), 'Added a request from Blair Cedarline', 'Requests', 'Added'],
         [save('request', { id: 'q1', status: 'setAside' }), "Set aside Blair Cedarline's request", 'Requests', 'Changed'],
         [save('request', { id: 'q1', checked: true }), "Changed Blair Cedarline's request", 'Requests', 'Changed'],
-        [save('message', { teacherId: 't1', date: MONDAY, status: 'draft' }), 'Drafted a message to Avery Elmstead on Monday, December 7', 'Messages', 'Added'],
-        [save('message', { id: 'm1', status: 'discarded' }), "Didn't send the message to Avery Elmstead on Monday, December 7", 'Messages', 'Changed'],
-        [save('message', { id: 'm1', body: 'New words' }), 'Changed the message to Avery Elmstead on Monday, December 7', 'Messages', 'Changed'],
+        [save('message', { teacherId: 't1', date: MONDAY, status: 'draft' }), 'Drafted a message to Avery Elmstead on Mon, Dec 7', 'Messages', 'Added'],
+        [save('message', { id: 'm1', status: 'discarded' }), "Didn't send the message to Avery Elmstead on Mon, Dec 7", 'Messages', 'Changed'],
+        [save('message', { id: 'm1', body: 'New words' }), 'Changed the message to Avery Elmstead on Mon, Dec 7', 'Messages', 'Changed'],
         [save('dailyCount', { id: 'd1', count: 4 }), 'Changed the dailyCount', 'Rooms', 'Changed'],
         [{ type: 'sendMessages', ids: ['m1'] }, 'Sent 1 message', 'Messages', 'Sent'],
         [{ type: 'sendMessages', ids: ['m1', 'm2'] }, 'Sent 2 messages', 'Messages', 'Sent'],
@@ -59,7 +59,7 @@ describe('HIST-6 a change named for the history, in the center\'s words, never w
         expect(describeChange(schedules, DATA).label).toBe("Changed Avery Elmstead and Blair Cedarline's usual schedule");
         expect(describeChange({ type: 'saveRecords', changes: [remove('usualBlock', 'b9')] }, DATA).label).toBe("Changed (no name)'s usual schedule");
         const mixed = { type: 'saveRecords', changes: [remove('absence', 'a1'), remove('cover', 'v1')] };
-        expect(describeChange(mixed, DATA)).toEqual({ label: 'Removed an absence, Blair Cedarline on Monday, December 7, and 1 more', area: 'Absences', action: 'Removed' });
+        expect(describeChange(mixed, DATA)).toEqual({ label: 'Removed an absence, Blair Cedarline on Mon, Dec 7, and 1 more', area: 'Absences', action: 'Removed' });
         expect(describeChange({ type: 'saveRecords', changes: [save('usualBlock', { id: 'b1' }), remove('cover', 'v1')] }, DATA).label).toBe("Changed Blair Cedarline's usual schedule, and 1 more");
         const added = { type: 'saveRecords', changes: [save('teacher', { name: 'A' }), save('teacher', { name: 'B' })] };
         expect(describeChange(added, DATA).action).toBe('Added');

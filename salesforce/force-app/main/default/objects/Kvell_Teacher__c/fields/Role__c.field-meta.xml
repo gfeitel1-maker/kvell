@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Role__c</fullName>
-    <description>Lead, assistant, float or substitute: the teacher's role. A substitute is called in to cover and needs no usual week (TEACH-50). A missing lead is flagged only when the center turns on the lead check (R13a, D74).</description>
+    <description>Lead, assistant, float, substitute or admin: the person's role. A substitute or an admin is called in to cover and needs no usual week (TEACH-50, TEACH-61, D163). A missing lead is flagged only when the center turns on the lead check (R13a, D74).</description>
     <inlineHelpText>Each center can rename these in Kvell Setup.</inlineHelpText>
     <label>Role</label>
     <required>true</required>
@@ -30,6 +30,11 @@
                 <fullName>Substitute</fullName>
                 <default>false</default>
                 <label>Substitute</label>
+            </value>
+            <value>
+                <fullName>Admin</fullName>
+                <default>false</default>
+                <label>Admin</label>
             </value>
         </valueSetDefinition>
     </valueSet>

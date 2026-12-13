@@ -6,7 +6,7 @@ import { word, Word } from 'c/kvellWords';
 import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
 import { weekLabel, fullDate, monthYear } from 'c/kvellDateTime';
-import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, answer, quiet, waysOn } from 'c/kvellCoverSession';
+import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, chooseTakeOut, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
 import { SCREENS, screenOf, labelOf, targetOf } from './screens';
@@ -1184,7 +1184,9 @@ export default class KvellApp extends LightningElement {
     removeCover(event) {
         const record = this.dayCovers.find((c) => c.id === event.detail.coverId);
         if (!record) return;
-        const { session, change } = chooseRemove(this.cover, { data: this.state.data, record, token: `cover-${++tokens}`, home: this.isHome });
+        // ACT-77 (D163): a stand-in's cover takes that person out of the teacher's place for the day, on any date.
+        const choose = record.standsInFor ? chooseTakeOut : chooseRemove;
+        const { session, change } = choose(this.cover, { data: this.state.data, record, token: `cover-${++tokens}`, home: this.isHome });
         this.cover = session;
         this.focusNext = { stretch: { roomId: this.state.request.roomId } };
         this.update({ request: null });

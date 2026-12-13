@@ -24,9 +24,9 @@ describe('MSG-44 Kvell\'s drafts start from the center\'s wording, its fill-in f
     test('with no wording of the center\'s, a draft is exactly Kvell\'s own (MSG-8 unchanged)', () => {
         const data = withCover(center());
         const { subject, text } = compose({ data, teacher: cara(data), date: MONDAY }, dayOf(center(), 't-cara', MONDAY), dayOf(data, 't-cara', MONDAY));
-        expect(subject).toBe('A change to your day on Monday, December 7');
+        expect(subject).toBe('A change to your day on Mon, Dec 7');
         expect(text).toBe([
-            'Hi Cara,', '', "There's a change to your day on Monday, December 7.", '', 'What changed:',
+            'Hi Cara,', '', "There's a change to your day on Mon, Dec 7.", '', 'What changed:',
             '- 9:00 AM to 10:00 AM: now covering Pre-K, instead of on shift', '',
             'Where you are that day:', '- 7:00 AM to 9:00 AM: on shift, not placed in a room', '- 9:00 AM to 10:00 AM: covering Pre-K',
             '- 10:00 AM to 6:00 PM: on shift, not placed in a room', '', 'Thank you,', 'Sample Center'
@@ -38,7 +38,7 @@ describe('MSG-44 Kvell\'s drafts start from the center\'s wording, its fill-in f
         const before = center([mine]);
         const after = withCover(before);
         const [d] = draftsFor({ before, after, change: { type: 'addCover', cover }, today: SUNDAY }).map((x) => x.record);
-        expect(d.subject).toBe('Sample Center: Cara, Monday, December 7');
+        expect(d.subject).toBe('Sample Center: Cara, Mon, Dec 7');
         expect(d.body).toMatch(/^Hello Cara!\nWhat changed:\n- 9:00 AM to 10:00 AM: now covering Pre-K/);
         expect(d.body).toMatch(/Where you are that day:\n- 7:00 AM to 9:00 AM/);
         expect(d.body.endsWith('-- Sample Center')).toBe(true);
@@ -51,7 +51,7 @@ describe('MSG-44 Kvell\'s drafts start from the center\'s wording, its fill-in f
         const after = withCover(before);
         const [d] = draftsFor({ before, after, change: { type: 'addCover', cover }, today: SUNDAY }).map((x) => x.record);
         expect(d.kind).toBe('update');
-        expect(d.subject).toBe('Again: Monday, December 7');
+        expect(d.subject).toBe('Again: Mon, Dec 7');
         expect(d.body.startsWith('Hi Cara, one more change.\n\nWhat changed:')).toBe(true);
         expect(wordingFor(before, 'change')).toMatchObject({ own: false, body: KVELL_WORDING.change.body });
     });
@@ -70,7 +70,7 @@ describe('MSG-44 Kvell\'s drafts start from the center\'s wording, its fill-in f
         const open = { id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft', kind: 'new', edited: true, before: JSON.stringify(dayOf(center(), 't-cara', MONDAY)) };
         const after = { ...center([back], [open]) };
         const out = draftsFor({ before: { ...before, messages: [open] }, after, change: { type: 'removeRecord', kind: 'cover', id: 'v1' }, today: SUNDAY });
-        expect(out.map((x) => x.record)).toEqual([{ id: 'm1', kvellText: 'Cara: Monday, December 7 is as it was. Sample Center', changedSinceEdit: true }]);
+        expect(out.map((x) => x.record)).toEqual([{ id: 'm1', kvellText: 'Cara: Mon, Dec 7 is as it was. Sample Center', changedSinceEdit: true }]);
         expect(wordingFor(before, 'back').subject).toBe('');
     });
 
@@ -147,8 +147,8 @@ describe('MSG-48 MSG-49 writing a message to any teachers: one draft each, nothi
         const data = center();
         const out = writeMessages({ data, subject: 'Meeting {Day}', body: 'Hi {First name},\nAt {Meeting time}.\n{Center}', teacherIds: ['t-ana', 't-ben', 'gone'], date: MONDAY, values: { 'Meeting time': '3:30 PM' } });
         expect(out).toEqual([
-            { teacherId: 't-ana', date: MONDAY, status: 'draft', kind: 'written', channel: 'email', subject: 'Meeting Monday, December 7', body: 'Hi Ana,\nAt 3:30 PM.\nSample Center', kvellText: 'Hi Ana,\nAt 3:30 PM.\nSample Center', edited: false, changedSinceEdit: false },
-            { teacherId: 't-ben', date: MONDAY, status: 'draft', kind: 'written', channel: 'copy', subject: 'Meeting Monday, December 7', body: 'Hi Ben,\nAt 3:30 PM.\nSample Center', kvellText: 'Hi Ben,\nAt 3:30 PM.\nSample Center', edited: false, changedSinceEdit: false }
+            { teacherId: 't-ana', date: MONDAY, status: 'draft', kind: 'written', channel: 'email', subject: 'Meeting Mon, Dec 7', body: 'Hi Ana,\nAt 3:30 PM.\nSample Center', kvellText: 'Hi Ana,\nAt 3:30 PM.\nSample Center', edited: false, changedSinceEdit: false },
+            { teacherId: 't-ben', date: MONDAY, status: 'draft', kind: 'written', channel: 'copy', subject: 'Meeting Mon, Dec 7', body: 'Hi Ben,\nAt 3:30 PM.\nSample Center', kvellText: 'Hi Ben,\nAt 3:30 PM.\nSample Center', edited: false, changedSinceEdit: false }
         ]);
         expect(writeMessages({ data, subject: '', body: 'Hi', teacherIds: ['t-dov'], date: '' })[0].date).toBeNull();
     });

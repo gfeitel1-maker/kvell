@@ -26,7 +26,7 @@ describe('special programs on a teacher\'s days', () => {
         const monday = week.columns.find((c) => c.date === MONDAY);
         const club = monday.segments.find((s) => s.coverId === 'c1');
         expect(club.label).toBe('Covering After-School Club');
-        expect(club.said).toBe('Monday, December 7, 3:30 PM to 6:00 PM: covering After-School Club, a special program.');
+        expect(club.said).toBe('Mon, Dec 7, 3:30 PM to 6:00 PM: covering After-School Club, a special program.');
 
         const d = data();
         const day = createElement('c-kvell-teacher-day', { is: KvellTeacherDay });
@@ -54,9 +54,9 @@ describe('special programs on a teacher\'s days', () => {
         const saturday = week.columns.at(-1);
         expect(saturday.note).toBe('Closed day');
         expect(saturday.state).toBe('closed');
-        expect(saturday.headHint).toBe(", Not open on Saturday, December 12. Open this day in Coverage.");
+        expect(saturday.headHint).toBe(", Not open on Sat, Dec 12. Open this day in Coverage.");
         expect(saturday.segments.filter((s) => !s.hidden).map((s) => s.label)).toEqual(['Covering Saturday Family Gym']);
-        expect(week.weekLabel).toBe('December 7 to 12, 2026');
+        expect(week.weekLabel).toBe('Dec 7 to 12, 2026');
         // Someone not in the program: no Saturday.
         expect(buildWeek({ data: data(), today: MONDAY, teacherId: 't-ben', offset: 0 }).columns).toHaveLength(5);
 
@@ -72,6 +72,6 @@ describe('special programs on a teacher\'s days', () => {
         // Dropping a usual block there is refused as a closed day (TEACH-41).
         const block = data().usualBlocks.find((b) => b.teacherId === 't-ana');
         const refused = KvellTeacherWeek.prototype.dropRefusal.call({ view: week, input: { data: data(), today: MONDAY } }, block, { date: SATURDAY, weekday: 6, start: '09:00', end: '10:00' }, false);
-        expect(refused).toBe("Not open on Saturday, December 12.");
+        expect(refused).toBe("Not open on Sat, Dec 12.");
     });
 });

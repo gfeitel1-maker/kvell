@@ -3,9 +3,8 @@ import KvellTeachers from 'c/kvellTeachers';
 import { planChange, sameBlock, repeatWords } from 'c/kvellUsualSchedule';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, listen, changes, resetPage } from 'kvell-test/testSupport';
-import { shownError, markedWrong } from 'kvell-test/fieldDriver';
 
-// D154: a usual block repeats as the center sets it (TEACH-56), and availability (TEACH-57). Every name is invented.
+// D154, D163: a usual block repeats every week or on chosen dates (TEACH-56, TEACH-62), and availability (TEACH-57). Every name is invented.
 function render(data) {
     const el = createElement('c-kvell-teachers', { is: KvellTeachers });
     el.data = data;
@@ -44,29 +43,21 @@ afterEach(() => {
 });
 
 describe('TEACH-56 R36 how a block repeats, in the block\'s own form', () => {
-    test('TEACH-56 Repeats offers every week to every 4 weeks and chosen dates; the first date shows only for a rotation, and saves with it', async () => {
+    test('TEACH-56 Repeats offers every week and chosen dates, nothing else (D163); every week asks nothing more', async () => {
         const el = render(smallCenter());
         const saved = listen(el, 'save');
         await choose(el, 't-cara');
         const form = await addOn(el, 2);
         expect([...form.querySelector('[data-field="repeats"]').options].map((o) => [o.value, o.textContent])).toEqual([
             ['weekly', 'Every week'],
-            ['every2', 'Every 2 weeks'],
-            ['every3', 'Every 3 weeks'],
-            ['every4', 'Every 4 weeks'],
             ['dates', 'On chosen dates']
         ]);
-        // Every week asks nothing more (D155).
+        // Every week asks nothing more (D155), and there is no first date (D163).
         expect([form.querySelector('[data-field="firstDate"]'), form.querySelector('[data-field="addDate"]')]).toEqual([null, null]);
         await type(el, '[data-field="kind"]', 'break', form);
-        await type(el, '[data-field="repeats"]', 'every2', form);
-        expect(form.querySelector('[data-field="firstDate"]')).not.toBeNull();
-        expect(form.querySelector('[data-field="addDate"]')).toBeNull();
         await type(el, '[data-field="start"]', '10:00', form);
         await type(el, '[data-field="end"]', '10:15', form);
-        expect(saved).not.toHaveBeenCalled(); // a rotation needs its first date
-        await type(el, '[data-field="firstDate"]', '2026-12-17', form);
-        expect(changes(saved)[0].record).toEqual({ teacherId: 't-cara', kind: 'break', roomId: null, weekday: 2, start: '10:00', end: '10:15', effectiveFrom: MONDAY, repeats: 'every2', firstDate: '2026-12-17' });
+        expect(changes(saved)[0].record).toEqual({ teacherId: 't-cara', kind: 'break', roomId: null, weekday: 2, start: '10:00', end: '10:15', effectiveFrom: MONDAY });
     });
 
     test('TEACH-56 on chosen dates the day isn\'t asked; dates are added and removed one by one, and the block saves with them', async () => {
@@ -92,21 +83,16 @@ describe('TEACH-56 R36 how a block repeats, in the block\'s own form', () => {
         expect(chosen()).toEqual(['2026-12-09', '2026-12-23']);
     });
 
-    test('TEACH-56 a rotation says how it repeats on its day; blocks on chosen dates are listed apart, only when there are any', async () => {
+    test('TEACH-56 blocks on chosen dates are listed apart, only when there are any', async () => {
         const without = render(smallCenter());
         await choose(without, 't-ana');
         expect(daySection(without, '')).toBeNull();
         resetPage();
         const data = smallCenter({
-            usualBlocks: [
-                block('r2', 't-cara', 'room', 3, '08:00', '12:00', { roomId: 'r-pre', repeats: 'every2', firstDate: '2026-12-09' }),
-                block('d1', 't-cara', 'room', null, '13:00', '15:00', { roomId: 'r-tod', repeats: 'dates', dates: ['2026-12-15', '2026-12-22'] })
-            ]
+            usualBlocks: [block('d1', 't-cara', 'room', null, '13:00', '15:00', { roomId: 'r-tod', repeats: 'dates', dates: ['2026-12-15', '2026-12-22'] })]
         });
         const el = render(data);
         await choose(el, 't-cara');
-        expect(blocksOn(el, 3)[0][2]).toContain('Every 2 weeks from Wed, Dec 9');
-        expect(daySection(el, 'dates') ?? $(el, '.day_dates')).not.toBeNull();
         const dated = $(el, '.day_dates');
         expect(dated.textContent).toContain('On chosen dates');
         expect(dated.querySelector('.block-note').textContent).toContain('Dec 15');
@@ -116,54 +102,50 @@ describe('TEACH-56 R36 how a block repeats, in the block\'s own form', () => {
 });
 
 describe('TEACH-56 R36 a changed block is the same when it lands on the same dates', () => {
-    test('TEACH-56 R36 a rotation\'s row says the first date it lands on, not the date as typed', () => {
-        const every2 = (firstDate) => block('r', 't-cara', 'room', 1, '08:00', '12:00', { roomId: 'r-pre', repeats: 'every2', firstDate });
-        // A Thursday first date: that week's Monday is before it, so it first lands two weeks on.
-        expect(repeatWords(every2('2026-12-10'), MONDAY)).toBe('Every 2 weeks from Mon, Dec 21');
-        expect(repeatWords(every2('2026-12-14'), MONDAY)).toBe('Every 2 weeks from Mon, Dec 14');
-        expect(repeatWords({ ...every2('2026-12-24'), repeats: 'every3' }, MONDAY)).toBe('Every 3 weeks from Mon, Jan 11, 2027');
-        expect(repeatWords(every2(null), MONDAY)).toBe('Every 2 weeks, no first date');
-    });
-
-    test('TEACH-56 a first date moved within the rotation\'s rhythm to the same first applying day changes nothing; another first Monday does', () => {
-        const held = block('r', 't-cara', 'room', 1, '08:00', '12:00', { roomId: 'r-pre', repeats: 'every2', firstDate: '2026-12-08' });
-        expect(sameBlock(held, { ...held, firstDate: '2026-12-21' })).toBe(true);
-        expect(sameBlock(held, { ...held, firstDate: '2026-12-14' })).toBe(false);
-        expect(sameBlock(held, { ...held, firstDate: '2027-01-04' })).toBe(false);
+    test('TEACH-56 R36 chosen dates compare by the dates, in any order; every week says nothing more', () => {
         const dated = block('d', 't-cara', 'room', null, '08:00', '12:00', { roomId: 'r-pre', repeats: 'dates', dates: ['2026-12-09', '2026-12-08'] });
         expect(sameBlock(dated, { ...dated, dates: '2026-12-08,2026-12-09' })).toBe(true);
+        expect(sameBlock(dated, { ...dated, dates: '2026-12-08' })).toBe(false);
+        expect(repeatWords(block('w', 't-cara', 'room', 1, '08:00', '12:00', { roomId: 'r-pre' }), MONDAY)).toBe('');
     });
 });
 
-describe('TEACH-56 SHOW-134 the first date and the dates carry their own errors', () => {
-    // The selector the form moves focus with when it shows what stops a save (retryBlock).
-    const firstWrong = (el) => $(el, '[data-form] [aria-invalid="true"], [data-form] [data-invalid="true"]');
+describe('TEACH-62 R36 a block once set to every 2, 3 or 4 weeks is shown as a problem the admin fixes (D163)', () => {
+    const OLD = block('r2', 't-cara', 'room', 3, '08:00', '12:00', { roomId: 'r-pre', repeats: 'every2' });
+    const SAID = 'Every 2 weeks, which Kvell no longer does, so it isn\'t counted. Change it to every week or chosen dates.';
 
-    test('TEACH-56 a rotation with no first date: the First date field says so and is the field marked wrong, not Repeats', async () => {
-        const el = render(smallCenter());
+    test('TEACH-62 its row says, in plain words, that it isn\'t counted and what to do; Needs you names the teacher', async () => {
+        expect(repeatWords(OLD, MONDAY)).toBe(SAID);
+        expect(repeatWords({ ...OLD, repeats: 'every4' }, MONDAY)).toContain('Every 4 weeks, which Kvell no longer does');
+        const el = render(smallCenter({ usualBlocks: [...smallCenter().usualBlocks, OLD] }));
+        await flush();
+        expect($(el, '[data-summary="repeats"]').textContent).toContain('Cara Float');
         await choose(el, 't-cara');
-        const form = await addOn(el, 2);
-        await type(el, '[data-field="kind"]', 'break', form);
-        await type(el, '[data-field="start"]', '10:00', form);
-        await type(el, '[data-field="end"]', '10:15', form);
-        await type(el, '[data-field="repeats"]', 'every2', form);
-        const first = form.querySelector('[data-field="firstDate"]');
-        expect([shownError(first), markedWrong(first)]).toEqual(['Choose the first date it happens.', true]);
-        expect(form.querySelector('[data-field="repeats"]').getAttribute('aria-invalid')).toBe('false');
-        expect(firstWrong(el)).toBe(first);
+        expect(blocksOn(el, 3)[0][2]).toBe(SAID);
     });
 
-    test('TEACH-56 chosen dates with none: the Add a date field says so and is the field marked wrong', async () => {
-        const el = render(smallCenter());
+    test('TEACH-62 SHOW-134 its form shows the old repeat as it is, with the error on Repeats; choosing every week saves it so', async () => {
+        const el = render(smallCenter({ usualBlocks: [...smallCenter().usualBlocks, OLD] }));
+        const saved = listen(el, 'save');
         await choose(el, 't-cara');
-        const form = await addOn(el, 2);
-        await type(el, '[data-field="kind"]', 'break', form);
-        await type(el, '[data-field="start"]', '10:00', form);
-        await type(el, '[data-field="end"]', '10:15', form);
-        await type(el, '[data-field="repeats"]', 'dates', form);
-        const add = form.querySelector('[data-field="addDate"]');
-        expect([shownError(add), markedWrong(add)]).toEqual(['Choose at least one date.', true]);
-        expect(firstWrong(el)).toBe(add);
+        $(el, '[data-block="r2"] [data-action="change"]').click();
+        await flush();
+        const form = $(el, '[data-form]');
+        const repeats = form.querySelector('[data-field="repeats"]');
+        expect([...repeats.options].map((o) => [o.value, o.textContent])).toEqual([
+            ['every2', 'Every 2 weeks (no longer used)'],
+            ['weekly', 'Every week'],
+            ['dates', 'On chosen dates']
+        ]);
+        expect(repeats.value).toBe('every2');
+        expect([form.querySelector('#block-repeats-error, .kv-error').textContent, repeats.getAttribute('aria-invalid')]).toEqual(['Kvell no longer repeats a block every 2 weeks. Choose Every week or On chosen dates.', 'true']);
+        expect(saved).not.toHaveBeenCalled();
+        await type(el, '[data-field="repeats"]', 'weekly', form);
+        // As any change to a block in use: from today every week; the old one kept as it was, ending yesterday.
+        expect(changes(saved)[0].changes.map((c) => c.record)).toEqual([
+            { teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 3, start: '08:00', end: '12:00', effectiveFrom: MONDAY },
+            { id: 'r2', effectiveUntil: '2026-12-06' }
+        ]);
     });
 });
 

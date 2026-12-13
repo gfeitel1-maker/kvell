@@ -12,7 +12,7 @@ describe('messages about special programs', () => {
         const before = programCenter();
         const after = programCenter({ covers: [gym] });
         const [draft] = records(draftsFor({ before, after, change: { type: 'addCover', cover: gym }, today: SUNDAY }));
-        expect(draft).toMatchObject({ teacherId: 't-ana', date: SATURDAY, status: 'draft', subject: 'A change to your day on Saturday, December 12' });
+        expect(draft).toMatchObject({ teacherId: 't-ana', date: SATURDAY, status: 'draft', subject: 'A change to your day on Sat, Dec 12' });
         expect(draft.body).toContain("- 9:00 AM to 12:00 PM: now covering Saturday Family Gym in the Gym (you weren't on the plan then)");
         expect(draft.body).toContain('Where you are that day:\n- 9:00 AM to 12:00 PM: covering Saturday Family Gym in the Gym');
         expect(draft.body).not.toContain('The center is closed that day.');

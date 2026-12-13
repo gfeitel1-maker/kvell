@@ -95,8 +95,8 @@ describe('ACT-18 what is said once a cover is removed', () => {
 
     test('removed, in the center\'s words, naming the day when given', () => {
         expect(coverRemovedText(pending, { ok: true })).toBe('Removed: Avery Elmstead is no longer covering Infants 3, 10:45 AM to 11:15 AM.');
-        expect(coverRemovedText({ ...pending, on: ' on Tuesday, December 8' }, { ok: true }, { covering: 'subbing' }))
-            .toBe('Removed: Avery Elmstead is no longer subbing Infants 3 on Tuesday, December 8, 10:45 AM to 11:15 AM.');
+        expect(coverRemovedText({ ...pending, on: ' on Tue, Dec 8' }, { ok: true }, { covering: 'subbing' }))
+            .toBe('Removed: Avery Elmstead is no longer subbing Infants 3 on Tue, Dec 8, 10:45 AM to 11:15 AM.');
     });
 
     test('refused, with the refusal\'s own words, or a plain reason when it has none', () => {
@@ -221,9 +221,9 @@ describe('SHOW-107 SHOW-108 a closed day in one sentence, and the next day the c
     test('SHOW-107 "Not open today." on today, "Not open on" the full date on any other day, whatever the center calls a closed day (D152)', () => {
         expect(closedDayText(center(), SATURDAY, SATURDAY)).toBe("Not open today.");
         const labor = center({ specialDays: [{ id: 's1', date: MONDAY, closed: true, label: 'Labor Day' }] });
-        expect(closedDayText(labor, MONDAY, SATURDAY)).toBe('Not open on Monday, December 7. Labor Day.');
+        expect(closedDayText(labor, MONDAY, SATURDAY)).toBe('Not open on Mon, Dec 7. Labor Day.');
         const words = { ...center(), words: { closedDay: 'inservice day' } };
-        expect(closedDayText(words, SATURDAY, MONDAY)).toBe("Not open on Saturday, December 12.");
+        expect(closedDayText(words, SATURDAY, MONDAY)).toBe("Not open on Sat, Dec 12.");
     });
 
     test('SHOW-108 the next open day skips weekends and closed special days; none in a year is null', () => {

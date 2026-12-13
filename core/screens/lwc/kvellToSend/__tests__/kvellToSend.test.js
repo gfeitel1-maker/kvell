@@ -87,7 +87,7 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         expect($('[role="tablist"]').className).toBe('kv-tabs');
         expect(text($('h2.kv-title'))).toBe('Waiting · 4');
         expect($$(el, '.kv-group-head').map((h) => [text(h.querySelector('h3')), h.querySelector('h3').getAttribute('aria-label'), text(h.querySelector('.kv-label'))])).toEqual([
-            ['Monday, December 7', 'Monday, December 7, 3 messages', '3'], ['Tuesday, December 8', 'Tuesday, December 8, 1 message', '1']
+            ['Mon, Dec 7', 'Mon, Dec 7, 3 messages', '3'], ['Tue, Dec 8', 'Tue, Dec 8, 1 message', '1']
         ]);
         // MSG-53: no summary in the right column (D155): the tabs and the list's own line say what waits.
         expect($('[data-panel="summary"]')).toBeNull();
@@ -100,7 +100,7 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         await choose(el, 'm1');
         expect($('.kv-row[data-id="m1"]').getAttribute('aria-pressed')).toBe('true');
         expect(text($('[data-panel-title]'))).toBe('Ana Example');
-        expect(text($('.kv-panel-kind'))).toBe('Message for Monday, December 7');
+        expect(text($('.kv-panel-kind'))).toBe('Message for Mon, Dec 7');
         expect($$(el, 'input[name="channel"]').map((i) => [i.value, i.checked, i.disabled])).toEqual([['email', true, false], ['copy', false, false]]);
         expect($('textarea[data-field="body"]').value).toBe('Hi t-ana');
         expect($('[data-action="send"]').disabled).toBe(false);
@@ -209,7 +209,7 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         await choose(el, 'm4');
         expect(kvell()[1]).toBe('false');
         expect($('textarea[data-field="body"]').value).toBe('My words');
-        expect(text($('.kv-panel-kind'))).toBe('Message for Monday, December 7, an update');
+        expect(text($('.kv-panel-kind'))).toBe('Message for Mon, Dec 7, an update');
         await click(el, '[data-action="use-kvell"]');
         el.saved = { token: sent()[0].token, ok: false, error: 'Salesforce said no' };
         await flush();
@@ -631,7 +631,7 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
             ['Ana Example', 'Sent', false]
         ]);
         expect(text($('.history-row .result'))).toBe('Salesforce didn\'t send it: bounced.');
-        expect(text($$(el, '.history-row')[1].querySelector('.kv-row-what span'))).toBe('For Friday, December 4 · By email Dec 6, 4:05 PM by Robin Admin');
+        expect(text($$(el, '.history-row')[1].querySelector('.kv-row-what span'))).toBe('For Fri, Dec 4 · By email Dec 6, 4:05 PM by Robin Admin');
         expect(text($$(el, '[role="tab"]')[1])).toBe('Sent and failed · 1 failed');
         await click(el, '.retry');
         expect(sent()).toEqual([{ type: 'sendMessages', ids: ['m6'], token: expect.any(String) }]);
@@ -669,7 +669,7 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
         el.saved = { token: 'x', ok: true };
         expect([el.data, el.saved]).toEqual([data, { token: 'x', ok: true }]);
         await click(el, '[data-section="history"]');
-        expect(text($('.history-row .kv-row-what span'))).toMatch(/^For Friday|^For Monday, December 7 · By email Dec 6, \d+:05 PM$/);
+        expect(text($('.history-row .kv-row-what span'))).toMatch(/^For Friday|^For Mon, Dec 7 · By email Dec 6, \d+:05 PM$/);
     });
 
     test('nothing lately says so', async () => {

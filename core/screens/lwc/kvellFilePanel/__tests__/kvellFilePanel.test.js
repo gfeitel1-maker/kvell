@@ -108,7 +108,7 @@ describe('FILE-9 opening a Kvell file', () => {
         await press(el, 'choose-file');
         expect(input).toHaveBeenCalled();
         await choose(el, JSON.stringify(file));
-        expect(text(el, '[data-note="chosen"]')).toBe(`${file.location}, saved December 11, 2026`);
+        expect(text(el, '[data-note="chosen"]')).toBe(`${file.location}, saved Dec 11, 2026`);
         expect(el.shadowRoot.textContent).toContain(`${file.counts.teachers} teachers`);
         const name = $(el, 'input.kv-input');
         expect(name.value).toBe(file.location);

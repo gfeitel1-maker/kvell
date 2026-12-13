@@ -6,7 +6,7 @@ const MONDAY = '2026-12-07';
 const DATA = { center: { timeZone: 'America/New_York' }, words: {} };
 const ENTRIES = [
     { id: 'h3', label: 'Undid: added a cover, Avery Elmstead in Infants 3', area: 'Covers', action: 'Undone', at: '2026-12-07T14:20:00.000Z', by: 'Dana', byId: 'u1', undone: false, isUndo: true },
-    { id: 'h2', label: 'Recorded an absence, Blair Cedarline on Monday, December 7', area: 'Absences', action: 'Added', at: '2026-12-07T14:05:00.000Z', by: 'Jordan', byId: 'u2', undone: false },
+    { id: 'h2', label: 'Recorded an absence, Blair Cedarline on Mon, Dec 7', area: 'Absences', action: 'Added', at: '2026-12-07T14:05:00.000Z', by: 'Jordan', byId: 'u2', undone: false },
     { id: 'h1', label: 'Added a cover, Avery Elmstead in Infants 3', area: 'Covers', action: 'Added', at: '2026-12-07T13:12:00.000Z', by: 'Dana', byId: 'u1', undone: true }
 ];
 
@@ -45,13 +45,13 @@ describe('R16 HIST-12 Setup\'s History', () => {
         expect(q(el, '.kv-empty').textContent).toBe('Loading…');
         answer(el);
         await flush();
-        // U10: the day and its count, read with a pause between them ("Monday, December 7, 3 changes").
-        expect([q(el, 'h2').textContent, q(el, 'h2').getAttribute('aria-label')]).toEqual(['Monday, December 7· 3 changes', 'Monday, December 7, 3 changes']);
+        // U10: the day and its count, read with a pause between them ("Mon, Dec 7, 3 changes").
+        expect([q(el, 'h2').textContent, q(el, 'h2').getAttribute('aria-label')]).toEqual(['Mon, Dec 7· 3 changes', 'Mon, Dec 7, 3 changes']);
         // Each change: a short bold line of what was done, its details quiet under it, the time and who at the left.
         const rows = qa(el, 'li.kv-row');
         expect(rows.map((r) => [r.querySelector('.time').textContent, r.querySelector('.who').textContent, r.querySelector('b').textContent, r.querySelector('.detail').textContent])).toEqual([
             ['9:20 AM', 'You', 'Undid: added a cover', 'Avery Elmstead in Infants 3'],
-            ['9:05 AM', 'Jordan', 'Recorded an absence', 'Blair Cedarline on Monday, December 7'],
+            ['9:05 AM', 'Jordan', 'Recorded an absence', 'Blair Cedarline on Mon, Dec 7'],
             ['8:12 AM', 'You', 'Added a cover', 'Avery Elmstead in Infants 3']
         ]);
         // An undone change is tagged; nothing in the list opens.
@@ -72,7 +72,7 @@ describe('R16 HIST-12 Setup\'s History', () => {
         q(el, '[data-nav="previous"]').click();
         await flush();
         expect(asked.mock.calls[1][0].detail).toEqual({ day: '2026-12-06', area: null });
-        expect([q(el, 'h2').textContent, q(el, 'h2').getAttribute('aria-label')]).toEqual(['Sunday, December 6', 'Sunday, December 6']);
+        expect([q(el, 'h2').textContent, q(el, 'h2').getAttribute('aria-label')]).toEqual(['Sun, Dec 6', 'Sun, Dec 6']);
         expect([today().className.includes('kv-selected'), today().getAttribute('aria-current')]).toEqual([false, null]);
         expect(q(el, '.kv-empty').textContent).toBe('Loading…');
         q(el, '[data-nav="next"]').click();
@@ -89,7 +89,7 @@ describe('R16 HIST-12 Setup\'s History', () => {
         today().click();
         q(el, '[data-nav="previous"]').click();
         await flush();
-        expect(q(el, 'h2').textContent).toBe('Thursday, December 31, 2026');
+        expect(q(el, 'h2').textContent).toBe('Thu, Dec 31, 2026');
     });
 
     test('one area at a time, as a radio group of chips in the center\'s words; Show all when an area has none', async () => {

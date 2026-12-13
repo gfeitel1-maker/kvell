@@ -294,7 +294,7 @@ describe('opening a Kvell file', () => {
             "The center's words aren't the same.",
             '1 more record is there than in the file (rooms).',
             `${file.records.teachers[0].name} didn't arrive.`,
-            "An absence for Ben Sample on December 8, 2026 arrived, but isn't the same."
+            "An absence for Ben Sample on Dec 8, 2026 arrived, but isn't the same."
         ]);
     });
 
@@ -366,5 +366,34 @@ describe('SETUP-150 SETUP-155 the school calendar\'s marks in a Kvell file', () 
         cut.counts.calendarEvents = 1;
         delete cut.records.calendarEvents;
         expect(() => readFile(JSON.stringify(cut))).toThrow('damaged');
+    });
+});
+
+describe('FILE-11 R38 a Kvell file and D163', () => {
+    test('FILE-11 DATA-46 an older file\'s block every 2 weeks, with the first date it kept, opens as it was, its first date left out; the check finds nothing missing', async () => {
+        const { door, location, file } = await saved(everything());
+        const older = copy(file);
+        Object.assign(older.records.usualBlocks[0], { repeats: 'every2', firstDate: '2026-12-07' });
+        const read = readFile(JSON.stringify(older));
+        expect(read.records.usualBlocks[0].firstDate).toBeUndefined();
+        const answer = await openFile(adapterOf(door), read, { name: 'Older Example', from: location });
+        clean(answer.report);
+        const block = door.records.usualBlocks.filter((b) => b.Center__c === answer.location || door.records.teachers.find((t) => t.Id === b.Teacher__c)?.Center__c === answer.location);
+        expect(block.map((b) => b.Repeats__c)).toContain('Every 2 Weeks');
+        expect(block.every((b) => !('First_Date__c' in b))).toBe(true);
+    });
+
+    test('R38 a stand-in\'s covers go in the file naming whose place they take, and come back so', async () => {
+        const data = everything();
+        data.covers.push({ id: 'cv-in', teacherId: 't-ben', roomId: data.rooms[0].id, date: '2026-12-07', start: '09:00', end: '10:00', standsInFor: 't-ana' });
+        const { file } = await saved(data);
+        const inFile = file.records.covers.find((c) => c.standsInFor);
+        expect(inFile.standsInFor).toMatch(/^teachers-\d+$/);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        const cover = door.records.covers.find((c) => c.Stands_In_For__c);
+        expect(door.records.teachers.find((t) => t.Id === cover.Stands_In_For__c).Name).toBe(data.teachers.find((t) => t.id === 't-ana').name);
+        expect(door.records.teachers.find((t) => t.Id === cover.Teacher__c).Name).toBe(data.teachers.find((t) => t.id === 't-ben').name);
     });
 });

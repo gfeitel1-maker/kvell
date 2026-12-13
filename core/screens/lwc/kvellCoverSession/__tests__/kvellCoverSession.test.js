@@ -1,5 +1,5 @@
 import { planDay } from 'c/coverageRules';
-import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, answer, quiet, waysOn } from 'c/kvellCoverSession';
+import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, chooseTakeOut, takeOutChange, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { smallCenter, programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // Assign cover's conversation without any screen: the change sent, what each answer says, what is
@@ -50,7 +50,7 @@ describe('ACT-16 the change sent when a teacher is chosen, and what its answer s
         session = chooseCara(data, '15:00', '16:00', { session, token: 't2' }).session;
         session = answer(session, { token: 't2', ok: true }, { data, date: TUESDAY, where: 'grid' });
         session = answer(session, { token: 't1', ok: true }, { data, date: MONDAY, where: 'grid' });
-        expect(session.status).toBe('Cara Float is now covering Toddlers on Monday, December 7, 3:00 PM to 4:00 PM. Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM.');
+        expect(session.status).toBe('Cara Float is now covering Toddlers on Mon, Dec 7, 3:00 PM to 4:00 PM. Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM.');
     });
 
     const where = [
@@ -181,5 +181,26 @@ describe('ACT-65 SHOW-132 the ways on after a cover saved (U12)', () => {
             const session = answer(chosen.session, { token: 't1', ok: true }, { data: after, date: MONDAY, where: 'grid' });
             expect(waysOn(session, { data: after, plan: planDay(after, MONDAY), date: MONDAY }).nextUnder).toEqual({ roomId: 'r-pre', label });
         }
+    });
+});
+
+describe('ACT-77 a stand-in\'s cover on the grid is taken out with the rest of their day in that place (D163)', () => {
+    const standIn = (id, roomId, start, end, date = TUESDAY) => ({ id, teacherId: 't-cara', roomId, date, start, end, standsInFor: 't-ben' });
+    const data = () => smallCenter({ covers: [standIn('s1', 'r-tod', '07:00', '12:00'), standIn('s2', 'r-pre', '13:00', '15:00'), standIn('s3', 'r-tod', '07:00', '12:00', '2026-12-09'), { id: 'c9', teacherId: 't-cara', roomId: 'r-tod', date: TUESDAY, start: '16:00', end: '17:00' }] });
+
+    test('ACT-77 Assign cover names whose place a cover takes; Take out sends every one of that person\'s covers in that place that day, and no other, on a past day too', () => {
+        const d = data();
+        const plan = planDay(d, TUESDAY);
+        const dayCovers = d.covers.filter((c) => c.date === TUESDAY);
+        expect(assignCover({ data: d, date: TUESDAY, plan, dayCovers, request: { roomId: 'r-tod', start: '07:00', end: '12:00', assign: false } }).covers).toEqual([
+            { id: 's1', name: 'Cara Float', start: '07:00', end: '12:00', standIn: 'Ben Sample' }
+        ]);
+        expect(takeOutChange(d, dayCovers[1])).toEqual({ type: 'saveRecords', how: 'standInRemoved', teacherId: 't-cara', standsInFor: 't-ben', date: TUESDAY, changes: [{ type: 'removeRecord', kind: 'cover', id: 's1' }, { type: 'removeRecord', kind: 'cover', id: 's2' }] });
+        const { session, change } = chooseTakeOut(NEW_SESSION, { data: d, record: dayCovers[0], token: 't1' });
+        expect(change.token).toBe('t1');
+        expect(change.changes.map((c) => c.id)).toEqual(['s1', 's2']);
+        expect(answer(session, { token: 't1', ok: true }, { data: d, date: TUESDAY, where: 'grid' }).status).toBe('Took Cara Float out of Ben Sample\'s place.');
+        expect(answer(session, { token: 't1', ok: true }, { data: d, date: '2026-12-10', where: 'grid' }).status).toBe('Took Cara Float out of Ben Sample\'s place on Tue, Dec 8.');
+        expect(answer(session, { token: 't1', ok: false, error: 'Someone changed it.' }, { data: d, date: TUESDAY, where: 'grid' }).status).toBe('Cara Float wasn\'t taken out of Ben Sample\'s place: Someone changed it.');
     });
 });
