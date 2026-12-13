@@ -203,16 +203,18 @@ const SAME_FIELDS = ['key', 'name', 'first', 'last', 'eventPrint', 'datesPrint']
 /**
  * SETUP-155: the saves that bring the school year's records (`was`, Map key -> record) to `next`: an
  * event's record kept, changed or removed by its key, and one made for each event new to the list.
+ * Those removed come first, then those changed, then those made, so the door saves each kind together.
  */
 function eventChanges(was, next) {
-    const out = [];
+    const removed = [];
+    const changed = [];
     for (const [key, a] of was) {
         const b = next.get(key);
-        if (!b) out.push({ type: 'removeRecord', kind: 'calendarEvent', id: a.id });
-        else if (SAME_FIELDS.some((f) => (a[f] ?? null) !== (b[f] ?? null))) out.push({ type: 'saveRecord', kind: 'calendarEvent', record: { id: a.id, ...pick(b) } });
+        if (!b) removed.push({ type: 'removeRecord', kind: 'calendarEvent', id: a.id });
+        else if (SAME_FIELDS.some((f) => (a[f] ?? null) !== (b[f] ?? null))) changed.push({ type: 'saveRecord', kind: 'calendarEvent', record: { id: a.id, ...pick(b) } });
     }
-    for (const [key, b] of next) if (!was.has(key)) out.push({ type: 'saveRecord', kind: 'calendarEvent', record: pick(b) });
-    return out;
+    const made = [...next].filter(([key]) => !was.has(key)).map(([, b]) => ({ type: 'saveRecord', kind: 'calendarEvent', record: pick(b) }));
+    return [...removed, ...changed, ...made];
 }
 
 const pick = (a) => Object.fromEntries(SAME_FIELDS.map((f) => [f, a[f] ?? null]));

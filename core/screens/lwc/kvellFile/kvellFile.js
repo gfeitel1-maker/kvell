@@ -46,7 +46,8 @@ const LISTS = [
     { list: 'overrides', kind: 'override', refs: { roomId: 'rooms' }, named: 'A room marked fine' },
     { list: 'messages', kind: 'message', refs: { teacherId: 'teachers' }, day: 'before', named: 'A message' },
     { list: 'messageTemplates', kind: 'messageTemplate', refs: {}, named: 'Message wording' },
-    { list: 'calendarEvents', kind: 'calendarEvent', refs: {}, named: 'An event of the school calendar' }
+    // SETUP-155 (D158): a file saved before Kvell kept these has none, and opens as one with none.
+    { list: 'calendarEvents', kind: 'calendarEvent', refs: {}, named: 'An event of the school calendar', since: true }
 ];
 
 /** Who made or sent a record, and when, is the vendor's to record as it is saved: kept in the file, not brought in (FILE-7). */
@@ -157,7 +158,8 @@ export function readFile(text) {
     const { center } = records;
     if (!center?.name || !center.openTime || !center.closeTime || !center.timeZone || !Array.isArray(center.openWeekdays)) throw damaged();
     const lists = new Map();
-    for (const { list } of LISTS) {
+    for (const { list, since } of LISTS) {
+        if (since && records[list] === undefined && file.counts?.[list] === undefined) records[list] = [];
         const rows = records[list];
         // Every record the file says it holds, and no name used twice: one cut short or edited is never half brought in.
         if (!Array.isArray(rows) || rows.length !== file.counts?.[list]) throw damaged();

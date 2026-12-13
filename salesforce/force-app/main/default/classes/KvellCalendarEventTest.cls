@@ -88,4 +88,91 @@ private class KvellCalendarEventTest {
         Assert.areEqual(WINTER, [SELECT Last_Day__c FROM Kvell_Calendar_Event__c WHERE Id = :first].Last_Day__c, 'Undo puts it back as it was');
         Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Calendar_Event__c]);
     }
+
+    private static Map<String, Object> day(Integer i, Date d) {
+        return new Map<String, Object>{
+            'op' => 'create', 'o' => 'Kvell_Special_Day__c', 'ref' => 'd' + i, 'name' => 'Event ' + i,
+            'fields' => new Map<String, Object>{ 'Name' => 'Event ' + i, 'Date__c' => String.valueOf(d), 'Closed__c' => true, 'From_Calendar__c' => '1 e' + i + ' d' + i + ' uid:' + i + '@school.example' }
+        };
+    }
+
+    private static Map<String, Object> noRooms(Integer i) {
+        return new Map<String, Object>{ 'op' => 'links', 'kind' => 'specialDayRooms', 'parent' => '@d' + i, 'wanted' => new List<Object>(), 'name' => 'Event ' + i };
+    }
+
+    private static Map<String, Object> eventOf(Integer i, Date d) {
+        return new Map<String, Object>{
+            'op' => 'create', 'o' => 'Kvell_Calendar_Event__c', 'ref' => 'e' + i, 'name' => 'Event ' + i,
+            'fields' => new Map<String, Object>{
+                'Name' => 'Event ' + i, 'Event_Key__c' => 'uid:' + i + '@school.example', 'First_Day__c' => String.valueOf(d),
+                'Last_Day__c' => String.valueOf(d), 'Event_Print__c' => 'e' + i, 'Dates_Print__c' => 'd' + i
+            }
+        };
+    }
+
+    /** How many queries and saves one change took. */
+    private static List<Integer> used(Integer queries, Integer saves) {
+        return new List<Integer>{ Limits.getQueries() - queries, Limits.getDmlStatements() - saves };
+    }
+
+    // SETUP-153 SETUP-155 HIST-2 HIST-9
+    @IsTest
+    static void aWholeSchoolCalendarAndAReimportOfItStayWithinOneSaveAndAreUndoneAsOne() {
+        Integer n = 120;
+        Date start = Date.newInstance(2026, 9, 8);
+        User dana = admin();
+        System.runAs(dana) {
+            List<Object> steps = new List<Object>();
+            for (Integer i = 0; i < n; i++) {
+                steps.add(day(i, start.addDays(i * 2)));
+                steps.add(noRooms(i));
+            }
+            for (Integer i = 0; i < n; i++) steps.add(eventOf(i, start.addDays(i * 2)));
+            Integer queries = Limits.getQueries();
+            Integer saves = Limits.getDmlStatements();
+            Map<String, Object> first = send(change('Added ' + n + ' days to the calendar', steps));
+            List<Integer> cost = used(queries, saves);
+            Assert.areEqual(true, first.get('ok'), String.valueOf(first));
+            Assert.isTrue(cost[0] <= 25 && cost[1] <= 8, 'one change of ' + n + ' events: ' + cost);
+            Assert.areEqual(n, [SELECT COUNT() FROM Kvell_Special_Day__c]);
+            Assert.areEqual(n, [SELECT COUNT() FROM Kvell_Calendar_Event__c]);
+
+            // Imported again: half the events moved a day later, their days replaced and their records changed.
+            Map<String, Id> ids = (Map<String, Id>) JSON.deserialize(JSON.serialize(first.get('ids')), Map<String, Id>.class);
+            List<Object> again = new List<Object>();
+            for (Integer i = 0; i < n / 2; i++) {
+                again.add(new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Special_Day__c', 'id' => ids.get('d' + i), 'name' => 'Event ' + i });
+            }
+            for (Integer i = 0; i < n / 2; i++) {
+                again.add(day(i, start.addDays(i * 2 + 1)));
+                again.add(noRooms(i));
+            }
+            for (Integer i = 0; i < n / 2; i++) {
+                again.add(new Map<String, Object>{
+                    'op' => 'update', 'o' => 'Kvell_Calendar_Event__c', 'id' => ids.get('e' + i), 'name' => 'Event ' + i,
+                    'fields' => new Map<String, Object>{ 'First_Day__c' => String.valueOf(start.addDays(i * 2 + 1)), 'Last_Day__c' => String.valueOf(start.addDays(i * 2 + 1)), 'Dates_Print__c' => 'm' + i }
+                });
+            }
+            queries = Limits.getQueries();
+            saves = Limits.getDmlStatements();
+            Map<String, Object> applied = send(change('Applied ' + (n / 2) + ' changes to the calendar', again));
+            cost = used(queries, saves);
+            Assert.areEqual(true, applied.get('ok'), String.valueOf(applied));
+            Assert.isTrue(cost[0] <= 25 && cost[1] <= 8, 'one re-import of ' + (n / 2) + ' changed events: ' + cost);
+            Assert.areEqual(n / 2, [SELECT COUNT() FROM Kvell_Calendar_Event__c WHERE Dates_Print__c LIKE 'm%']);
+            Assert.areEqual(n / 2, [SELECT COUNT() FROM Kvell_Special_Day__c WHERE Id NOT IN :ids.values()]);
+            Assert.areEqual(n, [SELECT COUNT() FROM Kvell_Special_Day__c]);
+
+            // Undone as one: the days as they were, the records too.
+            queries = Limits.getQueries();
+            saves = Limits.getDmlStatements();
+            Map<String, Object> undone = send(new Map<String, Object>{ 'undo' => applied.get('entryId') });
+            cost = used(queries, saves);
+            Assert.areEqual(true, undone.get('ok'), String.valueOf(undone));
+            Assert.isTrue(cost[0] <= 25 && cost[1] <= 8, 'its undo: ' + cost);
+            Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Calendar_Event__c WHERE Dates_Print__c LIKE 'm%']);
+            Assert.areEqual(n, [SELECT COUNT() FROM Kvell_Special_Day__c]);
+            Assert.areEqual(start, [SELECT Date__c FROM Kvell_Special_Day__c WHERE Name = 'Event 0'].Date__c);
+        }
+    }
 }

@@ -351,4 +351,20 @@ describe('SETUP-150 SETUP-155 the school calendar\'s marks in a Kvell file', () 
         const events = door.records.calendarEvents.filter((a) => a.Center__c === other);
         expect(events.map((a) => [a.Name, a.Event_Key__c, a.First_Day__c, a.Last_Day__c, a.Event_Print__c, a.Dates_Print__c])).toEqual([['Winter break', 'uid:a@school.example', '2026-12-21', '2026-12-21', 'e1', 'd9']]);
     });
+
+    test('FILE-4 SETUP-155 a file saved before Kvell kept the calendar\'s events opens, with none; one that says it has some and doesn\'t is still damaged', async () => {
+        const { door, location, file } = await saved(everything());
+        const older = copy(file);
+        delete older.records.calendarEvents;
+        delete older.counts.calendarEvents;
+        const read = readFile(JSON.stringify(older));
+        expect(read.records.calendarEvents).toEqual([]);
+        const { location: other } = await openFile(adapterOf(door), read, { name: 'Older Example', from: location });
+        expect(door.records.specialDays.filter((d) => d.Center__c === other).length).toBe(file.records.specialDays.length);
+        expect(door.records.calendarEvents.filter((a) => a.Center__c === other)).toEqual([]);
+        const cut = copy(file);
+        cut.counts.calendarEvents = 1;
+        delete cut.records.calendarEvents;
+        expect(() => readFile(JSON.stringify(cut))).toThrow('damaged');
+    });
 });

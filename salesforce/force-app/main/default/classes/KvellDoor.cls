@@ -101,9 +101,29 @@ public with sharing class KvellDoor {
         }
         List<Map<String, Object>> touched = new List<Map<String, Object>>();
         Map<String, Id> made = new Map<String, Id>(); // a step's ref -> the record it made
+        // Steps of one kind next to each other go together (Salesforce's limits on one save, HIST-2).
+        List<Map<String, Object>> together = new List<Map<String, Object>>();
+        String togetherKind = null;
+        Set<String> making = new Set<String>(); // "@ref" of each record this change makes
+        Set<String> linked = new Set<String>(); // the parents a links step has named
         for (Object raw : steps) {
             Map<String, Object> step = (Map<String, Object>) raw;
             String op = (String) step.get('op');
+            if (op == 'links' && nothingToLink(step, making, linked)) continue;
+            if (op == 'links') linked.add(String.valueOf(step.get('parent')));
+            if (op == 'create' && step.get('ref') != null) making.add('@' + step.get('ref'));
+            String kind = kindTogether(step);
+            if (kind != null && kind == togetherKind && fitsWith(step, together)) {
+                together.add(step);
+                continue;
+            }
+            touched.addAll(doTogether(together, seen, made));
+            together = new List<Map<String, Object>>();
+            togetherKind = kind;
+            if (kind != null) {
+                together.add(step);
+                continue;
+            }
             Integer already = touched.size();
             if (op == 'cover') touched.add(cover(step, seen, made));
             else if (op == 'create') touched.add(create(step, made));
@@ -126,6 +146,7 @@ public with sharing class KvellDoor {
                 for (Integer i = already; i < touched.size(); i++) touched[i].put('from', ((String) step.get('from')).abbreviate(200));
             }
         }
+        touched.addAll(doTogether(together, seen, made));
         stay(touched, 'Nothing was saved.'); // what the steps took with them, too
         Id entryId = log(here, label, (String) change.get('area'), (String) change.get('action'), (String) change.get('group'), touched, null,
             change.get('from') instanceof String ? (String) change.get('from') : null);
@@ -500,6 +521,208 @@ public with sharing class KvellDoor {
         }
         if (step.get('ref') != null) made.put((String) step.get('ref'), record.Id);
         return entry(o, record.Id, 'create', name(step, o), null, after);
+    }
+
+    // ---------- many of one kind at once ----------
+
+    /** Removed on their own, since each takes other records with it (ACT-68, ACT-75, ROOMS-47). */
+    private static final Set<String> REMOVED_ALONE = new Set<String>{ 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c', 'Kvell_Cover__c', 'Kvell_Center__c' };
+    @TestVisible
+    private static Integer MOST_TOGETHER = 200;
+
+    /**
+     * Which steps may go together, as one insert, update or delete with one query for their checks, so a
+     * change of many records (a school calendar's days and their events, SETUP-153) stays within what
+     * Salesforce allows in one save: "create:<object>", "update:<object>" or "delete:<object>", or null
+     * for a step that goes on its own.
+     */
+    private static String kindTogether(Map<String, Object> step) {
+        String op = (String) step.get('op');
+        String o = (String) step.get('o');
+        if (o == null || !OBJECTS.contains(o) || o == 'Kvell_Center__c' || o == 'Kvell_Cover__c') return null;
+        if (op == 'create') return 'create:' + o;
+        if (op == 'update' && o != 'Kvell_Program_Day__c') return 'update:' + o;
+        if (op == 'delete' && !REMOVED_ALONE.contains(o)) return 'delete:' + o;
+        return null;
+    }
+
+    /** A step joins those before it unless it names one of them (by "@ref" or id), or there are enough already. */
+    private static Boolean fitsWith(Map<String, Object> step, List<Map<String, Object>> together) {
+        if (together.size() >= MOST_TOGETHER) return false;
+        Set<String> named = new Set<String>();
+        for (Map<String, Object> t : together) {
+            if (t.get('ref') != null) named.add('@' + t.get('ref'));
+            if (t.get('id') != null) named.add(String.valueOf(t.get('id')));
+        }
+        if (step.get('id') != null && named.contains(String.valueOf(step.get('id')))) return false;
+        Map<String, Object> given = step.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) step.get('fields') : new Map<String, Object>();
+        for (Object v : given.values()) if (v instanceof String && named.contains((String) v)) return false;
+        return true;
+    }
+
+    /** A record this change makes is given no links: nothing to read or save (a school calendar's day for the whole center). */
+    private static Boolean nothingToLink(Map<String, Object> step, Set<String> making, Set<String> linked) {
+        String parent = String.valueOf(step.get('parent'));
+        Boolean none = !(step.get('wanted') instanceof List<Object>) || ((List<Object>) step.get('wanted')).isEmpty();
+        return none && making.contains(parent) && !linked.contains(parent);
+    }
+
+    /** Steps of one kind, done together; one alone as ever. Each step's records keep the file and row it came from (IMPORT-15). */
+    private static List<Map<String, Object>> doTogether(List<Map<String, Object>> steps, Datetime seen, Map<String, Id> made) {
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        if (steps.isEmpty()) return out;
+        String op = (String) steps[0].get('op');
+        List<List<Map<String, Object>>> each = new List<List<Map<String, Object>>>();
+        if (steps.size() == 1) {
+            Map<String, Object> step = steps[0];
+            each.add(op == 'create' ? new List<Map<String, Object>>{ create(step, made) }
+                : op == 'update' ? new List<Map<String, Object>>{ changeRecord(step, seen, made) } : remove(step, seen, made));
+        } else {
+            each = op == 'create' ? createMany(steps, made) : op == 'update' ? changeMany(steps, seen, made) : removeMany(steps, seen);
+        }
+        for (Integer i = 0; i < steps.size(); i++) {
+            if (steps[i].get('from') instanceof String) {
+                for (Map<String, Object> e : each[i]) e.put('from', ((String) steps[i].get('from')).abbreviate(200));
+            }
+            out.addAll(each[i]);
+        }
+        return out;
+    }
+
+    /** New records of one kind, as create makes each, in one insert. */
+    private static List<List<Map<String, Object>>> createMany(List<Map<String, Object>> steps, Map<String, Id> made) {
+        String o = objectOf(steps[0]);
+        notACover(o);
+        Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
+        Map<String, Schema.DescribeFieldResult> known = new Map<String, Schema.DescribeFieldResult>();
+        Schema.SObjectType objectType = Schema.getGlobalDescribe().get(o);
+        Boolean owns = KvellLocations.ownsField(o);
+        List<SObject> rows = new List<SObject>();
+        List<Map<String, Object>> afters = new List<Map<String, Object>>();
+        for (Map<String, Object> step : steps) {
+            SObject record = objectType.newSObject();
+            Map<String, Object> after = new Map<String, Object>();
+            Map<String, Object> given = step.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) step.get('fields') : new Map<String, Object>();
+            for (String field : given.keySet()) {
+                if (field == 'Id') continue;
+                if (!known.containsKey(field)) known.put(field, describe(fieldMap, o, field));
+                Schema.DescribeFieldResult f = known.get(field);
+                notWhoOpens(o, f, 'Nothing was saved.');
+                record.put(field, typed(f, resolve(given.get(field), made)));
+                after.put(field, plain(record.get(field)));
+            }
+            if (owns) {
+                record.put('Center__c', here);
+                after.put('Center__c', here);
+            }
+            rows.add(record);
+            afters.add(after);
+        }
+        insert as user rows;
+        List<List<Map<String, Object>>> out = new List<List<Map<String, Object>>>();
+        for (Integer i = 0; i < steps.size(); i++) {
+            if (steps[i].get('ref') != null) made.put((String) steps[i].get('ref'), rows[i].Id);
+            out.add(new List<Map<String, Object>>{ entry(o, rows[i].Id, 'create', name(steps[i], o), null, afters[i]) });
+        }
+        return out;
+    }
+
+    /** Records of one kind changed, as changeRecord changes each: locked and compared (D93) in one query, saved in one update. */
+    private static List<List<Map<String, Object>>> changeMany(List<Map<String, Object>> steps, Datetime seen, Map<String, Id> made) {
+        String o = objectOf(steps[0]);
+        notACover(o);
+        Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
+        Map<String, Schema.DescribeFieldResult> known = new Map<String, Schema.DescribeFieldResult>();
+        List<Id> ids = new List<Id>();
+        List<List<String>> namesOf = new List<List<String>>();
+        Set<String> all = new Set<String>();
+        for (Map<String, Object> step : steps) {
+            ids.add(idOf(step));
+            Map<String, Object> given = step.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) step.get('fields') : new Map<String, Object>();
+            List<String> names = new List<String>();
+            for (String field : given.keySet()) {
+                if (field == 'Id' || field == 'Center__c') continue; // nothing moves to another location (D126)
+                if (!known.containsKey(field)) known.put(field, describe(fieldMap, o, field));
+                notWhoOpens(o, known.get(field), 'Nothing was saved.');
+                names.add(field);
+            }
+            namesOf.add(names);
+            all.addAll(names);
+        }
+        Map<Id, SObject> current = lockedAll(o, ids, all);
+        List<SObject> changed = new List<SObject>();
+        List<List<Map<String, Object>>> out = new List<List<Map<String, Object>>>();
+        for (Integer i = 0; i < steps.size(); i++) {
+            Map<String, Object> step = steps[i];
+            SObject now = current.get(ids[i]);
+            if (now == null) throw new ChangedSinceException(name(step, o) + ' was removed by someone else. Nothing was saved.');
+            if (seen != null && (Datetime) now.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(now, name(step, o), 'Nothing was saved.'));
+            Map<String, Object> given = (Map<String, Object>) step.get('fields');
+            SObject record = Schema.getGlobalDescribe().get(o).newSObject(ids[i]);
+            Map<String, Object> before = new Map<String, Object>();
+            Map<String, Object> after = new Map<String, Object>();
+            for (String field : namesOf[i]) {
+                before.put(field, plain(now.get(field)));
+                record.put(field, typed(known.get(field), resolve(given.get(field), made)));
+                after.put(field, plain(record.get(field)));
+            }
+            if (!namesOf[i].isEmpty()) changed.add(record);
+            out.add(new List<Map<String, Object>>{ entry(o, ids[i], 'update', name(step, o), before, after) });
+        }
+        if (!changed.isEmpty()) update as user changed;
+        return out;
+    }
+
+    /** Records of one kind removed, as remove removes each (a special day's rooms with it): locked and compared in one query, removed in one delete. */
+    private static List<List<Map<String, Object>>> removeMany(List<Map<String, Object>> steps, Datetime seen) {
+        String o = objectOf(steps[0]);
+        if (REMOVED_ALONE.contains(o)) throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
+        List<String> names = storedFields(o);
+        List<Id> ids = new List<Id>();
+        for (Map<String, Object> step : steps) ids.add(idOf(step));
+        Map<Id, SObject> current = lockedAll(o, ids, new Set<String>(names));
+        for (Integer i = 0; i < steps.size(); i++) {
+            SObject now = current.get(ids[i]);
+            if (now == null) throw new ChangedSinceException(name(steps[i], o) + ' was removed by someone else. Nothing was saved.');
+            if (seen != null && (Datetime) now.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(now, name(steps[i], o), 'Nothing was saved.'));
+        }
+        Map<Id, List<Kvell_Special_Day_Room__c>> roomsOf = new Map<Id, List<Kvell_Special_Day_Room__c>>();
+        List<Kvell_Special_Day_Room__c> rooms = new List<Kvell_Special_Day_Room__c>();
+        if (o == 'Kvell_Special_Day__c') {
+            rooms = [
+                SELECT Id, Special_Day__c, Room__c, Unique_Key__c FROM Kvell_Special_Day_Room__c WHERE Special_Day__c IN :ids WITH USER_MODE
+            ];
+            for (Kvell_Special_Day_Room__c l : rooms) {
+                if (!roomsOf.containsKey(l.Special_Day__c)) roomsOf.put(l.Special_Day__c, new List<Kvell_Special_Day_Room__c>());
+                roomsOf.get(l.Special_Day__c).add(l);
+            }
+        }
+        List<List<Map<String, Object>>> out = new List<List<Map<String, Object>>>();
+        List<SObject> gone = new List<SObject>();
+        for (Integer i = 0; i < steps.size(); i++) {
+            List<Map<String, Object>> each = new List<Map<String, Object>>();
+            for (Kvell_Special_Day_Room__c l : roomsOf.containsKey(ids[i]) ? roomsOf.get(ids[i]) : new List<Kvell_Special_Day_Room__c>()) {
+                each.add(entry('Kvell_Special_Day_Room__c', l.Id, 'delete', name(steps[i], o), linkFields(l), null));
+            }
+            Map<String, Object> before = new Map<String, Object>();
+            for (String field : names) before.put(field, plain(current.get(ids[i]).get(field)));
+            each.add(entry(o, ids[i], 'delete', name(steps[i], o), before, null));
+            gone.add(Schema.getGlobalDescribe().get(o).newSObject(ids[i]));
+            out.add(each);
+        }
+        if (!rooms.isEmpty()) delete as user rooms;
+        delete as user gone;
+        return out;
+    }
+
+    /** Records of one kind, locked, with the fields asked for and who changed each last, by id. */
+    private static Map<Id, SObject> lockedAll(String o, List<Id> ids, Set<String> names) {
+        Set<String> fields = new Set<String>{ 'Id', 'LastModifiedDate', 'LastModifiedById', 'LastModifiedBy.FirstName', 'LastModifiedBy.Name' };
+        fields.addAll(names);
+        return new Map<Id, SObject>(Database.queryWithBinds(
+            'SELECT ' + String.join(new List<String>(fields), ', ') + ' FROM ' + o + ' WHERE Id IN :ids FOR UPDATE',
+            new Map<String, Object>{ 'ids' => ids }, AccessLevel.USER_MODE
+        ));
     }
 
     // ---------- a Kvell file (docs/protocol/file.md) ----------
@@ -906,6 +1129,8 @@ public with sharing class KvellDoor {
         Datetime since = done.CreatedDate;
         Map<String, Id> remade = new Map<String, Id>(); // an id removed by the change -> the record made again for it
         List<Map<String, Object>> touched = new List<Map<String, Object>>();
+        // Records of one kind undone the same way, next to each other, go together (Salesforce's limits on one save).
+        List<Map<String, Object>> together = new List<Map<String, Object>>();
         for (Integer i = records.size() - 1; i >= 0; i--) {
             Map<String, Object> r = (Map<String, Object>) records[i];
             String o = (String) r.get('o');
@@ -916,56 +1141,110 @@ public with sharing class KvellDoor {
             if (r.get('op') == 'whoOpens') {
                 throw new RefusalException('That can\'t be undone here. You can change it in Setup.');
             }
-            Id id = (Id) r.get('id');
-            String label = (String) r.get('name');
-            String op = (String) r.get('op');
-            Map<String, Object> before = (Map<String, Object>) r.get('before');
-            Map<String, Object> after = (Map<String, Object>) r.get('after');
-            Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
-            if (op == 'create') {
-                SObject current = locked(o, id, new List<String>(), label, 'Nothing was undone.');
-                if ((Datetime) current.get('LastModifiedDate') > since) throw new ChangedSinceException(changedText(current, label, 'Nothing was undone.'));
-                Map<String, Object> was = new Map<String, Object>();
-                if (after != null) was.putAll(after);
-                delete as user Schema.getGlobalDescribe().get(o).newSObject(id);
-                touched.add(entry(o, id, 'delete', label, was, null));
-            } else if (op == 'update') {
-                List<String> names = new List<String>(before == null ? new Set<String>() : before.keySet());
-                for (String field : names) notWhoOpens(o, describe(fieldMap, o, field), 'Nothing was undone.');
-                SObject current = locked(o, id, names, label, 'Nothing was undone.');
-                if ((Datetime) current.get('LastModifiedDate') > since) throw new ChangedSinceException(changedText(current, label, 'Nothing was undone.'));
-                SObject record = Schema.getGlobalDescribe().get(o).newSObject(id);
-                Map<String, Object> now = new Map<String, Object>();
-                for (String field : names) {
-                    now.put(field, plain(current.get(field)));
-                    record.put(field, typed(describe(fieldMap, o, field), remapped(before.get(field), remade)));
-                }
-                if (!names.isEmpty()) update as user record;
-                touched.add(entry(o, id, 'update', label, now, before));
-            } else if (op == 'delete') {
-                SObject record = Schema.getGlobalDescribe().get(o).newSObject();
-                Map<String, Object> made = new Map<String, Object>();
-                for (String field : before.keySet()) {
-                    Schema.DescribeFieldResult f = describe(fieldMap, o, field);
-                    notWhoOpens(o, f, 'Nothing was undone.');
-                    if (!f.isCreateable()) continue;
-                    record.put(field, typed(f, remapped(before.get(field), remade)));
-                }
-                // A link made again carries the key of the records it now joins (DATA-8).
-                if (fieldMap.containsKey('Unique_Key__c')) {
-                    Boolean dayRoom = o == 'Kvell_Special_Day_Room__c';
-                    record.put('Unique_Key__c', record.get(dayRoom ? 'Special_Day__c' : 'Room__c') + ':' + record.get(dayRoom ? 'Room__c' : 'Age_Group__c'));
-                }
-                if (KvellLocations.ownsField(o)) record.put('Center__c', here);
-                for (String field : before.keySet()) if (record.isSet(field)) made.put(field, plain(record.get(field)));
-                insert as user record;
-                remade.put(id, record.Id);
-                touched.add(entry(o, record.Id, 'create', label, null, made));
+            if (!together.isEmpty() && !undoneWith(r, together)) {
+                touched.addAll(undoTogether(together, since, remade));
+                together = new List<Map<String, Object>>();
             }
+            together.add(r);
         }
+        touched.addAll(undoTogether(together, since, remade));
         stay(touched, 'Nothing was undone.');
         Id entryId = log(here, ('Undid: ' + lowerFirst(done.Label__c)), done.Area__c, 'Undone', done.Group__c, touched, done.Id);
         return new Map<String, Object>{ 'entryId' => entryId, 'said' => 'Undone: ' + lowerFirst(done.Label__c) + '.', 'touched' => touched };
+    }
+
+    /** A record is undone with those before it when it is of their kind and undone their way, and names none of them. */
+    private static Boolean undoneWith(Map<String, Object> r, List<Map<String, Object>> together) {
+        Map<String, Object> first = together[0];
+        if (together.size() >= MOST_TOGETHER || (String) r.get('o') != (String) first.get('o') || (String) r.get('op') != (String) first.get('op')) return false;
+        Set<String> ids = new Set<String>();
+        for (Map<String, Object> t : together) ids.add(String.valueOf(t.get('id')));
+        if (ids.contains(String.valueOf(r.get('id')))) return false;
+        Map<String, Object> before = r.get('before') instanceof Map<String, Object> ? (Map<String, Object>) r.get('before') : new Map<String, Object>();
+        for (Object v : before.values()) if (v instanceof String && ids.contains((String) v)) return false;
+        return true;
+    }
+
+    /**
+     * Records of one kind undone together: what the change made removed, what it changed put back, what
+     * it removed made again; each first locked and compared with when the change was made, in one query,
+     * and saved in one insert, update or delete.
+     */
+    private static List<Map<String, Object>> undoTogether(List<Map<String, Object>> records, Datetime since, Map<String, Id> remade) {
+        List<Map<String, Object>> touched = new List<Map<String, Object>>();
+        if (records.isEmpty()) return touched;
+        String o = (String) records[0].get('o');
+        String op = (String) records[0].get('op');
+        Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
+        Schema.SObjectType objectType = Schema.getGlobalDescribe().get(o);
+        if (op == 'create' || op == 'update') {
+            List<Id> ids = new List<Id>();
+            Set<String> names = new Set<String>();
+            for (Map<String, Object> r : records) {
+                ids.add((Id) r.get('id'));
+                Map<String, Object> before = (Map<String, Object>) r.get('before');
+                if (op == 'update' && before != null) names.addAll(before.keySet());
+            }
+            for (String field : names) notWhoOpens(o, describe(fieldMap, o, field), 'Nothing was undone.');
+            Map<Id, SObject> current = lockedAll(o, ids, names);
+            List<SObject> saves = new List<SObject>();
+            for (Integer i = 0; i < records.size(); i++) {
+                Map<String, Object> r = records[i];
+                String label = (String) r.get('name');
+                SObject now = current.get(ids[i]);
+                if (now == null) throw new ChangedSinceException(label + ' was removed by someone else. Nothing was undone.');
+                if ((Datetime) now.get('LastModifiedDate') > since) throw new ChangedSinceException(changedText(now, label, 'Nothing was undone.'));
+                if (op == 'create') {
+                    Map<String, Object> was = new Map<String, Object>();
+                    if (r.get('after') != null) was.putAll((Map<String, Object>) r.get('after'));
+                    saves.add(objectType.newSObject(ids[i]));
+                    touched.add(entry(o, ids[i], 'delete', label, was, null));
+                } else {
+                    Map<String, Object> before = (Map<String, Object>) r.get('before');
+                    List<String> fields = new List<String>(before == null ? new Set<String>() : before.keySet());
+                    SObject record = objectType.newSObject(ids[i]);
+                    Map<String, Object> was = new Map<String, Object>();
+                    for (String field : fields) {
+                        was.put(field, plain(now.get(field)));
+                        record.put(field, typed(describe(fieldMap, o, field), remapped(before.get(field), remade)));
+                    }
+                    if (!fields.isEmpty()) saves.add(record);
+                    touched.add(entry(o, ids[i], 'update', label, was, before));
+                }
+            }
+            if (op == 'create') delete as user saves;
+            else if (!saves.isEmpty()) update as user saves;
+            return touched;
+        }
+        if (op != 'delete') return touched;
+        List<SObject> rows = new List<SObject>();
+        List<Map<String, Object>> made = new List<Map<String, Object>>();
+        for (Map<String, Object> r : records) {
+            Map<String, Object> before = (Map<String, Object>) r.get('before');
+            SObject record = objectType.newSObject();
+            Map<String, Object> was = new Map<String, Object>();
+            for (String field : before.keySet()) {
+                Schema.DescribeFieldResult f = describe(fieldMap, o, field);
+                notWhoOpens(o, f, 'Nothing was undone.');
+                if (!f.isCreateable()) continue;
+                record.put(field, typed(f, remapped(before.get(field), remade)));
+            }
+            // A link made again carries the key of the records it now joins (DATA-8).
+            if (fieldMap.containsKey('Unique_Key__c')) {
+                Boolean dayRoom = o == 'Kvell_Special_Day_Room__c';
+                record.put('Unique_Key__c', record.get(dayRoom ? 'Special_Day__c' : 'Room__c') + ':' + record.get(dayRoom ? 'Room__c' : 'Age_Group__c'));
+            }
+            if (KvellLocations.ownsField(o)) record.put('Center__c', here);
+            for (String field : before.keySet()) if (record.isSet(field)) was.put(field, plain(record.get(field)));
+            rows.add(record);
+            made.add(was);
+        }
+        insert as user rows;
+        for (Integer i = 0; i < records.size(); i++) {
+            remade.put((Id) records[i].get('id'), rows[i].Id);
+            touched.add(entry(o, rows[i].Id, 'create', (String) records[i].get('name'), null, made[i]));
+        }
+        return touched;
     }
 
     /** A value naming a record removed earlier in this undo now names the record made again for it. */
