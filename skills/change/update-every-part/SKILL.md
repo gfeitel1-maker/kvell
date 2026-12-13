@@ -35,6 +35,8 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    - `node --no-warnings --test cloudflare/cloud.test.mjs`
    - `node --no-warnings --test salesforce/connect/hooks.test.mjs` (the AI connector starts)
    - `npm run -s build:all` (step 3 again, as the checks run it)
+   - `npm run -s screens`, the [screen check](../../test/screen-check/SKILL.md): pictures of the main
+     screens against the approved ones
 5. **Check Salesforce itself** when anything under `salesforce/force-app/` or `core/screens/` changed:
    [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) step 2, the dry run, against the
    builders' org. It needs that org's sign-in; if it can't be run, say so.

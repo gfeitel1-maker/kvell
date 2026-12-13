@@ -13,12 +13,12 @@ export const DEEP = `function deep(root, sel, out=[]) { root.querySelectorAll('*
 
 /**
  * Starts Chrome and connects to its page. `prelude` is script text put before every `js` expression
- * (DEEP is always included). Returns { send, js, close }: `send` is one DevTools call, `js` runs an
+ * (DEEP is always included); `args` are more Chrome switches. Returns { send, js, close }: `send` is one DevTools call, `js` runs an
  * async expression in the page and returns its value, `close` stops Chrome and removes its profile.
  */
-export async function startChrome({ width, height, port, profile, prelude = '' }) {
+export async function startChrome({ width, height, port, profile, prelude = '', args = [] }) {
     const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run',
-        '--disable-extensions', `--window-size=${width},${height}`, 'about:blank'], { stdio: 'ignore' });
+        '--disable-extensions', `--window-size=${width},${height}`, ...args, 'about:blank'], { stdio: 'ignore' });
     const giveUp = (e) => {
         chrome.kill();
         rmSync(profile, { recursive: true, force: true });

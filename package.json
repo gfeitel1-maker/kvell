@@ -15,7 +15,9 @@
     "windows": "node windows/server.mjs",
     "cloudflare:build": "rollup -c cloudflare/rollup.config.mjs && cp core/build/page.html cloudflare/public/index.html",
     "cloudflare:dev": "npm run cloudflare:build && cd cloudflare && npx wrangler dev",
-    "build:all": "npm run -s preview:build && npm run -s windows:build && npm run -s cloudflare:build"
+    "build:all": "npm run -s preview:build && npm run -s windows:build && npm run -s cloudflare:build",
+    "screens": "node skills/test/screen-check/check.mjs",
+    "screens:accept": "node skills/test/screen-check/check.mjs --accept"
   },
   "devDependencies": {
     "@babel/core": "^8.1.5",
@@ -28,6 +30,8 @@
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "lwc": "^9.6.1",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0",
     "rollup": "^4.70.0"
   },
   "license": "PolyForm-Noncommercial-1.0.0"
