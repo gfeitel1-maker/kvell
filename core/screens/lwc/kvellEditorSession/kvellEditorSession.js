@@ -10,7 +10,13 @@
  * the open editor (null with none); `away` the saves of editors closed while they waited, still
  * answered here; `status` the status line's words. A screen with more than one editor open at once
  * (a teacher and one of their blocks) keeps each other one in a named slot (`slots`: { name: { key,
- * editing } }); every editor shares `away` and the status line.
+ * editing } }), changed only through `inSlot`; every editor shares `away` and the status line. A slot's
+ * keys start as the screen's own (`arrive`'s `mine`), so its saves come back when the screen does.
+ *
+ * With slots, the one status line speaks for every editor (SHOW-134, honest saves): "Saving…" while
+ * any editor's save waits; an editor's failure (refused, or not known to have saved) stays until that
+ * editor saves or is dealt with (cancelled, opened again); only then what the last call said. A
+ * session without slots says what the last call said, as it always has.
  *
  *   arrive(s, mine)              -> the screen is shown: its saves handed to the frame when it last
  *                                   went (keys starting with `mine`, or passing it as a test) come
@@ -49,26 +55,43 @@
  *   cancel(s)                    -> back to what is saved, the kept draft let go (a new record has
  *                                   nothing saved to go back to: the screen closes it instead)
  *   say(s, status)               -> the status line says `status`
- *   slot(s, name)                -> the session as the editor in slot `name` sees it: every call
- *                                   above works on it; put it back with `put` before any other call
- *   put(s, name, view)           -> `view` (from slot(s, name), after calls) back in its slot, its
- *                                   waiting saves and status line shared again
+ *   hear (above), with slots     -> the answer goes to whichever editor's save it is: the first
+ *                                   editor, a slot's (`slot` in the result names which), or one away;
+ *                                   `stored(key)` gives that editor's record
+ *   slot(s, name)                -> the session as the editor in slot `name` sees it, to read
+ *   inSlot(s, name, call)        -> `call(view)` changes the editor in slot `name` with the calls
+ *                                   above (open, type, save, cancel…), in one go, and its answer comes
+ *                                   back with the session as a whole in place of the view
  *
  * Plain JavaScript with no Salesforce import.
  */
-import { SAVING, SAVED, start, resume, keptOf, typed, finish, answer, answerAway, merge, follow as followEditor, cancel as cancelEditor, isWaiting, notSaved, handOff, takeOrphans, undid } from 'c/kvellAutosave';
+import { SAVING, SAVED, start, resume, keptOf, typed, finish, answer, answerAway, merge, follow as followEditor, cancel as cancelEditor, isWaiting, notSaved, heldReason, handOff, takeOrphans, undid } from 'c/kvellAutosave';
 import { keep, kept as keptDraft, letGo } from 'c/kvellDraft';
 import { NO_SAVES, forget, waiting, waitingFor } from 'c/kvellSaveTracker';
 
 export const NO_SESSION = Object.freeze({ key: '', editing: null, away: NO_SAVES, status: '' });
 
+const slotted = (s) => Object.keys(s.slots ?? {}).length > 0;
+
+/** The status line with slots: "Saving…" while any save waits; a failure until it is dealt with; else `said`. */
+function line(s, said) {
+    if (!slotted(s)) return said;
+    const editors = [s.editing, ...Object.values(s.slots).map((x) => x.editing)].filter(Boolean);
+    if (waiting(s.away) || editors.some(isWaiting)) return SAVING;
+    const failed = editors.find((e) => heldReason(e) === 'refused');
+    if (failed) return failed.status;
+    if (s.failed?.length) return s.failed.at(-1).status;
+    return said;
+}
+const shown = (s) => (slotted(s) ? { ...s, status: line(s, s.status) } : s);
+
 export function say(s, status) {
-    return { ...s, status };
+    return shown({ ...s, status });
 }
 
 export function arrive(s, mine) {
     const matches = typeof mine === 'function' ? mine : (key) => key.startsWith(mine);
-    return { ...s, away: merge(s.away, takeOrphans(matches)) };
+    return { ...s, away: merge(s.away, takeOrphans(matches)), mine };
 }
 
 export function leave(s) {
@@ -79,6 +102,15 @@ export function leave(s) {
 }
 
 export function open(s, key, draft, made) {
+    const { mine } = s;
+    if (s.inSlot && mine && !(typeof mine === 'function' ? mine(key) : key.startsWith(mine))) {
+        throw new Error(`A slot's editor keeps the screen's keys${typeof mine === 'string' ? ` (${mine}…)` : ''}, so its saves come back with the screen: ${key}`);
+    }
+    const out = openEditor({ ...s, failed: (s.failed ?? []).filter((f) => f.key !== key) }, key, draft, made); // opened again: dealt with
+    return { ...out, session: shown(out.session) };
+}
+
+function openEditor(s, key, draft, made) {
     const kept = keptDraft(key);
     // The editor open before, if the screen didn't put it away: its saves waiting are still answered.
     const away = merge(s.away, s.editing?.saves);
@@ -90,7 +122,7 @@ export function open(s, key, draft, made) {
         const last = waitingFor(mine).at(-1);
         const ed = { draft: kept?.draft ?? last.draft, baseline: last.draft };
         const editing = { ...start(draft), ed, saves: mine, again: true, status: SAVING };
-        return { session: { key, editing, away: forget(away, { key }), status: SAVING }, kept: null, waiting: true, adopted: null };
+        return { session: { ...s, key, editing, away: forget(away, { key }), status: SAVING }, kept: null, waiting: true, adopted: null };
     }
     // A new one being made when the admin left, made since: it comes back as that record.
     const adopted = kept?.making && made ? made(kept) : null;
@@ -107,26 +139,26 @@ export function putAway(s) {
     else letGo(s.key);
     // A save still waiting is answered by the screen, which says its answer and sends a change kept
     // after it, whether the editor closed or another one was chosen.
-    if (isWaiting(s.editing)) return { session: { ...s, away: merge(s.away, s.editing.saves), editing: { ...s.editing, saves: NO_SAVES } }, kept: false };
+    if (isWaiting(s.editing)) return { session: shown({ ...s, away: merge(s.away, s.editing.saves), editing: { ...s.editing, saves: NO_SAVES } }), kept: false };
     return { session: s, kept: notSaved(s.editing) };
 }
 
 export function close(s) {
     const away = isWaiting(s.editing) ? merge(s.away, s.editing.saves) : s.away;
-    return { ...s, key: '', editing: null, away };
+    return shown({ ...s, key: '', editing: null, away });
 }
 
 export function discard(s) {
-    return { ...s, key: '', editing: null };
+    return shown({ ...s, key: '', editing: null });
 }
 
 export function rekey(s, key, editing, { keepDraft = false } = {}) {
     if (!keepDraft) letGo(s.key);
-    return { ...s, key, editing };
+    return shown({ ...s, key, editing });
 }
 
 export function type(s, field, value, groups) {
-    return { ...s, editing: typed(s.editing, field, value, groups) };
+    return shown({ ...s, editing: typed(s.editing, field, value, groups) });
 }
 
 export function save(s, options) {
@@ -134,32 +166,41 @@ export function save(s, options) {
     const { st, change } = finish(s.editing, options);
     // "Saving…", or nothing once an edit can't be saved (a "Saved." from before no longer holds).
     const status = change || st.held === 'invalid' ? st.status : s.status;
-    return { session: { ...s, editing: st, status }, change };
+    return { session: shown({ ...s, editing: st, status }), change };
 }
 
 export function hear(s, saved, stored) {
     // An Undo makes "Saved." stale: it no longer describes the records.
     const now = undid(saved) && s.status === SAVED ? { ...s, status: '' } : s;
+    const record = (key) => (typeof stored === 'function' ? stored(key) : stored);
     const gone = answerAway(now.away, saved);
     if (gone.settled) {
         if (gone.kept) keep(gone.settled.key, gone.kept);
-        return { session: { ...now, away: gone.saves, status: gone.status }, settled: gone.settled, away: true, change: gone.change };
+        const failed = (now.failed ?? []).filter((f) => f.key !== gone.settled.key);
+        if (!gone.settled.ok) failed.push({ key: gone.settled.key, status: gone.status });
+        return { session: shown({ ...now, away: gone.saves, status: gone.status, failed }), settled: gone.settled, away: true, change: gone.change, slot: null };
     }
-    if (!now.editing) return { session: now, settled: null, away: false, change: null };
-    const { st, settled } = answer(now.editing, saved, typeof stored === 'function' ? stored() : stored);
-    if (!settled) return { session: now, settled: null, away: false, change: null };
-    return { session: { ...now, editing: st, status: st.status }, settled, away: false, change: null };
+    if (now.editing) {
+        const { st, settled } = answer(now.editing, saved, record(now.key));
+        if (settled) return { session: shown({ ...now, editing: st, status: st.status }), settled, away: false, change: null, slot: null };
+    }
+    for (const [name, own] of Object.entries(now.slots ?? {})) {
+        if (!own.editing) continue;
+        const { st, settled } = answer(own.editing, saved, record(own.key));
+        if (settled) return { session: shown({ ...now, slots: { ...now.slots, [name]: { ...own, editing: st } }, status: st.status }), settled, away: false, change: null, slot: name };
+    }
+    return { session: now, settled: null, away: false, change: null, slot: null };
 }
 
 export function follow(s, stored, who) {
     if (!s.editing || !stored) return s;
     const editing = followEditor(s.editing, stored, who);
-    return editing === s.editing ? s : { ...s, editing, status: editing.status };
+    return editing === s.editing ? s : shown({ ...s, editing, status: editing.status });
 }
 
 export function cancel(s) {
     letGo(s.key);
-    return { ...s, editing: cancelEditor(s.editing), status: '' };
+    return shown({ ...s, editing: cancelEditor(s.editing), status: '' });
 }
 
 export function slot(s, name) {
@@ -167,6 +208,12 @@ export function slot(s, name) {
     return { ...s, key: own?.key ?? '', editing: own?.editing ?? null };
 }
 
-export function put(s, name, view) {
-    return { ...view, key: s.key, editing: s.editing, slots: { ...s.slots, [name]: { key: view.key, editing: view.editing } } };
+export function inSlot(s, name, call) {
+    const own = s.slots?.[name];
+    const { slots, ...shared } = s;
+    const out = call({ ...shared, key: own?.key ?? '', editing: own?.editing ?? null, inSlot: true });
+    const isSession = out && 'editing' in out && 'away' in out;
+    const { inSlot: ignore, key, editing, ...after } = isSession ? out : out.session; // eslint-disable-line no-unused-vars
+    const whole = shown({ ...after, key: s.key, editing: s.editing, slots: { ...slots, [name]: { key, editing } } });
+    return isSession ? whole : { ...out, session: whole };
 }
