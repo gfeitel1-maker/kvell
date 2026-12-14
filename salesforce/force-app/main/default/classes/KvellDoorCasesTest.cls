@@ -11,6 +11,7 @@
  *   an Id of the right kind that no record has; `$made.<ref>` is the record an earlier change made
  *   for that ref;
  * - records the table keeps at its one location are made at its first, as Salesforce needs;
+ * - a record the case lists as `gone` is deleted outside Kvell, by the test itself, before the case;
  * - a message's "at 9:00 AM" (when someone saved) is compared without its time, which is the test's own.
  */
 @IsTest
@@ -34,18 +35,6 @@ private class KvellDoorCasesTest {
         'teacherId' => 'Kvell_Teacher__c', 'standsInFor' => 'Kvell_Teacher__c', 'roomId' => 'Kvell_Room__c',
         'programId' => 'Kvell_Program__c', 'location' => 'Kvell_Center__c', 'Teacher__c' => 'Kvell_Teacher__c',
         'Room__c' => 'Kvell_Room__c', 'Program__c' => 'Kvell_Program__c', 'Age_Group__c' => 'Kvell_Age_Group__c'
-    };
-
-    /**
-     * Where Salesforce's door answers a case otherwise today, its answer is pinned here by the case's
-     * name, so the difference is seen, not hidden; when the door is put right, this test fails and the
-     * line comes out. Each was reported when it was found.
-     * - A cover for a teacher no record has (one removed since): the location check runs first and
-     *   counts a record that isn't there as another location's (KvellDoor.stay), so Salesforce says it
-     *   belongs to another location where the in-memory door says the teacher is no longer available.
-     */
-    private static final Map<String, String> SALESFORCE_SAYS = new Map<String, String>{
-        'ACT-7 a teacher no longer in Kvell is refused' => 'That belongs to another location. Nothing was saved.'
     };
 
     private static Map<String, Object> loaded;
@@ -182,6 +171,11 @@ private class KvellDoorCasesTest {
         String name = (String) c.get('name');
         Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana'), 'u2' => admin('Jordan') };
         makeRecords(c.get('also') == true);
+        if (c.get('gone') != null) {
+            List<Id> gone = new List<Id>();
+            for (Object tableId : (List<Object>) c.get('gone')) gone.add(ids.get((String) tableId));
+            Database.delete(gone);
+        }
         List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
         Map<String, Object> answer;
         Test.startTest();
@@ -220,8 +214,7 @@ private class KvellDoorCasesTest {
 
         Map<String, Object> wanted = (Map<String, Object>) c.get('answer');
         for (String key : wanted.keySet()) {
-            Object want = key == 'message' && SALESFORCE_SAYS.containsKey(name) ? SALESFORCE_SAYS.get(name) : wanted.get(key);
-            Assert.areEqual(withoutTime(want), withoutTime(answer.get(key)), name + ': ' + key + '. The door answered ' + answer);
+            Assert.areEqual(withoutTime(wanted.get(key)), withoutTime(answer.get(key)), name + ': ' + key + '. The door answered ' + answer);
         }
         Map<String, Object> counts = (Map<String, Object>) c.get('counts');
         if (counts != null) {

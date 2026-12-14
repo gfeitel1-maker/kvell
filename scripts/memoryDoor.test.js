@@ -16,17 +16,20 @@ function twoLocations() {
 }
 
 function play(c) {
-    const door = memoryDoor(c.also ? twoLocations() : clone(table.records), { me: 'u1', users: table.users });
+    const records = c.also ? twoLocations() : clone(table.records);
+    for (const list of Object.keys(records)) records[list] = records[list].filter((r) => !(c.gone ?? []).includes(r.Id)); // removed outside Kvell
+    const door = memoryDoor(records, { me: 'u1', users: table.users });
     const startSeen = door.now();
     const made = [];
     const refs = {}; // an earlier step's ref -> the record it made ('$made.<ref>' in a change)
+    const resolve = (x) => JSON.parse(JSON.stringify(x), (k, v) => (typeof v === 'string' && v.startsWith('$made.') ? refs[v.slice(6)] : v));
     for (const e of c.earlier ?? []) {
-        const answer = door.apply({ seen: door.now(), ...e.change }, { by: e.by });
+        const answer = door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by });
         expect(answer).toMatchObject({ ok: true });
         made.push(answer.entryId);
         Object.assign(refs, answer.ids);
     }
-    let change = JSON.parse(JSON.stringify(c.change), (k, v) => (typeof v === 'string' && v.startsWith('$made.') ? refs[v.slice(6)] : v));
+    let change = resolve(c.change);
     if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : made[0] };
     else change = { seen: c.seen === 'start' ? startSeen : door.now(), ...change };
     return { door, answer: door.apply(change) };

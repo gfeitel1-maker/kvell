@@ -1,5 +1,5 @@
 {
-    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made; '$made.<ref>' names the record an earlier change made for that step's ref. Every name is invented.",
+    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3). 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made; '$made.<ref>' names the record an earlier change made for that step's ref. Every name is invented.",
     "users": { "u1": "Dana", "u2": "Jordan" },
     "records": {
         "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday" }],
@@ -137,8 +137,9 @@
             "answer": { "ok": false, "kind": "refused", "message": "\"9am\" isn't a time. Use hours and minutes, like 09:30." }
         },
         {
-            "name": "ACT-7 a teacher no longer in Kvell is refused",
-            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t9", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
+            "name": "ACT-7 a teacher removed outside Kvell since the records were read is refused",
+            "gone": ["t1"],
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t1", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
             "answer": { "ok": false, "kind": "refused", "message": "That teacher is no longer available." }
         },
         {
