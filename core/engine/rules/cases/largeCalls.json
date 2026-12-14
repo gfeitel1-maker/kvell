@@ -2309,7 +2309,8 @@
    ],
    "throws": {
     "name": "Error",
-    "kind": null
+    "kind": null,
+    "message": "Not a time: seven"
    }
   }
  ]

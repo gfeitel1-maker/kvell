@@ -11,12 +11,18 @@ use std::rc::Rc;
 use crate::number::number_to_string;
 use crate::value::{Object, Value, text_to_number};
 
-/// JSON read into values. Err says where it stopped.
+/// How deep lists and records may nest. Kvell's records nest a few levels; anything deeper is refused
+/// cleanly here rather than running the rules (and the WebAssembly's stack) out of room.
+pub const MAX_DEPTH: usize = 64;
+
+/// JSON read into values, as strictly as JSON.parse reads it (no "+1", "01" or "1."), nested at most
+/// `MAX_DEPTH` deep. Err says where it stopped.
 pub fn parse(src: &str) -> Result<Value, String> {
     let mut p = Parser {
         s: src.as_bytes(),
         src,
         i: 0,
+        depth: 0,
     };
     p.space();
     let v = p.value()?;
@@ -31,6 +37,7 @@ struct Parser<'a> {
     s: &'a [u8],
     src: &'a str,
     i: usize,
+    depth: usize,
 }
 
 impl Parser<'_> {
@@ -54,6 +61,52 @@ impl Parser<'_> {
     }
 
     fn value(&mut self) -> Result<Value, String> {
+        if matches!(self.s.get(self.i), Some(b'{' | b'[')) {
+            if self.depth == MAX_DEPTH {
+                return self.fail("nested too deep");
+            }
+            self.depth += 1;
+            let v = self.inner();
+            self.depth -= 1;
+            return v;
+        }
+        self.inner()
+    }
+
+    /// A number as JSON writes one: -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?
+    fn number(&mut self) -> Result<Value, String> {
+        let start = self.i;
+        let digits = |p: &mut Self| {
+            let from = p.i;
+            while p.s.get(p.i).is_some_and(u8::is_ascii_digit) {
+                p.i += 1;
+            }
+            p.i - from
+        };
+        self.eat("-");
+        match self.s.get(self.i) {
+            Some(b'0') => self.i += 1,
+            Some(b'1'..=b'9') => {
+                digits(self);
+            }
+            _ => return self.fail("not a number"),
+        }
+        if self.eat(".") && digits(self) == 0 {
+            return self.fail("not a number");
+        }
+        if matches!(self.s.get(self.i), Some(b'e' | b'E')) {
+            self.i += 1;
+            if !self.eat("+") {
+                self.eat("-");
+            }
+            if digits(self) == 0 {
+                return self.fail("not a number");
+            }
+        }
+        Ok(Value::Number(text_to_number(&self.src[start..self.i])))
+    }
+
+    fn inner(&mut self) -> Result<Value, String> {
         match self.s.get(self.i) {
             None => self.fail("nothing"),
             Some(b'{') => {
@@ -117,24 +170,7 @@ impl Parser<'_> {
                 if self.eat("null") {
                     return Ok(Value::Null);
                 }
-                let start = self.i;
-                while self.i < self.s.len()
-                    && matches!(
-                        self.s[self.i],
-                        b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'
-                    )
-                {
-                    self.i += 1;
-                }
-                if start == self.i {
-                    return self.fail("unexpected character");
-                }
-                let n = text_to_number(&self.src[start..self.i]);
-                if n.is_nan() {
-                    self.fail("not a number")
-                } else {
-                    Ok(Value::Number(n))
-                }
+                self.number()
             }
         }
     }
@@ -325,5 +361,33 @@ mod tests {
             stringify(&d).unwrap(),
             r#"{"a":[1,"x\né",null,true],"b":null,"d":-0.5}"#
         );
+    }
+
+    #[test]
+    fn json_is_read_as_strictly_as_json_parse_reads_it() {
+        for loose in ["+1", "01", "1.", ".5", "1e", "-", "--1", "1e+", "0x10"] {
+            assert!(parse(loose).is_err(), "{loose} was read");
+        }
+        for fine in ["0", "-0", "10", "1.5", "1e3", "1E-3", "-0.25e+2"] {
+            assert!(parse(fine).is_ok(), "{fine} was refused");
+        }
+    }
+
+    #[test]
+    fn json_nested_too_deep_is_refused_cleanly() {
+        let deep = |n: usize| format!("{}{}", "[".repeat(n), "]".repeat(n));
+        assert!(parse(&deep(MAX_DEPTH)).is_ok());
+        assert!(
+            parse(&deep(MAX_DEPTH + 1))
+                .unwrap_err()
+                .contains("nested too deep")
+        );
+        assert!(parse(&deep(100_000)).is_err());
+    }
+
+    #[test]
+    fn a_lone_surrogate_is_read_as_the_replacement_character() {
+        // A deliberate difference (cases/README.md): JavaScript keeps the lone half.
+        assert_eq!(parse(r#""a\ud800b""#).unwrap().to_text(), "a\u{fffd}b");
     }
 }

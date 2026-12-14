@@ -24480,7 +24480,8 @@
    ],
    "throws": {
     "name": "CoverRefused",
-    "kind": "endNotAfterStart"
+    "kind": "endNotAfterStart",
+    "message": "Refused: endNotAfterStart"
    }
   },
   {
@@ -32629,7 +32630,8 @@
    ],
    "throws": {
     "name": "CoverRefused",
-    "kind": "noSuchRoom"
+    "kind": "noSuchRoom",
+    "message": "Refused: noSuchRoom"
    }
   },
   {
