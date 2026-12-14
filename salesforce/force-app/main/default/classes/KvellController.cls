@@ -404,7 +404,7 @@ public with sharing class KvellController {
             // The send is kept in the history (HIST); it can't be undone.
             if (!results.isEmpty()) KvellDoor.log(here, label, 'Messages', 'Sent', null, sentRecords(messages, results), null);
         } catch (DmlException e) {
-            throw refusal(e.getDmlMessage(0));
+            throw refusal(KvellAnswers.refusedSave(e));
         } catch (SecurityException e) {
             throw refusal(KvellAnswers.NO_ACCESS);
         }

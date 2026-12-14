@@ -8,6 +8,21 @@
 public with sharing class KvellAnswers {
     public static final String NO_ACCESS =
         'You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.';
+    /** ACT-7 (D170): a save naming a record someone else removed, the same in every version. */
+    public static final String REMOVED_SINCE = 'That was removed by someone else. Nothing was saved.';
+
+    /**
+     * What a refused save says (ACT-7): Salesforce's own words (a validation rule's, not its wrapper),
+     * except a record removed, known by its status code, never by Salesforce's English (D170).
+     */
+    public static String refusedSave(DmlException e) {
+        return e.getDmlType(0) == StatusCode.ENTITY_IS_DELETED ? REMOVED_SINCE : e.getDmlMessage(0);
+    }
+
+    /** The same for one record's error from a save that goes on past it (Database.insert(rows, false)). */
+    public static String refusedSave(Database.Error error) {
+        return error.getStatusCode() == StatusCode.ENTITY_IS_DELETED ? REMOVED_SINCE : error.getMessage();
+    }
 
     /** A code's characters, which can't be mistaken for one another: no 0/O, 1/I/L, 2/Z, 5/S, 8/B. */
     public static final String CODE_CHARACTERS = '34679ACDEFGHJKMNPQRTUVWXY';

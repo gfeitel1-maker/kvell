@@ -431,24 +431,34 @@
             "fields": { "rooms": { "r2": { "Child_Count__c": 14 } } }
         },
         {
-            "name": "HIST-1 a new record pointing at one removed since is refused, with nothing saved",
+            "name": "ACT-7 HIST-1 a new record pointing at one removed since is refused, with nothing saved",
             "earlier": [{ "by": "u2", "change": { "label": "Removed Twos", "area": "Rooms", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Age_Group__c", "id": "g2", "name": "Twos" }] } }],
             "change": { "label": "Added Music Time", "steps": [{ "op": "create", "o": "Kvell_Program__c", "ref": "music", "name": "Music Time", "fields": { "Name": "Music Time", "Active__c": true, "Place__c": "Gym", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Staff_Needed__c": 1, "Age_Group__c": "g2" } }] },
-            "answer": { "ok": false, "kind": "refused", "message": "entity is deleted" },
+            "answer": { "ok": false, "kind": "refused", "message": "That was removed by someone else. Nothing was saved." },
             "counts": { "programs": 3 }
         },
         {
-            "name": "HIST-1 a record changed to point at one removed since is refused, with nothing saved",
+            "name": "ACT-7 HIST-1 a record changed to point at one removed since is refused, with nothing saved",
             "earlier": [{ "by": "u2", "change": { "label": "Removed Twos", "area": "Rooms", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Age_Group__c", "id": "g2", "name": "Twos" }] } }],
             "change": { "label": "Changed Story Hour", "steps": [{ "op": "update", "o": "Kvell_Program__c", "id": "p2", "name": "Story Hour", "fields": { "Age_Group__c": "g2" } }] },
-            "answer": { "ok": false, "kind": "refused", "message": "entity is deleted" }
+            "answer": { "ok": false, "kind": "refused", "message": "That was removed by someone else. Nothing was saved." }
         },
         {
-            "name": "HIST-1 HIST-5 a room linked to an age group removed since is refused, with nothing saved",
+            "name": "ACT-7 HIST-1 HIST-5 a room linked to an age group removed since is refused, with nothing saved",
             "earlier": [{ "by": "u2", "change": { "label": "Removed Twos", "area": "Rooms", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Age_Group__c", "id": "g2", "name": "Twos" }] } }],
             "change": { "label": "Changed Twos 2", "steps": [{ "op": "links", "kind": "roomAgeGroups", "parent": "r2", "wanted": ["g2"], "name": "Twos 2" }] },
-            "answer": { "ok": false, "kind": "refused", "message": "entity is deleted" },
+            "answer": { "ok": false, "kind": "refused", "message": "That was removed by someone else. Nothing was saved." },
             "counts": { "roomAgeGroups": 1 }
+        },
+        {
+            "name": "ACT-7 HIST-8 Undo bringing back a record whose special program was removed since is refused in the same words",
+            "earlier": [
+                { "by": "u1", "change": { "label": "Removed Story Hour's day", "steps": [{ "op": "delete", "o": "Kvell_Program_Day__c", "id": "pd2", "name": "Story Hour" }] } },
+                { "by": "u2", "change": { "label": "Removed the special program Story Hour", "steps": [{ "op": "delete", "o": "Kvell_Program__c", "id": "p2", "name": "Story Hour" }] } }
+            ],
+            "change": { "undo": "$first" },
+            "answer": { "ok": false, "kind": "refused", "message": "That was removed by someone else. Nothing was saved." },
+            "counts": { "programDays": 1 }
         }
     ]
 }
