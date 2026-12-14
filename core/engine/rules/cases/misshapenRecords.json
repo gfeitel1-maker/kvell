@@ -23,6 +23,759 @@
    "rooms": [
     null
    ]
+  },
+  "a7a9ea1f2d": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    null
+   ],
+   "covers": []
+  },
+  "58fa3fdc8f": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": [
+    null
+   ]
+  },
+  "8f2e4c066f": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "overrides": [
+    null
+   ]
+  },
+  "5a5d9fe256": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": [
+     {
+      "id": "s1",
+      "date": "2026-12-07",
+      "openTime": "09:00",
+      "roomIds": "r-pre"
+     }
+    ]
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "97b9c77507": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    null
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "3cb501f876": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
   }
  },
  "cases": [
@@ -163,6 +916,354 @@
     },
     "2026-12-07",
     "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R3 R4 R22 a missing absence, cover or override in the list is refused",
+   "rules": [
+    "R3",
+    "R4",
+    "R22"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "a7a9ea1f2d"
+    },
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R3 R4 R22 a missing absence, cover or override in the list is refused",
+   "rules": [
+    "R3",
+    "R4",
+    "R22"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "58fa3fdc8f"
+    },
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R3 R4 R22 a missing absence, cover or override in the list is refused",
+   "rules": [
+    "R3",
+    "R4",
+    "R22"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "8f2e4c066f"
+    },
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R25 a special day naming its rooms as text is refused",
+   "rules": [
+    "R25"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "5a5d9fe256"
+    },
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "planDay",
+   "with": [
+    null,
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "planDay",
+   "with": [
+    "$undefined",
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    null,
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "97b9c77507"
+    },
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "$undefined"
+   ],
+   "throws": {
+    "name": "Error",
+    "kind": null,
+    "message": "Not a date: undefined"
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 a problem is answered from itself when it needs no records, and refused when it needs missing ones",
+   "rules": [
+    "R12"
+   ],
+   "ask": "problemSubjects",
+   "with": [
+    {
+     "kind": "inactiveTeacher",
+     "teacherId": "t1",
+     "roomId": "r1"
+    },
+    "$undefined"
+   ],
+   "answer": {
+    "teacherIds": [
+     "t1"
+    ],
+    "roomIds": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 a problem is answered from itself when it needs no records, and refused when it needs missing ones",
+   "rules": [
+    "R12"
+   ],
+   "ask": "problemSubjects",
+   "with": [
+    {
+     "kind": "inactiveTeacher",
+     "teacherId": "t1"
+    },
+    null
+   ],
+   "answer": {
+    "teacherIds": [
+     "t1"
+    ],
+    "roomIds": []
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 a problem is answered from itself when it needs no records, and refused when it needs missing ones",
+   "rules": [
+    "R12"
+   ],
+   "ask": "problemSubjects",
+   "with": [
+    {
+     "kind": "coverNotNeeded",
+     "coverId": "c1"
+    },
+    "$undefined"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 a problem is answered from itself when it needs no records, and refused when it needs missing ones",
+   "rules": [
+    "R12"
+   ],
+   "ask": "problemSubjects",
+   "with": [
+    {
+     "kind": "duplicate",
+     "recordKind": "ageGroup",
+     "recordId": "g1"
+    },
+    null
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 a problem is answered from itself when it needs no records, and refused when it needs missing ones",
+   "rules": [
+    "R12"
+   ],
+   "ask": "problemSubjects",
+   "with": [
+    {
+     "kind": "coverNotNeeded",
+     "coverId": "c1"
+    },
+    {
+     "covers": [
+      null,
+      {
+       "id": "c1"
+      }
+     ]
+    }
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 a problem is answered from itself when it needs no records, and refused when it needs missing ones",
+   "rules": [
+    "R12"
+   ],
+   "ask": "problemSubjects",
+   "with": [
+    {
+     "kind": "coverNotNeeded",
+     "coverId": "c1"
+    },
+    {
+     "covers": [
+      {
+       "id": "c1",
+       "teacherId": "t1"
+      },
+      null
+     ]
+    }
+   ],
+   "answer": {
+    "teacherIds": [
+     "t1"
+    ],
+    "roomIds": []
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 a problem is answered from itself when it needs no records, and refused when it needs missing ones",
+   "rules": [
+    "R12"
+   ],
+   "ask": "problemSubjects",
+   "with": [
+    {
+     "kind": "duplicate",
+     "recordKind": "ageGroup",
+     "recordId": "g1"
+    },
+    {
+     "$center": "f69c253551"
+    }
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 a problem is answered from itself when it needs no records, and refused when it needs missing ones",
+   "rules": [
+    "R12"
+   ],
+   "ask": "problemSubjects",
+   "with": [
+    {
+     "kind": "widensHours",
+     "recordKind": "specialDay",
+     "recordId": "s1"
+    },
+    {
+     "center": {
+      "specialDays": [
+       null
+      ]
+     }
+    }
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 a problem is answered from itself when it needs no records, and refused when it needs missing ones",
+   "rules": [
+    "R12"
+   ],
+   "ask": "problemSubjects",
+   "with": [
+    null,
+    {}
    ],
    "throws": {
     "name": "TypeError",

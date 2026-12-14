@@ -1,4 +1,6 @@
-import { programWhere, absentAllDay, standInCovers, standInBlockIds, everyFewWeeks, whyClosed } from 'c/coverageRules';
+import { programWhere, absentAllDay, standInCovers, standInBlockIds, everyFewWeeks, whyClosed, planDay, nextOpenDay, problemSubjects } from 'c/coverageRules';
+
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Records not shaped as docs/data.md says. The rules refuse them (a TypeError) rather than answer; the
 // rules in Rust must refuse them too, never quietly answer (core/engine/rules/cases/README.md).
@@ -17,6 +19,44 @@ describe('records not shaped as docs/data.md says are refused', () => {
         expect(absentAllDay({ absences: [{ teacherId: 't1', date: DATE }, null] }, DATE, 't1')).toBe(true);
         expect(() => standInCovers({ covers: [{ id: 'c1', date: DATE, standsInFor: 't1' }, undefined] }, DATE, 't1')).toThrow(TypeError);
         expect(() => standInBlockIds({ usualBlocks: [null] }, DATE, 't1')).toThrow(TypeError);
+    });
+});
+
+describe('a day planned from records not shaped as docs/data.md says is refused', () => {
+    test('R3 R4 R22 a missing absence, cover or override in the list is refused', () => {
+        for (const list of ['absences', 'covers', 'overrides']) {
+            const data = smallCenter();
+            data[list] = [...(data[list] ?? []), null];
+            expect(() => planDay(data, MONDAY)).toThrow(TypeError);
+        }
+    });
+
+    test('R25 a special day naming its rooms as text is refused', () => {
+        const data = smallCenter();
+        data.center = { ...data.center, specialDays: [{ id: 's1', date: MONDAY, openTime: '09:00', roomIds: 'r-pre' }] };
+        expect(() => planDay(data, MONDAY)).toThrow(TypeError);
+    });
+
+    test('R12 records that are missing are refused, and so is a day with nothing to plan', () => {
+        expect(() => planDay(null, MONDAY)).toThrow(TypeError);
+        expect(() => planDay(undefined, MONDAY)).toThrow(TypeError);
+        expect(() => nextOpenDay(null, MONDAY)).toThrow(TypeError);
+        const data = smallCenter();
+        data.teachers = [...data.teachers, null];
+        expect(() => planDay(data, MONDAY)).toThrow(TypeError);
+        expect(() => planDay(smallCenter(), undefined)).toThrow('Not a date: undefined');
+    });
+
+    test('R12 a problem is answered from itself when it needs no records, and refused when it needs missing ones', () => {
+        expect(problemSubjects({ kind: 'inactiveTeacher', teacherId: 't1', roomId: 'r1' }, undefined)).toEqual({ teacherIds: ['t1'], roomIds: ['r1'] });
+        expect(problemSubjects({ kind: 'inactiveTeacher', teacherId: 't1' }, null)).toEqual({ teacherIds: ['t1'], roomIds: [] });
+        expect(() => problemSubjects({ kind: 'coverNotNeeded', coverId: 'c1' }, undefined)).toThrow(TypeError);
+        expect(() => problemSubjects({ kind: 'duplicate', recordKind: 'ageGroup', recordId: 'g1' }, null)).toThrow(TypeError);
+        expect(() => problemSubjects({ kind: 'coverNotNeeded', coverId: 'c1' }, { covers: [null, { id: 'c1' }] })).toThrow(TypeError);
+        expect(problemSubjects({ kind: 'coverNotNeeded', coverId: 'c1' }, { covers: [{ id: 'c1', teacherId: 't1' }, null] })).toEqual({ teacherIds: ['t1'], roomIds: [] });
+        expect(() => problemSubjects({ kind: 'duplicate', recordKind: 'ageGroup', recordId: 'g1' }, { rooms: [null] })).toThrow(TypeError);
+        expect(() => problemSubjects({ kind: 'widensHours', recordKind: 'specialDay', recordId: 's1' }, { center: { specialDays: [null] } })).toThrow(TypeError);
+        expect(() => problemSubjects(null, {})).toThrow(TypeError);
     });
 });
 
