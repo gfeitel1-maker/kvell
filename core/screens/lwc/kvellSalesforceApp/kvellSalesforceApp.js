@@ -159,6 +159,11 @@ export default class KvellSalesforceApp extends LightningElement {
         return this.nowhere || !this.rulesUp ? [] : [this.visit];
     }
 
+    /** ACT-1: no screen yet, as the rules download: "Loading…", never an empty page (a failure is said instead). */
+    get waitingForRules() {
+        return !this.rulesUp && !this.error && !this.nowhere;
+    }
+
     /** An event from a frame since replaced (another location is shown now): dropped. */
     isStale(event) {
         return event.currentTarget?.dataset?.visit !== undefined && Number(event.currentTarget.dataset.visit) !== this.visit.key;

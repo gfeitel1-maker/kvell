@@ -8,6 +8,11 @@
     --kv-host-top: 138px;
 }
 
+/* ACT-1: the rules still downloading, before any screen can draw: said as the screens say it. */
+.loading {
+    margin: var(--kv-space-4);
+}
+
 /* Salesforce didn't answer: the blocking failure box (kv-alert), a working surface that never lifts, then Try again. */
 .error {
     margin: var(--kv-space-4);

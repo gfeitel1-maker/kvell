@@ -145,6 +145,7 @@ describe('the doorway holds a few data sets, and starts the rules again when the
     beforeEach(() => jest.resetModules());
     afterEach(() => {
         jest.dontMock('c/kvellEngine');
+        jest.dontMock('@salesforce/resourceUrl/kvellRules');
         jest.resetModules();
     });
 
@@ -443,16 +444,105 @@ describe('the doorway holds a few data sets, and starts the rules again when the
         }
     });
 
-    test('rules that could not be fetched are said to whoever waits, and fetched again when asked again', async () => {
+    const COULD_NOT_LOAD = "Kvell couldn't load its rules. Check the connection and try again.";
+    const RESOURCE = path.join(__dirname, '..', '..', '..', 'staticresources', 'kvellRules.resource');
+    const fetchedBytes = (bytes) => ({ ok: true, status: 200, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) });
+
+    test.each([
+        ['a refused answer (503)', () => async () => ({ ok: false, status: 503 })],
+        ['a network failure (Chrome: Failed to fetch)', () => async () => Promise.reject(new TypeError('Failed to fetch'))],
+        ['a network failure (Safari: Load failed)', () => async () => Promise.reject(new TypeError('Load failed'))],
+        ['WebAssembly refusing to compile', () => async () => fetchedBytes(Buffer.from('not the rules'))]
+    ])('ACT-1 rules that could not be loaded, by %s, are said in plain words to whoever waits, and fetched again when asked again', async (_, failing) => {
         jest.doMock('@salesforce/resourceUrl/kvellRules', () => ({ default: '/resource/kvellRules' }));
-        global.fetch = jest.fn(async () => ({ ok: false, status: 503 }));
+        global.fetch = jest.fn(failing());
         try {
             const rules = require('c/kvellRules');
-            await expect(rules.rulesReady()).rejects.toThrow("Kvell's rules could not be loaded (503).");
-            await expect(rules.rulesReady()).rejects.toThrow('(503)');
+            await expect(rules.rulesReady()).rejects.toThrow(COULD_NOT_LOAD);
+            await expect(rules.rulesReady()).rejects.toThrow(COULD_NOT_LOAD);
             expect(global.fetch).toHaveBeenCalledTimes(2);
         } finally {
             delete global.fetch;
         }
+    });
+
+    test('ACT-1 rules that compiled but could not start are said in plain words', async () => {
+        jest.doMock('@salesforce/resourceUrl/kvellRules', () => ({ default: '/resource/kvellRules' }));
+        jest.doMock('c/kvellEngine', () => ({ ...jest.requireActual('c/kvellEngine'), startEngine: async () => Promise.reject(new WebAssembly.LinkError('import missing')) }));
+        global.fetch = jest.fn(async () => fetchedBytes(fs.readFileSync(RESOURCE)));
+        try {
+            const rules = require('c/kvellRules');
+            await expect(rules.rulesReady()).rejects.toThrow(COULD_NOT_LOAD);
+        } finally {
+            delete global.fetch;
+        }
+    });
+
+    test('ACT-1 a download that hangs is given up after 30 seconds, in plain words, and tried again when asked again', async () => {
+        jest.useFakeTimers();
+        jest.doMock('@salesforce/resourceUrl/kvellRules', () => ({ default: '/resource/kvellRules' }));
+        global.fetch = jest.fn(() => new Promise(() => {}));
+        try {
+            const rules = require('c/kvellRules');
+            const waiting = rules.rulesReady();
+            let said = null;
+            waiting.catch((e) => {
+                said = e.message;
+            });
+            await jest.advanceTimersByTimeAsync(29_000);
+            expect(said).toBeNull();
+            await jest.advanceTimersByTimeAsync(1_000);
+            expect(said).toBe(COULD_NOT_LOAD);
+            rules.rulesReady().catch(() => {});
+            expect(global.fetch).toHaveBeenCalledTimes(2);
+        } finally {
+            jest.useRealTimers();
+            delete global.fetch;
+        }
+    });
+
+    test('R5 while the rules start again the waiting way, teachersAsOf answers from what it last said, or the records as held, and never throws', async () => {
+        const { smallCenter, MONDAY, TUESDAY } = require('kvell-test/testCenters');
+        let now = 0;
+        let trap = false;
+        let finish;
+        jest.doMock('c/kvellEngine', () => {
+            const real = jest.requireActual('c/kvellEngine');
+            return {
+                ...real,
+                startEngineNow: (module) => {
+                    if (++now > 1) throw new RangeError('too large to start at once');
+                    const engine = real.startEngineNow(module);
+                    return {
+                        ...engine,
+                        ask: (...args) => {
+                            if (trap) throw Object.assign(new Error('The rules stopped working (x).'), { stopped: true });
+                            return engine.ask(...args);
+                        }
+                    };
+                },
+                startEngine: (module) =>
+                    new Promise((resolve) => {
+                        finish = () => resolve(real.startEngineNow(module));
+                    })
+            };
+        });
+        const rules = require('c/kvellRules');
+        const leaving = smallCenter({ teachers: [...smallCenter().teachers.slice(0, 3), { id: 't-dov', name: 'Dov Test', role: 'lead', active: true, inactiveFrom: TUESDAY }] });
+        const other = smallCenter();
+        const monday = rules.teachersAsOf(leaving, MONDAY);
+        expect(monday).toBe(leaving);
+        // The rules fail on the next question (midnight has passed: another today), and start the waiting way.
+        trap = true;
+        expect(rules.teachersAsOf(leaving, TUESDAY)).toBe(monday);
+        trap = false;
+        expect(() => rules.planDay(other, MONDAY)).toThrow('not ready');
+        expect(rules.teachersAsOf(leaving, TUESDAY)).toBe(monday);
+        expect(rules.teachersAsOf(other, TUESDAY)).toBe(other);
+        expect(rules.teachersAsOf(null, TUESDAY)).toBeNull();
+        finish();
+        await rules.rulesReady();
+        // Back: the rules' own answer, Dov inactive from Tuesday.
+        expect(rules.teachersAsOf(leaving, TUESDAY).teachers[3].active).toBe(false);
     });
 });

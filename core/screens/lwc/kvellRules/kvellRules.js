@@ -7,11 +7,13 @@
  *
  * Loading: `rulesReady()` answers a promise that settles once the rules can be asked. The frame
  * (kvellSalesforceApp: Salesforce, Windows, Cloudflare) draws no screen until it has, and the preview
- * waits for it before it builds anything, so it has settled before the first screen draws (ACT-1); after that every rule below answers at once, as a plain
- * function call. Where the static resource is an address (a browser), the rules are fetched, compiled
- * and started here, once, starting as this module loads; where it is the rules already compiled
- * (Node: Jest and the connector, core/engine/wasm/compiled.js), they start at once. A rule asked
- * before then is a mistake in the caller, and throws.
+ * waits for it before it builds anything, so it has settled before the first screen draws (ACT-1);
+ * after that every rule below answers at once, as a plain function call. Where the static resource is
+ * an address (a browser), the rules are fetched, compiled and started here, once, starting as this
+ * module loads, within 30 seconds or refused in plain words (COULD_NOT_LOAD: rulesReady() rejects, and
+ * asked again it tries again); where it is the rules already compiled (Node: Jest and the connector,
+ * core/engine/wasm/compiled.js), they start at once. A rule asked before then is a mistake in the
+ * caller, and throws.
  *
  * What a call copies: a call into the WebAssembly copies what it is given across, and its answer back.
  * So the questions about a center's records (`data`, docs/data.md "Rules input") are few and large,
@@ -60,6 +62,10 @@ export const REPEATS = Object.freeze(['weekly', 'dates']);
 
 // ---------- starting the rules ----------
 
+/** ACT-1: what a page says of rules it couldn't load, whatever stopped them (Try again fetches them again). */
+const COULD_NOT_LOAD = "Kvell couldn't load its rules. Check the connection and try again.";
+const LOAD_WITHIN = 30_000; // ms: a download that hangs is given up, so the page offers Try again
+
 let compiled = null; // the WebAssembly module, kept to start the rules again
 let engine = null;
 let ready = null;
@@ -86,10 +92,37 @@ async function start() {
         }
         return;
     }
+    // In a browser: fetched, compiled and started within LOAD_WITHIN, or said in plain words. A refused
+    // answer, the network failing, and the WebAssembly not compiling or not starting are said alike.
+    try {
+        engine = await within(LOAD_WITHIN, fetchAndStart());
+    } catch (e) {
+        throw new Error(COULD_NOT_LOAD, { cause: e });
+    }
+}
+
+async function fetchAndStart() {
     const answer = await fetch(RULES);
-    if (!answer.ok) throw new Error(`Kvell's rules could not be loaded (${answer.status}).`);
+    if (!answer.ok) throw new Error(`The rules were refused (${answer.status}).`);
     compiled = await WebAssembly.compile(await answer.arrayBuffer());
-    engine = await startEngine(compiled);
+    return startEngine(compiled);
+}
+
+/** `work`'s answer, or a refusal once `ms` have passed without one. */
+function within(ms, work) {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`The rules took longer than ${ms / 1000} seconds.`)), ms);
+        work.then(
+            (value) => {
+                clearTimeout(timer);
+                resolve(value);
+            },
+            (e) => {
+                clearTimeout(timer);
+                reject(e);
+            }
+        );
+    });
 }
 
 // Start as soon as this module loads, so the rules are on their way while the records are read.
@@ -335,7 +368,16 @@ export function teachersAsOf(data, today) {
     if (typeof data !== 'object') return ask('teachersAsOf', data, today);
     const before = asOfKept.get(data);
     if (before && before.today === today) return before.out;
-    const answer = askAbout('teachersAsOf', data, today);
+    let answer;
+    try {
+        answer = askAbout('teachersAsOf', data, today);
+    } catch (e) {
+        // The rules down for a moment (starting again after a failure): what they last said of these
+        // records, or the records as held, so a screen still draws; nothing is kept, and the screens
+        // are drawn again once the rules are back (onRulesBack).
+        if (e?.notReady || e?.stopped) return before ? before.out : data;
+        throw e;
+    }
     const mine = Array.isArray(data.teachers) ? data.teachers : null;
     const theirs = Array.isArray(answer?.teachers) ? answer.teachers : null;
     let out = answer;

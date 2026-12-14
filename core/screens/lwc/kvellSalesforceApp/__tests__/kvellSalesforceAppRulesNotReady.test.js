@@ -79,6 +79,7 @@ function openFrame(page) {
     return el;
 }
 const app = (el) => el.shadowRoot.querySelector('c-kvell-app');
+const loading = (el) => el.shadowRoot.querySelector('[role="status"].loading')?.textContent ?? null;
 /** Every word on the frame's screens, through each screen's own shadow. */
 const said = (el) => {
     const words = (node) => [...(node.shadowRoot ? node.shadowRoot.childNodes : []), ...node.childNodes].map((n) => (n.nodeType === 3 ? n.textContent : words(n))).join(' ');
@@ -96,11 +97,14 @@ describe('ACT-1 the first screen waits for the rules, on every platform the fram
         await settle();
         expect(errors).toEqual([]);
         expect(app(el)).toBeNull();
+        // Not an empty page meanwhile.
+        expect(loading(el)).toBe('Loading…');
         page.rules.ready();
         await page.rulesReady();
         await settle();
         expect(errors).toEqual([]);
         expect(app(el)).not.toBeNull();
+        expect(loading(el)).toBeNull();
         expect(said(el)).toContain('Today at a glance');
     });
 
@@ -131,7 +135,8 @@ describe('ACT-1 the first screen waits for the rules, on every platform the fram
         const el = openFrame(page);
         page.rules.fail();
         await settle();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toContain('could not be loaded');
+        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe("Kvell couldn't load its rules. Check the connection and try again.");
+        expect(loading(el)).toBeNull();
         expect(app(el)).toBeNull();
         const second = rulesLater();
         el.shadowRoot.querySelector('.again button').click();
