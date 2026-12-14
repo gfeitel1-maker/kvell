@@ -8,7 +8,7 @@
  * runs its steps all or nothing, keeps the history, and answers in the door's own words and kinds:
  * { ok: true, entryId, ids, said?, touched? } or { ok: false, kind: 'refused' | 'changed', message }.
  *
- * What it checks, as KvellDoor does (scripts/doorCases.json holds the cases):
+ * What it checks, as KvellDoor does (core/door/cases/staticresources/KvellDoorCases.json holds the cases, which both doors answer):
  * - a change carries when its records were read (`seen`); a record saved after that is never
  *   written over (D93, HIST-3), nor a cover placed over a change since (HIST-4, HIST-16);
  * - a cover names one room or one special program, never both or neither (ACT-7, ACCESS-38);

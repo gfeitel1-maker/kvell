@@ -1,5 +1,5 @@
 {
-    "about": "One table of cases for Kvell's door, run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made. Every name is invented.",
+    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made; '$made.<ref>' names the record an earlier change made for that step's ref. Every name is invented.",
     "users": { "u1": "Dana", "u2": "Jordan" },
     "records": {
         "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday" }],
@@ -49,7 +49,7 @@
                     { "op": "cover", "ref": "cover1", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "12:30", "end": "17:30", "standsInFor": "t1" }
                 ] } }
             ],
-            "change": { "label": "Removed a cover", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "new-3" }] },
+            "change": { "label": "Removed a cover", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "$made.cover0" }] },
             "answer": { "ok": false, "kind": "refused", "message": "Cara Float is in Ana Example's place on Mon, Dec 7, so their covers that day come off together. To take them out, choose \"Take Cara Float out of Ana Example's place\" in Coverage or in Cara Float's week. Nothing was saved." },
             "counts": { "covers": 4 }
         },
@@ -62,7 +62,7 @@
                     { "op": "cover", "ref": "cover1", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "12:30", "end": "17:30", "standsInFor": "t1" }
                 ] } }
             ],
-            "change": { "label": "Removed a cover", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "new-3" }, { "op": "delete", "o": "Kvell_Cover__c", "id": "new-4" }] },
+            "change": { "label": "Removed a cover", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "$made.cover0" }, { "op": "delete", "o": "Kvell_Cover__c", "id": "$made.cover1" }] },
             "answer": { "ok": true },
             "counts": { "covers": 2 }
         },

@@ -1,9 +1,9 @@
 /**
  * The in-memory door (core/door/memoryDoor.js) answers as Kvell's door does, case by case from one
- * shared table (scripts/doorCases.json). Every name is invented.
+ * shared table (core/door/cases/staticresources/KvellDoorCases.json, which Salesforce's door answers too, in KvellDoorCasesTest). Every name is invented.
  */
 import { memoryDoor, runsOn } from '../core/door/memoryDoor';
-import table from './doorCases.json';
+import table from '../core/door/cases/staticresources/KvellDoorCases.json';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -19,18 +19,20 @@ function play(c) {
     const door = memoryDoor(c.also ? twoLocations() : clone(table.records), { me: 'u1', users: table.users });
     const startSeen = door.now();
     const made = [];
+    const refs = {}; // an earlier step's ref -> the record it made ('$made.<ref>' in a change)
     for (const e of c.earlier ?? []) {
         const answer = door.apply({ seen: door.now(), ...e.change }, { by: e.by });
         expect(answer).toMatchObject({ ok: true });
         made.push(answer.entryId);
+        Object.assign(refs, answer.ids);
     }
-    let change = c.change;
+    let change = JSON.parse(JSON.stringify(c.change), (k, v) => (typeof v === 'string' && v.startsWith('$made.') ? refs[v.slice(6)] : v));
     if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : made[0] };
     else change = { seen: c.seen === 'start' ? startSeen : door.now(), ...change };
     return { door, answer: door.apply(change) };
 }
 
-describe('ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (scripts/doorCases.json)', () => {
+describe('ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (KvellDoorCases.json)', () => {
     test.each(table.cases.map((c) => [c.name, c]))('%s', (name, c) => {
         const { door, answer } = play(c);
         expect(answer).toMatchObject(c.answer);

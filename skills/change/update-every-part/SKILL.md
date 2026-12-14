@@ -20,7 +20,8 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      and `core/door/host.js`, which answers those calls on one computer and on Cloudflare. A test fails
      until the host answers every call the frame makes.
    - A change to what is saved: `KvellDoor` (Apex) and `core/door/memoryDoor.js` together. A change to
-     one is a change to both.
+     one is a change to both. Both answer every case in `core/door/cases/staticresources/KvellDoorCases.json`
+     (`KvellDoorCasesTest` in Apex, `scripts/memoryDoor.test.js` in Jest): a new behaviour of the door is a new case there.
    - A new kind of record or field: `salesforce/force-app/main/default/objects/`, the Kvell Admin
      permission set, and the Kvell file (FILE statements), so a move between parts keeps it.
    - Anything a part can't do yet: write it in that part's sheet ("What doesn't work here") and in
