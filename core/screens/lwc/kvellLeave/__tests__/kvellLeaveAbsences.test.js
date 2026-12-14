@@ -198,7 +198,8 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         el.data = { ...data, absences: [...data.absences, { id: 'a-new', teacherId: 't-ben', date: '2026-12-09', start: null, end: null, reason: null }] };
         await flush();
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toMatch(/^Saved: Ben Sample, Wed, Dec 9, whole day\. /);
+        // Made, but what was finished meanwhile is still being saved: "Saving…", never "Saved: …" yet (SHOW-134).
+        expect(text($(el, '.note span'))).toBe('Saving…');
         // The new one is now the absence the editor changes; what was finished meanwhile goes as a change to it.
         expect([text(panel(el, 'record').querySelector('h2')), text(panel(el, 'record').querySelector('.kv-panel-kind')), $(el, '[data-action="save-absence"]')]).toEqual(['Ben Sample', 'Change absence · Wed, Dec 9', null]);
         expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'absence', record: { id: 'a-new', teacherId: 't-ben', date: '2026-12-09', start: '09:00', end: '10:30', reason: 'Planned leave' }, token: expect.stringMatching(/^absence-\d+$/) });

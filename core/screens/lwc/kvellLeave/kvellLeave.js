@@ -5,7 +5,8 @@ import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
 import { isHeld } from 'c/coverageHeld';
 import { acceptPlan, draftOf, isNew, shortDate } from 'c/kvellAcceptPlan';
-import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, cancel as cancelEditor, follow, handOff, takeOrphans, SAVING, undid } from 'c/kvellAutosave';
+import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, merge, isWaiting, cancel as cancelEditor, follow, handOff, heldReason, SAVING, undid } from 'c/kvellAutosave';
+import { NO_SESSION, arrive, say, sayDone, inSlot, withAway, withActions, hearAway, failedAway, forgetFailed, moved } from 'c/kvellEditorSession';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy, outcomeUnknown, failedWords } from 'c/kvellSaveTracker';
 import { clearField } from 'c/kvellFieldErrors';
@@ -100,20 +101,14 @@ export default class KvellLeave extends LightningElement {
     _today;
     section = 'requests';
     statusFilter = 'new'; // the requests' tab: new, setAside or done (D155)
-    chosenId = null;
     adding = false;
-    req = null; // the chosen request's editor (kvellAutosave): its teacher, days, times and reason
     checked = [];
-    note = null;
     add = { ...EMPTY_ADD };
     pendingText = null;
     knownIds = [];
     teacherFilter = '';
-    rec = start(this.emptyForm()); // Record absence's editor (kvellAutosave)
     recordSearch = null; // what is typed in Record absence's teacher field, or null to show the teacher chosen
     asking = NOT_ASKING; // "Remove this absence?" (kvellAskFirst)
-    actions = NO_SAVES; // the decisions sent and waiting for their answers: Accept, Set aside, Link, Add request, Remove
-    away = NO_SAVES; // saves of an editor put away (closed, another chosen) while they waited: still answered here (SHOW-134)
     focusNote = false;
     focusRow = null; // { id, action }: the row button to focus after its editor closes
     focusNext = null; // a selector for what to focus after the next render (the first field refused)
@@ -130,11 +125,129 @@ export default class KvellLeave extends LightningElement {
     focusDate = false;
     _recordAbsence = null;
     wantedRecord = null; // Today's ask for Record absence ({ date, reason }), taken once the records are here (SHOW-92)
-    editingId = null; // the absence opened in the editor to change, or null when recording a new one
     draftSearch = null; // what is typed in the request's teacher field, or null to show the teacher chosen
     filterSearch = null; // what is typed in the absences filter, or null to show the teacher chosen (or Everyone)
     addressCopied = ''; // said after Copy the address
-    recording = false; // the absences panel is open: Record absence pressed, or an absence being changed
+
+    // The editor session (kvellEditorSession, quiet: each form shows its own status): the chosen
+    // request's editor, Record absence's in the slot `record` while its panel is open, the saves of
+    // editors put away while they waited, the decisions sent and not yet answered, and the note's
+    // words. The note never says "Saved." while a save waits or was refused and isn't dealt with
+    // (SHOW-134). The fields below are read from it and set through it.
+    session = { ...NO_SESSION, quiet: true, slots: { record: { key: '', editing: null } } };
+    _chosenId = null;
+    _req = null;
+    _rec = start(this.emptyForm());
+    _editingId = null;
+    _recording = false;
+    closedKeys = new Set(); // records refused and put away: never back in the session until the admin opens them (SHOW-134)
+    noteDay = null; // the day the note's words are about (Open … in Coverage), with the words it came with
+    noteSaid = '';
+
+    /** The chosen request's id. */
+    get chosenId() {
+        return this._chosenId;
+    }
+    set chosenId(id) {
+        this._chosenId = id;
+        this.syncSession();
+    }
+
+    /** The chosen request's editor (kvellAutosave): its teacher, days, times and reason. */
+    get req() {
+        return this._req;
+    }
+    set req(st) {
+        this._req = st;
+        this.syncSession();
+    }
+
+    /** Record absence's editor (kvellAutosave). */
+    get rec() {
+        return this._rec;
+    }
+    set rec(st) {
+        this._rec = st;
+        this.syncSession();
+    }
+
+    /** The absence opened in the editor to change, or null when recording a new one. */
+    get editingId() {
+        return this._editingId;
+    }
+    set editingId(id) {
+        this._editingId = id;
+        this.syncSession();
+    }
+
+    /** The absences panel is open: Record absence pressed, or an absence being changed. */
+    get recording() {
+        return this._recording;
+    }
+    set recording(open) {
+        this._recording = open;
+        this.syncSession();
+    }
+
+    /** Saves of an editor put away (closed, another chosen) while they waited: still answered here (SHOW-134). */
+    get away() {
+        return this.session.away;
+    }
+    set away(saves) {
+        this.session = withAway(this.session, saves);
+    }
+
+    /** The decisions sent and waiting for their answers: Accept, Set aside, Link, Add request, Remove. */
+    get actions() {
+        return this.session.actions ?? NO_SAVES;
+    }
+    set actions(saves) {
+        this.session = withActions(this.session, saves);
+    }
+
+    /**
+     * The note: { text, date } or null. Its words are the session's line; its day goes with the words
+     * it came with. Set with `done`, the words say a save was done, so they wait while another save
+     * does or isn't saved (SHOW-134).
+     */
+    get note() {
+        const text = this.session.status;
+        if (!text) return null;
+        return { text, date: text === this.noteSaid ? this.noteDay : null };
+    }
+    set note(value) {
+        const text = value?.text ?? '';
+        this.session = value?.done ? sayDone(this.session, text) : say(this.session, text);
+        // A plain "Saved." after words for a save done leaves those words (and their day) standing.
+        if (this.session.said !== text) return;
+        this.noteSaid = text;
+        this.noteDay = value?.date ?? null;
+    }
+
+    /**
+     * The editors into the session, each under the key its drafts and saves are kept by. The screen's
+     * fields are the editors' one source: the session's copy is drawn from them at every change, never
+     * written back. A record refused and put away stays out of it until the admin opens it (open), so
+     * a field set on the way to another record never counts as opening it again.
+     */
+    syncSession() {
+        const shown = (key, editing) => (key && editing && !this.closedKeys.has(key) ? { key, editing } : { key: '', editing: null });
+        const request = shown(this._req ? requestKey(this._chosenId) : '', this._req);
+        const record = shown(this._recording ? recordKey(this._editingId) : '', this._rec);
+        this.session = inSlot({ ...this.session, ...request }, 'record', (v) => ({ ...v, ...record }));
+    }
+
+    /** The admin opens the record under `key`: a refusal of it put away is dealt with (SHOW-134). */
+    open(key) {
+        this.closedKeys.delete(key);
+    }
+
+    /** An editor refused and put away (its draft kept): until it is opened again, the note says it wasn't saved (SHOW-134). */
+    refusedAway(st, key, name) {
+        if (heldReason(st) !== 'refused' || isWaiting(st)) return;
+        this.closedKeys.add(key);
+        this.session = failedAway(this.session, key, `${name} wasn't saved. Open it again to finish.`);
+    }
 
     @api
     get teacherId() {
@@ -247,8 +360,9 @@ export default class KvellLeave extends LightningElement {
         const made = madeFrom({ making: this.rec.making }, this._data?.absences, (a) => a.teacherId === d.teacherId && a.date === d.date);
         if (!made) return;
         letGo(this.recordKey(null));
+        this.session = forgetFailed(this.session, this.recordKey(null));
         const values = this.absenceValues(made);
-        this.tell(`${this.absenceName(values)} was recorded.`, made.date);
+        this.tellDone(`${this.absenceName(values)} was recorded.`, made.date);
         if (!this.recording) {
             this.rec = start({ ...this.emptyForm(), date: d.date || this._today || '' });
             return;
@@ -303,9 +417,9 @@ export default class KvellLeave extends LightningElement {
      * kept so opening it again brings it back.
      */
     settleAway(value) {
-        const back = answerAway(this.away, value);
+        const back = hearAway(this.session, value);
         if (!back.settled) return;
-        this.away = back.saves;
+        this.session = back.session;
         const s = back.settled;
         // A change finished after it, kept when its editor went: sent now that this one is saved.
         if (back.change) this.send(back.change);
@@ -324,7 +438,7 @@ export default class KvellLeave extends LightningElement {
         if (back.change) {
             if (!absence) this.markChecked(s.id);
             this.tell(back.status);
-        } else if (absence) this.tell(`${s.id ? 'Changed' : 'Saved'}: ${s.what}. ${this.dayEffect(s.date)}`, s.date);
+        } else if (absence) this.tellDone(`${s.id ? 'Changed' : 'Saved'}: ${s.what}. ${this.dayEffect(s.date)}`, s.date);
         else {
             this.markChecked(s.id);
             this.tell(back.status);
@@ -353,11 +467,14 @@ export default class KvellLeave extends LightningElement {
             name: this.absenceName(f),
             byHand: true
         });
-        this.tell(`Saved: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
+        this.tellDone(`Saved: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
         if (!out.change) {
+            // Kept, not sent: still not saved, now under the absence made.
             keep(this.recordKey(made.id), ed);
+            this.session = moved(this.session, from, this.recordKey(made.id));
             return true;
         }
+        this.session = forgetFailed(this.session, from); // sent now: waiting, no longer not saved
         this.away = merge(this.away, out.st.saves);
         this.send(out.change);
         return true;
@@ -609,6 +726,7 @@ export default class KvellLeave extends LightningElement {
      */
     choose(id) {
         this.leaveRequest();
+        this.open(this.requestKey(id));
         this.chosenId = id;
         this.plan = null;
         this.adding = false;
@@ -625,6 +743,7 @@ export default class KvellLeave extends LightningElement {
         this.finishRequest({ leaving: true });
         keep(this.requestKey(this.chosenId), keptOf(this.req));
         this.putAway(this.req);
+        this.refusedAway(this.req, this.requestKey(this.chosenId), requestName(this.chosenRequest, this.teachers));
     }
 
     /** The records arrived: the open request's untouched fields follow them; typed ones stay. */
@@ -1106,6 +1225,7 @@ export default class KvellLeave extends LightningElement {
     /** Record absence opens the editor empty, or as the admin left it (while one is being changed, starts a new one instead). Nothing is made until it is pressed in the form. */
     startRecording() {
         if (this.editingId) this.stopEditing();
+        this.open(this.recordKey(null));
         // A new absence pressed before the screen last went, its answer heard meanwhile: it comes back
         // as the absence made, with what was changed after the press sent to it, never as a second
         // absence (SHOW-134).
@@ -1171,6 +1291,7 @@ export default class KvellLeave extends LightningElement {
      * when it couldn't be saved yet (kept while they were away, SHOW-134), which is then tried again.
      */
     openRecord(id, values, { fresh = false, takeBack = true } = {}) {
+        if (takeBack) this.open(this.recordKey(id));
         this.editingId = id;
         this.recordSearch = null;
         this.putAway(this.rec);
@@ -1211,6 +1332,7 @@ export default class KvellLeave extends LightningElement {
             return;
         }
         keep(this.recordKey(this.editingId), keptOf(this.rec));
+        this.refusedAway(this.rec, this.recordKey(this.editingId), this.absenceName(this.form));
     }
 
     /** Back to recording a new absence, the form empty on the same date; what was left there is kept (D108). */
@@ -1428,13 +1550,13 @@ export default class KvellLeave extends LightningElement {
             if (!made) {
                 // Saved, but not found: the editor starts afresh rather than make it a second time.
                 this.openRecord(null, { ...this.emptyForm(), date: settled.date });
-                this.tell(`Saved: ${settled.what}.`, settled.date);
+                this.tellDone(`Saved: ${settled.what}.`, settled.date);
                 return;
             }
             this.editingId = made.id;
             this.rec = { ...this.rec, ed: { draft: this.rec.ed.draft, baseline: this.absenceValues(made) } };
         }
-        this.tell(`${settled.id ? 'Changed' : 'Saved'}: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
+        this.tellDone(`${settled.id ? 'Changed' : 'Saved'}: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
         // Recorded: anything changed meanwhile now saves as a change to it.
         if (settled.again || !settled.id) this.finishRecord();
     }
@@ -1471,6 +1593,11 @@ export default class KvellLeave extends LightningElement {
         this.note = { text, date };
     }
 
+    /** Said as tell is, for a save done: "Saving…" or what isn't saved stands in its place until nothing is (SHOW-134). */
+    tellDone(text, date = null) {
+        this.note = { text, date, done: true };
+    }
+
     /** The screen goes (another screen chosen): nothing asks (D108); what can't be saved yet is kept for when the admin comes back. */
     disconnectedCallback() {
         if (this.req && this.chosenId) keep(this.requestKey(this.chosenId), keptOf(this.req));
@@ -1486,7 +1613,7 @@ export default class KvellLeave extends LightningElement {
     /** A new absence left when it couldn't be saved yet comes back with the screen (SHOW-134). */
     connectedCallback() {
         // Saves handed to the frame when this screen last went, still waiting: back here.
-        this.away = merge(this.away, takeOrphans((key) => key.startsWith('leave:')));
+        this.session = arrive(this.session, 'leave:');
         const left = kept(this.recordKey(null));
         // One pressed before it went comes back when Record absence opens: still being made (its
         // save taken back) or made since (resumeMade), never as a fresh form to press twice.
