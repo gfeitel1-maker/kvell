@@ -72,7 +72,7 @@ accidents on such records is not worth it. One rule holds instead:
 
 | Where | JavaScript | Rust | Pinned by |
 |---|---|---|---|
-| A list sent as text where JavaScript goes through it item by item (`roomIds: "r1"`, `recordIds: "c1"`; text where a list is searched, as `skippedDates`, is read as JavaScript reads it, and R36's dates may be text on purpose) | goes through the text letter by letter | refuses: a `TypeError` | `tests/deliberate.rs` |
+| A list sent as text where JavaScript goes through it item by item: a whole list (`teachers: "abc"`, `rooms: ""`) or one inside a record (`roomIds: "r1"`, `recordIds: "c1"`). Text where a list is only searched, as `skippedDates`, is read as JavaScript reads it, and R36's dates may be text on purpose | goes through the text letter by letter (none for `""`) | refuses: a `TypeError` | `tests/deliberate.rs` |
 | `toTime` before midnight (minutes below 0; only whole minutes from 0 to 1440 reach it) | `"-1:-5"` | `"-1:55"` | `dates::tests::a_time_before_midnight_is_written_deliberately` |
 | A lone half of a UTF-16 pair in text (`"\ud800"`) crossing into WebAssembly | kept | read as U+FFFD; ids are never like that, and names are put in order by the page's `Intl.Collator` | `json::tests::a_lone_surrogate_is_read_as_the_replacement_character` |
 | Lists and records nested more than 64 deep crossing into WebAssembly | read | refused cleanly as unreadable | `json::tests::json_nested_too_deep_is_refused_cleanly` |
