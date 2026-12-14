@@ -53,8 +53,17 @@
     margin: 0 var(--kv-space-4) var(--kv-space-3);
 }
 
+/*
+ * SHOW-174: a message's row keeps its words whole. Where its words and its tag ("Changed since it was
+ * edited") don't both fit beside each other, the tag goes under them rather than squeeze them; a word
+ * breaks only when it is wider than the whole row (a very long email address).
+ */
 .message {
-    overflow-wrap: anywhere;
+    flex-wrap: wrap;
+    overflow-wrap: break-word;
+}
+.message > .kv-row-what {
+    flex: 1 1 10rem;
 }
 
 /* A sent or failed message: its row, with Retry on the line for a failed one (the one rule). */

@@ -56,6 +56,7 @@ export default class KvellSearch extends LightningElement {
     @api words;
     @api labelShown = false;
     @api shortcut = false;
+    @api narrow = false; // in a narrow column: its words a step smaller (SHOW-175)
     @api absence = ''; // on Today, "Record absence": each teacher found is offered with it, first (SHOW-90)
 
     query = '';
@@ -92,6 +93,10 @@ export default class KvellSearch extends LightningElement {
 
     get labelClass() {
         return this.labelShown ? 'label' : 'sr';
+    }
+
+    get boxClass() {
+        return this.narrow ? 'kv-input box box_narrow' : 'kv-input box';
     }
 
     get placeholder() {

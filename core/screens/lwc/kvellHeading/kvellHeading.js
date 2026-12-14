@@ -29,6 +29,8 @@ export default class KvellHeading extends LightningElement {
     @api overview = false;
     @api leaving = false;
     @api lines = [];
+    // In a narrow column (Coverage's 280px), so the search box's words are a step smaller to fit whole (SHOW-175).
+    @api narrow = false;
     locationsOpen = false;
     pressed = false;
     focusLocation = false;
