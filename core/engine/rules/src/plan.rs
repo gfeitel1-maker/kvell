@@ -1,0 +1,2486 @@
+//! Planning a day (R1 to R38): where each teacher is, what each room and special program needs, which
+//! are under, and the problems a person should see. Everything here works from the records alone: no
+//! clock, no time zone, nothing random, so the same records and date always plan the same day.
+
+use std::collections::HashSet;
+
+use crate::dates::{
+    SLOT_MINUTES, SLOTS, check_times, is_date, to_minutes, to_time, weekday_of, whole_number,
+};
+use crate::json::stringify;
+use crate::order::{TextOrder, compare_names};
+use crate::records::{
+    active_on, cover_place_id, is_availability, is_usable_ratio, items, open_weekdays,
+    program_where, repeat_of, repeats_onto, special_day_occurs, special_days_on,
+    usual_block_refusal,
+};
+use crate::sort::{by_key, sort_by};
+use crate::value::{KeyMap, KeySet, Object, Value, compare_text, list, record, text};
+use crate::{Answer, Thrown};
+use std::rc::Rc;
+
+/// A place's hours on the day planned, in minutes: closed for the day, else open to close; the usual
+/// hours are those before special days narrowed them (R2a, R24).
+#[derive(Clone, Copy, Debug)]
+pub struct Hours {
+    pub closed: bool,
+    pub open: i32,
+    pub close: i32,
+    pub usual_open: i32,
+    pub usual_close: i32,
+}
+
+pub struct Teacher {
+    pub rec: Value,
+    pub id: Value,
+    pub active: bool,
+}
+
+pub struct Room {
+    pub rec: Value,
+    pub id: Value,
+    pub active: bool,
+}
+
+struct Block {
+    rec: Value,
+    never_applies: bool,
+}
+
+pub struct Cover {
+    pub rec: Value,
+    pub id: Value,
+    pub teacher_id: Value,
+    /// R29: the cover's place: its program when it names one, else its room.
+    pub place_id: Value,
+    pub program: bool,
+    pub two_places: bool,
+}
+
+/// R27: a special program running on the day planned.
+#[derive(Clone)]
+pub struct Entry {
+    pub id: Value,
+    pub program_day_id: Value,
+    pub program: Value,
+    pub name: Value,
+    pub place: Value,
+    pub open: i32,
+    pub close: i32,
+}
+
+/// Everything about the day planned, read and checked from the records once.
+pub struct Ctx {
+    pub center: Value,
+    pub date: Value,
+    pub weekday: i32,
+    pub closed: bool,
+    usual_open: i32,
+    usual_close: i32,
+    pub lead_required: bool,
+    open: i32,
+    close: i32,
+    room_hours: KeyMap<Hours>,
+    age_groups: KeyMap<Value>,
+    pub rooms: Vec<Room>,
+    pub rooms_by_id: KeyMap<usize>,
+    pub teachers: Vec<Teacher>,
+    teachers_by_id: KeyMap<usize>,
+    all_blocks: Vec<Block>,
+    usual_blocks: Vec<usize>,
+    blocks_by_teacher: KeyMap<Vec<usize>>,
+    pub absences: Vec<Value>,
+    covers: Vec<Cover>,
+    overrides_by_room: KeyMap<Vec<Value>>,
+    problems: Vec<Value>,
+    slot_problems: Vec<Value>,
+    scheduled: KeySet,
+    seen: HashSet<String>,
+    room_usual: KeyMap<(i32, i32)>,
+    span: (i32, i32),
+    programs_by_id: KeyMap<Value>,
+    pub running: Vec<Entry>,
+    pub running_by_id: KeyMap<usize>,
+}
+
+/// Where a teacher is in one slot.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Kind {
+    None,
+    Absent,
+    Break,
+    Planning,
+    OnShift,
+    Room,
+    Conflict,
+}
+
+impl Kind {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Kind::None => "none",
+            Kind::Absent => "absent",
+            Kind::Break => "break",
+            Kind::Planning => "planning",
+            Kind::OnShift => "onShift",
+            Kind::Room => "room",
+            Kind::Conflict => "conflict",
+        }
+    }
+    fn breakish(&self) -> bool {
+        matches!(self, Kind::Break | Kind::Planning)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub kind: Kind,
+    pub room_id: Value,
+    pub room_ids: Option<Vec<Value>>,
+    pub cover_id: Value,
+    pub cover_ids: Option<Vec<Value>>,
+    /// R13: where the teacher would be without the cover.
+    pub usual: Option<Box<Place>>,
+}
+
+impl Place {
+    fn of(kind: Kind) -> Place {
+        Place {
+            kind,
+            room_id: Value::Undefined,
+            room_ids: None,
+            cover_id: Value::Undefined,
+            cover_ids: None,
+            usual: None,
+        }
+    }
+    fn room(room_id: Value) -> Place {
+        Place {
+            room_id,
+            ..Place::of(Kind::Room)
+        }
+    }
+}
+
+/// One stretch of a teacher's day (a plan's `segments`).
+#[derive(Clone, Debug)]
+pub struct Segment {
+    pub place: &'static str,
+    pub start: i32,
+    pub end: i32,
+    pub room_id: Option<Value>,
+    pub cover_id: Option<Value>,
+    pub room_ids: Option<Vec<Value>>,
+}
+
+/// A room or running program as judged for the day.
+pub struct Assessed {
+    pub id: Value,
+    /// R27: the running program's place in `ctx.running`, for a program.
+    pub entry: Option<usize>,
+    children: Value,
+    pub required: Vec<Option<f64>>,
+    pub present: Vec<i32>,
+    pub leads: Vec<i32>,
+    need_unknown: Value,
+}
+
+/// The day planned, and the working behind it that cover and stand-ins ask about.
+#[allow(dead_code)] // Cover and stand-in options use it: the next pull request of the Rust plan's step 2.
+pub struct Work {
+    pub ctx: Ctx,
+    pub locations: Vec<Vec<Place>>,
+    pub rooms: Vec<Assessed>,
+    pub segments: Vec<Vec<Segment>>,
+    pub plan: Value,
+}
+
+#[allow(dead_code)] // Cover and stand-in options use it: the next pull request of the Rust plan's step 2.
+impl Work {
+    /// The rooms and programs judged, by id (a later one with the same id wins, as the plan's lookups do).
+    pub fn rooms_by_id(&self) -> KeyMap<usize> {
+        let mut m = KeyMap::new();
+        for (i, r) in self.rooms.iter().enumerate() {
+            m.set(r.id.clone(), i);
+        }
+        m
+    }
+
+    /// A teacher's segments, found by id as the plan's teachers are.
+    pub fn segments_of(&self, teacher_id: &Value) -> Answer<&[Segment]> {
+        self.ctx
+            .teachers
+            .iter()
+            .position(|t| t.id.same(teacher_id))
+            .map(|i| &self.segments[i][..])
+            .ok_or_else(|| Thrown::type_error("no such teacher in the plan"))
+    }
+}
+
+fn s(v: &str) -> Value {
+    text(v)
+}
+
+/// Records in a fixed order: by id, then by their whole content, so a missing id can't reorder.
+fn sort_records(records: &Value) -> Answer<Vec<Value>> {
+    let list = items(records)?;
+    let mut keyed = Vec::with_capacity(list.len());
+    for r in list {
+        if r.is_nullish() {
+            return Err(Thrown::type_error("a record that is missing"));
+        }
+        let id = r.get("id").or_else(s(""));
+        keyed.push((
+            format!(
+                "{}\u{0}{}",
+                id.to_text(),
+                stringify(r).unwrap_or_else(|| "undefined".into())
+            ),
+            r.clone(),
+        ));
+    }
+    sort_by(&mut keyed, |a, b| compare_text(&a.0, &b.0));
+    Ok(keyed.into_iter().map(|(_, r)| r).collect())
+}
+
+/// The day planned: R1 to R38. Throws (an `Error`) when the day can't be planned: a date that isn't a
+/// date, or the center's hours that aren't times.
+pub fn plan_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Value> {
+    Ok(analyse(data, date, order)?.plan)
+}
+
+/// The day planned, with its working.
+pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work> {
+    let mut ctx = prepare(data, date, order)?;
+    let mut locations = Vec::with_capacity(ctx.teachers.len());
+    for i in 0..ctx.teachers.len() {
+        let slots = locate_teacher(&mut ctx, i)?;
+        locations.push(slots);
+    }
+    let tally = tally_rooms(&ctx, &locations);
+    // R30: a closed day with a special program running holds only the programs; the rooms stay closed.
+    let programs_only = ctx.closed && !ctx.running.is_empty();
+    let mut rooms = Vec::new();
+    if !programs_only {
+        for i in 0..ctx.rooms.len() {
+            if ctx.rooms[i].active {
+                let t = tally.get(&ctx.rooms[i].id).cloned().unwrap_or_default();
+                rooms.push(assess_room(&mut ctx, i, t)?);
+            }
+        }
+    }
+    // R27: each special program running that day comes after the rooms.
+    for i in 0..ctx.running.len() {
+        let t = tally.get(&ctx.running[i].id).cloned().unwrap_or_default();
+        rooms.push(assess_program(&mut ctx, i, t));
+    }
+    not_needed_covers(&mut ctx, &rooms, &locations)?;
+    let hours = if ctx.closed {
+        if programs_only {
+            program_span(&ctx)
+        } else {
+            Value::Null
+        }
+    } else {
+        day_hours(&ctx)
+    };
+    let mut public = Vec::with_capacity(rooms.len());
+    for r in &rooms {
+        public.push(public_room(r, &ctx)?);
+    }
+    let segments: Vec<Vec<Segment>> = locations.iter().map(|slots| segments_of(slots)).collect();
+    let mut teachers = Vec::with_capacity(ctx.teachers.len());
+    for (i, t) in ctx.teachers.iter().enumerate() {
+        teachers.push(record(vec![
+            ("teacherId", t.id.clone()),
+            ("scheduled", Value::Bool(ctx.scheduled.has(&t.id))),
+            ("homeRoomId", home_room_of(&ctx, i)?),
+            (
+                "segments",
+                list(segments[i].iter().map(segment_value).collect()),
+            ),
+        ]));
+    }
+    let mut plan = Object::new();
+    plan.set("date", date.clone());
+    plan.set("closed", Value::Bool(ctx.closed));
+    if programs_only {
+        plan.set("programsOnly", Value::Bool(true));
+    }
+    plan.set("hours", hours);
+    plan.set("rooms", list(public));
+    plan.set("teachers", list(teachers));
+    plan.set("problems", list(sort_problems(&ctx.problems)));
+    Ok(Work {
+        ctx,
+        locations,
+        rooms,
+        segments,
+        plan: Value::Object(Rc::new(plan)),
+    })
+}
+
+#[derive(Clone, Default)]
+struct Tally {
+    present: Vec<i32>,
+    leads: Vec<i32>,
+}
+
+fn uniques(ctx_problems: &mut Problems, records: &Value, record_kind: &str) -> Answer<Vec<Value>> {
+    let mut kept: KeyMap<Value> = KeyMap::new();
+    for r in sort_records(&records.or_else(list(vec![])))? {
+        let id = r.get("id");
+        if kept.has(&id) {
+            ctx_problems.add(vec![
+                ("rule", s("R12")),
+                ("kind", s("duplicate")),
+                ("recordKind", s(record_kind)),
+                ("recordId", id),
+            ]);
+        } else {
+            kept.set(id, r);
+        }
+    }
+    Ok(kept.iter().map(|(_, r)| r.clone()).collect())
+}
+
+/// The problems found, each kept once.
+#[derive(Default)]
+struct Problems {
+    list: Vec<Value>,
+    seen: HashSet<String>,
+}
+
+impl Problems {
+    fn add(&mut self, fields: Vec<(&str, Value)>) {
+        let entry = record(fields);
+        self.push(entry);
+    }
+    fn push(&mut self, entry: Value) {
+        let key = stringify(&entry).unwrap_or_default();
+        if self.seen.insert(key) {
+            self.list.push(entry);
+        }
+    }
+}
+
+impl Ctx {
+    fn problem(&mut self, fields: Vec<(&str, Value)>) {
+        self.push_problem(record(fields));
+    }
+    fn push_problem(&mut self, entry: Value) {
+        let key = stringify(&entry).unwrap_or_default();
+        if self.seen.insert(key) {
+            self.problems.push(entry);
+        }
+    }
+
+    /// A room's hours that day (R24), or the center's.
+    pub fn hours_for(&self, room_id: &Value) -> Hours {
+        self.room_hours.get(room_id).copied().unwrap_or(Hours {
+            closed: self.closed,
+            open: self.open,
+            close: self.close,
+            usual_open: self.usual_open,
+            usual_close: self.usual_close,
+        })
+    }
+
+    fn center_hours(&self) -> Hours {
+        self.hours_for(&Value::Undefined)
+    }
+
+    fn room_active(&self, id: &Value) -> bool {
+        self.rooms_by_id
+            .get(id)
+            .is_some_and(|&i| self.rooms[i].active)
+    }
+
+    fn teacher_active(&self, id: &Value) -> bool {
+        self.teachers_by_id
+            .get(id)
+            .is_some_and(|&i| self.teachers[i].active)
+    }
+
+    /// R24: a room's usual hours (the center's for a room that isn't active or known).
+    fn usual_of(&self, room_id: &Value) -> (i32, i32) {
+        self.room_usual
+            .get(room_id)
+            .copied()
+            .unwrap_or((self.usual_open, self.usual_close))
+    }
+
+    /// R1, R36: a usual block applies on the day planned when it repeats onto it.
+    fn block_applies(&self, b: usize) -> bool {
+        let block = &self.all_blocks[b];
+        !block.never_applies && repeats_onto(&block.rec, &self.date, self.weekday)
+    }
+}
+
+pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx> {
+    if data.is_nullish() {
+        return Err(Thrown::type_error("no records"));
+    }
+    let center = data
+        .get("center")
+        .or_else(Value::Object(Rc::new(Object::new())));
+    let weekday = weekday_of(date)?;
+    let usual_open = to_minutes(&center.get("openTime").or_else(s("00:00")))?;
+    let usual_close = to_minutes(&center.get("closeTime").or_else(s("24:00")))?;
+    let mut early = Problems::default();
+    // R12: one record per id; a repeated id is kept once and shown. Missing "active" means active.
+    // R5 (D153): one inactive from a day is inactive from that day on.
+    let teachers: Vec<Teacher> = uniques(&mut early, &data.get("teachers"), "teacher")?
+        .into_iter()
+        .map(|t| Teacher {
+            id: t.get("id"),
+            active: active_on(&t, date),
+            rec: t,
+        })
+        .collect();
+    let rooms: Vec<Room> = uniques(&mut early, &data.get("rooms"), "room")?
+        .into_iter()
+        .map(|r| Room {
+            id: r.get("id"),
+            active: !matches!(r.get("active"), Value::Bool(false)),
+            rec: r,
+        })
+        .collect();
+    let mut age_groups = KeyMap::new();
+    for g in uniques(&mut early, &data.get("ageGroups"), "ageGroup")? {
+        age_groups.set(g.get("id"), g);
+    }
+    let mut rooms_by_id = KeyMap::new();
+    for (i, r) in rooms.iter().enumerate() {
+        rooms_by_id.set(r.id.clone(), i);
+    }
+    let mut teachers_by_id = KeyMap::new();
+    for (i, t) in teachers.iter().enumerate() {
+        teachers_by_id.set(t.id.clone(), i);
+    }
+    let on_date = |key: &str| -> Answer<Vec<Value>> {
+        let all = data.get(key).or_else(list(vec![]));
+        let mine: Vec<Value> = items(&all)?
+            .iter()
+            .filter(|r| r.get("date").same(date))
+            .cloned()
+            .collect();
+        sort_records(&list(mine))
+    };
+    let all_blocks: Vec<Block> = sort_records(&data.get("usualBlocks").or_else(list(vec![])))?
+        .into_iter()
+        .map(|rec| Block {
+            rec,
+            never_applies: false,
+        })
+        .collect();
+    let absences = on_date("absences")?;
+    // R29: a cover names a room or a special program; inside the rules both are its place.
+    let covers = on_date("covers")?
+        .into_iter()
+        .map(|c| {
+            let program = c.get("programId").truthy();
+            Cover {
+                id: c.get("id"),
+                teacher_id: c.get("teacherId"),
+                place_id: if program {
+                    cover_place_id(&c)
+                } else {
+                    c.get("roomId")
+                },
+                program,
+                two_places: program && c.get("roomId").truthy(),
+                rec: c,
+            }
+        })
+        .collect();
+    let overrides = on_date("overrides")?;
+    let mut ctx = Ctx {
+        // R2: a weekday the center isn't open (special days may close more, below).
+        closed: !open_weekdays(&center).contains(&weekday),
+        // R13a: the lead check is off unless the center asks for it (D74).
+        lead_required: matches!(center.get("leadRequired"), Value::Bool(true)),
+        center,
+        date: date.clone(),
+        weekday,
+        usual_open,
+        usual_close,
+        open: usual_open,
+        close: usual_close,
+        room_hours: KeyMap::new(),
+        age_groups,
+        rooms,
+        rooms_by_id,
+        teachers,
+        teachers_by_id,
+        all_blocks,
+        usual_blocks: Vec::new(),
+        blocks_by_teacher: KeyMap::new(),
+        absences,
+        covers,
+        overrides_by_room: KeyMap::new(),
+        problems: early.list,
+        slot_problems: Vec::new(),
+        scheduled: KeySet::new(),
+        seen: early.seen,
+        room_usual: KeyMap::new(),
+        span: (usual_open, usual_close),
+        programs_by_id: KeyMap::new(),
+        running: Vec::new(),
+        running_by_id: KeyMap::new(),
+    };
+    // R37: availability places nobody, so the blocks that place someone are kept apart.
+    for (i, b) in ctx.all_blocks.iter().enumerate() {
+        if !is_availability(&b.rec) {
+            ctx.usual_blocks.push(i);
+            ctx.blocks_by_teacher
+                .entry(&b.rec.get("teacherId"), Vec::new)
+                .push(i);
+        }
+    }
+    check_usual_blocks(&mut ctx)?;
+    check_teacher_links(&mut ctx);
+    let center = ctx.center.clone();
+    if let Some(refused) = check_times(
+        &center.get("openTime").or_else(s("00:00")),
+        &center.get("closeTime").or_else(s("24:00")),
+    ) {
+        ctx.problem(vec![
+            ("rule", s("R11")),
+            ("kind", s(refused)),
+            ("recordKind", s("center")),
+        ]);
+    }
+    room_usual_hours(&mut ctx)?;
+    apply_special_days(&mut ctx, &center.get("specialDays").or_else(list(vec![])))?;
+    prepare_program_days(&mut ctx, data, order)?;
+    check_overrides(&mut ctx, overrides);
+    Ok(ctx)
+}
+
+/// R27, R31: the special programs running on the date planned, ordered by start time, then name, then id.
+fn prepare_program_days(ctx: &mut Ctx, data: &Value, order: &dyn TextOrder) -> Answer<()> {
+    let mut early = Problems {
+        list: std::mem::take(&mut ctx.problems),
+        seen: std::mem::take(&mut ctx.seen),
+    };
+    let programs = uniques(&mut early, &data.get("programs"), "program");
+    ctx.problems = early.list;
+    ctx.seen = early.seen;
+    for p in programs? {
+        let active = !matches!(p.get("active"), Value::Bool(false));
+        ctx.programs_by_id
+            .set(p.get("id"), p.with("active", Value::Bool(active)));
+    }
+    let days = sort_records(&data.get("programDays").or_else(list(vec![])))?;
+    for d in &days {
+        if d.get("date").same(&ctx.date) && d.get("repeatUntil").truthy() {
+            let until = d.get("repeatUntil");
+            if !is_date(&until) {
+                ctx.problem(vec![
+                    ("rule", s("R31")),
+                    ("kind", s("notADate")),
+                    ("recordKind", s("programDay")),
+                    ("recordId", d.get("id")),
+                ]);
+            } else if until.lt(&d.get("date")) {
+                ctx.problem(vec![
+                    ("rule", s("R31")),
+                    ("kind", s("untilBeforeFrom")),
+                    ("recordKind", s("programDay")),
+                    ("recordId", d.get("id")),
+                ]);
+            }
+        }
+    }
+    let mut running_ids = KeySet::new();
+    for d in &days {
+        if !special_day_occurs(d, &ctx.date)? {
+            continue;
+        }
+        let Some(program) = ctx.programs_by_id.get(&d.get("programId")).cloned() else {
+            ctx.problem(vec![
+                ("rule", s("R31")),
+                ("kind", s("unknownProgram")),
+                ("recordKind", s("programDay")),
+                ("recordId", d.get("id")),
+            ]);
+            continue;
+        };
+        if !program.get("active").truthy() {
+            continue;
+        }
+        let pid = program.get("id");
+        if running_ids.has(&pid) {
+            ctx.problem(vec![
+                ("rule", s("R31")),
+                ("kind", s("duplicate")),
+                ("recordKind", s("programDay")),
+                ("recordId", d.get("id")),
+                ("programId", pid),
+            ]);
+            continue;
+        }
+        let or = |a: Value, b: Value| if a.truthy() { a } else { b };
+        let start = or(d.get("start"), program.get("start"));
+        let end = or(d.get("end"), program.get("end"));
+        if let Some(refused) = check_times(&start, &end) {
+            let own = d.get("start").truthy() || d.get("end").truthy();
+            ctx.problem(vec![
+                ("rule", s("R31")),
+                ("kind", s(refused)),
+                ("recordKind", s(if own { "programDay" } else { "program" })),
+                ("recordId", if own { d.get("id") } else { pid.clone() }),
+                ("programId", pid),
+            ]);
+            continue;
+        }
+        let (open, close) = (to_minutes(&start)?, to_minutes(&end)?);
+        let place = program_where(data, &program)?.get("text");
+        ctx.room_hours.set(
+            pid.clone(),
+            Hours {
+                closed: false,
+                open,
+                close,
+                usual_open: open,
+                usual_close: close,
+            },
+        );
+        running_ids.add(pid.clone());
+        ctx.running.push(Entry {
+            id: pid,
+            program_day_id: d.get("id"),
+            name: program.get("name"),
+            program,
+            place,
+            open,
+            close,
+        });
+    }
+    // R35: names compared as the places' order compares them ("Club 2" before "Club 10").
+    sort_by(&mut ctx.running, |a, b| {
+        a.open
+            .cmp(&b.open)
+            .then_with(|| compare_names(order, &a.name, &b.name))
+            .then_with(|| by_key(&a.id, &b.id))
+    });
+    ctx.running_by_id = KeyMap::new();
+    for (i, e) in ctx.running.iter().enumerate() {
+        ctx.running_by_id.set(e.id.clone(), i);
+    }
+    Ok(())
+}
+
+/// R22: an override is used only when its times are usable and its room is active.
+fn check_overrides(ctx: &mut Ctx, overrides: Vec<Value>) {
+    for o in overrides {
+        if let Some(refused) = check_times(&o.get("start"), &o.get("end")) {
+            ctx.problem(vec![
+                ("rule", s("R22")),
+                ("kind", s(refused)),
+                ("recordKind", s("override")),
+                ("recordId", o.get("id")),
+            ]);
+            continue;
+        }
+        let room_id = o.get("roomId");
+        if !ctx.room_active(&room_id) {
+            ctx.problem(vec![
+                ("rule", s("R22")),
+                ("kind", s("inactiveRoom")),
+                ("recordKind", s("override")),
+                ("recordId", o.get("id")),
+                ("roomId", room_id),
+            ]);
+            continue;
+        }
+        ctx.overrides_by_room.entry(&room_id, Vec::new).push(o);
+    }
+}
+
+/// R6, R12: a child count: a whole number, zero or more (Some(Some(n))); blank is not given (None);
+/// anything else can't be judged (Some(None)).
+fn read_count(value: &Value) -> Option<Option<f64>> {
+    match value {
+        Value::Undefined | Value::Null => return None,
+        Value::Number(n) if n.is_nan() => return None,
+        Value::String(t) if crate::value::trim(t).is_empty() => return None,
+        _ => {}
+    }
+    match whole_number(value) {
+        Value::Number(n) if n.is_finite() && n.fract() == 0.0 && n >= 0.0 => Some(Some(n)),
+        _ => Some(None),
+    }
+}
+
+fn count_value(c: Option<Option<f64>>) -> Value {
+    match c {
+        None => Value::Undefined,
+        Some(None) => Value::Null,
+        Some(Some(n)) => Value::Number(n),
+    }
+}
+
+/// R1, R12, R36: usual blocks that can never apply are shown; R10: identical breaks, planning or
+/// on-shift blocks for one teacher on one day count once and are flagged.
+fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
+    let mut today: KeyMap<Value> = KeyMap::new();
+    for i in 0..ctx.all_blocks.len() {
+        let b = ctx.all_blocks[i].rec.clone();
+        if let Some(refused) = usual_block_refusal(&b)? {
+            let rule = if refused == "badRepeat" || !repeat_of(&b).is("weekly") {
+                "R36"
+            } else {
+                "R1"
+            };
+            ctx.problem(vec![
+                ("rule", s(rule)),
+                ("kind", s(refused)),
+                ("recordKind", s("usualBlock")),
+                ("recordId", b.get("id")),
+            ]);
+            ctx.all_blocks[i].never_applies = true;
+        }
+        if b.get("kind").is("room")
+            || is_availability(&b)
+            || !ctx.block_applies(i)
+            || !ctx.teacher_active(&b.get("teacherId"))
+        {
+            continue;
+        }
+        let key = Value::from(format!(
+            "{}|{}|{}|{}",
+            b.get("teacherId").to_text(),
+            b.get("kind").to_text(),
+            b.get("start").to_text(),
+            b.get("end").to_text()
+        ));
+        if let Some(first) = today.get(&key).cloned() {
+            ctx.problem(vec![
+                ("rule", s("R10")),
+                ("kind", s("duplicate")),
+                ("teacherId", b.get("teacherId")),
+                ("recordKind", s("usualBlock")),
+                ("recordIds", list(vec![first, b.get("id")])),
+                ("start", b.get("start")),
+                ("end", b.get("end")),
+            ]);
+        } else {
+            today.set(key, b.get("id"));
+        }
+    }
+    Ok(())
+}
+
+/// R12: a usual block, absence or cover naming a teacher who isn't on the list is shown.
+fn check_teacher_links(ctx: &mut Ctx) {
+    let mut found = Vec::new();
+    for b in &ctx.all_blocks {
+        found.push(("usualBlock", b.rec.clone()));
+    }
+    for a in &ctx.absences {
+        found.push(("absence", a.clone()));
+    }
+    for c in &ctx.covers {
+        found.push(("cover", c.rec.clone()));
+    }
+    for (kind, r) in found {
+        if !ctx.teachers_by_id.has(&r.get("teacherId")) {
+            ctx.problem(vec![
+                ("rule", s("R12")),
+                ("kind", s("unknownTeacher")),
+                ("recordKind", s(kind)),
+                ("recordId", r.get("id")),
+            ]);
+        }
+    }
+}
+
+/// R24: a room's own usual hours: None when it has neither time; Err(kind) when they can't be used.
+fn own_hours(center: &Value, room: &Value) -> Option<Result<(i32, i32), &'static str>> {
+    let (o, c) = (room.get("openTime"), room.get("closeTime"));
+    if !o.truthy() && !c.truthy() {
+        return None;
+    }
+    let or = |a: Value, b: Value, d: &str| {
+        if a.truthy() {
+            a
+        } else if b.truthy() {
+            b
+        } else {
+            s(d)
+        }
+    };
+    let open = or(o, center.get("openTime"), "00:00");
+    let close = or(c, center.get("closeTime"), "24:00");
+    Some(match check_times(&open, &close) {
+        Some(refused) => Err(refused),
+        None => Ok((
+            to_minutes(&open).unwrap_or(0),
+            to_minutes(&close).unwrap_or(0),
+        )),
+    })
+}
+
+/// R24: each room's usual hours before special days; the usual span is the center's widened to every active room's (R25).
+fn room_usual_hours(ctx: &mut Ctx) -> Answer<()> {
+    let (mut open, mut close) = (ctx.usual_open, ctx.usual_close);
+    for i in 0..ctx.rooms.len() {
+        if !ctx.rooms[i].active {
+            continue;
+        }
+        let own = own_hours(&ctx.center, &ctx.rooms[i].rec);
+        let id = ctx.rooms[i].id.clone();
+        if let Some(Err(refused)) = own {
+            ctx.problem(vec![
+                ("rule", s("R24")),
+                ("kind", s(refused)),
+                ("recordKind", s("room")),
+                ("recordId", id.clone()),
+            ]);
+        }
+        let hours = match own {
+            Some(Ok(h)) => h,
+            _ => (ctx.usual_open, ctx.usual_close),
+        };
+        ctx.room_usual.set(id, hours);
+        open = open.min(hours.0);
+        close = close.max(hours.1);
+    }
+    ctx.span = (open, close);
+    Ok(())
+}
+
+fn room_ids_of(d: &Value) -> Value {
+    d.get("roomIds").or_else(list(vec![]))
+}
+
+/// R2a: special days close the whole day, or open late or close early, for the center or chosen rooms; R24: they narrow each room's own hours.
+fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<()> {
+    let all = items(special_days)?.to_vec();
+    // R23: a repeat-until that can't be used is shown on the special day's own date; it repeats nothing.
+    for d in &all {
+        if d.get("date").same(&ctx.date) && d.get("repeatUntil").truthy() {
+            let until = d.get("repeatUntil");
+            if !is_date(&until) {
+                ctx.problem(vec![
+                    ("rule", s("R23")),
+                    ("kind", s("notADate")),
+                    ("recordKind", s("specialDay")),
+                    ("recordId", d.get("id")),
+                ]);
+            } else if until.lt(&d.get("date")) {
+                ctx.problem(vec![
+                    ("rule", s("R23")),
+                    ("kind", s("untilBeforeFrom")),
+                    ("recordKind", s("specialDay")),
+                    ("recordId", d.get("id")),
+                ]);
+            }
+        }
+    }
+    let mut today = special_days_on(special_days, &ctx.date)?;
+    sort_by(&mut today, |a, b| by_key(&a.get("id"), &b.get("id")));
+    let mut usable = Vec::new();
+    for d in today {
+        let refused = if d.get("closed").truthy() {
+            None
+        } else {
+            special_times_refused(&d, ctx)?
+        };
+        if let Some(r) = refused {
+            ctx.problem(vec![
+                ("rule", s("R11")),
+                ("kind", s(r)),
+                ("recordKind", s("specialDay")),
+                ("recordId", d.get("id")),
+            ]);
+        }
+        for room_id in iterate(&room_ids_of(&d))? {
+            if !ctx.room_active(&room_id) {
+                ctx.problem(vec![
+                    ("rule", s("R12")),
+                    ("kind", s("inactiveRoom")),
+                    ("recordKind", s("specialDay")),
+                    ("recordId", d.get("id")),
+                    ("roomId", room_id),
+                ]);
+            }
+        }
+        if refused.is_none() {
+            usable.push(d);
+        }
+    }
+    // Special days each fine alone can together leave no hours: the day (or room) closes, and the
+    // special day that emptied it is shown; one that emptied the center's own hours is said once.
+    let mut emptied_day = KeySet::new();
+    let mut narrow_all =
+        |ctx: &mut Ctx, start: Hours, days: &[Value], room_id: Option<&Value>| -> Answer<Hours> {
+            let mut hours = start;
+            for d in days {
+                let mut next = hours;
+                if d.get("closed").truthy() {
+                    next.closed = true;
+                } else {
+                    let (o, c) = (d.get("openTime"), d.get("closeTime"));
+                    if o.truthy() {
+                        next.open = hours.open.max(to_minutes(&o)?);
+                    }
+                    if c.truthy() {
+                        next.close = hours.close.min(to_minutes(&c)?);
+                    }
+                    if !next.closed && next.close <= next.open {
+                        next.closed = true;
+                        let for_room = room_id.filter(|r| r.truthy());
+                        if for_room.is_none() {
+                            emptied_day.add(d.get("id"));
+                        }
+                        if for_room.is_none() || !emptied_day.has(&d.get("id")) {
+                            let mut fields = vec![
+                                ("rule", s("R11")),
+                                ("kind", s("endNotAfterStart")),
+                                ("recordKind", s("specialDay")),
+                                ("recordId", d.get("id")),
+                            ];
+                            if let Some(r) = for_room {
+                                fields.push(("roomId", r.clone()));
+                            }
+                            ctx.problem(fields);
+                        }
+                    }
+                }
+                hours = next;
+            }
+            Ok(hours)
+        };
+    let mut whole_center = Vec::new();
+    for x in &usable {
+        if !room_ids_of(x).get("length").truthy() {
+            whole_center.push(x.clone());
+        }
+    }
+    let start = Hours {
+        closed: ctx.closed,
+        open: ctx.usual_open,
+        close: ctx.usual_close,
+        usual_open: ctx.usual_open,
+        usual_close: ctx.usual_close,
+    };
+    let day = narrow_all(ctx, start, &whole_center, None)?;
+    ctx.closed = day.closed;
+    ctx.open = day.open;
+    ctx.close = day.close;
+    for i in 0..ctx.rooms.len() {
+        // R24: each room starts from its own usual hours; the center's special days, then its own, narrow them.
+        let id = ctx.rooms[i].id.clone();
+        let (uo, uc) = ctx.usual_of(&id);
+        let start = Hours {
+            closed: day.closed,
+            open: uo,
+            close: uc,
+            usual_open: uo,
+            usual_close: uc,
+        };
+        let mut days = whole_center.clone();
+        for x in &usable {
+            if crate::records::includes(&room_ids_of(x), &id)? {
+                days.push(x.clone());
+            }
+        }
+        let hours = narrow_all(ctx, start, &days, Some(&id))?;
+        ctx.room_hours.set(id, hours);
+    }
+    Ok(())
+}
+
+/// The items of a list as the rules go through one (a text gives its letters).
+fn iterate(v: &Value) -> Answer<Vec<Value>> {
+    match v {
+        Value::Array(a) => Ok(a.to_vec()),
+        Value::String(t) => Ok(t.chars().map(|c| Value::from(c.to_string())).collect()),
+        _ => Err(Thrown::type_error("not a list")),
+    }
+}
+
+/// R25: the usual hours a special day is judged against.
+fn special_span(d: &Value, ctx: &Ctx) -> Answer<(i32, i32)> {
+    let named: Vec<Value> = iterate(&room_ids_of(d))?
+        .into_iter()
+        .filter(|id| ctx.room_active(id))
+        .collect();
+    if named.is_empty() {
+        return Ok(ctx.span);
+    }
+    let hours: Vec<(i32, i32)> = named.iter().map(|id| ctx.usual_of(id)).collect();
+    Ok((
+        hours.iter().map(|h| h.0).min().unwrap_or(0),
+        hours.iter().map(|h| h.1).max().unwrap_or(0),
+    ))
+}
+
+fn special_times_refused(d: &Value, ctx: &Ctx) -> Answer<Option<&'static str>> {
+    let (o, c) = (d.get("openTime"), d.get("closeTime"));
+    let refused = if o.truthy() && c.truthy() {
+        check_times(&o, &c)
+    } else if !(o.truthy() || c.truthy()) {
+        Some("nothingToChange")
+    } else {
+        check_times(&o.or_else(s("00:00")), &c.or_else(s("24:00")))
+    };
+    if refused.is_some() {
+        return Ok(refused);
+    }
+    let span = special_span(d, ctx)?;
+    // D51 narrows the day; it never widens it.
+    if (o.truthy() && to_minutes(&o)? < span.0) || (c.truthy() && to_minutes(&c)? > span.1) {
+        return Ok(Some("widensHours"));
+    }
+    let open = if o.truthy() { to_minutes(&o)? } else { span.0 };
+    let close = if c.truthy() { to_minutes(&c)? } else { span.1 };
+    Ok(if close <= open {
+        Some("endNotAfterStart")
+    } else {
+        None
+    })
+}
+
+fn hours_value(open: i32, close: i32) -> Value {
+    record(vec![
+        ("open", Value::from(to_time(open))),
+        ("close", Value::from(to_time(close))),
+    ])
+}
+
+/// R25, R32: the day's hours: the center's after its special days, widened to every open room's own and every program running.
+fn day_hours(ctx: &Ctx) -> Value {
+    let (mut open, mut close) = (ctx.open, ctx.close);
+    for room in &ctx.rooms {
+        let h = ctx.hours_for(&room.id);
+        if !room.active || h.closed {
+            continue;
+        }
+        open = open.min(h.open);
+        close = close.max(h.close);
+    }
+    for e in &ctx.running {
+        open = open.min(e.open);
+        close = close.max(e.close);
+    }
+    hours_value(open, close)
+}
+
+/// R30, R32: on a closed day, the hours from the earliest program running to the latest.
+fn program_span(ctx: &Ctx) -> Value {
+    hours_value(
+        ctx.running.iter().map(|e| e.open).min().unwrap_or(0),
+        ctx.running.iter().map(|e| e.close).max().unwrap_or(0),
+    )
+}
+
+/// The hours a teacher works on a special day: those of the rooms their usual schedule puts them in that day.
+fn teacher_hours(ctx: &Ctx, blocks: &[usize]) -> Hours {
+    let mut ids = KeySet::new();
+    for &b in blocks {
+        let rec = &ctx.all_blocks[b].rec;
+        if rec.get("kind").is("room") {
+            ids.add(rec.get("roomId"));
+        }
+    }
+    let rooms: Vec<Hours> = ids
+        .values()
+        .iter()
+        .filter(|id| ctx.room_active(id))
+        .map(|id| ctx.hours_for(id))
+        .collect();
+    if rooms.is_empty() {
+        return ctx.center_hours();
+    }
+    let open: Vec<&Hours> = rooms.iter().filter(|h| !h.closed).collect();
+    if open.is_empty() {
+        return Hours {
+            closed: true,
+            ..ctx.center_hours()
+        };
+    }
+    Hours {
+        closed: false,
+        open: open.iter().map(|h| h.open).min().unwrap_or(0),
+        close: open.iter().map(|h| h.close).max().unwrap_or(0),
+        usual_open: open.iter().map(|h| h.usual_open).min().unwrap_or(0),
+        usual_close: open.iter().map(|h| h.usual_close).max().unwrap_or(0),
+    }
+}
+
+/// The hours a usual block shrinks to on a special day (R2a).
+fn shrink_hours(ctx: &Ctx, block: &Value, blocks: &[usize], own: Hours) -> Hours {
+    if block.get("kind").is("room") {
+        return ctx.hours_for(&block.get("roomId"));
+    }
+    let in_on_shift = |b: &Value| {
+        b.get("kind").is("onShift")
+            && check_times(&b.get("start"), &b.get("end")).is_none()
+            && matches!((to_minutes(&b.get("start")), to_minutes(&block.get("end"))), (Ok(x), Ok(y)) if x < y)
+            && matches!((to_minutes(&block.get("start")), to_minutes(&b.get("end"))), (Ok(x), Ok(y)) if x < y)
+    };
+    if block.get("kind").is("onShift")
+        || blocks.iter().any(|&b| in_on_shift(&ctx.all_blocks[b].rec))
+    {
+        return ctx.center_hours();
+    }
+    own
+}
+
+/// The part of a usual block left after a special day narrows the hours, in slots (which may fall
+/// between slots when the center's own hours are off the 5-minute marks). None when nothing is left.
+fn clip(block: &Value, hours: Hours) -> Option<(f64, f64)> {
+    if hours.closed {
+        return None;
+    }
+    let mut from = to_minutes(&block.get("start")).ok()?;
+    let mut to = to_minutes(&block.get("end")).ok()?;
+    if hours.open > hours.usual_open {
+        from = from.max(hours.open);
+    }
+    if hours.close < hours.usual_close {
+        to = to.min(hours.close);
+    }
+    if to > from {
+        Some((f64::from(from) / 5.0, f64::from(to) / 5.0))
+    } else {
+        None
+    }
+}
+
+/// The slots of a range, as the rules step through them: only whole slots count, so a range that
+/// starts between two slots places nobody.
+fn slot_steps(from: f64, to: f64) -> std::ops::Range<usize> {
+    if from.fract() != 0.0 || from >= to {
+        return 0..0;
+    }
+    from as usize..(to.ceil() as usize).min(SLOTS)
+}
+
+/// R1, R2a, R11: the slots a usual block places its teacher in that day, as the plan places them.
+fn usual_range(ctx: &Ctx, b: usize, blocks: &[usize], own: Hours) -> Option<(f64, f64)> {
+    let rec = &ctx.all_blocks[b].rec;
+    if check_times(&rec.get("start"), &rec.get("end")).is_some() {
+        return None;
+    }
+    if rec.get("kind").is("room") && !ctx.room_active(&rec.get("roomId")) {
+        return None;
+    }
+    clip(rec, shrink_hours(ctx, rec, blocks, own))
+}
+
+/// R37: a teacher's "available" blocks that repeat onto the day, in minutes, joined where they overlap
+/// or touch; None when they marked none.
+#[allow(dead_code)] // Cover and stand-in options use it: the next pull request of the Rust plan's step 2.
+pub fn available_blocks(ctx: &Ctx, teacher_id: &Value) -> Option<Vec<(i32, i32)>> {
+    let mut times: Vec<(i32, i32)> = Vec::new();
+    for (i, b) in ctx.all_blocks.iter().enumerate() {
+        let rec = &b.rec;
+        if rec.get("teacherId").same(teacher_id)
+            && is_availability(rec)
+            && ctx.block_applies(i)
+            && check_times(&rec.get("start"), &rec.get("end")).is_none()
+        {
+            times.push((
+                to_minutes(&rec.get("start")).unwrap_or(0),
+                to_minutes(&rec.get("end")).unwrap_or(0),
+            ));
+        }
+    }
+    if times.is_empty() {
+        return None;
+    }
+    sort_by(&mut times, |a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut joined: Vec<(i32, i32)> = Vec::new();
+    for (from, to) in times {
+        match joined.last_mut() {
+            Some(last) if from <= last.1 => last.1 = last.1.max(to),
+            _ => joined.push((from, to)),
+        }
+    }
+    Some(joined)
+}
+
+/// Stretches in minutes, less any time the teacher is absent that day (R3: a whole-day absence leaves none).
+#[allow(dead_code)] // Cover and stand-in options use it: the next pull request of the Rust plan's step 2.
+pub fn without_absences(
+    ctx: &Ctx,
+    teacher_id: &Value,
+    stretches: &[(i32, i32)],
+) -> Vec<(i32, i32)> {
+    let mut left = stretches.to_vec();
+    for a in ctx
+        .absences
+        .iter()
+        .filter(|a| a.get("teacherId").same(teacher_id))
+    {
+        let (start, end) = (a.get("start"), a.get("end"));
+        if !start.truthy() && !end.truthy() {
+            return Vec::new();
+        }
+        if check_times(&start, &end).is_some() {
+            continue;
+        }
+        let (out, back) = (
+            to_minutes(&start).unwrap_or(0),
+            to_minutes(&end).unwrap_or(0),
+        );
+        left = left
+            .into_iter()
+            .flat_map(|(from, to)| [(from, to.min(out)), (from.max(back), to)])
+            .filter(|(s, e)| e > s)
+            .collect();
+    }
+    left
+}
+
+fn applying_blocks(ctx: &Ctx, teacher_id: &Value) -> Vec<usize> {
+    ctx.blocks_by_teacher
+        .get(teacher_id)
+        .map(|bs| {
+            bs.iter()
+                .copied()
+                .filter(|&b| ctx.block_applies(b))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub fn slot_range(start: &Value, end: &Value) -> Answer<(usize, usize)> {
+    let (s, e) = (to_minutes(start)?, to_minutes(end)?);
+    Ok((
+        (s / SLOT_MINUTES) as usize,
+        ((e + SLOT_MINUTES - 1) / SLOT_MINUTES) as usize,
+    ))
+}
+
+/// R11: whether a record's times are usable, flagging it when not, and when outside opening hours.
+fn valid_record(ctx: &mut Ctx, rec: &Value, record_kind: &str, hours: (i32, i32)) -> bool {
+    if let Some(reason) = check_times(&rec.get("start"), &rec.get("end")) {
+        ctx.problem(vec![
+            ("rule", s("R11")),
+            ("kind", s(reason)),
+            ("recordKind", s(record_kind)),
+            ("recordId", rec.get("id")),
+        ]);
+        return false;
+    }
+    let (start, end) = (
+        to_minutes(&rec.get("start")).unwrap_or(0),
+        to_minutes(&rec.get("end")).unwrap_or(0),
+    );
+    if start < hours.0 || end > hours.1 {
+        ctx.problem(vec![
+            ("rule", s("R11")),
+            ("kind", s("outsideOpeningHours")),
+            ("recordKind", s(record_kind)),
+            ("recordId", rec.get("id")),
+        ]);
+    }
+    true
+}
+
+/// The room a teacher's usual plan puts them in for longest today (R2a: each room's hours left).
+fn home_room_of(ctx: &Ctx, t: usize) -> Answer<Value> {
+    let teacher = &ctx.teachers[t];
+    if ctx.closed || !teacher.active {
+        return Ok(Value::Null);
+    }
+    let mut minutes: KeyMap<f64> = KeyMap::new();
+    for &b in ctx
+        .blocks_by_teacher
+        .get(&teacher.id)
+        .map(|v| &v[..])
+        .unwrap_or(&[])
+    {
+        let rec = &ctx.all_blocks[b].rec;
+        if !rec.get("kind").is("room")
+            || !ctx.block_applies(b)
+            || check_times(&rec.get("start"), &rec.get("end")).is_some()
+        {
+            continue;
+        }
+        let room_id = rec.get("roomId");
+        if !ctx.room_active(&room_id) {
+            continue;
+        }
+        let Some((from, to)) = clip(rec, ctx.hours_for(&room_id)) else {
+            continue;
+        };
+        *minutes.entry(&room_id, || 0.0) += (to - from) * f64::from(SLOT_MINUTES);
+    }
+    let mut ranked: Vec<(Value, f64)> = minutes.iter().map(|(k, v)| (k.clone(), *v)).collect();
+    sort_by(&mut ranked, |a, b| by_key(&a.0, &b.0));
+    // As the rules always have: a room whose id is null never stays the home room.
+    let mut home = Value::Null;
+    for (id, m) in ranked {
+        if home.is_null() || m > minutes.get(&home).copied().unwrap_or(f64::NAN) {
+            home = id;
+        }
+    }
+    Ok(home)
+}
+
+/// The usual room blocks that apply on a date, as { teacherId, roomId, start, end }.
+pub fn usual_room_blocks(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Value> {
+    let ctx = prepare(data, date, order)?;
+    if ctx.closed {
+        return Ok(list(vec![]));
+    }
+    let mut out = Vec::new();
+    for &b in &ctx.usual_blocks {
+        let rec = &ctx.all_blocks[b].rec;
+        if !(rec.get("kind").is("room")
+            && ctx.block_applies(b)
+            && check_times(&rec.get("start"), &rec.get("end")).is_none())
+        {
+            continue;
+        }
+        let room_id = rec.get("roomId");
+        if ctx.teacher_active(&rec.get("teacherId"))
+            && ctx.room_active(&room_id)
+            && !ctx.hours_for(&room_id).closed
+        {
+            out.push(record(vec![
+                ("teacherId", rec.get("teacherId")),
+                ("roomId", room_id),
+                ("start", rec.get("start")),
+                ("end", rec.get("end")),
+            ]));
+        }
+    }
+    Ok(list(out))
+}
+
+/// SHOW-148: whether the center opens on a date, its hours and the teachers its usual plan schedules;
+/// null on a closed day.
+pub fn usual_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Value> {
+    let ctx = prepare(data, date, order)?;
+    if ctx.closed {
+        return Ok(Value::Null);
+    }
+    let mut scheduled = Vec::new();
+    for t in &ctx.teachers {
+        if !t.active {
+            continue;
+        }
+        let blocks = applying_blocks(&ctx, &t.id);
+        let own = teacher_hours(&ctx, &blocks);
+        if blocks
+            .iter()
+            .any(|&b| usual_range(&ctx, b, &blocks, own).is_some())
+        {
+            scheduled.push(t.id.clone());
+        }
+    }
+    Ok(record(vec![
+        ("hours", day_hours(&ctx)),
+        ("scheduled", list(scheduled)),
+    ]))
+}
+
+/// One teacher's place in every slot of the day.
+fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
+    let mut slots = vec![Place::of(Kind::None); SLOTS];
+    let teacher_id = ctx.teachers[t].id.clone();
+    let active = ctx.teachers[t].active;
+    let mut covers: Vec<usize> = (0..ctx.covers.len())
+        .filter(|&c| ctx.covers[c].teacher_id.same(&teacher_id))
+        .collect();
+    if ctx.closed {
+        // R2, R12: nobody is planned; a cover on a closed day can't apply. R30: except a cover to a special program.
+        for &c in &covers {
+            if !ctx.covers[c].program {
+                let id = ctx.covers[c].id.clone();
+                ctx.problem(vec![
+                    ("rule", s("R12")),
+                    ("kind", s("coverOnClosedDay")),
+                    ("coverId", id),
+                ]);
+            }
+        }
+        covers.retain(|&c| ctx.covers[c].program);
+        if covers.is_empty() {
+            return Ok(slots);
+        }
+    }
+    // R1 and R5: usual blocks, ignored for an inactive teacher (and on a closed day, R30).
+    let blocks = if ctx.closed {
+        Vec::new()
+    } else {
+        applying_blocks(ctx, &teacher_id)
+    };
+    if !active && !blocks.is_empty() {
+        ctx.problem(vec![
+            ("rule", s("R12")),
+            ("kind", s("inactiveTeacher")),
+            ("teacherId", teacher_id.clone()),
+        ]);
+    }
+    let mut usual: Vec<Vec<usize>> = vec![Vec::new(); SLOTS];
+    let own = teacher_hours(ctx, &blocks);
+    if active {
+        for &b in &blocks {
+            let rec = ctx.all_blocks[b].rec.clone();
+            let is_room = rec.get("kind").is("room");
+            let hours = if is_room && ctx.room_active(&rec.get("roomId")) {
+                ctx.usual_of(&rec.get("roomId"))
+            } else {
+                ctx.span
+            };
+            if !valid_record(ctx, &rec, "usualBlock", hours) {
+                continue;
+            }
+            if is_room && !ctx.room_active(&rec.get("roomId")) {
+                ctx.problem(vec![
+                    ("rule", s("R12")),
+                    ("kind", s("inactiveRoom")),
+                    ("recordKind", s("usualBlock")),
+                    ("recordId", rec.get("id")),
+                ]);
+                continue;
+            }
+            // R2a: on a special day, usual blocks shrink to the day's (or the room's) hours.
+            let Some((from, to)) = usual_range(ctx, b, &blocks, own) else {
+                continue;
+            };
+            for slot in &mut usual[slot_steps(from, to)] {
+                slot.push(b);
+            }
+            ctx.scheduled.add(teacher_id.clone());
+        }
+    }
+    for (i, here) in usual.iter().enumerate() {
+        slots[i] = usual_place(ctx, &teacher_id, here, i);
+    }
+    // R4: a cover moves its teacher. R5: an inactive teacher's covers count for nothing.
+    let mut cover_slots: Vec<Vec<usize>> = vec![Vec::new(); SLOTS];
+    for &c in &covers {
+        let (rec, cid, place_id) = (
+            ctx.covers[c].rec.clone(),
+            ctx.covers[c].id.clone(),
+            ctx.covers[c].place_id.clone(),
+        );
+        if let Some(refused) = check_times(&rec.get("start"), &rec.get("end")) {
+            ctx.problem(vec![
+                ("rule", s("R11")),
+                ("kind", s(refused)),
+                ("recordKind", s("cover")),
+                ("recordId", rec.get("id")),
+            ]);
+            continue;
+        }
+        if !active {
+            ctx.problem(vec![
+                ("rule", s("R12")),
+                ("kind", s("inactiveTeacher")),
+                ("teacherId", teacher_id.clone()),
+                ("coverId", cid),
+            ]);
+            continue;
+        }
+        if ctx.covers[c].program {
+            // R29: a cover names a room or a special program, never both; it staffs a program only on a day it runs.
+            if ctx.covers[c].two_places {
+                ctx.problem(vec![
+                    ("rule", s("R29")),
+                    ("kind", s("twoPlaces")),
+                    ("recordKind", s("cover")),
+                    ("recordId", rec.get("id")),
+                ]);
+                continue;
+            }
+            if !ctx.running_by_id.has(&place_id) {
+                ctx.problem(vec![
+                    ("rule", s("R29")),
+                    ("kind", s("programNotRunning")),
+                    ("coverId", cid),
+                    ("programId", place_id),
+                ]);
+                continue;
+            }
+        } else {
+            if !ctx.room_active(&place_id) {
+                ctx.problem(vec![
+                    ("rule", s("R12")),
+                    ("kind", s("inactiveRoom")),
+                    ("recordKind", s("cover")),
+                    ("recordId", rec.get("id")),
+                ]);
+                continue;
+            }
+            if ctx.hours_for(&place_id).closed {
+                // R2a, R12: a cover in a room closed for the day can't apply.
+                ctx.problem(vec![
+                    ("rule", s("R12")),
+                    ("kind", s("coverInClosedRoom")),
+                    ("coverId", cid),
+                ]);
+                continue;
+            }
+        }
+        let h = ctx.hours_for(&place_id);
+        valid_record(ctx, &rec, "cover", (h.open, h.close));
+        let (from, to) = slot_range(&rec.get("start"), &rec.get("end"))?;
+        for slot in &mut cover_slots[from..to.min(SLOTS)] {
+            slot.push(c);
+        }
+    }
+    for (i, here) in cover_slots.iter().enumerate() {
+        if here.is_empty() {
+            continue;
+        }
+        if slots[i].kind.breakish() {
+            // R4, R10: covering over a break or planning time loses it.
+            let first = ctx.covers[here[0]].id.clone();
+            ctx.problem(vec![
+                ("rule", s("R10")),
+                ("kind", s("coverOverBreak")),
+                ("teacherId", teacher_id.clone()),
+                ("coverId", first),
+                ("slot", Value::from(i as i32)),
+            ]);
+        }
+        let usual_here = slots[i].clone();
+        slots[i] = place_from_covers(ctx, &teacher_id, here, i, usual_here);
+    }
+    // R3: an absence removes the teacher from everything for its time.
+    let absences: Vec<Value> = ctx
+        .absences
+        .iter()
+        .filter(|a| a.get("teacherId").same(&teacher_id))
+        .cloned()
+        .collect();
+    for absence in absences {
+        let (mut from, mut to) = (0, SLOTS);
+        if absence.get("start").truthy() || absence.get("end").truthy() {
+            if let Some(refused) = check_times(&absence.get("start"), &absence.get("end")) {
+                ctx.problem(vec![
+                    ("rule", s("R11")),
+                    ("kind", s(refused)),
+                    ("recordKind", s("absence")),
+                    ("recordId", absence.get("id")),
+                ]);
+                continue;
+            }
+            (from, to) = slot_range(&absence.get("start"), &absence.get("end"))?;
+        }
+        for slot in &mut slots[from..to.min(SLOTS)] {
+            for cover_id in slot.cover_ids.clone().unwrap_or_default() {
+                ctx.problem(vec![
+                    ("rule", s("R3")),
+                    ("kind", s("coverDuringAbsence")),
+                    ("teacherId", teacher_id.clone()),
+                    ("coverId", cover_id),
+                ]);
+            }
+            *slot = Place::of(Kind::Absent);
+        }
+    }
+    merge_slot_problems(ctx, &teacher_id, &slots);
+    Ok(slots)
+}
+
+fn usual_place(ctx: &mut Ctx, teacher_id: &Value, blocks: &[usize], slot: usize) -> Place {
+    if blocks.is_empty() {
+        return Place::of(Kind::None);
+    }
+    // Breaks and planning are slices cut out of room time; they win where they overlap.
+    for &b in blocks {
+        let kind = ctx.all_blocks[b].rec.get("kind");
+        if kind.is("break") {
+            return Place::of(Kind::Break);
+        }
+        if kind.is("planning") {
+            return Place::of(Kind::Planning);
+        }
+    }
+    let rooms: Vec<(Value, Value)> = blocks
+        .iter()
+        .map(|&b| &ctx.all_blocks[b].rec)
+        .filter(|r| r.get("kind").is("room"))
+        .map(|r| (r.get("id"), r.get("roomId")))
+        .collect();
+    if rooms.is_empty() {
+        return Place::of(Kind::OnShift);
+    }
+    room_place(ctx, teacher_id, &rooms, slot, "usualBlock")
+}
+
+fn place_from_covers(
+    ctx: &mut Ctx,
+    teacher_id: &Value,
+    covers: &[usize],
+    slot: usize,
+    usual: Place,
+) -> Place {
+    let records: Vec<(Value, Value)> = covers
+        .iter()
+        .map(|&c| (ctx.covers[c].id.clone(), ctx.covers[c].place_id.clone()))
+        .collect();
+    let mut place = room_place(ctx, teacher_id, &records, slot, "cover");
+    let ids: Vec<Value> = records.iter().map(|r| r.0.clone()).collect();
+    if place.kind == Kind::Room {
+        place.cover_id = ids[0].clone();
+    }
+    place.cover_ids = Some(ids);
+    place.usual = Some(Box::new(usual));
+    place
+}
+
+/// R10: in two rooms at once is double-booked and counts in neither; the same room twice counts once and is flagged.
+fn room_place(
+    ctx: &mut Ctx,
+    teacher_id: &Value,
+    records: &[(Value, Value)],
+    slot: usize,
+    record_kind: &str,
+) -> Place {
+    if records.len() == 1 {
+        return Place::room(records[0].1.clone());
+    }
+    let mut room_ids = KeySet::new();
+    for r in records {
+        room_ids.add(r.1.clone());
+    }
+    let ids = crate::sort::sort_values(
+        &records.iter().map(|r| r.0.clone()).collect::<Vec<_>>(),
+        by_key,
+    );
+    let base = |kind: &str| {
+        record(vec![
+            ("rule", s("R10")),
+            ("kind", s(kind)),
+            ("teacherId", teacher_id.clone()),
+            ("recordKind", s(record_kind)),
+            ("recordIds", list(ids.clone())),
+            ("slot", Value::from(slot as i32)),
+        ])
+    };
+    if room_ids.len() > 1 {
+        ctx.slot_problems.push(base("doubleBooked"));
+        return Place {
+            room_ids: Some(crate::sort::sort_values(&room_ids.values(), by_key)),
+            ..Place::of(Kind::Conflict)
+        };
+    }
+    ctx.slot_problems.push(base("duplicate"));
+    Place::room(room_ids.values()[0].clone())
+}
+
+fn without_slot(p: &Value) -> Value {
+    let mut o = p.as_object().cloned().unwrap_or_default();
+    o.remove("slot");
+    Value::Object(Rc::new(o))
+}
+
+/// Slot-level problems for one teacher become stretches with start and end times.
+fn merge_slot_problems(ctx: &mut Ctx, teacher_id: &Value, slots: &[Place]) {
+    let (mine, rest): (Vec<Value>, Vec<Value>) = std::mem::take(&mut ctx.slot_problems)
+        .into_iter()
+        .partition(|p| p.get("teacherId").same(teacher_id));
+    ctx.slot_problems = rest;
+    let is_break =
+        |p: &Value| p.get("kind").is("coverOverBreak") && p.get("teacherId").same(teacher_id);
+    // A break lost to an absence isn't lost to the cover, so that slot isn't a cover-over-break.
+    let from_breaks: Vec<Value> = ctx
+        .problems
+        .iter()
+        .filter(|p| is_break(p) && slots[p.get("slot").to_number() as usize].kind != Kind::Absent)
+        .cloned()
+        .collect();
+    ctx.problems.retain(|p| !is_break(p));
+    let mut groups: Vec<(String, Vec<Value>)> = Vec::new();
+    for p in mine.into_iter().chain(from_breaks) {
+        let key = stringify(&without_slot(&p)).unwrap_or_default();
+        match groups.iter_mut().find(|g| g.0 == key) {
+            Some(g) => g.1.push(p),
+            None => groups.push((key, vec![p])),
+        }
+    }
+    for (_, group) in groups {
+        let mut marks = vec![false; SLOTS];
+        for p in &group {
+            marks[p.get("slot").to_number() as usize] = true;
+        }
+        let base = without_slot(&group[0]);
+        for (from, to) in stretches(&marks, |_| Value::Bool(true), |v| *v) {
+            ctx.push_problem(
+                base.with("start", Value::from(to_time(from as i32 * SLOT_MINUTES)))
+                    .with("end", Value::from(to_time(to as i32 * SLOT_MINUTES))),
+            );
+        }
+    }
+}
+
+/// Runs of consecutive slots with an equal key (compared as the rules compare keys), as slot ranges.
+pub fn stretches<T>(
+    values: &[T],
+    key_of: impl Fn(&T) -> Value,
+    include: impl Fn(&T) -> bool,
+) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut current: Option<(Value, usize)> = None;
+    for i in 0..=values.len() {
+        let keep = i < values.len() && include(&values[i]);
+        let key = if keep {
+            key_of(&values[i])
+        } else {
+            Value::Null
+        };
+        if let Some((k, from)) = &current
+            && (!keep || !key.same(k))
+        {
+            out.push((*from, i));
+            current = None;
+        }
+        if keep && current.is_none() {
+            current = Some((key, i));
+        }
+    }
+    out
+}
+
+fn tally_rooms(ctx: &Ctx, locations: &[Vec<Place>]) -> KeyMap<Tally> {
+    let mut tally: KeyMap<Tally> = KeyMap::new();
+    for id in ctx
+        .rooms
+        .iter()
+        .map(|r| &r.id)
+        .chain(ctx.running.iter().map(|e| &e.id))
+    {
+        tally.set(
+            id.clone(),
+            Tally {
+                present: vec![0; SLOTS],
+                leads: vec![0; SLOTS],
+            },
+        );
+    }
+    for (t, slots) in locations.iter().enumerate() {
+        let lead = ctx.teachers[t].rec.get("role").is("lead");
+        for (i, place) in slots.iter().enumerate() {
+            if place.kind != Kind::Room {
+                continue;
+            }
+            if let Some(counted) = tally.get_mut(&place.room_id) {
+                counted.present[i] += 1;
+                if lead {
+                    counted.leads[i] += 1;
+                }
+            }
+        }
+    }
+    tally
+}
+
+/// R6, R9: teachers a room needs at a minute, given its usable age groups; None when it has none.
+fn required_teachers(
+    ctx: &Ctx,
+    age_group_ids: &[Value],
+    children: f64,
+    napping: bool,
+) -> Option<f64> {
+    let usable: Vec<&Value> = age_group_ids
+        .iter()
+        .filter_map(|id| ctx.age_groups.get(id))
+        .filter(|g| g.truthy() && is_usable_ratio(&g.get("childrenPerTeacher")))
+        .collect();
+    if usable.is_empty() {
+        return None;
+    }
+    if children == 0.0 || children.is_nan() {
+        return Some(0.0);
+    }
+    Some(usable.iter().fold(f64::NEG_INFINITY, |most, g| {
+        let nap = g.get("napChildrenPerTeacher");
+        let nap_ok = matches!(nap, Value::Number(n) if n.is_finite() && n >= 1.0);
+        let per = if napping && nap_ok {
+            nap.to_number()
+        } else {
+            g.get("childrenPerTeacher").to_number()
+        };
+        most.max((children / per).ceil())
+    }))
+}
+
+fn assess_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Assessed> {
+    let room = ctx.rooms[i].rec.clone();
+    let id = ctx.rooms[i].id.clone();
+    let ids_value = room.get("ageGroupIds").or_else(list(vec![]));
+    let age_group_ids = items(&ids_value)?.to_vec();
+    let groups: Vec<Option<Value>> = age_group_ids
+        .iter()
+        .map(|g| ctx.age_groups.get(g).cloned())
+        .collect();
+    if groups.iter().any(|g| {
+        g.as_ref()
+            .is_some_and(|g| g.truthy() && !is_usable_ratio(&g.get("childrenPerTeacher")))
+    }) {
+        ctx.problem(vec![
+            ("rule", s("R12")),
+            ("kind", s("invalidRatio")),
+            ("roomId", id.clone()),
+        ]);
+    }
+    if groups
+        .iter()
+        .any(|g| g.as_ref().is_none_or(|g| !g.truthy()))
+    {
+        ctx.problem(vec![
+            ("rule", s("R12")),
+            ("kind", s("missingAgeGroup")),
+            ("roomId", id.clone()),
+        ]);
+    }
+    let (nap_start, nap_end) = (room.get("napStart"), room.get("napEnd"));
+    // R11: a nap window that can't be used is ignored, and shown.
+    if (nap_start.truthy() || nap_end.truthy())
+        && let Some(refused) = check_times(&nap_start, &nap_end)
+    {
+        ctx.problem(vec![
+            ("rule", s("R11")),
+            ("kind", s(refused)),
+            ("recordKind", s("room")),
+            ("recordId", id.clone()),
+        ]);
+    }
+    let nap =
+        if nap_start.truthy() && nap_end.truthy() && check_times(&nap_start, &nap_end).is_none() {
+            Some((to_minutes(&nap_start)?, to_minutes(&nap_end)?))
+        } else {
+            None
+        };
+    let hours = ctx.hours_for(&id);
+    let children = if hours.closed {
+        Value::Number(0.0)
+    } else {
+        let limit = read_count(&room.get("childCount"));
+        if limit == Some(None) {
+            ctx.problem(vec![
+                ("rule", s("R12")),
+                ("kind", s("badCount")),
+                ("recordKind", s("room")),
+                ("roomId", id.clone()),
+            ]);
+        }
+        match limit {
+            None => Value::Number(0.0),
+            other => count_value(other),
+        }
+    };
+    let mut required = Vec::with_capacity(SLOTS);
+    let mut no_age_group = false;
+    for slot in 0..SLOTS {
+        let minute = slot as i32 * SLOT_MINUTES;
+        let is_open = !hours.closed && minute >= hours.open && minute < hours.close;
+        let rule = if is_open {
+            let napping = nap.is_some_and(|(a, b)| minute >= a && minute < b);
+            required_teachers(
+                ctx,
+                &age_group_ids,
+                children.as_number().unwrap_or(0.0),
+                napping,
+            )
+        } else {
+            Some(0.0)
+        };
+        if rule.is_none() {
+            no_age_group = true;
+        }
+        // A count that can't be judged leaves the need unknown ("?"), never "needs nobody".
+        required.push(if is_open && children.is_null() {
+            None
+        } else {
+            rule
+        });
+    }
+    // R6, R12: a room with no age group has no requirement; it shows "?" and is a problem.
+    if no_age_group {
+        ctx.problem(vec![
+            ("rule", s("R12")),
+            ("kind", s("noAgeGroup")),
+            ("roomId", id.clone()),
+        ]);
+    }
+    let need_unknown = if required.contains(&None) {
+        s(if children.is_null() {
+            "badCount"
+        } else if age_group_ids.is_empty() {
+            "noAgeGroup"
+        } else if groups
+            .iter()
+            .any(|g| g.as_ref().is_none_or(|g| !g.truthy()))
+        {
+            "missingAgeGroup"
+        } else {
+            "invalidRatio"
+        })
+    } else {
+        Value::Null
+    };
+    Ok(Assessed {
+        id,
+        entry: None,
+        children,
+        required,
+        present: tally.present,
+        leads: tally.leads,
+        need_unknown,
+    })
+}
+
+/// R28: what a special program needs while it runs.
+fn assess_program(ctx: &mut Ctx, e: usize, tally: Tally) -> Assessed {
+    let entry = ctx.running[e].clone();
+    let p = entry.program.clone();
+    let staff = read_count(&p.get("staffNeeded"));
+    let has_group = p.get("ageGroupId").truthy();
+    let pid = p.get("id");
+    let mut children = Value::Null;
+    let mut need: Option<f64> = None;
+    let mut need_unknown = Value::Null;
+    let mut unknown = |ctx: &mut Ctx, kind: &str, why: &str| {
+        ctx.problem(vec![
+            ("rule", s("R28")),
+            ("kind", s(kind)),
+            ("recordKind", s("program")),
+            ("recordId", pid.clone()),
+            ("programId", pid.clone()),
+        ]);
+        need_unknown = s(why);
+    };
+    if staff.is_some() == has_group {
+        unknown(ctx, "unclearNeed", "unclearNeed");
+    } else if let Some(staff) = staff {
+        match staff {
+            None => unknown(ctx, "badCount", "badStaffCount"),
+            Some(n) => need = Some(n),
+        }
+    } else {
+        let group = ctx.age_groups.get(&p.get("ageGroupId")).cloned();
+        let count = read_count(&p.get("childCount"));
+        children = match count {
+            Some(None) => Value::Null,
+            Some(Some(n)) => Value::Number(n),
+            None => Value::Number(0.0),
+        };
+        match group {
+            None => unknown(ctx, "missingAgeGroup", "missingAgeGroup"),
+            Some(g) if !is_usable_ratio(&g.get("childrenPerTeacher")) => {
+                unknown(ctx, "invalidRatio", "invalidRatio")
+            }
+            _ if count == Some(None) => unknown(ctx, "badCount", "badCount"),
+            _ => {
+                need = required_teachers(
+                    ctx,
+                    &[p.get("ageGroupId")],
+                    children.as_number().unwrap_or(0.0),
+                    false,
+                )
+            }
+        }
+    }
+    let required = (0..SLOTS)
+        .map(|slot| {
+            let minute = slot as i32 * SLOT_MINUTES;
+            if minute >= entry.open && minute < entry.close {
+                need
+            } else {
+                Some(0.0)
+            }
+        })
+        .collect();
+    Assessed {
+        id: entry.id.clone(),
+        entry: Some(e),
+        children,
+        required,
+        present: tally.present,
+        leads: tally.leads,
+        need_unknown,
+    }
+}
+
+/// R13: the parts of a cover its room doesn't need; only during opening hours (D49).
+fn not_needed_covers(ctx: &mut Ctx, rooms: &[Assessed], locations: &[Vec<Place>]) -> Answer<()> {
+    let mut by_room: KeyMap<usize> = KeyMap::new();
+    for (i, r) in rooms.iter().enumerate() {
+        by_room.set(r.id.clone(), i);
+    }
+    // Covers already called not needed are counted as gone, so two covers only needed together aren't both flagged.
+    let mut gone: KeyMap<(Vec<i32>, Vec<i32>)> = KeyMap::new();
+    for r in rooms {
+        gone.set(r.id.clone(), (vec![0; SLOTS], vec![0; SLOTS]));
+    }
+    for (t, slots) in locations.iter().enumerate() {
+        let is_lead = ctx.teachers[t].rec.get("role").is("lead");
+        let mut marks: KeyMap<Vec<bool>> = KeyMap::new();
+        for (i, place) in slots.iter().enumerate() {
+            if !place.cover_id.truthy() {
+                continue;
+            }
+            let r = &rooms[*by_room
+                .get(&place.room_id)
+                .ok_or_else(|| Thrown::type_error("a cover's place that isn't planned"))?];
+            let Some(need) = r.required[i] else { continue };
+            let minute = i as i32 * SLOT_MINUTES;
+            let hours = ctx.hours_for(&place.room_id);
+            if minute < hours.open || minute >= hours.close {
+                continue;
+            }
+            let anyway = place
+                .usual
+                .as_ref()
+                .is_some_and(|u| u.kind == Kind::Room && u.room_id.same(&place.room_id));
+            let g = gone
+                .get_mut(&place.room_id)
+                .ok_or_else(|| Thrown::type_error("a cover's place that isn't planned"))?;
+            let others_lead = r.leads[i] - g.1[i] - i32::from(is_lead) > 0;
+            // R33: the lead check never applies to a special program.
+            let lead_ok =
+                !ctx.lead_required || r.entry.is_some() || need == 0.0 || !is_lead || others_lead;
+            let spare = f64::from(r.present[i] - g.0[i] - 1) >= need && lead_ok;
+            if anyway || spare {
+                marks.entry(&place.cover_id, || vec![false; SLOTS])[i] = true;
+                if !anyway {
+                    g.0[i] += 1;
+                    if is_lead {
+                        g.1[i] += 1;
+                    }
+                }
+            }
+        }
+        for (cover_id, m) in marks.iter() {
+            for (from, to) in stretches(m, |_| Value::Bool(true), |v| *v) {
+                ctx.problem(vec![
+                    ("rule", s("R13")),
+                    ("kind", s("coverNotNeeded")),
+                    ("coverId", cover_id.clone()),
+                    ("start", Value::from(to_time(from as i32 * SLOT_MINUTES))),
+                    ("end", Value::from(to_time(to as i32 * SLOT_MINUTES))),
+                ]);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// R20: which override, if any, marks each slot of a room fine, within the room's open hours; where
+/// two overlap, the one lasting longer, then the first by id.
+fn fine_slots(ctx: &Ctx, room_id: &Value, hours: Hours) -> Answer<Vec<Option<Value>>> {
+    let mut fine: Vec<Option<Value>> = vec![None; SLOTS];
+    if hours.closed {
+        return Ok(fine);
+    }
+    for o in ctx
+        .overrides_by_room
+        .get(room_id)
+        .map(|v| &v[..])
+        .unwrap_or(&[])
+    {
+        let (from, to) = slot_range(&o.get("start"), &o.get("end"))?;
+        let start = (from as f64).max(f64::from(hours.open) / 5.0);
+        let end = (to as f64).min(f64::from(hours.close) / 5.0);
+        let end_minutes = to_minutes(&o.get("end"))?;
+        for slot in &mut fine[slot_steps(start, end)] {
+            let longer = match slot {
+                None => true,
+                Some(f) => end_minutes > to_minutes(&f.get("end"))?,
+            };
+            if longer {
+                *slot = Some(o.clone());
+            }
+        }
+    }
+    Ok(fine)
+}
+
+fn num(n: f64) -> Value {
+    Value::Number(n)
+}
+
+fn need_value(n: Option<f64>) -> Value {
+    n.map_or(Value::Null, num)
+}
+
+fn times(from: usize, to: usize) -> (Value, Value) {
+    (
+        Value::from(to_time(from as i32 * SLOT_MINUTES)),
+        Value::from(to_time(to as i32 * SLOT_MINUTES)),
+    )
+}
+
+struct Slot {
+    need: Option<f64>,
+    have: i32,
+    lead: bool,
+    fine: Value,
+}
+
+fn public_room(r: &Assessed, ctx: &Ctx) -> Answer<Value> {
+    let hours = ctx.hours_for(&r.id);
+    let fine = fine_slots(ctx, &r.id, hours)?;
+    // A slot is marked fine only where the room would otherwise be under.
+    let slots: Vec<Slot> = (0..SLOTS)
+        .map(|i| {
+            let need = r.required[i];
+            let under = need.is_some_and(|n| f64::from(r.present[i]) < n);
+            Slot {
+                need,
+                have: r.present[i],
+                lead: r.leads[i] > 0,
+                fine: if under {
+                    fine[i]
+                        .as_ref()
+                        .map_or(Value::Null, |o| o.get("id").or_else(Value::Null))
+                } else {
+                    Value::Null
+                },
+            }
+        })
+        .collect();
+    let mut own_end: KeyMap<Value> = KeyMap::new();
+    for o in ctx
+        .overrides_by_room
+        .get(&r.id)
+        .map(|v| &v[..])
+        .unwrap_or(&[])
+    {
+        own_end.set(o.get("id"), o.get("end"));
+    }
+    let mut out = Object::new();
+    out.set("roomId", r.id.clone());
+    // R27: a special program's entry says what it is: its name, where it is, and what it needs.
+    match r.entry {
+        Some(e) => {
+            let entry = &ctx.running[e];
+            out.set("kind", s("program"));
+            out.set("programId", entry.id.clone());
+            out.set("programDayId", entry.program_day_id.clone());
+            out.set("name", entry.name.clone());
+            out.set("place", entry.place.clone());
+            out.set(
+                "staffNeeded",
+                match read_count(&entry.program.get("staffNeeded")) {
+                    Some(Some(n)) => num(n),
+                    _ => Value::Null,
+                },
+            );
+            let group = entry.program.get("ageGroupId");
+            out.set(
+                "ageGroupId",
+                if group.truthy() { group } else { Value::Null },
+            );
+        }
+        None => out.set("kind", s("room")),
+    }
+    out.set(
+        "hours",
+        if hours.closed {
+            Value::Null
+        } else {
+            hours_value(hours.open, hours.close)
+        },
+    );
+    out.set("children", r.children.clone());
+    out.set("needUnknown", r.need_unknown.clone());
+    let need_text =
+        |n: Option<f64>| Value::from(n.map_or("null".to_string(), crate::number::number_to_string));
+    // R6: what the room needs through the day ("?" shows as need: null).
+    let required = stretches(&slots, |x| need_text(x.need), |_| true)
+        .into_iter()
+        .map(|(f, t)| {
+            let (start, end) = times(f, t);
+            record(vec![
+                ("need", need_value(slots[f].need)),
+                ("start", start),
+                ("end", end),
+            ])
+        })
+        .collect();
+    out.set("required", list(required));
+    // R7, R8, R20: teachers present against required; a stretch marked fine names its override.
+    let staffing = stretches(
+        &slots,
+        |x| {
+            Value::from(format!(
+                "{}|{}|{}",
+                need_text(x.need).to_text(),
+                x.have,
+                x.fine.or_else(s("")).to_text()
+            ))
+        },
+        |x| x.need != Some(0.0) || x.have > 0 || !x.fine.is_null(),
+    )
+    .into_iter()
+    .map(|(f, t)| {
+        let (start, end) = times(f, t);
+        let x = &slots[f];
+        let mut fields = vec![
+            ("need", need_value(x.need)),
+            ("have", Value::from(x.have)),
+            ("start", start),
+            ("end", end),
+        ];
+        if !x.fine.is_null() {
+            fields.push(("overrideId", x.fine.clone()));
+        }
+        record(fields)
+    })
+    .collect();
+    out.set("staffing", list(staffing));
+    // R8, R20: under when fewer present than required, never while marked fine.
+    let short = |x: &Slot| x.need.map(|n| n - f64::from(x.have));
+    let under = stretches(
+        &slots,
+        |x| {
+            Value::from(crate::number::number_to_string(
+                short(x).unwrap_or(f64::NAN),
+            ))
+        },
+        |x| x.need.is_some_and(|n| f64::from(x.have) < n) && x.fine.is_null(),
+    )
+    .into_iter()
+    .map(|(f, t)| {
+        let (start, end) = times(f, t);
+        record(vec![
+            ("short", need_value(short(&slots[f]))),
+            ("start", start),
+            ("end", end),
+        ])
+    })
+    .collect();
+    out.set("under", list(under));
+    // R21: the room's overrides as they apply today, with who marked it and why.
+    let mut overrides = Vec::new();
+    for (f, t) in stretches(
+        &fine,
+        |o| o.as_ref().map_or(Value::Null, |o| o.get("id")),
+        Option::is_some,
+    ) {
+        let o = fine[f].as_ref().cloned().unwrap_or_default();
+        let (start, end) = times(f, t);
+        let end_of = own_end.get(&o.get("id")).cloned().unwrap_or_default();
+        let until = to_minutes(&end_of)?.min(hours.close);
+        let by = o.get("by");
+        let note = o.get("note");
+        overrides.push(record(vec![
+            ("overrideId", o.get("id")),
+            ("start", start),
+            ("end", end),
+            ("until", Value::from(to_time(until))),
+            ("by", if by.is_string() { by } else { s("") }),
+            ("note", if note.is_string() { note } else { s("") }),
+        ]));
+    }
+    out.set("overrides", list(overrides));
+    // R13a: needs a teacher but no lead is present, only when the center asks (D74); never a program (R33).
+    let program = r.entry.is_some();
+    let no_lead = stretches(
+        &slots,
+        |_| Value::Bool(true),
+        |x| ctx.lead_required && !program && x.need.is_some_and(|n| n >= 1.0) && !x.lead,
+    )
+    .into_iter()
+    .map(|(f, t)| {
+        let (start, end) = times(f, t);
+        record(vec![("start", start), ("end", end)])
+    })
+    .collect();
+    out.set("noLead", list(no_lead));
+    Ok(Value::Object(Rc::new(out)))
+}
+
+fn segments_of(slots: &[Place]) -> Vec<Segment> {
+    let key = |p: &Place| {
+        let ids = p
+            .room_ids
+            .as_ref()
+            .map(|ids| {
+                ids.iter()
+                    .map(|v| {
+                        if v.is_nullish() {
+                            String::new()
+                        } else {
+                            v.to_text()
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",")
+            })
+            .unwrap_or_default();
+        Value::from(format!(
+            "{}|{}|{}|{}",
+            p.kind.name(),
+            p.room_id.or_else(s("")).to_text(),
+            p.cover_id.or_else(s("")).to_text(),
+            ids
+        ))
+    };
+    stretches(slots, key, |p| p.kind != Kind::None)
+        .into_iter()
+        .map(|(f, t)| {
+            let p = &slots[f];
+            Segment {
+                place: p.kind.name(),
+                start: f as i32 * SLOT_MINUTES,
+                end: t as i32 * SLOT_MINUTES,
+                room_id: p.room_id.truthy().then(|| p.room_id.clone()),
+                cover_id: p.cover_id.truthy().then(|| p.cover_id.clone()),
+                room_ids: if p.kind == Kind::Conflict {
+                    Some(p.room_ids.clone().unwrap_or_default())
+                } else {
+                    None
+                },
+            }
+        })
+        .collect()
+}
+
+fn segment_value(seg: &Segment) -> Value {
+    let mut fields = vec![
+        ("place", s(seg.place)),
+        ("start", Value::from(to_time(seg.start))),
+        ("end", Value::from(to_time(seg.end))),
+    ];
+    if let Some(r) = &seg.room_id {
+        fields.push(("roomId", r.clone()));
+    }
+    if let Some(c) = &seg.cover_id {
+        fields.push(("coverId", c.clone()));
+    }
+    if let Some(ids) = &seg.room_ids {
+        fields.push(("roomIds", list(ids.clone())));
+    }
+    record(fields)
+}
+
+fn sort_problems(problems: &[Value]) -> Vec<Value> {
+    let mut keyed: Vec<(String, Value)> = problems
+        .iter()
+        .map(|p| {
+            (
+                format!(
+                    "{}|{}|{}",
+                    p.get("rule").to_text(),
+                    p.get("kind").to_text(),
+                    stringify(p).unwrap_or_default()
+                ),
+                p.clone(),
+            )
+        })
+        .collect();
+    sort_by(&mut keyed, |a, b| compare_text(&a.0, &b.0));
+    keyed.into_iter().map(|(_, p)| p).collect()
+}
+
+/// R34: the first day after `date` the center opens, as the rules plan it, looking up to a year ahead; null when none.
+pub fn next_open_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Value> {
+    for n in 1..=366 {
+        let next = Value::from(crate::dates::add_days(date, n)?);
+        if crate::records::why_closed(&data.get("center"), &next)?.is_null()
+            && !plan_day(data, &next, order)?.get("closed").truthy()
+        {
+            return Ok(next);
+        }
+    }
+    Ok(Value::Null)
+}
+
+/// The teachers and rooms a problem is about, whatever fields it names them by: { teacherIds, roomIds }, each sorted, each once.
+pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
+    if problem.is_nullish() || data.is_nullish() {
+        return Err(Thrown::type_error("no problem or no records"));
+    }
+    let mut teacher_ids = KeySet::new();
+    let mut room_ids = KeySet::new();
+    let find = |key: &str, id: &Value| -> Answer<Option<Value>> {
+        let all = data.get(key).or_else(list(vec![]));
+        Ok(items(&all)?.iter().find(|r| r.get("id").same(id)).cloned())
+    };
+    let from_record =
+        |kind: &Value, id: &Value, teacher_ids: &mut KeySet, room_ids: &mut KeySet| -> Answer<()> {
+            match kind.as_str().unwrap_or("") {
+                k @ ("usualBlock" | "absence" | "cover" | "override") => {
+                    let key = match k {
+                        "usualBlock" => "usualBlocks",
+                        "absence" => "absences",
+                        "cover" => "covers",
+                        _ => "overrides",
+                    };
+                    if let Some(r) = find(key, id)? {
+                        if r.get("teacherId").truthy() {
+                            teacher_ids.add(r.get("teacherId"));
+                        }
+                        if r.get("roomId").truthy() {
+                            room_ids.add(r.get("roomId"));
+                        }
+                    }
+                }
+                "teacher" => teacher_ids.add(id.clone()),
+                "room" => room_ids.add(id.clone()),
+                "ageGroup" => {
+                    let rooms = data.get("rooms").or_else(list(vec![]));
+                    for room in iterate(&rooms)? {
+                        if crate::records::includes(
+                            &room.get("ageGroupIds").or_else(list(vec![])),
+                            id,
+                        )? {
+                            room_ids.add(room.get("id"));
+                        }
+                    }
+                }
+                "specialDay" => {
+                    let days = data.get("center").get("specialDays").or_else(list(vec![]));
+                    if let Some(d) = items(&days)?.iter().find(|d| d.get("id").same(id)) {
+                        for r in iterate(&d.get("roomIds").or_else(list(vec![])))? {
+                            room_ids.add(r);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            Ok(())
+        };
+    if problem.get("teacherId").truthy() {
+        teacher_ids.add(problem.get("teacherId"));
+    }
+    if problem.get("roomId").truthy() {
+        room_ids.add(problem.get("roomId"));
+    }
+    if problem.get("coverId").truthy() {
+        from_record(
+            &s("cover"),
+            &problem.get("coverId"),
+            &mut teacher_ids,
+            &mut room_ids,
+        )?;
+    }
+    let kind = problem.get("recordKind");
+    if kind.truthy() && !problem.get("recordId").is_undefined() {
+        from_record(
+            &kind,
+            &problem.get("recordId"),
+            &mut teacher_ids,
+            &mut room_ids,
+        )?;
+    }
+    for id in iterate(&problem.get("recordIds").or_else(list(vec![])))? {
+        from_record(&kind, &id, &mut teacher_ids, &mut room_ids)?;
+    }
+    Ok(record(vec![
+        (
+            "teacherIds",
+            list(crate::sort::sort_values(&teacher_ids.values(), by_key)),
+        ),
+        (
+            "roomIds",
+            list(crate::sort::sort_values(&room_ids.values(), by_key)),
+        ),
+    ]))
+}

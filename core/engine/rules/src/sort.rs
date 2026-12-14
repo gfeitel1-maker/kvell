@@ -106,7 +106,6 @@ pub fn sort_as_text(items: &[Value]) -> Vec<Value> {
 
 /// The rules' order for two keys: before when less, after when greater, else level (values that can't
 /// be compared included).
-#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
 pub fn by_key(a: &Value, b: &Value) -> Ordering {
     if a.lt(b) {
         Ordering::Less

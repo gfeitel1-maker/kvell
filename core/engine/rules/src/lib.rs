@@ -18,6 +18,7 @@ mod dates;
 pub mod json;
 mod number;
 pub mod order;
+mod plan;
 mod records;
 mod sort;
 pub mod value;
@@ -104,7 +105,12 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
     let (a, b, c) = (arg(0), arg(1), arg(2));
     let yes = |v: bool| Value::Bool(v);
     Ok(match question {
+        "planDay" => plan::plan_day(&a, &b, order)?,
         "dayStatus" => records::day_status(&a)?,
+        "problemSubjects" => plan::problem_subjects(&a, &b)?,
+        "nextOpenDay" => plan::next_open_day(&a, &b, order)?,
+        "usualDay" => plan::usual_day(&a, &b, order)?,
+        "usualRoomBlocks" => plan::usual_room_blocks(&a, &b, order)?,
         "coverPlaceId" => records::cover_place_id(&a),
         "programWhere" => records::program_where(&a, &b)?,
         "standInCovers" => records::stand_in_covers(&a, &b, &c)?,
