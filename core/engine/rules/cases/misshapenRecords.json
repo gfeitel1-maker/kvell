@@ -1,0 +1,286 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/misshapenRecords.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
+ "centers": {
+  "22ea0e10ba": {
+   "rooms": [
+    null,
+    {
+     "id": "r1",
+     "name": "Room 1"
+    }
+   ]
+  },
+  "5b25fb393b": {
+   "rooms": [
+    {
+     "id": "r1",
+     "name": "Room 1"
+    },
+    null
+   ]
+  },
+  "f69c253551": {
+   "rooms": [
+    null
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "records not shaped as docs/data.md says are refused R27 a missing room in the list is refused when the program names a room",
+   "rules": [
+    "R27"
+   ],
+   "ask": "programWhere",
+   "with": [
+    {
+     "$center": "22ea0e10ba"
+    },
+    {
+     "roomId": "r1"
+    }
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R27 a missing room in the list is refused when the program names a room",
+   "rules": [
+    "R27"
+   ],
+   "ask": "programWhere",
+   "with": [
+    {
+     "$center": "5b25fb393b"
+    },
+    {
+     "roomId": "r1"
+    }
+   ],
+   "answer": {
+    "text": "Room 1",
+    "roomId": "r1"
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R27 a missing room in the list is refused when the program names a room",
+   "rules": [
+    "R27"
+   ],
+   "ask": "programWhere",
+   "with": [
+    {
+     "$center": "f69c253551"
+    },
+    {
+     "place": "Gym"
+    }
+   ],
+   "answer": {
+    "text": "Gym",
+    "roomId": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a missing absence, cover or usual block is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "absentAllDay",
+   "with": [
+    {
+     "absences": [
+      null
+     ]
+    },
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a missing absence, cover or usual block is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "absentAllDay",
+   "with": [
+    {
+     "absences": [
+      {
+       "teacherId": "t1",
+       "date": "2026-12-07"
+      },
+      null
+     ]
+    },
+    "2026-12-07",
+    "t1"
+   ],
+   "answer": true
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a missing absence, cover or usual block is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInCovers",
+   "with": [
+    {
+     "covers": [
+      {
+       "id": "c1",
+       "date": "2026-12-07",
+       "standsInFor": "t1"
+      },
+      "$undefined"
+     ]
+    },
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a missing absence, cover or usual block is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInBlockIds",
+   "with": [
+    {
+     "usualBlocks": [
+      null
+     ]
+    },
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "repeats and dates read only as they are written R36 a repeat named like a part of every JavaScript object is no retired repeat",
+   "rules": [
+    "R36"
+   ],
+   "ask": "everyFewWeeks",
+   "with": [
+    {
+     "repeats": "constructor"
+    }
+   ],
+   "answer": null
+  },
+  {
+   "name": "repeats and dates read only as they are written R36 a repeat named like a part of every JavaScript object is no retired repeat",
+   "rules": [
+    "R36"
+   ],
+   "ask": "everyFewWeeks",
+   "with": [
+    {
+     "repeats": "toString"
+    }
+   ],
+   "answer": null
+  },
+  {
+   "name": "repeats and dates read only as they are written R36 a repeat named like a part of every JavaScript object is no retired repeat",
+   "rules": [
+    "R36"
+   ],
+   "ask": "everyFewWeeks",
+   "with": [
+    {
+     "repeats": "__proto__"
+    }
+   ],
+   "answer": null
+  },
+  {
+   "name": "repeats and dates read only as they are written R36 a repeat named like a part of every JavaScript object is no retired repeat",
+   "rules": [
+    "R36"
+   ],
+   "ask": "everyFewWeeks",
+   "with": [
+    {
+     "repeats": "hasOwnProperty"
+    }
+   ],
+   "answer": null
+  },
+  {
+   "name": "repeats and dates read only as they are written R36 a repeat named like a part of every JavaScript object is no retired repeat",
+   "rules": [
+    "R36"
+   ],
+   "ask": "everyFewWeeks",
+   "with": [
+    {
+     "repeats": "every3"
+    }
+   ],
+   "answer": 3
+  },
+  {
+   "name": "repeats and dates read only as they are written R34 a date that is missing is named in the words a person reads",
+   "rules": [
+    "R34"
+   ],
+   "ask": "whyClosed",
+   "with": [
+    {},
+    "$undefined"
+   ],
+   "throws": {
+    "name": "Error",
+    "kind": null,
+    "message": "Not a date: undefined"
+   }
+  },
+  {
+   "name": "repeats and dates read only as they are written R34 a date that is missing is named in the words a person reads",
+   "rules": [
+    "R34"
+   ],
+   "ask": "whyClosed",
+   "with": [
+    {},
+    null
+   ],
+   "throws": {
+    "name": "Error",
+    "kind": null,
+    "message": "Not a date: null"
+   }
+  },
+  {
+   "name": "repeats and dates read only as they are written R34 a date that is missing is named in the words a person reads",
+   "rules": [
+    "R34"
+   ],
+   "ask": "whyClosed",
+   "with": [
+    {},
+    "2026-02-30"
+   ],
+   "throws": {
+    "name": "Error",
+    "kind": null,
+    "message": "Not a date: 2026-02-30"
+   }
+  }
+ ]
+}

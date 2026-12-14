@@ -12015,7 +12015,8 @@
    ],
    "throws": {
     "name": "CoverRefused",
-    "kind": "noSuchRoom"
+    "kind": "noSuchRoom",
+    "message": "Refused: noSuchRoom"
    }
   },
   {

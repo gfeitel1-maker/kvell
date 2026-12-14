@@ -175,7 +175,9 @@ export const REPEATS = Object.freeze(['weekly', 'dates']);
 export const RETIRED_REPEATS = Object.freeze({ every2: 2, every3: 3, every4: 4 });
 
 export function everyFewWeeks(block) {
-    return RETIRED_REPEATS[repeatOf(block)] ?? null;
+    // Its own entries only: a repeat named "constructor" or "toString" is no retired repeat.
+    const repeat = repeatOf(block);
+    return Object.hasOwn(RETIRED_REPEATS, repeat) ? RETIRED_REPEATS[repeat] : null;
 }
 
 /** A block's repeat: 'weekly' when it says none. */
