@@ -135,8 +135,12 @@ test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, 
     // The layout tests that lay screens out in Chrome run here, with that Chrome (SHOW-174, SHOW-175, TEACH-4);
     // the other jobs leave them to it (jest.config.js), and none starts Chrome without its sandbox.
     expect(job).toMatch(/^\s*run: npx sfdx-lwc-jest -- --maxWorkers=2 scripts\/wordsFit\.test\.js scripts\/panelFit\.test\.js$/m);
-    const unsandboxed = fs.readdirSync(path.join(root, 'scripts'))
-        .filter((f) => f.endsWith('.js') && f !== 'skills.test.js' && read('scripts', f).includes('--no-sandbox'));
+    // Every script under scripts/ and skills/ (subfolders too) and ci.yml; this file only names the flag.
+    const unsandboxed = ['scripts', 'skills']
+        .flatMap((dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).map((f) => path.join(dir, f)))
+        .filter((f) => /\.m?js$/.test(f) && f !== path.join('scripts', 'skills.test.js'))
+        .concat(path.join('.github', 'workflows', 'ci.yml'))
+        .filter((f) => read(f).includes('--no-sandbox'));
     expect(unsandboxed).toEqual([]);
     expect(ci).not.toMatch(/macos|defaults write/);
 });
