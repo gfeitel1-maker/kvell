@@ -17,9 +17,9 @@
  * date, and a list of dates as typed (R36's splitter). They are plain JavaScript and stay so: they ask
  * nothing of a center's records, every screen calls them many times while it draws (a call into the
  * rules built as WebAssembly would copy its arguments across each time), and the rules keep their own
- * private copies, as any rules in another language must (Rust has its own date arithmetic). Until the
- * JavaScript rules are removed (the Rust plan, step 2), coverageRules keeps the same helpers, and
- * kvellDateTime.test.js holds the two copies to the same answers.
+ * private copies, as any rules in another language must (Rust has its own date arithmetic). Both copies
+ * are held to the answers the rules in JavaScript gave before step 2c of the Rust plan removed them
+ * (core/engine/rules/tests/dateHelpers.json; kvellDateTime.test.js here).
  */
 
 const SLOT_MINUTES = 5;

@@ -1,9 +1,9 @@
 import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, needsText, shownColumns, fillColumns, dayStrip, clockIn, weekDays, spoken, coverRemovedText, alsoCoverTimes, closedDayText } from 'c/kvellGrid';
 import { clock } from 'c/kvellDateTime';
-import { nextOpenDay, planDay } from 'c/coverageRules';
+import { nextOpenDay, planDay } from 'kvell-test/testRules';
 import { smallCenter, leadCenter, MONDAY } from 'kvell-test/testCenters';
 import { needUnknownWords } from 'c/kvellGrid';
-import { NEED_UNKNOWN_REASONS } from 'c/coverageRules';
+import { NEED_UNKNOWN_REASONS } from 'kvell-test/testRules';
 
 describe('R6 R12 R28 why a need is unknown: the plan says, the screens only word it', () => {
     test.each([

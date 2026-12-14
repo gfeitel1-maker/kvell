@@ -37,12 +37,12 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      WebAssembly), `cargo test` (every rules' case) and the WebAssembly build in `core/engine`, then
      `node --no-warnings --test core/engine/wasm/engine.test.mjs` and
      `node --no-warnings core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000`: the rules in Rust
-     against the rules in JavaScript on random made-up centers from fixed seeds (fresh seeds run every
-     night, "Rules compared nightly", not required), and a check that the rules every part ships
+     on random made-up centers from fixed seeds, held to the answers recorded from the rules in JavaScript
+     before they were removed (fresh seeds run every night, "Rules compared nightly", not required, looking
+     for a question that breaks the engine), and a check that the rules every part ships
      (`core/screens/staticresources/kvellRules.resource`, the WebAssembly the screens run) are exactly
-     what `core/engine` builds. A change to what the rules answer is made in both copies while both
-     exist, and `npm run rules:build` puts the new build where every part takes it; a difference prints
-     the line that runs it again.
+     what `core/engine` builds. `npm run rules:build` puts a new build where every part takes it; a
+     difference prints the line that runs it again.
    - "Screen check", on GitHub's Mac: pictures of the main screens against the approved ones. A failure
      is read and accepted from the run's pictures ([screen-check](../../test/screen-check/SKILL.md)).
 

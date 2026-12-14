@@ -5,7 +5,7 @@
  * connector reuse it unchanged. It is the one place screens and the connector ask what a place is
  * (its id, kind, name and where it is), the one order places are shown in (R35), and which place a
  * cover staffs (R29). The few pieces the rules' own plan needs (where a program is, the name order,
- * a cover's place) are kept in coverageRules, which imports nothing, and handed on from here.
+ * a cover's place) are the rules' own, asked through their doorway (kvellRules) and handed on from here.
  */
 
 import { coverPlaceId, programWhere, compareNames } from 'c/kvellRules';

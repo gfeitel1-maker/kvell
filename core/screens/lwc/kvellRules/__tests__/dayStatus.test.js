@@ -1,4 +1,4 @@
-import { planDay, openWeekdays, dayStatus, whyClosed, isOpenOn, nextOpenDay } from 'c/coverageRules';
+import { planDay, openWeekdays, dayStatus, whyClosed, isOpenOn, nextOpenDay } from 'kvell-test/testRules';
 
 import { smallCenter, programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 

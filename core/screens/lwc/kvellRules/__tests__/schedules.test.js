@@ -1,4 +1,4 @@
-import { planDay, coverOptions, groupCoverOptions, blockAppliesOn, blocksMeet, usualBlockRefusal, splitDates, repeatLanding, everyFewWeeks, REPEATS, PROBLEM_KINDS } from 'c/coverageRules';
+import { planDay, coverOptions, groupCoverOptions, blockAppliesOn, blocksMeet, usualBlockRefusal, splitDates, repeatLanding, everyFewWeeks, REPEATS, PROBLEM_KINDS } from 'kvell-test/testRules';
 import { smallCenter as center, MONDAY } from 'kvell-test/testCenters';
 
 // D154: schedules the center defines (R36) and availability (R37), plain JavaScript for every part.

@@ -4,7 +4,7 @@ import KvellApp from 'c/kvellApp';
 import { roundUp } from 'c/kvellRoundUp';
 import { daySheet, planText } from 'c/kvellPrintDay';
 import { buildWeek } from 'c/kvellTeacherWeek';
-import { planDay } from 'c/coverageRules';
+import { planDay } from 'kvell-test/testRules';
 import { problemStretches, problemWords, programPlaceText } from 'c/kvellGrid';
 import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, clearPage } from 'kvell-test/testSupport';

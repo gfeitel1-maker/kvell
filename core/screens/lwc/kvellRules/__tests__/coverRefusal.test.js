@@ -1,4 +1,4 @@
-import { planDay, coverOptions, coverRefusal, CoverRefused, usualRoomBlocks } from 'c/coverageRules';
+import { planDay, coverOptions, coverRefusal, CoverRefused, usualRoomBlocks } from 'kvell-test/testRules';
 import { smallCenter, programCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (core/preview/testCenters).

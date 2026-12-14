@@ -9,7 +9,7 @@ import KvellTeachers from 'c/kvellTeachers';
 import KvellSetup from 'c/kvellSetup';
 import KvellRoomWeek from 'c/kvellRoomWeek';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
-import { planDay, coverOptions } from 'c/coverageRules';
+import { planDay, coverOptions } from 'kvell-test/testRules';
 import { leaveCenter as center, PRIVATE_REASON as REASON } from 'kvell-test/testCenters';
 import { resetPage, deepText } from 'kvell-test/testSupport';
 

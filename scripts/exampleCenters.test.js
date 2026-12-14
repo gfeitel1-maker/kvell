@@ -12,7 +12,7 @@ const { recordsOfLocations } = require('../core/preview/previewCenter');
 const { memoryDoor } = require('../core/door/memoryDoor');
 const { asLoaded, withRefIds } = require('../core/preview/testRecords');
 const { toCenterData } = require('../core/screens/lwc/kvellRecords/kvellRecords');
-const { planDay, coverOptions, addDays } = require('../core/screens/lwc/coverageRules/coverageRules');
+const { planDay, coverOptions, addDays } = require('../core/preview/testRules');
 
 const KEYS = Object.keys(EXAMPLE_CENTERS);
 const WEEK = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(DEMO_DATE, n)); // Monday to Sunday

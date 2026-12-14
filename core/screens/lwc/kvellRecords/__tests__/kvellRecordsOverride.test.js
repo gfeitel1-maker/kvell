@@ -1,6 +1,6 @@
 import { toCenterData, toDoorSteps, toRecordFields } from 'c/kvellRecords';
 import { describeChange, recordName } from 'c/kvellChangeWords';
-import { planDay } from 'c/coverageRules';
+import { planDay } from 'kvell-test/testRules';
 
 // Invented records: a room marked fine on Monday by Dana (D92).
 const MONDAY = '2026-12-07';

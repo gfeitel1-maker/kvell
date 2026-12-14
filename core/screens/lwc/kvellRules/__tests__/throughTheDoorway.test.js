@@ -5,7 +5,7 @@
 // standInFor, by its name in the rules), so the rules' cases (core/engine/rules/cases, recorded from
 // these) pin them too. Every name is invented.
 import { planDay, specialDaysOn, specialDayDates, blockAppliesOn, usualDay, isAvailability, repeatOf, datesOf, isUsableRatio, compareNames } from 'c/kvellRules';
-import { standInBlockIds } from 'c/coverageRules';
+import { standInBlockIds } from 'kvell-test/testRules';
 import { smallCenter as center, MONDAY } from 'kvell-test/testCenters';
 
 const room = (plan, id) => plan.rooms.find((r) => r.roomId === id);

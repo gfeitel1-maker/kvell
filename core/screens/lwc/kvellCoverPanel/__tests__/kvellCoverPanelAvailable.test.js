@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellCoverPanel, { forgetAsked } from 'c/kvellCoverPanel';
-import { coverOptions } from 'c/coverageRules';
+import { coverOptions } from 'kvell-test/testRules';
 import { availableText } from 'c/kvellWhere';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage } from 'kvell-test/testSupport';

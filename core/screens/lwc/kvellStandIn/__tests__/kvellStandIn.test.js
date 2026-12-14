@@ -1,6 +1,6 @@
 // A whole-day stand-in (D163): one person in an absent teacher's place for the day. Every name is invented.
 import KvellStandIn from 'c/kvellStandIn';
-import { planDay, standInPieces, standInOptions, standInCovers, standInBlockIds, absentAllDay, groupStandInOptions, groupCoverOptions } from 'c/coverageRules';
+import { planDay, standInPieces, standInOptions, standInCovers, standInBlockIds, absentAllDay, groupStandInOptions, groupCoverOptions } from 'kvell-test/testRules';
 import { toDoorSteps } from 'c/kvellRecords';
 import { describeChange } from 'c/kvellChangeWords';
 import { draftsFor, standInWords } from 'c/kvellMessages';

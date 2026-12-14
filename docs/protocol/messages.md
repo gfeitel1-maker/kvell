@@ -4,7 +4,7 @@ Part of [Kvell's protocol](README.md). Teachers are told when a change moves the
 each message, and the admin reviews, changes and sends it (D30); how it goes depends on the center's
 channels (D29, D86). The coverage rules' R18 and R19 ([../rules.md](../rules.md)) are built by these
 statements. Who a change moves and what to say is worked out in plain JavaScript
-(`kvellMessages`, on top of `coverageRules`), so the Windows version can reuse it.
+(`kvellMessages`, on top of the rules' doorway `kvellRules`), so the Windows version can reuse it.
 
 A center can change the wording each kind of Kvell's drafts starts from, and keep ready-made
 messages of its own that it writes to any teachers (D116, MSG-44 to MSG-50). Both use fill-in

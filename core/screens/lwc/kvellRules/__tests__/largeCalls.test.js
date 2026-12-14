@@ -11,7 +11,7 @@ import {
     standInCovers,
     standInBlockIds,
     absentAllDay
-} from 'c/coverageRules';
+} from 'kvell-test/testRules';
 import { smallCenter, programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 const OUT = { id: 'ab-ana', teacherId: 't-ana', date: MONDAY, start: null, end: null, reason: 'Sick' };

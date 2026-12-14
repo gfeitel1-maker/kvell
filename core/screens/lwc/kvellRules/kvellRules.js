@@ -157,12 +157,21 @@ export function planDay(data, date) {
     return kept(data, 'planDay', [date], () => askAbout('planDay', data, date));
 }
 
+/** An answer every screen shares, frozen all through, so no screen can change it for the others. */
+function frozen(x) {
+    if (x && typeof x === 'object' && !Object.isFrozen(x)) {
+        for (const v of Object.values(x)) frozen(v);
+        Object.freeze(x);
+    }
+    return x;
+}
+
 export function usualRoomBlocks(data, date) {
-    return kept(data, 'usualRoomBlocks', [date], () => askAbout('usualRoomBlocks', data, date));
+    return kept(data, 'usualRoomBlocks', [date], () => frozen(askAbout('usualRoomBlocks', data, date)));
 }
 
 export function usualDay(data, date) {
-    return kept(data, 'usualDay', [date], () => askAbout('usualDay', data, date));
+    return kept(data, 'usualDay', [date], () => frozen(askAbout('usualDay', data, date)));
 }
 
 export function nextOpenDay(data, date) {

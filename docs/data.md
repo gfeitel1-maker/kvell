@@ -123,7 +123,7 @@ Three steps, each in one place:
    writes them: saves, the preview's records (`core/preview/asRecords.js`) and the demo loader
    (`core/preview/demoRecords.js`) all go through it. `salesforce/metadata.test.js` checks that every
    field `toCenterData` reads is one `loadCenter` queries.
-3. **`coverageRules.planDay(data, date)`** works out the day.
+3. **`planDay(data, date)`**, asked of the rules through `kvellRules`, works out the day.
 
 Kvell on one computer and on Cloudflare hold the same Salesforce-shaped records in the in-memory door
 (`core/door/memoryDoor.js`), and `core/door/host.js` answers step 1 from them, so steps 2 and 3 are the

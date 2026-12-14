@@ -12,13 +12,14 @@
  *
  * recorded.json holds, for seeds 1, 2 and 3 with 1,000 centers each, a fingerprint of every center's
  * questions and one of each question's answers about it. They were recorded while both rules were here,
- * with every answer from Rust checked against JavaScript's (`--record`): equal, or the one deliberate
- * difference for misshapen records (core/engine/rules/cases/README.md, "Misshapen records": a list sent as
- * text, which Rust refuses with a TypeError). A recorded seed's answers must match them: a difference
- * names the center and the question and shows what Rust answers now. If the questions asked no longer
- * match, centers.mjs or this file changed what they ask, and the recording can't say anything: both are
- * kept as they are. Only a deliberate change to the rules records again, from Rust, and its pull request
- * says which answers changed and why (this run lists them).
+ * every answer from Rust checked against JavaScript's (`--record`, in the commit that added
+ * recorded.json): equal, or the one deliberate difference for misshapen records
+ * (core/engine/rules/cases/README.md, "Misshapen records": a list sent as text, which Rust refuses with a
+ * TypeError). A recorded seed's answers must match them: a difference names the center and the question
+ * and shows what Rust answers now. If the questions asked no longer match, centers.mjs or this file
+ * changed what they ask, and the recording can't say anything: both are kept as they are. Only a
+ * deliberate change to the rules records again (`--record`, now from Rust alone), and its pull request
+ * says which answers changed and why (the run lists them).
  *
  * Any other seed has no recording: it is asked to find a question that breaks the engine (a `stopped`
  * error), which fails the run, and nothing else is compared (the nightly run, compare-nightly.yml).
@@ -54,9 +55,6 @@ const wasmPath = flag('wasm', path.join(root, 'core/engine/target/wasm32-unknown
 const record = process.argv.includes('--record');
 const RECORDED = path.join(here, 'recorded.json');
 const recorded = fs.existsSync(RECORDED) ? JSON.parse(fs.readFileSync(RECORDED, 'utf8')) : { seeds: {} };
-// While both rules are here, a recording checks every answer from Rust against JavaScript's.
-const JS_RULES = path.join(root, 'core/screens/lwc/coverageRules/coverageRules.js');
-const js = record && fs.existsSync(JS_RULES) ? await import(JS_RULES) : null;
 const bytes = fs.readFileSync(wasmPath);
 let engine = await startEngine(bytes);
 
@@ -80,21 +78,19 @@ const fingerprint = (text) => createHash('sha256').update(text).digest('base64')
 
 const differences = [];
 const asked = Object.fromEntries(QUESTIONS.map((q) => [q, 0]));
-const refusedWhereAnswered = {};
 let total = 0;
 let broken = 0;
 
 /** A difference, shown from a little before where the two answers part. */
-function difference(where, question, args, javascript, rust) {
+function difference(where, question, args, want, rust) {
     let i = 0;
-    while (i < javascript.length && javascript[i] === rust[i]) i++;
+    while (i < want.length && want[i] === rust[i]) i++;
     const from = Math.max(0, i - 300);
     const cut = (text) => `${from ? '…' : ''}${text.slice(from, i + 300)}${text.length > i + 300 ? '…' : ''}`;
-    return { where, question, args: args.length > 2000 ? `${args.slice(0, 2000)}…` : args, javascript: cut(javascript), rust: cut(rust) };
+    return { where, question, args: args.length > 2000 ? `${args.slice(0, 2000)}…` : args, want: cut(want), rust: cut(rust) };
 }
 
 const BROKE = Symbol('the engine stopped');
-const TYPE_ERROR = 'throws {"name":"TypeError","kind":null}';
 
 /**
  * One center's questions and answers, as they are asked: `asks` is every question with what it was
@@ -106,11 +102,9 @@ function sheet() {
 
 /**
  * Asks Rust one question and gives back its answer (undefined when it threw); `held` is the token for the
- * records when one argument is them. While recording with JavaScript here, the answer must be
- * JavaScript's too; `breaks` are the ways the center was misshapen (none for most): Rust may refuse with a
- * TypeError where JavaScript does otherwise only when every break is a list sent as text.
+ * records when one argument is them.
  */
-function compare(where, page, question, args, held, breaks) {
+function compare(where, page, question, args, held) {
     asked[question]++;
     total++;
     let answer;
@@ -121,22 +115,10 @@ function compare(where, page, question, args, held, breaks) {
     if (page.shown[question].length < 3) page.shown[question].push(`${question}(${written.length > 600 ? `${written.slice(0, 600)}…` : written})\n    ${have.length > 600 ? `${have.slice(0, 600)}…` : have}`);
     if (have.startsWith('stopped')) {
         broken++;
-        differences.push({ where, question, args: written.slice(0, 2000), javascript: 'an answer or a refusal', rust: have });
+        differences.push({ where, question, args: written.slice(0, 2000), expected: 'Expected', want: 'an answer or a refusal', rust: have });
         // A fresh engine for the next center; this one's questions end here.
         engine = startEngineNow(new WebAssembly.Module(bytes));
         throw BROKE;
-    }
-    if (js) {
-        const want = outcome(() => js[question](...args));
-        // Equal includes two TypeErrors whatever their words: a TypeError's words aren't compared.
-        if (want !== have) {
-            if (breaks.length && breaks.every((b) => b === 'listAsText') && have === TYPE_ERROR) {
-                // Rust refuses the list sent as text; JavaScript reads it letter by letter and answers, or
-                // refuses later for another reason (a room it then can't find).
-                const key = want.startsWith('throws') ? `${question} (JavaScript ${JSON.parse(want.slice(7)).name})` : question;
-                refusedWhereAnswered[key] = (refusedWhereAnswered[key] ?? 0) + 1;
-            } else differences.push(difference(where, question, written, want, have));
-        }
     }
     return answer;
 }
@@ -187,7 +169,7 @@ for (const seed of seeds) {
         try {
             const token = engine.hold(data);
             const withData = (at) => ({ at, token });
-            const ask = (question, args, held) => compare(where, page, question, args, held, breaks);
+            const ask = (question, args, held) => compare(where, page, question, args, held);
             const list = (key) => (Array.isArray(data[key]) ? data[key].filter((x) => x && typeof x === 'object') : []);
             const specialDays = Array.isArray(data.center?.specialDays) ? data.center.specialDays.filter((x) => x && typeof x === 'object') : [];
             const busy = list('absences').map((a) => a.date);
@@ -283,13 +265,11 @@ const seconds = ((Date.now() - started) / 1000).toFixed(1);
 console.log(`${cases} cases through the WebAssembly build; ${centers * seeds.length} random centers (${misshapen} misshapen), ${total} questions in ${seconds}s.`);
 console.log(`Asked: ${Object.entries(asked).map(([q, n]) => `${q} ${n}`).join(', ')}`);
 console.log(`Came up: ${Object.entries(seen).map(([k, n]) => `${k} ${n}`).join(', ')}`);
-const refusals = Object.entries(refusedWhereAnswered);
-if (refusals.length) console.log(`Lists sent as text that Rust refused, where JavaScript answered or refused otherwise (allowed): ${refusals.map(([q, n]) => `${q} ${n}`).join(', ')}`);
 const unasked = QUESTIONS.filter((q) => !asked[q]);
-if (engine.heldCount() !== 0) differences.push({ where: 'memory', question: 'release', args: '', javascript: '0 held', rust: `${engine.heldCount()} held` });
-if (unasked.length) differences.push({ where: 'coverage', question: unasked.join(', '), args: '', javascript: 'asked', rust: 'never asked' });
+if (engine.heldCount() !== 0) differences.push({ where: 'memory', question: 'release', args: '', want: '0 held', rust: `${engine.heldCount()} held` });
+if (unasked.length) differences.push({ where: 'coverage', question: unasked.join(', '), args: '', want: 'asked', rust: 'never asked' });
 const rare = Object.entries(seen).filter(([, n]) => n < 20);
-if (centers * seeds.length >= 500 && rare.length) differences.push({ where: 'the made-up centers', question: rare.map(([k]) => k).join(', '), args: '', javascript: 'at least 20 times', rust: rare.map(([, n]) => n).join(', ') });
+if (centers * seeds.length >= 500 && rare.length) differences.push({ where: 'the made-up centers', question: rare.map(([k]) => k).join(', '), args: '', want: 'at least 20 times', rust: rare.map(([, n]) => n).join(', ') });
 if (broken) console.log(`${broken} questions stopped the engine.`);
 if (record) {
     if (differences.length === 0) {
@@ -301,17 +281,17 @@ if (record) {
             seeds: seedsKept
         };
         fs.writeFileSync(RECORDED, `${JSON.stringify(file, null, 0).replace(/("seeds":\{|\],)/g, '$1\n')}\n`);
-        console.log(`Recorded ${Object.values(lines).reduce((t, l) => t + l.length, 0)} centers${js ? ', every answer checked against the rules in JavaScript' : ''}: ${path.relative(root, RECORDED)}.`);
+        console.log(`Recorded ${Object.values(lines).reduce((t, l) => t + l.length, 0)} centers: ${path.relative(root, RECORDED)}.`);
     }
 } else {
     const recordedSeeds = seeds.filter((seed) => recorded.seeds[seed]);
     if (recordedSeeds.length) console.log(`${checkedCenters} centers of seeds ${recordedSeeds.join(', ')} held to the recorded answers.`);
     if (recordedSeeds.length && JSON.stringify(recorded.questions) !== JSON.stringify(QUESTIONS)) drifted.push('the list of questions');
-    if (drifted.length) differences.push({ where: drifted.slice(0, 5).join('; '), question: 'what was asked', args: '', javascript: 'the questions recorded', rust: `other questions (${drifted.length} centers): centers.mjs or compare.mjs changed what they ask, and the recording can no longer say anything; put them back` });
+    if (drifted.length) differences.push({ where: drifted.slice(0, 5).join('; '), question: 'what was asked', args: '', want: 'the questions recorded', rust: `other questions (${drifted.length} centers): centers.mjs or compare.mjs changed what they ask, and the recording can no longer say anything; put them back` });
 }
-for (const c of changed) differences.push({ where: c.where, question: c.question, args: '', expected: 'Recorded', javascript: 'other answers (only their fingerprint is kept)', rust: `\n    ${c.shown.join('\n    ')}` });
+for (const c of changed) differences.push({ where: c.where, question: c.question, args: '', expected: 'Recorded', want: 'other answers (only their fingerprint is kept)', rust: `\n    ${c.shown.join('\n    ')}` });
 if (differences.length) {
-    for (const d of differences.slice(0, 10)) console.log(`\n${d.where}: ${d.question}(${d.args})\n  ${d.expected ?? 'JavaScript'}: ${d.javascript}\n  Rust:       ${d.rust}`);
+    for (const d of differences.slice(0, 10)) console.log(`\n${d.where}: ${d.question}(${d.args})\n  ${d.expected ?? 'Expected'}: ${d.want}\n  Rust:       ${d.rust}`);
     console.log(`\n${differences.length} differences. Run again with:`);
     for (const seed of seeds) console.log(`  ${rerun(seed)}`);
     process.exit(1);

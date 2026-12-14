@@ -54,8 +54,9 @@ Paths here are relative to the kvell repo (or the worktree you are in).
   (`salesforce/skills/deploy-to-org`, step 2), its result written on the pull request. Merge only when
   every GitHub check has passed on the pull request's latest commit and an independent review is done,
   with `--match-head-commit` on that commit.
-- The coverage rules live in `core/screens/lwc/coverageRules/` as plain JavaScript with
-  no Salesforce imports, so Part B (Windows) can reuse them. Keep it that way.
+- The coverage rules live in `core/engine/rules` (Rust), built as WebAssembly into the static resource
+  `core/screens/staticresources/kvellRules.resource` (`npm run rules:build`), which every part ships;
+  screens ask them only through `core/screens/lwc/kvellRules`. Keep them free of any platform's code.
 - Kvell behaves by its protocol (`docs/protocol/README.md`): numbered statements of what happens,
   who is allowed where and what actions can be taken, with the coverage rules (`docs/rules.md`)
   as its COVER part. Every statement in force needs a test that names its ID;

@@ -1,4 +1,4 @@
-import { planDay } from 'c/coverageRules';
+import { planDay } from 'kvell-test/testRules';
 import { placesById, placeName, isProgram, programWhere, comparePlaces, sortPlaces, inPlaceOrder, nextPlaceUnder, coverPlaceId, coverPlaceFields, NO_NAME } from 'c/coveragePlaces';
 
 import { programCenter, MONDAY } from 'kvell-test/testCenters';

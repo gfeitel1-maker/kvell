@@ -1,4 +1,4 @@
-import { programWhere, absentAllDay, standInCovers, standInBlockIds, everyFewWeeks, whyClosed, planDay, nextOpenDay, problemSubjects, usualDay, usualRoomBlocks, standInPieces, standInOptions } from 'c/coverageRules';
+import { programWhere, absentAllDay, standInCovers, standInBlockIds, everyFewWeeks, whyClosed, planDay, nextOpenDay, problemSubjects, usualDay, usualRoomBlocks, standInPieces, standInOptions } from 'kvell-test/testRules';
 
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 

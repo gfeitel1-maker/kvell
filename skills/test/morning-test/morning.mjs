@@ -14,14 +14,17 @@
 // It counts clicks, keystrokes, screens and seconds, writes down every moment the admin needed
 // something the screen didn't say, saves a screenshot per step, and checks the end state against
 // the coverage rules themselves. Nothing is saved anywhere: the preview forgets on reload.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { startChrome, sleep } from '../../tools/browser.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { planDay } from '../../../core/screens/lwc/coverageRules/coverageRules.js';
+import { startEngine } from '../../../core/screens/lwc/kvellEngine/kvellEngine.js';
 import { exampleCenter } from '../../../core/preview/centers/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
+// The coverage rules themselves: the build every part ships (core/screens/staticresources/kvellRules.resource).
+const rules = await startEngine(readFileSync(join(here, '..', '..', '..', 'core', 'screens', 'staticresources', 'kvellRules.resource')));
+const planDay = (data, date) => rules.ask('planDay', data, date);
 const out = process.argv[2] || join(here, '..', '..', '..', '.shots', 'morning');
 const W = Number(process.argv[3] || 1440), H = Number(process.argv[4] || 900);
 const PORT = process.env.PORT || '5310';

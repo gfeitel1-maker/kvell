@@ -37,7 +37,6 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 
 | Module (`core/screens/lwc/`) | What it does |
 |---|---|
-| `coverageRules` | The rules in JavaScript, compared with the rules in Rust (`core/engine`) until they are removed (the Rust plan, step 2): plans a day, lists cover options, says what a problem is about |
 | `kvellRules` | The rules' one doorway: every screen and the connector ask the rules through it, and wait for `rulesReady()` before the first screen draws. It runs the rules in Rust, built as WebAssembly (the static resource `kvellRules`, in `core/screens/staticresources/`). Its questions about a center's records are a few large calls (`planDay`, `coverFor`, `standInFor`, …); the rest are small, given one record. Plain date and time helpers are `kvellDateTime`'s own |
 | `kvellEngine` | The page's side of the rules as WebAssembly: starts them and passes questions and answers across. Only `kvellRules` uses it |
 | `kvellRecords` | Salesforce records to the rules input (`docs/data.md`), and a change as steps for Kvell's door. The only code that knows field names |
@@ -50,7 +49,7 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 | `kvellCoverPanel` | Assign cover: everyone, grouped by the facts and alphabetical within each group, with facts and effects |
 | `kvellStandIn` | A whole-day stand-in on Today: the day the person would take, everyone who could, with plain facts and never ranked, Put in and Take out (R38) |
 | `kvellCoverSession` | Assign cover's conversation without a screen: the change sent, what each answer says, what is offered next (grid and Today's phone sheet) |
-| `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain JavaScript on top of `coverageRules`, reused by the Windows version |
+| `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain JavaScript on top of `kvellRules`, reused by the Windows version |
 | `kvellToSend` | To send: the drafted messages to review, change and send, and the last 30 days sent and failed |
 | `kvellWhere` | Where a teacher is and why, worded once in the center's words for every screen, the messages and the connector |
 | `kvellWords`, `kvellStyles` | The center's words (with its plurals and counts: "3 teachers"), and the one visual system |

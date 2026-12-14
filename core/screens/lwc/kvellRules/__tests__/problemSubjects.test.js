@@ -1,4 +1,4 @@
-import { planDay, problemSubjects, PROBLEM_KINDS } from 'c/coverageRules';
+import { planDay, problemSubjects, PROBLEM_KINDS } from 'kvell-test/testRules';
 import { smallCenter, awkwardCenter, MONDAY } from 'kvell-test/testCenters';
 
 describe('what a problem is about', () => {

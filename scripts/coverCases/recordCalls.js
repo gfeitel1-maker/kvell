@@ -25,8 +25,9 @@ global.mockCalledFromTest = (stack) => {
     return Boolean(first) && /\/__tests__\/|\/scripts\/[^/]+\.test\.js/.test(first);
 };
 
-jest.mock('c/coverageRules', () => {
-    const real = jest.requireActual('c/coverageRules');
+// The rules as the tests ask them (core/preview/testRules): the rules in Rust, through their doorway or directly.
+jest.mock('kvell-test/testRules', () => {
+    const real = jest.requireActual('kvell-test/testRules');
     const names = require('./questions');
     const remember = (value, call, seen = 0) => {
         if (value === null || typeof value !== 'object' || global.mockAnswers.has(value) || seen > 50000) return seen;

@@ -1,4 +1,4 @@
-import { planDay, usualDay } from 'c/coverageRules';
+import { planDay, usualDay } from 'kvell-test/testRules';
 import { smallCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // usualDay: a day's hours and who its usual plan schedules, read without planning its coverage, for

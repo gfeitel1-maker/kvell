@@ -1,6 +1,6 @@
 import { toCenterData, wallClock, toRecordFields, apiNameOf } from 'c/kvellRecords';
 import { describeChange } from 'c/kvellChangeWords';
-import { planDay } from 'c/coverageRules';
+import { planDay } from 'kvell-test/testRules';
 
 // Made-up records shaped the way the Apex loader returns them. Every name is invented.
 const MONDAY = '2026-12-07';

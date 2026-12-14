@@ -1,4 +1,4 @@
-import { planDay, coverOptions, programDayDates, programDayOccurs } from 'c/coverageRules';
+import { planDay, coverOptions, programDayDates, programDayOccurs } from 'kvell-test/testRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { programLine, daySummary, problemStretches, problemWords } from 'c/kvellGrid';
 import { placeName, placesById, sortPlaces } from 'c/coveragePlaces';
