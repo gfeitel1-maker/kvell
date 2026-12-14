@@ -1,6 +1,8 @@
 /*
  * Setup's one status line while several saves are out: a section, a special day's editor, the saves
- * of editors since closed, and removals (SHOW-134). Every name here is invented.
+ * of editors since closed, and removals. In one editor session (kvellEditorSession), "Saved." never
+ * stands while a save waits ("Saving…") or one isn't saved and isn't dealt with (its words), until it
+ * is opened again (SHOW-134). Every name here is invented.
  */
 import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
@@ -77,24 +79,28 @@ afterEach(() => {
 });
 
 describe('SHOW-134 Setup\'s status line while several saves are out', () => {
-    test('SETUP-7 SHOW-134 a special day\'s save refused after its editor closed, then the center saved', async () => {
+    test('SETUP-7 SHOW-134 a special day\'s save refused after its editor closed, then the center saved: the refusal stays until it is opened again', async () => {
         const el = render();
         await changeStaffTraining(el);
         await click(el, '[data-action="close-special"]');
         await answer(el, 0, center(), false);
         expect(status(el)).toBe("Staff day wasn't saved. Open it again to finish.");
         await saveCenterName(el, 1, center());
-        expect(status(el)).toBe('Saved.');
+        expect(status(el)).toBe("Staff day wasn't saved. Open it again to finish.");
+        await open(el, 'special');
+        await click(el, '[data-edit="s-new"]');
+        expect(status(el)).not.toBe("Staff day wasn't saved. Open it again to finish.");
     });
 
-    test('SETUP-7 SHOW-134 a special day refused while open, then closed, then the center saved', async () => {
+    test('SETUP-7 SHOW-134 a special day refused while open, then closed, then the center saved: the line says which wasn\'t saved', async () => {
         const el = render();
         await changeStaffTraining(el);
         await answer(el, 0, center(), false);
         expect(status(el)).toBe("Staff day wasn't saved.");
         await click(el, '[data-action="close-special"]');
+        expect(status(el)).toBe("Staff day wasn't saved. Open it again to finish.");
         await saveCenterName(el, 1, center());
-        expect(status(el)).toBe('Saved.');
+        expect(status(el)).toBe("Staff day wasn't saved. Open it again to finish.");
     });
 
     test('SETUP-7 SHOW-134 the center saved while a removal still waits: "Saving…"', async () => {
