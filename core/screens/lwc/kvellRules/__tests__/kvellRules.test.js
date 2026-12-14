@@ -248,6 +248,88 @@ describe('the doorway holds a few data sets, and starts the rules again when the
         expect(rules.planDay(sets[failsAt], MONDAY).date).toBe(MONDAY);
     });
 
+    test('ACT-2 screens are drawn again a moment after the rules started again at once, never in a loop', async () => {
+        const { smallCenter, MONDAY } = require('kvell-test/testCenters');
+        let traps = 1;
+        jest.doMock('c/kvellEngine', () => {
+            const real = jest.requireActual('c/kvellEngine');
+            return {
+                ...real,
+                startEngineNow: (module) => {
+                    const engine = real.startEngineNow(module);
+                    return {
+                        ...engine,
+                        ask: (...args) => {
+                            if (traps > 0) {
+                                traps--;
+                                throw Object.assign(new Error('The rules stopped working (x).'), { stopped: true });
+                            }
+                            return engine.ask(...args);
+                        }
+                    };
+                }
+            };
+        });
+        const rules = require('c/kvellRules');
+        const data = smallCenter();
+        const drawn = [];
+        const draw = () => {
+            try {
+                drawn.push(rules.isUsableRatio(4) ? 'answered' : 'no');
+            } catch (e) {
+                drawn.push(e.stopped ? 'stopped' : 'not ready');
+            }
+        };
+        rules.onRulesBack(draw);
+        // A screen's drawing that meets two failures: told once, a moment later, not during it.
+        draw();
+        traps = 1;
+        expect(() => rules.planDay(data, MONDAY)).toThrow('stopped');
+        expect(drawn).toEqual(['stopped']);
+        await Promise.resolve();
+        expect(drawn).toEqual(['stopped', 'answered']);
+        // Records that make the rules fail every time: drawn again once, never in a loop.
+        traps = Infinity;
+        expect(() => rules.dayStatus(null)).toThrow('stopped');
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+        expect(drawn).toEqual(['stopped', 'answered', 'stopped']);
+    });
+
+    test('ACT-2 a screen whose redraw fails stops no other, and never makes rulesReady() fail', async () => {
+        let now = 0;
+        let traps = 1;
+        jest.doMock('c/kvellEngine', () => {
+            const real = jest.requireActual('c/kvellEngine');
+            const trapping = (engine) => ({
+                ...engine,
+                ask: (...args) => {
+                    if (traps > 0) {
+                        traps--;
+                        throw Object.assign(new Error('The rules stopped working (x).'), { stopped: true });
+                    }
+                    return engine.ask(...args);
+                }
+            });
+            return {
+                ...real,
+                startEngineNow: (module) => {
+                    if (++now > 1) throw new RangeError('too large to start at once');
+                    return trapping(real.startEngineNow(module));
+                },
+                startEngine: async (module) => trapping(real.startEngineNow(module))
+            };
+        });
+        const rules = require('c/kvellRules');
+        const drawn = [];
+        rules.onRulesBack(() => {
+            throw new Error('a screen that fails to draw');
+        });
+        rules.onRulesBack(() => drawn.push(rules.isUsableRatio(4)));
+        expect(() => rules.isUsableRatio(4)).toThrow('stopped');
+        await expect(rules.rulesReady()).resolves.toBeUndefined();
+        expect(drawn).toEqual([true]);
+    });
+
     test('a page that can\'t start the rules at once starts them the waiting way, once, and says so if that fails', async () => {
         const { smallCenter, MONDAY } = require('kvell-test/testCenters');
         let starts = 0;
