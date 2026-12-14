@@ -66,6 +66,19 @@ describe('SHOW-134 LEAVE-16 Record absence opened afresh over a new absence not 
         expect(note(el)).toBe(DOV_KEPT);
     });
 
+    test('LEAVE-16 SHOW-134 the earlier absence kept survives leaving the screen and coming back', async () => {
+        const el = render();
+        await typed(el, false);
+        el.teacherId = 't-ana';
+        await flush();
+        el.remove();
+        const again = render();
+        await flush();
+        expect(note(again)).toBe(DOV_KEPT);
+        await click(again, '.note [data-action="bring-back"]');
+        expect(chosen(again)).toBe('t-dov');
+    });
+
     test('LEAVE-16 an empty Record absence opened afresh says nothing and keeps nothing', async () => {
         const el = render();
         el.teacherId = 't-ana';

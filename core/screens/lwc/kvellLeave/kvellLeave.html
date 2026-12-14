@@ -17,6 +17,7 @@
             <div lwc:if={noteText} class="kv-card kv-surface kv-status note kv-focus" role="status" tabindex="-1">
                 <span>{noteText}</span>
                 <button lwc:if={noteDate} class="kv-link kv-link_forward kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
+                <button lwc:if={earlier} class="kv-link kv-focus" data-action="bring-back" onclick={bringBack}>Bring it back</button>
             </div>
 
             <!--
