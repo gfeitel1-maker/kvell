@@ -939,3 +939,71 @@ describe('SHOW-156 SHOW-158 D155 the Calendar lists the special programs\' setup
         expect(css).toMatch(/\.kv-side-needs \{\s*order: -1;/);
     });
 });
+
+describe('SETUP-42 SHOW-134 a program or placing refused and put away stays said until it is opened again', () => {
+    test('SETUP-42 SHOW-134 a program refused and put away: said, a later save doesn\'t replace it, and opening it again ends it', async () => {
+        const el = render();
+        const sent = tokenedSaves(el);
+        await click(el, '[data-program="p-gym"]');
+        await type($(el, '[data-program="place"]'), 'Big gym', 'change');
+        await answer(el, center(), false);
+        await click(el, '[data-program="p-club"]');
+        expect(text(el, '.kv-status')).toBe("Saturday Family Gym wasn't saved. Open it again to finish.");
+        await type($(el, '[data-program="name"]'), 'Club', 'change');
+        expect(sent()).toHaveLength(2);
+        await answer(el, center({ programs: [GYM, { ...CLUB, name: 'Club' }] }));
+        expect(text(el, '.kv-status')).toBe("Saturday Family Gym wasn't saved. Open it again to finish.");
+        await click(el, '[data-program="p-gym"]');
+        expect(text(el, '.kv-status')).not.toBe("Saturday Family Gym wasn't saved. Open it again to finish.");
+    });
+
+    test('SETUP-42 SHOW-134 a placing refused and closed: said until the same day places again', async () => {
+        const el = render();
+        await click(el, '.day[data-date="2026-12-16"]');
+        await click(el, '[data-action="place-program"]');
+        await choose($(el, '[data-place="programId"]'), 'p-gym');
+        await click(el, '[data-action="place-it"]');
+        await answer(el, center(), false);
+        await click(el, '[data-action="close-placing"]');
+        expect(text(el, '.kv-status')).toBe("Saturday Family Gym on Wed, Dec 16 wasn't saved. Open it again to finish.");
+        await click(el, '[data-action="place-program"]');
+        expect(text(el, '.kv-status')).not.toBe("Saturday Family Gym on Wed, Dec 16 wasn't saved. Open it again to finish.");
+    });
+
+    test('SETUP-42 SHOW-134 a program closed while its save waits: "Saved." once answered yes, or said not saved, kept to open again', async () => {
+        const el = render();
+        const sent = tokenedSaves(el);
+        await click(el, '[data-program="p-gym"]');
+        await type($(el, '[data-program="place"]'), 'Big gym', 'change');
+        await click(el, '[data-program="p-club"]');
+        await answer(el, center({ programs: [{ ...GYM, place: 'Big gym' }, CLUB] }));
+        expect(text(el, '.kv-status')).toBe('Saved.');
+        await click(el, '[data-program="p-gym"]');
+        await type($(el, '[data-program="place"]'), 'Hall', 'change');
+        expect(sent()).toHaveLength(2);
+        await click(el, '[data-program="p-club"]');
+        await answer(el, center({ programs: [{ ...GYM, place: 'Big gym' }, CLUB] }), false);
+        expect(text(el, '.kv-status')).toBe("Saturday Family Gym wasn't saved. Open it again to finish.");
+        await click(el, '[data-program="p-gym"]');
+        expect($(el, '[data-program="place"]').value).toBe('Hall');
+        expect(text(el, '.kv-status')).not.toBe("Saturday Family Gym wasn't saved. Open it again to finish.");
+    });
+
+    test('SETUP-42 SHOW-134 a placing closed while its save waits: said not saved once refused, and kept for the same day', async () => {
+        const el = render();
+        const sent = tokenedSaves(el);
+        await click(el, '.day[data-date="2026-12-16"]');
+        await click(el, '[data-action="place-program"]');
+        await choose($(el, '[data-place="programId"]'), 'p-gym');
+        await click(el, '[data-action="place-it"]');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-placing"]');
+        expect(text(el, '.kv-status')).toBe('Saving…');
+        await answer(el, center(), false);
+        expect(text(el, '.kv-status')).toBe("Saturday Family Gym wasn't saved. Open it again to finish.");
+        await click(el, '[data-action="place-program"]');
+        expect($(el, '[data-place="programId"]').value).toBe('p-gym');
+        expect(text(el, '.kv-status')).not.toBe("Saturday Family Gym wasn't saved. Open it again to finish.");
+    });
+});
+

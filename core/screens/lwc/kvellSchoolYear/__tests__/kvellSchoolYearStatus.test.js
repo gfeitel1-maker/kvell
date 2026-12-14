@@ -125,3 +125,28 @@ describe('SHOW-134 the Calendar\'s status line while several saves are out', () 
         expect(status(el)).toBe('Saved Late start.');
     });
 });
+
+describe('SETUP-42 SHOW-134 a new special day made after its editor closed, with a change kept after it', () => {
+    test('SETUP-42 SHOW-134 "Your last change … isn\'t saved yet" is said, and goes once the day made is opened and saved', async () => {
+        const el = render();
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow');
+        await click(el, '[data-save="special"]');
+        expect(sent(el)).toHaveLength(1);
+        // Changed while the add waits, then closed: the change is kept for the day once made.
+        await type($(el, '[data-special="label"]'), 'Snow day');
+        await click(el, '[data-action="close-special"]');
+        const made = center();
+        made.center.specialDays.push({ id: 's-snow', date: '2026-12-08', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: [] });
+        await answer(el, 0, made);
+        expect(status(el)).toBe("Your last change to Snow isn't saved yet. Open it again to finish.");
+        await click(el, '[data-change="s-snow"]');
+        expect($(el, '[data-special="label"]').value).toBe('Snow day');
+        // Opened, the change kept goes to the day made; once saved, nothing is left unsaved.
+        expect(sent(el)).toHaveLength(2);
+        made.center.specialDays = made.center.specialDays.map((x) => (x.id === 's-snow' ? { ...x, label: 'Snow day' } : x));
+        await answer(el, 1, made);
+        expect(status(el)).toBe('Saved Snow day.');
+    });
+});
