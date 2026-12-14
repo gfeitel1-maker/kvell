@@ -411,8 +411,10 @@ impl Ctx {
 }
 
 pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx> {
-    if data.is_nullish() {
-        return Err(Thrown::type_error("no records"));
+    // The records are a record (or a list, which JavaScript lets through as one): missing records, or
+    // records given as a text, a number or true/false, are refused as the rules in JavaScript refuse them.
+    if !matches!(data, Value::Object(_) | Value::Array(_)) {
+        return Err(Thrown::type_error("records that aren't a record"));
     }
     let center = data
         .get("center")

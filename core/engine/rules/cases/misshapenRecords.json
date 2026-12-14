@@ -1048,6 +1048,246 @@
    ],
    "ask": "planDay",
    "with": [
+    "x",
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "usualDay",
+   "with": [
+    "x",
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "usualRoomBlocks",
+   "with": [
+    "x",
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    "x",
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "planDay",
+   "with": [
+    "",
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "usualDay",
+   "with": [
+    "",
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "usualRoomBlocks",
+   "with": [
+    "",
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    "",
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "planDay",
+   "with": [
+    5,
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "usualDay",
+   "with": [
+    5,
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "usualRoomBlocks",
+   "with": [
+    5,
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    5,
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "planDay",
+   "with": [
+    true,
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "usualDay",
+   "with": [
+    true,
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "usualRoomBlocks",
+   "with": [
+    true,
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    true,
+    "2026-12-07"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "a day planned from records not shaped as docs/data.md says is refused R12 records that are missing are refused, and so is a day with nothing to plan",
+   "rules": [
+    "R12"
+   ],
+   "ask": "planDay",
+   "with": [
     {
      "$center": "97b9c77507"
     },

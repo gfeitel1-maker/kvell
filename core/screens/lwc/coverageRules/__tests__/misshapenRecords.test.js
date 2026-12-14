@@ -1,4 +1,4 @@
-import { programWhere, absentAllDay, standInCovers, standInBlockIds, everyFewWeeks, whyClosed, planDay, nextOpenDay, problemSubjects } from 'c/coverageRules';
+import { programWhere, absentAllDay, standInCovers, standInBlockIds, everyFewWeeks, whyClosed, planDay, nextOpenDay, problemSubjects, usualDay, usualRoomBlocks } from 'c/coverageRules';
 
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
@@ -41,6 +41,12 @@ describe('a day planned from records not shaped as docs/data.md says is refused'
         expect(() => planDay(null, MONDAY)).toThrow(TypeError);
         expect(() => planDay(undefined, MONDAY)).toThrow(TypeError);
         expect(() => nextOpenDay(null, MONDAY)).toThrow(TypeError);
+        for (const records of ['x', '', 5, true]) {
+            expect(() => planDay(records, MONDAY)).toThrow(TypeError);
+            expect(() => usualDay(records, MONDAY)).toThrow(TypeError);
+            expect(() => usualRoomBlocks(records, MONDAY)).toThrow(TypeError);
+            expect(() => nextOpenDay(records, MONDAY)).toThrow(TypeError);
+        }
         const data = smallCenter();
         data.teachers = [...data.teachers, null];
         expect(() => planDay(data, MONDAY)).toThrow(TypeError);
