@@ -1,13 +1,15 @@
 /*
  * The two routes that open Record absence afresh for the admin (a teacher sent to Time off, and
- * Today's "Record absence"), when a new absence typed there isn't saved: what happens to that work
- * (SHOW-134, D108). Every name here is invented.
+ * Today's "Record absence"), when a new absence typed there isn't saved: that work is kept, the note
+ * says so, and "Bring it back" opens it again (SHOW-134, D108). Every name here is invented.
  */
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
 import { MONDAY } from 'kvell-test/testCenters';
 import { render, $, text, click, setField, option } from './leaveKit';
 
 const note = (el) => ($(el, '.note span') ? text($(el, '.note span')) : '');
+const chosen = (el) => $(el, '[data-panel="record"] [data-field="teacherId"]').dataset.chosen;
+const DOV_KEPT = "Dov Test's absence on Mon, Dec 7 isn't recorded yet. Bring it back to finish it.";
 
 /** Dov Test's new absence on Monday typed into Record absence; pressed when `press`. */
 async function typed(el, press) {
@@ -26,7 +28,7 @@ afterEach(() => {
 });
 
 describe('SHOW-134 LEAVE-16 Record absence opened afresh over a new absence not saved', () => {
-    test('LEAVE-16 SHOW-134 refused, then a teacher sent here: the note says it was cleared and to record it again', async () => {
+    test('LEAVE-16 SHOW-134 refused, then a teacher sent here: the form is theirs, the earlier one is kept and said, and Bring it back opens it', async () => {
         const el = render();
         const sent = saves(el);
         await typed(el, true);
@@ -34,22 +36,40 @@ describe('SHOW-134 LEAVE-16 Record absence opened afresh over a new absence not 
         await flush();
         el.teacherId = 't-ana';
         await flush();
-        expect(note(el)).toBe("Dov Test's absence on Mon, Dec 7 wasn't saved, and its form was cleared for this one. Record it again if it's still needed.");
-        expect($(el, '[data-panel="record"] [data-field="teacherId"]').dataset.chosen).toBe('t-ana');
+        expect([note(el), chosen(el)]).toEqual([DOV_KEPT, 't-ana']);
+        await click(el, '.note [data-action="bring-back"]');
+        expect([chosen(el), $(el, '[data-panel="record"] [data-field="date"]').value]).toEqual(['t-dov', '2026-12-07']);
+        expect([note(el), $(el, '.note [data-action="bring-back"]')]).toEqual(['', null]);
+        expect(sent()).toHaveLength(1);
     });
 
-    test('LEAVE-16 SHOW-134 typed and not recorded yet, then Today\'s Record absence: the note says so', async () => {
+    test('LEAVE-16 SHOW-134 typed and not recorded yet, then Today\'s Record absence: kept and said the same way', async () => {
         const el = render();
         await typed(el, false);
         el.recordAbsence = { date: MONDAY, reason: 'Sick' };
         await flush();
-        expect(note(el)).toBe("Dov Test's absence on Mon, Dec 7 wasn't recorded, and its form was cleared for this one. Record it again if it's still needed.");
+        expect(note(el)).toBe(DOV_KEPT);
+        expect(chosen(el)).toBe('');
     });
 
-    test('LEAVE-16 an empty Record absence opened afresh says nothing', async () => {
+    test('LEAVE-16 SHOW-134 Bring it back over a form with changes of its own: the two change places, nothing lost', async () => {
+        const el = render();
+        await typed(el, false);
+        el.teacherId = 't-ana';
+        await flush();
+        await setField($(el, '[data-panel="record"]'), '[data-field="date"]', '2026-12-08');
+        await click(el, '.note [data-action="bring-back"]');
+        expect(chosen(el)).toBe('t-dov');
+        expect(note(el)).toBe("Ana Example's absence on Tue, Dec 8 isn't recorded yet. Bring it back to finish it.");
+        await click(el, '.note [data-action="bring-back"]');
+        expect([chosen(el), $(el, '[data-panel="record"] [data-field="date"]').value]).toEqual(['t-ana', '2026-12-08']);
+        expect(note(el)).toBe(DOV_KEPT);
+    });
+
+    test('LEAVE-16 an empty Record absence opened afresh says nothing and keeps nothing', async () => {
         const el = render();
         el.teacherId = 't-ana';
         await flush();
-        expect(note(el)).toBe('');
+        expect([note(el), $(el, '.note [data-action="bring-back"]')]).toEqual(['', null]);
     });
 });
