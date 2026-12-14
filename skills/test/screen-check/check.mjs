@@ -5,12 +5,15 @@
 //   node skills/test/screen-check/check.mjs            take and compare (GitHub's CI runs this)
 //   node skills/test/screen-check/check.mjs --accept   take them and make them the approved pictures
 //   ... --only today,rooms                              only the screens whose names start so
+//   ... --against <folder>                             compare with (or, with --accept, take into) that
+//                                                      folder instead of approved/: a before-and-after on
+//                                                      one computer (the skill, section 1)
 //
 // Needs the preview built (npm run preview:build) and Google Chrome (or KVELL_CHROME). One Chrome, one picture at a time.
 /* global process, console, Buffer, URL, setTimeout */
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync, copyFileSync } from 'node:fs';
-import { join, dirname, extname, normalize } from 'node:path';
+import { join, dirname, extname, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import pixelmatch from 'pixelmatch';
@@ -21,7 +24,6 @@ import { SCREENS, SIZES } from './screens.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
 const preview = join(root, 'core', 'preview');
-const approvedDir = join(here, 'approved');
 const outDir = join(root, '.screen-check');
 // A picture counts as changed when more than this many pixels differ by more than pixelmatch's
 // colour threshold: small enough to catch a word or a 1px shift along an edge, large enough to let
@@ -35,6 +37,8 @@ const args = process.argv.slice(2);
 const accept = args.includes('--accept');
 const onlyAt = args.indexOf('--only');
 const only = onlyAt >= 0 ? args[onlyAt + 1].split(',') : null;
+const againstAt = args.indexOf('--against');
+const approvedDir = againstAt >= 0 ? resolve(args[againstAt + 1]) : join(here, 'approved');
 
 if (!existsSync(join(preview, 'dist', 'app.js'))) {
     console.log('The preview is not built: run npm run preview:build first.');
@@ -242,7 +246,7 @@ if (accept) {
     for (const g of gone) rmSync(join(approvedDir, `${g}.png`));
     if (!only) writeFileSync(versionFile, `${chromeVersion}\n`);
     console.log(`Screen check: ${taken.length} pictures approved (${changed.length} of them new, changed or removed), in ${seconds}s.\n${browserLine}`);
-    console.log('Look at each changed one in skills/test/screen-check/approved/ before committing them.');
+    console.log(againstAt >= 0 ? `Taken into ${approvedDir}: compare with them using --against ${approvedDir}.` : 'Look at each changed one in skills/test/screen-check/approved/ before committing them.');
     process.exit(0);
 }
 const report = changed.length

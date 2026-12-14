@@ -100,10 +100,12 @@ jobs:
         run: node --no-warnings core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000
 
   screens:
-    # The screen check (D164) on GitHub's Mac, with Chrome held at the version the approved pictures
-    # were taken with (approved/chrome-version.txt), so the same screens give the same pictures.
+    # The screen check (D164) on GitHub's Linux machine (its Mac was often not given, so the check never
+    # ran), with Chrome held at the version the approved pictures were taken with
+    # (approved/chrome-version.txt), so the same screens give the same pictures. Chrome there hides its
+    # scroll bars (check.mjs starts it with --hide-scrollbars), so they take no room.
     name: Screen check
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,10 +125,6 @@ jobs:
           chrome="$(printf '%s\n' "$out" | tail -n 1 | cut -d' ' -f2-)"
           test -x "$chrome"
           echo "KVELL_CHROME=$chrome" >> "$GITHUB_ENV"
-      - name: Scroll bars that take no room
-        # GitHub's Mac has no trackpad, so macOS gives every scrolling box a scroll bar that takes room
-        # and narrows what is beside it. Overlay ones, as on a Mac with a trackpad, keep the pictures steady.
-        run: defaults write -g AppleShowScrollBars -string WhenScrolling
       - run: npm run -s preview:build
       - name: Compare the screens with the approved pictures
         run: npm run -s screens
