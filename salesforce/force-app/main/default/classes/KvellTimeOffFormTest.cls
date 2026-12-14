@@ -16,6 +16,9 @@ private class KvellTimeOffFormTest {
         'From__c', 'Kind__c', 'Start_Date__c', 'End_Date__c', 'Start_Time__c', 'End_Time__c', 'Text__c'
     };
     private static final Integer HUMAN_MS = 9000;
+    // The time zone of the form's user here. The form judges dates by that user's today (Date.today()),
+    // which isn't the test runner's after midnight in one zone and before it in the other.
+    private static final String FORM_ZONE = 'America/New_York';
 
     /** A user with only the form's grants: read and create on requests, those fields, nothing else. */
     private static User guest() {
@@ -49,7 +52,7 @@ private class KvellTimeOffFormTest {
         User u = new User(
             Alias = 'kvform', Email = 'kvell.form@example.invalid', EmailEncodingKey = 'UTF-8',
             LastName = 'Example', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US',
-            ProfileId = profiles[0].Id, TimeZoneSidKey = 'America/New_York',
+            ProfileId = profiles[0].Id, TimeZoneSidKey = FORM_ZONE,
             Username = 'kvell.form.' + Crypto.getRandomInteger() + '@example.invalid'
         );
         System.runAs(new User(Id = UserInfo.getUserId())) {
@@ -58,8 +61,13 @@ private class KvellTimeOffFormTest {
         return u;
     }
 
+    /** Today as the form sees it: in its user's time zone, whatever the runner's. */
+    private static Date today() {
+        return Date.valueOf(Datetime.now().format('yyyy-MM-dd', FORM_ZONE));
+    }
+
     private static String day(Integer fromToday) {
-        return String.valueOf(Date.today().addDays(fromToday));
+        return String.valueOf(today().addDays(fromToday));
     }
 
     /** A whole-day sick request in a week's time from this address, sent at a person's pace. */
@@ -107,8 +115,8 @@ private class KvellTimeOffFormTest {
         Assert.areEqual('ana@example.invalid', r.From__c, 'the address is kept trimmed and in lower case');
         Assert.areEqual(ana.Id, r.Teacher__c);
         Assert.areEqual('Vacation', r.Kind__c);
-        Assert.areEqual(Date.today().addDays(10), r.Start_Date__c);
-        Assert.areEqual(Date.today().addDays(12), r.End_Date__c);
+        Assert.areEqual(today().addDays(10), r.Start_Date__c);
+        Assert.areEqual(today().addDays(12), r.End_Date__c);
         Assert.areEqual(Time.newInstance(13, 0, 0, 0), r.Start_Time__c);
         Assert.areEqual(Time.newInstance(15, 30, 0, 0), r.End_Time__c);
         Assert.areEqual('Family trip', r.Text__c);
