@@ -276,7 +276,7 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(54, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(57, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
     }
 
     @IsTest
@@ -547,5 +547,20 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case54() {
         play(53);
+    }
+
+    @IsTest
+    static void case55() {
+        play(54);
+    }
+
+    @IsTest
+    static void case56() {
+        play(55);
+    }
+
+    @IsTest
+    static void case57() {
+        play(56);
     }
 }
