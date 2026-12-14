@@ -41,7 +41,7 @@ describe('the rules have one doorway', () => {
     const REACHES = {
         'skills/test/morning-test/morning.mjs': 'the morning test, run by its path in plain Node, plans a day',
         'scripts/coverCases/recordCalls.js': 'records the rules\' cases from today\'s rules, wrapping each of their questions (scripts/coverCases/record.mjs)',
-        'core/engine/compare/compare.mjs': 'asks the rules in JavaScript and the rules in Rust the same questions, by their names in the rules, and fails on any difference (the Rust plan, step 2)',
+        'core/engine/compare/compare.mjs': 'records the answers of the rules in Rust about random centers, checking each against the rules in JavaScript while both are here (the Rust plan, step 2c)',
         'core/screens/lwc/coverageRules/coverageRules.js': 'the rules'
     };
 

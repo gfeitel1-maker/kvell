@@ -213,4 +213,58 @@ mod tests {
         assert_eq!(to_time(-5), "-1:55");
         assert_eq!(to_time(1440), "24:00");
     }
+
+    /// The helpers' answers recorded from the rules in JavaScript before they were removed
+    /// (tests/dateHelpers.json): each helper the rules in Rust have answers them alike, or
+    /// throws the same words. kvellDateTime, the screens' own copy, is held to the same file.
+    #[test]
+    fn the_helpers_answer_as_the_javascript_rules_did() {
+        use crate::json::{decode, encode, parse};
+        use crate::value::Value;
+        let file = parse(include_str!("../tests/dateHelpers.json")).unwrap();
+        let (mut asked, mut wrong) = (0, Vec::new());
+        for case in file.get("cases").as_array().unwrap() {
+            let args: Vec<Value> = case
+                .get("with")
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(decode)
+                .collect();
+            let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Undefined);
+            let to_value = |r: Result<Value, Thrown>| r.map_err(|t| t.message);
+            let got: Result<Value, String> = match case.get("ask").to_text().as_str() {
+                "toMinutes" => to_value(to_minutes(&arg(0)).map(|n| Value::from(f64::from(n)))),
+                "toTime" => Ok(Value::from(to_time(arg(0).to_number() as i32).as_str())),
+                "weekdayOf" => to_value(weekday_of(&arg(0)).map(|n| Value::from(f64::from(n)))),
+                "isDate" => Ok(Value::Bool(is_date(&arg(0)))),
+                "addDays" => to_value(
+                    add_days(&arg(0), arg(1).to_number() as i64).map(|d| Value::from(d.as_str())),
+                ),
+                "checkTimes" => Ok(check_times(&arg(0), &arg(1)).map_or(Value::Null, Value::from)),
+                "splitDates" => Ok(crate::value::list(crate::records::split_dates(&arg(0)))),
+                _ => continue, // todayIn: the rules in Rust never ask the time zone
+            };
+            asked += 1;
+            let want = if case.get("throws").is_undefined() {
+                Ok(encode(&case.get("answer")))
+            } else {
+                Err(case.get("throws").get("message").to_text())
+            };
+            if got.as_ref().map(encode).map_err(String::clone) != want {
+                wrong.push(format!(
+                    "{} {}: {got:?}, not {want:?}",
+                    case.get("ask").to_text(),
+                    encode(&case.get("with"))
+                ));
+            }
+        }
+        assert!(asked > 300, "only {asked} asked");
+        assert!(
+            wrong.is_empty(),
+            "{} wrong:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
+    }
 }
