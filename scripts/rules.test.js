@@ -27,7 +27,7 @@ describe('the coverage rules stand alone', () => {
 
 describe('the rules have one doorway', () => {
     // The screens and the connector ask the rules through kvellRules alone, and take the plain date and
-    // time helpers from kvellDateTime. Anything else that reaches coverageRules is named here, with why.
+    // time helpers from kvellDateTime, which keeps its own. Anything else that reaches coverageRules is named here, with why.
     const SKIP = ['node_modules', '.git', '.claude', '.sf', '.sfdx', 'coverage', 'dist', 'public', '.wrangler', '.screen-check', '__tests__'];
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
         const full = path.join(dir, e.name);
@@ -39,15 +39,12 @@ describe('the rules have one doorway', () => {
     const code = (f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const REACHES = {
         'core/screens/lwc/kvellRules/kvellRules.js': 'the doorway itself',
-        'core/screens/lwc/kvellDateTime/kvellDateTime.js': 'shares the plain date and time helpers kept there',
-        'core/door/memoryDoor.js': 'the door in memory, loaded by its path in plain Node, uses R36 (blockAppliesOn) until it is rewritten (step 4)',
-        'core/preview/demoRecords.js': 'the demo loader, run by its path in plain Node, uses addDays',
         'skills/test/morning-test/morning.mjs': 'the morning test, run by its path in plain Node, plans a day',
-        'scripts/coverCases/recordCalls.js': 'records the rules\' cases from today\'s rules, wrapping each rule the doorway offers (scripts/coverCases/record.mjs)',
+        'scripts/coverCases/recordCalls.js': 'records the rules\' cases from today\'s rules, wrapping each of their questions (scripts/coverCases/record.mjs)',
         'core/screens/lwc/coverageRules/coverageRules.js': 'the rules'
     };
 
-    test('only the doorway, kvellDateTime and the named plain-Node parts reach coverageRules', () => {
+    test('only the doorway and the named plain-Node parts reach coverageRules', () => {
         const reaching = walk(root).filter((f) => NAMES_RULES.test(code(f))).map((f) => path.relative(root, f).split(path.sep).join('/'));
         expect(reaching.sort()).toEqual(Object.keys(REACHES).filter((f) => f !== 'core/screens/lwc/coverageRules/coverageRules.js').sort());
     });
@@ -59,10 +56,28 @@ describe('the rules have one doorway', () => {
         expect(NAMES_RULES.test("import { planDay } from 'c/kvellRules';")).toBe(false);
     });
 
-    test('the doorway hands on the rules unchanged, and says when they are ready', async () => {
+    // The doorway's calls (kvellRules.js says what each copies): a few large ones given the records,
+    // and small ones given one record, a center's settings or an answer's fields. A call added here is
+    // a call into the rules built as WebAssembly: give a screen's whole question one large call.
+    const LARGE = ['planDay', 'coverFor', 'standInFor', 'nextOpenDay', 'usualDay', 'usualRoomBlocks', 'teachersAsOf', 'problemSubjects', 'programWhere'];
+    const SMALL = [
+        'dayStatus', 'groupCoverOptions', 'groupStandInOptions', 'activeOn', 'blockAppliesOn', 'isAvailability', 'blocksMeet', 'repeatOf', 'REPEATS',
+        'datesOf', 'everyFewWeeks', 'repeatLanding', 'specialDaysOn', 'specialDayDates', 'programDayOccurs', 'programDayDates', 'openWeekdays',
+        'isOpenOn', 'whyClosed', 'isUsableRatio', 'compareNames', 'coverPlaceId'
+    ];
+
+    test('the doorway offers its large and small calls, each the rules\' own, and says when they are ready', async () => {
         const rules = require('../core/screens/lwc/coverageRules/coverageRules');
         const doorway = require('../core/screens/lwc/kvellRules/kvellRules');
-        for (const [name, value] of Object.entries(doorway)) if (name !== 'rulesReady') expect([name, value]).toEqual([name, rules[name]]);
+        expect(Object.keys(doorway).sort()).toEqual([...LARGE, ...SMALL, 'rulesReady'].sort());
+        for (const name of [...LARGE, ...SMALL]) expect([name, doorway[name]]).toEqual([name, rules[name]]);
         await expect(doorway.rulesReady()).resolves.toBeUndefined();
+    });
+
+    test('no screen or the connector asks the rules about the same records in several pieces any more', () => {
+        // The smaller questions the large calls are made of: asked by the rules' cases, never by a screen.
+        const PIECES = /\b(coverOptions|coverRefusal|coverGroupOf|standInOptions|standInPieces|standInCovers|standInBlockIds|absentAllDay)\s*\(/;
+        const asking = walk(root).filter((f) => !f.includes('coverageRules') && !f.includes(`${path.sep}scripts${path.sep}`) && PIECES.test(code(f)));
+        expect(asking.map((f) => path.relative(root, f))).toEqual([]);
     });
 });

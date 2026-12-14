@@ -1,9 +1,11 @@
-// Rules whose own tests call helpers the doorway (kvellRules) doesn't offer (requiredTeachers,
-// specialDayOccurs, usualBlockRefusal, splitDates), or whose doorway rules no test naming a coverage rule
-// asks (usualDay, standInBlockIds, isAvailability, repeatOf, datesOf, isUsableRatio, compareNames), asked
-// through the doorway, so the rules' cases
-// (core/engine/rules/cases, recorded from these) pin them too. Every name is invented.
-import { planDay, specialDaysOn, specialDayDates, blockAppliesOn, usualDay, standInBlockIds, isAvailability, repeatOf, datesOf, isUsableRatio, compareNames } from 'c/kvellRules';
+// Rules whose own tests call helpers the rules' questions don't include (requiredTeachers,
+// specialDayOccurs, usualBlockRefusal, splitDates), or questions no test naming a coverage rule asks
+// (usualDay, standInBlockIds, isAvailability, repeatOf, datesOf, isUsableRatio, compareNames), asked
+// as the screens ask them, through the doorway (standInBlockIds, which the doorway offers inside
+// standInFor, by its name in the rules), so the rules' cases (core/engine/rules/cases, recorded from
+// these) pin them too. Every name is invented.
+import { planDay, specialDaysOn, specialDayDates, blockAppliesOn, usualDay, isAvailability, repeatOf, datesOf, isUsableRatio, compareNames } from 'c/kvellRules';
+import { standInBlockIds } from 'c/coverageRules';
 import { smallCenter as center, MONDAY } from 'kvell-test/testCenters';
 
 const room = (plan, id) => plan.rooms.find((r) => r.roomId === id);

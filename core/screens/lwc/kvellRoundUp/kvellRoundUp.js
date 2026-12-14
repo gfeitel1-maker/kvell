@@ -1,4 +1,4 @@
-import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, usualDay, absentAllDay, standInCovers } from 'c/kvellRules';
+import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, usualDay, standInFor } from 'c/kvellRules';
 import { heldDay, isHeld } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural, Plural } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
@@ -183,7 +183,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const messages = messageRows(data, teacherName);
     // SHOW-161 (D163): "Sam Example in their place", when someone stands in for them today.
     const standInSaid = (id) => {
-        const c = standInCovers(data, today, id)[0];
+        const c = standInFor(data, today, id).covers[0];
         return c ? `${teacherName(c.teacherId)} in their place` : '';
     };
 
@@ -197,7 +197,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             mark: '',
             title: teacherName(t.teacherId),
             detail: [t.segments.filter((s) => s.place === 'absent').map((s) => clip(s)).join(' and '), standInSaid(t.teacherId)].filter(Boolean).join('; '),
-            ...(absentAllDay(data, today, t.teacherId) ? { standIn: { teacherId: t.teacherId, date: today } } : {}),
+            ...(standInFor(data, today, t.teacherId).allDay ? { standIn: { teacherId: t.teacherId, date: today } } : {}),
             actions: [
                 { key: 'teacher', label: 'Open their week', screen: 'teacher', teacherId: t.teacherId },
                 { key: 'grid', label: 'Open in Coverage' }

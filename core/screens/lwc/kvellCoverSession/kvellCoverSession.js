@@ -1,4 +1,4 @@
-import { coverOptions, coverRefusal } from 'c/kvellRules';
+import { coverFor } from 'c/kvellRules';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, takenOutText, alsoCoverTimes } from 'c/kvellGrid';
 import { placesById, placeName, nextPlaceUnder, coverPlaceFields, compareNames } from 'c/coveragePlaces';
@@ -42,8 +42,8 @@ export function assignCover({ data, date, plan, dayCovers = [], request }) {
         .map((c) => ({ id: c.id, name: teacherName(data, c.teacherId), start: c.start, end: c.end, ...(c.standsInFor ? { standIn: teacherName(data, c.standsInFor) } : {}) }))
         .sort((a, b) => a.start.localeCompare(b.start) || compareNames(a.name, b.name));
     if (request.assign === false) return { options: [], covers, staffing, refused: false };
-    if (coverRefusal(data, date, request.roomId, request.start, request.end)) return { options: [], covers, staffing, refused: true };
-    return { options: coverOptions(data, date, request.roomId, request.start, request.end), covers, staffing, refused: false };
+    const { refused, options } = coverFor(data, date, request.roomId, request.start, request.end);
+    return { options, covers, staffing, refused: Boolean(refused) };
 }
 
 /**
@@ -203,7 +203,7 @@ export function waysOn(session, { data, plan, date }) {
 
 // ---------- inside ----------
 
-const alsoCache = new WeakMap(); // each offer's rows, worked out once per records and plan (coverOptions is not cheap)
+const alsoCache = new WeakMap(); // each offer's rows, worked out once per records and plan (cover for a stretch is not cheap)
 
 /** ACT-65: the "Also cover" rows, worked out again from the records held, so a time covered meanwhile drops out. */
 function alsoRows(also, data, plan, date) {

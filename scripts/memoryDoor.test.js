@@ -2,7 +2,10 @@
  * The in-memory door (core/door/memoryDoor.js) answers as Kvell's door does, case by case from one
  * shared table (core/door/cases/staticresources/KvellDoorCases.json, which Salesforce's door answers too, in KvellDoorCasesTest). Every name is invented.
  */
-import { memoryDoor, runsOn } from '../core/door/memoryDoor';
+import fs from 'fs';
+import path from 'path';
+import { memoryDoor, runsOn, blockAppliesOn, ruleBlock } from '../core/door/memoryDoor';
+import { blockAppliesOn as rulesBlockAppliesOn } from '../core/screens/lwc/coverageRules/coverageRules';
 import table from '../core/door/cases/staticresources/KvellDoorCases.json';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -320,5 +323,25 @@ describe('HIST-21 HIST-3 the in-memory door tells a record removed since from on
         const two = memoryDoor(twoLocations(), { me: 'u1', users: table.users });
         expect(two.apply({ ...links, seen: two.now(), location: 'c1' })).toMatchObject({ ok: false, kind: 'refused', message: ELSEWHERE });
         expect(door.apply({ ...links, steps: [{ ...links.steps[0], wanted: ['r1', 'r2'] }] })).toMatchObject({ ok: true });
+    });
+});
+
+describe('R36: the keeper\'s own test of whether a usual block repeats onto a date answers as the rules\' blockAppliesOn', () => {
+    // Every blockAppliesOn the rules' cases ask (core/engine/rules/cases), every usual block in the door's
+    // table and some odd ones, as Salesforce holds them, on every day of three weeks and a few that aren't dates.
+    const dir = path.join(__dirname, '../core/engine/rules/cases');
+    const asked = fs.readdirSync(dir).filter((f) => f.endsWith('.json'))
+        .flatMap((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).cases.filter((c) => c.ask === 'blockAppliesOn').map((c) => c.with));
+    const odd = [
+        {}, { Weekday__c: 'Funday' }, { Weekday__c: 'Monday', Repeats__c: 'Every 2 Weeks' }, { Weekday__c: 'Monday', Repeats__c: 'Every Fortnight' },
+        { Repeats__c: 'On Chosen Dates', Dates__c: '2026-12-08, 2026-12-10' }, { Repeats__c: 'On Chosen Dates', Dates__c: '2026-12-08;2026-02-30' },
+        { Repeats__c: 'On Chosen Dates', Dates__c: '' }, { Repeats__c: 'On Chosen Dates' }, { Weekday__c: 'Tuesday', Effective_From__c: '2026-12-09' },
+        { Weekday__c: 'Tuesday', Effective_Until__c: '2026-12-08' }, { Weekday__c: 'Tuesday', Effective_From__c: '2026-12-20', Effective_Until__c: '2026-12-01' },
+        { Weekday__c: 'Tuesday', Effective_From__c: '12/1/2026' }, { Weekday__c: 'Sunday' }, { Weekday__c: 'Tuesday', Repeats__c: '' }
+    ];
+    const days = [...Array.from({ length: 21 }, (_, i) => new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10)), '2026-02-30', '', null, undefined, '12/8/2026'];
+    const blocks = [...table.records.usualBlocks, ...odd].map(ruleBlock);
+    test.each([...asked, ...blocks.flatMap((b) => days.map((d) => [b, d])), [null, '2026-12-08'], [undefined, '2026-12-08']])('%j on %p', (block, date) => {
+        expect(blockAppliesOn(block, date)).toBe(rulesBlockAppliesOn(block, date));
     });
 });

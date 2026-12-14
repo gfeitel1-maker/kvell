@@ -1,0 +1,2166 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/largeCalls.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
+ "centers": {
+  "3cb501f876": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "25bf0c9571": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": "09:00",
+     "end": "10:00",
+     "reason": "Sick"
+    }
+   ],
+   "covers": []
+  },
+  "88e34a53af": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "programs": [
+    {
+     "id": "p-gym",
+     "name": "Saturday Family Gym",
+     "active": true,
+     "roomId": null,
+     "place": "Gym",
+     "start": "09:00",
+     "end": "12:00",
+     "ageGroupId": null,
+     "childCount": null,
+     "staffNeeded": 2
+    },
+    {
+     "id": "p-club",
+     "name": "After-School Club",
+     "active": true,
+     "roomId": "r-pre",
+     "place": "",
+     "start": "15:30",
+     "end": "18:00",
+     "ageGroupId": "pre",
+     "childCount": 12,
+     "staffNeeded": null
+    }
+   ],
+   "programDays": [
+    {
+     "id": "pd-gym",
+     "programId": "p-gym",
+     "date": "2026-12-12",
+     "repeatUntil": "2026-12-19",
+     "skippedDates": [],
+     "start": null,
+     "end": null
+    },
+    {
+     "id": "pd-club",
+     "programId": "p-club",
+     "date": "2026-12-07",
+     "repeatUntil": null,
+     "skippedDates": [],
+     "start": null,
+     "end": null
+    }
+   ]
+  },
+  "f197b26bbb": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": []
+  },
+  "3ae57fbf36": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": [
+    {
+     "id": "cv1",
+     "teacherId": "t-cara",
+     "date": "2026-12-07",
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "12:00",
+     "standsInFor": "t-ana"
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (0)",
+   "rules": [
+    "R14",
+    "R11"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "07:00",
+    "09:00"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (0)",
+   "rules": [],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "07:00",
+    "09:00"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "facts": [
+      {
+       "status": "inThisRoom",
+       "start": "07:00",
+       "end": "09:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "facts": [
+      {
+       "status": "inThisRoom",
+       "start": "07:00",
+       "end": "09:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "facts": [
+      {
+       "status": "onShift",
+       "start": "07:00",
+       "end": "09:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "07:00",
+       "end": "09:00",
+       "roomId": "r-pre"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-pre",
+       "kind": "under",
+       "short": 1,
+       "start": "07:00",
+       "end": "09:00"
+      }
+     ],
+     "available": []
+    }
+   ]
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (1)",
+   "rules": [
+    "R14",
+    "R11"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-pre",
+    "12:00",
+    "12:30"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (1)",
+   "rules": [],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-pre",
+    "12:00",
+    "12:30"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "12:00",
+       "end": "12:30",
+       "roomId": "r-tod"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-tod",
+       "kind": "under",
+       "short": 1,
+       "start": "12:00",
+       "end": "12:30"
+      }
+     ],
+     "available": []
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "12:00",
+       "end": "12:30",
+       "roomId": "r-tod"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-tod",
+       "kind": "under",
+       "short": 1,
+       "start": "12:00",
+       "end": "12:30"
+      }
+     ],
+     "available": []
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "facts": [
+      {
+       "status": "onShift",
+       "start": "12:00",
+       "end": "12:30"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "facts": [
+      {
+       "status": "inThisRoom",
+       "start": "12:00",
+       "end": "12:30"
+      }
+     ],
+     "effects": [],
+     "available": []
+    }
+   ]
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (2)",
+   "rules": [
+    "R14",
+    "R11"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "25bf0c9571"
+    },
+    "2026-12-07",
+    "r-tod",
+    "08:30",
+    "10:30"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (2)",
+   "rules": [],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "25bf0c9571"
+    },
+    "2026-12-07",
+    "r-tod",
+    "08:30",
+    "10:30"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "facts": [
+      {
+       "status": "inThisRoom",
+       "start": "08:30",
+       "end": "09:00"
+      },
+      {
+       "status": "absent",
+       "start": "09:00",
+       "end": "10:00"
+      },
+      {
+       "status": "inThisRoom",
+       "start": "10:00",
+       "end": "10:30"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "facts": [
+      {
+       "status": "inThisRoom",
+       "start": "08:30",
+       "end": "10:30"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "facts": [
+      {
+       "status": "onShift",
+       "start": "08:30",
+       "end": "10:30"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "08:30",
+       "end": "10:30",
+       "roomId": "r-pre"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-pre",
+       "kind": "under",
+       "short": 1,
+       "start": "08:30",
+       "end": "10:30"
+      }
+     ],
+     "available": []
+    }
+   ]
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (3)",
+   "rules": [
+    "R14",
+    "R11"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "09:00",
+    "09:00"
+   ],
+   "answer": "endNotAfterStart"
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (4)",
+   "rules": [
+    "R14",
+    "R11"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "09:02",
+    "10:00"
+   ],
+   "answer": "notOnFiveMinutes"
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (5)",
+   "rules": [
+    "R14",
+    "R11"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "nine",
+    "10:00"
+   ],
+   "answer": "notATime"
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (6)",
+   "rules": [
+    "R14",
+    "R11"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-gone",
+    "09:00",
+    "10:00"
+   ],
+   "answer": "noSuchRoom"
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (7)",
+   "rules": [
+    "R14",
+    "R11"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-12",
+    "p-gym",
+    "09:00",
+    "10:00"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (7)",
+   "rules": [],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-12",
+    "p-gym",
+    "09:00",
+    "10:00"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "facts": [
+      {
+       "status": "notScheduled",
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "facts": [
+      {
+       "status": "notScheduled",
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "facts": [
+      {
+       "status": "notScheduled",
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "facts": [
+      {
+       "status": "notScheduled",
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    }
+   ]
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (8)",
+   "rules": [
+    "R14",
+    "R11"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-07",
+    "p-club",
+    "15:30",
+    "16:30"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (8)",
+   "rules": [],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-07",
+    "p-club",
+    "15:30",
+    "16:30"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "15:30",
+       "end": "16:30",
+       "roomId": "r-tod"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-tod",
+       "kind": "under",
+       "short": 1,
+       "start": "15:30",
+       "end": "16:30"
+      }
+     ],
+     "available": []
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "15:30",
+       "end": "16:30",
+       "roomId": "r-tod"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-tod",
+       "kind": "under",
+       "short": 1,
+       "start": "15:30",
+       "end": "16:30"
+      }
+     ],
+     "available": []
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "facts": [
+      {
+       "status": "onShift",
+       "start": "15:30",
+       "end": "16:30"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "15:30",
+       "end": "16:30",
+       "roomId": "r-pre"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-pre",
+       "kind": "under",
+       "short": 1,
+       "start": "15:30",
+       "end": "16:30"
+      }
+     ],
+     "available": []
+    }
+   ]
+  },
+  {
+   "name": "R14 R11 cover for a stretch, in one call: the refusal, or everyone who could cover it R14 R11 coverFor answers as coverRefusal and coverOptions (9)",
+   "rules": [
+    "R14",
+    "R11"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-07",
+    "p-gym",
+    "09:00",
+    "10:00"
+   ],
+   "answer": "noSuchRoom"
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "07:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "facts": [
+       {
+        "status": "inRoom",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "absentAllDay",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": true
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInCovers",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    {
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ]
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInBlockIds",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    "b1"
+   ]
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "3ae57fbf36"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "onShift",
+        "start": "12:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "facts": [
+       {
+        "status": "inRoom",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "absentAllDay",
+   "with": [
+    {
+     "$center": "3ae57fbf36"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": true
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInCovers",
+   "with": [
+    {
+     "$center": "3ae57fbf36"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    {
+     "id": "cv1",
+     "teacherId": "t-cara",
+     "date": "2026-12-07",
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "12:00",
+     "standsInFor": "t-ana"
+    }
+   ]
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "$center": "3ae57fbf36"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    {
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ]
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInBlockIds",
+   "with": [
+    {
+     "$center": "3ae57fbf36"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    "b1"
+   ]
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "25bf0c9571"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "07:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "facts": [
+       {
+        "status": "inRoom",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "absentAllDay",
+   "with": [
+    {
+     "$center": "25bf0c9571"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": false
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInCovers",
+   "with": [
+    {
+     "$center": "25bf0c9571"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "$center": "25bf0c9571"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    {
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ]
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInBlockIds",
+   "with": [
+    {
+     "$center": "25bf0c9571"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    "b1"
+   ]
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "07:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "facts": [
+       {
+        "status": "inRoom",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "absentAllDay",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": false
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInCovers",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    {
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ]
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInBlockIds",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    "b1"
+   ]
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-12",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [],
+    "options": []
+   }
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "absentAllDay",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-12",
+    "t-ana"
+   ],
+   "answer": false
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInCovers",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-12",
+    "t-ana"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-12",
+    "t-ana"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInBlockIds",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-12",
+    "t-ana"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-07",
+    "t-nobody"
+   ],
+   "answer": {
+    "pieces": [],
+    "options": []
+   }
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "absentAllDay",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-07",
+    "t-nobody"
+   ],
+   "answer": false
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInCovers",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-07",
+    "t-nobody"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-07",
+    "t-nobody"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInBlockIds",
+   "with": [
+    {
+     "$center": "f197b26bbb"
+    },
+    "2026-12-07",
+    "t-nobody"
+   ],
+   "answer": []
+  }
+ ]
+}

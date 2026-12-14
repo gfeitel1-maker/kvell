@@ -5,7 +5,7 @@
  *   node scripts/coverCases/record.mjs
  *
  * It runs every test file that asks the rules directly (importing c/coverageRules or c/kvellRules),
- * two workers at a time, notes each call a test makes itself to a rule the doorway offers, keeps those
+ * two workers at a time, notes each call a test makes itself to one of the rules' questions (questions.js), keeps those
  * made in a test that names a coverage rule (R1 … R38), and writes one case file per test file
  * (core/engine/rules/cases/README.md says how to read one). A call the test checks proves the rules
  * its test names; one that only sets up another proves none, and is kept to pin its answer.

@@ -1,5 +1,3 @@
-import { isDate, checkTimes, toTime, addDays, toMinutes, weekdayOf, todayIn, splitDates } from 'c/coverageRules';
-
 /**
  * Reading and showing dates and times, one way for every screen, the connector and the file readers
  * (SETUP-77, SETUP-45, IMPORT-10). Dates are "YYYY-MM-DD" and times "HH:MM" (24-hour) inside Kvell;
@@ -10,14 +8,110 @@ import { isDate, checkTimes, toTime, addDays, toMinutes, weekdayOf, todayIn, spl
  * (salesforce/connect/hooks.mjs) use it unchanged. Its formatters are built once, here, not per call.
  */
 
-/**
- * The plain date and time helpers every screen uses, the same in every part: "HH:MM" to minutes and
- * back, a date's weekday, a date n days on, today in a time zone, whether a start and end are times
- * in order, whether a value is a date, and a list of dates. They answer no question of the rules
- * (those go through kvellRules, the rules' one doorway); they are kept in coverageRules, which uses
- * them too, and shared from here.
+// ---------- the plain date and time helpers ----------
+
+/*
+ * The plain date and time helpers every screen, the connector and the file readers use, the same in
+ * every part: "HH:MM" to minutes and back, a date's weekday, a date n days on, today in a time zone,
+ * whether a start and end are times in order (R11's check of a time's shape), whether a value is a
+ * date, and a list of dates as typed (R36's splitter). They are plain JavaScript and stay so: they ask
+ * nothing of a center's records, every screen calls them many times while it draws (a call into the
+ * rules built as WebAssembly would copy its arguments across each time), and the rules keep their own
+ * private copies, as any rules in another language must (Rust has its own date arithmetic). Until the
+ * JavaScript rules are removed (the Rust plan, step 2), coverageRules keeps the same helpers, and
+ * kvellDateTime.test.js holds the two copies to the same answers.
  */
-export { isDate, checkTimes, toTime, addDays, toMinutes, weekdayOf, todayIn, splitDates };
+
+const SLOT_MINUTES = 5;
+
+// Times already read: a screen reads the same few times many times. At most 1,441 entries.
+const MINUTES = new Map();
+
+/** "HH:MM" to minutes after midnight. Throws on anything else. "24:00" is allowed as an end. */
+export function toMinutes(time) {
+    const known = MINUTES.get(time);
+    if (known !== undefined) return known;
+    const match = /^(\d{2}):(\d{2})$/.exec(time ?? '');
+    if (!match) throw new Error(`Not a time: ${time}`);
+    const minutes = Number(match[1]) * 60 + Number(match[2]);
+    if (Number(match[2]) > 59 || minutes > 24 * 60) throw new Error(`Not a time: ${time}`);
+    MINUTES.set(time, minutes);
+    return minutes;
+}
+
+/** Minutes after midnight to "HH:MM". */
+export function toTime(minutes) {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/** ISO weekday (1 = Monday ... 7 = Sunday) of a calendar date, with no time zone involved. */
+export function weekdayOf(date) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '');
+    if (!match) throw new Error(`Not a date: ${date}`);
+    const when = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    // "2026-02-30" would quietly roll over to March; refuse it instead.
+    if (when.getUTCMonth() !== Number(match[2]) - 1 || when.getUTCDate() !== Number(match[3])) throw new Error(`Not a date: ${date}`);
+    const day = when.getUTCDay();
+    return day === 0 ? 7 : day;
+}
+
+/** The date n days after (or before) a date, with no time zone involved. */
+export function addDays(date, n) {
+    weekdayOf(date); // refuses anything that isn't a real date
+    const when = new Date(`${date}T00:00:00Z`);
+    when.setUTCDate(when.getUTCDate() + n);
+    return when.toISOString().slice(0, 10);
+}
+
+/**
+ * Today's date at the center, from the moment it is now (nowMs, as Date.now() gives it) and the
+ * center's time zone.
+ */
+export function todayIn(timeZone, nowMs) {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(new Date(nowMs));
+    const part = (type) => parts.find((p) => p.type === type).value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/**
+ * R11: times are on 5-minute marks and an end is after its start. Returns null when fine, or the
+ * reason it's refused: 'notATime', 'notOnFiveMinutes' or 'endNotAfterStart'.
+ */
+export function checkTimes(start, end) {
+    let s;
+    let e;
+    try {
+        s = toMinutes(start);
+        e = toMinutes(end);
+    } catch {
+        return 'notATime';
+    }
+    if (s % SLOT_MINUTES || e % SLOT_MINUTES) return 'notOnFiveMinutes';
+    return e > s ? null : 'endNotAfterStart';
+}
+
+/** A real calendar date written "YYYY-MM-DD" ("2026-02-30" is not one). */
+export function isDate(value) {
+    try {
+        weekdayOf(value);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * R36: a list of dates however it arrives: a list, or one text with the dates separated by commas,
+ * semicolons, spaces or line breaks (the one splitter for every part: kvellRecords, the doors and
+ * Apex's KvellDoor split the same way). An entry that isn't a date is kept, so the rules flag it.
+ */
+export function splitDates(value) {
+    if (Array.isArray(value)) return value;
+    return typeof value === 'string' ? value.split(/[\s,;]+/).filter(Boolean) : [];
+}
 
 const pad = (n) => String(n).padStart(2, '0');
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
