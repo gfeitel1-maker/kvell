@@ -275,7 +275,7 @@ export default class KvellLeave extends LightningElement {
         this.leaveRecord();
         this.recording = true;
         // Chosen for the admin, not by them: nothing saves until they finish a field (or press Save).
-        this.openRecord(null, { ...this.emptyForm(), date: this.form.date, teacherId: id }, { fresh: true });
+        this.sayCleared(this.openRecord(null, { ...this.emptyForm(), date: this.form.date, teacherId: id }, { fresh: true }));
         this.teacherFilter = id;
         this.filterSearch = null;
         this.focusDate = true;
@@ -308,7 +308,7 @@ export default class KvellLeave extends LightningElement {
         // A teacher found on Today (U8, SHOW-69): chosen when active, focus going on to the date.
         // R5: active on the day asked for (D153).
         const found = asked.teacherId && activeTeachers(this.teachers, asked.date || this.form.date || this._today).some((t) => t.id === asked.teacherId);
-        this.openRecord(null, { ...this.emptyForm(), date: asked.date || this.form.date, reason, teacherId: found ? asked.teacherId : '' }, { fresh: true });
+        this.sayCleared(this.openRecord(null, { ...this.emptyForm(), date: asked.date || this.form.date, reason, teacherId: found ? asked.teacherId : '' }, { fresh: true }));
         this.focusNext = found ? null : '[data-panel="record"] [data-field="teacherId"]';
         this.focusDate = Boolean(found);
     }
@@ -1289,6 +1289,7 @@ export default class KvellLeave extends LightningElement {
     /**
      * Open Record absence on an absence (or a new one, id null) with `values`, or as the admin left it
      * when it couldn't be saved yet (kept while they were away, SHOW-134), which is then tried again.
+     * Opened `fresh`, a new absence kept there with changes is cleared, and given back to be said.
      */
     openRecord(id, values, { fresh = false, takeBack = true } = {}) {
         if (takeBack) this.open(this.recordKey(id));
@@ -1313,9 +1314,21 @@ export default class KvellLeave extends LightningElement {
             return;
         }
         const left = fresh ? null : kept(key);
+        const dropped = fresh ? kept(key) : null;
         letGo(key);
         this.rec = left ? resume(left) : start(values);
         if (left) this.finishRecord({ leaving: true });
+        return dropped && hasChanges(dropped) ? dropped : null;
+    }
+
+    /**
+     * A new absence typed and not saved, cleared by Record absence opening afresh for the admin (a
+     * teacher sent here, Today's Record absence): said plainly, never lost in silence (SHOW-134).
+     */
+    sayCleared(dropped) {
+        if (!dropped) return;
+        const what = `${this.absenceName(dropped.draft)} ${dropped.refused ? "wasn't saved" : "wasn't recorded"}`;
+        this.tell(`${what}, and its form was cleared for this one. Record it again if it's still needed.`);
     }
 
     /**
