@@ -17,7 +17,9 @@
  * stands while something isn't. While any editor's save waits it says "Saving…"; an editor's failure
  * (refused, or not known to have saved) comes back in place of "Saved." until that editor saves or is
  * dealt with (cancelled, opened again). Other words the screen says about what just happened stand. A
- * session without slots says what the last call said, as it always has.
+ * `quiet` session (its editors show their own status, the line being only the screen's note) stays
+ * blank while nothing is said, but for a closed editor's failure. A session without slots says what
+ * the last call said, as it always has.
  *
  *   arrive(s, mine)              -> the screen is shown: its saves handed to the frame when it last
  *                                   went (keys starting with `mine`, or passing it as a test) come
@@ -64,6 +66,8 @@
  *                                   above (open, type, save, cancel…), in one go, and its answer comes
  *                                   back with the session as a whole in place of the view
  *   withAway(s, saves)           -> for a screen that hands saves away itself: they are the session's
+ *   hearAway(s, saved)           -> for a screen that keeps drafts itself: the answer to a save
+ *                                   handed away, its draft to keep given back (`kept`), not kept
  *   withActions(s, saves)        -> the screen's own sends not yet answered, counted by the line
  *   failedAway(s, key, words)    -> the refused editor under `key` closed: not saved for the line
  *                                   until its record is opened again
@@ -88,6 +92,9 @@ const slotted = (s) => Object.keys(s.slots ?? {}).length > 0;
 function line(s, said) {
     if (!slotted(s)) return said;
     if (said && said !== SAVED && said !== SAVING) return said;
+    // A quiet session's editors show their own status: with nothing said, its line is only a closed
+    // editor's failure.
+    if (!said && s.quiet) return s.failed?.length ? s.failed.at(-1).status : said;
     const editors = [s.editing, ...Object.values(s.slots).map((x) => x.editing)].filter(Boolean);
     if (waiting(s.away) || waiting(s.actions ?? NO_SAVES) || editors.some(isWaiting)) return SAVING;
     const failed = editors.find((e) => heldReason(e) === 'refused');
@@ -230,17 +237,28 @@ export function save(s, options) {
     return { session: shown({ ...s, editing: st, status }), change };
 }
 
+/**
+ * The answer to a save handed away (its editor closed while it waited), for a screen that keeps that
+ * draft itself: { session, settled, change, kept, status } as answerAway's, `status` being what this
+ * answer says and the session's line what it shows; `settled` null when the answer isn't to one of them.
+ */
+export function hearAway(s, saved) {
+    const gone = answerAway(s.away, saved);
+    if (!gone.settled) return { session: s, settled: null, change: null, kept: null, status: null };
+    const failed = (s.failed ?? []).filter((f) => f.key !== gone.settled.key);
+    // Refused, or saved with a later change kept and not sent: not saved, for the line.
+    if (gone.status !== SAVED && gone.status !== SAVING) failed.push({ key: gone.settled.key, status: gone.status });
+    return { session: shown({ ...s, away: gone.saves, status: gone.status, failed }), settled: gone.settled, change: gone.change, kept: gone.kept, status: gone.status };
+}
+
 export function hear(s, saved, stored) {
     // An Undo makes "Saved." stale: it no longer describes the records.
     const now = undid(saved) && s.status === SAVED ? { ...s, status: '' } : s;
     const record = (key) => (typeof stored === 'function' ? stored(key) : stored);
-    const gone = answerAway(now.away, saved);
+    const gone = hearAway(now, saved);
     if (gone.settled) {
         if (gone.kept) keep(gone.settled.key, gone.kept);
-        const failed = (now.failed ?? []).filter((f) => f.key !== gone.settled.key);
-        // Refused, or saved with a later change kept and not sent: not saved, for the line.
-        if (gone.status !== SAVED && gone.status !== SAVING) failed.push({ key: gone.settled.key, status: gone.status });
-        return { session: shown({ ...now, away: gone.saves, status: gone.status, failed }), settled: gone.settled, away: true, change: gone.change, slot: null };
+        return { session: gone.session, settled: gone.settled, away: true, change: gone.change, slot: null };
     }
     if (now.editing) {
         const { st, settled } = answer(now.editing, saved, record(now.key));
