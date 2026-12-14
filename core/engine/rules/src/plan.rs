@@ -10,7 +10,7 @@ use crate::dates::{
 use crate::json::stringify;
 use crate::order::{TextOrder, compare_names};
 use crate::records::{
-    active_on, cover_place_id, is_availability, is_usable_ratio, items, open_weekdays,
+    active_on, cover_place_id, field, is_availability, is_usable_ratio, items, open_weekdays,
     program_where, repeat_of, repeats_onto, special_day_occurs, special_days_on,
     usual_block_refusal,
 };
@@ -92,10 +92,9 @@ pub struct Ctx {
     pub absences: Vec<Value>,
     covers: Vec<Cover>,
     overrides_by_room: KeyMap<Vec<Value>>,
-    problems: Vec<Value>,
+    problems: Problems,
     slot_problems: Vec<Value>,
     scheduled: KeySet,
-    seen: HashSet<String>,
     room_usual: KeyMap<(i32, i32)>,
     span: (i32, i32),
     programs_by_id: KeyMap<Value>,
@@ -308,7 +307,7 @@ pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work
     plan.set("hours", hours);
     plan.set("rooms", list(public));
     plan.set("teachers", list(teachers));
-    plan.set("problems", list(sort_problems(&ctx.problems)));
+    plan.set("problems", list(sort_problems(&ctx.problems.list)));
     Ok(Work {
         ctx,
         locations,
@@ -342,9 +341,9 @@ fn uniques(ctx_problems: &mut Problems, records: &Value, record_kind: &str) -> A
     Ok(kept.iter().map(|(_, r)| r.clone()).collect())
 }
 
-/// The problems found, each kept once.
+/// The problems found, each kept once (by its whole content).
 #[derive(Default)]
-struct Problems {
+pub struct Problems {
     list: Vec<Value>,
     seen: HashSet<String>,
 }
@@ -364,13 +363,7 @@ impl Problems {
 
 impl Ctx {
     fn problem(&mut self, fields: Vec<(&str, Value)>) {
-        self.push_problem(record(fields));
-    }
-    fn push_problem(&mut self, entry: Value) {
-        let key = stringify(&entry).unwrap_or_default();
-        if self.seen.insert(key) {
-            self.problems.push(entry);
-        }
+        self.problems.add(fields);
     }
 
     /// A room's hours that day (R24), or the center's.
@@ -458,11 +451,12 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
     }
     let on_date = |key: &str| -> Answer<Vec<Value>> {
         let all = data.get(key).or_else(list(vec![]));
-        let mine: Vec<Value> = items(&all)?
-            .iter()
-            .filter(|r| r.get("date").same(date))
-            .cloned()
-            .collect();
+        let mut mine = Vec::new();
+        for r in items(&all)? {
+            if field(r, "date")?.same(date) {
+                mine.push(r.clone());
+            }
+        }
         sort_records(&list(mine))
     };
     let all_blocks: Vec<Block> = sort_records(&data.get("usualBlocks").or_else(list(vec![])))?
@@ -517,10 +511,9 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         absences,
         covers,
         overrides_by_room: KeyMap::new(),
-        problems: early.list,
+        problems: early,
         slot_problems: Vec::new(),
         scheduled: KeySet::new(),
-        seen: early.seen,
         room_usual: KeyMap::new(),
         span: (usual_open, usual_close),
         programs_by_id: KeyMap::new(),
@@ -558,14 +551,7 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
 
 /// R27, R31: the special programs running on the date planned, ordered by start time, then name, then id.
 fn prepare_program_days(ctx: &mut Ctx, data: &Value, order: &dyn TextOrder) -> Answer<()> {
-    let mut early = Problems {
-        list: std::mem::take(&mut ctx.problems),
-        seen: std::mem::take(&mut ctx.seen),
-    };
-    let programs = uniques(&mut early, &data.get("programs"), "program");
-    ctx.problems = early.list;
-    ctx.seen = early.seen;
-    for p in programs? {
+    for p in uniques(&mut ctx.problems, &data.get("programs"), "program")? {
         let active = !matches!(p.get("active"), Value::Bool(false));
         ctx.programs_by_id
             .set(p.get("id"), p.with("active", Value::Bool(active)));
@@ -895,7 +881,7 @@ fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<()> {
                 ("recordId", d.get("id")),
             ]);
         }
-        for room_id in iterate(&room_ids_of(&d))? {
+        for room_id in items(&room_ids_of(&d))?.to_vec() {
             if !ctx.room_active(&room_id) {
                 ctx.problem(vec![
                     ("rule", s("R12")),
@@ -992,20 +978,12 @@ fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<()> {
     Ok(())
 }
 
-/// The items of a list as the rules go through one (a text gives its letters).
-fn iterate(v: &Value) -> Answer<Vec<Value>> {
-    match v {
-        Value::Array(a) => Ok(a.to_vec()),
-        Value::String(t) => Ok(t.chars().map(|c| Value::from(c.to_string())).collect()),
-        _ => Err(Thrown::type_error("not a list")),
-    }
-}
-
 /// R25: the usual hours a special day is judged against.
 fn special_span(d: &Value, ctx: &Ctx) -> Answer<(i32, i32)> {
-    let named: Vec<Value> = iterate(&room_ids_of(d))?
-        .into_iter()
+    let named: Vec<Value> = items(&room_ids_of(d))?
+        .iter()
         .filter(|id| ctx.room_active(id))
+        .cloned()
         .collect();
     if named.is_empty() {
         return Ok(ctx.span);
@@ -1685,11 +1663,12 @@ fn merge_slot_problems(ctx: &mut Ctx, teacher_id: &Value, slots: &[Place]) {
     // A break lost to an absence isn't lost to the cover, so that slot isn't a cover-over-break.
     let from_breaks: Vec<Value> = ctx
         .problems
+        .list
         .iter()
         .filter(|p| is_break(p) && slots[p.get("slot").to_number() as usize].kind != Kind::Absent)
         .cloned()
         .collect();
-    ctx.problems.retain(|p| !is_break(p));
+    ctx.problems.list.retain(|p| !is_break(p));
     let mut groups: Vec<(String, Vec<Value>)> = Vec::new();
     for p in mine.into_iter().chain(from_breaks) {
         let key = stringify(&without_slot(&p)).unwrap_or_default();
@@ -1705,7 +1684,7 @@ fn merge_slot_problems(ctx: &mut Ctx, teacher_id: &Value, slots: &[Place]) {
         }
         let base = without_slot(&group[0]);
         for (from, to) in stretches(&marks, |_| Value::Bool(true), |v| *v) {
-            ctx.push_problem(
+            ctx.problems.push(
                 base.with("start", Value::from(to_time(from as i32 * SLOT_MINUTES)))
                     .with("end", Value::from(to_time(to as i32 * SLOT_MINUTES))),
             );
@@ -2390,14 +2369,24 @@ pub fn next_open_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answe
 
 /// The teachers and rooms a problem is about, whatever fields it names them by: { teacherIds, roomIds }, each sorted, each once.
 pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
-    if problem.is_nullish() || data.is_nullish() {
-        return Err(Thrown::type_error("no problem or no records"));
+    // Answered from the problem alone when it names no record to look up: the records may be missing
+    // then (the screens ask that way). A record looked up in missing records is refused, as in JavaScript.
+    if problem.is_nullish() {
+        return Err(Thrown::type_error("no problem"));
     }
     let mut teacher_ids = KeySet::new();
     let mut room_ids = KeySet::new();
+    // The first record in a list with an id, as Array.prototype.find goes: a missing record before it is refused.
+    let first = |all: &Value, id: &Value| -> Answer<Option<Value>> {
+        for r in items(all)? {
+            if field(r, "id")?.same(id) {
+                return Ok(Some(r.clone()));
+            }
+        }
+        Ok(None)
+    };
     let find = |key: &str, id: &Value| -> Answer<Option<Value>> {
-        let all = data.get(key).or_else(list(vec![]));
-        Ok(items(&all)?.iter().find(|r| r.get("id").same(id)).cloned())
+        first(&field(data, key)?.or_else(list(vec![])), id)
     };
     let from_record =
         |kind: &Value, id: &Value, teacher_ids: &mut KeySet, room_ids: &mut KeySet| -> Answer<()> {
@@ -2421,10 +2410,10 @@ pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
                 "teacher" => teacher_ids.add(id.clone()),
                 "room" => room_ids.add(id.clone()),
                 "ageGroup" => {
-                    let rooms = data.get("rooms").or_else(list(vec![]));
-                    for room in iterate(&rooms)? {
+                    let rooms = field(data, "rooms")?.or_else(list(vec![]));
+                    for room in items(&rooms)? {
                         if crate::records::includes(
-                            &room.get("ageGroupIds").or_else(list(vec![])),
+                            &field(room, "ageGroupIds")?.or_else(list(vec![])),
                             id,
                         )? {
                             room_ids.add(room.get("id"));
@@ -2432,10 +2421,12 @@ pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
                     }
                 }
                 "specialDay" => {
-                    let days = data.get("center").get("specialDays").or_else(list(vec![]));
-                    if let Some(d) = items(&days)?.iter().find(|d| d.get("id").same(id)) {
-                        for r in iterate(&d.get("roomIds").or_else(list(vec![])))? {
-                            room_ids.add(r);
+                    let days = field(data, "center")?
+                        .get("specialDays")
+                        .or_else(list(vec![]));
+                    if let Some(d) = first(&days, id)? {
+                        for r in items(&d.get("roomIds").or_else(list(vec![])))? {
+                            room_ids.add(r.clone());
                         }
                     }
                 }
@@ -2466,8 +2457,8 @@ pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
             &mut room_ids,
         )?;
     }
-    for id in iterate(&problem.get("recordIds").or_else(list(vec![])))? {
-        from_record(&kind, &id, &mut teacher_ids, &mut room_ids)?;
+    for id in items(&problem.get("recordIds").or_else(list(vec![])))? {
+        from_record(&kind, id, &mut teacher_ids, &mut room_ids)?;
     }
     Ok(record(vec![
         (

@@ -67,7 +67,12 @@ fn every_case_is_answered_as_the_javascript_rules_answer_it() {
                         None => k.is_null(),
                         Some(kind) => k.to_text() == *kind,
                     };
-                    if t.name == n && kind_ok {
+                    // The words a person reads (an Error or a CoverRefused) must match too; a TypeError's
+                    // words, from records not shaped as docs/data.md says, are the language's own.
+                    let words = thrown.get("message");
+                    let words_ok = !matches!(t.name, "Error" | "CoverRefused")
+                        || (words.is_string() && words.to_text() == t.message);
+                    if t.name == n && kind_ok && words_ok {
                         Ok(())
                     } else {
                         Err(format!("threw {t:?}, not {}", encode(&thrown)))

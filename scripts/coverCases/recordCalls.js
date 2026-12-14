@@ -13,6 +13,9 @@ const path = require('path');
 // JSON can't hold undefined, Infinity or NaN: they are written "$undefined" and { "$number": "Infinity" }.
 global.mockJson = (x) => JSON.stringify(x, (k, v) => (v === undefined ? '$undefined' : typeof v === 'number' && !Number.isFinite(v) ? { $number: String(v) } : v));
 global.mockRecorded = [];
+// What a call threw: its name and kind, and the words a person reads for an Error or a CoverRefused (a
+// TypeError's words, from records not shaped as docs/data.md says, are the language's own).
+global.mockThrown = (e) => ({ name: e.name, kind: e.kind ?? null, ...(e.name === 'Error' || e.name === 'CoverRefused' ? { message: e.message } : {}) });
 global.mockAnswers = new WeakMap(); // every object inside an answer -> the call that answered it
 
 /** The first frame after the wrapper that names a file: the test file, when the test made the call. */
@@ -42,7 +45,7 @@ jest.mock('c/coverageRules', () => {
             try {
                 answer = real[name].apply(this, args);
             } catch (e) {
-                if (own) global.mockRecorded.push({ test, ask: name, with: asked, throws: { name: e.name, kind: e.kind ?? null }, checked: true });
+                if (own) global.mockRecorded.push({ test, ask: name, with: asked, throws: global.mockThrown(e), checked: true });
                 throw e;
             }
             if (own) {

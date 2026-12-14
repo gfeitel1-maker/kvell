@@ -34,7 +34,9 @@ One file per test file the cases were recorded from:
 - `with`: its arguments, in order. `{ "$center": "<key>" }` is a center, kept once in the file's
   `centers`. Each case gets a fresh copy of it.
 - `answer`: what the rule answers. A case that throws has `throws` instead: `{ "name", "kind" }` of what
-  it threw (`kind` is null when it has none).
+  it threw (`kind` is null when it has none), and for an `Error` or a `CoverRefused`, the `message` a
+  person reads ("Not a date: null", "Refused: noSuchRoom"), which the rules in Rust must say word for word.
+  A `TypeError`'s words come from the language and may differ.
 
 JSON can't hold everything JavaScript can, so three values are written this way, in `with`, `centers`
 and `answer` alike:
@@ -54,3 +56,28 @@ or a part of it, to `expect`, or expects a plain value worked out since its last
 Record again only when a rule changes what it answers on purpose. The run ends with a list of every case
 whose answer changed, every case gone or new, and every change to the rules a case proves. Review that
 list and the answers of the cases it names, not the whole difference.
+
+## Misshapen records
+
+Records not shaped as `docs/data.md` says (a list entry that is null, a list that is text, records that
+aren't a record) can't come from Kvell's own screens and doors, but the rules still meet them. Once the
+screens move to the rules in Rust (the Rust plan, step 2c), only Rust remains, so copying JavaScript's
+accidents on such records is not worth it. One rule holds instead:
+
+- **Where the rules in JavaScript refuse, Rust refuses.** It never quietly answers where JavaScript
+  throws. A `TypeError` from misshapen records is a `TypeError` in both, though its words may differ.
+  `misshapenRecords.json` pins the cases.
+- **Where JavaScript answers nonsense on records that can't happen, Rust may refuse (a `TypeError`) or
+  answer sensibly.** Each such place is listed below, with the case or test that pins Rust's answer.
+
+### Deliberate differences
+
+| Where | JavaScript | Rust | Pinned by |
+|---|---|---|---|
+| A list sent as text where JavaScript goes through it item by item (`roomIds: "r1"`, `recordIds: "c1"`; text where a list is searched, as `skippedDates`, is read as JavaScript reads it, and R36's dates may be text on purpose) | goes through the text letter by letter | refuses: a `TypeError` | `tests/deliberate.rs` |
+| `toTime` before midnight (minutes below 0; only whole minutes from 0 to 1440 reach it) | `"-1:-5"` | `"-1:55"` | `dates::tests::a_time_before_midnight_is_written_deliberately` |
+| A lone half of a UTF-16 pair in text (`"\ud800"`) crossing into WebAssembly | kept | read as U+FFFD; ids are never like that, and names are put in order by the page's `Intl.Collator` | `json::tests::a_lone_surrogate_is_read_as_the_replacement_character` |
+| Lists and records nested more than 64 deep crossing into WebAssembly | read | refused cleanly as unreadable | `json::tests::json_nested_too_deep_is_refused_cleanly` |
+
+A repeat named `"constructor"` (or any other name every JavaScript object has) used to read as a retired
+repeat in JavaScript; that was a mistake and both now answer null (`misshapenRecords.json`, R36).

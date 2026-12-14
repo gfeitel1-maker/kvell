@@ -234,6 +234,16 @@ pub fn includes(container: &Value, v: &Value) -> Answer<bool> {
     }
 }
 
+/// A field of a record, or a TypeError where the record is missing (null or undefined), as reading a
+/// field of one is in the rules in JavaScript: records not shaped as docs/data.md says are refused,
+/// never quietly answered (core/engine/rules/cases/README.md, "Misshapen records").
+pub fn field(record: &Value, key: &str) -> Answer<Value> {
+    if record.is_nullish() {
+        return Err(Thrown::type_error("a record that is missing"));
+    }
+    Ok(record.get(key))
+}
+
 /// The items of a list, or a TypeError as the rules give for one that isn't.
 pub fn items(v: &Value) -> Answer<&[Value]> {
     v.as_array().ok_or_else(|| Thrown::type_error("not a list"))
@@ -355,7 +365,14 @@ pub fn program_where(data: &Value, program: &Value) -> Answer<Value> {
     let room_id = program.get("roomId");
     if room_id.truthy() {
         let rooms = data.get("rooms").or_else(list(vec![]));
-        if let Some(room) = items(&rooms)?.iter().find(|r| r.get("id").same(&room_id)) {
+        let mut found = None;
+        for r in items(&rooms)? {
+            if field(r, "id")?.same(&room_id) {
+                found = Some(r);
+                break;
+            }
+        }
+        if let Some(room) = found {
             let name = room.get("name");
             let name = name.as_str().map(trim).unwrap_or("");
             if !name.is_empty() {
@@ -376,25 +393,28 @@ pub fn program_where(data: &Value, program: &Value) -> Answer<Value> {
 /// R38: the teacher has an absence on the date with no times: away the whole day.
 pub fn absent_all_day(data: &Value, date: &Value, teacher_id: &Value) -> Answer<bool> {
     let absences = data.get("absences").or_else(list(vec![]));
-    Ok(items(&absences)?.iter().any(|a| {
-        a.get("teacherId").same(teacher_id)
+    for a in items(&absences)? {
+        if field(a, "teacherId")?.same(teacher_id)
             && a.get("date").same(date)
             && !a.get("start").truthy()
             && !a.get("end").truthy()
-    }))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// R38 (D163): the covers that put someone in an absent teacher's place on a date, in time order.
 pub fn stand_in_covers(data: &Value, date: &Value, teacher_id: &Value) -> Answer<Value> {
     let covers = data.get("covers").or_else(list(vec![]));
-    let mine: Vec<Value> = items(&covers)?
-        .iter()
-        .filter(|c| {
-            let s = c.get("standsInFor");
-            c.get("date").same(date) && s.truthy() && s.same(teacher_id)
-        })
-        .cloned()
-        .collect();
+    let mut mine = Vec::new();
+    for c in items(&covers)? {
+        let s = c.get("standsInFor");
+        if field(c, "date")?.same(date) && s.truthy() && s.same(teacher_id) {
+            mine.push(c.clone());
+        }
+    }
     let sorted = sort_values(&mine, |a, b| {
         compare_text(&a.get("start").to_text(), &b.get("start").to_text())
             .then_with(|| compare_text(&a.get("id").to_text(), &b.get("id").to_text()))
@@ -407,7 +427,7 @@ pub fn stand_in_block_ids(data: &Value, date: &Value, teacher_id: &Value) -> Ans
     let blocks = data.get("usualBlocks").or_else(list(vec![]));
     let mut ids = Vec::new();
     for b in items(&blocks)? {
-        if b.get("teacherId").same(teacher_id) && block_applies_on(b, date)? {
+        if field(b, "teacherId")?.same(teacher_id) && block_applies_on(b, date)? {
             ids.push(b.get("id"));
         }
     }

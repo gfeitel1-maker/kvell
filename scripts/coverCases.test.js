@@ -46,7 +46,8 @@ describe.each(files)('%s', (file) => {
                 thrown = e;
             }
             expect(thrown).toBeDefined();
-            expect({ name: thrown.name, kind: thrown.kind ?? null }).toEqual(c.throws);
+            const words = thrown.name === 'Error' || thrown.name === 'CoverRefused' ? { message: thrown.message } : {};
+            expect({ name: thrown.name, kind: thrown.kind ?? null, ...words }).toEqual(c.throws);
             return;
         }
         const answer = rules[c.ask](...args);
