@@ -49,7 +49,7 @@ Paths here are relative to the kvell repo (or the worktree you are in).
 
 - Branch and open a pull request for every change; never commit to `main`. The checks run on GitHub
   (D168, `.github/workflows/ci.yml`: lint, the full Jest suite, the Node tests, `npm run build:all`, Rust's
-  formatter, checker and tests of `core/engine`, and the screen check on GitHub's Mac, `skills/test/screen-check`). A pull request that changes anything
+  formatter, checker and tests of `core/engine`, and the screen check on GitHub's Linux machine, `skills/test/screen-check`). A pull request that changes anything
   under `salesforce/force-app/` or `core/screens/` also needs the Salesforce dry run on this Mac
   (`salesforce/skills/deploy-to-org`, step 2), its result written on the pull request. Merge only when
   every GitHub check has passed on the pull request's latest commit and an independent review is done,
