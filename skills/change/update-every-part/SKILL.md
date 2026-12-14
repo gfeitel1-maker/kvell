@@ -49,8 +49,9 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    To try them before pushing, run `mac-checks`: the commands in `.mac-checks`, which are the first two
    jobs' (the Rust ones from `core/engine`, with its pinned Rust). It leaves out the screen check
    ([screen-check](../../test/screen-check/SKILL.md) says how to run that here). Or run one command at
-   a time, Jest always with `--maxWorkers=2`. Use the Node in `.nvmrc`, as every job does: the
-   comparison's answers were recorded on it, and another Node may sort a name otherwise.
+   a time, Jest always with `--maxWorkers=2`. The comparison runs on Node's official build of the
+   version in `.nvmrc`, as every job does (`npx -y node@22.23.5`, which `.mac-checks` uses): its answers
+   were recorded on it, and another Node may sort a name otherwise.
 5. **Open the real screens** when the change touches the doorway to the rules (`core/screens/lwc/kvellRules`,
    `kvellEngine`), the frame every part opens in (`kvellSalesforceApp`), or how a part loads them. The
    tests and the preview can't see a page that loads the rules over the network: a blank first page

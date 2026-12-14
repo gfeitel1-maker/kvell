@@ -2,8 +2,8 @@
 # decides one (a public repository: GitHub's checks always do). `mac-checks` runs it to try the same
 # checks on the Mac first, when wanted: "Lint, tests and build", then "Rust engine" (run from core/engine,
 # so its pinned Rust and two-job limit apply). It leaves out the screen check (skills/test/screen-check
-# says how to run that here). The comparison is held to answers recorded on the Node in .nvmrc; on
-# another Node a name may sort otherwise.
+# says how to run that here). The comparison is held to answers recorded on Node's official build of the
+# version in .nvmrc, so it runs on that build (npx fetches it once): on another Node a name may sort otherwise.
 npm run lint
 npx sfdx-lwc-jest --coverage -- --maxWorkers=2
 node --no-warnings --test windows/server.test.mjs
@@ -17,4 +17,4 @@ cd core/engine && PATH="$HOME/.cargo/bin:$PATH" cargo test --workspace --locked
 cd core/engine && PATH="$HOME/.cargo/bin:$PATH" cargo clippy --workspace --target wasm32-unknown-unknown --locked -- -D warnings
 PATH="$HOME/.cargo/bin:$PATH" npm run -s rules:build && git diff --exit-code -- core/screens/staticresources/kvellRules.resource
 node --no-warnings --test core/engine/wasm/engine.test.mjs
-node --no-warnings core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000 --wasm core/screens/staticresources/kvellRules.resource
+npx -y node@22.23.5 --no-warnings core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000 --wasm core/screens/staticresources/kvellRules.resource
