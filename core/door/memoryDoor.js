@@ -13,7 +13,7 @@
  *   written over (D93, HIST-3), nor a cover placed over a change since (HIST-4, HIST-16);
  * - a cover names one room or one special program, never both or neither (ACT-7, ACCESS-38);
  * - a cover is made only by a cover step, never as a plain record (HIST-19);
- * - nothing made or changed points at a record removed (Salesforce's own words, "entity is deleted");
+ * - nothing made or changed points at a record removed ("That was removed by someone else.", ACT-7, D170);
  * - a special program a cover staffs isn't removed (ACT-68), and one removed takes its days;
  * - a placed day that stops running on a date takes that date's covers (ACT-75);
  * - a special day removed takes its rooms; links become exactly those wanted (HIST-5);
@@ -80,6 +80,7 @@ class Answer extends Error {
     }
 }
 const refused = (message) => new Answer('refused', message);
+const REMOVED_SINCE = 'That was removed by someone else. Nothing was saved.'; // ACT-7, D170: as KvellAnswers.REMOVED_SINCE
 const changed = (message) => new Answer('changed', message);
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -311,17 +312,17 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         touchedAt.set(r.Id, { at: time, by: actor });
     }
 
-    /** A new record: its Id is always the door's own, never one in `fields` (as Salesforce gives it). */
     /**
-     * As Salesforce refuses a save whose lookup names a record removed (its own words, as KvellDoor
-     * passes them on, ACT-7): nothing points at a record that is gone, made or changed.
+     * ACT-7 (D170): nothing made or changed (Undo included) points at a record someone removed; as
+     * Salesforce refuses it, in the same plain words KvellDoor gives that refusal.
      */
     function notAtRemoved(fields) {
         for (const [field, value] of Object.entries(fields)) {
-            if (field.endsWith('__c') && NAMES_ONE.has(field) && typeof value === 'string' && removed.has(value)) throw refused('entity is deleted');
+            if (field.endsWith('__c') && NAMES_ONE.has(field) && typeof value === 'string' && removed.has(value)) throw refused(REMOVED_SINCE);
         }
     }
 
+    /** A new record: its Id is always the door's own, never one in `fields` (as Salesforce gives it). */
     function insert(o, fields) {
         notAtRemoved(fields);
         const r = { ...fields, Id: `new-${++n}` };

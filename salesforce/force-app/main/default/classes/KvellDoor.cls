@@ -68,7 +68,7 @@ public with sharing class KvellDoor {
             return answer('changed', e.getMessage());
         } catch (DmlException e) {
             Database.rollback(sp);
-            return answer('refused', e.getDmlMessage(0)); // a validation rule's own words, not Salesforce's wrapper
+            return answer('refused', KvellAnswers.refusedSave(e)); // a validation rule's own words, not Salesforce's wrapper (ACT-7)
         } catch (Exception e) {
             Database.rollback(sp);
             if (KvellAnswers.isAccess(e)) return answer('refused', KvellAnswers.NO_ACCESS);
@@ -948,7 +948,7 @@ public with sharing class KvellDoor {
         } catch (DmlException e) {
             Map<String, Object> bad = (Map<String, Object>) given[e.getDmlIndex(0)];
             // Said to the admin more fully than the history keeps it.
-            throw new RefusalException((bad.get('called') instanceof String ? (String) bad.get('called') : name(bad, o)) + ' couldn\'t be brought in: ' + e.getDmlMessage(0));
+            throw new RefusalException((bad.get('called') instanceof String ? (String) bad.get('called') : name(bad, o)) + ' couldn\'t be brought in: ' + KvellAnswers.refusedSave(e));
         }
         List<Map<String, Object>> out = new List<Map<String, Object>>();
         for (Integer i = 0; i < rows.size(); i++) {
@@ -1258,7 +1258,8 @@ public with sharing class KvellDoor {
                 }
                 Database.Error error = results[i].getErrors()[0];
                 if (error.getStatusCode() == StatusCode.DUPLICATE_VALUE) continue; // DATA-8: it exists
-                throw new RefusalException(error.getMessage());
+                // As KvellAnswers.refusedSave: a record removed in plain words (D170), by its status code.
+                throw new RefusalException(error.getStatusCode() == StatusCode.ENTITY_IS_DELETED ? KvellAnswers.REMOVED_SINCE : error.getMessage());
             }
         }
         if (!gone.isEmpty()) delete as user gone;
