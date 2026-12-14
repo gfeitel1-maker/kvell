@@ -19,12 +19,17 @@
  * a new one), so the records are copied across once per data set (`hold`) and each later question
  * about them copies only its own arguments. The last few data sets asked about stay held; an older one
  * is let go (the rules free its memory) and held again if it is asked about again. Answers the screens
- * share are kept per data set, as the rules in JavaScript kept them: a day's plan, its usual room
- * blocks and usual day, a stand-in's answer, and `teachersAsOf`'s records (the same object when
- * nobody's day has come). An answer's day status is kept per plan.
+ * share are kept per data set: a day's plan, its usual room blocks and usual day (frozen, as the
+ * rules in JavaScript kept them), the next open day, a stretch's cover, a stand-in's answer, and
+ * `teachersAsOf`'s records (the same object when nobody's day has come). An answer's day status is
+ * kept per plan. Inside the rules each question works its day out afresh (ACT-15 says what that
+ * allows).
  *
- * If the WebAssembly fails during a call (a trap: a mistake in the rules), that call throws, and the
- * rules are started again for the next one; held data sets are held again as they are asked about.
+ * If the WebAssembly fails during a call (a trap: a mistake in the rules), whether a question or the
+ * records being copied in or let go, that call throws an error marked `stopped`, and the rules are
+ * started again for the next one; held data sets are held again as they are asked about. A question
+ * asked before the rules can answer throws an error marked `notReady`. Neither says anything about
+ * the records (coverageHeld never takes them for a day that can't be planned).
  *
  * The large calls, given the records:
  * - planDay(data, date): a day planned (R1 to R38);
@@ -45,9 +50,9 @@
  * repeats a usual block may have (R36), held to the rules by the doorway's tests.
  */
 import RULES from '@salesforce/resourceUrl/kvellRules';
-import { startEngine, startEngineNow, compareNames, CoverRefused } from 'c/kvellEngine';
+import { startEngine, startEngineNow, compareNames } from 'c/kvellEngine';
 
-export { compareNames, CoverRefused };
+export { compareNames };
 
 /** R36: the repeats a usual block may have (a retired one is read as everyFewWeeks says). */
 export const REPEATS = Object.freeze(['weekly', 'dates']);
@@ -73,7 +78,11 @@ async function start() {
     if (engine) return;
     if (typeof WebAssembly !== 'undefined' && RULES instanceof WebAssembly.Module) {
         compiled = RULES;
-        engine = startEngineNow(compiled);
+        try {
+            engine = startEngineNow(compiled);
+        } catch {
+            engine = await startEngine(compiled); // a page that may not start a module at once
+        }
         return;
     }
     const answer = await fetch(RULES);
@@ -86,30 +95,56 @@ async function start() {
 // A failure here is said to whoever waits for rulesReady(), not left unheard.
 rulesReady().catch(() => {});
 
+let restarting = null; // the waiting start after a failure, while it runs: never two at once
+
 /** After the WebAssembly failed, the rules again, for the next question. */
 function restart() {
     held.length = 0;
     engine = null;
+    if (restarting) return;
     try {
         engine = startEngineNow(compiled);
     } catch {
-        // A page that may not start a module at once: start it the waiting way.
-        ready = null;
-        startEngine(compiled).then((started) => {
-            engine = started;
+        // A page that may not start a module at once: start it the waiting way. Until it has, a
+        // question says the rules aren't ready; rulesReady() waits for it.
+        restarting = startEngine(compiled)
+            .then((started) => {
+                engine = started;
+            })
+            .catch(() => {
+                // Not started: the next failure, or rulesReady(), tries again from the start.
+            })
+            .finally(() => {
+                restarting = null;
+            });
+        ready = restarting.then(() => {
+            if (!engine) throw new Error('Kvell’s rules could not be started again.');
         });
+        ready.catch(() => {
+            ready = null;
+        });
+    }
+}
+
+/** What a question asked before the rules can answer throws: never an answer about the records. */
+function notReady() {
+    return Object.assign(new Error('Kvell’s rules are not ready: wait for rulesReady() before the first screen draws.'), { notReady: true });
+}
+
+/** A call into the rules: if the WebAssembly failed during it, it throws and the rules start again. */
+function guarded(work) {
+    try {
+        return work();
+    } catch (e) {
+        if (e?.stopped) restart();
+        throw e;
     }
 }
 
 /** Asks the rules one question. */
 function ask(question, ...args) {
-    if (!engine) throw new Error('Kvell’s rules are not ready: wait for rulesReady() before the first screen draws.');
-    try {
-        return engine.ask(question, ...args);
-    } catch (e) {
-        if (e?.stopped) restart();
-        throw e;
-    }
+    if (!engine) throw notReady();
+    return guarded(() => engine.ask(question, ...args));
 }
 
 // ---------- the records, copied across once per data set ----------
@@ -126,16 +161,18 @@ function records(data) {
         held.push(h);
         return h.token;
     }
-    const token = engine ? engine.hold(data) : data;
-    if (token === data) return data;
+    if (!engine) throw notReady();
+    const token = guarded(() => engine.hold(data));
     held.push({ data, token });
-    while (held.length > HOLD) engine.release(held.shift().token);
+    while (held.length > HOLD) {
+        const { token: old } = held.shift();
+        guarded(() => engine.release(old));
+    }
     return token;
 }
 
 /** Asks about a data set: its records held, then the question. */
 function askAbout(question, data, ...rest) {
-    if (!engine) return ask(question, data, ...rest); // says the rules aren't ready
     return ask(question, records(data), ...rest);
 }
 
@@ -153,20 +190,29 @@ function kept(data, question, rest, work) {
 
 // ---------- the large calls ----------
 
+/** An answer every screen shares, frozen all through, so no screen can change it for the others. */
+function frozen(x) {
+    if (x && typeof x === 'object' && !Object.isFrozen(x)) {
+        for (const v of Object.values(x)) frozen(v);
+        Object.freeze(x);
+    }
+    return x;
+}
+
 export function planDay(data, date) {
     return kept(data, 'planDay', [date], () => askAbout('planDay', data, date));
 }
 
 export function usualRoomBlocks(data, date) {
-    return kept(data, 'usualRoomBlocks', [date], () => askAbout('usualRoomBlocks', data, date));
+    return kept(data, 'usualRoomBlocks', [date], () => frozen(askAbout('usualRoomBlocks', data, date)));
 }
 
 export function usualDay(data, date) {
-    return kept(data, 'usualDay', [date], () => askAbout('usualDay', data, date));
+    return kept(data, 'usualDay', [date], () => frozen(askAbout('usualDay', data, date)));
 }
 
 export function nextOpenDay(data, date) {
-    return askAbout('nextOpenDay', data, date);
+    return kept(data, 'nextOpenDay', [date], () => askAbout('nextOpenDay', data, date));
 }
 
 export function programWhere(data, program) {
@@ -174,18 +220,25 @@ export function programWhere(data, program) {
 }
 
 export function problemSubjects(problem, data) {
-    if (!engine) return ask('problemSubjects', problem, data);
     return ask('problemSubjects', problem, records(data));
 }
 
 /**
  * R14, R11: cover for a stretch in one call: { refused, options }, where refused is the rules' refusal
  * (coverRefusal; null when they answer) and options who could cover (coverOptions; none when refused).
- * A refused stretch is said here, never thrown.
+ * A refused stretch is said here, never thrown. One question works the day out once: coverOptions
+ * refuses with a CoverRefused whose kind is coverRefusal's answer (kvellRules.test.js holds the two
+ * alike). Kept per data set, date and stretch, shared: nobody changes it.
  */
 export function coverFor(data, date, placeId, start, end) {
-    const refused = askAbout('coverRefusal', data, date, placeId, start, end);
-    return { refused, options: refused ? [] : askAbout('coverOptions', data, date, placeId, start, end) };
+    return kept(data, 'coverFor', [date, placeId, start, end], () => {
+        try {
+            return { refused: null, options: askAbout('coverOptions', data, date, placeId, start, end) };
+        } catch (e) {
+            if (e?.name === 'CoverRefused') return { refused: e.kind, options: [] };
+            throw e;
+        }
+    });
 }
 
 /**
@@ -214,10 +267,13 @@ export function standInFor(data, date, teacherId) {
             };
         };
         const answer = { allDay: askAbout('absentAllDay', data, date, teacherId), covers: askAbout('standInCovers', data, date, teacherId) };
+        // standInOptions answers the pieces too: once it has been asked, the pieces are its own.
+        let both = null;
+        const withPieces = () => (both ??= askAbout('standInOptions', data, date, teacherId));
         Object.defineProperties(answer, {
-            pieces: later(() => askAbout('standInPieces', data, date, teacherId)),
+            pieces: later(() => (both ? both.pieces : askAbout('standInPieces', data, date, teacherId))),
             blockIds: later(() => askAbout('standInBlockIds', data, date, teacherId)),
-            options: later(() => askAbout('standInOptions', data, date, teacherId).options)
+            options: later(() => withPieces().options)
         });
         return answer;
     });

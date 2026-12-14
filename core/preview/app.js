@@ -33,7 +33,13 @@ showPicker(key);
 const started = performance.now();
 // The rules are made ready before anything is built or shown, as the frame in Salesforce waits for them
 // with its first read of the records (kvellRules): the preview's center asks them as it is set up.
-await rulesReady();
+try {
+    await rulesReady();
+} catch (e) {
+    // Nothing can be shown without the rules: say so rather than leave the page blank.
+    document.getElementById('status').textContent = `Kvell's rules could not be loaded, so nothing can be shown. Reload the page to try again. (${e.message})`;
+    throw e;
+}
 const places = several ? exampleLocations(DEMO_DATE) : null;
 const data = several ? places[0].data : exampleCenter(key);
 const alone = new URLSearchParams(location.search).get('screen') === 'year';
