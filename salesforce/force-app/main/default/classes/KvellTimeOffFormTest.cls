@@ -207,9 +207,10 @@ private class KvellTimeOffFormTest {
         Assert.areEqual('sent', sendAs(u, 'nobody@example.invalid').outcome, 'another address is not held back');
         Assert.areEqual(4, saved().size());
         for (Kvell_Request__c r : [SELECT Id FROM Kvell_Request__c WHERE From__c = 'ana@example.invalid']) {
-            Test.setCreatedDate(r.Id, Datetime.now().addDays(-1));
+            // Two days back: 24 hours back is still today for an hour on the day the clocks go back.
+            Test.setCreatedDate(r.Id, Datetime.now().addDays(-2));
         }
-        Assert.areEqual('sent', sendAs(u, 'ana@example.invalid').outcome, 'yesterday\'s requests don\'t count');
+        Assert.areEqual('sent', sendAs(u, 'ana@example.invalid').outcome, 'an earlier day\'s requests don\'t count');
     }
 
     // FORM-10
