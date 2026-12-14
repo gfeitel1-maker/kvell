@@ -38,7 +38,19 @@ const accept = args.includes('--accept');
 const onlyAt = args.indexOf('--only');
 const only = onlyAt >= 0 ? args[onlyAt + 1].split(',') : null;
 const againstAt = args.indexOf('--against');
-const approvedDir = againstAt >= 0 ? resolve(args[againstAt + 1]) : join(here, 'approved');
+const againstValue = againstAt >= 0 ? args[againstAt + 1] : null;
+if (againstAt >= 0 && (!againstValue || againstValue.startsWith('--'))) {
+    console.log('--against needs a folder: --against <a new, empty folder outside the repository>.');
+    process.exit(1);
+}
+const approvedDir = againstAt >= 0 ? resolve(againstValue) : join(here, 'approved');
+// A folder of its own holds the Chrome version it took its pictures with; any other folder with pictures
+// in it is someone's, and the check never writes over or removes them.
+if (againstAt >= 0 && existsSync(approvedDir) && !existsSync(join(approvedDir, 'chrome-version.txt')) &&
+    readdirSync(approvedDir).some((f) => f.toLowerCase().endsWith('.png'))) {
+    console.log(`${approvedDir} holds pictures the screen check didn't take, so it is left as it is. Use a new, empty folder.`);
+    process.exit(1);
+}
 
 if (!existsSync(join(preview, 'dist', 'app.js'))) {
     console.log('The preview is not built: run npm run preview:build first.');

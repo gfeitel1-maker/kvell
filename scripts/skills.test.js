@@ -127,7 +127,8 @@ test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, 
     const ci = read('.github', 'workflows', 'ci.yml');
     const job = ci.slice(ci.indexOf('\n  screens:\n'));
     expect(job).toMatch(/^ {4}name: Screen check$/m);
-    expect(job).toMatch(/^ {4}runs-on: ubuntu-latest$/m);
+    // Pinned, not ubuntu-latest: when GitHub moves "latest", every open pull request's required check would fail at once.
+    expect(job).toMatch(/^ {4}runs-on: ubuntu-26\.04$/m);
     expect(job).toContain('approved/chrome-version.txt');
     expect(job).toMatch(/browsers install "chrome@\$version"/);
     expect(job).toContain('KVELL_CHROME=');

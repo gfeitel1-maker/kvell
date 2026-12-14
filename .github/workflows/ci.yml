@@ -105,7 +105,10 @@ jobs:
     # (approved/chrome-version.txt), so the same screens give the same pictures. Chrome there hides its
     # scroll bars (check.mjs starts it with --hide-scrollbars), so they take no room.
     name: Screen check
-    runs-on: ubuntu-latest
+    # Pinned rather than ubuntu-latest: when GitHub moves "latest" to a newer Ubuntu, its fonts change the
+    # pictures, and every open pull request's required check would fail at once. Move it on purpose
+    # (skills/test/screen-check, "When GitHub's Linux machine changes").
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,7 +129,7 @@ jobs:
           test -x "$chrome"
           echo "KVELL_CHROME=$chrome" >> "$GITHUB_ENV"
       - name: Let Chrome use its sandbox
-        # Ubuntu 24.04 stops programs making the private spaces Chrome's sandbox runs in, so Chrome for
+        # Ubuntu (since 24.04) stops programs making the private spaces Chrome's sandbox runs in, so Chrome for
         # Testing won't start. This lets it, so the sandbox stays on (rather than starting Chrome without it).
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run -s preview:build

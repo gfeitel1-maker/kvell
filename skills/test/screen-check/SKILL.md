@@ -33,7 +33,7 @@ Some are taken at two more sizes, listed in `SIZES`:
 A page longer than the window is also taken at its bottom, and a very long one at its middle. The names
 say which: `1440-today-stand-in-middle.png`.
 
-The approved pictures are in `approved/`. They are made on GitHub's Linux machine (`ubuntu-latest`), by
+The approved pictures are in `approved/`. They are made on GitHub's Linux machine (`ubuntu-26.04`), by
 Chrome for Testing at the version in `approved/chrome-version.txt`, with its scroll bars hidden. Text is
 drawn in that machine's own fonts, so a picture taken on a Mac or Windows never matches them. A run's own pictures go to `.screen-check/` at the top of the repository, which git ignores.
 
@@ -51,8 +51,9 @@ in Docker or a virtual machine, would match, but is too heavy for a shared compu
 
 1. **Before**, on Kvell without your change (before you start, or in a clean checkout of `main`), from
    Kvell's folder (`npm install` once first): `npm run preview:build`, then
-   `npm run screens -- --accept --against <a folder outside the repository>`. It takes the pictures
-   into that folder, not into `approved/`.
+   `npm run screens -- --accept --against <a new, empty folder outside the repository>`. It takes the
+   pictures into that folder, not into `approved/`, and refuses a folder that already holds pictures it
+   didn't take.
 2. **After**, with your change: `npm run preview:build`, then `npm run screens -- --against <the same folder>`.
    Each run starts one headless Chrome (Google Chrome, or the one the `KVELL_CHROME` variable names) and
    serves the preview itself, so nothing else needs to be running. It takes about two and a half
@@ -115,9 +116,11 @@ nothing changed in Kvell. To move it:
 
 ### When GitHub's Linux machine changes
 
-The job runs on GitHub's `ubuntu-latest` machine, which GitHub updates every few weeks, and moves to a
-newer Ubuntu about once a year. New fonts there can shift many pictures with Chrome and Kvell unchanged.
-To tell:
+The job runs on GitHub's `ubuntu-26.04` machine, named in `ci.yml` rather than `ubuntu-latest`, so a newer
+Ubuntu never arrives by itself and fails every open pull request at once. GitHub still updates that
+image every few weeks, and new fonts in it can shift many pictures with Chrome and Kvell unchanged.
+Moving to a newer Ubuntu is done the same way, on purpose: change `runs-on` in a pull request of its
+own, then steps 3 below. To tell:
 
 1. Open the failed job's "Set up job" step: it names the machine's image and its version. Compare with
    the last run that passed.
