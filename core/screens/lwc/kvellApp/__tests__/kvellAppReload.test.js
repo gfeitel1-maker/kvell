@@ -17,6 +17,32 @@ jest.mock('c/kvellRules', () => {
     };
 });
 
+// Every day the rules themselves are asked to plan, by the records' token in the rules: what ACT-15
+// counts is work inside the rules, not calls to the doorway.
+const mockWorked = [];
+jest.mock('c/kvellEngine', () => {
+    const real = jest.requireActual('c/kvellEngine');
+    const watch = (engine) => ({
+        ...engine,
+        ask: (question, ...args) => {
+            if (question === 'planDay') mockWorked.push({ token: args[0], date: args[1] });
+            return engine.ask(question, ...args);
+        }
+    });
+    return { ...real, startEngineNow: (m) => watch(real.startEngineNow(m)), startEngine: async (m) => watch(await real.startEngine(m)) };
+});
+
+/** Each date was planned inside the rules at most once for each data set held. */
+const workedOnce = () => {
+    const byToken = new Map();
+    for (const { token, date } of mockWorked) {
+        if (!byToken.has(token)) byToken.set(token, new Set());
+        if (byToken.get(token).has(date)) return false;
+        byToken.get(token).add(date);
+    }
+    return mockWorked.length > 0;
+};
+
 const RANGE = { from: '2026-12-01', to: '2027-01-07' };
 // Its own strength (four microtasks), not testSupport's flush: a screen inside the app renders after the app does.
 const flush = async () => {
@@ -36,6 +62,7 @@ async function onScreen(screen) {
 /** A reload as the holder sends it: today, then a new data set. Returns what it asked to plan. */
 async function reload(el) {
     asked.length = 0;
+    mockWorked.length = 0;
     el.today = MONDAY;
     el.data = { ...smallCenter(), range: RANGE };
     await flush();
@@ -66,6 +93,7 @@ describe('ACT-15 a reload plans each day at most once, and only the days shown',
         expect(dates(calls)).toEqual([MONDAY]);
         expect(new Set(calls.map((c) => c.data)).size).toBe(1);
         expect(plannedOnce(calls)).toBe(true);
+        expect(workedOnce()).toBe(true);
     });
 
     test('the grid plans its day once, shared with the counts', async () => {
@@ -73,6 +101,7 @@ describe('ACT-15 a reload plans each day at most once, and only the days shown',
         expect(dates(calls)).toEqual([MONDAY]);
         expect(new Set(calls.map((c) => c.data)).size).toBe(1);
         expect(plannedOnce(calls)).toBe(true);
+        expect(workedOnce()).toBe(true);
     });
 
     test('the Teachers view plans its day once, shared with the counts; Calendar (the school year) plans no days', async () => {
@@ -82,6 +111,7 @@ describe('ACT-15 a reload plans each day at most once, and only the days shown',
         const calls = await reload(el);
         expect(dates(calls)).toEqual([MONDAY]);
         expect(plannedOnce(calls)).toBe(true);
+        expect(workedOnce()).toBe(true);
         expect(dates(await reload(await onScreen('calendar')))).toEqual([MONDAY]);
     });
 
@@ -93,6 +123,7 @@ describe('ACT-15 a reload plans each day at most once, and only the days shown',
         expect(dates(calls)).toEqual(Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`));
         expect(new Set(calls.map((c) => c.data)).size).toBe(1);
         expect(plannedOnce(calls)).toBe(true);
+        expect(workedOnce()).toBe(true);
     });
 
     test('the answer to a save plans nothing again', async () => {
@@ -103,5 +134,8 @@ describe('ACT-15 a reload plans each day at most once, and only the days shown',
         await flush();
         expect(plannedOnce(asked)).toBe(true);
         expect(dates(asked).filter((d) => d !== MONDAY)).toEqual([]);
+        expect(workedOnce()).toBe(true);
+        // Inside the rules too, only the day shown, and only for the records the save brought.
+        expect([...new Set(mockWorked.map((w) => w.date))].filter((d) => d !== MONDAY)).toEqual([]);
     });
 });

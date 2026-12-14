@@ -16,7 +16,7 @@
     "cloudflare:build": "rollup -c cloudflare/rollup.config.mjs && cp core/build/page.html cloudflare/public/index.html",
     "cloudflare:dev": "npm run cloudflare:build && cd cloudflare && npx wrangler dev",
     "build:all": "npm run -s preview:build && npm run -s windows:build && npm run -s cloudflare:build",
-    "rules:build": "cd core/engine && cargo build -p kvell-engine-wasm --release --target wasm32-unknown-unknown --locked && cp target/wasm32-unknown-unknown/release/kvell_engine_wasm.wasm ../screens/staticresources/kvellRules.resource",
+    "rules:build": "cd core/engine && cargo build -p kvell-engine-wasm --release --target wasm32-unknown-unknown --locked && cp target/wasm32-unknown-unknown/release/kvell_engine_wasm.wasm ../screens/staticresources/kvellRules.resource && chmod 644 ../screens/staticresources/kvellRules.resource",
     "screens": "node skills/test/screen-check/check.mjs",
     "screens:accept": "node skills/test/screen-check/check.mjs --accept"
   },

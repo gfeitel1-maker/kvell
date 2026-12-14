@@ -43,9 +43,9 @@ export {
     whyClosed,
     isUsableRatio,
     compareNames,
-    coverPlaceId,
-    CoverRefused
+    coverPlaceId
 } from 'c/kvellRules';
+export { CoverRefused } from 'c/kvellEngine';
 export { addDays, toMinutes, toTime, weekdayOf, checkTimes, splitDates, isDate, todayIn } from 'c/kvellDateTime';
 
 let engine = startEngineNow(RULES);

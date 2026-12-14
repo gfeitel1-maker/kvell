@@ -90,11 +90,24 @@ describe('what the doorway keeps, and how it starts the rules', () => {
         expect(answer.options.map((o) => o.teacherId)).toEqual(['t-ben', 't-cara', 't-dov']);
     });
 
+    test('R14 R11 coverFor answers as coverRefusal and coverOptions, asking one question; kept per data set, date and stretch', () => {
+        const { startEngineNow } = require('c/kvellEngine');
+        const engine = startEngineNow(require('@salesforce/resourceUrl/kvellRules').default);
+        const data = smallCenter();
+        const stretches = [['r-tod', '09:00', '10:00'], ['r-pre', '07:00', '18:00'], ['r-gone', '09:00', '10:00'], ['r-tod', '10:00', '09:00'], ['r-tod', '9', '10:00'], ['r-tod', '09:03', '10:00']];
+        for (const [place, start, end] of stretches) {
+            const refused = engine.ask('coverRefusal', data, MONDAY, place, start, end);
+            const answer = doorway.coverFor(data, MONDAY, place, start, end);
+            expect([place, start, end, answer]).toEqual([place, start, end, { refused, options: refused ? [] : engine.ask('coverOptions', data, MONDAY, place, start, end) }]);
+            expect(doorway.coverFor(data, MONDAY, place, start, end)).toBe(answer);
+        }
+    });
+
     test('R14 cover is said, never thrown; a refusal asked of the rules throws their CoverRefused', () => {
         const data = smallCenter();
         expect(doorway.coverFor(data, MONDAY, 'r-gone', '09:00', '10:00')).toEqual({ refused: 'noSuchRoom', options: [] });
         expect(doorway.coverFor(data, MONDAY, 'r-tod', '09:00', '10:00').refused).toBeNull();
-        const refused = new doorway.CoverRefused('noSuchRoom');
+        const refused = new (require('c/kvellEngine').CoverRefused)('noSuchRoom');
         expect(refused).toBeInstanceOf(Error);
         expect([refused.name, refused.kind, refused.message]).toEqual(['CoverRefused', 'noSuchRoom', 'Refused: noSuchRoom']);
     });
@@ -118,10 +131,19 @@ describe('the doorway holds a few data sets, and starts the rules again when the
     beforeEach(() => jest.resetModules());
     afterEach(() => jest.resetModules());
 
-    /** The doorway over the real rules, with every engine it starts watched (and its first question failing, when asked). */
-    function watched({ failFirst = false } = {}) {
+    /**
+     * The doorway over the real rules, with every engine it starts watched, and every question asked of
+     * them (`asks`, [question, ...arguments]). `failFirst` names the call into the rules ('ask', 'hold'
+     * or 'release') whose first use fails as a trap does.
+     */
+    function watched({ failFirst = null } = {}) {
         const engines = [];
+        const asks = [];
         let failed = !failFirst;
+        const trap = () => {
+            failed = true;
+            throw Object.assign(new Error('The rules stopped working (unreachable); start them again.'), { stopped: true });
+        };
         jest.doMock('c/kvellEngine', () => {
             const real = jest.requireActual('c/kvellEngine');
             return {
@@ -131,11 +153,17 @@ describe('the doorway holds a few data sets, and starts the rules again when the
                     const seen = {
                         ...engine,
                         ask: (...args) => {
-                            if (!failed) {
-                                failed = true;
-                                throw Object.assign(new Error('The rules stopped working (unreachable); start them again.'), { stopped: true });
-                            }
+                            if (!failed && failFirst === 'ask') trap();
+                            asks.push(args);
                             return engine.ask(...args);
+                        },
+                        hold: (data) => {
+                            if (!failed && failFirst === 'hold') trap();
+                            return engine.hold(data);
+                        },
+                        release: (token) => {
+                            if (!failed && failFirst === 'release') trap();
+                            return engine.release(token);
                         }
                     };
                     engines.push(engine);
@@ -143,7 +171,7 @@ describe('the doorway holds a few data sets, and starts the rules again when the
                 }
             };
         });
-        return { engines, rules: require('c/kvellRules') };
+        return { engines, asks, rules: require('c/kvellRules') };
     }
 
     test('at most four data sets are held; an older one is held again when it is asked about', () => {
@@ -158,12 +186,64 @@ describe('the doorway holds a few data sets, and starts the rules again when the
 
     test('a question the failing rules couldn\'t answer throws; the next is answered by the rules started again', () => {
         const { smallCenter, MONDAY } = require('kvell-test/testCenters');
-        const { engines, rules } = watched({ failFirst: true });
+        const { engines, rules } = watched({ failFirst: 'ask' });
         const data = smallCenter();
         expect(() => rules.planDay(data, MONDAY)).toThrow('The rules stopped working');
         expect(engines).toHaveLength(2);
         expect(rules.planDay(data, MONDAY).date).toBe(MONDAY);
         expect(engines[1].heldCount()).toBe(1);
+    });
+
+    test.each(['hold', 'release'])('rules failing while records are copied in or let go (%s) start again too, so the next data set is answered', (call) => {
+        const { smallCenter, MONDAY } = require('kvell-test/testCenters');
+        const { engines, rules } = watched({ failFirst: call });
+        const sets = Array.from({ length: 6 }, () => smallCenter());
+        // Holding: the first data set fails. Letting go: the fifth, which lets the first go.
+        const failsAt = call === 'hold' ? 0 : 4;
+        sets.forEach((data, i) => {
+            if (i === failsAt) expect(() => rules.planDay(data, MONDAY)).toThrow('The rules stopped working');
+            else expect(rules.planDay(data, MONDAY).date).toBe(MONDAY);
+        });
+        expect(engines).toHaveLength(2);
+        expect(rules.planDay(sets[failsAt], MONDAY).date).toBe(MONDAY);
+    });
+
+    test('a page that can\'t start the rules at once starts them the waiting way, once, and says so if that fails', async () => {
+        const { smallCenter, MONDAY } = require('kvell-test/testCenters');
+        let starts = 0;
+        let now = 0;
+        let fail = true;
+        jest.doMock('c/kvellEngine', () => {
+            const real = jest.requireActual('c/kvellEngine');
+            return {
+                ...real,
+                startEngineNow: (module) => {
+                    now++;
+                    if (now === 1) {
+                        const engine = real.startEngineNow(module);
+                        return { ...engine, ask: () => { throw Object.assign(new Error('The rules stopped working (x).'), { stopped: true }); } };
+                    }
+                    throw new RangeError('too large to start at once');
+                },
+                startEngine: async (module) => {
+                    starts++;
+                    await Promise.resolve();
+                    if (fail) throw new Error('could not start');
+                    return real.startEngineNow(module);
+                }
+            };
+        });
+        const rules = require('c/kvellRules');
+        const data = smallCenter();
+        expect(() => rules.planDay(data, MONDAY)).toThrow('stopped');
+        // While the waiting start runs, a question is refused as not ready, and starts nothing more.
+        expect(() => rules.planDay(data, MONDAY)).toThrow('not ready');
+        expect(() => rules.planDay(data, MONDAY)).toThrow('not ready');
+        expect(starts).toBe(1);
+        await expect(rules.rulesReady()).rejects.toThrow('could not be started again');
+        fail = false;
+        await expect(rules.rulesReady()).resolves.toBeUndefined();
+        expect(rules.planDay(data, MONDAY).date).toBe(MONDAY);
     });
 
     test('in a browser the rules are fetched and started before they answer; until then a question is refused', async () => {

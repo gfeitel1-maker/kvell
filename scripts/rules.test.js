@@ -88,7 +88,7 @@ describe('the rules have one doorway', () => {
 
     test('the doorway offers its large and small calls, each the rules\' own, and says when they are ready', async () => {
         const doorway = require('../core/screens/lwc/kvellRules/kvellRules');
-        expect(Object.keys(doorway).sort()).toEqual([...LARGE, ...SMALL, 'rulesReady', 'CoverRefused'].sort());
+        expect(Object.keys(doorway).sort()).toEqual([...LARGE, ...SMALL, 'rulesReady'].sort());
         for (const name of [...LARGE, ...SMALL].filter((n) => !ON_THIS_SIDE.includes(n))) {
             expect([name, (COMPOSED[name] ?? [name]).every((q) => QUESTIONS.includes(q))]).toEqual([name, true]);
         }

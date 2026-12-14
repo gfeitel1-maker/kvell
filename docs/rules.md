@@ -125,18 +125,21 @@ the one recorded from the rules in JavaScript before they were removed. Its `REA
   is the problem R28 flagged. Screens never work it out again: `needUnknownWords` in kvellGrid is
   the one place that words it, for Coverage ("Need unknown: …") and Today (what to do
   about it, alone). Whether a ratio can be used is `isUsableRatio` here, for the rules and the screens alike.
-- **Assign cover asks without planning again, and refuses in values** (architecture round,
-  2026-12-07). `coverOptions` keeps the day's working (every teacher's slots) per data set and date,
-  beside planDay's plan, so asking about several stretches of one day (Assign cover, "also cover"
-  after a save) works the day out once (ACT-15); it is kept only for the days Assign cover asks about.
-  `usualRoomBlocks` is kept per data set and date too, and comes back frozen. The screens and the
+- **Assign cover's answers are kept, and refuse in values** (architecture round, 2026-12-07; the
+  rules in Rust, step 2c). The doorway keeps planDay's plan per data set and date, and each cover
+  answer per data set, date and stretch, so a screen asking again works nothing out again (ACT-15).
+  Inside the rules each new stretch works its day out again: asking about several stretches of one
+  day (Assign cover, "also cover" after a save) plans that day once per stretch, which the rules in
+  JavaScript did once in all. `usualDay`, `usualRoomBlocks` and `nextOpenDay` are kept per data set
+  and date too; `usualDay` and `usualRoomBlocks` come back frozen. The screens and the
   connector ask through the doorway's one cover call, `coverFor(data, date, placeId, start, end)`:
   { refused, options }, where refused is why the stretch can't be asked about (a time's refusal,
   notATime, notOnFiveMinutes or endNotAfterStart; noSuchRoom, neither an active room nor a special
   program running that day) or null, and options is everyone who could cover it, none when refused.
-  A refusal is a value, never thrown; the connector refuses in its words. Inside the rules, coverFor
-  is `coverRefusal` with `coverOptions` (which throws a `CoverRefused` for a stretch refused), and the
-  rules' cases ask those two by name.
+  A refusal is a value, never thrown; the connector refuses in its words. coverFor asks the rules'
+  `coverOptions` alone: for a stretch refused it throws a `CoverRefused` whose kind is what
+  `coverRefusal` answers (the doorway's tests hold the two alike), and the rules' cases ask those two
+  by name.
 - **A stand-in is asked in one call** (R38, D163). `standInFor(data, date, teacherId)` answers
   { allDay, covers, pieces, blockIds, options }: whether the teacher is absent the whole day, the covers
   putting someone in their place, the day a stand-in takes, the usual blocks it was worked out from,

@@ -40,13 +40,18 @@ const unworkableByData = new WeakMap();
  *   notLoaded   no data yet, or the date is outside the records held; plan null
  *   unworkable  the rules can't plan it (the center's opening hours can't be read as times); plan null.
  *               Kept per data set and date, so it isn't tried again until new records arrive.
+ * The rules not ready, or stopped by a failure of their own, is thrown, not taken as unworkable.
  */
 export function heldDay(data, date) {
     if (!data || !date || !isHeld(data.range, date)) return NOT_LOADED;
     if (unworkableByData.get(data)?.has(date)) return UNWORKABLE;
     try {
         return { status: 'planned', plan: planDay(data, date) };
-    } catch {
+    } catch (e) {
+        // Only the rules' own refusal of these records is remembered. The rules not started yet, or
+        // stopped by a failure inside them (they start again for the next question), say nothing about
+        // the records: that is thrown, and the day is tried again next time.
+        if (e?.notReady || e?.stopped) throw e;
         if (!unworkableByData.has(data)) unworkableByData.set(data, new Set());
         unworkableByData.get(data).add(date);
         return UNWORKABLE;
