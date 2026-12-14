@@ -22,6 +22,24 @@
     font-weight: 600;
 }
 
+/*
+ * SHOW-175: the box's words ("Find teachers and rooms") show whole in any font. In a heading card where
+ * it is narrow (Coverage's at every width, every one below 1180px) they are a step smaller; the title
+ * row (601 to 900px) and the phone's menu have room and keep full size. A font wider still ends them in
+ * "…", never cut through a letter.
+ */
+.box {
+    text-overflow: ellipsis;
+}
+.box_narrow::placeholder {
+    font-size: var(--kv-text-sm);
+}
+@media (max-width: 1179.98px) {
+    .box_card::placeholder {
+        font-size: var(--kv-text-sm);
+    }
+}
+
 .popup {
     position: absolute;
     top: calc(100% + var(--kv-space-1));

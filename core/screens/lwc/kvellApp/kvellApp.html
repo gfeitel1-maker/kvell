@@ -60,7 +60,7 @@
                 <div lwc:if={isDay} class={coverageClass}>
                     <!-- D151, SHOW-149: the heading card first in the page (its day links included); the grid sets it atop the right column. -->
                     <div lwc:if={wide} class="coverage-head">
-                        <c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}>
+                        <c-kvell-heading narrow heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}>
                             <span class="day-end">
                                 <span class="day-nav" role="group" aria-label={navLabel}>
                                     <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>{previousLabel}</button>
