@@ -838,25 +838,30 @@ function remember(id) {
     }
 }
 
+/** ACT-7 (D170): a save naming a record someone else removed, as both doors say it. */
+const REMOVED_SINCE = 'That was removed by someone else. Nothing was saved.';
+
 /**
  * Salesforce's own words for what went wrong: a refusal, a validation rule, or a field error. The
  * record service puts a generic wrapper in `message` and the rule's own words in `output`, so
- * those come first.
+ * those come first. A record someone else removed is said in plain words instead (D170), known by
+ * its code wherever it is sent, never by Salesforce's English.
  */
 function messageOf(error) {
     const body = error?.body;
-    // An entry may be { message } or the words alone; the record service may send a list as the body.
-    const words = (e) => (typeof e === 'string' ? e : e?.message);
     const fieldErrors = Object.values(body?.fieldErrors ?? {}).flat();
     const outputFieldErrors = Object.values(body?.output?.fieldErrors ?? {}).flat();
-    const found = [
-        ...outputFieldErrors.map(words),
-        ...(body?.output?.errors ?? []).map(words),
-        ...(Array.isArray(body) ? body.map(words) : [words(body)]),
-        ...(body?.pageErrors ?? []).map(words),
-        ...fieldErrors.map(words),
-        words(error)
-    ].find(Boolean);
+    // An entry may be { message } or the words alone; the record service may send a list as the body.
+    const entries = [
+        ...outputFieldErrors,
+        ...(body?.output?.errors ?? []),
+        ...(Array.isArray(body) ? body : [body]),
+        ...(body?.pageErrors ?? []),
+        ...fieldErrors,
+        error
+    ];
+    if (entries.some((e) => e?.errorCode === 'ENTITY_IS_DELETED' || e?.statusCode === 'ENTITY_IS_DELETED')) return REMOVED_SINCE;
+    const found = entries.map((e) => (typeof e === 'string' ? e : e?.message)).find(Boolean);
     return found ?? 'Something went wrong. Please try again.';
 }
 

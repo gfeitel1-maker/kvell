@@ -206,10 +206,20 @@ describe('Kvell in Salesforce', () => {
         save(el, cover);
         await settle();
         expect(alertText(el)).toBe('Insufficient access');
-        applyChange.mockRejectedValueOnce({ status: 404, body: [{ errorCode: 'ENTITY_IS_DELETED', message: 'entity is deleted' }] });
-        save(el, cover);
-        await settle();
-        expect(alertText(el)).toBe('entity is deleted');
+        // ACT-7 (D170): a record someone else removed, in plain words, never Salesforce's own phrase, in any shape.
+        for (const body of [
+            [{ errorCode: 'ENTITY_IS_DELETED', message: 'entity is deleted' }],
+            { errorCode: 'ENTITY_IS_DELETED', message: 'entity is deleted' },
+            { output: { errors: [{ errorCode: 'ENTITY_IS_DELETED', message: 'entity is deleted' }] } },
+            { output: { fieldErrors: { Age_Group__c: [{ errorCode: 'ENTITY_IS_DELETED', message: 'entity is deleted' }] } } },
+            { pageErrors: [{ statusCode: 'ENTITY_IS_DELETED', message: 'entity is deleted' }] },
+            { fieldErrors: { Age_Group__c: [{ statusCode: 'ENTITY_IS_DELETED', message: 'entity is deleted' }] } }
+        ]) {
+            applyChange.mockRejectedValueOnce({ status: 404, body });
+            save(el, cover);
+            await settle();
+            expect(alertText(el)).toBe('That was removed by someone else. Nothing was saved.');
+        }
         applyChange.mockRejectedValueOnce('Name: data value too large');
         save(el, cover);
         await settle();
