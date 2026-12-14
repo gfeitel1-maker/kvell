@@ -46,11 +46,26 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    - "Screen check", on GitHub's Mac: pictures of the main screens against the approved ones. A failure
      is read and accepted from the run's pictures ([screen-check](../../test/screen-check/SKILL.md)).
 
-   To try them before pushing, run `mac-checks` (the same, without the screen check) or one command at a
-   time, Jest always with `--maxWorkers=2`.
-5. **Check Salesforce itself** when anything under `salesforce/force-app/` or `core/screens/` changed:
+   To try them before pushing, run `mac-checks`: the commands in `.mac-checks`, which are the first two
+   jobs' (the Rust ones from `core/engine`, with its pinned Rust). It leaves out the screen check
+   ([screen-check](../../test/screen-check/SKILL.md) says how to run that here). Or run one command at
+   a time, Jest always with `--maxWorkers=2`. Use the Node in `.nvmrc`, as every job does: the
+   comparison's answers were recorded on it, and another Node may sort a name otherwise.
+5. **Open the real screens** when the change touches the doorway to the rules (`core/screens/lwc/kvellRules`,
+   `kvellEngine`), the frame every part opens in (`kvellSalesforceApp`), or how a part loads them. The
+   tests and the preview can't see a page that loads the rules over the network: a blank first page
+   in all three parts once passed every check. In each, open Kvell, then Today, Coverage (a day with
+   someone out) and Assign cover, and read the browser's console for errors:
+   - one computer: [run-kvell-here](../../../windows/skills/run-kvell-here/SKILL.md);
+   - Cloudflare, locally: [run-kvell-cloud-here](../../../cloudflare/skills/run-kvell-cloud-here/SKILL.md);
+   - Salesforce: after the dry run (step 6), whoever deploys to the builders' org opens it there
+     ([deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) step 6). Ask for it in the pull
+     request if you can't deploy.
+
+   Write what you opened and what you saw on the pull request; a part not opened is said as not opened.
+6. **Check Salesforce itself** when anything under `salesforce/force-app/` or `core/screens/` changed:
    [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) step 2, the dry run, against the
    builders' org. It needs that org's sign-in; if it can't be run, say so.
-6. **Report part by part:** for each of the four, "changed and checked", "not affected", or "not
+7. **Report part by part:** for each of the four, "changed and checked", "not affected", or "not
    carried yet, written in its sheet". Say which checks ran and which didn't. A check not run is never
    called a pass.

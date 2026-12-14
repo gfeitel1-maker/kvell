@@ -119,7 +119,8 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
    the person what it protects and ask.
 6. Look at it: `npm run preview:build`, then serve the `core/preview` folder
    (any static file server does) and try it, at a computer's width and a phone's. Its people are
-   invented and nothing leaves it.
+   invented and nothing leaves it. If the change touches the doorway to the rules or the frame Kvell
+   opens in, open the real screens too, not only the preview: `skills/change/update-every-part` step 5.
 7. If the change alters what a screen shows, look at it in pictures before anyone reviews it:
    1. Read the screen check on the pull request ([screen-check](../../test/screen-check/SKILL.md)). It
       takes every main screen at a computer's size, a short laptop's and a phone's, some also at 1024

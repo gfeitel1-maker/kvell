@@ -27,8 +27,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # Held, as in the Rust check: the case files put names in the order Node's own collator gives.
-          node-version: 22.23.5
+          # The Node in .nvmrc, as every job: the case files put names in the order its language data gives.
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run lint
@@ -88,7 +88,7 @@ jobs:
         with:
           # One Node, so one set of language data (ICU) puts names in order as the recorded answers
           # were (core/engine/compare/recorded.json): a newer one may order some names otherwise.
-          node-version: 22.23.5
+          node-version-file: .nvmrc
       - name: The page's side of the WebAssembly build
         working-directory: .
         run: node --no-warnings --test core/engine/wasm/engine.test.mjs
@@ -111,7 +111,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - name: Install the pinned Chrome for Testing

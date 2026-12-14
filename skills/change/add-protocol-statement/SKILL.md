@@ -31,12 +31,13 @@ Plain steps for any agent. The protocol is explained in `docs/protocol/README.md
       the rules in Rust (`QUESTIONS` in `core/engine/rules/src/lib.rs`) and to `testRules`.
    2. Make the change in the rules in Rust (`core/engine/rules`), then `npm run rules:build`: the tests ask
       the build every part ships.
-   3. Run `node scripts/coverCases/record.mjs`. It rewrites `core/engine/rules/cases/` from the tests and
+   3. Use the Node in `.nvmrc` (22.23.5; `nvm install && nvm use` in the kvell folder): name order
+      depends on Node's language data, so both recorders refuse any other, saying so. Run
+      `node scripts/coverCases/record.mjs`. It rewrites `core/engine/rules/cases/` from the tests and
       ends with a list of answers changed, cases gone or new, and rules a case proves.
    4. Check that list: every new case is the new rule, and every changed answer is a change the rule
       was meant to make. Copy the list into the pull request, and commit the case files with the test.
-   5. Run the random comparison with Node 22.23.5, the version the checks use (another may put names
-      in another order): `node --version` must say `v22.23.5`, then `node --no-warnings
+   5. Run the random comparison, on the same Node: `node --no-warnings
       core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000`. It lists every center and
       question whose answers differ from the recording. Check each one is the change meant, then record
       again with `--record --accept-changes` (without `--accept-changes` it writes nothing while

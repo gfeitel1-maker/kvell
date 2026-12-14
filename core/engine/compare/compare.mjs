@@ -67,6 +67,12 @@ console.log(`Seeds ${seeds.join(', ')}, ${centers} centers each.`);
 
 const wasmPath = flag('wasm', path.join(root, 'core/engine/target/wasm32-unknown-unknown/release/kvell_engine_wasm.wasm'));
 const record = process.argv.includes('--record');
+// Recorded on the pinned Node only (.nvmrc): name order depends on Node's language data (scripts/pinnedNode.js).
+const refusal = record ? createRequire(import.meta.url)(path.join(root, 'scripts/pinnedNode.js')).recordingRefusal() : null;
+if (refusal) {
+    console.log(refusal);
+    process.exit(1);
+}
 const acceptChanges = process.argv.includes('--accept-changes');
 const RECORDED = path.join(here, 'recorded.json');
 // The rules in JavaScript, when the answers are checked against them too (againstJavaScript.mjs).

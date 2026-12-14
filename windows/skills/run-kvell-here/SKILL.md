@@ -22,7 +22,9 @@ For an agent or a builder with a shell and Node, in the kvell folder. What it pr
 4. **Give it a made-up center.** Today's "Set up Kvell" offers "Already use Kvell? Open a Kvell file":
    open one saved from the preview or a test center (never a real center's file), or fill in its items
    by hand.
-5. **Try the change.** Saving is real: every change is in `<folder>/kvell.db`. Email isn't sent; a
+5. **Try the change.** After a change to the doorway to the rules or the frame, first open Today,
+   Coverage (a day with someone out) and Assign cover with the browser's console open: each must draw,
+   with no error there (`skills/change/update-every-part` step 5). Saving is real: every change is in `<folder>/kvell.db`. Email isn't sent; a
    message fails, saying to copy it (DESK-5).
 6. **Check it kept.** Stop it (Ctrl+C where it runs in front, or `kill` the `pid` in `<folder>/running.json`), start it again with the same folder,
    open the new address, and see that everything is still there.
