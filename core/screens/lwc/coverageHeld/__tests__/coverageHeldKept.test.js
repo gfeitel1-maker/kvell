@@ -1,10 +1,10 @@
 import { heldDay } from 'c/coverageHeld';
 import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
-// Every plan asked of the rules, to count how often a day is tried.
+// Every plan asked through the rules' doorway, to count how often a day is tried.
 const tried = [];
-jest.mock('c/coverageRules', () => {
-    const actual = jest.requireActual('c/coverageRules');
+jest.mock('c/kvellRules', () => {
+    const actual = jest.requireActual('c/kvellRules');
     return {
         ...actual,
         planDay: (data, date) => {

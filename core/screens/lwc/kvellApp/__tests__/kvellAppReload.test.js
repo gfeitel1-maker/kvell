@@ -5,8 +5,8 @@ import { clearPage } from 'kvell-test/testSupport';
 
 // Every plan asked for, with the data set it was asked from and the plan given back.
 const asked = [];
-jest.mock('c/coverageRules', () => {
-    const actual = jest.requireActual('c/coverageRules');
+jest.mock('c/kvellRules', () => {
+    const actual = jest.requireActual('c/kvellRules');
     return {
         ...actual,
         planDay: (data, date) => {

@@ -57,10 +57,13 @@ How it fits together, in five lines:
   computer and Kvell on Cloudflare. A change to one is a change to both.
 - Kvell on one computer and on Cloudflare answer the screens' calls to Salesforce in `core/door/host.js`. A new or changed
   call is a change there too; a test fails until it is.
-- `coverageRules` works out the day. It has no Salesforce code; keep it so. Screens ask it only through
-  `kvellRules`, its one doorway (a few large calls about the records, `planDay`, `coverFor`, `standInFor`,
-  and small ones given one record), and take plain date and time helpers from `kvellDateTime`, which keeps
-  its own; a test holds them to it.
+- The rules work out the day: written in Rust (`core/engine/rules`), built as WebAssembly
+  (`npm run rules:build`, into the static resource `core/screens/staticresources/kvellRules.resource`
+  that every part ships). `coverageRules` is the same rules in JavaScript, kept until step 2 of the Rust
+  plan removes it, and compared with them; a change to what the rules answer goes in both. Screens ask
+  the rules only through `kvellRules`, their one doorway (a few large calls about the records,
+  `planDay`, `coverFor`, `standInFor`, and small ones given one record), and take plain date and time
+  helpers from `kvellDateTime`, which keeps its own; a test holds them to it.
 - A center's own words ("room", "cover") come from `kvellWords`, never typed into a screen.
 
 Files that mention a `wiki` folder mean notes kept by Kvell's builders. They don't come with the code;

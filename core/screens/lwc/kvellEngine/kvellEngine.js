@@ -1,9 +1,10 @@
 /**
  * The page's side of Kvell's rules built as WebAssembly (core/engine/wasm/src/lib.rs): starts the rules
- * from the build's bytes, and asks them questions as the rules in JavaScript are asked, by their names
- * (scripts/coverCases/questions.js), with the same values back.
+ * from the build's bytes, and asks them questions by their names (scripts/coverCases/questions.js), with
+ * the same values back as the case files hold. The screens never use it directly: they ask the rules'
+ * doorway (kvellRules), which starts the rules with this.
  *
- *   const engine = await startEngine(bytes);
+ *   const engine = await startEngine(bytes);      // or startEngineNow(module), from a compiled module
  *   const records = engine.hold(data);          // copied across once
  *   engine.ask('planDay', records, '2026-12-08'); // the day planned
  *   engine.release(records);                    // when the records are replaced
@@ -14,22 +15,41 @@
  * The records stay until `release`: whoever holds a token lets it go when the records it stands for
  * are replaced (a data set is never changed in place).
  *
- * A question the rules throw on throws here too, as the rules in JavaScript throw: an Error named
- * CoverRefused with its `kind`, Error for a day the rules can't plan (with the same words a person
- * reads), TypeError for records not shaped as docs/data.md says.
+ * A question the rules throw on throws here too: a CoverRefused (below) with its `kind`, Error for a day
+ * the rules can't plan (with the same words a person reads), TypeError for records not shaped as
+ * docs/data.md says.
  *
  * A token works only with the engine that gave it, until it is released; any other is refused. If the
  * WebAssembly itself fails during a call (a trap, or the stack running out inside it), its memory can't be
- * trusted any more: the engine refuses every later call, and the page starts a new one. Anything else that
+ * trusted any more: the engine refuses every later call (each such error is marked `stopped`), and the
+ * page starts a new one. Anything else that
  * goes wrong (records the page can't write as JSON, such as a loop or a BigInt; a throw from the page's own
  * name order) is refused for that call alone, and the engine goes on. A throw from the name order leaves
  * that one question's memory in the WebAssembly unfreed (the rules never got to give it back): harmless
  * now and then, but nothing should count on it as a normal way out.
  *
- * Names are put in order by the page's own language support (R35), as they always were: the same
- * collator the rules in JavaScript use, and text's own `localeCompare`.
+ * Names are put in order by the page's own language support (R35), as they always were: the rules ask
+ * the page (`compareNames` below, and text's own `localeCompare`) whenever they compare two names.
  */
 const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+/**
+ * R35: two names in the order a person reads them ("Room 2" before "Room 10"), a missing name read as
+ * blank. The order the rules are given for names (the WebAssembly asks it), so a screen sorting a list
+ * by name sorts it exactly as the rules do, without a call into the WebAssembly for every pair.
+ */
+export function compareNames(a, b) {
+    return NAMES.compare(a ?? '', b ?? '');
+}
+
+/** R14: what a cover question the rules refuse throws; `kind` is the refusal (coverRefusal's answer). */
+export class CoverRefused extends Error {
+    constructor(kind, message = `Refused: ${kind}`) {
+        super(message);
+        this.name = 'CoverRefused';
+        this.kind = kind;
+    }
+}
 
 /** A value written the case files' way: nothing is lost. */
 export function encode(value) {
@@ -47,32 +67,58 @@ export function decode(x) {
 /** Marks a token; only the engine that gave it knows which records it stands for. */
 const TOKEN = Symbol('kvell held records');
 
-/** Starts the rules from the WebAssembly build's bytes. */
-export async function startEngine(bytes) {
-    const decoder = new TextDecoder();
-    const encoder = new TextEncoder();
+/** Starts the rules from the WebAssembly build: its bytes, or a module already compiled from them. */
+export async function startEngine(source) {
+    const page = pageSide();
+    const started = await WebAssembly.instantiate(source, page.imports);
+    return page.engine(started instanceof WebAssembly.Instance ? started : started.instance);
+}
+
+/**
+ * Starts the rules at once from a module already compiled (WebAssembly.compile, or `new
+ * WebAssembly.Module` where that may run at once, as in Node).
+ */
+export function startEngineNow(module) {
+    const page = pageSide();
+    return page.engine(new WebAssembly.Instance(module, page.imports));
+}
+
+/** What one engine's page side keeps: what the WebAssembly may call, and the engine over an instance. */
+function pageSide() {
     let memory = null;
+    const decoder = new TextDecoder();
+    const read = (ptr, len) => decoder.decode(new Uint8Array(memory.buffer, ptr, len));
+    return {
+        imports: {
+            env: {
+                kvell_compare_names: (a, aLen, b, bLen) => compareNames(read(a, aLen), read(b, bLen)),
+                kvell_compare_text: (a, aLen, b, bLen) => read(a, aLen).localeCompare(read(b, bLen))
+            }
+        },
+        engine(instance) {
+            memory = instance.exports.memory;
+            return engineOver(instance.exports, read);
+        }
+    };
+}
+
+/** The engine over a started instance's exports. */
+function engineOver(x, read) {
+    const encoder = new TextEncoder();
+    const memory = x.memory;
     let broken = null;
     const tokens = new WeakMap(); // token -> the number the WebAssembly keeps the records by
-    const read = (ptr, len) => decoder.decode(new Uint8Array(memory.buffer, ptr, len));
-    const { instance } = await WebAssembly.instantiate(bytes, {
-        env: {
-            kvell_compare_names: (a, aLen, b, bLen) => NAMES.compare(read(a, aLen), read(b, bLen)),
-            kvell_compare_text: (a, aLen, b, bLen) => read(a, aLen).localeCompare(read(b, bLen))
-        }
-    });
-    const x = instance.exports;
-    memory = x.memory;
+    const stopped = (cause) => Object.assign(new Error(`The rules stopped working (${broken}); start them again.`, cause ? { cause } : undefined), { stopped: true });
     // Every call into the WebAssembly. A trap, or the stack running out inside it, leaves its memory
     // unknown, so the engine stops for good; anything else is that call's own and is passed on.
     const call = (run) => {
-        if (broken) throw new Error(`The rules stopped working (${broken}); start them again.`);
+        if (broken) throw stopped();
         try {
             return run();
         } catch (e) {
             if (!(e instanceof WebAssembly.RuntimeError || e instanceof RangeError)) throw e;
             broken = e.message;
-            throw new Error(`The rules stopped working (${broken}); start them again.`, { cause: e });
+            throw stopped(e);
         }
     };
     // Writes text into the rules' memory for one call, then gives the room back.
@@ -127,6 +173,7 @@ export async function startEngine(bytes) {
             if (status === 0) return decode(JSON.parse(text));
             if (status === 1) {
                 const { name, kind, message } = JSON.parse(text);
+                if (name === 'CoverRefused') throw new CoverRefused(kind, message);
                 const error = name === 'TypeError' ? new TypeError(`${question}: ${message}`) : new Error(message);
                 error.name = name;
                 if (kind !== null) error.kind = kind;

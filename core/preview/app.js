@@ -31,6 +31,9 @@ const several = new URLSearchParams(window.location.search).get('center') === LO
 const key = centerKey(new URLSearchParams(window.location.search).get('center'));
 showPicker(key);
 const started = performance.now();
+// The rules are made ready before anything is built or shown, as the frame in Salesforce waits for them
+// with its first read of the records (kvellRules): the preview's center asks them as it is set up.
+await rulesReady();
 const places = several ? exampleLocations(DEMO_DATE) : null;
 const data = several ? places[0].data : exampleCenter(key);
 const alone = new URLSearchParams(location.search).get('screen') === 'year';
@@ -142,8 +145,6 @@ function showLocation(id) {
         setTimeout(() => (next.announced = `Now showing ${name}.`)); // SHOW-139
     });
 }
-// The rules are made ready before any screen is shown, as the frame in Salesforce waits for them (kvellRules).
-await rulesReady();
 // ?form=1 shows the teacher's time-off form as a teacher sees it from the link (FORM-1). Nothing is
 // sent; busy@example.invalid plays an address that has reached today's limit (FORM-9).
 if (new URLSearchParams(location.search).has('form')) {

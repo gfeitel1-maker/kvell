@@ -21,7 +21,7 @@ module.exports = [
         languageOptions: { globals: { ...globals.jest, ...globals.node, DOMParser: 'readonly' } }
     },
     {
-        files: ['*.config.js', 'scripts/**/*.js', 'salesforce/*.test.js'],
+        files: ['*.config.js', 'scripts/**/*.js', 'salesforce/*.test.js', 'core/engine/wasm/compiled.js'],
         languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } }
     },
     {
@@ -33,7 +33,7 @@ module.exports = [
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
     },
     {
-        // The rules' engine: its page side (wasm/engine.mjs) runs in the browser and in Node; the comparison in Node.
+        // The rules' engine: its tests and the comparison run in Node.
         files: ['core/engine/**/*.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
     },

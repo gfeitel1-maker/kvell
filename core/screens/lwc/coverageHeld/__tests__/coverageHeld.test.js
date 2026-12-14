@@ -1,5 +1,5 @@
 import { heldDay, isHeld, holdsAll, windowAround, centeredOn, neededForToday } from 'c/coverageHeld';
-import { planDay } from 'c/coverageRules';
+import { planDay } from 'c/kvellRules';
 import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (core/preview/testCenters).

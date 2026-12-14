@@ -10,6 +10,6 @@ cd "$(dirname "$0")/../../.."
 npm run -s windows:build
 CONFIG=$(mktemp)
 trap 'rm -f "$CONFIG"' EXIT
-"$BUILDER" -e 'const [main, packed, out, file] = process.argv.slice(1); require("fs").writeFileSync(file, JSON.stringify({ main, executable: packed, output: out, disableExperimentalSEAWarning: true, useCodeCache: false, useSnapshot: false, assets: { "index.html": "windows/dist/index.html", "app.js": "windows/dist/app.js" } }));' windows/dist/server.cjs "$PACKED" "$OUT" "$CONFIG"
+"$BUILDER" -e 'const [main, packed, out, file] = process.argv.slice(1); require("fs").writeFileSync(file, JSON.stringify({ main, executable: packed, output: out, disableExperimentalSEAWarning: true, useCodeCache: false, useSnapshot: false, assets: { "index.html": "windows/dist/index.html", "app.js": "windows/dist/app.js", "kvellRules.wasm": "windows/dist/kvellRules.wasm" } }));' windows/dist/server.cjs "$PACKED" "$OUT" "$CONFIG"
 "$BUILDER" --build-sea "$CONFIG"
 ls -l "$OUT"

@@ -6,7 +6,10 @@ The rules are written out in full in the project wiki (`../wiki/product/spec.md`
 page maps each rule number to its code and its tests. Every rule marked **built** here must have
 at least one test that names its number (`scripts/protocol.test.js`).
 
-Code: `core/screens/lwc/coverageRules/coverageRules.js`, asked through one doorway, `core/screens/lwc/kvellRules/kvellRules.js`
+Code: `core/engine/rules` (Rust), built as WebAssembly into the static resource
+`core/screens/staticresources/kvellRules.resource` (`npm run rules:build`), which every part's screens ask through one
+doorway, `core/screens/lwc/kvellRules/kvellRules.js`. The same rules in JavaScript,
+`core/screens/lwc/coverageRules/coverageRules.js`, are kept and compared with them until step 2 of the Rust plan removes them.
 Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
 Cases: `core/engine/rules/cases/`, the questions the rules answer and today's answers, each listing the
 rules it proves; `scripts/coverCases.test.js` asks the rules every one, by the question's name in the rules, and the rules in Rust
