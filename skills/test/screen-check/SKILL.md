@@ -33,22 +33,30 @@ Some are taken at two more sizes, listed in `SIZES`:
 A page longer than the window is also taken at its bottom, and a very long one at its middle. The names
 say which: `1440-today-stand-in-middle.png`.
 
-The approved pictures are in `approved/`. They are made on GitHub's Mac, by Chrome for Testing at the
-version in `approved/chrome-version.txt`, with scroll bars that take no room. A run's own pictures go to `.screen-check/` at the top of the repository, which git ignores.
+The approved pictures are in `approved/`. They are made on GitHub's Linux machine (`ubuntu-latest`), by
+Chrome for Testing at the version in `approved/chrome-version.txt`, with its scroll bars hidden. Text is
+drawn in that machine's own fonts, so a picture taken on a Mac or Windows never matches them. A run's own pictures go to `.screen-check/` at the top of the repository, which git ignores.
 
 ## 1. Run it
 
 **On GitHub, the run that counts.** Every pull request's "Screen check" job (`.github/workflows/ci.yml`)
-installs that Chrome on GitHub's Mac and runs `npm run screens`. It must pass before the pull request
+installs that Chrome on GitHub's Linux machine and runs `npm run screens`. It must pass before the pull request
 merges. When it fails, the job keeps this run's `.screen-check/` folder as the artifact `screen-check` for
 seven days: go to section 2.
 
-**On your own computer, a preview only.** To see what a change does to the screens before pushing:
+**On your own computer, before and after.** Your computer draws text in its own fonts, so its pictures
+never match the approved ones: compared with `approved/`, every picture would show as changed. Compare
+your computer with itself instead, before your change and after it. (Running GitHub's Linux machine here,
+in Docker or a virtual machine, would match, but is too heavy for a shared computer.)
 
-1. From Kvell's folder (`npm install` once first), build the preview: `npm run preview:build`.
-2. Run `npm run screens`. It starts one headless Chrome (Google Chrome, or the one the `KVELL_CHROME`
-   variable names) and serves the preview itself, so nothing else needs to be running. It takes about
-   two and a half minutes. On a shared computer, run it alone, never beside another heavy job.
+1. **Before**, on Kvell without your change (before you start, or in a clean checkout of `main`), from
+   Kvell's folder (`npm install` once first): `npm run preview:build`, then
+   `npm run screens -- --accept --against <a folder outside the repository>`. It takes the pictures
+   into that folder, not into `approved/`.
+2. **After**, with your change: `npm run preview:build`, then `npm run screens -- --against <the same folder>`.
+   Each run starts one headless Chrome (Google Chrome, or the one the `KVELL_CHROME` variable names) and
+   serves the preview itself, so nothing else needs to be running. It takes about two and a half
+   minutes. On a shared computer, run it alone, never beside another heavy job.
 3. It ends with one of three results, then the Chrome version it used:
    - "all N pictures match": nothing on the screens changed.
    - "N of M pictures changed", then a list: go to step 2 below.
@@ -57,10 +65,9 @@ seven days: go to section 2.
      forever: each step to Chrome gives up after 30 seconds, and the whole run after 10 minutes. Stopping it
      with Ctrl-C closes Chrome and cleans up.
 
-   Another Chrome version draws text a pixel differently, and a computer whose scroll bars take room
-   (a Mac with a mouse and no trackpad, or Windows) narrows the right column. Either shows up as
-   differences on many pictures with nothing changed in Kvell. Look past those for what your change
-   moved, clipped or overlapped. Only GitHub's run decides.
+   Use the same Chrome for both runs: another version draws text a pixel differently. What it lists
+   is what your change did on this computer. Then push: only GitHub's run decides, and its pictures are
+   the ones to accept (section 3).
 
 To take only some screens while working, add `-- --only today,rooms`; it takes the screens whose names
 start so.
@@ -94,7 +101,7 @@ than accepting it.
 
 ### Moving to a newer Chrome
 
-The Chrome on GitHub's Mac stays at the version in `approved/chrome-version.txt` until someone moves it,
+The Chrome on GitHub's Linux machine stays at the version in `approved/chrome-version.txt` until someone moves it,
 since a new version can draw text or edges a pixel differently, so many pictures change at once with
 nothing changed in Kvell. To move it:
 
@@ -106,10 +113,11 @@ nothing changed in Kvell. To move it:
 3. If so, accept them all (section 3) in that pull request, naming the new version in it. If one screen
    is laid out differently, that is a real change: report it.
 
-### When GitHub's Mac changes
+### When GitHub's Linux machine changes
 
-The job runs on GitHub's `macos-15` machine, which GitHub updates every few weeks. A new macOS or new
-fonts there can shift many pictures with Chrome and Kvell unchanged. To tell:
+The job runs on GitHub's `ubuntu-latest` machine, which GitHub updates every few weeks, and moves to a
+newer Ubuntu about once a year. New fonts there can shift many pictures with Chrome and Kvell unchanged.
+To tell:
 
 1. Open the failed job's "Set up job" step: it names the machine's image and its version. Compare with
    the last run that passed.
@@ -122,7 +130,7 @@ fonts there can shift many pictures with Chrome and Kvell unchanged. To tell:
 ## 3. Accept new pictures
 
 The new approved pictures come from GitHub's failed run, never from your own computer, so they match what
-GitHub's Mac draws. Only when every listed change is meant:
+GitHub's Linux machine draws. Only when every listed change is meant:
 
 1. For each picture the report lists, done once you have handled every line of it:
    - **pixels differ** or **new**: copy `.screen-check/current/<name>.png` (the downloaded one) over

@@ -125,6 +125,10 @@ jobs:
           chrome="$(printf '%s\n' "$out" | tail -n 1 | cut -d' ' -f2-)"
           test -x "$chrome"
           echo "KVELL_CHROME=$chrome" >> "$GITHUB_ENV"
+      - name: Let Chrome use its sandbox
+        # Ubuntu 24.04 stops programs making the private spaces Chrome's sandbox runs in, so Chrome for
+        # Testing won't start. This lets it, so the sandbox stays on (rather than starting Chrome without it).
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run -s preview:build
       - name: Compare the screens with the approved pictures
         run: npm run -s screens
