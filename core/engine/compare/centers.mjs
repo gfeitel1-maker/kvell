@@ -3,6 +3,11 @@
  * list a list, every record a record), with the values inside drawn wide: times off the 5-minute marks or
  * not times at all, counts that are text, negative or not numbers, weekdays sent as text, dates that
  * aren't dates, repeated ids, missing fields, inactive teachers and rooms, special days and programs.
+ * Days are busy, as a real week is: most teachers work every weekday in a home room with a break; some
+ * days several teachers are out, for the whole day or part of it, with covers and stand-ins (one of whom
+ * may be out too), covers into programs, and times on :05 and :10. `misshape` then breaks a few of them
+ * as records can't arrive from Kvell (an entry that is null, a list missing or sent as text, a record
+ * that is a number), for the rule in core/engine/rules/cases/README.md ("Misshapen records").
  * Every name is made up.
  *
  * The same seed gives the same centers, so a difference found once can be found again.
@@ -36,7 +41,8 @@ const pad = (n) => String(n).padStart(2, '0');
 function timeFrom(r, lo = 6 * 60, hi = 19 * 60) {
     if (r.chance(0.02)) return r.pick(['7:00', '25:00', '', 'noon', '09:60', '24:00', '00:00', 900, null]);
     let m = lo + r.int(0, Math.floor((hi - lo) / 15)) * 15;
-    if (r.chance(0.03)) m += r.pick([1, 2, 3]);
+    if (r.chance(0.15)) m += r.pick([5, 10]);
+    else if (r.chance(0.03)) m += r.pick([1, 2, 3]);
     return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 }
 
@@ -132,6 +138,18 @@ export function centerFrom(r, first, days) {
     let b = 0;
     for (const teacherId of teacherIds) {
         const roomId = r.pick(roomIds);
+        // Most teachers: every weekday in their home room, with a break (and now and then planning time).
+        if (r.chance(0.75)) {
+            const start = r.pick(['07:00', '07:30', '08:00', '08:05', '06:30']);
+            const end = r.pick(['15:00', '16:00', '17:00', '18:00', '15:10']);
+            const rest = r.pick(['11:30', '12:00', '12:30', '13:05']);
+            for (let weekday = 1; weekday <= 5; weekday++) {
+                if (r.chance(0.08)) continue;
+                usualBlocks.push({ id: idFrom(r, 'b', b++), teacherId, kind: 'room', roomId, start, end, weekday });
+                usualBlocks.push({ id: idFrom(r, 'b', b++), teacherId, kind: 'break', start: rest, end: `${rest.slice(0, 3)}${pad(Number(rest.slice(3)) + 30 > 59 ? 55 : Number(rest.slice(3)) + 30)}`, weekday });
+                if (r.chance(0.2)) usualBlocks.push({ id: idFrom(r, 'b', b++), teacherId, kind: 'planning', start: '14:00', end: '14:30', weekday });
+            }
+        }
         for (let n = r.int(0, 5); n > 0; n--) {
             const kind = r.pick(['room', 'room', 'room', 'break', 'planning', 'onShift', 'available']);
             const [start, end] = kind === 'break' || kind === 'planning' ? stretchFrom(r, 11 * 60, 14 * 60) : stretchFrom(r, 6 * 60, 19 * 60);
@@ -153,6 +171,15 @@ export function centerFrom(r, first, days) {
         if (r.chance(0.5)) [a.start, a.end] = stretchFrom(r, 6 * 60, 19 * 60);
         return a;
     });
+    // A hard day or two: several teachers out on one date, some all day, some for part of it.
+    for (let day = r.int(0, 2); day > 0; day--) {
+        const when = date();
+        for (let n = r.int(2, 4); n > 0; n--) {
+            const a = { id: idFrom(r, 'a', absences.length), teacherId: r.pick(teacherIds), date: when };
+            if (r.chance(0.5)) [a.start, a.end] = r.pick([['09:00', '11:00'], ['12:05', '15:00'], ['07:00', '09:10'], ['14:00', '18:00']]);
+            absences.push(a);
+        }
+    }
     const covers = Array.from({ length: r.int(0, 6) }, (_, i) => {
         const [start, end] = stretchFrom(r, 6 * 60, 19 * 60);
         const c = { id: idFrom(r, 'c', i), teacherId: r.pick(teacherIds), date: date(), start, end };
@@ -166,6 +193,13 @@ export function centerFrom(r, first, days) {
     // Covers meeting an absence, a break or a closed room on the same day, as a busy week brings.
     for (const a of absences) {
         if (r.chance(0.5)) covers.push({ id: idFrom(r, 'c', covers.length), teacherId: r.chance(0.7) ? a.teacherId : r.pick(teacherIds), date: a.date, start: '09:00', end: '12:00', roomId: r.pick(roomIds), ...(r.chance(0.3) ? { standsInFor: a.teacherId } : {}) });
+        // A stand-in who is out that day too, for part of it or all of it.
+        const others = absences.filter((x) => x.date === a.date && x.teacherId !== a.teacherId);
+        if (others.length && r.chance(0.4)) covers.push({ id: idFrom(r, 'c', covers.length), teacherId: r.pick(others).teacherId, date: a.date, start: '08:00', end: '16:00', roomId: r.pick(roomIds), standsInFor: a.teacherId });
+    }
+    // Covers into programs on the days they run.
+    for (const d of programDays) {
+        if (r.chance(0.5)) covers.push({ id: idFrom(r, 'c', covers.length), teacherId: r.pick(teacherIds), date: d.date, start: d.start ?? '10:00', end: d.end ?? '12:00', programId: d.programId, ...(r.chance(0.1) ? { roomId: r.pick(roomIds) } : {}) });
     }
     for (const d of specialDays) {
         if (r.chance(0.5)) covers.push({ id: idFrom(r, 'c', covers.length), teacherId: r.pick(teacherIds), date: d.date, start: '10:00', end: '16:00', roomId: d.roomIds?.[0] ?? r.pick(roomIds) });
@@ -178,4 +212,23 @@ export function centerFrom(r, first, days) {
     if (r.chance(0.2)) center.openWeekdays = r.pick([[1, 2, 3, 4, 5, 6], ['1', '2', '3', '4', '5'], [1, 3, 5], [], ['x'], [7, 1, 1]]);
     if (r.chance(0.2)) center.leadRequired = true;
     return { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, overrides, programs, programDays };
+}
+
+/**
+ * Breaks a center's records as they can't arrive from Kvell, a few ways at once: an entry that is null
+ * or undefined in a list, a list missing or sent as text, a record that is a number, the center or a
+ * special day's rooms missing or the wrong kind. Changes the records in place.
+ */
+export function misshape(r, data) {
+    const LISTS = ['teachers', 'rooms', 'ageGroups', 'usualBlocks', 'absences', 'covers', 'overrides', 'programs', 'programDays'];
+    for (let n = r.int(1, 3); n > 0; n--) {
+        const list = r.pick(LISTS);
+        const way = r.int(0, 9);
+        if (way < 5 && Array.isArray(data[list])) data[list].splice(r.int(0, data[list].length), 0, r.pick([null, null, undefined, 5, 'x']));
+        else if (way < 7) delete data[list];
+        else if (way < 8) data[list] = r.pick(['', 'abc', 7, {}]);
+        else if (way < 9) data.center = r.pick([null, undefined, 'x', 5, { ...data.center, specialDays: r.pick([null, 'sd', [null]]) }]);
+        else if (data.center?.specialDays?.length) data.center.specialDays[0] = { ...data.center.specialDays[0], roomIds: r.pick(['r1', null, [null], 5]) };
+    }
+    return data;
 }

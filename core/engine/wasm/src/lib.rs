@@ -9,7 +9,7 @@
 //!   them; `kvell_release(number)` lets them go. A question's argument written `{ "$held": number }` is
 //!   those records, so asking about the same records again copies only the question's own arguments.
 //! - `kvell_ask(question, args)` answers one question (`kvell_rules::QUESTIONS`): 0 with the answer's
-//!   text, 1 with what it threw ({ name, kind }), 2 when the text couldn't be read. The text is read at
+//!   text, 1 with what it threw ({ name, kind, message }), 2 when the text couldn't be read. The text is read at
 //!   `kvell_result_ptr()` for `kvell_result_len()` bytes, until the next call.
 //! - `kvell_alloc` and `kvell_free` give the page room to write its text into.
 //!
@@ -136,7 +136,8 @@ pub unsafe extern "C" fn kvell_ask(q: *const u8, q_len: usize, a: *const u8, a_l
     };
     let args = match parse(&args) {
         Ok(Value::Array(items)) => items,
-        _ => return answer(2, "the arguments aren't a list".into()),
+        Ok(_) => return answer(2, "the arguments aren't a list".into()),
+        Err(why) => return answer(2, why),
     };
     let mut values = Vec::with_capacity(args.len());
     for arg in args.iter() {
@@ -159,6 +160,7 @@ pub unsafe extern "C" fn kvell_ask(q: *const u8, q_len: usize, a: *const u8, a_l
             encode(&record(vec![
                 ("name", text(t.name)),
                 ("kind", t.kind.map_or(Value::Null, Value::from)),
+                ("message", Value::from(t.message)),
             ])),
         ),
     }

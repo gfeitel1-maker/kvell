@@ -15,8 +15,12 @@
  * are replaced (a data set is never changed in place).
  *
  * A question the rules throw on throws here too, as the rules in JavaScript throw: an Error named
- * CoverRefused with its `kind`, Error for a day the rules can't plan, TypeError for records not shaped
- * as docs/data.md says.
+ * CoverRefused with its `kind`, Error for a day the rules can't plan (with the same words a person
+ * reads), TypeError for records not shaped as docs/data.md says.
+ *
+ * A token works only with the engine that gave it, until it is released; any other is refused. If the
+ * WebAssembly itself fails during a call (a trap, or running out of room), its memory can't be trusted
+ * any more: the engine refuses every later call, and the page starts a new one.
  *
  * Names are put in order by the page's own language support (R35), as they always were: the same
  * collator the rules in JavaScript use, and text's own `localeCompare`.
@@ -36,11 +40,16 @@ export function decode(x) {
     return Array.isArray(x) ? x.map(decode) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, decode(v)]));
 }
 
+/** Marks a token; only the engine that gave it knows which records it stands for. */
+const TOKEN = Symbol('kvell held records');
+
 /** Starts the rules from the WebAssembly build's bytes. */
 export async function startEngine(bytes) {
     const decoder = new TextDecoder();
     const encoder = new TextEncoder();
     let memory = null;
+    let broken = null;
+    const tokens = new WeakMap(); // token -> the number the WebAssembly keeps the records by
     const read = (ptr, len) => decoder.decode(new Uint8Array(memory.buffer, ptr, len));
     const { instance } = await WebAssembly.instantiate(bytes, {
         env: {
@@ -50,10 +59,29 @@ export async function startEngine(bytes) {
     });
     const x = instance.exports;
     memory = x.memory;
+    // Every call into the WebAssembly: one that fails part way leaves its memory unknown, so the engine
+    // stops. A refusal of this file's own (no room for the text) leaves it as it was.
+    const refusals = new WeakSet();
+    const refuse = (message) => {
+        const e = new Error(message);
+        refusals.add(e);
+        return e;
+    };
+    const call = (run) => {
+        if (broken) throw new Error(`The rules stopped working (${broken}); start them again.`);
+        try {
+            return run();
+        } catch (e) {
+            if (refusals.has(e)) throw e;
+            broken = e?.message ?? String(e);
+            throw new Error(`The rules stopped working (${broken}); start them again.`, { cause: e });
+        }
+    };
     // Writes text into the rules' memory for one call, then gives the room back.
     const withText = (text, use) => {
         const bytes = encoder.encode(text);
         const ptr = x.kvell_alloc(bytes.length);
+        if (!ptr) throw refuse('The rules had no room for the text.');
         new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
         try {
             return use(ptr, bytes.length);
@@ -62,29 +90,44 @@ export async function startEngine(bytes) {
         }
     };
     const result = () => read(x.kvell_result_ptr(), x.kvell_result_len());
+    const heldBy = (token) => {
+        const id = token && typeof token === 'object' ? tokens.get(token) : undefined;
+        if (id === undefined) throw new Error('These records are not held by these rules (released, or held by other rules).');
+        return id;
+    };
     return Object.freeze({
         /** Copies a center's records across once; answers the token standing for them. */
         hold(data) {
-            const id = withText(encode(data), (p, n) => x.kvell_hold(p, n));
+            const id = call(() => withText(encode(data), (p, n) => x.kvell_hold(p, n)));
             if (!id) throw new Error('The rules could not read the records.');
-            return Object.freeze({ $held: id });
+            const token = Object.freeze({ [TOKEN]: true });
+            tokens.set(token, id);
+            return token;
         },
-        /** Lets go of records `hold` copied across. */
+        /** Lets go of records `hold` copied across; the token is refused from then on. */
         release(token) {
-            x.kvell_release(token.$held);
+            const id = heldBy(token);
+            tokens.delete(token);
+            call(() => x.kvell_release(id));
         },
         /** How many data sets are held. */
         heldCount() {
-            return x.kvell_held_count();
+            return call(() => x.kvell_held_count());
         },
         /** Asks the rules one question, as the rules in JavaScript are asked. */
         ask(question, ...args) {
-            const status = withText(question, (q, qn) => withText(encode(args), (a, an) => x.kvell_ask(q, qn, a, an)));
-            const text = result();
+            const sent = args.map((a) => {
+                if (a && typeof a === 'object' && (TOKEN in a || Object.hasOwn(a, '$held'))) return { $held: heldBy(a) };
+                return a;
+            });
+            const [status, text] = call(() => {
+                const status = withText(String(question), (q, qn) => withText(encode(sent), (a, an) => x.kvell_ask(q, qn, a, an)));
+                return [status, result()];
+            });
             if (status === 0) return decode(JSON.parse(text));
             if (status === 1) {
-                const { name, kind } = JSON.parse(text);
-                const error = name === 'TypeError' ? new TypeError(`${question}: ${name}`) : new Error(kind ? `Refused: ${kind}` : `${question}: ${name}`);
+                const { name, kind, message } = JSON.parse(text);
+                const error = name === 'TypeError' ? new TypeError(`${question}: ${message}`) : new Error(message);
                 error.name = name;
                 if (kind !== null) error.kind = kind;
                 throw error;
