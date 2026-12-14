@@ -1,0 +1,181 @@
+//! Times and dates, with no clock and no time zone: times are "HH:MM" wall-clock times in the center's
+//! own time zone, dates "YYYY-MM-DD", and the day is worked out in 5-minute slots.
+
+use crate::Thrown;
+use crate::value::{Value, is_space};
+
+#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
+pub const SLOT_MINUTES: i32 = 5;
+#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
+pub const SLOTS: usize = (24 * 60 / SLOT_MINUTES) as usize;
+
+fn digits(b: &[u8]) -> Option<i64> {
+    if b.iter().all(u8::is_ascii_digit) {
+        Some(b.iter().fold(0, |n, d| n * 10 + i64::from(d - b'0')))
+    } else {
+        None
+    }
+}
+
+/// "HH:MM" to minutes after midnight. Refuses anything else; "24:00" is allowed as an end.
+#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
+pub fn to_minutes(time: &Value) -> Result<i32, Thrown> {
+    let s = time.or_else(Value::from("")).to_text();
+    let b = s.as_bytes();
+    let read = || -> Option<i32> {
+        if b.len() != 5 || b[2] != b':' {
+            return None;
+        }
+        let (h, m) = (digits(&b[..2])?, digits(&b[3..])?);
+        let minutes = h * 60 + m;
+        if m > 59 || minutes > 24 * 60 {
+            None
+        } else {
+            Some(minutes as i32)
+        }
+    };
+    read().ok_or_else(|| Thrown::error(format!("Not a time: {s}")))
+}
+
+/// Minutes after midnight to "HH:MM".
+#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
+pub fn to_time(minutes: i32) -> String {
+    format!(
+        "{:02}:{:02}",
+        minutes.div_euclid(60),
+        minutes.rem_euclid(60)
+    )
+}
+
+/// R11: times are on 5-minute marks and an end is after its start. None when fine, else why not.
+#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
+pub fn check_times(start: &Value, end: &Value) -> Option<&'static str> {
+    let (Ok(s), Ok(e)) = (to_minutes(start), to_minutes(end)) else {
+        return Some("notATime");
+    };
+    if s % SLOT_MINUTES != 0 || e % SLOT_MINUTES != 0 {
+        return Some("notOnFiveMinutes");
+    }
+    if e > s {
+        None
+    } else {
+        Some("endNotAfterStart")
+    }
+}
+
+fn leap(y: i64) -> bool {
+    (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+}
+
+fn month_days(y: i64, m: i64) -> i64 {
+    match m {
+        2 if leap(y) => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
+/// Days since 1970-01-01 of a date in the calendar as it runs today, carried back.
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+/// A date's text and its year, month and day, as the rules read one ("2026-02-30" is not a date).
+/// A year written 0000 to 0099 is checked as 1900 to 1999, as the rules always have.
+fn read_date(date: &Value) -> Result<(String, i64, i64, i64, i64), Thrown> {
+    let s = date.or_else(Value::from("")).to_text();
+    let b = s.as_bytes();
+    let parts = (b.len() == 10 && b[4] == b'-' && b[7] == b'-')
+        .then(|| (digits(&b[..4]), digits(&b[5..7]), digits(&b[8..])));
+    let Some((Some(y), Some(m), Some(d))) = parts else {
+        return Err(Thrown::error(format!("Not a date: {s}")));
+    };
+    let checked = if y <= 99 { y + 1900 } else { y };
+    if !(1..=12).contains(&m) || d < 1 || d > month_days(checked, m) {
+        return Err(Thrown::error(format!("Not a date: {s}")));
+    }
+    Ok((s, y, m, d, checked))
+}
+
+/// ISO weekday (1 = Monday ... 7 = Sunday) of a calendar date.
+pub fn weekday_of(date: &Value) -> Result<i32, Thrown> {
+    let (_, _, m, d, checked) = read_date(date)?;
+    // 1970-01-01 was a Thursday.
+    Ok((days_from_civil(checked, m, d) + 3).rem_euclid(7) as i32 + 1)
+}
+
+/// A real calendar date written "YYYY-MM-DD".
+pub fn is_date(value: &Value) -> bool {
+    read_date(value).is_ok()
+}
+
+/// The date n days after (or before) a date.
+pub fn add_days(date: &Value, n: i64) -> Result<String, Thrown> {
+    let (_, y, m, d, _) = read_date(date)?;
+    let (y, m, d) = civil_from_days(days_from_civil(y, m, d) + n);
+    let year = if (0..=9999).contains(&y) {
+        format!("{y:04}")
+    } else {
+        format!("{}{:06}", if y < 0 { '-' } else { '+' }, y.abs())
+    };
+    Ok(format!("{year}-{m:02}-{d:02}"))
+}
+
+/// Digits sent as text ("4", " 4 ") become the number; anything else ("1e3", "0x10", true) is left as
+/// it is, to be refused.
+pub fn whole_number(value: &Value) -> Value {
+    if let Value::String(s) = value {
+        let t = s.trim_matches(is_space);
+        if !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()) {
+            return Value::Number(t.parse::<f64>().unwrap_or(f64::NAN));
+        }
+    }
+    value.clone()
+}
+
+/// Whether a value is a whole number from `low` to `high`.
+pub fn whole_between(value: &Value, low: f64, high: f64) -> bool {
+    matches!(value, Value::Number(n) if n.fract() == 0.0 && *n >= low && *n <= high)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn r11_times_and_dates_read_as_the_rules_read_them() {
+        assert_eq!(to_minutes(&"07:30".into()).unwrap(), 450);
+        assert_eq!(to_minutes(&"24:00".into()).unwrap(), 1440);
+        assert!(to_minutes(&"24:05".into()).is_err());
+        assert!(to_minutes(&"7:30".into()).is_err());
+        assert_eq!(
+            check_times(&"09:00".into(), &"09:03".into()),
+            Some("notOnFiveMinutes")
+        );
+        assert_eq!(weekday_of(&"2026-12-14".into()).unwrap(), 1);
+        assert!(weekday_of(&"2026-02-30".into()).is_err());
+        assert_eq!(add_days(&"2026-12-31".into(), 1).unwrap(), "2027-01-01");
+        assert_eq!(add_days(&"2024-03-01".into(), -1).unwrap(), "2024-02-29");
+        assert!(!is_date(&"0000-02-29".into()));
+        assert_eq!(whole_number(&" 4 ".into()).as_number(), Some(4.0));
+    }
+}

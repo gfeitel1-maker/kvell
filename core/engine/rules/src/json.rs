@@ -1,0 +1,329 @@
+//! Values as text, three ways:
+//! - `parse`: JSON read into values.
+//! - `stringify`: a value as JSON, the way the rules write a record into a key (a missing field left
+//!   out, a number JSON can't hold written null).
+//! - `decode` and `encode`: the case files' way (core/engine/rules/cases/README.md), which is also how
+//!   records and answers cross into and out of the rules built as WebAssembly: a missing value is
+//!   "$undefined" and Infinity, -Infinity and NaN are { "$number": "Infinity" } and so on, so nothing is lost.
+
+use std::rc::Rc;
+
+use crate::number::number_to_string;
+use crate::value::{Object, Value, text_to_number};
+
+/// JSON read into values. Err says where it stopped.
+pub fn parse(src: &str) -> Result<Value, String> {
+    let mut p = Parser {
+        s: src.as_bytes(),
+        src,
+        i: 0,
+    };
+    p.space();
+    let v = p.value()?;
+    p.space();
+    if p.i != p.s.len() {
+        return Err(format!("JSON: more after the value at {}", p.i));
+    }
+    Ok(v)
+}
+
+struct Parser<'a> {
+    s: &'a [u8],
+    src: &'a str,
+    i: usize,
+}
+
+impl Parser<'_> {
+    fn space(&mut self) {
+        while self.i < self.s.len() && matches!(self.s[self.i], b' ' | b'\t' | b'\n' | b'\r') {
+            self.i += 1;
+        }
+    }
+
+    fn fail<T>(&self, what: &str) -> Result<T, String> {
+        Err(format!("JSON: {what} at {}", self.i))
+    }
+
+    fn eat(&mut self, word: &str) -> bool {
+        if self.s[self.i..].starts_with(word.as_bytes()) {
+            self.i += word.len();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn value(&mut self) -> Result<Value, String> {
+        match self.s.get(self.i) {
+            None => self.fail("nothing"),
+            Some(b'{') => {
+                self.i += 1;
+                let mut o = Object::new();
+                self.space();
+                if self.eat("}") {
+                    return Ok(Value::Object(Rc::new(o)));
+                }
+                loop {
+                    self.space();
+                    if self.s.get(self.i) != Some(&b'"') {
+                        return self.fail("expected a key");
+                    }
+                    let key = self.string()?;
+                    self.space();
+                    if !self.eat(":") {
+                        return self.fail("expected :");
+                    }
+                    self.space();
+                    let v = self.value()?;
+                    o.set(&key, v);
+                    self.space();
+                    if self.eat(",") {
+                        continue;
+                    }
+                    if self.eat("}") {
+                        return Ok(Value::Object(Rc::new(o)));
+                    }
+                    return self.fail("expected , or }");
+                }
+            }
+            Some(b'[') => {
+                self.i += 1;
+                let mut a = Vec::new();
+                self.space();
+                if self.eat("]") {
+                    return Ok(Value::Array(Rc::new(a)));
+                }
+                loop {
+                    self.space();
+                    a.push(self.value()?);
+                    self.space();
+                    if self.eat(",") {
+                        continue;
+                    }
+                    if self.eat("]") {
+                        return Ok(Value::Array(Rc::new(a)));
+                    }
+                    return self.fail("expected , or ]");
+                }
+            }
+            Some(b'"') => Ok(Value::from(self.string()?)),
+            Some(_) => {
+                if self.eat("true") {
+                    return Ok(Value::Bool(true));
+                }
+                if self.eat("false") {
+                    return Ok(Value::Bool(false));
+                }
+                if self.eat("null") {
+                    return Ok(Value::Null);
+                }
+                let start = self.i;
+                while self.i < self.s.len()
+                    && matches!(
+                        self.s[self.i],
+                        b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'
+                    )
+                {
+                    self.i += 1;
+                }
+                if start == self.i {
+                    return self.fail("unexpected character");
+                }
+                let n = text_to_number(&self.src[start..self.i]);
+                if n.is_nan() {
+                    self.fail("not a number")
+                } else {
+                    Ok(Value::Number(n))
+                }
+            }
+        }
+    }
+
+    fn hex4(&mut self) -> Result<u32, String> {
+        let h = self
+            .src
+            .get(self.i..self.i + 4)
+            .ok_or("JSON: short \\u escape")?;
+        self.i += 4;
+        u32::from_str_radix(h, 16).map_err(|_| "JSON: bad \\u escape".to_string())
+    }
+
+    fn string(&mut self) -> Result<String, String> {
+        self.i += 1;
+        let mut out = String::new();
+        loop {
+            let start = self.i;
+            while self.i < self.s.len() && self.s[self.i] != b'"' && self.s[self.i] != b'\\' {
+                self.i += 1;
+            }
+            out.push_str(&self.src[start..self.i]);
+            match self.s.get(self.i) {
+                None => return self.fail("unended text"),
+                Some(b'"') => {
+                    self.i += 1;
+                    return Ok(out);
+                }
+                Some(_) => {
+                    self.i += 1;
+                    let c = *self.s.get(self.i).ok_or("JSON: unended escape")?;
+                    self.i += 1;
+                    match c {
+                        b'"' => out.push('"'),
+                        b'\\' => out.push('\\'),
+                        b'/' => out.push('/'),
+                        b'b' => out.push('\u{8}'),
+                        b'f' => out.push('\u{c}'),
+                        b'n' => out.push('\n'),
+                        b'r' => out.push('\r'),
+                        b't' => out.push('\t'),
+                        b'u' => {
+                            let hi = self.hex4()?;
+                            let code = if (0xd800..0xdc00).contains(&hi)
+                                && self.s[self.i..].starts_with(b"\\u")
+                            {
+                                let save = self.i;
+                                self.i += 2;
+                                let lo = self.hex4()?;
+                                if (0xdc00..0xe000).contains(&lo) {
+                                    0x10000 + ((hi - 0xd800) << 10) + (lo - 0xdc00)
+                                } else {
+                                    self.i = save;
+                                    0xfffd
+                                }
+                            } else {
+                                hi
+                            };
+                            out.push(char::from_u32(code).unwrap_or('\u{fffd}'));
+                        }
+                        _ => return self.fail("bad escape"),
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn write_text(out: &mut String, s: &str) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+/// A value as JSON, as the rules write a record into a key: a field that is missing is left out (a
+/// missing item of a list is null), and a number JSON can't hold is null. Missing alone is None.
+pub fn stringify(v: &Value) -> Option<String> {
+    if v.is_undefined() {
+        return None;
+    }
+    let mut out = String::new();
+    write(&mut out, v, false);
+    Some(out)
+}
+
+/// A value the case files' way: nothing is left out ("$undefined", { "$number": "NaN" }).
+pub fn encode(v: &Value) -> String {
+    let mut out = String::new();
+    write(&mut out, v, true);
+    out
+}
+
+fn write(out: &mut String, v: &Value, keep: bool) {
+    match v {
+        Value::Undefined => out.push_str(if keep { "\"$undefined\"" } else { "null" }),
+        Value::Null => out.push_str("null"),
+        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Value::Number(n) if n.is_finite() => out.push_str(&number_to_string(*n)),
+        Value::Number(n) => {
+            if keep {
+                out.push_str("{\"$number\":");
+                write_text(out, &number_to_string(*n));
+                out.push('}');
+            } else {
+                out.push_str("null");
+            }
+        }
+        Value::String(s) => write_text(out, s),
+        Value::Array(a) => {
+            out.push('[');
+            for (i, item) in a.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write(out, item, keep);
+            }
+            out.push(']');
+        }
+        Value::Object(o) => {
+            out.push('{');
+            let mut first = true;
+            for (k, item) in o.entries() {
+                if item.is_undefined() && !keep {
+                    continue;
+                }
+                if !first {
+                    out.push(',');
+                }
+                first = false;
+                write_text(out, k);
+                out.push(':');
+                write(out, item, keep);
+            }
+            out.push('}');
+        }
+    }
+}
+
+/// A value read the case files' way: "$undefined" is missing, { "$number": "…" } that number.
+pub fn decode(v: &Value) -> Value {
+    match v {
+        Value::String(s) if &**s == "$undefined" => Value::Undefined,
+        Value::Array(a) => Value::Array(Rc::new(a.iter().map(decode).collect())),
+        Value::Object(o) => {
+            if let Some(Value::String(n)) = o.get("$number") {
+                return Value::Number(text_to_number(n));
+            }
+            let mut out = Object::new();
+            for (k, item) in o.entries() {
+                out.set(k, decode(item));
+            }
+            Value::Object(Rc::new(out))
+        }
+        other => other.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_reads_back_as_it_was_written() {
+        let src = r#"{"a":[1,"x\né",null,true],"b":{"$number":"NaN"},"c":"$undefined","d":-0.5}"#;
+        let v = parse(src).unwrap();
+        assert_eq!(
+            encode(&v),
+            r#"{"a":[1,"x\né",null,true],"b":{"$number":"NaN"},"c":"$undefined","d":-0.5}"#
+        );
+        let d = decode(&v);
+        assert_eq!(
+            encode(&d),
+            r#"{"a":[1,"x\né",null,true],"b":{"$number":"NaN"},"c":"$undefined","d":-0.5}"#
+        );
+        assert_eq!(
+            stringify(&d).unwrap(),
+            r#"{"a":[1,"x\né",null,true],"b":null,"d":-0.5}"#
+        );
+    }
+}
