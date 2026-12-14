@@ -34,10 +34,13 @@ pub fn to_minutes(time: &Value) -> Result<i32, Thrown> {
             Some(minutes as i32)
         }
     };
-    read().ok_or_else(|| Thrown::error(format!("Not a time: {s}")))
+    // The words name the value as it came ("Not a time: undefined"), as the rules in JavaScript do.
+    read().ok_or_else(|| Thrown::error(format!("Not a time: {}", time.to_text())))
 }
 
-/// Minutes after midnight to "HH:MM".
+/// Minutes after midnight to "HH:MM". Only whole minutes from 0 to 1440 reach it; before midnight
+/// it writes the hour before and the minutes after it ("-1:55" for -5), where the rules in JavaScript
+/// write "-1:-5" (a deliberate difference, core/engine/rules/cases/README.md).
 #[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
 pub fn to_time(minutes: i32) -> String {
     format!(
@@ -107,13 +110,18 @@ fn read_date(date: &Value) -> Result<(String, i64, i64, i64, i64), Thrown> {
     let parts = (b.len() == 10 && b[4] == b'-' && b[7] == b'-')
         .then(|| (digits(&b[..4]), digits(&b[5..7]), digits(&b[8..])));
     let Some((Some(y), Some(m), Some(d))) = parts else {
-        return Err(Thrown::error(format!("Not a date: {s}")));
+        return Err(not_a_date(date));
     };
     let checked = if y <= 99 { y + 1900 } else { y };
     if !(1..=12).contains(&m) || d < 1 || d > month_days(checked, m) {
-        return Err(Thrown::error(format!("Not a date: {s}")));
+        return Err(not_a_date(date));
     }
     Ok((s, y, m, d, checked))
+}
+
+/// The words a person sees, naming the value as it came ("Not a date: null").
+fn not_a_date(date: &Value) -> Thrown {
+    Thrown::error(format!("Not a date: {}", date.to_text()))
 }
 
 /// ISO weekday (1 = Monday ... 7 = Sunday) of a calendar date.
@@ -177,5 +185,37 @@ mod tests {
         assert_eq!(add_days(&"2024-03-01".into(), -1).unwrap(), "2024-02-29");
         assert!(!is_date(&"0000-02-29".into()));
         assert_eq!(whole_number(&" 4 ".into()).as_number(), Some(4.0));
+    }
+
+    #[test]
+    fn r11_the_words_name_the_value_as_it_came() {
+        let words = |r: Result<i64, Thrown>| r.unwrap_err().message;
+        assert_eq!(
+            words(to_minutes(&Value::Undefined).map(i64::from)),
+            "Not a time: undefined"
+        );
+        assert_eq!(
+            words(to_minutes(&Value::Null).map(i64::from)),
+            "Not a time: null"
+        );
+        assert_eq!(
+            words(weekday_of(&Value::Undefined).map(i64::from)),
+            "Not a date: undefined"
+        );
+        assert_eq!(
+            words(weekday_of(&Value::Null).map(i64::from)),
+            "Not a date: null"
+        );
+        assert_eq!(
+            words(weekday_of(&"2026-02-30".into()).map(i64::from)),
+            "Not a date: 2026-02-30"
+        );
+    }
+
+    #[test]
+    fn a_time_before_midnight_is_written_deliberately() {
+        // A deliberate difference (cases/README.md): the rules in JavaScript write "-1:-5".
+        assert_eq!(to_time(-5), "-1:55");
+        assert_eq!(to_time(1440), "24:00");
     }
 }

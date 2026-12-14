@@ -548,7 +548,8 @@
    ],
    "throws": {
     "name": "CoverRefused",
-    "kind": "endNotAfterStart"
+    "kind": "endNotAfterStart",
+    "message": "Refused: endNotAfterStart"
    }
   },
   {
@@ -585,7 +586,8 @@
    ],
    "throws": {
     "name": "CoverRefused",
-    "kind": "notOnFiveMinutes"
+    "kind": "notOnFiveMinutes",
+    "message": "Refused: notOnFiveMinutes"
    }
   },
   {
@@ -622,7 +624,8 @@
    ],
    "throws": {
     "name": "CoverRefused",
-    "kind": "notATime"
+    "kind": "notATime",
+    "message": "Refused: notATime"
    }
   },
   {
@@ -659,7 +662,8 @@
    ],
    "throws": {
     "name": "CoverRefused",
-    "kind": "noSuchRoom"
+    "kind": "noSuchRoom",
+    "message": "Refused: noSuchRoom"
    }
   },
   {
@@ -696,7 +700,8 @@
    ],
    "throws": {
     "name": "CoverRefused",
-    "kind": "noSuchRoom"
+    "kind": "noSuchRoom",
+    "message": "Refused: noSuchRoom"
    }
   },
   {
@@ -849,7 +854,8 @@
    ],
    "throws": {
     "name": "CoverRefused",
-    "kind": "noSuchRoom"
+    "kind": "noSuchRoom",
+    "message": "Refused: noSuchRoom"
    }
   }
  ]
