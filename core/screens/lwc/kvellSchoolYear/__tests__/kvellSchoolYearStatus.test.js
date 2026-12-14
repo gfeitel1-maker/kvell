@@ -1,6 +1,9 @@
 /*
  * The Calendar's one status line while several saves are out: a special day's editor, the saves of
- * editors since closed, and removals (SHOW-134). Every name here is invented.
+ * editors since closed, and removals. In one editor session (kvellEditorSession), "Saved." and the
+ * screen's own words for a save done ("Saved Late start.") never stand while a save waits ("Saving…")
+ * or one isn't saved and isn't dealt with (its words), and they come back once nothing is (SHOW-134).
+ * Every name here is invented.
  */
 import { createElement } from 'lwc';
 import KvellSchoolYear from 'c/kvellSchoolYear';
@@ -64,7 +67,7 @@ afterEach(() => {
 });
 
 describe('SHOW-134 the Calendar\'s status line while several saves are out', () => {
-    test('SETUP-42 SHOW-134 a special day saved while a removal still waits', async () => {
+    test('SETUP-42 SHOW-134 a special day saved while a removal still waits: "Saving…", then its words once the removal is answered', async () => {
         const el = render();
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-remove="s-early"]');
@@ -72,10 +75,13 @@ describe('SHOW-134 the Calendar\'s status line while several saves are out', () 
         await changeLateStart(el);
         expect(sent(el)).toHaveLength(2);
         await answer(el, 1, LATE_SAVED);
-        expect(status(el)).toBe('Saved Late start.');
+        expect(status(el)).toBe('Saving…');
+        const gone = { ...LATE_SAVED, center: { ...LATE_SAVED.center, specialDays: LATE_SAVED.center.specialDays.filter((x) => x.id !== 's-early') } };
+        await answer(el, 0, gone);
+        expect(status(el)).toBe('Removed Early close.');
     });
 
-    test('SETUP-42 SHOW-134 a closed editor\'s save refused, then another special day saved', async () => {
+    test('SETUP-42 SHOW-134 a closed editor\'s save refused, then another special day saved: the refusal stays until it is opened again', async () => {
         const el = render();
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-change="s-early"]');
@@ -85,10 +91,14 @@ describe('SHOW-134 the Calendar\'s status line while several saves are out', () 
         expect(status(el)).toBe("Early wasn't saved. Open it again to finish.");
         await changeLateStart(el);
         await answer(el, 1, LATE_SAVED);
-        expect(status(el)).toBe('Saved Late start.');
+        expect(status(el)).toBe("Early wasn't saved. Open it again to finish.");
+        await click(el, '[data-action="close-special"]');
+        await click(el, '.day[data-date="2026-12-24"]');
+        await click(el, '[data-change="s-early"]');
+        expect(status(el)).not.toBe("Early wasn't saved. Open it again to finish.");
     });
 
-    test('SETUP-42 SHOW-134 a special day refused while open, then closed, then another saved', async () => {
+    test('SETUP-42 SHOW-134 a special day refused while open, then closed, then another saved: the line says which wasn\'t saved', async () => {
         const el = render();
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-change="s-early"]');
@@ -96,12 +106,13 @@ describe('SHOW-134 the Calendar\'s status line while several saves are out', () 
         await answer(el, 0, center(), false, 'No.');
         expect(status(el)).toBe("Early wasn't saved.");
         await click(el, '[data-action="close-special"]');
+        expect(status(el)).toBe("Early wasn't saved. Open it again to finish.");
         await changeLateStart(el);
         await answer(el, 1, LATE_SAVED);
-        expect(status(el)).toBe('Saved Late start.');
+        expect(status(el)).toBe("Early wasn't saved. Open it again to finish.");
     });
 
-    test('SETUP-42 SHOW-134 a special day saved while a closed editor\'s save still waits', async () => {
+    test('SETUP-42 SHOW-134 a special day saved while a closed editor\'s save still waits: "Saving…", then its words', async () => {
         const el = render();
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-change="s-early"]');
@@ -109,6 +120,8 @@ describe('SHOW-134 the Calendar\'s status line while several saves are out', () 
         await click(el, '[data-action="close-special"]');
         await changeLateStart(el);
         await answer(el, 1, LATE_SAVED);
+        expect(status(el)).toBe('Saving…');
+        await answer(el, 0, withDay(LATE_SAVED, 's-early', { label: 'Early' }));
         expect(status(el)).toBe('Saved Late start.');
     });
 });
