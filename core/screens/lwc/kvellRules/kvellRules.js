@@ -6,8 +6,8 @@
  * the preview, Windows, Cloudflare, the connector) runs the same rules.
  *
  * Loading: `rulesReady()` answers a promise that settles once the rules can be asked. The frame
- * waits for it with the first read of the records, and the preview before it builds anything, so it
- * has settled before the first screen draws; after that every rule below answers at once, as a plain
+ * (kvellSalesforceApp: Salesforce, Windows, Cloudflare) draws no screen until it has, and the preview
+ * waits for it before it builds anything, so it has settled before the first screen draws (ACT-1); after that every rule below answers at once, as a plain
  * function call. Where the static resource is an address (a browser), the rules are fetched, compiled
  * and started here, once, starting as this module loads; where it is the rules already compiled
  * (Node: Jest and the connector, core/engine/wasm/compiled.js), they start at once. A rule asked
@@ -329,7 +329,10 @@ export function standInFor(data, date, teacherId) {
  */
 const asOfKept = new WeakMap();
 export function teachersAsOf(data, today) {
-    if (data === null || typeof data !== 'object') return ask('teachersAsOf', data, today);
+    // No records yet (a screen drawn before the first load): nothing to change, so nothing to ask, and
+    // a screen may draw before the rules are ready (the rules answer the same, held by the doorway's tests).
+    if (data === undefined || data === null) return data;
+    if (typeof data !== 'object') return ask('teachersAsOf', data, today);
     const before = asOfKept.get(data);
     if (before && before.today === today) return before.out;
     const answer = askAbout('teachersAsOf', data, today);

@@ -70,6 +70,7 @@ export default class KvellSalesforceApp extends LightningElement {
     lost = null; // the `here` that can't be opened any more, while its screens go
     shut = ''; // why nothing more can be saved: the last location the admin had can't be opened any more (ACCESS-47)
     nowhere = false; // Kvell opened with nothing the admin can open: no screens, nothing to create
+    rulesUp = false; // ACT-1: the rules can answer, so the screens may draw (none before: they ask them as they draw)
     access = null; // who can open this location, once Setup asks (SETUP-100)
     overview = null; // All locations' lines, while it is on screen (SHOW-140)
     reading = null; // the reading of them, for as long as they are on screen: { ended (when) }
@@ -101,6 +102,14 @@ export default class KvellSalesforceApp extends LightningElement {
 
     connectedCallback() {
         this.gone = false;
+        // ACT-1: no screen draws until the rules can answer it. In a browser they are fetched and started
+        // as the page opens (kvellRules), alongside the first read; a failure is said by that read.
+        rulesReady().then(
+            () => {
+                this.rulesUp = true;
+            },
+            () => {}
+        );
         this.openOnToday();
         this.onFocus = () => {
             this.lookForChanges();
@@ -147,7 +156,7 @@ export default class KvellSalesforceApp extends LightningElement {
     // ---------- locations (D119) ----------
 
     get visits() {
-        return this.nowhere ? [] : [this.visit];
+        return this.nowhere || !this.rulesUp ? [] : [this.visit];
     }
 
     /** An event from a frame since replaced (another location is shown now): dropped. */
@@ -359,6 +368,7 @@ export default class KvellSalesforceApp extends LightningElement {
             // DATA-43: with a new school year being prepared, its first month's covers come too. The rules
             // are made ready alongside, so they answer before any screen draws from these records.
             const [answer] = await Promise.all([loadCenter({ fromDate: from, toDate: to, locationId: here.id, firstDay: this.newYearFrom || undefined }), rulesReady()]);
+            this.rulesUp = true; // ready now, if only after Try again
             if (ticket !== this.latest) return;
             const arrived = answer?.location ?? undefined;
             const last = this.nameOf(here.id) ?? here.name;

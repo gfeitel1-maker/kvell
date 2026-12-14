@@ -377,9 +377,10 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(el.shadowRoot.querySelectorAll('[role="alert"]')).toHaveLength(1);
     });
 
-    test('ACT-17 before anything is loaded, choosing a screen does nothing', () => {
+    test('ACT-17 before anything is loaded, choosing a screen does nothing', async () => {
         loadCenter.mockReturnValue(new Promise(() => {}));
         const el = render();
+        await flush(); // the screens draw once the rules are ready (ACT-1); the records are still loading
         app(el).dispatchEvent(new CustomEvent('shown', { detail: { screen: 'home' } }));
         expect(app(el).today).toBeUndefined();
     });
