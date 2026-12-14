@@ -63,8 +63,12 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    group, or special day and room) it left blank; saving that room or special day in Kvell removes
    the copy. Running it again is harmless. Done means the output's `Keys filled:` line and a
    `Copies left blank:` count, which goes in the report.
-6. **Report** what deployed, the test count, and anything not checked (for example, the screens
-   were not opened by a person).
+6. **Open the real screens, then report.** Open Kvell in the org (the Kvell app), then Today, Coverage
+   (a day with someone out) and Assign cover, with the browser's console open: each must draw, with no
+   error there. Always after a change to the doorway to the rules (`kvellRules`, `kvellEngine`) or the
+   frame (`kvellSalesforceApp`): only a real Lightning page loads the rules as the org does. Then
+   report what deployed, the test count, what you opened and saw, and anything not checked (for
+   example, the screens were not opened by a person).
 
 7. **Turn on the teacher's time-off form (only on the owner's yes: Greg's for the builders' org, the center's for theirs).** The form (D65) is a public
    page, so it ships turned off: a normal deploy adds its page, Apex and the Kvell Time Off Form

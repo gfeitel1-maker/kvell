@@ -21,8 +21,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
+// Recorded on the pinned Node only (.nvmrc): name order depends on Node's language data (scripts/pinnedNode.js).
+const refusal = createRequire(import.meta.url)(path.join(root, 'scripts/pinnedNode.js')).recordingRefusal();
+if (refusal) {
+    console.log(refusal);
+    process.exit(1);
+}
 const OUT = path.join(root, 'core/engine/rules/cases');
 const RULE = /(?<![\w-])R\d+a?(?![\w-])/g;
 
