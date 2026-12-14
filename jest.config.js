@@ -10,8 +10,13 @@ module.exports = {
         // driver), by one name from any depth: `import { smallCenter } from 'kvell-test/testCenters'`.
         '^kvell-test/(.*)$': '<rootDir>/core/preview/$1',
         // The one door every part keeps its records through.
-        '^kvell-door/(.*)$': '<rootDir>/core/door/$1'
+        '^kvell-door/(.*)$': '<rootDir>/core/door/$1',
+        // The rules as WebAssembly: a browser is given the static resource's address; Node, the rules
+        // already compiled (core/engine/wasm/compiled.js), so they answer from the first test.
+        '^@salesforce/resourceUrl/kvellRules$': '<rootDir>/core/engine/wasm/compiled.js'
     },
+    // Text to bytes and back, as a browser has (jsdom doesn't), for the rules as WebAssembly.
+    setupFiles: [...(jestConfig.setupFiles ?? []), '<rootDir>/scripts/jestPage.js'],
     testMatch: ['**/__tests__/**/*.test.js', '<rootDir>/scripts/**/*.test.js', '<rootDir>/salesforce/*.test.js'],
     // Agents' worktrees live under .claude/worktrees; their copies must never run here.
     testPathIgnorePatterns: [...(jestConfig.testPathIgnorePatterns ?? []), '<rootDir>/.claude/'],

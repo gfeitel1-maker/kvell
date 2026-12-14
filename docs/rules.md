@@ -6,7 +6,10 @@ The rules are written out in full in the project wiki (`../wiki/product/spec.md`
 page maps each rule number to its code and its tests. Every rule marked **built** here must have
 at least one test that names its number (`scripts/protocol.test.js`).
 
-Code: `core/screens/lwc/coverageRules/coverageRules.js`, asked through one doorway, `core/screens/lwc/kvellRules/kvellRules.js`
+Code: `core/engine/rules` (Rust), built as WebAssembly into the static resource
+`core/screens/staticresources/kvellRules.resource` (`npm run rules:build`), which every part's screens ask through one
+doorway, `core/screens/lwc/kvellRules/kvellRules.js`. The same rules in JavaScript,
+`core/screens/lwc/coverageRules/coverageRules.js`, are kept and compared with them until step 2 of the Rust plan removes them.
 Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
 Cases: `core/engine/rules/cases/`, the questions the rules answer and today's answers, each listing the
 rules it proves; `scripts/coverCases.test.js` asks the rules every one, by the question's name in the rules, and the rules in Rust
@@ -122,32 +125,42 @@ Until the screens move to the rules in Rust, a change to what the rules answer i
   is the problem R28 flagged. Screens never work it out again: `needUnknownWords` in kvellGrid is
   the one place that words it, for Coverage ("Need unknown: …") and Today (what to do
   about it, alone). Whether a ratio can be used is `isUsableRatio` here, for the rules and the screens alike.
-- **Assign cover asks without planning again, and refuses in values** (architecture round,
-  2026-12-07). `coverOptions` keeps the day's working (every teacher's slots) per data set and date,
-  beside planDay's plan, so asking about several stretches of one day (Assign cover, "also cover"
-  after a save) works the day out once (ACT-15); it is kept only for the days Assign cover asks about.
-  `usualRoomBlocks` is kept per data set and date too, and comes back frozen. The screens and the
+- **Assign cover's answers are kept, and refuse in values** (architecture round, 2026-12-07; the
+  rules in Rust, step 2c). The doorway keeps planDay's plan per data set and date, and each cover
+  answer per data set, date and stretch, so a screen asking again works nothing out again (ACT-15).
+  Inside the rules each of these questions works its day out again: asking about several stretches
+  of one day (Assign cover, "also cover" after a save) plans that day once per stretch, which the
+  rules in JavaScript did once in all, and so do a stand-in's answer and the next open day (which
+  plans day after day until one opens). `usualDay`, `usualRoomBlocks` and `nextOpenDay` are kept per
+  data set and date too; `usualDay`, `usualRoomBlocks` and each cover answer come back frozen all
+  through, as they are shared. The screens and the
   connector ask through the doorway's one cover call, `coverFor(data, date, placeId, start, end)`:
   { refused, options }, where refused is why the stretch can't be asked about (a time's refusal,
   notATime, notOnFiveMinutes or endNotAfterStart; noSuchRoom, neither an active room nor a special
   program running that day) or null, and options is everyone who could cover it, none when refused.
-  A refusal is a value, never thrown; the connector refuses in its words. Inside the rules, coverFor
-  is `coverRefusal` with `coverOptions` (which throws a `CoverRefused` for a stretch refused), and the
-  rules' cases ask those two by name.
+  A refusal is a value, never thrown; the connector refuses in its words. coverFor asks the rules'
+  `coverOptions` alone: for a stretch refused it throws a `CoverRefused` whose kind is what
+  `coverRefusal` answers (the doorway's tests hold the two alike), and the rules' cases ask those two
+  by name.
 - **A stand-in is asked in one call** (R38, D163). `standInFor(data, date, teacherId)` answers
   { allDay, covers, pieces, blockIds, options }: whether the teacher is absent the whole day, the covers
   putting someone in their place, the day a stand-in takes, the usual blocks it was worked out from,
   and who could take it. It is kept per data set, date and teacher; the pieces, block ids and options
-  are worked out the first time they are read (a day the rules can't plan throws on every read). Inside
-  the rules it is `absentAllDay`, `standInCovers`, `standInPieces`, `standInBlockIds` and
-  `standInOptions`, which the rules' cases ask by name.
+  are worked out the first time they are read (a day the rules can't plan throws on every read), the
+  pieces and options by one question, `standInOptions`, whichever is read first. Inside the rules it
+  is `absentAllDay`, `standInCovers`, `standInPieces`, `standInBlockIds` and `standInOptions`, which
+  the rules' cases ask by name.
 - **A day is planned only when its records are held, asked in one place** (architecture round,
   2026-12-07). `coverageHeld`, plain JavaScript beside these rules, answers `heldDay(data, date)`:
   { status: planned, plan }, notLoaded (no records yet, or outside `data.range`) or unworkable (the
   rules can't plan it, as when the center's opening hours aren't times), so no screen plans a day it
   doesn't hold as if nobody were out (ACT-2). An unworkable day is kept per data set and date, so it
   isn't tried again on every draw, and every screen says it in `kvellGrid`'s one wording
-  (`unworkableText`, `UNWORKABLE_SHORT`), never as not loaded. It is also the one definition of the dates read around a
+  (`unworkableText`, `unworkableShort`), never as not loaded. The rules themselves not ready, or
+  stopped by a failure of their own, say nothing about the records: heldDay answers unworkable with
+  `stopped` for that draw alone, never kept, the same words say "Kvell's rules stopped working.
+  Reload the page." ("Reload page" in a week's or month's day), and the screens are drawn again once
+  the rules are back (the doorway's `onRulesBack`). It is also the one definition of the dates read around a
   date (`windowAround`, `centeredOn`) and of the dates today's screens need held (`neededForToday`:
   from today's Monday or the first of its month, whichever is earlier, to 31 days after today; ACT-1,
   ACT-17, SHOW-22). The Time off screen still checks its own dates through `isHeld`, handed on by

@@ -26,8 +26,9 @@ describe('the coverage rules stand alone', () => {
 });
 
 describe('the rules have one doorway', () => {
-    // The screens and the connector ask the rules through kvellRules alone, and take the plain date and
-    // time helpers from kvellDateTime, which keeps its own. Anything else that reaches coverageRules is named here, with why.
+    // The screens and the connector ask the rules through kvellRules alone, which asks the rules in Rust
+    // built as WebAssembly, and take the plain date and time helpers from kvellDateTime, which keeps its
+    // own. Anything that still reaches the rules in JavaScript (coverageRules) is named here, with why.
     const SKIP = ['node_modules', '.git', '.claude', '.sf', '.sfdx', 'coverage', 'dist', 'public', '.wrangler', '.screen-check', '__tests__'];
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
         const full = path.join(dir, e.name);
@@ -38,7 +39,6 @@ describe('the rules have one doorway', () => {
     const NAMES_RULES = /(['"`])(?:c\/coverageRules|[^'"`]*coverageRules\/coverageRules(?:\.js)?)\1/;
     const code = (f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const REACHES = {
-        'core/screens/lwc/kvellRules/kvellRules.js': 'the doorway itself',
         'skills/test/morning-test/morning.mjs': 'the morning test, run by its path in plain Node, plans a day',
         'scripts/coverCases/recordCalls.js': 'records the rules\' cases from today\'s rules, wrapping each of their questions (scripts/coverCases/record.mjs)',
         'core/engine/compare/compare.mjs': 'asks the rules in JavaScript and the rules in Rust the same questions, by their names in the rules, and fails on any difference (the Rust plan, step 2)',
@@ -67,11 +67,18 @@ describe('the rules have one doorway', () => {
         'isOpenOn', 'whyClosed', 'isUsableRatio', 'compareNames', 'coverPlaceId'
     ];
 
+    // Each call is the rules' question of the same name (kvellRules.test.js asks every case of the rules
+    // through it), save the two answered on the doorway's side, from what the rules are given.
+    const QUESTIONS = require('./coverCases/questions');
+    const COMPOSED = { coverFor: ['coverRefusal', 'coverOptions'], standInFor: ['absentAllDay', 'standInCovers', 'standInPieces', 'standInBlockIds', 'standInOptions'] };
+    const ON_THIS_SIDE = ['compareNames', 'REPEATS'];
+
     test('the doorway offers its large and small calls, each the rules\' own, and says when they are ready', async () => {
-        const rules = require('../core/screens/lwc/coverageRules/coverageRules');
         const doorway = require('../core/screens/lwc/kvellRules/kvellRules');
-        expect(Object.keys(doorway).sort()).toEqual([...LARGE, ...SMALL, 'rulesReady'].sort());
-        for (const name of [...LARGE, ...SMALL]) expect([name, doorway[name]]).toEqual([name, rules[name]]);
+        expect(Object.keys(doorway).sort()).toEqual([...LARGE, ...SMALL, 'rulesReady', 'onRulesBack'].sort());
+        for (const name of [...LARGE, ...SMALL].filter((n) => !ON_THIS_SIDE.includes(n))) {
+            expect([name, (COMPOSED[name] ?? [name]).every((q) => QUESTIONS.includes(q))]).toEqual([name, true]);
+        }
         await expect(doorway.rulesReady()).resolves.toBeUndefined();
     });
 

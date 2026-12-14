@@ -19,3 +19,10 @@ test('the demo loader\'s records load too', async () => {
     const { demoTreeFiles } = await import('../../core/preview/demoRecords.js');
     assert.equal(typeof demoTreeFiles, 'function');
 });
+
+test('the rules answer the connector at once: the static resource is the rules already compiled', async () => {
+    const { planDay, rulesReady } = await import('c/kvellRules');
+    const { smallCenter, MONDAY } = await import('../../core/preview/testCenters.js');
+    assert.equal(planDay(smallCenter(), MONDAY).date, MONDAY);
+    await rulesReady();
+});

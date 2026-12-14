@@ -46,7 +46,7 @@ function kvell({ store = storage(), env = { KVELL_OVERSEERS: 'everyone' }, clock
     let place = new Place({ storage: store }, env, { clock });
     const whole = {
         ...env,
-        ASSETS: { fetch: async (r) => new Response(new URL(r.url).pathname === '/index.html' ? PAGE : 'app();') },
+        ASSETS: { fetch: async (r) => new Response({ '/index.html': PAGE, '/kvellRules.wasm': 'rules' }[new URL(r.url).pathname] ?? 'app();') },
         KVELL: { idFromName: (n) => n, get: () => ({ fetch: (url, init) => place.fetch(new Request(url, init)) }) }
     };
     return {
@@ -96,6 +96,10 @@ test('CLOUD-1 only someone the center\'s Cloudflare Access signed in is answered
     const page = await (await k.request('/', { as: DANA })).text();
     assert.ok(page.includes(`window.KVELL_ME = "${(await personOf(DANA)).id}"`));
     assert.equal(await (await k.request('/app.js', { as: DANA })).text(), 'app();');
+    // The rules (as WebAssembly) the page fetches, as WebAssembly; never to someone not signed in.
+    const rules = await k.request('/kvellRules.wasm', { as: DANA });
+    assert.deepEqual([rules.headers.get('content-type'), await rules.text()], ['application/wasm', 'rules']);
+    assert.equal((await k.request('/kvellRules.wasm')).status, 403);
     // A call without Kvell's page's mark, or from another site, is refused.
     assert.equal((await k.call(DANA, 'KvellController.changesSince', { since: null }, {})).status, 403);
     assert.equal((await k.call(DANA, 'KvellController.changesSince', { since: null }, { 'X-Kvell': '1', Origin: 'https://elsewhere.example' })).status, 403);

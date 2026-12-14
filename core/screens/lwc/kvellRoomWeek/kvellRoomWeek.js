@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
-import { usualRoomBlocks, specialDaysOn, dayStatus } from 'c/kvellRules';
+import { usualRoomBlocks, specialDaysOn, dayStatus, onRulesBack } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
-import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
+import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText, unworkableText, unworkableShort } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel, longDate, shortDate, addDays, weekdayOf, toMinutes, checkTimes } from 'c/kvellDateTime';
@@ -55,6 +55,15 @@ export default class KvellRoomWeek extends LightningElement {
     }
     set roomId(value) {
         this.change({ roomId: value, weeks: 0 });
+    }
+
+    // ACT-2: drawn again once the rules are back after a stop (heldDay said so meanwhile).
+    connectedCallback() {
+        this.stopRulesBack = onRulesBack(() => this.change({}));
+    }
+
+    disconnectedCallback() {
+        this.stopRulesBack?.();
     }
 
     change(changes) {
@@ -144,7 +153,7 @@ function layOut({ data, today, roomId, weeks }) {
     const range = ranges.length
         ? { start: Math.min(...ranges.map((r) => r.start)), end: Math.max(...ranges.map((r) => r.end)) }
         : timeRange({ hours: centerHours(data.center) });
-    const columns = dates.map((date, i) => dayColumn({ date, plan: plans[i], unworkable: held[i].status === 'unworkable', room, name, range, today, data }));
+    const columns = dates.map((date, i) => dayColumn({ date, plan: plans[i], unworkable: held[i].status === 'unworkable' ? held[i] : null, room, name, range, today, data }));
     const marks = hourMarks(range);
     const gridStyle = `grid-template-columns:${GUTTER_PX}px repeat(${dates.length}, minmax(${DAY_PX}px, 1fr));min-width:${GUTTER_PX + dates.length * DAY_PX}px`;
     return {
@@ -173,7 +182,7 @@ function groupNames(room, data) {
  * column says the center's word ("Closed day") and its heading any special day's name, with the
  * whole sentence on hover and to a screen reader (D104).
  */
-function dayColumn({ date, plan, unworkable = false, room, name, range, today, data }) {
+function dayColumn({ date, plan, unworkable = null, room, name, range, today, data }) {
     const words = data.words;
     const isToday = date === today;
     const said = longDate(date);
@@ -189,7 +198,7 @@ function dayColumn({ date, plan, unworkable = false, room, name, range, today, d
         openLabel: `${heading}${isToday ? ' Today' : ''}: open ${said} in Coverage`
     };
     // ACT-2: held, but the rules can't plan it: said so, never "Not loaded yet".
-    if (unworkable) return { ...base, needs: unworkableText(), segments: [], columnClass: 'column column_unloaded', note: UNWORKABLE_SHORT };
+    if (unworkable) return { ...base, needs: unworkableText(undefined, unworkable), segments: [], columnClass: 'column column_unloaded', note: unworkableShort(unworkable) };
     if (!plan) {
         return { ...base, needs: 'Not loaded yet', segments: [], columnClass: 'column column_unloaded', note: 'Not loaded yet' };
     }

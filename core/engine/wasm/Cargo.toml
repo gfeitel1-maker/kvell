@@ -1,7 +1,7 @@
 [package]
 name = "kvell-engine-wasm"
 version = "0.1.0"
-description = "Kvell's coverage rules built as WebAssembly, for every part's screens (the page side: core/engine/wasm/engine.mjs)"
+description = "Kvell's coverage rules built as WebAssembly, for every part's screens (the page side: core/screens/lwc/kvellEngine)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

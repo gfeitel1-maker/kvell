@@ -37,8 +37,9 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 
 | Module (`core/screens/lwc/`) | What it does |
 |---|---|
-| `coverageRules` | The rules: plans a day, lists cover options, says what a problem is about. Plain JavaScript, no Salesforce, reused by the Windows version |
-| `kvellRules` | The rules' one doorway: every screen and the connector ask the rules through it, and wait for `rulesReady()` before the first screen draws. Its questions about a center's records are a few large calls (`planDay`, `coverFor`, `standInFor`, …); the rest are small, given one record. Plain date and time helpers are `kvellDateTime`'s own |
+| `coverageRules` | The rules in JavaScript, compared with the rules in Rust (`core/engine`) until they are removed (the Rust plan, step 2): plans a day, lists cover options, says what a problem is about |
+| `kvellRules` | The rules' one doorway: every screen and the connector ask the rules through it, and wait for `rulesReady()` before the first screen draws. It runs the rules in Rust, built as WebAssembly (the static resource `kvellRules`, in `core/screens/staticresources/`). Its questions about a center's records are a few large calls (`planDay`, `coverFor`, `standInFor`, …); the rest are small, given one record. Plain date and time helpers are `kvellDateTime`'s own |
+| `kvellEngine` | The page's side of the rules as WebAssembly: starts them and passes questions and answers across. Only `kvellRules` uses it |
 | `kvellRecords` | Salesforce records to the rules input (`docs/data.md`), and a change as steps for Kvell's door. The only code that knows field names |
 | `kvellChangeWords` | A change in plain words for the history, Undo, refusals and the notice of changes made elsewhere (HIST). Plain JavaScript, no field names |
 | `kvellApp` | The screens without Salesforce: the frame, chosen date, toolbar, daily view, Assign cover; its screens described once in `screens.js` |

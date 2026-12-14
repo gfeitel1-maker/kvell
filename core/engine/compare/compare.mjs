@@ -27,7 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { startEngine, encode, decode } from '../wasm/engine.mjs';
+import { startEngine, encode, decode } from '../../screens/lwc/kvellEngine/kvellEngine.js';
 import { randomFrom, centerFrom, dateFrom, misshape } from './centers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

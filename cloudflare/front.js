@@ -42,6 +42,10 @@ export const front = {
             const app = await env.ASSETS.fetch(new Request(new URL('/app.js', url)));
             return reply(app.status, 'text/javascript; charset=utf-8', app.body);
         }
+        if (request.method === 'GET' && url.pathname === '/kvellRules.wasm') {
+            const rules = await env.ASSETS.fetch(new Request(new URL('/kvellRules.wasm', url)));
+            return reply(rules.status, 'application/wasm', rules.body);
+        }
         const call = /^\/apex\/([A-Za-z]+\.[A-Za-z]+)$/.exec(url.pathname);
         if (request.method !== 'POST' || !call) return reply(404, 'text/plain; charset=utf-8', 'Not here.');
         // CLOUD-1: only Kvell's own page calls: another site's page can't send this header to this address.

@@ -30,6 +30,25 @@ const salesforce = (apex) => ({
     }
 });
 
+// The rules as WebAssembly, the same file Salesforce takes as its static resource.
+const RULES = path.resolve('core/screens/staticresources/kvellRules.resource');
+
+/**
+ * `@salesforce/resourceUrl/kvellRules` (the rules, kvellRules) as the address of kvellRules.wasm beside
+ * the built file, which this writes there: the page fetches the rules from the place it was served from.
+ */
+const rules = () => ({
+    name: 'kvell-rules',
+    resolveId(id) {
+        return id === '@salesforce/resourceUrl/kvellRules' ? '\0kvell-rules' : null;
+    },
+    load(id) {
+        if (id !== '\0kvell-rules') return null;
+        this.emitFile({ type: 'asset', fileName: 'kvellRules.wasm', source: fs.readFileSync(RULES) });
+        return "export default new URL('kvellRules.wasm', import.meta.url).href;";
+    }
+});
+
 /**
  * Builds `input` into `file`. With `apex`, the screens' Salesforce calls go to that file; without it
  * (the preview), its page answers them itself.
@@ -38,6 +57,7 @@ export const screens = (input, file, { apex, mode = 'production' } = {}) => ({
     input,
     output: { file, format: 'esm' },
     plugins: [
+        rules(),
         ...(apex ? [salesforce(apex)] : []),
         replace({ preventAssignment: true, 'process.env.NODE_ENV': JSON.stringify(mode) }),
         lwc({ modules }),

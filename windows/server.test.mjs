@@ -47,6 +47,10 @@ test('DESK-1 Kvell answers only on this computer, only to the page it opened wit
         assert.equal(await asElsewhere(kvell), 403);
         const page = await fetch(`http://127.0.0.1:${kvell.port}/`);
         assert.equal(page.headers.get('cache-control'), 'no-store');
+        // The rules as WebAssembly, which the page fetches, as WebAssembly, byte for byte.
+        const rules = await fetch(`http://127.0.0.1:${kvell.port}/kvellRules.wasm`);
+        assert.equal(rules.headers.get('content-type'), 'application/wasm');
+        assert.ok(Buffer.from(await rules.arrayBuffer()).equals(fs.readFileSync(new URL('../core/screens/staticresources/kvellRules.resource', import.meta.url))));
         assert.doesNotMatch(await page.text(), new RegExp(kvell.key));
         // Kvell itself listens on this computer's own address only.
         const res = await fetch(`http://127.0.0.1:${kvell.port}/apex/Nothing.here`, { method: 'POST', headers: { 'X-Kvell-Key': kvell.key } });

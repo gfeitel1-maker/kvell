@@ -345,12 +345,19 @@ export function closedDayText(data, date, today) {
 /**
  * ACT-2: a held day the rules can't plan (heldDay's `unworkable`: the center's opening hours aren't
  * times), said the same way on every screen, never as "Loading…" or "Not loaded yet". `who` names the
- * day ("Today", "This day"); without it, as a day's own line says it. UNWORKABLE_SHORT is a calendar cell's.
+ * day ("Today", "This day"); without it, as a day's own line says it. UNWORKABLE_SHORT is a calendar
+ * cell's, unworkableShort the same for a given day. Given heldDay's answer for a day the rules
+ * themselves stopped on (`stopped`), they say so and to reload, never to check the opening hours.
  */
 export const UNWORKABLE_SHORT = 'Check hours';
-export function unworkableText(who) {
+export const RULES_STOPPED_TEXT = "Kvell's rules stopped working. Reload the page.";
+export function unworkableText(who, held) {
+    if (held?.stopped) return RULES_STOPPED_TEXT;
     const why = "Check the center's opening hours in Setup.";
     return who ? `${who} can't be planned yet. ${why}` : why;
+}
+export function unworkableShort(held) {
+    return held?.stopped ? 'Reload page' : UNWORKABLE_SHORT;
 }
 
 // ---------- problem bands ----------

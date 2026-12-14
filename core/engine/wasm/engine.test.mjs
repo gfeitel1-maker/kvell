@@ -1,5 +1,5 @@
 /**
- * The page's side of the rules built as WebAssembly (engine.mjs): its tokens, its refusals, and what it
+ * The page's side of the rules built as WebAssembly (core/screens/lwc/kvellEngine/kvellEngine.js): its tokens, its refusals, and what it
  * does when the WebAssembly fails. Needs the release build:
  *
  *   (cd core/engine && cargo build -p kvell-engine-wasm --release --target wasm32-unknown-unknown)
@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { startEngine } from './engine.mjs';
+import { startEngine } from '../../screens/lwc/kvellEngine/kvellEngine.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BUILD = fs.readFileSync(path.join(here, '../target/wasm32-unknown-unknown/release/kvell_engine_wasm.wasm'));

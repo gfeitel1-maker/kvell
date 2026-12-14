@@ -38,8 +38,11 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      `node --no-warnings --test core/engine/wasm/engine.test.mjs` and
      `node --no-warnings core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000`: the rules in Rust
      against the rules in JavaScript on random made-up centers from fixed seeds (fresh seeds run every
-     night, "Rules compared nightly", not required). A change to what the rules answer is made in both
-     until the screens use the rules in Rust; a difference prints the line that runs it again.
+     night, "Rules compared nightly", not required), and a check that the rules every part ships
+     (`core/screens/staticresources/kvellRules.resource`, the WebAssembly the screens run) are exactly
+     what `core/engine` builds. A change to what the rules answer is made in both copies while both
+     exist, and `npm run rules:build` puts the new build where every part takes it; a difference prints
+     the line that runs it again.
    - "Screen check", on GitHub's Mac: pictures of the main screens against the approved ones. A failure
      is read and accepted from the run's pictures ([screen-check](../../test/screen-check/SKILL.md)).
 

@@ -74,6 +74,15 @@ jobs:
         run: |
           cargo build -p kvell-engine-wasm --release --target wasm32-unknown-unknown --locked
           echo "kvell_engine_wasm.wasm: $(wc -c < target/wasm32-unknown-unknown/release/kvell_engine_wasm.wasm) bytes"
+      # Every part's screens take the rules from the build kept in the repository (the static resource
+      # kvellRules), so it must be exactly what this source builds: else a change to the rules in Rust
+      # would never reach a screen.
+      - name: The rules every part ships are built from this source
+        run: |
+          if ! cmp -s target/wasm32-unknown-unknown/release/kvell_engine_wasm.wasm ../screens/staticresources/kvellRules.resource; then
+            echo "::error::core/screens/staticresources/kvellRules.resource is not what core/engine builds. Run npm run rules:build and commit it."
+            exit 1
+          fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
