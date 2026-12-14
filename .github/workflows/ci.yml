@@ -38,6 +38,38 @@ jobs:
       - run: node --no-warnings --test skills/tools/browser.test.mjs
       - run: npm run -s build:all
 
+  rust:
+    # Kvell's engine in Rust (core/engine; the Rust plan, D166, D167): its formatter, its checker with
+    # every warning an error, its tests, and a WebAssembly build check, on the Rust that
+    # core/engine/rust-toolchain.toml names.
+    name: Rust engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: core/engine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust
+        run: rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            core/engine/target/
+          # A change to the code builds on the last cache for the same Rust and crates, and saves its own.
+          key: rust-${{ runner.os }}-${{ hashFiles('core/engine/rust-toolchain.toml', 'core/engine/Cargo.lock') }}-${{ hashFiles('core/engine/**/*.rs') }}
+          restore-keys: rust-${{ runner.os }}-${{ hashFiles('core/engine/rust-toolchain.toml', 'core/engine/Cargo.lock') }}-
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      # The rules reach the screens as WebAssembly (step 2), so the crate must build for it.
+      - run: cargo check --workspace --target wasm32-unknown-unknown --locked
+
   screens:
     # The screen check (D164) on GitHub's Mac, with Chrome held at the version the approved pictures
     # were taken with (approved/chrome-version.txt), so the same screens give the same pictures.

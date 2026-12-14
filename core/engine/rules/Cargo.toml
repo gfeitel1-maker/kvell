@@ -1,0 +1,10 @@
+[package]
+name = "kvell-rules"
+version = "0.1.0"
+description = "Kvell's coverage rules (docs/rules.md, the COVER part of the protocol)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]

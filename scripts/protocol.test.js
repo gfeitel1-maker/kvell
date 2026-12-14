@@ -41,7 +41,7 @@ function withoutComments(source) {
 }
 
 // Built or fetched, never Kvell's own tests.
-const SKIP = ['node_modules', 'dist', 'public', '.wrangler'];
+const SKIP = ['node_modules', 'dist', 'public', '.wrangler', 'target'];
 
 function filesUnder(dir, keep) {
     const found = [];
