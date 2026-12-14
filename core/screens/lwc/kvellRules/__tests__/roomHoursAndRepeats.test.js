@@ -1,4 +1,4 @@
-import { planDay, coverOptions, usualRoomBlocks, specialDayOccurs, specialDaysOn, specialDayDates } from 'c/coverageRules';
+import { planDay, coverOptions, usualRoomBlocks, specialDayOccurs, specialDaysOn, specialDayDates } from 'kvell-test/testRules';
 import { coverageColumn, timeRange } from 'c/kvellGrid';
 
 import { smallCenter as center, MONDAY, TUESDAY, NEXT_MONDAY } from 'kvell-test/testCenters';

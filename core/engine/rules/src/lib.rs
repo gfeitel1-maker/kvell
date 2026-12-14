@@ -2,7 +2,8 @@
 //!
 //! One question at a time: `ask(question, args, order)` answers any of the rules' questions
 //! (`QUESTIONS`, the list in scripts/coverCases/questions.js) about a center's records, as the rules in
-//! JavaScript (core/screens/lwc/coverageRules) answer it, value for value. The questions, their
+//! JavaScript answered it, value for value, before step 2c of the Rust plan removed them (their answers
+//! are kept in cases/ and core/engine/compare/recorded.json). The questions, their
 //! arguments and their answers are values (`Value`): the records as they arrive, checked and never
 //! trusted, so a field may be missing or the wrong kind and the answer is still the same in every part.
 //! `json` reads and writes them the case files' way, which is also how they cross into and out of the

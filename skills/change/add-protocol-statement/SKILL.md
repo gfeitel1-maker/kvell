@@ -25,15 +25,24 @@ Plain steps for any agent. The protocol is explained in `docs/protocol/README.md
 4. **Write the test** and put the ID at the start of its title (Jest), or in a comment directly
    above `@IsTest` (Apex). The test must fail if the behaviour breaks.
    A coverage rule (COVER) also gets its cases, which the rules in Rust must answer too:
-   1. In the rule's test, ask the rule's own question, by its name in the rules (`c/coverageRules`, or
-      `c/kvellRules` when the doorway offers it by that name): a case is recorded only from a call to one of
-      the rules' questions (`scripts/coverCases/questions.js`). A new question is added to that list.
-   2. Run `node scripts/coverCases/record.mjs`. It rewrites `core/engine/rules/cases/` from the tests and
+   1. In the rule's test, ask the rule's own question, by its name in the rules, from
+      `kvell-test/testRules` (`core/preview/testRules.js`): a case is recorded only from a call to one of
+      the rules' questions (`scripts/coverCases/questions.js`). A new question is added to that list, to
+      the rules in Rust (`QUESTIONS` in `core/engine/rules/src/lib.rs`) and to `testRules`.
+   2. Make the change in the rules in Rust (`core/engine/rules`), then `npm run rules:build`: the tests ask
+      the build every part ships.
+   3. Run `node scripts/coverCases/record.mjs`. It rewrites `core/engine/rules/cases/` from the tests and
       ends with a list of answers changed, cases gone or new, and rules a case proves.
-   3. Check that list: every new case is the new rule, and every changed answer is a change the rule
+   4. Check that list: every new case is the new rule, and every changed answer is a change the rule
       was meant to make. Copy the list into the pull request, and commit the case files with the test.
-   4. Make the same change in the rules in Rust (`core/engine/rules`), until `cargo test` in `core/engine`
-      passes every case again.
+   5. Run the random comparison with Node 22.23.5, the version the checks use (another may put names
+      in another order): `node --version` must say `v22.23.5`, then `node --no-warnings
+      core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000`. It lists every center and
+      question whose answers differ from the recording. Check each one is the change meant, then record
+      again with `--record --accept-changes` (without `--accept-changes` it writes nothing while
+      anything differs), and copy the list it accepted into the pull request with why each answer
+      changed. If it says the questions asked changed, something changed `centers.mjs` or `compare.mjs`
+      instead: it records nothing, even with `--accept-changes`; put that back.
 5. **Check.** `npx sfdx-lwc-jest -- --maxWorkers=2` must pass; `scripts/protocol.test.js` fails
    if a statement in force has no test or a test names an ID that isn't in force. It reads Jest's tests
    and Node's in `windows/` and `cloudflare/` (`node --no-warnings --test windows/server.test.mjs` and

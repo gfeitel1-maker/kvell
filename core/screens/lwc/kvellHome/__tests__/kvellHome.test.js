@@ -750,7 +750,7 @@ describe('home', () => {
         expect(held.shadowRoot.querySelector('.kv-notice p').textContent).toBe("Not open today.");
         held.shadowRoot.querySelector('[data-action="next-open-day"]').click();
         expect(heldDays.mock.calls[0][0].detail).toEqual({ date: '2026-12-14' });
-        const { whyClosed, nextOpenDay } = require('c/coverageRules');
+        const { whyClosed, nextOpenDay } = require('kvell-test/testRules');
         // Every room closed one by one: the center isn't closed, so there is no reason to give; no open day in a year is null.
         const allRooms = smallCenter();
         allRooms.center = { ...allRooms.center, specialDays: allRooms.rooms.map((r, i) => ({ id: `x${i}`, date: MONDAY, label: 'Trip', closed: true, roomIds: [r.id] })) };

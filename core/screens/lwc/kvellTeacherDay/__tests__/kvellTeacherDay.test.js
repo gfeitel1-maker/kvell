@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellTeacherDay from 'c/kvellTeacherDay';
-import { planDay } from 'c/coverageRules';
+import { planDay } from 'kvell-test/testRules';
 import { smallCenter, awkwardCenter, MONDAY } from 'kvell-test/testCenters';
 import { clearPage } from 'kvell-test/testSupport';
 

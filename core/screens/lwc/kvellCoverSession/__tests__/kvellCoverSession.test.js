@@ -1,4 +1,4 @@
-import { planDay } from 'c/coverageRules';
+import { planDay } from 'kvell-test/testRules';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, chooseTakeOut, takeOutChange, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { smallCenter, programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 

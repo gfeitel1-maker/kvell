@@ -58,7 +58,7 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
 ## Another backend
 
 Kvell comes with Salesforce, on one computer (`windows/`), and on Cloudflare (`cloudflare/`, so far run for real only on the builders' own account). Nearly all of it doesn't know which:
-`coverageRules` and the screens have no Salesforce code. The pieces in `core/screens/lwc/` that know
+The rules (`core/engine`, shipped as `kvellRules.resource`) and the screens have no Salesforce code. The pieces in `core/screens/lwc/` that know
 it are `kvellSalesforceApp` and `kvellTimeOffPage`, which call it by name, and `kvellRecords` and
 `kvellFile`, which know its field names; every part answers those names itself (MENU.md, rule 3). Moving to another means building what they talk to:
 - **Answering the screens:** `core/door/host.js` answers every call `kvellSalesforceApp` makes to

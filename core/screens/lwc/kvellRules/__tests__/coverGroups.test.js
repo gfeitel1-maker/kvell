@@ -1,4 +1,4 @@
-import { coverGroupOf, groupCoverOptions, COVER_GROUPS } from 'c/coverageRules';
+import { coverGroupOf, groupCoverOptions, COVER_GROUPS } from 'kvell-test/testRules';
 
 // Assign cover's groups live beside coverOptions in the rules, so the screen and the connector group alike.
 const fact = (status, start, end, roomId) => ({ status, start, end, ...(roomId ? { roomId } : {}) });

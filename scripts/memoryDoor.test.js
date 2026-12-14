@@ -5,7 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 import { memoryDoor, runsOn, blockAppliesOn, ruleBlock } from '../core/door/memoryDoor';
-import { blockAppliesOn as rulesBlockAppliesOn } from '../core/screens/lwc/coverageRules/coverageRules';
+import { blockAppliesOn as rulesBlockAppliesOn } from 'c/kvellRules';
 import table from '../core/door/cases/staticresources/KvellDoorCases.json';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -328,7 +328,8 @@ describe('HIST-21 HIST-3 the in-memory door tells a record removed since from on
 
 describe('R36: the keeper\'s own test of whether a usual block repeats onto a date answers as the rules\' blockAppliesOn', () => {
     // Every blockAppliesOn the rules' cases ask (core/engine/rules/cases), every usual block in the door's
-    // table and some odd ones, as Salesforce holds them, on every day of three weeks and a few that aren't dates.
+    // table and some odd ones, as Salesforce holds them, on every day of three weeks and a few that aren't dates,
+    // asked of the rules themselves (in Rust, through their doorway) and of the keeper's own copy.
     const dir = path.join(__dirname, '../core/engine/rules/cases');
     const asked = fs.readdirSync(dir).filter((f) => f.endsWith('.json'))
         .flatMap((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).cases.filter((c) => c.ask === 'blockAppliesOn').map((c) => c.with));

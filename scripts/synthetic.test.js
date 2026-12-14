@@ -5,7 +5,7 @@
  */
 import { usualCenter, demoCenter, DEMO_DATE } from '../core/preview/syntheticCenter';
 import { awkwardCenter } from '../core/preview/testCenters';
-import { planDay, coverOptions } from '../core/screens/lwc/coverageRules/coverageRules';
+import { planDay, coverOptions } from '../core/preview/testRules';
 
 /** The slow, obviously correct way: plan the day again with the trial cover in it. */
 function slowEffects(data, teacherId, roomId, start, end, date = DEMO_DATE) {

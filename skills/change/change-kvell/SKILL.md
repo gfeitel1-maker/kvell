@@ -40,7 +40,7 @@ Read in this order, as far as the question needs. Answer from these and the code
 |---|---|
 | What each piece of code does | `README.md`, then the comment at the top of the module |
 | What Kvell does, and must never do | `docs/protocol/README.md`, then the page for that part |
-| How a day is worked out: ratios, who is where, what is short | `docs/rules.md`; the code is `coverageRules` |
+| How a day is worked out: ratios, who is where, what is short | `docs/rules.md`; the code is `core/engine/rules` (Rust) |
 | What is kept in Salesforce | `docs/data.md`, and `salesforce/force-app/main/default/objects/` |
 | How private things stay private | `docs/SECURITY.md` and `docs/protocol/access.md` |
 | Kvell on one computer, without Salesforce | `docs/protocol/desktop.md`, then `windows/` |
@@ -59,8 +59,7 @@ How it fits together, in five lines:
   call is a change there too; a test fails until it is.
 - The rules work out the day: written in Rust (`core/engine/rules`), built as WebAssembly
   (`npm run rules:build`, into the static resource `core/screens/staticresources/kvellRules.resource`
-  that every part ships). `coverageRules` is the same rules in JavaScript, kept until step 2 of the Rust
-  plan removes it, and compared with them; a change to what the rules answer goes in both. Screens ask
+  that every part ships). Tests ask them through `core/preview/testRules.js`. Screens ask
   the rules only through `kvellRules`, their one doorway (a few large calls about the records,
   `planDay`, `coverFor`, `standInFor`, and small ones given one record), and take plain date and time
   helpers from `kvellDateTime`, which keeps its own; a test holds them to it.

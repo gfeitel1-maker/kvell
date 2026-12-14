@@ -27,7 +27,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          # Held, as in the Rust check: the case files put names in the order Node's own collator gives.
+          node-version: 22.23.5
           cache: npm
       - run: npm ci
       - run: npm run lint
@@ -85,14 +86,16 @@ jobs:
           fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          # One Node, so one set of language data (ICU) puts names in order as the recorded answers
+          # were (core/engine/compare/recorded.json): a newer one may order some names otherwise.
+          node-version: 22.23.5
       - name: The page's side of the WebAssembly build
         working-directory: .
         run: node --no-warnings --test core/engine/wasm/engine.test.mjs
-      # Every case through the WebAssembly build, then 3,000 random made-up centers asked of both, from
-      # fixed seeds, so a pull request is never failed by a difference it didn't make; fresh seeds run
-      # every night (compare-nightly.yml). Any difference fails, printing how to run it again.
-      - name: The rules in Rust against the rules in JavaScript
+      # Every case through the WebAssembly build, then 3,000 random made-up centers, from fixed seeds,
+      # each answer held to the one the rules in JavaScript gave before they were removed (recorded.json,
+      # compare.mjs says how). Any difference fails, printing how to run it again.
+      - name: The rules in Rust against the answers recorded from the rules in JavaScript
         working-directory: .
         run: node --no-warnings core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000
 

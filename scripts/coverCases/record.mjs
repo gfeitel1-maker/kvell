@@ -1,10 +1,11 @@
 /**
- * Records the rules' cases (core/engine/rules/cases/*.json) from today's tests and today's JavaScript
- * rules, so the expected answers are what the rules answer now (characterization, the Rust plan step 1).
+ * Records the rules' cases (core/engine/rules/cases/*.json) from today's tests and today's rules, so the
+ * expected answers are what the rules answer now. They were first recorded from the rules in JavaScript
+ * (characterization, the Rust plan step 1); since step 2c removed those, from the rules in Rust.
  *
  *   node scripts/coverCases/record.mjs
  *
- * It runs every test file that asks the rules directly (importing c/coverageRules or c/kvellRules),
+ * It runs every test file outside scripts/ that asks the rules directly (importing kvell-test/testRules or c/kvellRules),
  * two workers at a time, notes each call a test makes itself to one of the rules' questions (questions.js), keeps those
  * made in a test that names a coverage rule (R1 … R38), and writes one case file per test file
  * (core/engine/rules/cases/README.md says how to read one). A call the test checks proves the rules
@@ -27,7 +28,8 @@ const RULE = /(?<![\w-])R\d+a?(?![\w-])/g;
 
 const testFiles = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.test.js'], { cwd: root, encoding: 'utf8' })
     .split('\n')
-    .filter((f) => f && /from 'c\/(coverageRules|kvellRules)'/.test(fs.readFileSync(path.join(root, f), 'utf8')));
+        // The tests of the screens and the rules, never scripts/ (whose own tests ask every case, or whole made-up centers).
+    .filter((f) => f && !f.startsWith('scripts/') && /from '(kvell-test\/testRules|c\/kvellRules)'/.test(fs.readFileSync(path.join(root, f), 'utf8')));
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-cases-'));
 const config = path.join(dir, 'jest.config.js');

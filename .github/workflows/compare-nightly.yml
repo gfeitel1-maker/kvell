@@ -1,8 +1,10 @@
-# The rules in Rust against the rules in JavaScript on fresh random made-up centers, every night (the
-# Rust plan, step 2; core/engine/compare/compare.mjs). Not a check a pull request waits for: the
-# required "Rust engine" check runs fixed seeds, so a newly found difference never fails an unrelated
-# pull request. A difference here fails this run, and its log starts with the seed and ends with the
-# command that runs the same centers again; diagnose it before anything else in the engine changes.
+# The rules in Rust on fresh random made-up centers, every night (core/engine/compare/compare.mjs). The
+# rules in JavaScript are gone (the Rust plan, step 2c), so fresh centers have no answers to be held to:
+# this run looks for a question that breaks the engine (a "stopped" error), and for each fact a cover can
+# show coming up. Not a check a pull request waits for: the required "Rust engine" check holds fixed seeds
+# to their recorded answers, so a newly found break never fails an unrelated pull request. A failure here
+# logs the seed first and ends with the command that runs the same centers again; diagnose it before
+# anything else in the engine changes.
 name: Rules compared nightly
 on:
   schedule:
@@ -27,12 +29,13 @@ jobs:
         run: cargo build -p kvell-engine-wasm --release --target wasm32-unknown-unknown --locked
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
-      - name: The rules in Rust against the rules in JavaScript, fresh seeds
+          # The Node of the required Rust check (ci.yml), so names are put in the same order.
+          node-version: 22.23.5
+      - name: Nothing breaks the rules in Rust on fresh seeds
         run: |
           seeds="$(od -An -N12 -tu4 /dev/urandom | tr -s ' ' ',' | sed 's/^,//; s/,$//')"
           echo "::notice title=Seeds::${seeds}"
           node --no-warnings core/engine/compare/compare.mjs --seeds "$seeds" --centers 4000 || {
-            echo "::error title=The rules differ::Seeds ${seeds}. Run each again with: node core/engine/compare/compare.mjs --seed <seed> --centers 4000"
+            echo "::error title=The rules broke::Seeds ${seeds}. Run each again with: node core/engine/compare/compare.mjs --seed <seed> --centers 4000"
             exit 1
           }

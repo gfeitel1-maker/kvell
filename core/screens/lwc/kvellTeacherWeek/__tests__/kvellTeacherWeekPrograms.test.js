@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellTeacherWeek, { buildWeek } from 'c/kvellTeacherWeek';
 import KvellTeacherDay from 'c/kvellTeacherDay';
-import { planDay } from 'c/coverageRules';
+import { planDay } from 'kvell-test/testRules';
 import { placesById } from 'c/coveragePlaces';
 import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 import { flush, clearPage } from 'kvell-test/testSupport';

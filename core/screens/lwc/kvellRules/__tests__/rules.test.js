@@ -3,6 +3,7 @@ import {
     activeOn,
     teachersAsOf,
     coverOptions,
+    coverFor,
     requiredTeachers,
     checkTimes,
     toMinutes,
@@ -11,7 +12,7 @@ import {
     addDays,
     todayIn,
     usualRoomBlocks
-} from 'c/coverageRules';
+} from 'kvell-test/testRules';
 
 import { smallCenter as center, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
@@ -784,7 +785,7 @@ describe('ACT-15 each day planned once per data set', () => {
         expect(planDay(data, MONDAY)).toBe(monday);
         expect(planDay(data, TUESDAY)).toBe(tuesday);
         expect(usualRoomBlocks(data, MONDAY)).toEqual(usualRoomBlocks(same, MONDAY));
-        coverOptions(data, MONDAY, 'r-tod', '09:00', '10:00');
+        coverFor(data, MONDAY, 'r-tod', '09:00', '10:00');
         expect(reads).toBe(1);
         // A reload is a new data set: its days are planned from its own records.
         const reloaded = { ...same, absences: [] };

@@ -1,4 +1,4 @@
-import { planDay, coverOptions, problemSubjects } from 'c/coverageRules';
+import { planDay, coverOptions, problemSubjects } from 'kvell-test/testRules';
 import { smallCenter as center, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Ben is out 9 to 11 on Monday, so Toddlers (8 children, 4 per teacher, needs 2) is 1 short then.

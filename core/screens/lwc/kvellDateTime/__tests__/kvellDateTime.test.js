@@ -1,6 +1,8 @@
 import { readTime, readDate, clock, shortDate, shortDateYear, longDate, fullDate, monthDay, monthYear, weekdayName, weekLabel, isDate, timeWords, oneTimeWords, localToday } from 'c/kvellDateTime';
 import * as plain from 'c/kvellDateTime';
-import * as rules from 'c/coverageRules';
+import { encode, decode } from 'c/kvellEngine';
+import fs from 'fs';
+import path from 'path';
 
 // Mon, Dec 7, 2026. All example values are invented.
 const TODAY = '2026-12-07';
@@ -140,27 +142,22 @@ describe('SHOW-163 dates are written short, "Mar 1" style (D161)', () => {
     });
 });
 
-describe('the plain date and time helpers answer as the rules\' own copies do (until the JavaScript rules are removed, Rust plan step 2)', () => {
+describe('the plain date and time helpers answer as the rules\' own copies did, before the JavaScript rules were removed', () => {
+    // core/engine/rules/tests/dateHelpers.json: their answers, recorded from the rules in JavaScript
+    // (the Rust plan, step 2c). The rules in Rust are held to the same file for the helpers they have.
+    const file = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../engine/rules/tests/dateHelpers.json'), 'utf8'));
     const answer = (f, args) => {
         try {
-            return { value: f(...args) };
+            return { value: encode(f(...args)) };
         } catch (e) {
             return { threw: e.message };
         }
     };
-    const TIMES = ['00:00', '07:30', '07:32', '12:00', '23:55', '24:00', '24:05', '7:30', '07:60', '', null, undefined, 'noon', 450];
-    const DATES = ['2026-12-07', '2026-12-31', '2027-01-01', '2028-02-29', '2027-02-29', '2026-02-30', '2026-13-01', '12/7/2026', '', null, undefined, 20261207];
-    const cases = [
-        ...TIMES.map((t) => ['toMinutes', [t]]),
-        ...[0, 5, 450, 1439, 1440, 61].map((m) => ['toTime', [m]]),
-        ...DATES.map((d) => ['weekdayOf', [d]]),
-        ...DATES.map((d) => ['isDate', [d]]),
-        ...DATES.flatMap((d) => [-400, -1, 0, 1, 7, 60, 366].map((n) => ['addDays', [d, n]])),
-        ...TIMES.flatMap((s) => TIMES.map((e) => ['checkTimes', [s, e]])),
-        ...['America/Chicago', 'Pacific/Auckland', 'UTC', '', undefined].flatMap((z) => [0, 1765000000000, 1798700000000].map((ms) => ['todayIn', [z, ms]])),
-        ...[['2026-12-07', '2026-12-08'], '2026-12-07, 2026-12-08;2026-12-09\n2026-12-10', ' 2026-12-07  ', '', null, undefined, 3].map((v) => ['splitDates', [v]])
-    ];
-    test.each(cases)('%s(%j)', (name, args) => {
-        expect(answer(plain[name], args)).toEqual(answer(rules[name], args));
+    test('the file holds every helper, a few hundred answers', () => {
+        expect([...new Set(file.cases.map((c) => c.ask))].sort()).toEqual(['addDays', 'checkTimes', 'isDate', 'splitDates', 'toMinutes', 'toTime', 'todayIn', 'weekdayOf']);
+        expect(file.cases.length).toBeGreaterThan(300);
+    });
+    test.each(file.cases.map((c) => [c.ask, c.with, c]))('%s(%j)', (name, _, c) => {
+        expect(answer(plain[name], decode(c.with))).toEqual(c.throws ? { threw: c.throws.message } : { value: encode(decode(c.answer)) });
     });
 });

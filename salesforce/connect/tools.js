@@ -1,7 +1,7 @@
 /**
  * What an assistant (over MCP) or a person (on the command line) can do with Kvell: one list, the
  * same names and inputs in both (API-18). Each answer is worked out by the screens' own plain
- * JavaScript (coverageRules, kvellRoundUp, kvellGrid, kvellMessages, kvellAcceptPlan) and said in the center's words;
+ * JavaScript (kvellRules, kvellRoundUp, kvellGrid, kvellMessages, kvellAcceptPlan) and said in the center's words;
  * each tool's description says what its answer is and what it is not (API-7).
  *
  * A tool's run(session, args, { confirm }) answers { text } or { text, error: true }, or { ask } when

@@ -1,8 +1,8 @@
 import { createElement } from 'lwc';
 import KvellRoomWeek from 'c/kvellRoomWeek';
-import { planDay } from 'c/coverageRules';
+import { planDay } from 'kvell-test/testRules';
 import { coverageColumn, timeRange } from 'c/kvellGrid';
-import { addDays } from 'c/coverageRules';
+import { addDays } from 'kvell-test/testRules';
 import { smallCenter, leadCenter, programCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 import { flush, listen, clearPage } from 'kvell-test/testSupport';
 

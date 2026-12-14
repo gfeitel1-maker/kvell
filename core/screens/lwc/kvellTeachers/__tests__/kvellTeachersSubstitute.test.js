@@ -1,5 +1,5 @@
 import KvellTeachers, { roleLabel } from 'c/kvellTeachers';
-import { coverOptions, planDay } from 'c/coverageRules';
+import { coverOptions, planDay } from 'kvell-test/testRules';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage, mount } from 'kvell-test/testSupport';
 

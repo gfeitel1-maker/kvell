@@ -8,14 +8,14 @@ at least one test that names its number (`scripts/protocol.test.js`).
 
 Code: `core/engine/rules` (Rust), built as WebAssembly into the static resource
 `core/screens/staticresources/kvellRules.resource` (`npm run rules:build`), which every part's screens ask through one
-doorway, `core/screens/lwc/kvellRules/kvellRules.js`. The same rules in JavaScript,
-`core/screens/lwc/coverageRules/coverageRules.js`, are kept and compared with them until step 2 of the Rust plan removes them.
-Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
+doorway, `core/screens/lwc/kvellRules/kvellRules.js`. They were first written in JavaScript; step 2c of the
+Rust plan removed that copy, and the rules in Rust stay held to what it answered (below).
+Tests: `core/screens/lwc/kvellRules/__tests__/`, asking the rules through `core/preview/testRules.js`
 Cases: `core/engine/rules/cases/`, the questions the rules answer and today's answers, each listing the
 rules it proves; `scripts/coverCases.test.js` asks the rules every one, by the question's name in the rules, and the rules in Rust
-(`core/engine/rules`, the Rust plan, step 2) answer them alike: `cargo test` in `core/engine` asks them every case, and
-`core/engine/compare/compare.mjs` asks both rules about a few thousand random made-up centers and fails on any difference.
-Until the screens move to the rules in Rust, a change to what the rules answer is made in both. Its `README.md` says how to read the cases and how to record them again.
+(`core/engine/rules`) answer them: `cargo test` in `core/engine` asks them every case, and
+`core/engine/compare/compare.mjs` asks them about 3,000 random made-up centers and fails on any answer that differs from
+the one recorded from the rules in JavaScript before they were removed. Its `README.md` says how to read the cases and how to record them again.
 
 | Rule | In plain words | Status |
 |---|---|---|
@@ -182,11 +182,11 @@ Until the screens move to the rules in Rust, a change to what the rules answer i
 - **One owner for the day's status and for places** (architecture round, 2026-12-07). Screens and the
   connector never read `plan.closed` and `plan.programsOnly` together, or a center's open weekdays,
   themselves: `dayStatus(plan)`, `openWeekdays(center)`, `whyClosed(center, date)`,
-  `isOpenOn(center, date)` and `nextOpenDay(data, date)` in coverageRules say it (R34). What a place
+  `isOpenOn(center, date)` and `nextOpenDay(data, date)` in the rules say it (R34). What a place
   is, where a program is, the order places are shown in and the place a cover staffs come from
-  `coveragePlaces` beside the rules (R35), plain JavaScript over them. The rules themselves import
-  nothing (a check in `scripts/rules.test.js`), so the pieces their own plan needs (where a program
-  is, the name order, a cover's place) live in coverageRules and coveragePlaces hands them on. "Next … under" names and
+  `coveragePlaces` beside the rules (R35), plain JavaScript over them. The pieces the rules' own plan
+  needs (where a program is, the name order, a cover's place) are the rules' own, and coveragePlaces
+  hands them on. "Next … under" names and
   opens the same place (`nextPlaceUnder`). Special days that each narrow the hours but together
   leave none close the plan's day (R11) without being a reason `whyClosed` gives; screens that only
   ask whether the center opens (Time off counting closed days) don't see that rare case.

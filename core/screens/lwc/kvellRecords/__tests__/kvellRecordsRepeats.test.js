@@ -1,5 +1,5 @@
 import { toCenterData, toRecordFields } from 'c/kvellRecords';
-import { planDay, coverOptions } from 'c/coverageRules';
+import { planDay, coverOptions } from 'kvell-test/testRules';
 
 // D154: how a usual block repeats, and availability, between Salesforce and the rules. Made-up records.
 const MONDAY = '2026-12-07';

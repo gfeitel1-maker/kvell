@@ -6,7 +6,7 @@ import { demoCenter, DEMO_DATE } from '../core/preview/syntheticCenter';
 import { demoTreeFiles, demoDayProblem, RECORDS_PER_FILE, KVELL_OBJECTS } from '../core/preview/demoRecords';
 import { asLoaded, withRefIds } from '../core/preview/testRecords';
 import { toCenterData } from '../core/screens/lwc/kvellRecords/kvellRecords';
-import { planDay } from '../core/screens/lwc/coverageRules/coverageRules';
+import { planDay } from '../core/preview/testRules';
 
 describe('demo records', () => {
     const files = demoTreeFiles(demoCenter());

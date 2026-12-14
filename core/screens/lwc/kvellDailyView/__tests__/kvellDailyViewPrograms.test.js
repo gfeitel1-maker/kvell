@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
-import { planDay } from 'c/coverageRules';
+import { planDay } from 'kvell-test/testRules';
 import { placesById } from 'c/coveragePlaces';
 import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, clearPage } from 'kvell-test/testSupport';

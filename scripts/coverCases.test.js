@@ -6,7 +6,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const rules = require('../core/screens/lwc/coverageRules/coverageRules');
+const rules = require('../core/preview/testRules');
 const QUESTIONS = require('./coverCases/questions');
 
 const DIR = path.join(__dirname, '../core/engine/rules/cases');
