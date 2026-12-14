@@ -7,7 +7,7 @@ import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, specialDayDraft, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate, checkTimes } from 'c/kvellDateTime';
 import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, undid } from 'c/kvellAutosave';
-import { NO_SESSION, arrive, say, inSlot, withAway, hearAway, failedAway } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, say, inSlot, withAway, hearAway, failedAway, moved } from 'c/kvellEditorSession';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, merge, aboutFor, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords, emailError } from 'c/kvellFieldErrors';
@@ -190,6 +190,17 @@ export default class KvellSetup extends LightningElement {
     }
     set status(words) {
         this.session = say(this.session, words);
+        this.holdSaved();
+    }
+
+    /**
+     * "Saved." never stands while a section or the special day holds a change that can't be saved
+     * yet (its error shown, "Not saved yet" beside it): the line says "Not saved yet" too (SHOW-134).
+     */
+    holdSaved() {
+        if (this.session.status !== SAVED) return;
+        const held = [...Object.values(this._edits), this._special].some((st) => notSaved(st) && heldReason(st));
+        if (held) this.session = say(this.session, NOT_SAVED_YET);
     }
 
     /** The editors into the session, each under the key its drafts and saves are kept by. */
@@ -317,6 +328,7 @@ export default class KvellSetup extends LightningElement {
         if (away?.specialDay) {
             const out = hearAway(this.session, confirmSpecial(away, value, records));
             this.session = out.session;
+            this.holdSaved();
             if (out.kept) keep(away.key, out.kept);
             if (out.settled.ok && out.settled.isNew) this.rekeyMade(out.settled, records);
             // A change finished after it, kept when the editor closed, goes now (SHOW-134).
@@ -347,6 +359,8 @@ export default class KvellSetup extends LightningElement {
         letGo(settled.key);
         const stored = specialDayDraft(made);
         keep(specialKey(stored), { draft: { ...later.draft, id: made.id, original: stored.original }, baseline: stored });
+        // Its words on the line ("Your last change … isn't saved yet") follow it, so opening the day made ends them.
+        this.session = moved(this.session, settled.key, specialKey(stored));
     }
 
     get words() {
