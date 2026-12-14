@@ -19,11 +19,6 @@ public with sharing class KvellAnswers {
         return e.getDmlType(0) == StatusCode.ENTITY_IS_DELETED ? REMOVED_SINCE : e.getDmlMessage(0);
     }
 
-    /** The same for one record's error from a save that goes on past it (Database.insert(rows, false)). */
-    public static String refusedSave(Database.Error error) {
-        return error.getStatusCode() == StatusCode.ENTITY_IS_DELETED ? REMOVED_SINCE : error.getMessage();
-    }
-
     /** A code's characters, which can't be mistaken for one another: no 0/O, 1/I/L, 2/Z, 5/S, 8/B. */
     public static final String CODE_CHARACTERS = '34679ACDEFGHJKMNPQRTUVWXY';
     @TestVisible

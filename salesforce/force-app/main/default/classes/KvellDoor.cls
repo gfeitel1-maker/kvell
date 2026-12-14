@@ -1258,7 +1258,8 @@ public with sharing class KvellDoor {
                 }
                 Database.Error error = results[i].getErrors()[0];
                 if (error.getStatusCode() == StatusCode.DUPLICATE_VALUE) continue; // DATA-8: it exists
-                throw new RefusalException(KvellAnswers.refusedSave(error));
+                // As KvellAnswers.refusedSave: a record removed in plain words (D170), by its status code.
+                throw new RefusalException(error.getStatusCode() == StatusCode.ENTITY_IS_DELETED ? KvellAnswers.REMOVED_SINCE : error.getMessage());
             }
         }
         if (!gone.isEmpty()) delete as user gone;
