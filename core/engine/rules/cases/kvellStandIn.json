@@ -1,0 +1,3199 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/kvellStandIn/__tests__/kvellStandIn.test.js (scripts/coverCases/record.mjs): each is a rule the doorway (kvellRules) offers, asked with \"with\" (a center by its key in \"centers\"), and what today's rules answer (\"answer\", \"$undefined\" for nothing) or throw (\"throws\"). scripts/coverCases.test.js runs every one. Every name is invented.",
+ "centers": {
+  "4166575609": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ida",
+     "name": "Ida Office",
+     "role": "admin",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "br",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "12:00",
+     "end": "12:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    },
+    {
+     "id": "ab-ben",
+     "teacherId": "t-ben",
+     "date": "2026-12-07",
+     "start": "09:00",
+     "end": "10:00"
+    }
+   ],
+   "covers": []
+  },
+  "d309000fa8": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ida",
+     "name": "Ida Office",
+     "role": "admin",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "br",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "12:00",
+     "end": "12:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": []
+  },
+  "3549d1ae6d": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ida",
+     "name": "Ida Office",
+     "role": "admin",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "br",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "12:00",
+     "end": "12:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": "09:00",
+     "end": "10:00",
+     "reason": "Sick"
+    }
+   ],
+   "covers": []
+  },
+  "0e54c3ad65": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ida",
+     "name": "Ida Office",
+     "role": "admin",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "br",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "12:00",
+     "end": "12:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    },
+    {
+     "id": "ab-dov",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": []
+  },
+  "c0ebe80c65": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ida",
+     "name": "Ida Office",
+     "role": "admin",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "br",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "12:00",
+     "end": "12:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": [
+    {
+     "id": "cv0",
+     "teacherId": "t-ida",
+     "date": "2026-12-07",
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "12:00",
+     "standsInFor": "t-ana"
+    },
+    {
+     "id": "cv1",
+     "teacherId": "t-ida",
+     "date": "2026-12-07",
+     "roomId": "r-tod",
+     "start": "12:30",
+     "end": "18:00",
+     "standsInFor": "t-ana"
+    }
+   ]
+  },
+  "b5e78b2cef": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ida",
+     "name": "Ida Office",
+     "role": "admin",
+     "active": true
+    },
+    {
+     "id": "t-sub",
+     "name": "Sol Substitute",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "br",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "12:00",
+     "end": "12:30"
+    },
+    {
+     "id": "av1",
+     "teacherId": "t-sub",
+     "kind": "available",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    },
+    {
+     "id": "ab-dov",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "07:00",
+     "end": "09:00"
+    }
+   ],
+   "covers": []
+  },
+  "78d1fc7ff6": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ida",
+     "name": "Ida Office",
+     "role": "admin",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "br",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "12:00",
+     "end": "12:30"
+    },
+    {
+     "id": "bb",
+     "teacherId": "t-ben",
+     "kind": "break",
+     "weekday": 1,
+     "start": "09:00",
+     "end": "09:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": []
+  }
+ },
+ "cases": [
+  {
+   "name": "R38 the day a stand-in takes R38 the absent teacher's rooms and times as Kvell shows their day; their break stays a gap",
+   "rules": [
+    "R38"
+   ],
+   "ask": "absentAllDay",
+   "with": [
+    {
+     "$center": "d309000fa8"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": true
+  },
+  {
+   "name": "R38 the day a stand-in takes R38 the absent teacher's rooms and times as Kvell shows their day; their break stays a gap",
+   "rules": [
+    "R38",
+    "R8"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "$center": "d309000fa8"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    {
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "roomId": "r-tod",
+     "start": "12:30",
+     "end": "18:00"
+    }
+   ]
+  },
+  {
+   "name": "R38 the day a stand-in takes R38 the absent teacher's rooms and times as Kvell shows their day; their break stays a gap",
+   "rules": [
+    "R38"
+   ],
+   "ask": "absentAllDay",
+   "with": [
+    {
+     "$center": "3549d1ae6d"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": false
+  },
+  {
+   "name": "R38 the day a stand-in takes R38 the absent teacher's rooms and times as Kvell shows their day; their break stays a gap",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "$center": "d309000fa8"
+    },
+    "2026-12-12",
+    "t-ana"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R38 the day a stand-in takes R38 the absent teacher's rooms and times as Kvell shows their day; their break stays a gap",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "$center": "d309000fa8"
+    },
+    "2026-12-07",
+    "t-ida"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R38 the day a stand-in takes R38 R14 D23 everyone active and not out all day is listed alphabetically with their role and plain facts, never ranked; R4 is said",
+   "rules": [
+    "R38",
+    "R14",
+    "R4"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "4166575609"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "12:00"
+     },
+     {
+      "roomId": "r-tod",
+      "start": "12:30",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "09:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "absent",
+        "start": "09:00",
+        "end": "10:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inThisRoom",
+        "start": "10:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inThisRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [
+       {
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "09:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "10:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "09:00",
+        "end": "10:00",
+        "why": "absent"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "onShift",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "facts": [
+       {
+        "status": "inRoom",
+        "start": "07:00",
+        "end": "12:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-ida",
+      "name": "Ida Office",
+      "role": "admin",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "R38 the day a stand-in takes R38 R14 D23 everyone active and not out all day is listed alphabetically with their role and plain facts, never ranked; R4 is said",
+   "rules": [
+    "R38",
+    "R14",
+    "R4"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "0e54c3ad65"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "12:00"
+     },
+     {
+      "roomId": "r-tod",
+      "start": "12:30",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inThisRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "onShift",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-ida",
+      "name": "Ida Office",
+      "role": "admin",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "R38 the day a stand-in takes R38 R8 once in, the stand-in is in those rooms at those times and counts toward ratio; the break gap is left as it was",
+   "rules": [
+    "R38",
+    "R8"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "d309000fa8"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 1,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 1,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 1,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "short": 1,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "absent",
+        "start": "00:00",
+        "end": "24:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ida",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R38 the day a stand-in takes R38 R8 once in, the stand-in is in those rooms at those times and counts toward ratio; the break gap is left as it was",
+   "rules": [
+    "R38",
+    "R8"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "c0ebe80c65"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 2,
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "need": 2,
+        "have": 1,
+        "start": "12:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 2,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 2,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 1,
+        "start": "12:00",
+        "end": "12:30"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "absent",
+        "start": "00:00",
+        "end": "24:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ida",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "12:00",
+        "roomId": "r-tod",
+        "coverId": "cv0"
+       },
+       {
+        "place": "room",
+        "start": "12:30",
+        "end": "18:00",
+        "roomId": "r-tod",
+        "coverId": "cv1"
+       }
+      ]
+     }
+    ],
+    "problems": [
+     {
+      "rule": "R13",
+      "kind": "coverNotNeeded",
+      "coverId": "cv1",
+      "start": "12:30",
+      "end": "14:30"
+     }
+    ]
+   }
+  },
+  {
+   "name": "R38 the day a stand-in takes R38 R8 once in, the stand-in is in those rooms at those times and counts toward ratio; the break gap is left as it was",
+   "rules": [
+    "R38",
+    "R8"
+   ],
+   "ask": "standInCovers",
+   "with": [
+    {
+     "$center": "c0ebe80c65"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    {
+     "id": "cv0",
+     "teacherId": "t-ida",
+     "date": "2026-12-07",
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "12:00",
+     "standsInFor": "t-ana"
+    },
+    {
+     "id": "cv1",
+     "teacherId": "t-ida",
+     "date": "2026-12-07",
+     "roomId": "r-tod",
+     "start": "12:30",
+     "end": "18:00",
+     "standsInFor": "t-ana"
+    }
+   ]
+  },
+  {
+   "name": "R38 SHOW-165 someone who can take only part of the day R38 they take the part of the day they are available and not absent; the rest is what they miss, and why",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "b5e78b2cef"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "12:00"
+     },
+     {
+      "roomId": "r-tod",
+      "start": "12:30",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inThisRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "onShift",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "facts": [
+       {
+        "status": "absent",
+        "start": "07:00",
+        "end": "09:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inRoom",
+        "start": "09:00",
+        "end": "12:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "09:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "available": [],
+      "out": [
+       {
+        "start": "07:00",
+        "end": "09:00"
+       }
+      ],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "09:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "09:00",
+        "why": "absent"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ida",
+      "name": "Ida Office",
+      "role": "admin",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-sub",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00",
+        "why": "notAvailable"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "R38 SHOW-165 someone who can take only part of the day R38 they take the part of the day they are available and not absent; the rest is what they miss, and why",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "$center": "b5e78b2cef"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": [
+    {
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "roomId": "r-tod",
+     "start": "12:30",
+     "end": "18:00"
+    }
+   ]
+  },
+  {
+   "name": "R38 SHOW-164 the stand-in list stays short to read R38 someone already in the absent teacher's room for part of the day is grouped there, ahead of their break",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "78d1fc7ff6"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "12:00"
+     },
+     {
+      "roomId": "r-tod",
+      "start": "12:30",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "09:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "break",
+        "start": "09:00",
+        "end": "09:30",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inThisRoom",
+        "start": "09:30",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inThisRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "onShift",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "facts": [
+       {
+        "status": "inRoom",
+        "start": "07:00",
+        "end": "12:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-ida",
+      "name": "Ida Office",
+      "role": "admin",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "R38 SHOW-164 the stand-in list stays short to read R38 someone already in the absent teacher's room for part of the day is grouped there, ahead of their break",
+   "rules": [
+    "R38"
+   ],
+   "ask": "groupStandInOptions",
+   "with": [
+    [
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "09:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "break",
+        "start": "09:00",
+        "end": "09:30",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inThisRoom",
+        "start": "09:30",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inThisRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "onShift",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "facts": [
+       {
+        "status": "inRoom",
+        "start": "07:00",
+        "end": "12:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-ida",
+      "name": "Ida Office",
+      "role": "admin",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     }
+    ]
+   ],
+   "answer": [
+    {
+     "key": "free",
+     "options": [
+      {
+       "teacherId": "t-cara",
+       "name": "Cara Float",
+       "role": "float",
+       "facts": [
+        {
+         "status": "onShift",
+         "start": "07:00",
+         "end": "12:00",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "onShift",
+         "start": "12:30",
+         "end": "18:00",
+         "placeId": "r-tod"
+        }
+       ],
+       "effects": [],
+       "available": [],
+       "out": [],
+       "takes": [
+        {
+         "roomId": "r-tod",
+         "start": "07:00",
+         "end": "12:00"
+        },
+        {
+         "roomId": "r-tod",
+         "start": "12:30",
+         "end": "18:00"
+        }
+       ],
+       "misses": [],
+       "partial": false
+      }
+     ]
+    },
+    {
+     "key": "elsewhere",
+     "options": [
+      {
+       "teacherId": "t-dov",
+       "name": "Dov Test",
+       "role": "lead",
+       "facts": [
+        {
+         "status": "inRoom",
+         "start": "07:00",
+         "end": "12:00",
+         "roomId": "r-pre",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "inRoom",
+         "start": "12:30",
+         "end": "18:00",
+         "roomId": "r-pre",
+         "placeId": "r-tod"
+        }
+       ],
+       "effects": [
+        {
+         "roomId": "r-pre",
+         "kind": "under",
+         "short": 1,
+         "start": "07:00",
+         "end": "12:00"
+        },
+        {
+         "roomId": "r-pre",
+         "kind": "under",
+         "short": 1,
+         "start": "12:30",
+         "end": "18:00"
+        }
+       ],
+       "available": [],
+       "out": [],
+       "takes": [
+        {
+         "roomId": "r-tod",
+         "start": "07:00",
+         "end": "12:00"
+        },
+        {
+         "roomId": "r-tod",
+         "start": "12:30",
+         "end": "18:00"
+        }
+       ],
+       "misses": [],
+       "partial": false
+      }
+     ]
+    },
+    {
+     "key": "off",
+     "options": [
+      {
+       "teacherId": "t-ida",
+       "name": "Ida Office",
+       "role": "admin",
+       "facts": [
+        {
+         "status": "notScheduled",
+         "start": "07:00",
+         "end": "12:00",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "notScheduled",
+         "start": "12:30",
+         "end": "18:00",
+         "placeId": "r-tod"
+        }
+       ],
+       "effects": [],
+       "available": [],
+       "out": [],
+       "takes": [
+        {
+         "roomId": "r-tod",
+         "start": "07:00",
+         "end": "12:00"
+        },
+        {
+         "roomId": "r-tod",
+         "start": "12:30",
+         "end": "18:00"
+        }
+       ],
+       "misses": [],
+       "partial": false
+      }
+     ]
+    },
+    {
+     "key": "here",
+     "options": [
+      {
+       "teacherId": "t-ben",
+       "name": "Ben Sample",
+       "role": "assistant",
+       "facts": [
+        {
+         "status": "inThisRoom",
+         "start": "07:00",
+         "end": "09:00",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "break",
+         "start": "09:00",
+         "end": "09:30",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "inThisRoom",
+         "start": "09:30",
+         "end": "12:00",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "inThisRoom",
+         "start": "12:30",
+         "end": "18:00",
+         "placeId": "r-tod"
+        }
+       ],
+       "effects": [],
+       "available": [],
+       "out": [],
+       "takes": [
+        {
+         "roomId": "r-tod",
+         "start": "07:00",
+         "end": "12:00"
+        },
+        {
+         "roomId": "r-tod",
+         "start": "12:30",
+         "end": "18:00"
+        }
+       ],
+       "misses": [],
+       "partial": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "R38 SHOW-164 the stand-in list stays short to read R38 someone already in the absent teacher's room for part of the day is grouped there, ahead of their break",
+   "rules": [
+    "R38"
+   ],
+   "ask": "groupCoverOptions",
+   "with": [
+    [
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "07:00",
+        "end": "09:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "break",
+        "start": "09:00",
+        "end": "09:30",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inThisRoom",
+        "start": "09:30",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inThisRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "onShift",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "facts": [
+       {
+        "status": "inRoom",
+        "start": "07:00",
+        "end": "12:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "inRoom",
+        "start": "12:30",
+        "end": "18:00",
+        "roomId": "r-pre",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-pre",
+        "kind": "under",
+        "short": 1,
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-ida",
+      "name": "Ida Office",
+      "role": "admin",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "12:30",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ],
+      "misses": []
+     }
+    ]
+   ],
+   "answer": [
+    {
+     "key": "free",
+     "options": [
+      {
+       "teacherId": "t-cara",
+       "name": "Cara Float",
+       "role": "float",
+       "facts": [
+        {
+         "status": "onShift",
+         "start": "07:00",
+         "end": "12:00",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "onShift",
+         "start": "12:30",
+         "end": "18:00",
+         "placeId": "r-tod"
+        }
+       ],
+       "effects": [],
+       "available": [],
+       "out": [],
+       "takes": [
+        {
+         "roomId": "r-tod",
+         "start": "07:00",
+         "end": "12:00"
+        },
+        {
+         "roomId": "r-tod",
+         "start": "12:30",
+         "end": "18:00"
+        }
+       ],
+       "misses": [],
+       "partial": false
+      }
+     ]
+    },
+    {
+     "key": "away",
+     "options": [
+      {
+       "teacherId": "t-ben",
+       "name": "Ben Sample",
+       "role": "assistant",
+       "facts": [
+        {
+         "status": "inThisRoom",
+         "start": "07:00",
+         "end": "09:00",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "break",
+         "start": "09:00",
+         "end": "09:30",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "inThisRoom",
+         "start": "09:30",
+         "end": "12:00",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "inThisRoom",
+         "start": "12:30",
+         "end": "18:00",
+         "placeId": "r-tod"
+        }
+       ],
+       "effects": [],
+       "available": [],
+       "out": [],
+       "takes": [
+        {
+         "roomId": "r-tod",
+         "start": "07:00",
+         "end": "12:00"
+        },
+        {
+         "roomId": "r-tod",
+         "start": "12:30",
+         "end": "18:00"
+        }
+       ],
+       "misses": [],
+       "partial": true
+      }
+     ]
+    },
+    {
+     "key": "elsewhere",
+     "options": [
+      {
+       "teacherId": "t-dov",
+       "name": "Dov Test",
+       "role": "lead",
+       "facts": [
+        {
+         "status": "inRoom",
+         "start": "07:00",
+         "end": "12:00",
+         "roomId": "r-pre",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "inRoom",
+         "start": "12:30",
+         "end": "18:00",
+         "roomId": "r-pre",
+         "placeId": "r-tod"
+        }
+       ],
+       "effects": [
+        {
+         "roomId": "r-pre",
+         "kind": "under",
+         "short": 1,
+         "start": "07:00",
+         "end": "12:00"
+        },
+        {
+         "roomId": "r-pre",
+         "kind": "under",
+         "short": 1,
+         "start": "12:30",
+         "end": "18:00"
+        }
+       ],
+       "available": [],
+       "out": [],
+       "takes": [
+        {
+         "roomId": "r-tod",
+         "start": "07:00",
+         "end": "12:00"
+        },
+        {
+         "roomId": "r-tod",
+         "start": "12:30",
+         "end": "18:00"
+        }
+       ],
+       "misses": [],
+       "partial": false
+      }
+     ]
+    },
+    {
+     "key": "off",
+     "options": [
+      {
+       "teacherId": "t-ida",
+       "name": "Ida Office",
+       "role": "admin",
+       "facts": [
+        {
+         "status": "notScheduled",
+         "start": "07:00",
+         "end": "12:00",
+         "placeId": "r-tod"
+        },
+        {
+         "status": "notScheduled",
+         "start": "12:30",
+         "end": "18:00",
+         "placeId": "r-tod"
+        }
+       ],
+       "effects": [],
+       "available": [],
+       "out": [],
+       "takes": [
+        {
+         "roomId": "r-tod",
+         "start": "07:00",
+         "end": "12:00"
+        },
+        {
+         "roomId": "r-tod",
+         "start": "12:30",
+         "end": "18:00"
+        }
+       ],
+       "misses": [],
+       "partial": false
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,856 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/coverRefusal.test.js (scripts/coverCases/record.mjs): each is a rule the doorway (kvellRules) offers, asked with \"with\" (a center by its key in \"centers\"), and what today's rules answer (\"answer\", \"$undefined\" for nothing) or throw (\"throws\"). scripts/coverCases.test.js runs every one. Every name is invented.",
+ "centers": {
+  "3cb501f876": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "4a7d38d806": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": false,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "88e34a53af": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "programs": [
+    {
+     "id": "p-gym",
+     "name": "Saturday Family Gym",
+     "active": true,
+     "roomId": null,
+     "place": "Gym",
+     "start": "09:00",
+     "end": "12:00",
+     "ageGroupId": null,
+     "childCount": null,
+     "staffNeeded": 2
+    },
+    {
+     "id": "p-club",
+     "name": "After-School Club",
+     "active": true,
+     "roomId": "r-pre",
+     "place": "",
+     "start": "15:30",
+     "end": "18:00",
+     "ageGroupId": "pre",
+     "childCount": 12,
+     "staffNeeded": null
+    }
+   ],
+   "programDays": [
+    {
+     "id": "pd-gym",
+     "programId": "p-gym",
+     "date": "2026-12-12",
+     "repeatUntil": "2026-12-19",
+     "skippedDates": [],
+     "start": null,
+     "end": null
+    },
+    {
+     "id": "pd-club",
+     "programId": "p-club",
+     "date": "2026-12-07",
+     "repeatUntil": null,
+     "skippedDates": [],
+     "start": null,
+     "end": null
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 an active room, usable times",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "09:00",
+    "10:00"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 an active room, usable times",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "09:00",
+    "10:00"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "facts": [
+      {
+       "status": "inThisRoom",
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "facts": [
+      {
+       "status": "inThisRoom",
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "facts": [
+      {
+       "status": "onShift",
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "09:00",
+       "end": "10:00",
+       "roomId": "r-pre"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-pre",
+       "kind": "under",
+       "short": 1,
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "available": []
+    }
+   ]
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 an end not after its start",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "10:00",
+    "09:00"
+   ],
+   "answer": "endNotAfterStart"
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 an end not after its start",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "10:00",
+    "09:00"
+   ],
+   "throws": {
+    "name": "CoverRefused",
+    "kind": "endNotAfterStart"
+   }
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 a time off the 5-minute marks",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "09:02",
+    "10:00"
+   ],
+   "answer": "notOnFiveMinutes"
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 a time off the 5-minute marks",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "09:02",
+    "10:00"
+   ],
+   "throws": {
+    "name": "CoverRefused",
+    "kind": "notOnFiveMinutes"
+   }
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 something that is not a time",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "nine",
+    "10:00"
+   ],
+   "answer": "notATime"
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 something that is not a time",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-tod",
+    "nine",
+    "10:00"
+   ],
+   "throws": {
+    "name": "CoverRefused",
+    "kind": "notATime"
+   }
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 a room that is not there",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-nowhere",
+    "09:00",
+    "10:00"
+   ],
+   "answer": "noSuchRoom"
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 a room that is not there",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "3cb501f876"
+    },
+    "2026-12-07",
+    "r-nowhere",
+    "09:00",
+    "10:00"
+   ],
+   "throws": {
+    "name": "CoverRefused",
+    "kind": "noSuchRoom"
+   }
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 an inactive room",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "4a7d38d806"
+    },
+    "2026-12-07",
+    "r-pre",
+    "09:00",
+    "10:00"
+   ],
+   "answer": "noSuchRoom"
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 an inactive room",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "4a7d38d806"
+    },
+    "2026-12-07",
+    "r-pre",
+    "09:00",
+    "10:00"
+   ],
+   "throws": {
+    "name": "CoverRefused",
+    "kind": "noSuchRoom"
+   }
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 a special program running that day (R29)",
+   "rules": [
+    "R14",
+    "R29"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-07",
+    "p-club",
+    "15:30",
+    "18:00"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 a special program running that day (R29)",
+   "rules": [
+    "R14",
+    "R29"
+   ],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-07",
+    "p-club",
+    "15:30",
+    "18:00"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "15:30",
+       "end": "18:00",
+       "roomId": "r-tod"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-tod",
+       "kind": "under",
+       "short": 1,
+       "start": "15:30",
+       "end": "18:00"
+      }
+     ],
+     "available": []
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "15:30",
+       "end": "18:00",
+       "roomId": "r-tod"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-tod",
+       "kind": "under",
+       "short": 1,
+       "start": "15:30",
+       "end": "18:00"
+      }
+     ],
+     "available": []
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "facts": [
+      {
+       "status": "onShift",
+       "start": "15:30",
+       "end": "18:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "facts": [
+      {
+       "status": "inRoom",
+       "start": "15:30",
+       "end": "18:00",
+       "roomId": "r-pre"
+      }
+     ],
+     "effects": [
+      {
+       "roomId": "r-pre",
+       "kind": "under",
+       "short": 1,
+       "start": "15:30",
+       "end": "18:00"
+      }
+     ],
+     "available": []
+    }
+   ]
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 a special program on a day it does not run",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverRefusal",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-08",
+    "p-club",
+    "15:30",
+    "18:00"
+   ],
+   "answer": "noSuchRoom"
+  },
+  {
+   "name": "R14 why Assign cover is refused, as a value R14 a special program on a day it does not run",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-08",
+    "p-club",
+    "15:30",
+    "18:00"
+   ],
+   "throws": {
+    "name": "CoverRefused",
+    "kind": "noSuchRoom"
+   }
+  }
+ ]
+}

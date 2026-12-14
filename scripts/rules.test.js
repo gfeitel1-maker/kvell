@@ -43,6 +43,7 @@ describe('the rules have one doorway', () => {
         'core/door/memoryDoor.js': 'the door in memory, loaded by its path in plain Node, uses R36 (blockAppliesOn) until it is rewritten (step 4)',
         'core/preview/demoRecords.js': 'the demo loader, run by its path in plain Node, uses addDays',
         'skills/test/morning-test/morning.mjs': 'the morning test, run by its path in plain Node, plans a day',
+        'scripts/coverCases/recordCalls.js': 'records the rules\' cases from today\'s rules, wrapping each rule the doorway offers (scripts/coverCases/record.mjs)',
         'core/screens/lwc/coverageRules/coverageRules.js': 'the rules'
     };
 

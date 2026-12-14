@@ -1,0 +1,776 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/coverGroups.test.js (scripts/coverCases/record.mjs): each is a rule the doorway (kvellRules) offers, asked with \"with\" (a center by its key in \"centers\"), and what today's rules answer (\"answer\", \"$undefined\" for nothing) or throw (\"throws\"). scripts/coverCases.test.js runs every one. Every name is invented.",
+ "centers": {},
+ "cases": [
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 each fact kind belongs to one group",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "onShift",
+      "start": "09:00",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "free",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 each fact kind belongs to one group",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "break",
+      "start": "09:00",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "away",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 each fact kind belongs to one group",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "planning",
+      "start": "09:00",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "away",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 each fact kind belongs to one group",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "inRoom",
+      "start": "09:00",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "elsewhere",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 each fact kind belongs to one group",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "covering",
+      "start": "09:00",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "elsewhere",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 each fact kind belongs to one group",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "doubleBooked",
+      "start": "09:00",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "elsewhere",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 each fact kind belongs to one group",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "notScheduled",
+      "start": "09:00",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "off",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 each fact kind belongs to one group",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "inThisRoom",
+      "start": "09:00",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "here",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 each fact kind belongs to one group",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "absent",
+      "start": "09:00",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "absent",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 each fact kind belongs to one group",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "anythingElse",
+      "start": "09:00",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "elsewhere",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-101 one kind is that group; several kinds go by the partial order; no facts read as not scheduled",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "break",
+      "start": "09:00",
+      "end": "09:30"
+     },
+     {
+      "status": "planning",
+      "start": "09:30",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "away",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-101 one kind is that group; several kinds go by the partial order; no facts read as not scheduled",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "inThisRoom",
+      "start": "09:00",
+      "end": "09:30"
+     },
+     {
+      "status": "notScheduled",
+      "start": "09:30",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "here",
+    "partial": true
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-101 one kind is that group; several kinds go by the partial order; no facts read as not scheduled",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "break",
+      "start": "09:00",
+      "end": "09:30"
+     },
+     {
+      "status": "absent",
+      "start": "09:30",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "absent",
+    "partial": true
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-101 one kind is that group; several kinds go by the partial order; no facts read as not scheduled",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "notScheduled",
+      "start": "09:00",
+      "end": "09:30"
+     },
+     {
+      "status": "onShift",
+      "start": "09:30",
+      "end": "10:00"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "off",
+    "partial": true
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-101 one kind is that group; several kinds go by the partial order; no facts read as not scheduled",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    [
+     {
+      "status": "onShift",
+      "start": "09:00",
+      "end": "09:30"
+     },
+     {
+      "status": "inRoom",
+      "start": "09:30",
+      "end": "10:00",
+      "roomId": "r-1"
+     }
+    ]
+   ],
+   "answer": {
+    "group": "elsewhere",
+    "partial": true
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-101 one kind is that group; several kinds go by the partial order; no facts read as not scheduled",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    []
+   ],
+   "answer": {
+    "group": "off",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-101 one kind is that group; several kinds go by the partial order; no facts read as not scheduled",
+   "rules": [
+    "R14"
+   ],
+   "ask": "coverGroupOf",
+   "with": [
+    null
+   ],
+   "answer": {
+    "group": "off",
+    "partial": false
+   }
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 groupCoverOptions sorts within a group by name (ignoring case and spaces), then by id, and leaves out empty groups",
+   "rules": [
+    "R14"
+   ],
+   "ask": "groupCoverOptions",
+   "with": [
+    [
+     {
+      "teacherId": "t2",
+      "name": "bo",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     },
+     {
+      "teacherId": "t1",
+      "name": " Bo ",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     },
+     {
+      "teacherId": "t3",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     },
+     {
+      "teacherId": "t0",
+      "name": "Al",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     }
+    ]
+   ],
+   "answer": [
+    {
+     "key": "free",
+     "options": [
+      {
+       "teacherId": "t3",
+       "facts": [
+        {
+         "status": "onShift",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      },
+      {
+       "teacherId": "t0",
+       "name": "Al",
+       "facts": [
+        {
+         "status": "onShift",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      },
+      {
+       "teacherId": "t1",
+       "name": " Bo ",
+       "facts": [
+        {
+         "status": "onShift",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      },
+      {
+       "teacherId": "t2",
+       "name": "bo",
+       "facts": [
+        {
+         "status": "onShift",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too SHOW-100 groupCoverOptions sorts within a group by name (ignoring case and spaces), then by id, and leaves out empty groups",
+   "rules": [
+    "R14"
+   ],
+   "ask": "groupCoverOptions",
+   "with": [
+    null
+   ],
+   "answer": []
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too R35 SHOW-100 names in a group are read as a person reads them: \"Sub 2\" before \"Sub 10\", letter case aside",
+   "rules": [
+    "R14",
+    "R35"
+   ],
+   "ask": "groupCoverOptions",
+   "with": [
+    [
+     {
+      "teacherId": "t1",
+      "name": "Sub 10",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     },
+     {
+      "teacherId": "t2",
+      "name": "sub 2",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     },
+     {
+      "teacherId": "t3",
+      "name": "Sub 1",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     }
+    ]
+   ],
+   "answer": [
+    {
+     "key": "free",
+     "options": [
+      {
+       "teacherId": "t3",
+       "name": "Sub 1",
+       "facts": [
+        {
+         "status": "onShift",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      },
+      {
+       "teacherId": "t2",
+       "name": "sub 2",
+       "facts": [
+        {
+         "status": "onShift",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      },
+      {
+       "teacherId": "t1",
+       "name": "Sub 10",
+       "facts": [
+        {
+         "status": "onShift",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too R14 every option comes back in exactly one group, in the groups' order, never ranked or dropped",
+   "rules": [
+    "R14"
+   ],
+   "ask": "groupCoverOptions",
+   "with": [
+    [
+     {
+      "teacherId": "t-a",
+      "name": "Zed",
+      "facts": [
+       {
+        "status": "absent",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     },
+     {
+      "teacherId": "t-b",
+      "name": "Yan",
+      "facts": [
+       {
+        "status": "inThisRoom",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     },
+     {
+      "teacherId": "t-c",
+      "name": "Xia",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     },
+     {
+      "teacherId": "t-d",
+      "name": "Wil",
+      "facts": [
+       {
+        "status": "inRoom",
+        "start": "09:00",
+        "end": "10:00",
+        "roomId": "r-2"
+       }
+      ],
+      "effects": []
+     },
+     {
+      "teacherId": "t-e",
+      "name": "Val",
+      "facts": [
+       {
+        "status": "break",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     },
+     {
+      "teacherId": "t-f",
+      "name": "Uma",
+      "facts": [
+       {
+        "status": "onShift",
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "effects": []
+     }
+    ]
+   ],
+   "answer": [
+    {
+     "key": "free",
+     "options": [
+      {
+       "teacherId": "t-f",
+       "name": "Uma",
+       "facts": [
+        {
+         "status": "onShift",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      }
+     ]
+    },
+    {
+     "key": "away",
+     "options": [
+      {
+       "teacherId": "t-e",
+       "name": "Val",
+       "facts": [
+        {
+         "status": "break",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      }
+     ]
+    },
+    {
+     "key": "elsewhere",
+     "options": [
+      {
+       "teacherId": "t-d",
+       "name": "Wil",
+       "facts": [
+        {
+         "status": "inRoom",
+         "start": "09:00",
+         "end": "10:00",
+         "roomId": "r-2"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      }
+     ]
+    },
+    {
+     "key": "off",
+     "options": [
+      {
+       "teacherId": "t-c",
+       "name": "Xia",
+       "facts": [
+        {
+         "status": "notScheduled",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      }
+     ]
+    },
+    {
+     "key": "here",
+     "options": [
+      {
+       "teacherId": "t-b",
+       "name": "Yan",
+       "facts": [
+        {
+         "status": "inThisRoom",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      }
+     ]
+    },
+    {
+     "key": "absent",
+     "options": [
+      {
+       "teacherId": "t-a",
+       "name": "Zed",
+       "facts": [
+        {
+         "status": "absent",
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "effects": [],
+       "partial": false
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

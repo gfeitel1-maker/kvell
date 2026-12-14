@@ -1,0 +1,2387 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/dayStatus.test.js (scripts/coverCases/record.mjs): each is a rule the doorway (kvellRules) offers, asked with \"with\" (a center by its key in \"centers\"), and what today's rules answer (\"answer\", \"$undefined\" for nothing) or throw (\"throws\"). scripts/coverCases.test.js runs every one. Every name is invented.",
+ "centers": {
+  "e7b37e801c": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ]
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "208403487b": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "5646257fa6": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "51c8d574a4": {
+   "date": "2026-12-07",
+   "closed": false,
+   "hours": {
+    "open": "07:00",
+    "close": "18:00"
+   },
+   "rooms": [
+    {
+     "roomId": "r-pre",
+     "kind": "room",
+     "hours": {
+      "open": "07:00",
+      "close": "18:00"
+     },
+     "children": 10,
+     "needUnknown": null,
+     "required": [
+      {
+       "need": 0,
+       "start": "00:00",
+       "end": "07:00"
+      },
+      {
+       "need": 1,
+       "start": "07:00",
+       "end": "18:00"
+      },
+      {
+       "need": 0,
+       "start": "18:00",
+       "end": "24:00"
+      }
+     ],
+     "staffing": [
+      {
+       "need": 1,
+       "have": 1,
+       "start": "07:00",
+       "end": "18:00"
+      }
+     ],
+     "under": [],
+     "overrides": [],
+     "noLead": []
+    },
+    {
+     "roomId": "r-tod",
+     "kind": "room",
+     "hours": {
+      "open": "07:00",
+      "close": "18:00"
+     },
+     "children": 8,
+     "needUnknown": null,
+     "required": [
+      {
+       "need": 0,
+       "start": "00:00",
+       "end": "07:00"
+      },
+      {
+       "need": 2,
+       "start": "07:00",
+       "end": "12:30"
+      },
+      {
+       "need": 1,
+       "start": "12:30",
+       "end": "14:30"
+      },
+      {
+       "need": 2,
+       "start": "14:30",
+       "end": "18:00"
+      },
+      {
+       "need": 0,
+       "start": "18:00",
+       "end": "24:00"
+      }
+     ],
+     "staffing": [
+      {
+       "need": 2,
+       "have": 2,
+       "start": "07:00",
+       "end": "12:30"
+      },
+      {
+       "need": 1,
+       "have": 2,
+       "start": "12:30",
+       "end": "14:30"
+      },
+      {
+       "need": 2,
+       "have": 2,
+       "start": "14:30",
+       "end": "18:00"
+      }
+     ],
+     "under": [],
+     "overrides": [],
+     "noLead": []
+    }
+   ],
+   "teachers": [
+    {
+     "teacherId": "t-ana",
+     "scheduled": true,
+     "homeRoomId": "r-tod",
+     "segments": [
+      {
+       "place": "room",
+       "start": "07:00",
+       "end": "18:00",
+       "roomId": "r-tod"
+      }
+     ]
+    },
+    {
+     "teacherId": "t-ben",
+     "scheduled": true,
+     "homeRoomId": "r-tod",
+     "segments": [
+      {
+       "place": "room",
+       "start": "07:00",
+       "end": "18:00",
+       "roomId": "r-tod"
+      }
+     ]
+    },
+    {
+     "teacherId": "t-cara",
+     "scheduled": true,
+     "homeRoomId": null,
+     "segments": [
+      {
+       "place": "onShift",
+       "start": "07:00",
+       "end": "18:00"
+      }
+     ]
+    },
+    {
+     "teacherId": "t-dov",
+     "scheduled": true,
+     "homeRoomId": "r-pre",
+     "segments": [
+      {
+       "place": "room",
+       "start": "07:00",
+       "end": "18:00",
+       "roomId": "r-pre"
+      }
+     ]
+    }
+   ],
+   "problems": []
+  },
+  "d3894e1c1c": {
+   "date": "2026-12-12",
+   "closed": true,
+   "hours": null,
+   "rooms": [
+    {
+     "roomId": "r-pre",
+     "kind": "room",
+     "hours": null,
+     "children": 0,
+     "needUnknown": null,
+     "required": [
+      {
+       "need": 0,
+       "start": "00:00",
+       "end": "24:00"
+      }
+     ],
+     "staffing": [],
+     "under": [],
+     "overrides": [],
+     "noLead": []
+    },
+    {
+     "roomId": "r-tod",
+     "kind": "room",
+     "hours": null,
+     "children": 0,
+     "needUnknown": null,
+     "required": [
+      {
+       "need": 0,
+       "start": "00:00",
+       "end": "24:00"
+      }
+     ],
+     "staffing": [],
+     "under": [],
+     "overrides": [],
+     "noLead": []
+    }
+   ],
+   "teachers": [
+    {
+     "teacherId": "t-ana",
+     "scheduled": false,
+     "homeRoomId": null,
+     "segments": []
+    },
+    {
+     "teacherId": "t-ben",
+     "scheduled": false,
+     "homeRoomId": null,
+     "segments": []
+    },
+    {
+     "teacherId": "t-cara",
+     "scheduled": false,
+     "homeRoomId": null,
+     "segments": []
+    },
+    {
+     "teacherId": "t-dov",
+     "scheduled": false,
+     "homeRoomId": null,
+     "segments": []
+    }
+   ],
+   "problems": []
+  },
+  "88e34a53af": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "programs": [
+    {
+     "id": "p-gym",
+     "name": "Saturday Family Gym",
+     "active": true,
+     "roomId": null,
+     "place": "Gym",
+     "start": "09:00",
+     "end": "12:00",
+     "ageGroupId": null,
+     "childCount": null,
+     "staffNeeded": 2
+    },
+    {
+     "id": "p-club",
+     "name": "After-School Club",
+     "active": true,
+     "roomId": "r-pre",
+     "place": "",
+     "start": "15:30",
+     "end": "18:00",
+     "ageGroupId": "pre",
+     "childCount": 12,
+     "staffNeeded": null
+    }
+   ],
+   "programDays": [
+    {
+     "id": "pd-gym",
+     "programId": "p-gym",
+     "date": "2026-12-12",
+     "repeatUntil": "2026-12-19",
+     "skippedDates": [],
+     "start": null,
+     "end": null
+    },
+    {
+     "id": "pd-club",
+     "programId": "p-club",
+     "date": "2026-12-07",
+     "repeatUntil": null,
+     "skippedDates": [],
+     "start": null,
+     "end": null
+    }
+   ]
+  },
+  "a85d1a354d": {
+   "date": "2026-12-12",
+   "closed": true,
+   "programsOnly": true,
+   "hours": {
+    "open": "09:00",
+    "close": "12:00"
+   },
+   "rooms": [
+    {
+     "roomId": "p-gym",
+     "kind": "program",
+     "programId": "p-gym",
+     "programDayId": "pd-gym",
+     "name": "Saturday Family Gym",
+     "place": "Gym",
+     "staffNeeded": 2,
+     "ageGroupId": null,
+     "hours": {
+      "open": "09:00",
+      "close": "12:00"
+     },
+     "children": null,
+     "needUnknown": null,
+     "required": [
+      {
+       "need": 0,
+       "start": "00:00",
+       "end": "09:00"
+      },
+      {
+       "need": 2,
+       "start": "09:00",
+       "end": "12:00"
+      },
+      {
+       "need": 0,
+       "start": "12:00",
+       "end": "24:00"
+      }
+     ],
+     "staffing": [
+      {
+       "need": 2,
+       "have": 0,
+       "start": "09:00",
+       "end": "12:00"
+      }
+     ],
+     "under": [
+      {
+       "short": 2,
+       "start": "09:00",
+       "end": "12:00"
+      }
+     ],
+     "overrides": [],
+     "noLead": []
+    }
+   ],
+   "teachers": [
+    {
+     "teacherId": "t-ana",
+     "scheduled": false,
+     "homeRoomId": null,
+     "segments": []
+    },
+    {
+     "teacherId": "t-ben",
+     "scheduled": false,
+     "homeRoomId": null,
+     "segments": []
+    },
+    {
+     "teacherId": "t-cara",
+     "scheduled": false,
+     "homeRoomId": null,
+     "segments": []
+    },
+    {
+     "teacherId": "t-dov",
+     "scheduled": false,
+     "homeRoomId": null,
+     "segments": []
+    }
+   ],
+   "problems": []
+  },
+  "8b2006cd2c": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": [
+     {
+      "id": "s1",
+      "date": "2026-12-14",
+      "closed": true
+     }
+    ]
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "3fda0eed34": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1
+    ],
+    "specialDays": [
+     {
+      "id": "s3",
+      "date": "2026-12-14",
+      "repeatUntil": "2027-12-31",
+      "closed": true
+     }
+    ]
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "d4c6e200e1": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1
+    ],
+    "specialDays": [
+     {
+      "id": "s4",
+      "date": "2026-12-14",
+      "repeatUntil": "2027-02-22",
+      "closed": true
+     }
+    ]
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "range": {
+    "from": "2026-12-01",
+    "to": "2027-01-12"
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "R34 the day's status, worked out in one place R34 open weekdays: Monday to Friday when none are set; text read as numbers; others left out; a list with none usable opens on none",
+   "rules": [
+    "R34"
+   ],
+   "ask": "openWeekdays",
+   "with": [
+    null
+   ],
+   "answer": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 open weekdays: Monday to Friday when none are set; text read as numbers; others left out; a list with none usable opens on none",
+   "rules": [
+    "R34"
+   ],
+   "ask": "openWeekdays",
+   "with": [
+    {}
+   ],
+   "answer": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 open weekdays: Monday to Friday when none are set; text read as numbers; others left out; a list with none usable opens on none",
+   "rules": [
+    "R34"
+   ],
+   "ask": "openWeekdays",
+   "with": [
+    {
+     "openWeekdays": [
+      "6",
+      1,
+      1,
+      3,
+      9,
+      "x",
+      2.5
+     ]
+    }
+   ],
+   "answer": [
+    1,
+    3,
+    6
+   ]
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 open weekdays: Monday to Friday when none are set; text read as numbers; others left out; a list with none usable opens on none",
+   "rules": [
+    "R34"
+   ],
+   "ask": "openWeekdays",
+   "with": [
+    {
+     "openWeekdays": []
+    }
+   ],
+   "answer": []
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 open weekdays: Monday to Friday when none are set; text read as numbers; others left out; a list with none usable opens on none",
+   "rules": [
+    "R34"
+   ],
+   "ask": "openWeekdays",
+   "with": [
+    {
+     "openWeekdays": [
+      "Funday"
+     ]
+    }
+   ],
+   "answer": []
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 open weekdays: Monday to Friday when none are set; text read as numbers; others left out; a list with none usable opens on none",
+   "rules": [
+    "R34"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "e7b37e801c"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 2,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 2,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 open weekdays: Monday to Friday when none are set; text read as numbers; others left out; a list with none usable opens on none",
+   "rules": [
+    "R34"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "208403487b"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": true,
+    "hours": null,
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": null,
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": null,
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 R30 a day's status from its plan: open, closed, or programs only",
+   "rules": [
+    "R34",
+    "R30"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "5646257fa6"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 2,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 2,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 R30 a day's status from its plan: open, closed, or programs only",
+   "rules": [
+    "R34",
+    "R30"
+   ],
+   "ask": "dayStatus",
+   "with": [
+    {
+     "$center": "51c8d574a4"
+    }
+   ],
+   "answer": "open"
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 R30 a day's status from its plan: open, closed, or programs only",
+   "rules": [
+    "R34",
+    "R30"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "5646257fa6"
+    },
+    "2026-12-12"
+   ],
+   "answer": {
+    "date": "2026-12-12",
+    "closed": true,
+    "hours": null,
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": null,
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": null,
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 R30 a day's status from its plan: open, closed, or programs only",
+   "rules": [
+    "R34",
+    "R30"
+   ],
+   "ask": "dayStatus",
+   "with": [
+    {
+     "$center": "d3894e1c1c"
+    }
+   ],
+   "answer": "closed"
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 R30 a day's status from its plan: open, closed, or programs only",
+   "rules": [
+    "R34",
+    "R30"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-12"
+   ],
+   "answer": {
+    "date": "2026-12-12",
+    "closed": true,
+    "programsOnly": true,
+    "hours": {
+     "open": "09:00",
+     "close": "12:00"
+    },
+    "rooms": [
+     {
+      "roomId": "p-gym",
+      "kind": "program",
+      "programId": "p-gym",
+      "programDayId": "pd-gym",
+      "name": "Saturday Family Gym",
+      "place": "Gym",
+      "staffNeeded": 2,
+      "ageGroupId": null,
+      "hours": {
+       "open": "09:00",
+       "close": "12:00"
+      },
+      "children": null,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "09:00"
+       },
+       {
+        "need": 2,
+        "start": "09:00",
+        "end": "12:00"
+       },
+       {
+        "need": 0,
+        "start": "12:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 0,
+        "start": "09:00",
+        "end": "12:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 2,
+        "start": "09:00",
+        "end": "12:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 R30 a day's status from its plan: open, closed, or programs only",
+   "rules": [
+    "R34",
+    "R30"
+   ],
+   "ask": "dayStatus",
+   "with": [
+    {
+     "$center": "a85d1a354d"
+    }
+   ],
+   "answer": "programsOnly"
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "whyClosed",
+   "with": [
+    {
+     "openTime": "07:00",
+     "closeTime": "18:00",
+     "openWeekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    "2026-12-07"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "whyClosed",
+   "with": [
+    {
+     "openTime": "07:00",
+     "closeTime": "18:00",
+     "openWeekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    "2026-12-12"
+   ],
+   "answer": {
+    "specialDays": [],
+    "weekday": 6
+   }
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "whyClosed",
+   "with": [
+    {
+     "openTime": "07:00",
+     "closeTime": "18:00",
+     "openWeekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "specialDays": [
+      {
+       "id": "s-2026-12-07- Labor Day ",
+       "date": "2026-12-07",
+       "closed": true,
+       "label": " Labor Day "
+      },
+      {
+       "id": "s-2026-12-07-Labor Day",
+       "date": "2026-12-07",
+       "closed": true,
+       "label": "Labor Day"
+      },
+      {
+       "id": "s-2026-12-07-Trip",
+       "date": "2026-12-07",
+       "closed": true,
+       "label": "Trip",
+       "roomIds": [
+        "r-pre"
+       ]
+      }
+     ]
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "specialDays": [
+     "Labor Day"
+    ],
+    "weekday": null
+   }
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "whyClosed",
+   "with": [
+    {
+     "openTime": "07:00",
+     "closeTime": "18:00",
+     "openWeekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "specialDays": [
+      {
+       "id": "s-2026-12-07-",
+       "date": "2026-12-07",
+       "closed": true
+      }
+     ]
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "specialDays": [],
+    "weekday": null
+   }
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "whyClosed",
+   "with": [
+    {
+     "openTime": "07:00",
+     "closeTime": "18:00",
+     "openWeekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "specialDays": [
+      {
+       "id": "s-2026-12-13-Winter Break",
+       "date": "2026-12-13",
+       "closed": true,
+       "label": "Winter Break"
+      }
+     ]
+    },
+    "2026-12-13"
+   ],
+   "answer": {
+    "specialDays": [
+     "Winter Break"
+    ],
+    "weekday": 7
+   }
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "isOpenOn",
+   "with": [
+    {
+     "openTime": "07:00",
+     "closeTime": "18:00",
+     "openWeekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "specialDays": [
+      {
+       "id": "s-2026-12-07-",
+       "date": "2026-12-07",
+       "closed": true,
+       "roomIds": [
+        "r-pre"
+       ]
+      }
+     ]
+    },
+    "2026-12-07"
+   ],
+   "answer": true
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "isOpenOn",
+   "with": [
+    {
+     "openTime": "07:00",
+     "closeTime": "18:00",
+     "openWeekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    "2026-12-07"
+   ],
+   "answer": true
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "isOpenOn",
+   "with": [
+    {
+     "openTime": "07:00",
+     "closeTime": "18:00",
+     "openWeekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "specialDays": [
+      {
+       "id": "s-2026-12-07- Labor Day ",
+       "date": "2026-12-07",
+       "closed": true,
+       "label": " Labor Day "
+      },
+      {
+       "id": "s-2026-12-07-Labor Day",
+       "date": "2026-12-07",
+       "closed": true,
+       "label": "Labor Day"
+      },
+      {
+       "id": "s-2026-12-07-Trip",
+       "date": "2026-12-07",
+       "closed": true,
+       "label": "Trip",
+       "roomIds": [
+        "r-pre"
+       ]
+      }
+     ]
+    },
+    "2026-12-07"
+   ],
+   "answer": false
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "isOpenOn",
+   "with": [
+    {
+     "openTime": "07:00",
+     "closeTime": "18:00",
+     "openWeekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    "2026-12-12"
+   ],
+   "answer": false
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "isOpenOn",
+   "with": [
+    {},
+    "2026-12-12"
+   ],
+   "answer": false
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 why closed: the names of the special days closing the whole center (each once), and a weekday it never opens",
+   "rules": [
+    "R34"
+   ],
+   "ask": "isOpenOn",
+   "with": [
+    {
+     "openWeekdays": [
+      "6"
+     ]
+    },
+    "2026-12-12"
+   ],
+   "answer": true
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 the next open day: the first the rules plan open within a year, whatever records are held; none is null",
+   "rules": [
+    "R34"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    {
+     "$center": "5646257fa6"
+    },
+    "2026-12-12"
+   ],
+   "answer": "2026-12-14"
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 the next open day: the first the rules plan open within a year, whatever records are held; none is null",
+   "rules": [
+    "R34"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    {
+     "$center": "5646257fa6"
+    },
+    "2026-12-07"
+   ],
+   "answer": "2026-12-08"
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 the next open day: the first the rules plan open within a year, whatever records are held; none is null",
+   "rules": [
+    "R34"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    {
+     "$center": "8b2006cd2c"
+    },
+    "2026-12-12"
+   ],
+   "answer": "2026-12-15"
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 the next open day: the first the rules plan open within a year, whatever records are held; none is null",
+   "rules": [
+    "R34"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    {
+     "$center": "3fda0eed34"
+    },
+    "2026-12-12"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 the next open day: the first the rules plan open within a year, whatever records are held; none is null",
+   "rules": [
+    "R34"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    {
+     "$center": "d4c6e200e1"
+    },
+    "2026-12-12"
+   ],
+   "answer": "2027-03-01"
+  },
+  {
+   "name": "R34 the day's status, worked out in one place R34 the next open day: the first the rules plan open within a year, whatever records are held; none is null",
+   "rules": [
+    "R34"
+   ],
+   "ask": "nextOpenDay",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-11"
+   ],
+   "answer": "2026-12-14"
+  }
+ ]
+}

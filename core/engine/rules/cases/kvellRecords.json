@@ -1,0 +1,372 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/kvellRecords/__tests__/kvellRecords.test.js (scripts/coverCases/record.mjs): each is a rule the doorway (kvellRules) offers, asked with \"with\" (a center by its key in \"centers\"), and what today's rules answer (\"answer\", \"$undefined\" for nothing) or throw (\"throws\"). scripts/coverCases.test.js runs every one. Every name is invented.",
+ "centers": {
+  "78e72850d3": {
+   "center": {
+    "id": "c1",
+    "name": "Demo",
+    "absenceReasons": [
+     "Sick",
+     "Planned leave"
+    ],
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "timeZone": "America/New_York",
+    "channels": [],
+    "defaultChannel": null,
+    "setupDone": [],
+    "specialDays": [
+     {
+      "id": "s1",
+      "date": "2026-12-07",
+      "label": "Trip",
+      "closed": false,
+      "openTime": null,
+      "closeTime": "17:00",
+      "repeatUntil": null,
+      "skippedDates": [],
+      "fromCalendar": null,
+      "roomIds": [
+       "r1"
+      ]
+     }
+    ]
+   },
+   "words": {
+    "room": "classroom"
+   },
+   "ageGroups": [
+    {
+     "id": "g1",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r1",
+     "name": "Toddlers 1",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "openTime": null,
+     "closeTime": null,
+     "ageGroupIds": [
+      "g1"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t1",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true,
+     "inactiveFrom": null,
+     "qualifiedLead": true,
+     "email": "ana@example.invalid",
+     "mobile": "555-0100",
+     "preferredChannel": null
+    },
+    {
+     "id": "t2",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true,
+     "inactiveFrom": null,
+     "qualifiedLead": false,
+     "preferredChannel": null
+    },
+    {
+     "id": "t3",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true,
+     "inactiveFrom": null,
+     "qualifiedLead": false,
+     "preferredChannel": null
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t1",
+     "kind": "room",
+     "roomId": "r1",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "repeats": "weekly",
+     "dates": []
+    },
+    {
+     "id": "b2",
+     "teacherId": "t2",
+     "kind": "room",
+     "roomId": "r1",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "effectiveFrom": "2026-09-01",
+     "repeats": "weekly",
+     "dates": []
+    },
+    {
+     "id": "b3",
+     "teacherId": "t3",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "repeats": "weekly",
+     "dates": []
+    },
+    {
+     "id": "b4",
+     "teacherId": "t2",
+     "kind": "break",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "10:30",
+     "repeats": "weekly",
+     "dates": []
+    }
+   ],
+   "absences": [
+    {
+     "id": "a1",
+     "teacherId": "t1",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": [
+    {
+     "id": "v1",
+     "teacherId": "t3",
+     "roomId": "r1",
+     "date": "2026-12-07",
+     "start": "07:00",
+     "end": "12:30"
+    }
+   ],
+   "programs": [],
+   "programDays": [],
+   "overrides": [],
+   "requests": [
+    {
+     "id": "q1",
+     "teacherId": "t2",
+     "source": "email",
+     "kind": "sick",
+     "reason": "Sick",
+     "status": "new",
+     "text": "Out tomorrow",
+     "from": "ben@example.invalid",
+     "startDate": "2026-12-08",
+     "start": null,
+     "end": null,
+     "checked": false,
+     "separate": false
+    }
+   ],
+   "messages": [],
+   "messageTemplates": [],
+   "calendarEvents": [],
+   "links": {
+    "roomAgeGroups": [
+     {
+      "id": "x1",
+      "roomId": "r1",
+      "ageGroupId": "g1"
+     }
+    ],
+    "specialDayRooms": [
+     {
+      "id": "y1",
+      "specialDayId": "s1",
+      "roomId": "r1"
+     }
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "Salesforce records to rules input DATA-26 R26 daily child counts in Salesforce are left unread and unused",
+   "rules": [
+    "R26"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "78e72850d3"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r1",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "17:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "17:00"
+       },
+       {
+        "need": 0,
+        "start": "17:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 2,
+        "start": "07:00",
+        "end": "10:00"
+       },
+       {
+        "need": 2,
+        "have": 1,
+        "start": "10:00",
+        "end": "10:30"
+       },
+       {
+        "need": 2,
+        "have": 2,
+        "start": "10:30",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 1,
+        "start": "14:30",
+        "end": "17:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 1,
+        "start": "10:00",
+        "end": "10:30"
+       },
+       {
+        "short": 1,
+        "start": "14:30",
+        "end": "17:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t1",
+      "scheduled": true,
+      "homeRoomId": "r1",
+      "segments": [
+       {
+        "place": "absent",
+        "start": "00:00",
+        "end": "24:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t2",
+      "scheduled": true,
+      "homeRoomId": "r1",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "10:00",
+        "roomId": "r1"
+       },
+       {
+        "place": "break",
+        "start": "10:00",
+        "end": "10:30"
+       },
+       {
+        "place": "room",
+        "start": "10:30",
+        "end": "17:00",
+        "roomId": "r1"
+       }
+      ]
+     },
+     {
+      "teacherId": "t3",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "12:30",
+        "roomId": "r1",
+        "coverId": "v1"
+       },
+       {
+        "place": "onShift",
+        "start": "12:30",
+        "end": "18:00"
+       }
+      ]
+     }
+    ],
+    "problems": []
+   }
+  }
+ ]
+}

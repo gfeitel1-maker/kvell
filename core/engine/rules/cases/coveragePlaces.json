@@ -1,0 +1,950 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/coveragePlaces/__tests__/coveragePlaces.test.js (scripts/coverCases/record.mjs): each is a rule the doorway (kvellRules) offers, asked with \"with\" (a center by its key in \"centers\"), and what today's rules answer (\"answer\", \"$undefined\" for nothing) or throw (\"throws\"). scripts/coverCases.test.js runs every one. Every name is invented.",
+ "centers": {
+  "88e34a53af": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "programs": [
+    {
+     "id": "p-gym",
+     "name": "Saturday Family Gym",
+     "active": true,
+     "roomId": null,
+     "place": "Gym",
+     "start": "09:00",
+     "end": "12:00",
+     "ageGroupId": null,
+     "childCount": null,
+     "staffNeeded": 2
+    },
+    {
+     "id": "p-club",
+     "name": "After-School Club",
+     "active": true,
+     "roomId": "r-pre",
+     "place": "",
+     "start": "15:30",
+     "end": "18:00",
+     "ageGroupId": "pre",
+     "childCount": 12,
+     "staffNeeded": null
+    }
+   ],
+   "programDays": [
+    {
+     "id": "pd-gym",
+     "programId": "p-gym",
+     "date": "2026-12-12",
+     "repeatUntil": "2026-12-19",
+     "skippedDates": [],
+     "start": null,
+     "end": null
+    },
+    {
+     "id": "pd-club",
+     "programId": "p-club",
+     "date": "2026-12-07",
+     "repeatUntil": null,
+     "skippedDates": [],
+     "start": null,
+     "end": null
+    }
+   ]
+  },
+  "822cc6a046": {
+   "rooms": [
+    {
+     "id": "r1",
+     "name": " "
+    }
+   ]
+  },
+  "f2ad72ab67": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "programs": [
+    {
+     "id": "p-gym",
+     "name": "Saturday Family Gym",
+     "active": true,
+     "roomId": null,
+     "place": "Gym",
+     "start": "09:00",
+     "end": "12:00",
+     "ageGroupId": null,
+     "childCount": null,
+     "staffNeeded": 2
+    },
+    {
+     "id": "p-club",
+     "name": "After-School Club",
+     "active": true,
+     "roomId": "r-pre",
+     "place": "",
+     "start": "15:30",
+     "end": "18:00",
+     "ageGroupId": "pre",
+     "childCount": 12,
+     "staffNeeded": null
+    }
+   ],
+   "programDays": [
+    {
+     "id": "pd-gym",
+     "programId": "p-gym",
+     "date": "2026-12-12",
+     "repeatUntil": "2026-12-19",
+     "skippedDates": [],
+     "start": null,
+     "end": null
+    },
+    {
+     "id": "pd-club",
+     "programId": "p-club",
+     "date": "2026-12-07",
+     "repeatUntil": null,
+     "skippedDates": [],
+     "start": null,
+     "end": null
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "R27 R35 places: rooms and special programs side by side R27 where a program is: its room's name, else the place typed (a room missing or unnamed falls back to it), else blank",
+   "rules": [
+    "R27",
+    "R35"
+   ],
+   "ask": "programWhere",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    {
+     "roomId": "r-pre",
+     "place": "Gym"
+    }
+   ],
+   "answer": {
+    "text": "Pre-K",
+    "roomId": "r-pre"
+   }
+  },
+  {
+   "name": "R27 R35 places: rooms and special programs side by side R27 where a program is: its room's name, else the place typed (a room missing or unnamed falls back to it), else blank",
+   "rules": [
+    "R27",
+    "R35"
+   ],
+   "ask": "programWhere",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    {
+     "roomId": "gone",
+     "place": " Gym "
+    }
+   ],
+   "answer": {
+    "text": "Gym",
+    "roomId": null
+   }
+  },
+  {
+   "name": "R27 R35 places: rooms and special programs side by side R27 where a program is: its room's name, else the place typed (a room missing or unnamed falls back to it), else blank",
+   "rules": [
+    "R27",
+    "R35"
+   ],
+   "ask": "programWhere",
+   "with": [
+    {
+     "$center": "822cc6a046"
+    },
+    {
+     "roomId": "r1",
+     "place": "Hall"
+    }
+   ],
+   "answer": {
+    "text": "Hall",
+    "roomId": null
+   }
+  },
+  {
+   "name": "R27 R35 places: rooms and special programs side by side R27 where a program is: its room's name, else the place typed (a room missing or unnamed falls back to it), else blank",
+   "rules": [
+    "R27",
+    "R35"
+   ],
+   "ask": "programWhere",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    {
+     "place": 7
+    }
+   ],
+   "answer": {
+    "text": "",
+    "roomId": null
+   }
+  },
+  {
+   "name": "R27 R35 places: rooms and special programs side by side R27 where a program is: its room's name, else the place typed (a room missing or unnamed falls back to it), else blank",
+   "rules": [
+    "R27",
+    "R35"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "88e34a53af"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 2,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 2,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "p-club",
+      "kind": "program",
+      "programId": "p-club",
+      "programDayId": "pd-club",
+      "name": "After-School Club",
+      "place": "Pre-K",
+      "staffNeeded": null,
+      "ageGroupId": "pre",
+      "hours": {
+       "open": "15:30",
+       "close": "18:00"
+      },
+      "children": 12,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "15:30"
+       },
+       {
+        "need": 2,
+        "start": "15:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 0,
+        "start": "15:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 2,
+        "start": "15:30",
+        "end": "18:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R27 R35 places: rooms and special programs side by side R35 a day's plan in that order: rooms as above, then the programs as the rules planned them; Next … under follows it",
+   "rules": [
+    "R27",
+    "R35"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "f2ad72ab67"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 2,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 2,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "p-club",
+      "kind": "program",
+      "programId": "p-club",
+      "programDayId": "pd-club",
+      "name": "After-School Club",
+      "place": "Pre-K",
+      "staffNeeded": null,
+      "ageGroupId": "pre",
+      "hours": {
+       "open": "15:30",
+       "close": "18:00"
+      },
+      "children": 12,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "15:30"
+       },
+       {
+        "need": 2,
+        "start": "15:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 0,
+        "start": "15:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 2,
+        "start": "15:30",
+        "end": "18:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R27 R35 places: rooms and special programs side by side R29 the place a cover staffs is its program when it names one, else its room; a cover for a place names one or the other",
+   "rules": [
+    "R27",
+    "R35",
+    "R29"
+   ],
+   "ask": "coverPlaceId",
+   "with": [
+    {
+     "roomId": "r-tod"
+    }
+   ],
+   "answer": "r-tod"
+  },
+  {
+   "name": "R27 R35 places: rooms and special programs side by side R29 the place a cover staffs is its program when it names one, else its room; a cover for a place names one or the other",
+   "rules": [
+    "R27",
+    "R35",
+    "R29"
+   ],
+   "ask": "coverPlaceId",
+   "with": [
+    {
+     "programId": "p-gym"
+    }
+   ],
+   "answer": "p-gym"
+  },
+  {
+   "name": "R27 R35 places: rooms and special programs side by side R29 the place a cover staffs is its program when it names one, else its room; a cover for a place names one or the other",
+   "rules": [
+    "R27",
+    "R35",
+    "R29"
+   ],
+   "ask": "coverPlaceId",
+   "with": [
+    {
+     "roomId": "r-tod",
+     "programId": "p-gym"
+    }
+   ],
+   "answer": "p-gym"
+  },
+  {
+   "name": "R27 R35 places: rooms and special programs side by side R29 the place a cover staffs is its program when it names one, else its room; a cover for a place names one or the other",
+   "rules": [
+    "R27",
+    "R35",
+    "R29"
+   ],
+   "ask": "coverPlaceId",
+   "with": [
+    {
+     "roomId": "r-tod",
+     "programId": ""
+    }
+   ],
+   "answer": "r-tod"
+  }
+ ]
+}

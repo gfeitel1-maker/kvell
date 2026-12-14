@@ -92,12 +92,18 @@ const JEST_FILES = ['core', 'salesforce', 'windows', 'cloudflare', 'scripts']
     .flatMap((part) => filesUnder(part, (f) => /__tests__\/.*\.test\.js$/.test(f) || /^scripts\/.*\.test\.js$/.test(f) || /^salesforce\/[^/]+\.test\.js$/.test(f)))
     .concat(RUN_BY_NODE);
 
+const CASES = 'core/engine/rules/cases';
+
 function citations() {
     const byId = new Map();
     const add = (id, where) => byId.set(id, [...(byId.get(id) ?? []), where]);
     for (const file of JEST_FILES) {
         if (file === 'scripts/protocol.test.js') continue;
         for (const title of jestTitles(read(file))) for (const id of title.match(ID) ?? []) add(id, `${file}: ${title}`);
+    }
+    // The coverage rules' cases, each run by scripts/coverCases.test.js, name their rules in "rules".
+    for (const file of filesUnder(CASES, (f) => f.endsWith('.json'))) {
+        for (const c of JSON.parse(read(file)).cases) for (const id of c.rules) add(id, `${file}: ${c.name}`);
     }
     for (const file of filesUnder('salesforce/force-app/main/default/classes', (f) => /Test\.cls$/.test(f))) {
         for (const id of apexCitations(read(file))) add(id, file);
@@ -131,6 +137,12 @@ describe('the protocol', () => {
     test('every ID a test names is a statement in force', () => {
         const inForce = new Set(all.filter((s) => s.status === 'in force').map((s) => s.id));
         expect([...cited.keys()].filter((id) => !inForce.has(id))).toEqual([]);
+    });
+
+    test('the coverage rules\' cases count as tests of the rules they name, and scripts/coverCases.test.js runs them', () => {
+        expect(JEST_FILES).toContain('scripts/coverCases.test.js');
+        expect(read('scripts/coverCases.test.js')).toContain(`'../${CASES}'`);
+        expect((cited.get('R9') ?? []).some((where) => where.startsWith(`${CASES}/`))).toBe(true);
     });
 
     test('no test is skipped, focused or left to do, so every citation is a test that runs', () => {
