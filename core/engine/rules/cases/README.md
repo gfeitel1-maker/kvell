@@ -77,6 +77,8 @@ accidents on such records is not worth it. One rule holds instead:
 | A list sent as text where JavaScript goes through it item by item: a whole list (`teachers: "abc"`, `rooms: ""`) or one inside a record (`roomIds: "r1"`, `recordIds: "c1"`). Text where a list is only searched, as `skippedDates`, is read as JavaScript reads it, and R36's dates may be text on purpose | goes through the text letter by letter (none for `""`) | refuses: a `TypeError` | `tests/deliberate.rs` |
 | `toTime` before midnight (minutes below 0; only whole minutes from 0 to 1440 reach it) | `"-1:-5"` | `"-1:55"` | `dates::tests::a_time_before_midnight_is_written_deliberately` |
 | A lone half of a UTF-16 pair in text (`"\ud800"`) crossing into WebAssembly | kept | read as U+FFFD; ids are never like that, and names are put in order by the page's `Intl.Collator` | `json::tests::a_lone_surrogate_is_read_as_the_replacement_character` |
+| A `Date` object where a date is written (`"YYYY-MM-DD"`) | reads it as the `Date`'s local words ("Not a date: Mon Dec 07 2026 …") | is given its ISO text when it crosses into WebAssembly ("Not a date: 2026-12-07T00:00:00.000Z") | `core/engine/wasm/engine.test.mjs` |
+| A hole in a list (`[, record]`) | skips it in `filter` and `find` | is given null for it when it crosses into WebAssembly, and refuses: a `TypeError` | `core/engine/wasm/engine.test.mjs` |
 | Lists and records nested more than 64 deep crossing into WebAssembly | read | refused cleanly as unreadable | `json::tests::json_nested_too_deep_is_refused_cleanly` |
 
 A repeat named `"constructor"` (or any other name every JavaScript object has) used to read as a retired

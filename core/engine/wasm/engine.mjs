@@ -19,8 +19,10 @@
  * reads), TypeError for records not shaped as docs/data.md says.
  *
  * A token works only with the engine that gave it, until it is released; any other is refused. If the
- * WebAssembly itself fails during a call (a trap, or running out of room), its memory can't be trusted
- * any more: the engine refuses every later call, and the page starts a new one.
+ * WebAssembly itself fails during a call (a trap, or the stack running out inside it), its memory can't be
+ * trusted any more: the engine refuses every later call, and the page starts a new one. Anything else that
+ * goes wrong (records the page can't write as JSON, such as a loop or a BigInt; a throw from the page's own
+ * name order) is refused for that call alone, and the engine goes on.
  *
  * Names are put in order by the page's own language support (R35), as they always were: the same
  * collator the rules in JavaScript use, and text's own `localeCompare`.
@@ -59,21 +61,15 @@ export async function startEngine(bytes) {
     });
     const x = instance.exports;
     memory = x.memory;
-    // Every call into the WebAssembly: one that fails part way leaves its memory unknown, so the engine
-    // stops. A refusal of this file's own (no room for the text) leaves it as it was.
-    const refusals = new WeakSet();
-    const refuse = (message) => {
-        const e = new Error(message);
-        refusals.add(e);
-        return e;
-    };
+    // Every call into the WebAssembly. A trap, or the stack running out inside it, leaves its memory
+    // unknown, so the engine stops for good; anything else is that call's own and is passed on.
     const call = (run) => {
         if (broken) throw new Error(`The rules stopped working (${broken}); start them again.`);
         try {
             return run();
         } catch (e) {
-            if (refusals.has(e)) throw e;
-            broken = e?.message ?? String(e);
+            if (!(e instanceof WebAssembly.RuntimeError || e instanceof RangeError)) throw e;
+            broken = e.message;
             throw new Error(`The rules stopped working (${broken}); start them again.`, { cause: e });
         }
     };
@@ -81,7 +77,7 @@ export async function startEngine(bytes) {
     const withText = (text, use) => {
         const bytes = encoder.encode(text);
         const ptr = x.kvell_alloc(bytes.length);
-        if (!ptr) throw refuse('The rules had no room for the text.');
+        if (!ptr) throw new Error('The rules had no room for the text.');
         new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
         try {
             return use(ptr, bytes.length);
@@ -98,7 +94,8 @@ export async function startEngine(bytes) {
     return Object.freeze({
         /** Copies a center's records across once; answers the token standing for them. */
         hold(data) {
-            const id = call(() => withText(encode(data), (p, n) => x.kvell_hold(p, n)));
+            const text = encode(data); // outside call(): records the page can't write are the page's to fix
+            const id = call(() => withText(text, (p, n) => x.kvell_hold(p, n)));
             if (!id) throw new Error('The rules could not read the records.');
             const token = Object.freeze({ [TOKEN]: true });
             tokens.set(token, id);
@@ -120,8 +117,9 @@ export async function startEngine(bytes) {
                 if (a && typeof a === 'object' && (TOKEN in a || Object.hasOwn(a, '$held'))) return { $held: heldBy(a) };
                 return a;
             });
+            const written = encode(sent); // outside call(), as in hold
             const [status, text] = call(() => {
-                const status = withText(String(question), (q, qn) => withText(encode(sent), (a, an) => x.kvell_ask(q, qn, a, an)));
+                const status = withText(String(question), (q, qn) => withText(written, (a, an) => x.kvell_ask(q, qn, a, an)));
                 return [status, result()];
             });
             if (status === 0) return decode(JSON.parse(text));

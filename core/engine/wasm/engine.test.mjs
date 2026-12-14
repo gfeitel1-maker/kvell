@@ -89,6 +89,28 @@ test('records nested too deep are refused cleanly, and the engine goes on', asyn
     assert.equal(engine.ask('planDay', CENTER, '2026-12-07').closed, false);
 });
 
+test('records the page cannot write are refused for that call alone, and the engine goes on', async () => {
+    const engine = await startEngine(BUILD);
+    const loop = { ...CENTER };
+    loop.self = loop;
+    assert.throws(() => engine.hold(loop), TypeError);
+    assert.throws(() => engine.ask('planDay', { ...CENTER, big: 1n }, '2026-12-07'), TypeError);
+    assert.throws(() => engine.ask('planDay', loop, '2026-12-07'), TypeError);
+    assert.equal(engine.ask('planDay', CENTER, '2026-12-07').closed, false);
+    const held = engine.hold(CENTER);
+    assert.equal(engine.heldCount(), 1);
+    engine.release(held);
+});
+
+test('a Date crosses as its ISO text, and a hole in a list as null (deliberate differences)', async () => {
+    // core/engine/rules/cases/README.md: JavaScript names the Date in local words ("Not a date: Mon Dec 07
+    // 2026 …"), and skips a hole where Rust, which is given null for it, refuses.
+    const engine = await startEngine(BUILD);
+    assert.throws(() => engine.ask('whyClosed', {}, new Date('2026-12-07T00:00:00Z')), { name: 'Error', message: 'Not a date: 2026-12-07T00:00:00.000Z' });
+    // eslint-disable-next-line no-sparse-arrays
+    assert.throws(() => engine.ask('specialDaysOn', [, { date: '2026-12-07' }], '2026-12-07'), TypeError);
+});
+
 test('after the WebAssembly fails, every later call is refused', async () => {
     const engine = await startEngine(standIn(16));
     assert.throws(() => engine.ask('planDay', CENTER, '2026-12-07'), /stopped working/);

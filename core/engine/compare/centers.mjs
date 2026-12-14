@@ -197,9 +197,13 @@ export function centerFrom(r, first, days) {
         const others = absences.filter((x) => x.date === a.date && x.teacherId !== a.teacherId);
         if (others.length && r.chance(0.4)) covers.push({ id: idFrom(r, 'c', covers.length), teacherId: r.pick(others).teacherId, date: a.date, start: '08:00', end: '16:00', roomId: r.pick(roomIds), standsInFor: a.teacherId });
     }
-    // Covers into programs on the days they run.
+    // Covers into programs on the days they run; now and then the teacher is out that day, so a stand-in
+    // has a piece of the day in a program to take.
     for (const d of programDays) {
-        if (r.chance(0.5)) covers.push({ id: idFrom(r, 'c', covers.length), teacherId: r.pick(teacherIds), date: d.date, start: d.start ?? '10:00', end: d.end ?? '12:00', programId: d.programId, ...(r.chance(0.1) ? { roomId: r.pick(roomIds) } : {}) });
+        if (!r.chance(0.5)) continue;
+        const teacherId = r.pick(teacherIds);
+        covers.push({ id: idFrom(r, 'c', covers.length), teacherId, date: d.date, start: d.start ?? '10:00', end: d.end ?? '12:00', programId: d.programId, ...(r.chance(0.1) ? { roomId: r.pick(roomIds) } : {}) });
+        if (r.chance(0.4)) absences.push({ id: idFrom(r, 'a', absences.length), teacherId, date: d.date });
     }
     for (const d of specialDays) {
         if (r.chance(0.5)) covers.push({ id: idFrom(r, 'c', covers.length), teacherId: r.pick(teacherIds), date: d.date, start: '10:00', end: '16:00', roomId: d.roomIds?.[0] ?? r.pick(roomIds) });
@@ -216,19 +220,58 @@ export function centerFrom(r, first, days) {
 
 /**
  * Breaks a center's records as they can't arrive from Kvell, a few ways at once: an entry that is null
- * or undefined in a list, a list missing or sent as text, a record that is a number, the center or a
- * special day's rooms missing or the wrong kind. Changes the records in place.
+ * or undefined (or a number, or a text) in a list, a list missing or sent as something else, the center
+ * or its special days missing or the wrong kind, a special day's rooms the wrong kind. Changes the records
+ * in place and answers the breaks it made, each a word: compare.mjs allows Rust to refuse where JavaScript
+ * answers only when every break is a list sent as text (`listAsText`, a deliberate difference).
  */
 export function misshape(r, data) {
     const LISTS = ['teachers', 'rooms', 'ageGroups', 'usualBlocks', 'absences', 'covers', 'overrides', 'programs', 'programDays'];
+    const breaks = [];
+    // Lists sent as text (the one deliberate difference) are kept apart from every other break, so a
+    // refusal Rust makes on another break is never put down to them.
+    if (r.chance(0.3)) {
+        for (let n = r.int(1, 2); n > 0; n--) {
+            const way = r.int(0, 2);
+            if (way === 0) data[r.pick(LISTS)] = r.pick(['', 'abc']);
+            else if (way === 1) data.center = { ...data.center, specialDays: 'sd' };
+            else if (Array.isArray(data.center?.specialDays) && data.center.specialDays[0]) data.center.specialDays[0] = { ...data.center.specialDays[0], roomIds: 'r1' };
+            else data[r.pick(LISTS)] = 'abc';
+            breaks.push('listAsText');
+        }
+        return breaks;
+    }
     for (let n = r.int(1, 3); n > 0; n--) {
         const list = r.pick(LISTS);
         const way = r.int(0, 9);
-        if (way < 5 && Array.isArray(data[list])) data[list].splice(r.int(0, data[list].length), 0, r.pick([null, null, undefined, 5, 'x']));
-        else if (way < 7) delete data[list];
-        else if (way < 8) data[list] = r.pick(['', 'abc', 7, {}]);
-        else if (way < 9) data.center = r.pick([null, undefined, 'x', 5, { ...data.center, specialDays: r.pick([null, 'sd', [null]]) }]);
-        else if (data.center?.specialDays?.length) data.center.specialDays[0] = { ...data.center.specialDays[0], roomIds: r.pick(['r1', null, [null], 5]) };
+        if (way < 5 && Array.isArray(data[list])) {
+            const entry = r.pick([null, null, undefined, 5, 'x']);
+            data[list].splice(r.int(0, data[list].length), 0, entry);
+            breaks.push(entry === null || entry === undefined ? 'entryMissing' : 'entryNotARecord');
+        } else if (way < 7) {
+            delete data[list];
+            breaks.push('listMissing');
+        } else if (way < 8) {
+            data[list] = r.pick([7, {}, true]);
+            breaks.push('listNotAList');
+        } else if (way < 9) {
+            const center = r.pick([null, undefined, 'x', 5, 'specialDays']);
+            if (center === 'specialDays') {
+                const days = r.pick([null, [null], 5]);
+                data.center = { ...data.center, specialDays: days };
+                breaks.push(days === null ? 'listMissing' : Array.isArray(days) ? 'entryMissing' : 'listNotAList');
+            } else {
+                data.center = center;
+                breaks.push('centerNotARecord');
+            }
+        } else if (Array.isArray(data.center?.specialDays) && data.center.specialDays[0]) {
+            const roomIds = r.pick([null, [null], 5]);
+            data.center.specialDays[0] = { ...data.center.specialDays[0], roomIds };
+            breaks.push(roomIds === null ? 'listMissing' : Array.isArray(roomIds) ? 'entryMissing' : 'listNotAList');
+        } else {
+            delete data[list];
+            breaks.push('listMissing');
+        }
     }
-    return data;
+    return breaks;
 }

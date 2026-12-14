@@ -5,7 +5,7 @@
 use crate::dates::{SLOT_MINUTES, SLOTS, check_times, to_minutes, to_time};
 use crate::order::{TextOrder, compare_names};
 use crate::plan::{Kind, Work, analyse, available_blocks, slot_range, stretches, without_absences};
-use crate::records::{absent_all_day, items};
+use crate::records::{absent_all_day, field, items};
 use crate::sort::{by_key, sort_by};
 use crate::value::{KeyMap, KeySet, Value, compare_text, list, record, text};
 use crate::{Answer, Thrown};
@@ -285,12 +285,17 @@ fn pieces_of(
     teacher_id: &Value,
     order: &dyn TextOrder,
 ) -> Answer<Vec<Piece>> {
+    // Records that aren't a record (or a list) are refused, as the rules in JavaScript refuse them.
+    if !matches!(data, Value::Object(_) | Value::Array(_)) {
+        return Err(Thrown::type_error("records that aren't a record"));
+    }
     let absences = data.get("absences").or_else(list(vec![]));
-    let kept: Vec<Value> = items(&absences)?
-        .iter()
-        .filter(|a| !(a.get("teacherId").same(teacher_id) && a.get("date").same(date)))
-        .cloned()
-        .collect();
+    let mut kept = Vec::new();
+    for a in items(&absences)? {
+        if !(field(a, "teacherId")?.same(teacher_id) && a.get("date").same(date)) {
+            kept.push(a.clone());
+        }
+    }
     let without = data.with("absences", list(kept));
     let work = analyse(&without, date, order)?;
     let mut pieces: Vec<(Value, i32, i32)> = Vec::new();

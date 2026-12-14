@@ -1,4 +1,4 @@
-import { programWhere, absentAllDay, standInCovers, standInBlockIds, everyFewWeeks, whyClosed, planDay, nextOpenDay, problemSubjects, usualDay, usualRoomBlocks } from 'c/coverageRules';
+import { programWhere, absentAllDay, standInCovers, standInBlockIds, everyFewWeeks, whyClosed, planDay, nextOpenDay, problemSubjects, usualDay, usualRoomBlocks, standInPieces, standInOptions } from 'c/coverageRules';
 
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
@@ -19,6 +19,14 @@ describe('records not shaped as docs/data.md says are refused', () => {
         expect(absentAllDay({ absences: [{ teacherId: 't1', date: DATE }, null] }, DATE, 't1')).toBe(true);
         expect(() => standInCovers({ covers: [{ id: 'c1', date: DATE, standsInFor: 't1' }, undefined] }, DATE, 't1')).toThrow(TypeError);
         expect(() => standInBlockIds({ usualBlocks: [null] }, DATE, 't1')).toThrow(TypeError);
+    });
+
+    test('R38 a stand-in\'s day from records that aren\'t a record, or with a missing absence, is refused', () => {
+        for (const records of ['x', '', 5, true, null]) {
+            expect(() => standInPieces(records, DATE, 't1')).toThrow(TypeError);
+            expect(() => standInOptions(records, DATE, 't1')).toThrow(TypeError);
+        }
+        expect(() => standInPieces({ absences: [null] }, DATE, 't1')).toThrow(TypeError);
     });
 });
 

@@ -12,14 +12,16 @@
  * CoverRefused the words a person reads.
  *
  * One center in ten is misshapen (centers.mjs, misshape), and is held to the rule for misshapen records
- * (core/engine/rules/cases/README.md): where JavaScript throws, Rust must throw too; where JavaScript
- * answers, Rust answers the same or refuses with a TypeError (counted and shown).
+ * (core/engine/rules/cases/README.md): where JavaScript throws, Rust must throw the same (a TypeError may
+ * have other words); where JavaScript answers, Rust answers the same. The one exception is a center whose
+ * only breaks are lists sent as text, the deliberate difference: there Rust may refuse with a TypeError
+ * where JavaScript answers or refuses for another reason (counted and shown).
  *
  * The centers and the questions asked about them come from two random streams of the same seed, so a
  * change to the questions never changes the centers. A seed is new each run unless given; it is printed
  * first, and a difference ends with the line that runs the same again. The made-up days must reach every
  * fact a cover can show (each status, each effect on other rooms, each reason a stand-in misses part of
- * the day): with 500 centers or more, each must come up at least 20 times, or the run fails.
+ * the day, a stand-in's piece in a program, a stand-in who is out part of the day themself): with 500 centers or more, each must come up at least 20 times, or the run fails.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -74,20 +76,25 @@ function difference(where, question, args, javascript, rust) {
     return { where, question, args: args.length > 2000 ? `${args.slice(0, 2000)}…` : args, javascript: cut(javascript), rust: cut(rust) };
 }
 
+const TYPE_ERROR = 'throws {"name":"TypeError","kind":null}';
+
 /**
- * Asks both rules one question; `held` is the token for the records when one argument is them. About
- * misshapen records (`loose`), a refusal on both sides agrees, and Rust may refuse with a TypeError where
- * JavaScript answers.
+ * Asks both rules one question; `held` is the token for the records when one argument is them. `breaks`
+ * are the ways the center was misshapen (none for most): Rust may refuse with a TypeError where
+ * JavaScript does otherwise only when every break is a list sent as text.
  */
-function compare(where, question, args, held, loose) {
+function compare(where, question, args, held, breaks) {
     asked[question]++;
     total++;
     const want = outcome(() => js[question](...args));
     const have = outcome(() => engine.ask(question, ...args.map((a, i) => (held && i === held.at ? held.token : a))));
+    // Equal includes two TypeErrors whatever their words: a TypeError's words aren't compared.
     if (want === have) return;
-    if (loose && want.startsWith('throws') && have.startsWith('throws')) return;
-    if (loose && have.startsWith('throws {"name":"TypeError"')) {
-        refusedWhereAnswered[question] = (refusedWhereAnswered[question] ?? 0) + 1;
+    if (breaks.length && breaks.every((b) => b === 'listAsText') && have === TYPE_ERROR) {
+        // Rust refuses the list sent as text; JavaScript reads it letter by letter and answers, or
+        // refuses later for another reason (a room it then can't find).
+        const key = want.startsWith('throws') ? `${question} (JavaScript ${JSON.parse(want.slice(7)).name})` : question;
+        refusedWhereAnswered[key] = (refusedWhereAnswered[key] ?? 0) + 1;
         return;
     }
     differences.push(difference(where, question, encode(args), want, have));
@@ -113,7 +120,8 @@ const DAYS = 14;
 const STATUSES = ['inThisRoom', 'covering', 'inRoom', 'onShift', 'doubleBooked', 'absent', 'break', 'planning', 'notScheduled'];
 const EFFECTS = ['under', 'noLead'];
 const MISSES = ['absent', 'notAvailable'];
-const seen = Object.fromEntries([...STATUSES.map((k) => `status ${k}`), ...EFFECTS.map((k) => `effect ${k}`), ...MISSES.map((k) => `misses ${k}`)].map((k) => [k, 0]));
+const STAND_INS = ['piece in a program', 'stand-in out themself'];
+const seen = Object.fromEntries([...STATUSES.map((k) => `status ${k}`), ...EFFECTS.map((k) => `effect ${k}`), ...MISSES.map((k) => `misses ${k}`), ...STAND_INS].map((k) => [k, 0]));
 const tally = (key) => {
     if (key in seen) seen[key]++;
 };
@@ -127,15 +135,12 @@ for (const seed of seeds) {
     for (let n = 0; n < centers; n++) {
         const first = rc.pick(STARTS);
         const data = centerFrom(rc, first, DAYS);
-        const loose = rc.chance(0.1);
-        if (loose) {
-            misshape(rc, data);
-            misshapen++;
-        }
+        const breaks = rc.chance(0.1) ? misshape(rc, data) : [];
+        if (breaks.length) misshapen++;
         const token = engine.hold(data);
         const withData = (at) => ({ at, token });
-        const where = `seed ${seed}, center ${n}${loose ? ' (misshapen)' : ''}`;
-        const ask = (question, args, held) => compare(where, question, args, held, loose);
+        const where = `seed ${seed}, center ${n}${breaks.length ? ` (misshapen: ${breaks.join(', ')})` : ''}`;
+        const ask = (question, args, held) => compare(where, question, args, held, breaks);
         const list = (key) => (Array.isArray(data[key]) ? data[key].filter((x) => x && typeof x === 'object') : []);
         const specialDays = Array.isArray(data.center?.specialDays) ? data.center.specialDays.filter((x) => x && typeof x === 'object') : [];
         const busy = list('absences').map((a) => a.date);
@@ -187,8 +192,12 @@ for (const seed of seeds) {
             const teacherId = absent.length && r.chance(0.8) ? r.pick(absent) : teachers.length ? r.pick(teachers).id : 't0';
             for (const q of ['standInPieces', 'standInOptions', 'standInCovers', 'standInBlockIds', 'absentAllDay']) ask(q, [data, date, teacherId], withData(0));
             try {
-                const { options } = js.standInOptions(data, date, teacherId);
-                for (const o of options) for (const m of o.misses) tally(`misses ${m.why}`);
+                const { pieces, options } = js.standInOptions(data, date, teacherId);
+                for (const p of pieces) if (p.programId) tally('piece in a program');
+                for (const o of options) {
+                    for (const m of o.misses) tally(`misses ${m.why}`);
+                    if (o.out?.length) tally('stand-in out themself');
+                }
                 ask('groupStandInOptions', [options]);
             } catch {
                 // Compared above.
@@ -224,7 +233,7 @@ console.log(`${cases} cases through the WebAssembly build; ${centers * seeds.len
 console.log(`Asked: ${Object.entries(asked).map(([q, n]) => `${q} ${n}`).join(', ')}`);
 console.log(`Came up: ${Object.entries(seen).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 const refusals = Object.entries(refusedWhereAnswered);
-if (refusals.length) console.log(`Misshapen records Rust refused where JavaScript answered (allowed): ${refusals.map(([q, n]) => `${q} ${n}`).join(', ')}`);
+if (refusals.length) console.log(`Lists sent as text that Rust refused, where JavaScript answered or refused otherwise (allowed): ${refusals.map(([q, n]) => `${q} ${n}`).join(', ')}`);
 const unasked = QUESTIONS.filter((q) => !asked[q]);
 if (engine.heldCount() !== 0) differences.push({ where: 'memory', question: 'release', args: '', javascript: '0 held', rust: `${engine.heldCount()} held` });
 if (unasked.length) differences.push({ where: 'coverage', question: unasked.join(', '), args: '', javascript: 'asked', rust: 'never asked' });
