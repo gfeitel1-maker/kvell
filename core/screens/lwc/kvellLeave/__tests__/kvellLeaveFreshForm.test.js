@@ -92,6 +92,46 @@ describe('SHOW-134 LEAVE-16 Record absence opened afresh over a new absence not 
         expect(chosen(again)).toBe('t-dov');
     });
 
+    test('LEAVE-16 SHOW-134 while the new absence in the form is being recorded, Bring it back waits: nothing swapped out from under its save', async () => {
+        const el = render();
+        const sent = saves(el);
+        await typed(el, false);
+        el.teacherId = 't-ana';
+        await flush();
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()).toHaveLength(1);
+        expect($(el, '.note [data-action="bring-back"]').disabled).toBe(true);
+        await click(el, '.note [data-action="bring-back"]');
+        expect(chosen(el)).toBe('t-ana');
+        el.saved = { token: sent()[0].token, ok: false, error: 'No.' };
+        await flush();
+        expect($(el, '.note [data-action="bring-back"]').disabled).toBe(false);
+    });
+
+    test('LEAVE-16 SHOW-134 Bring it back shows only beside the words that it is kept, never beside other news', async () => {
+        const el = render();
+        const sent = saves(el);
+        await typed(el, false);
+        el.teacherId = 't-ana';
+        await flush();
+        await click(el, '[role="tab"][data-section="requests"]');
+        await click(el, '.kv-row[data-id="rq-1"]');
+        await click(el, '[data-panel="request"] [data-action="set-aside"]');
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(note(el)).not.toBe(DOV_KEPT);
+        expect($(el, '.note [data-action="bring-back"]')).toBeNull();
+    });
+
+    test('LEAVE-16 Bring it back shows that teacher\'s absences in the list', async () => {
+        const el = render();
+        await typed(el, false);
+        el.teacherId = 't-ana';
+        await flush();
+        await click(el, '.note [data-action="bring-back"]');
+        expect($(el, '[data-filter="teacher"]').dataset.chosen).toBe('t-dov');
+    });
+
     test('LEAVE-16 an empty Record absence opened afresh says nothing and keeps nothing', async () => {
         const el = render();
         el.teacherId = 't-ana';

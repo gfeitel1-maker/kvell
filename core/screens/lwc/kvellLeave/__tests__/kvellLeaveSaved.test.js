@@ -328,6 +328,23 @@ describe('SHOW-134 saves outlive the Time off screen; a new absence is never rec
         expect(sentBack()).toEqual([expect.objectContaining({ record: expect.objectContaining({ id: 'a-new', reason: 'Sick' }) })]);
     });
 
+    test('SHOW-134 LEAVE-16 the screen goes while a new absence is being made, the frame hears yes, then a teacher is sent here: Bring it back opens the absence made with its change, never a second one', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        document.body.removeChild(el);
+        expect(frameHeard({ token: sent()[0].token, ok: true })).not.toBeNull();
+        const back = render(data({ absences: [MADE] }));
+        const sentBack = saves(back);
+        back.teacherId = 't-ana';
+        await flush();
+        await click(back, '.note [data-action="bring-back"]');
+        expect($(back, '[data-action="save-absence"]')).toBeNull();
+        expect(sentBack().filter((c) => !c.record?.id)).toEqual([]);
+        expect(sentBack()).toEqual([expect.objectContaining({ record: expect.objectContaining({ id: 'a-new', reason: 'Sick' }) })]);
+    });
+
     test('SHOW-134 an absence\'s change refused while the screen was gone comes back refused: nothing sent on opening it', async () => {
         const el = render(data({ absences: [MADE] }));
         const sent = saves(el);
