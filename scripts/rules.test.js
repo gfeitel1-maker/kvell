@@ -63,7 +63,9 @@ describe('the page\'s side of the rules stands alone', () => {
 describe('the rules have one doorway', () => {
     // The screens and the connector ask the rules through kvellRules alone, which asks the rules in Rust
     // built as WebAssembly, and take the plain date and time helpers from kvellDateTime, which keeps its
-    // own. The rules in JavaScript (coverageRules) are gone (the Rust plan, step 2c): nothing names them.
+    // own. The rules in JavaScript (coverageRules) are gone (the Rust plan, step 2c): nothing names them,
+    // but the script that takes them from history to check the recording again by hand (not in CI).
+    const FROM_HISTORY = ['core/engine/compare/againstJavaScript.mjs'];
     const SKIP = ['node_modules', '.git', '.claude', '.sf', '.sfdx', 'coverage', 'dist', 'public', '.wrangler', '.screen-check'];
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
         const full = path.join(dir, e.name);
@@ -77,7 +79,9 @@ describe('the rules have one doorway', () => {
     test('the rules in JavaScript are gone, and nothing reaches for them', () => {
         expect(fs.existsSync(path.join(root, 'core/screens/lwc/coverageRules'))).toBe(false);
         const reaching = walk(root).filter((f) => f !== __filename && NAMES_RULES.test(code(f))).map((f) => path.relative(root, f).split(path.sep).join('/'));
-        expect(reaching).toEqual([]);
+        expect(reaching).toEqual(FROM_HISTORY);
+        // And it takes them from history only: `git show` at one commit, never from the working tree.
+        expect(fs.readFileSync(path.join(root, FROM_HISTORY[0]), 'utf8')).toMatch(/execFileSync\('git', \['show', `\$\{FROM\}:core\/screens\/lwc\/coverageRules\/coverageRules\.js`\]/);
     });
 
     test('the check sees every way of naming the rules', () => {
@@ -105,7 +109,7 @@ describe('the rules have one doorway', () => {
 
     test('the doorway offers its large and small calls, each the rules\' own, and says when they are ready', async () => {
         const doorway = require('../core/screens/lwc/kvellRules/kvellRules');
-        expect(Object.keys(doorway).sort()).toEqual([...LARGE, ...SMALL, 'rulesReady'].sort());
+        expect(Object.keys(doorway).sort()).toEqual([...LARGE, ...SMALL, 'rulesReady', 'onRulesBack'].sort());
         for (const name of [...LARGE, ...SMALL].filter((n) => !ON_THIS_SIDE.includes(n))) {
             expect([name, (COMPOSED[name] ?? [name]).every((q) => QUESTIONS.includes(q))]).toEqual([name, true]);
         }
