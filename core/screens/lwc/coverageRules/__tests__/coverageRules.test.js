@@ -493,6 +493,19 @@ describe('required teachers and under', () => {
         const mixedPre = { ...tod, ageGroupIds: ['tod', 'pre'] };
         expect(requiredTeachers(mixedPre, groups, 9, toMinutes('13:00'))).toBe(2);
     });
+
+    test('R9 the plan judges a mixed-age room by its strictest age group, nap window included', () => {
+        const base = center();
+        const rooms = base.rooms.map((r) => (r.id === 'r-tod' ? { ...r, childCount: 9, ageGroupIds: ['tod', 'pre'] } : r));
+        // Toddlers need 3 for 9 children (1 to 4), 2 at nap (1 to 8); Pre-K only 1 (1 to 10).
+        expect(room(planDay({ ...base, rooms }, MONDAY), 'r-tod').required).toEqual([
+            { need: 0, start: '00:00', end: '07:00' },
+            { need: 3, start: '07:00', end: '12:30' },
+            { need: 2, start: '12:30', end: '14:30' },
+            { need: 3, start: '14:30', end: '18:00' },
+            { need: 0, start: '18:00', end: '24:00' }
+        ]);
+    });
 });
 
 describe('problems', () => {

@@ -1,0 +1,326 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/kvellRecords/__tests__/kvellRecordsRepeats.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
+ "centers": {
+  "d952b8a57e": {
+   "center": {
+    "id": "c1",
+    "name": "Demo",
+    "absenceReasons": [],
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "timeZone": "$undefined",
+    "channels": [],
+    "defaultChannel": null,
+    "kvellEmail": "$undefined",
+    "setupDone": [],
+    "specialDays": []
+   },
+   "words": {},
+   "ageGroups": [
+    {
+     "id": "g1",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": "$undefined"
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r1",
+     "name": "Toddlers 1",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 4,
+     "napStart": null,
+     "napEnd": null,
+     "openTime": null,
+     "closeTime": null,
+     "ageGroupIds": [
+      "g1"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t1",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true,
+     "inactiveFrom": null,
+     "qualifiedLead": false,
+     "email": "$undefined",
+     "mobile": "$undefined",
+     "preferredChannel": null
+    },
+    {
+     "id": "t2",
+     "name": "Sam Standby",
+     "role": "substitute",
+     "active": true,
+     "inactiveFrom": null,
+     "qualifiedLead": false,
+     "email": "$undefined",
+     "mobile": "$undefined",
+     "preferredChannel": null
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t1",
+     "kind": "room",
+     "roomId": "r1",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
+     "repeats": "weekly",
+     "dates": []
+    },
+    {
+     "id": "b2",
+     "teacherId": "t1",
+     "kind": "room",
+     "roomId": "r1",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
+     "repeats": "every2",
+     "dates": []
+    },
+    {
+     "id": "b3",
+     "teacherId": "t1",
+     "kind": "room",
+     "roomId": "r1",
+     "weekday": null,
+     "start": "07:00",
+     "end": "12:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
+     "repeats": "dates",
+     "dates": [
+      "2026-12-09",
+      "2026-12-08"
+     ]
+    },
+    {
+     "id": "b4",
+     "teacherId": "t2",
+     "kind": "available",
+     "roomId": null,
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
+     "repeats": "weekly",
+     "dates": []
+    },
+    {
+     "id": "b5",
+     "teacherId": "t1",
+     "kind": "room",
+     "roomId": "r1",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
+     "repeats": "Every 5 Weeks",
+     "dates": []
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "programs": [],
+   "programDays": [],
+   "overrides": [],
+   "requests": [],
+   "messages": [],
+   "messageTemplates": [],
+   "calendarEvents": [],
+   "links": {
+    "roomAgeGroups": [
+     {
+      "id": "x1",
+      "roomId": "r1",
+      "ageGroupId": "g1"
+     }
+    ],
+    "specialDayRooms": []
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "DATA-42 DATA-46 R36 R37 a usual block's repeat and availability DATA-42 DATA-46 the repeat picklist and chosen dates become the rules' repeats and dates; blank is every week; a retired every-few-weeks value is read as it was, never as every week (D163)",
+   "rules": [
+    "R36",
+    "R37"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "d952b8a57e"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r1",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 4,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "need": 1,
+        "have": 0,
+        "start": "12:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 1,
+        "start": "12:00",
+        "end": "18:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t1",
+      "scheduled": true,
+      "homeRoomId": "r1",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "12:00",
+        "roomId": "r1"
+       }
+      ]
+     },
+     {
+      "teacherId": "t2",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     }
+    ],
+    "problems": [
+     {
+      "rule": "R36",
+      "kind": "badRepeat",
+      "recordKind": "usualBlock",
+      "recordId": "b2"
+     },
+     {
+      "rule": "R36",
+      "kind": "badRepeat",
+      "recordKind": "usualBlock",
+      "recordId": "b5"
+     }
+    ]
+   }
+  },
+  {
+   "name": "DATA-42 DATA-46 R36 R37 a usual block's repeat and availability DATA-42 DATA-46 the repeat picklist and chosen dates become the rules' repeats and dates; blank is every week; a retired every-few-weeks value is read as it was, never as every week (D163)",
+   "rules": [
+    "R36",
+    "R37"
+   ],
+   "ask": "coverOptions",
+   "with": [
+    {
+     "$center": "d952b8a57e"
+    },
+    "2026-12-07",
+    "r1",
+    "13:00",
+    "14:00"
+   ],
+   "answer": [
+    {
+     "teacherId": "t1",
+     "name": "Ana Example",
+     "facts": [
+      {
+       "status": "notScheduled",
+       "start": "13:00",
+       "end": "14:00"
+      }
+     ],
+     "effects": [],
+     "available": []
+    },
+    {
+     "teacherId": "t2",
+     "name": "Sam Standby",
+     "facts": [
+      {
+       "status": "notScheduled",
+       "start": "13:00",
+       "end": "14:00"
+      }
+     ],
+     "effects": [],
+     "available": [
+      {
+       "start": "07:00",
+       "end": "12:00"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

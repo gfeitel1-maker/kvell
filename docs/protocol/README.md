@@ -44,7 +44,8 @@ A statement's number never changes and is never reused. A statement that stops a
 
 A test proves a statement by naming its ID in its title, or in the title of the `describe` around
 it. In Apex the ID goes in a comment on the line directly above `@IsTest`. One test may name
-several IDs.
+several IDs. A coverage rule's case (`core/engine/rules/cases/`, run by `scripts/coverCases.test.js`)
+proves the rules it lists in its `rules`.
 
 ```js
 test('ACT-5 nothing is saved by closing the panel or moving away', () => {
