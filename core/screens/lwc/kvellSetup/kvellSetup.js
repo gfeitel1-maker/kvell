@@ -6,9 +6,10 @@ import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, specialDayDraft, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate, checkTimes } from 'c/kvellDateTime';
-import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, takeOrphans, undid } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, undid } from 'c/kvellAutosave';
+import { NO_SESSION, arrive, say, inSlot, withAway, hearAway, failedAway, moved } from 'c/kvellEditorSession';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, waiting, merge, aboutFor, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';
+import { NO_SAVES, send, settle, merge, aboutFor, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords, emailError } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
@@ -136,21 +137,81 @@ export default class KvellSetup extends LightningElement {
     locationToken = null; // the one sent, waiting for its answer
     locationSent = ''; // ... and its name
     section = 'center';
-    edits = {}; // each section's editor (kvellAutosave): center, words, reasons, channels
     newReason = '';
     newReasonTaken = false; // the new reason kept from before was taken back
     addErrors = {}; // the new reason's own error (it isn't part of the list until added)
-    status = '';
-    special = null; // the special day's editor (kvellAutosave), or null
     removing = NOT_ASKING; // the special day or reason asking "Remove it?" (kvellAskFirst)
     askingDefaults = false; // "Back to Kvell's words" asking before it empties every box
     focusAfter = null; // a selector to focus once the screen has re-rendered
     editorFocus = null; // 'first' or 'error': where focus goes in the special-day editor once drawn
     unknownWeekdays = false; // the records held a weekday Kvell can't read; saving drops it
-    saves = NO_SAVES; // removals sent and not yet answered, and saves of special-day editors since closed
     resumeLater = []; // sections whose kept draft came back, finished once the screen is in the page
     source;
     _saved;
+
+    // The editor session (kvellEditorSession): each section's editor and the special day's, each in
+    // its slot; the removals and the saves of special-day editors since closed (`saves`); and the one
+    // status line, which never says "Saved." while a save waits or one isn't saved and isn't dealt
+    // with (SHOW-134). The fields below are read from it and set through it; the editors are the
+    // screen's, the session's copy drawn from them at every change.
+    session = { ...NO_SESSION, slots: { special: { key: '', editing: null } } };
+    _edits = {};
+    _special = null;
+
+    /** Each section's editor (kvellAutosave): center, words, reasons, channels. */
+    get edits() {
+        return this._edits;
+    }
+    set edits(value) {
+        this._edits = value;
+        this.syncSession();
+    }
+
+    /** The special day's editor (kvellAutosave), or null. */
+    get special() {
+        return this._special;
+    }
+    set special(st) {
+        this._special = st;
+        this.syncSession();
+    }
+
+    /** Removals sent and not yet answered, and saves of special-day editors since closed. */
+    get saves() {
+        return this.session.away;
+    }
+    set saves(value) {
+        this.session = withAway(this.session, value);
+    }
+
+    /** The one status line. */
+    get status() {
+        return this.session.status;
+    }
+    set status(words) {
+        this.session = say(this.session, words);
+        this.holdSaved();
+    }
+
+    /**
+     * "Saved." never stands while a section or the special day holds a change that can't be saved
+     * yet (its error shown, "Not saved yet" beside it): the line says "Not saved yet" too (SHOW-134).
+     */
+    holdSaved() {
+        if (this.session.status !== SAVED) return;
+        const held = [...Object.values(this._edits), this._special].some((st) => notSaved(st) && heldReason(st));
+        if (held) this.session = say(this.session, NOT_SAVED_YET);
+    }
+
+    /** The editors into the session, each under the key its drafts and saves are kept by. */
+    syncSession() {
+        let s = this.session;
+        for (const [key, st] of Object.entries(this._edits)) {
+            s = inSlot(s, `section:${key}`, (v) => ({ ...v, key: st ? `setup:${key}` : '', editing: st ?? null }));
+        }
+        const sp = this._special;
+        this.session = inSlot(s, 'special', (v) => ({ ...v, key: sp ? specialKey(sp.ed.draft) : '', editing: sp }));
+    }
 
     @api
     get data() {
@@ -249,14 +310,14 @@ export default class KvellSetup extends LightningElement {
             if (out.settled.ok && !hasChanges(next.ed)) next = { ...next, ed: edited(stored) };
             this.edits = { ...this.edits, [key]: next };
             if (out.settled.again) this.finishSection(key);
-            this.status = this.overall(this.edits[key].status === SAVING ? SAVING : out.st.status);
+            this.status = this.edits[key].status === SAVING ? SAVING : out.st.status;
             return;
         }
         if (this.special) {
             const out = answerSpecial(this.special, value, records);
             if (out.settled) {
                 this.special = followSpecial(out.st, records);
-                this.status = this.overall(out.st.status);
+                this.status = out.st.status;
                 if (out.settled.again) this.finishSpecialNow(false);
                 return;
             }
@@ -265,11 +326,11 @@ export default class KvellSetup extends LightningElement {
         // or not saved, its draft kept as typed to open again.
         const away = aboutFor(this.saves, value);
         if (away?.specialDay) {
-            const out = answerAway(this.saves, confirmSpecial(away, value, records));
-            this.saves = out.saves;
+            const out = hearAway(this.session, confirmSpecial(away, value, records));
+            this.session = out.session;
+            this.holdSaved();
             if (out.kept) keep(away.key, out.kept);
             if (out.settled.ok && out.settled.isNew) this.rekeyMade(out.settled, records);
-            this.status = out.status === SAVED ? this.overall(SAVED) : out.status;
             // A change finished after it, kept when the editor closed, goes now (SHOW-134).
             if (out.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
             return;
@@ -279,9 +340,9 @@ export default class KvellSetup extends LightningElement {
         this.saves = saves;
         if (settled.remove) {
             const gone = !(records.center?.specialDays ?? []).some((x) => x.id === settled.remove);
-            this.status = settled.ok && gone ? this.overall(SAVED) : `${settled.name} wasn't removed.`;
+            this.status = settled.ok && gone ? SAVED : `${settled.name} wasn't removed.`;
         } else {
-            this.status = settled.ok ? this.overall(SAVED) : `${settled.name} wasn't saved.`;
+            this.status = settled.ok ? SAVED : `${settled.name} wasn't saved.`;
         }
     }
 
@@ -298,18 +359,8 @@ export default class KvellSetup extends LightningElement {
         letGo(settled.key);
         const stored = specialDayDraft(made);
         keep(specialKey(stored), { draft: { ...later.draft, id: made.id, original: stored.original }, baseline: stored });
-    }
-
-    /** SETUP-7: "Saved." only once nothing else is waiting and no section holds a refused save. */
-    overall(said) {
-        if (said !== SAVED) return said;
-        if (this.anyWaiting()) return SAVING;
-        if (this.keys.some((k) => heldReason(this.edits[k]) === 'refused') || heldReason(this.special) === 'refused') return NOT_SAVED_YET;
-        return SAVED;
-    }
-
-    anyWaiting() {
-        return this.keys.some((k) => isWaiting(this.edits[k])) || isWaiting(this.special) || waiting(this.saves);
+        // Its words on the line ("Your last change … isn't saved yet") follow it, so opening the day made ends them.
+        this.session = moved(this.session, settled.key, specialKey(stored));
     }
 
     get words() {
@@ -552,7 +603,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     takeSaves() {
-        this.saves = merge(this.saves, takeOrphans((key) => key.startsWith('setup:') || key.startsWith('specialDay:')));
+        this.session = arrive(this.session, (key) => key.startsWith('setup:') || key.startsWith('specialDay:'));
         const edits = { ...this.edits };
         let taken = false;
         for (const key of this.keys) {
@@ -657,7 +708,7 @@ export default class KvellSetup extends LightningElement {
         this.edits = { ...this.edits, [section]: out.st };
         if (out.change) {
             letGo(`setup:${section}`);
-            this.status = this.overall(out.st.status);
+            this.status = out.st.status;
             this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
         } else if (hasErrors(out.st.errors)) {
             this.status = '';
@@ -1360,6 +1411,10 @@ export default class KvellSetup extends LightningElement {
         // Its save still waiting is still counted (SETUP-7) and still answered here.
         if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
         this.special = null;
+        // Refused and put away: not saved for the status line until it is opened again (SHOW-134).
+        if (heldReason(st) === 'refused' && !isWaiting(st)) {
+            this.session = failedAway(this.session, specialKey(st.ed.draft), `${st.ed.draft.label?.trim() || 'The special day'} wasn't saved. Open it again to finish.`);
+        }
     }
 
     editDraft(event) {
@@ -1404,7 +1459,7 @@ export default class KvellSetup extends LightningElement {
         this.special = out.st;
         if (out.change) {
             letGo(specialKey(out.st.ed.draft));
-            this.status = this.overall(out.st.status);
+            this.status = out.st.status;
             this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
         } else if (hasErrors(out.st.errors)) {
             this.status = '';

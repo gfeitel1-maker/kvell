@@ -56,7 +56,6 @@ async function answer(el, data, { ok = true, which = -1 } = {}) {
 
 // Each change carries its own token; what was asked for is the rest of it.
 const TOKEN = /^(setup|special)-\d+$/;
-const NOT_YET = 'Not saved yet';
 // The screen and the special-day editor inside it (D109), searched as one page.
 const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
 const $ = (el, selector) => roots(el).map((r) => r.querySelector(selector)).find(Boolean) ?? null;
@@ -882,11 +881,11 @@ describe('setup', () => {
         await answer(el, unchanged(), { ok: false, which: 2 });
         expect(status()).toBe("Late start wasn't removed.");
         expect($(el, 'tr[data-id="s-mid"]')).not.toBeNull();
-        // The words are saved; the refused center keeps the status line from saying "Saved." (SETUP-7).
+        // The words are saved; the refused center keeps the status line from saying "Saved.": it says which wasn't (SETUP-7).
         const wordsSaved = unchanged();
         wordsSaved.words = { rooms: 'classrooms', room: 'classroom' };
         await answer(el, wordsSaved, { which: 1 });
-        expect(status()).toBe(NOT_YET);
+        expect(status()).toBe("The center wasn't saved.");
         expect(unsaved()).toEqual(['center']);
         // Try again sends the center again; once the records hold it, Saved.
         await open(el, 'center');
@@ -1332,14 +1331,14 @@ describe('setup, saving once and what the rules would refuse', () => {
         await type(special(el, 'closeTime'), '12:00');
         await answer(el, center(), { ok: false });
         expect(status()).toBe("Staff training wasn't saved.");
-        // A words save answered yes while the refused day is still held: still not saved.
+        // A words save answered yes while the refused day is still held: still not saved, and which.
         await open(el, 'words');
         await type($(el, '[data-key="room"]'), 'classroom');
         await leave($(el, '[data-key="room"]'));
         const withWords = center();
         withWords.words = { room: 'classroom' };
         await answer(el, withWords);
-        expect(status()).toBe(NOT_YET);
+        expect(status()).toBe("Staff training wasn't saved.");
         // The day's change dropped, a center save waiting: a words yes says nothing yet.
         await open(el, 'special');
         await click(el, '[data-action="cancel"]');
