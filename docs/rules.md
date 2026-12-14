@@ -9,8 +9,10 @@ at least one test that names its number (`scripts/protocol.test.js`).
 Code: `core/screens/lwc/coverageRules/coverageRules.js`, asked through one doorway, `core/screens/lwc/kvellRules/kvellRules.js`
 Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
 Cases: `core/engine/rules/cases/`, the questions the rules answer and today's answers, each listing the
-rules it proves; `scripts/coverCases.test.js` asks the rules every one, by the question's name in the rules, and the rules in Rust must answer them
-alike (the Rust plan, step 2). Its `README.md` says how to read them and how to record them again.
+rules it proves; `scripts/coverCases.test.js` asks the rules every one, by the question's name in the rules, and the rules in Rust
+(`core/engine/rules`, the Rust plan, step 2) answer them alike: `cargo test` in `core/engine` asks them every case, and
+`core/engine/compare/compare.mjs` asks both rules about a few thousand random made-up centers and fails on any difference.
+Until the screens move to the rules in Rust, a change to what the rules answer is made in both. Its `README.md` says how to read the cases and how to record them again.
 
 | Rule | In plain words | Status |
 |---|---|---|

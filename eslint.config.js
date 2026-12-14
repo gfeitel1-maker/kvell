@@ -33,6 +33,11 @@ module.exports = [
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
     },
     {
+        // The rules' engine: its page side (wasm/engine.mjs) runs in the browser and in Node; the comparison in Node.
+        files: ['core/engine/**/*.mjs'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
+    },
+    {
         // The one door runs in the browser, in Node and in Cloudflare's Worker: only what all three have.
         files: ['core/door/*.js'],
         languageOptions: { sourceType: 'module', globals: { ...globals.es2021, console: 'readonly' } }

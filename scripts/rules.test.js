@@ -41,6 +41,7 @@ describe('the rules have one doorway', () => {
         'core/screens/lwc/kvellRules/kvellRules.js': 'the doorway itself',
         'skills/test/morning-test/morning.mjs': 'the morning test, run by its path in plain Node, plans a day',
         'scripts/coverCases/recordCalls.js': 'records the rules\' cases from today\'s rules, wrapping each of their questions (scripts/coverCases/record.mjs)',
+        'core/engine/compare/compare.mjs': 'asks the rules in JavaScript and the rules in Rust the same questions, by their names in the rules, and fails on any difference (the Rust plan, step 2)',
         'core/screens/lwc/coverageRules/coverageRules.js': 'the rules'
     };
 
@@ -75,9 +76,11 @@ describe('the rules have one doorway', () => {
     });
 
     test('no screen or the connector asks the rules about the same records in several pieces any more', () => {
-        // The smaller questions the large calls are made of: asked by the rules' cases, never by a screen.
+        // The smaller questions the large calls are made of: asked by the rules' cases and the comparison of
+        // the rules in Rust with them (core/engine/compare), never by a screen.
         const PIECES = /\b(coverOptions|coverRefusal|coverGroupOf|standInOptions|standInPieces|standInCovers|standInBlockIds|absentAllDay)\s*\(/;
-        const asking = walk(root).filter((f) => !f.includes('coverageRules') && !f.includes(`${path.sep}scripts${path.sep}`) && PIECES.test(code(f)));
+        const COMPARE = path.join('core', 'engine', 'compare');
+        const asking = walk(root).filter((f) => !f.includes('coverageRules') && !f.includes(`${path.sep}scripts${path.sep}`) && !f.includes(COMPARE) && PIECES.test(code(f)));
         expect(asking.map((f) => path.relative(root, f))).toEqual([]);
     });
 });

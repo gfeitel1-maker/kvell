@@ -8,18 +8,6 @@ use std::path::Path;
 use kvell_rules::json::{decode, encode, parse};
 use kvell_rules::{PlainOrder, QUESTIONS, Value, ask};
 
-/// The questions the rules in Rust don't answer yet (the Rust plan, step 2, comes in three pull requests:
-/// the records, then planning a day, then cover and stand-in options). Their cases wait; every other case runs.
-const WAITING: [&str; 7] = [
-    "coverOptions",
-    "coverRefusal",
-    "groupCoverOptions",
-    "coverGroupOf",
-    "groupStandInOptions",
-    "standInOptions",
-    "standInPieces",
-];
-
 #[test]
 fn every_case_is_answered_as_the_javascript_rules_answer_it() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("cases");
@@ -30,7 +18,7 @@ fn every_case_is_answered_as_the_javascript_rules_answer_it() {
         .collect();
     files.sort();
     assert!(files.len() > 5, "no case files in {}", dir.display());
-    let (mut passed, mut waiting, mut failed) = (0, 0, Vec::new());
+    let (mut passed, mut failed) = (0, Vec::new());
     for file in &files {
         let name = file.file_name().unwrap().to_string_lossy().to_string();
         let whole =
@@ -47,10 +35,6 @@ fn every_case_is_answered_as_the_javascript_rules_answer_it() {
                 QUESTIONS.contains(&question.as_str()),
                 "{title}: not one of the rules' questions"
             );
-            if WAITING.contains(&question.as_str()) {
-                waiting += 1;
-                continue;
-            }
             let args: Vec<Value> = case
                 .get("with")
                 .as_array()
@@ -102,7 +86,7 @@ fn every_case_is_answered_as_the_javascript_rules_answer_it() {
             }
         }
     }
-    println!("{passed} cases pass; {waiting} wait for questions not answered yet");
+    println!("{passed} cases pass");
     assert!(
         failed.is_empty(),
         "{} of {} cases differ:\n{}",

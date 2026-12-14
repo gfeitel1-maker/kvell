@@ -33,8 +33,11 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    - "Lint, tests and build": `npm run lint`, the full Jest suite with its coverage minimums (the
      screens, the rules, the door, Salesforce's files, the skills and the menu), the Node tests of one
      computer, Cloudflare and the AI connector, and `npm run -s build:all` (step 3 again).
-   - "Rust engine": `cargo fmt`, `cargo clippy` (every warning an error), `cargo test` and a WebAssembly
-     `cargo check` in `core/engine`.
+   - "Rust engine": `cargo fmt`, `cargo clippy` (every warning an error, for this computer and for
+     WebAssembly), `cargo test` (every rules' case) and the WebAssembly build in `core/engine`, then
+     `node --no-warnings core/engine/compare/compare.mjs`: the rules in Rust against the rules in JavaScript on
+     random made-up centers. A change to what the rules answer is made in both until the screens use the
+     rules in Rust; a difference prints its seed, to run again with `--seed`.
    - "Screen check", on GitHub's Mac: pictures of the main screens against the approved ones. A failure
      is read and accepted from the run's pictures ([screen-check](../../test/screen-check/SKILL.md)).
 

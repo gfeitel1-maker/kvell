@@ -32,6 +32,8 @@ Plain steps for any agent. The protocol is explained in `docs/protocol/README.md
       ends with a list of answers changed, cases gone or new, and rules a case proves.
    3. Check that list: every new case is the new rule, and every changed answer is a change the rule
       was meant to make. Copy the list into the pull request, and commit the case files with the test.
+   4. Make the same change in the rules in Rust (`core/engine/rules`), until `cargo test` in `core/engine`
+      passes every case again.
 5. **Check.** `npx sfdx-lwc-jest -- --maxWorkers=2` must pass; `scripts/protocol.test.js` fails
    if a statement in force has no test or a test names an ID that isn't in force. It reads Jest's tests
    and Node's in `windows/` and `cloudflare/` (`node --no-warnings --test windows/server.test.mjs` and

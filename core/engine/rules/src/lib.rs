@@ -14,6 +14,7 @@
 //! The rules are worked out afresh on every question: nothing is kept between questions. Keeping a day's
 //! plan for a data set, as the screens need, is the caller's (the doorway, kvellRules).
 
+mod cover;
 mod dates;
 pub mod json;
 mod number;
@@ -52,6 +53,13 @@ impl Thrown {
             name: "TypeError",
             kind: None,
             message: message.into(),
+        }
+    }
+    fn cover_refused(kind: &str) -> Thrown {
+        Thrown {
+            name: "CoverRefused",
+            kind: Some(kind.into()),
+            message: format!("Refused: {kind}"),
         }
     }
 }
@@ -102,7 +110,7 @@ pub const QUESTIONS: [&str; 36] = [
 /// `order` puts names in order (R35). Err is what the question threw.
 pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Value> {
     let arg = |i: usize| args.get(i).cloned().unwrap_or_default();
-    let (a, b, c) = (arg(0), arg(1), arg(2));
+    let (a, b, c, d, e) = (arg(0), arg(1), arg(2), arg(3), arg(4));
     let yes = |v: bool| Value::Bool(v);
     Ok(match question {
         "planDay" => plan::plan_day(&a, &b, order)?,
@@ -111,8 +119,21 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
         "nextOpenDay" => plan::next_open_day(&a, &b, order)?,
         "usualDay" => plan::usual_day(&a, &b, order)?,
         "usualRoomBlocks" => plan::usual_room_blocks(&a, &b, order)?,
+        "coverOptions" => cover::cover_options(&a, &b, &c, &d, &e, order)?,
+        "coverRefusal" => cover::cover_refusal(&a, &b, &c, &d, &e, order)?,
+        "groupCoverOptions" => {
+            cover::group_cover_options(&a, &cover::order_or(&b, cover::PARTIAL_ORDER), order)?
+        }
+        "groupStandInOptions" => cover::group_cover_options(
+            &a,
+            &cover::order_or(&Value::Undefined, cover::STAND_IN_ORDER),
+            order,
+        )?,
+        "coverGroupOf" => cover::cover_group_of(&a, &cover::order_or(&b, cover::PARTIAL_ORDER))?,
         "coverPlaceId" => records::cover_place_id(&a),
         "programWhere" => records::program_where(&a, &b)?,
+        "standInOptions" => cover::stand_in_options(&a, &b, &c, order)?,
+        "standInPieces" => cover::stand_in_pieces(&a, &b, &c, order)?,
         "standInCovers" => records::stand_in_covers(&a, &b, &c)?,
         "standInBlockIds" => records::stand_in_block_ids(&a, &b, &c)?,
         "absentAllDay" => yes(records::absent_all_day(&a, &b, &c)?),

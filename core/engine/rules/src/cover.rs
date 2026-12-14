@@ -1,0 +1,601 @@
+//! Finding cover (R14) and a whole-day stand-in (R38): everyone who could be chosen, with the plain facts
+//! about where each is and what choosing them would do, grouped as Assign cover shows them. Nobody is
+//! ranked, recommended or picked (D23).
+
+use crate::dates::{SLOT_MINUTES, SLOTS, check_times, to_minutes, to_time};
+use crate::order::{TextOrder, compare_names};
+use crate::plan::{Kind, Work, analyse, available_blocks, slot_range, stretches, without_absences};
+use crate::records::{absent_all_day, items};
+use crate::sort::{by_key, sort_by};
+use crate::value::{KeyMap, KeySet, Value, compare_text, list, record, text};
+use crate::{Answer, Thrown};
+
+fn s(v: &str) -> Value {
+    text(v)
+}
+
+/// R11, R14: why the rules refuse to list who could cover a stretch: a time's refusal, or noSuchRoom
+/// when the place is neither an active room nor a special program running that day; null when they answer.
+pub fn cover_refusal(
+    data: &Value,
+    date: &Value,
+    place_id: &Value,
+    start: &Value,
+    end: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Value> {
+    if let Some(refused) = check_times(start, end) {
+        return Ok(s(refused));
+    }
+    let work = analyse(data, date, order)?;
+    Ok(refusal_in(&work, place_id))
+}
+
+fn refusal_in(work: &Work, place_id: &Value) -> Value {
+    let ctx = &work.ctx;
+    let room = ctx
+        .rooms_by_id
+        .get(place_id)
+        .is_some_and(|&i| ctx.rooms[i].active);
+    if room || ctx.running_by_id.has(place_id) {
+        Value::Null
+    } else {
+        s("noSuchRoom")
+    }
+}
+
+/// The active teachers in name order (R35), then by id: how every list of who could cover is ordered.
+fn in_name_order(work: &Work, order: &dyn TextOrder, keep: impl Fn(usize) -> bool) -> Vec<usize> {
+    let mut chosen: Vec<usize> = (0..work.ctx.teachers.len())
+        .filter(|&t| work.ctx.teachers[t].active && keep(t))
+        .collect();
+    let teachers = &work.ctx.teachers;
+    sort_by(&mut chosen, |&a, &b| {
+        compare_names(
+            order,
+            &teachers[a].rec.get("name"),
+            &teachers[b].rec.get("name"),
+        )
+        .then_with(|| by_key(&teachers[a].id, &teachers[b].id))
+    });
+    chosen
+}
+
+/// R14: everyone who could be chosen to cover a place for a time, alphabetically, with the facts for
+/// that time, what choosing them would do to other rooms (D36) and when they are available (R37). A
+/// stretch the rules refuse throws a CoverRefused naming why.
+pub fn cover_options(
+    data: &Value,
+    date: &Value,
+    place_id: &Value,
+    start: &Value,
+    end: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Value> {
+    if let Some(refused) = check_times(start, end) {
+        return Err(Thrown::cover_refused(refused));
+    }
+    let work = analyse(data, date, order)?;
+    if let Some(refused) = refusal_in(&work, place_id).as_str() {
+        return Err(Thrown::cover_refused(refused));
+    }
+    let mut out = Vec::new();
+    for t in in_name_order(&work, order, |_| true) {
+        let teacher = &work.ctx.teachers[t];
+        out.push(record(vec![
+            ("teacherId", teacher.id.clone()),
+            ("name", teacher.rec.get("name")),
+            (
+                "facts",
+                list(facts_in_window(&work, &teacher.id, place_id, start, end)?),
+            ),
+            ("effects", list(effects_of(&work, t, place_id, start, end)?)),
+            ("available", available_times(&work, &teacher.id)),
+        ]));
+    }
+    Ok(list(out))
+}
+
+/// R37: when a teacher is available that day, less any time they are absent, as [{ start, end }].
+fn available_times(work: &Work, teacher_id: &Value) -> Value {
+    let Some(joined) = available_blocks(&work.ctx, teacher_id) else {
+        return list(vec![]);
+    };
+    list(
+        without_absences(&work.ctx, teacher_id, &joined)
+            .into_iter()
+            .map(|(a, b)| {
+                record(vec![
+                    ("start", Value::from(to_time(a))),
+                    ("end", Value::from(to_time(b))),
+                ])
+            })
+            .collect(),
+    )
+}
+
+fn facts_in_window(
+    work: &Work,
+    teacher_id: &Value,
+    place_id: &Value,
+    start: &Value,
+    end: &Value,
+) -> Answer<Vec<Value>> {
+    let (s0, e) = (to_minutes(start)?, to_minutes(end)?);
+    let mut facts = Vec::new();
+    let mut cursor = s0;
+    let gap = |from: i32, to: i32| {
+        record(vec![
+            ("status", s("notScheduled")),
+            ("start", Value::from(to_time(from))),
+            ("end", Value::from(to_time(to))),
+        ])
+    };
+    for seg in work.segments_of(teacher_id)? {
+        let from = s0.max(seg.start);
+        let to = e.min(seg.end);
+        if to <= from {
+            continue;
+        }
+        if from > cursor {
+            facts.push(gap(cursor, from));
+        }
+        let room = seg.room_id.clone().unwrap_or_default();
+        let status = match seg.place {
+            "room" if room.same(place_id) => "inThisRoom",
+            "room" if seg.cover_id.is_some() => "covering",
+            "room" => "inRoom",
+            "conflict" => "doubleBooked",
+            other => other,
+        };
+        let mut fields = vec![
+            ("status", s(status)),
+            ("start", Value::from(to_time(from))),
+            ("end", Value::from(to_time(to))),
+        ];
+        if room.truthy() && !room.same(place_id) {
+            fields.push(("roomId", room));
+        }
+        facts.push(record(fields));
+        cursor = to;
+    }
+    if cursor < e {
+        facts.push(gap(cursor, e));
+    }
+    Ok(facts)
+}
+
+/// What changes for other rooms if this teacher covers the chosen place for the window: new or deeper
+/// shortfalls, and rooms newly without a lead (D36).
+fn effects_of(
+    work: &Work,
+    t: usize,
+    chosen: &Value,
+    start: &Value,
+    end: &Value,
+) -> Answer<Vec<Value>> {
+    let ctx = &work.ctx;
+    let teacher = &ctx.teachers[t];
+    // A cover that couldn't apply changes nothing. R30: on a closed day only a program running can be covered.
+    if (ctx.closed && !ctx.running_by_id.has(chosen))
+        || ctx.hours_for(chosen).closed
+        || !teacher.active
+    {
+        return Ok(Vec::new());
+    }
+    let by_room = work.rooms_by_id();
+    let lead = teacher.rec.get("role").is("lead");
+    let mut worse: KeyMap<Vec<f64>> = KeyMap::new();
+    let mut lost: KeyMap<Vec<bool>> = KeyMap::new();
+    let (from, to) = slot_range(start, end)?;
+    for i in from..to.min(SLOTS) {
+        let place = &work.locations[t][i];
+        // Only a teacher counted in another room leaves it short.
+        if place.kind != Kind::Room || place.room_id.same(chosen) {
+            continue;
+        }
+        let r = &work.rooms[*by_room
+            .get(&place.room_id)
+            .ok_or_else(|| Thrown::type_error("a place that isn't planned"))?];
+        let Some(need) = r.required[i] else { continue };
+        let before = (need - f64::from(r.present[i])).max(0.0);
+        let after = (need - f64::from(r.present[i] - 1)).max(0.0);
+        if after > before {
+            worse.entry(&r.id, || vec![0.0; SLOTS])[i] = after;
+        }
+        // R33: taking a lead out of a special program loses nothing.
+        if ctx.lead_required && r.entry.is_none() && lead && need >= 1.0 && r.leads[i] == 1 {
+            lost.entry(&r.id, || vec![false; SLOTS])[i] = true;
+        }
+    }
+    let mut effects: Vec<(String, Value)> = Vec::new();
+    let mut add = |id: &Value, kind: &str, f: usize, t: usize, short: Option<f64>| {
+        let (start, end) = (
+            to_time(f as i32 * SLOT_MINUTES),
+            to_time(t as i32 * SLOT_MINUTES),
+        );
+        let rank = if kind == "under" { 0 } else { 1 };
+        let key = format!("{}|{}|{}", id.to_text(), start, rank);
+        let mut fields = vec![("roomId", id.clone()), ("kind", s(kind))];
+        if let Some(n) = short {
+            fields.push(("short", Value::Number(n)));
+        }
+        fields.push(("start", Value::from(start)));
+        fields.push(("end", Value::from(end)));
+        effects.push((key, record(fields)));
+    };
+    for (id, values) in worse.iter() {
+        for (f, t) in stretches(
+            values,
+            |v| Value::from(crate::number::number_to_string(*v)),
+            |v| *v > 0.0,
+        ) {
+            add(id, "under", f, t, Some(values[f]));
+        }
+    }
+    for (id, marks) in lost.iter() {
+        for (f, t) in stretches(marks, |_| Value::Bool(true), |v| *v) {
+            add(id, "noLead", f, t, None);
+        }
+    }
+    sort_by(&mut effects, |a, b| compare_text(&a.0, &b.0));
+    Ok(effects.into_iter().map(|(_, e)| e).collect())
+}
+
+/// A piece of an absent teacher's day (R38): a room or a running program, and its times.
+struct Piece {
+    program: bool,
+    place: Value,
+    start: i32,
+    end: i32,
+}
+
+impl Piece {
+    /// The piece's place as its record says it: { roomId } or { programId }.
+    fn place_fields(&self) -> (&'static str, Value) {
+        if self.program && self.place.truthy() {
+            ("programId", self.place.clone())
+        } else if self.program {
+            ("roomId", Value::Undefined)
+        } else {
+            ("roomId", self.place.clone())
+        }
+    }
+    /// R29: the place it staffs.
+    fn place_id(&self) -> Value {
+        self.place_fields().1
+    }
+    /// The piece as standInPieces says it: { roomId or programId, start, end }.
+    fn value(&self) -> Value {
+        let key = if self.program { "programId" } else { "roomId" };
+        record(vec![
+            (key, self.place.clone()),
+            ("start", Value::from(to_time(self.start))),
+            ("end", Value::from(to_time(self.end))),
+        ])
+    }
+}
+
+/// R38 (D163): an absent teacher's day as Kvell shows it without their absence, as the pieces a
+/// stand-in takes: each stretch they would be in a room or special program, joined where one place
+/// runs on, in time order.
+fn pieces_of(
+    data: &Value,
+    date: &Value,
+    teacher_id: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Vec<Piece>> {
+    let absences = data.get("absences").or_else(list(vec![]));
+    let kept: Vec<Value> = items(&absences)?
+        .iter()
+        .filter(|a| !(a.get("teacherId").same(teacher_id) && a.get("date").same(date)))
+        .cloned()
+        .collect();
+    let without = data.with("absences", list(kept));
+    let work = analyse(&without, date, order)?;
+    let mut pieces: Vec<(Value, i32, i32)> = Vec::new();
+    let mine = work.ctx.teachers.iter().position(|t| t.id.same(teacher_id));
+    for seg in mine.map(|i| &work.segments[i][..]).unwrap_or(&[]) {
+        if seg.place != "room" {
+            continue;
+        }
+        let room = seg.room_id.clone().unwrap_or_default();
+        match pieces.last_mut() {
+            Some(last) if last.0.same(&room) && last.2 == seg.start => last.2 = seg.end,
+            _ => pieces.push((room, seg.start, seg.end)),
+        }
+    }
+    Ok(pieces
+        .into_iter()
+        .map(|(place, start, end)| Piece {
+            program: work.ctx.running_by_id.has(&place),
+            place,
+            start,
+            end,
+        })
+        .collect())
+}
+
+/// R38: the pieces of an absent teacher's day, as [{ roomId or programId, start, end }].
+pub fn stand_in_pieces(
+    data: &Value,
+    date: &Value,
+    teacher_id: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Value> {
+    Ok(list(
+        pieces_of(data, date, teacher_id, order)?
+            .iter()
+            .map(Piece::value)
+            .collect(),
+    ))
+}
+
+/// R38 (D163), R14, D23: who could stand in for an absent teacher on a date: { pieces, options }.
+pub fn stand_in_options(
+    data: &Value,
+    date: &Value,
+    teacher_id: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Value> {
+    let pieces = pieces_of(data, date, teacher_id, order)?;
+    let options = if pieces.is_empty() {
+        Vec::new()
+    } else {
+        stand_in_options_from(data, date, teacher_id, &pieces, order)?
+    };
+    Ok(record(vec![
+        ("pieces", list(pieces.iter().map(Piece::value).collect())),
+        ("options", list(options)),
+    ]))
+}
+
+fn stand_in_options_from(
+    data: &Value,
+    date: &Value,
+    teacher_id: &Value,
+    pieces: &[Piece],
+    order: &dyn TextOrder,
+) -> Answer<Vec<Value>> {
+    let work = analyse(data, date, order)?;
+    let ctx = &work.ctx;
+    let ctx_absences = record(vec![("absences", list(ctx.absences.clone()))]);
+    let mut keep = Vec::new();
+    for teacher in &ctx.teachers {
+        keep.push(
+            !teacher.id.same(teacher_id) && !absent_all_day(&ctx_absences, date, &teacher.id)?,
+        );
+    }
+    let mut out = Vec::new();
+    for t in in_name_order(&work, order, |t| keep[t]) {
+        let teacher = &ctx.teachers[t];
+        let (takes, misses) = stand_in_parts(&work, &teacher.id, pieces);
+        let mut facts = Vec::new();
+        for p in pieces {
+            let place = p.place_id();
+            for f in facts_in_window(
+                &work,
+                &teacher.id,
+                &place,
+                &Value::from(to_time(p.start)),
+                &Value::from(to_time(p.end)),
+            )? {
+                facts.push(f.with("placeId", place.clone()));
+            }
+        }
+        let mut effects = Vec::new();
+        for p in &takes {
+            effects.extend(effects_of(
+                &work,
+                t,
+                &p.place_id(),
+                &Value::from(to_time(p.start)),
+                &Value::from(to_time(p.end)),
+            )?);
+        }
+        let mut out_times: Vec<Value> = ctx
+            .absences
+            .iter()
+            .filter(|a| {
+                a.get("teacherId").same(&teacher.id)
+                    && a.get("start").truthy()
+                    && a.get("end").truthy()
+                    && check_times(&a.get("start"), &a.get("end")).is_none()
+            })
+            .map(|a| record(vec![("start", a.get("start")), ("end", a.get("end"))]))
+            .collect();
+        sort_by(&mut out_times, |a, b| {
+            by_key(&a.get("start"), &b.get("start"))
+        });
+        out.push(record(vec![
+            ("teacherId", teacher.id.clone()),
+            ("name", teacher.rec.get("name")),
+            ("role", teacher.rec.get("role")),
+            ("facts", list(facts)),
+            ("effects", list(effects)),
+            ("available", available_times(&work, &teacher.id)),
+            ("out", list(out_times)),
+            (
+                "takes",
+                list(takes.iter().map(|p| p.part_value(None)).collect()),
+            ),
+            (
+                "misses",
+                list(
+                    misses
+                        .iter()
+                        .map(|(p, why)| p.part_value(Some(why)))
+                        .collect(),
+                ),
+            ),
+        ]));
+    }
+    Ok(out)
+}
+
+impl Piece {
+    /// A part taken or missed: { roomId or programId (as the piece's place says it), start, end, why? }.
+    fn part_value(&self, why: Option<&str>) -> Value {
+        let (k, v) = self.place_fields();
+        let mut fields = vec![
+            (k, v),
+            ("start", Value::from(to_time(self.start))),
+            ("end", Value::from(to_time(self.end))),
+        ];
+        if let Some(w) = why {
+            fields.push(("why", s(w)));
+        }
+        record(fields)
+    }
+}
+
+/// R38: the pieces one person can take (absent nowhere in them, and within when they said they are
+/// available that day), and the rest, each with why.
+fn stand_in_parts(
+    work: &Work,
+    teacher_id: &Value,
+    pieces: &[Piece],
+) -> (Vec<Piece>, Vec<(Piece, &'static str)>) {
+    let ctx = &work.ctx;
+    let said = available_blocks(ctx, teacher_id);
+    let free = without_absences(ctx, teacher_id, &[(0, 24 * 60)]);
+    let can = match said {
+        None => free.clone(),
+        Some(said) => without_absences(ctx, teacher_id, &said),
+    };
+    let is_free = |m: i32| free.iter().any(|&(a, b)| a <= m && m < b);
+    let mut takes = Vec::new();
+    let mut misses = Vec::new();
+    let part = |p: &Piece, start: i32, end: i32| Piece {
+        program: p.program,
+        place: p.place.clone(),
+        start,
+        end,
+    };
+    for p in pieces {
+        let (s0, e) = (p.start, p.end);
+        let mut cursor = s0;
+        let gap = |from: i32, to: i32, misses: &mut Vec<(Piece, &'static str)>| {
+            // Time they'd be absent is said so; the rest of a gap is outside when they are available.
+            let mut m = from;
+            while m < to {
+                let absent = !is_free(m);
+                let mut next = m + SLOT_MINUTES;
+                while next < to && !is_free(next) == absent {
+                    next += SLOT_MINUTES;
+                }
+                misses.push((
+                    part(p, m, next.min(to)),
+                    if absent { "absent" } else { "notAvailable" },
+                ));
+                m = next.min(to);
+            }
+        };
+        for &(a, b) in &can {
+            let from = s0.max(a);
+            let to = e.min(b);
+            if to <= from {
+                continue;
+            }
+            if from > cursor {
+                gap(cursor, from, &mut misses);
+            }
+            takes.push(part(p, from, to));
+            cursor = to;
+        }
+        if cursor < e {
+            gap(cursor, e, &mut misses);
+        }
+    }
+    (takes, misses)
+}
+
+/// R14, D98, SHOW-100, SHOW-101: Assign cover's groups, in their order.
+const COVER_GROUPS: [&str; 6] = ["free", "away", "elsewhere", "off", "here", "absent"];
+/// Where a partial fit goes: the first of these that any part of their stretch has.
+pub const PARTIAL_ORDER: [&str; 6] = ["elsewhere", "absent", "away", "here", "off", "free"];
+/// R38: in the stand-in list, already in the absent teacher's room comes ahead of a break.
+pub const STAND_IN_ORDER: [&str; 6] = ["elsewhere", "absent", "here", "away", "off", "free"];
+
+fn group_kind(status: &Value) -> &'static str {
+    match status.as_str() {
+        Some("onShift") => "free",
+        Some("break" | "planning") => "away",
+        Some("notScheduled") => "off",
+        Some("inThisRoom") => "here",
+        Some("absent") => "absent",
+        _ => "elsewhere",
+    }
+}
+
+/// The partial order a caller gives, or the usual one.
+pub fn order_or(order: &Value, default: [&str; 6]) -> Value {
+    if order.is_undefined() {
+        list(default.iter().map(|k| s(k)).collect())
+    } else {
+        order.clone()
+    }
+}
+
+/// R14: { group, partial } for one teacher's facts for the stretch. No facts reads as not scheduled.
+pub fn cover_group_of(facts: &Value, order: &Value) -> Answer<Value> {
+    let mut kinds = KeySet::new();
+    for f in items(&facts.or_else(list(vec![])))? {
+        if f.is_nullish() {
+            return Err(Thrown::type_error("a fact that is missing"));
+        }
+        kinds.add(s(group_kind(&f.get("status"))));
+    }
+    let (group, partial) = match kinds.len() {
+        0 => (s("off"), false),
+        1 => (kinds.values()[0].clone(), false),
+        _ => (
+            items(order)?
+                .iter()
+                .find(|k| kinds.has(k))
+                .cloned()
+                .unwrap_or_default(),
+            true,
+        ),
+    };
+    Ok(record(vec![
+        ("group", group),
+        ("partial", Value::Bool(partial)),
+    ]))
+}
+
+/// R14: cover options in Assign cover's groups: [{ key, options }], each group alphabetical by name,
+/// then by id, empty groups left out; each option with `partial` set.
+pub fn group_cover_options(
+    options: &Value,
+    order: &Value,
+    text_order: &dyn TextOrder,
+) -> Answer<Value> {
+    let mut groups: Vec<Vec<Value>> = vec![Vec::new(); COVER_GROUPS.len()];
+    for option in items(&options.or_else(list(vec![])))? {
+        if option.is_nullish() {
+            return Err(Thrown::type_error("an option that is missing"));
+        }
+        let g = cover_group_of(&option.get("facts"), order)?;
+        let at = g
+            .get("group")
+            .as_str()
+            .and_then(|k| COVER_GROUPS.iter().position(|x| *x == k))
+            .ok_or_else(|| Thrown::type_error("no such group"))?;
+        groups[at].push(option.with("partial", g.get("partial")));
+    }
+    let name = |o: &Value| s(o.get("name").as_str().map(crate::value::trim).unwrap_or(""));
+    let mut out = Vec::new();
+    for (key, mut members) in COVER_GROUPS.iter().zip(groups) {
+        if members.is_empty() {
+            continue;
+        }
+        sort_by(&mut members, |a, b| {
+            compare_names(text_order, &name(a), &name(b)).then_with(|| {
+                text_order.text(&a.get("teacherId").to_text(), &b.get("teacherId").to_text())
+            })
+        });
+        out.push(record(vec![("key", s(key)), ("options", list(members))]));
+    }
+    Ok(list(out))
+}

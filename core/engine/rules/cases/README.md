@@ -2,7 +2,9 @@
 
 What Kvell's coverage rules (`docs/rules.md`, the COVER part of the protocol) answer, one question per
 case. `scripts/coverCases.test.js` asks today's JavaScript rules every case, each by its name in the
-rules. The rules in Rust (step 2 of the Rust plan) must answer every case alike.
+rules. The rules in Rust (step 2 of the Rust plan) answer every case alike: `core/engine/rules/tests/cases.rs`
+asks them every one (`cargo test` in `core/engine`), and `core/engine/compare/compare.mjs` asks every one again
+through the WebAssembly build.
 
 The cases ask the rules' questions (`scripts/coverCases/questions.js`), not the doorway's calls: the
 doorway (`kvellRules`) offers the screens a few large calls made of them (`coverFor` is `coverRefusal`
