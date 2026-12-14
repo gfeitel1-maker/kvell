@@ -120,3 +120,102 @@ describe('SHOW-134 Setup\'s status line while several saves are out', () => {
         expect(status(el)).toBe('Saving…');
     });
 });
+
+describe('SETUP-7 SHOW-134 every section on the one line: words, reasons, messages', () => {
+    const withCenter = (data, fields) => ({ ...data, center: { ...data.center, ...fields } });
+
+    test('SETUP-7 SHOW-134 the words refused, then the center saved: the line names the words until they are saved', async () => {
+        const el = render();
+        await open(el, 'words');
+        await typeAndLeave($(el, '[data-key="room"]'), 'classroom');
+        await answer(el, 0, center(), false);
+        expect(status(el)).toBe("The list of words wasn't saved.");
+        await saveCenterName(el, 1, center());
+        expect(status(el)).toBe("The list of words wasn't saved.");
+        await open(el, 'words');
+        await click(el, '[data-action="try-again"]');
+        expect(sent(el)).toHaveLength(3);
+        const both = withCenter(center(), { name: 'Maple Street' });
+        both.words = { room: 'classroom' };
+        await answer(el, 2, both);
+        expect(status(el)).toBe('Saved.');
+    });
+
+    test('SETUP-7 SHOW-134 a reason added waits while the center is saved: "Saving…", then "Saved."; a removal refused is named', async () => {
+        const el = render();
+        await open(el, 'reasons');
+        await typeInto($(el, '.new-reason'), 'Appointment');
+        await click(el, '[data-action="add-reason"]');
+        expect(sent(el)).toHaveLength(1);
+        await saveCenterName(el, 1, center());
+        expect(status(el)).toBe('Saving…');
+        const added = withCenter(center({ name: 'Maple Street' }), { absenceReasons: ['Sick', 'Vacation', 'Training', 'Appointment'] });
+        await answer(el, 0, added);
+        expect(status(el)).toBe('Saved.');
+        await open(el, 'reasons');
+        await click(el, '[data-remove-reason="reason-0"]');
+        await click(el, '[data-confirm-reason="reason-0"]');
+        expect(sent(el)).toHaveLength(3);
+        await answer(el, 2, added, false);
+        expect(status(el)).toBe("The list of reasons wasn't saved.");
+        await open(el, 'center');
+        await typeAndLeave($(el, '[data-field="name"]'), 'Maple Street School');
+        await answer(el, 3, withCenter(added, { name: 'Maple Street School' }));
+        expect(status(el)).toBe("The list of reasons wasn't saved.");
+    });
+
+    test('SETUP-7 SHOW-134 the message settings refused, then the center saved: the line names them', async () => {
+        const el = render();
+        await open(el, 'channels');
+        const copy = $(el, '[data-channel="copy"]');
+        copy.checked = true;
+        copy.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(sent(el)).toHaveLength(1);
+        await answer(el, 0, center(), false);
+        expect(status(el)).toBe("The list of message settings wasn't saved.");
+        await saveCenterName(el, 1, center());
+        expect(status(el)).toBe("The list of message settings wasn't saved.");
+    });
+
+    test('SETUP-7 SHOW-134 a refused section changed again to something that can\'t be saved: another save coming back doesn\'t say "Saved."', async () => {
+        const el = render();
+        await open(el, 'center');
+        await typeAndLeave($(el, '[data-field="name"]'), 'Maple Street');
+        await answer(el, 0, center(), false);
+        expect(status(el)).toBe("The center wasn't saved.");
+        await typeAndLeave($(el, '[data-field="name"]'), '');
+        await open(el, 'words');
+        await typeAndLeave($(el, '[data-key="room"]'), 'classroom');
+        const words = center();
+        words.words = { room: 'classroom' };
+        await answer(el, sent(el).length - 1, words);
+        expect(status(el)).toBe('Not saved yet');
+    });
+});
+
+describe('SETUP-7 SHOW-134 a new special day made after its editor closed, with a change kept after it', () => {
+    test('SETUP-7 SHOW-134 "Your last change … isn\'t saved yet" is said, and goes once the day made is opened and saved', async () => {
+        const el = render();
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await typeInto($(el, '[data-special="label"]'), 'Snow');
+        await typeInto($(el, '[data-special="date"]'), '2026-12-21');
+        el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true, byHand: true } }));
+        await flush();
+        expect(sent(el)).toHaveLength(1);
+        await typeAndLeave($(el, '[data-special="label"]'), 'Snow day');
+        await click(el, '[data-action="close-special"]');
+        const made = center();
+        made.center.specialDays.push({ ...sent(el)[0].record, id: 's-snow' });
+        await answer(el, 0, made);
+        expect(status(el)).toBe("Your last change to Snow isn't saved yet. Open it again to finish.");
+        await click(el, '[data-edit="s-snow"]');
+        expect($(el, '[data-special="label"]').value).toBe('Snow day');
+        expect(sent(el)).toHaveLength(2);
+        made.center.specialDays = made.center.specialDays.map((x) => (x.id === 's-snow' ? { ...x, label: 'Snow day' } : x));
+        await answer(el, 1, made);
+        expect(status(el)).toBe('Saved.');
+    });
+});
+
