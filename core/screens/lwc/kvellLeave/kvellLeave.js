@@ -6,7 +6,7 @@ import { fileBytes, decodeText } from 'c/kvellSheets';
 import { isHeld } from 'c/coverageHeld';
 import { acceptPlan, draftOf, isNew, shortDate } from 'c/kvellAcceptPlan';
 import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, merge, isWaiting, cancel as cancelEditor, follow, handOff, heldReason, SAVING, undid } from 'c/kvellAutosave';
-import { NO_SESSION, arrive, say, inSlot, withAway, withActions, hearAway, failedAway } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, say, sayDone, inSlot, withAway, withActions, hearAway, failedAway, forgetFailed, moved } from 'c/kvellEditorSession';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy, outcomeUnknown, failedWords } from 'c/kvellSaveTracker';
 import { clearField } from 'c/kvellFieldErrors';
@@ -140,6 +140,7 @@ export default class KvellLeave extends LightningElement {
     _rec = start(this.emptyForm());
     _editingId = null;
     _recording = false;
+    closedKeys = new Set(); // records refused and put away: never back in the session until the admin opens them (SHOW-134)
     noteDay = null; // the day the note's words are about (Open … in Coverage), with the words it came with
     noteSaid = '';
 
@@ -204,31 +205,47 @@ export default class KvellLeave extends LightningElement {
         this.session = withActions(this.session, saves);
     }
 
-    /** The note: { text, date } or null. Its words are the session's line; its day goes with the words it came with. */
+    /**
+     * The note: { text, date } or null. Its words are the session's line; its day goes with the words
+     * it came with. Set with `done`, the words say a save was done, so they wait while another save
+     * does or isn't saved (SHOW-134).
+     */
     get note() {
         const text = this.session.status;
         if (!text) return null;
         return { text, date: text === this.noteSaid ? this.noteDay : null };
     }
     set note(value) {
-        this.noteSaid = value?.text ?? '';
+        const text = value?.text ?? '';
+        this.session = value?.done ? sayDone(this.session, text) : say(this.session, text);
+        // A plain "Saved." after words for a save done leaves those words (and their day) standing.
+        if (this.session.said !== text) return;
+        this.noteSaid = text;
         this.noteDay = value?.date ?? null;
-        this.session = say(this.session, this.noteSaid);
     }
 
-    /** The editors into the session, each under the key its drafts and saves are kept by. */
+    /**
+     * The editors into the session, each under the key its drafts and saves are kept by. The screen's
+     * fields are the editors' one source: the session's copy is drawn from them at every change, never
+     * written back. A record refused and put away stays out of it until the admin opens it (open), so
+     * a field set on the way to another record never counts as opening it again.
+     */
     syncSession() {
-        const open = this._recording;
-        this.session = inSlot({ ...this.session, key: this._req ? requestKey(this._chosenId) : '', editing: this._req }, 'record', (v) => ({
-            ...v,
-            key: open ? recordKey(this._editingId) : '',
-            editing: open ? this._rec : null
-        }));
+        const shown = (key, editing) => (key && editing && !this.closedKeys.has(key) ? { key, editing } : { key: '', editing: null });
+        const request = shown(this._req ? requestKey(this._chosenId) : '', this._req);
+        const record = shown(this._recording ? recordKey(this._editingId) : '', this._rec);
+        this.session = inSlot({ ...this.session, ...request }, 'record', (v) => ({ ...v, ...record }));
+    }
+
+    /** The admin opens the record under `key`: a refusal of it put away is dealt with (SHOW-134). */
+    open(key) {
+        this.closedKeys.delete(key);
     }
 
     /** An editor refused and put away (its draft kept): until it is opened again, the note says it wasn't saved (SHOW-134). */
     refusedAway(st, key, name) {
         if (heldReason(st) !== 'refused' || isWaiting(st)) return;
+        this.closedKeys.add(key);
         this.session = failedAway(this.session, key, `${name} wasn't saved. Open it again to finish.`);
     }
 
@@ -343,8 +360,9 @@ export default class KvellLeave extends LightningElement {
         const made = madeFrom({ making: this.rec.making }, this._data?.absences, (a) => a.teacherId === d.teacherId && a.date === d.date);
         if (!made) return;
         letGo(this.recordKey(null));
+        this.session = forgetFailed(this.session, this.recordKey(null));
         const values = this.absenceValues(made);
-        this.tell(`${this.absenceName(values)} was recorded.`, made.date);
+        this.tellDone(`${this.absenceName(values)} was recorded.`, made.date);
         if (!this.recording) {
             this.rec = start({ ...this.emptyForm(), date: d.date || this._today || '' });
             return;
@@ -420,7 +438,7 @@ export default class KvellLeave extends LightningElement {
         if (back.change) {
             if (!absence) this.markChecked(s.id);
             this.tell(back.status);
-        } else if (absence) this.tell(`${s.id ? 'Changed' : 'Saved'}: ${s.what}. ${this.dayEffect(s.date)}`, s.date);
+        } else if (absence) this.tellDone(`${s.id ? 'Changed' : 'Saved'}: ${s.what}. ${this.dayEffect(s.date)}`, s.date);
         else {
             this.markChecked(s.id);
             this.tell(back.status);
@@ -449,11 +467,14 @@ export default class KvellLeave extends LightningElement {
             name: this.absenceName(f),
             byHand: true
         });
-        this.tell(`Saved: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
+        this.tellDone(`Saved: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
         if (!out.change) {
+            // Kept, not sent: still not saved, now under the absence made.
             keep(this.recordKey(made.id), ed);
+            this.session = moved(this.session, from, this.recordKey(made.id));
             return true;
         }
+        this.session = forgetFailed(this.session, from); // sent now: waiting, no longer not saved
         this.away = merge(this.away, out.st.saves);
         this.send(out.change);
         return true;
@@ -705,6 +726,7 @@ export default class KvellLeave extends LightningElement {
      */
     choose(id) {
         this.leaveRequest();
+        this.open(this.requestKey(id));
         this.chosenId = id;
         this.plan = null;
         this.adding = false;
@@ -812,11 +834,8 @@ export default class KvellLeave extends LightningElement {
     closePanel() {
         if (this.isAbsences) {
             const id = this.editingId;
-            const [closed, key, name] = [this.rec, this.recordKey(id), this.absenceName(this.form)];
             this.stopEditing();
             this.recording = false;
-            // A new one comes back into the form closed (stopEditing), so it is counted once closed.
-            this.refusedAway(closed, key, name);
             if (id) this.focusRow = { id, action: 'change' };
             else this.focusNext = '[data-action="record"]';
             return;
@@ -1206,6 +1225,7 @@ export default class KvellLeave extends LightningElement {
     /** Record absence opens the editor empty, or as the admin left it (while one is being changed, starts a new one instead). Nothing is made until it is pressed in the form. */
     startRecording() {
         if (this.editingId) this.stopEditing();
+        this.open(this.recordKey(null));
         // A new absence pressed before the screen last went, its answer heard meanwhile: it comes back
         // as the absence made, with what was changed after the press sent to it, never as a second
         // absence (SHOW-134).
@@ -1271,6 +1291,7 @@ export default class KvellLeave extends LightningElement {
      * when it couldn't be saved yet (kept while they were away, SHOW-134), which is then tried again.
      */
     openRecord(id, values, { fresh = false, takeBack = true } = {}) {
+        if (takeBack) this.open(this.recordKey(id));
         this.editingId = id;
         this.recordSearch = null;
         this.putAway(this.rec);
@@ -1529,13 +1550,13 @@ export default class KvellLeave extends LightningElement {
             if (!made) {
                 // Saved, but not found: the editor starts afresh rather than make it a second time.
                 this.openRecord(null, { ...this.emptyForm(), date: settled.date });
-                this.tell(`Saved: ${settled.what}.`, settled.date);
+                this.tellDone(`Saved: ${settled.what}.`, settled.date);
                 return;
             }
             this.editingId = made.id;
             this.rec = { ...this.rec, ed: { draft: this.rec.ed.draft, baseline: this.absenceValues(made) } };
         }
-        this.tell(`${settled.id ? 'Changed' : 'Saved'}: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
+        this.tellDone(`${settled.id ? 'Changed' : 'Saved'}: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
         // Recorded: anything changed meanwhile now saves as a change to it.
         if (settled.again || !settled.id) this.finishRecord();
     }
@@ -1570,6 +1591,11 @@ export default class KvellLeave extends LightningElement {
     /** Said in the same place, but focus stays where the admin is working (an autosave answered). */
     tell(text, date = null) {
         this.note = { text, date };
+    }
+
+    /** Said as tell is, for a save done: "Saving…" or what isn't saved stands in its place until nothing is (SHOW-134). */
+    tellDone(text, date = null) {
+        this.note = { text, date, done: true };
     }
 
     /** The screen goes (another screen chosen): nothing asks (D108); what can't be saved yet is kept for when the admin comes back. */

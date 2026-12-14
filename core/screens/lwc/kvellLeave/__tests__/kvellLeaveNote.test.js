@@ -123,4 +123,61 @@ describe('SHOW-134 Time off\'s note while its editors save', () => {
         await click(el, '[data-action="record"]');
         expect(note(el)).toBe('');
     });
+    test('LEAVE-60 SHOW-134 an absence answered yes while a request\'s save still waits: "Saving…", then its "Saved: …" words and link once nothing waits', async () => {
+        const el = render();
+        const sent = saves(el);
+        await requestLeftSaving(el);
+        await recordFor(el, 't-dov');
+        expect(sent()).toHaveLength(2);
+        el.saved = { token: sent()[1].token, ok: true };
+        await flush();
+        expect([note(el), Boolean($(el, '[data-action="openday"]'))]).toEqual(['Saving…', false]);
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(note(el)).toMatch(/^Saved: Dov Test, Mon, Dec 7/);
+        expect(Boolean($(el, '[data-action="openday"]'))).toBe(true);
+    });
+
+    /** Dov Test's new absence on Monday, refused while its form is open. */
+    async function refusedAbsence(el, sent) {
+        await recordFor(el, 't-dov');
+        el.saved = { token: sent()[0].token, ok: false, error: 'No.' };
+        await flush();
+    }
+
+    test('LEAVE-60 SHOW-134 an absence refused while open, then another absence chosen to change: the note says which', async () => {
+        const el = render();
+        const sent = saves(el);
+        await refusedAbsence(el, sent);
+        await click(el, 'tr[data-id="a-1"] [data-action="change"]');
+        expect(note(el)).toBe("Dov Test's absence on Mon, Dec 7 wasn't saved. Open it again to finish.");
+    });
+
+    test('LEAVE-60 SHOW-134 a change to an absence refused while open, then a teacher sent here to record one: the note says which', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[role="tab"][data-section="absences"]');
+        await click(el, 'tr[data-id="a-1"] [data-action="change"]');
+        await setField($(el, '[data-panel="record"]'), '[data-field="date"]', '2026-12-08');
+        expect(sent()).toHaveLength(1);
+        el.saved = { token: sent()[0].token, ok: false, error: 'No.' };
+        await flush();
+        el.teacherId = 't-ana';
+        await flush();
+        expect(note(el)).toMatch(/^Ben Sample's absence on Tue, Dec 8 wasn't saved\. Open it again to finish\.$/);
+    });
+
+    test('LEAVE-12 SHOW-134 a request refused while open, then Add request: the note says which, records arriving or not', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await setField(panel(el, 'request'), '[data-field="endDate"]', '2026-12-10');
+        el.saved = { token: sent()[0].token, ok: false, error: 'No.' };
+        await flush();
+        await click(el, '[data-action="add"]');
+        expect(note(el)).toBe("Ana Example's request wasn't saved. Open it again to finish.");
+        el.data = { ...el.data };
+        await flush();
+        expect(note(el)).toBe("Ana Example's request wasn't saved. Open it again to finish.");
+    });
 });

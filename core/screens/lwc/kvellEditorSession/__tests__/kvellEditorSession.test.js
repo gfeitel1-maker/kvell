@@ -1,5 +1,5 @@
 // One editing screen's editor session (SHOW-134). Every name here is invented.
-import { NO_SESSION, arrive, leave, open, putAway, close, discard, rekey, type, save, hear, follow, cancel, say, slot, inSlot, withAway, withActions, moved, failedAway, hearAway } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, leave, open, putAway, close, discard, rekey, type, save, hear, follow, cancel, say, slot, inSlot, withAway, withActions, moved, failedAway, hearAway, sayDone, forgetFailed } from 'c/kvellEditorSession';
 import { SAVING, SAVED, forgetOrphans, isWaiting, start, typed, keptOf } from 'c/kvellAutosave';
 import { NO_SAVES, send as track } from 'c/kvellSaveTracker';
 import { kept, keep, forgetKept } from 'c/kvellDraft';
@@ -275,6 +275,19 @@ describe('SHOW-134 an editing screen\'s editor session', () => {
         expect(say(hear(heard, { token: first, ok: true }).session, SAVED).status).toBe(SAVED);
         const closed = failedAway(quiet, BLOCK, 'The block wasn\'t saved.');
         expect(say(closed, '').status).toBe('The block wasn\'t saved.');
+    });
+
+    test('a screen\'s own words for a save done (sayDone) stand as "Saved." does: "Saving…" or a failure while one is, then back', () => {
+        const { session, first, block } = both();
+        const done = sayDone(session, 'Saved: the room.');
+        expect(done.status).toBe(SAVING);
+        const heard = hear(done, { token: block, ok: true }).session;
+        expect(heard.status).toBe(SAVING);
+        expect(hear(heard, { token: first, ok: true }).session.status).toBe('Saved: the room.');
+        expect(say(session, 'Moving the block…').status).toBe('Moving the block…');
+        const failed = failedAway({ ...NO_SESSION, slots: { block: { key: '', editing: null } } }, BLOCK, 'The block wasn\'t saved.');
+        expect(sayDone(failed, 'Saved: the room.').status).toBe('The block wasn\'t saved.');
+        expect(forgetFailed(sayDone(failed, 'Saved: the room.'), BLOCK).status).toBe('Saved: the room.');
     });
 
     test('hearAway answers only a save handed away, and leaves keeping its draft to the screen', () => {

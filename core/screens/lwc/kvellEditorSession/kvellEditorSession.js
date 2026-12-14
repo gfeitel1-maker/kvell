@@ -66,6 +66,8 @@
  *                                   above (open, type, save, cancel…), in one go, and its answer comes
  *                                   back with the session as a whole in place of the view
  *   withAway(s, saves)           -> for a screen that hands saves away itself: they are the session's
+ *   sayDone(s, words)            -> the screen's own words for a save done, standing as "Saved." does
+ *   forgetFailed(s, key)         -> a closed editor's failure is over (sent after all, or found saved)
  *   hearAway(s, saved)           -> for a screen that keeps drafts itself: the answer to a save
  *                                   handed away, its draft to keep given back (`kept`), not kept
  *   withActions(s, saves)        -> the screen's own sends not yet answered, counted by the line
@@ -91,7 +93,9 @@ const slotted = (s) => Object.keys(s.slots ?? {}).length > 0;
  */
 function line(s, said) {
     if (!slotted(s)) return said;
-    if (said && said !== SAVED && said !== SAVING) return said;
+    // The screen's own words for a save done (sayDone) are "Saved." in its words, and wait as it does.
+    const done = said === SAVED || (Boolean(said) && said === s.done);
+    if (said && said !== SAVING && !done) return said;
     // A quiet session's editors show their own status: with nothing said, its line is only a closed
     // editor's failure.
     if (!said && s.quiet) return s.failed?.length ? s.failed.at(-1).status : said;
@@ -111,6 +115,8 @@ function line(s, said) {
 function shown(s) {
     if (!slotted(s)) return s;
     let said = s.status !== s.shownAs ? s.status : s.said ?? s.status;
+    // "Saved." after the screen's own words for a save done says nothing more: those words stay.
+    if (said === SAVED && s.done && s.said === s.done) said = s.done;
     const open = new Set([s.key, ...Object.values(s.slots).map((x) => x.key)].filter(Boolean));
     const dealt = (s.failed ?? []).filter((f) => open.has(f.key));
     if (dealt.some((f) => f.status === said)) said = '';
@@ -121,6 +127,20 @@ function shown(s) {
 
 export function say(s, status) {
     return shown({ ...s, status });
+}
+
+/**
+ * With slots: the screen's own words for a save done ("Saved: Ana Example, Mon, Dec 7."), which the
+ * line treats as "Saved.": "Saving…" or a failure stands in their place while something isn't saved,
+ * and they come back once nothing waits or failed.
+ */
+export function sayDone(s, words) {
+    return shown({ ...s, status: words, done: words });
+}
+
+/** With slots: a closed editor's failure under `key` is over (what wasn't saved has been sent or found saved). */
+export function forgetFailed(s, key) {
+    return shown({ ...s, failed: (s.failed ?? []).filter((f) => f.key !== key) });
 }
 
 /** With slots: the saves of editors closed while they waited, set by a screen that handles them itself; the line counts them. */
