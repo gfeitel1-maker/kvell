@@ -103,7 +103,7 @@ export function dailyPlan(data, today) {
     const center = data.center?.name?.trim() || '';
     const base = { date, center, title: `Daily plan · ${longDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', dayNote: '' };
     const held = heldDay(data, today);
-    if (held.status === 'unworkable') return { ...base, note: unworkableText('Today') };
+    if (held.status === 'unworkable') return { ...base, note: unworkableText('Today', held) };
     if (held.status === 'notLoaded') return { ...base, note: 'Today is still loading.' };
     const { plan } = held;
     const status = dayStatus(plan);

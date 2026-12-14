@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { dayStatus, nextOpenDay, teachersAsOf } from 'c/kvellRules';
+import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack } from 'c/kvellRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
 import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
@@ -72,6 +72,7 @@ export default class KvellApp extends LightningElement {
     dayCovers = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
     closedNote = ''; // a closed day shown on Coverage, in one sentence (D104)
     unworkable = false; // the day shown is held but the rules can't plan it (ACT-2)
+    rulesStopped = false; // ...because the rules themselves stopped, for this draw (heldDay's `stopped`)
     nextOpen = null; // ... and the next day the center opens, for its "Next open day" link
     panelCovers = []; // who is covering Assign cover's room in its stretch: [{ id, name, start, end }]
     staffing = null; // Assign cover's stretch: { have, need }, for its summary line
@@ -160,10 +161,13 @@ export default class KvellApp extends LightningElement {
         };
         this.narrowQuery?.addEventListener?.('change', this.onNarrow);
         window.addEventListener('afterprint', this.afterPrint);
+        // ACT-2: the day shown planned again once the rules are back after a stop (heldDay said so meanwhile).
+        this.stopRulesBack = onRulesBack(() => this.update({}));
     }
 
     disconnectedCallback() {
         clearInterval(this.clockTimer);
+        this.stopRulesBack?.();
         this.headObserver?.disconnect();
         this.headWatched = null; // re-attached later, the next render watches the heading card again
         window.removeEventListener('keydown', this.onKey);
@@ -946,7 +950,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get unworkableNote() {
-        return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day');
+        return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day', { stopped: this.rulesStopped });
     }
 
     get hasPanel() {
@@ -1101,10 +1105,12 @@ export default class KvellApp extends LightningElement {
         if (!planned) {
             this.plan = undefined;
             this.unworkable = false;
+            this.rulesStopped = false;
         } else if (again) {
             const day = heldDay(data, date);
             this.plan = day.plan ?? undefined;
             this.unworkable = day.status === 'unworkable';
+            this.rulesStopped = Boolean(day.stopped);
         }
         const held = Boolean(this.plan);
         // D104: a closed day says why, and offers the next day the center opens (R34).

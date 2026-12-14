@@ -30,6 +30,7 @@ export function holdsAll(range, from, to) {
 
 const NOT_LOADED = Object.freeze({ status: 'notLoaded', plan: null });
 const UNWORKABLE = Object.freeze({ status: 'unworkable', plan: null });
+const RULES_STOPPED = Object.freeze({ status: 'unworkable', plan: null, stopped: true });
 // Per data set, the dates the rules couldn't plan, so a center whose hours can't be read isn't
 // planned again (and fails again) every time a screen draws. A plan worked out is kept by planDay.
 const unworkableByData = new WeakMap();
@@ -40,7 +41,10 @@ const unworkableByData = new WeakMap();
  *   notLoaded   no data yet, or the date is outside the records held; plan null
  *   unworkable  the rules can't plan it (the center's opening hours can't be read as times); plan null.
  *               Kept per data set and date, so it isn't tried again until new records arrive.
- * The rules not ready, or stopped by a failure of their own, is thrown, not taken as unworkable.
+ *               With `stopped`: the rules themselves not ready, or stopped by a failure of their own.
+ *               That says nothing about the records, so it is for this draw only, never kept; the
+ *               screens say to reload (kvellGrid's unworkableText) and are drawn again once the rules
+ *               are back (kvellRules' onRulesBack).
  */
 export function heldDay(data, date) {
     if (!data || !date || !isHeld(data.range, date)) return NOT_LOADED;
@@ -50,8 +54,8 @@ export function heldDay(data, date) {
     } catch (e) {
         // Only the rules' own refusal of these records is remembered. The rules not started yet, or
         // stopped by a failure inside them (they start again for the next question), say nothing about
-        // the records: that is thrown, and the day is tried again next time.
-        if (e?.notReady || e?.stopped) throw e;
+        // the records: said for this draw, and the day is tried again next time.
+        if (e?.notReady || e?.stopped) return RULES_STOPPED;
         if (!unworkableByData.has(data)) unworkableByData.set(data, new Set());
         unworkableByData.get(data).add(date);
         return UNWORKABLE;

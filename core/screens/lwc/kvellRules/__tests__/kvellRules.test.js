@@ -112,6 +112,20 @@ describe('what the doorway keeps, and how it starts the rules', () => {
         expect([refused.name, refused.kind, refused.message]).toEqual(['CoverRefused', 'noSuchRoom', 'Refused: noSuchRoom']);
     });
 
+    test('ACT-15 the answers every screen shares are frozen all through, so no screen can change them for the others', () => {
+        const data = smallCenter();
+        const frozenThrough = (x) => !x || typeof x !== 'object' || (Object.isFrozen(x) && Object.values(x).every(frozenThrough));
+        const shared = {
+            usualDay: doorway.usualDay(data, MONDAY),
+            usualRoomBlocks: doorway.usualRoomBlocks(data, MONDAY),
+            coverFor: doorway.coverFor(data, MONDAY, 'r-tod', '09:00', '10:00'),
+            coverForRefused: doorway.coverFor(data, MONDAY, 'r-gone', '09:00', '10:00')
+        };
+        expect(shared.coverFor.options.length).toBeGreaterThan(0);
+        expect(shared.usualRoomBlocks.length).toBeGreaterThan(0);
+        expect(Object.fromEntries(Object.entries(shared).map(([k, v]) => [k, frozenThrough(v)]))).toEqual({ usualDay: true, usualRoomBlocks: true, coverFor: true, coverForRefused: true });
+    });
+
     test('R35 names in the order the rules give them', () => {
         const names = ['Room 10', 'room 2', undefined, 'Ana', 'Émile'];
         const pairs = names.flatMap((a) => names.map((b) => [a, b]));
@@ -129,7 +143,10 @@ describe('what the doorway keeps, and how it starts the rules', () => {
 
 describe('the doorway holds a few data sets, and starts the rules again when they fail', () => {
     beforeEach(() => jest.resetModules());
-    afterEach(() => jest.resetModules());
+    afterEach(() => {
+        jest.dontMock('c/kvellEngine');
+        jest.resetModules();
+    });
 
     /**
      * The doorway over the real rules, with every engine it starts watched, and every question asked of
@@ -182,6 +199,29 @@ describe('the doorway holds a few data sets, and starts the rules again when the
         expect(engines[0].heldCount()).toBe(4);
         expect(rules.nextOpenDay(sets[0], MONDAY)).toBe('2026-12-08');
         expect(engines[0].heldCount()).toBe(4);
+    });
+
+    test('ACT-15 the next open day is kept per data set and date: asked of the rules once', () => {
+        const { smallCenter, MONDAY, TUESDAY } = require('kvell-test/testCenters');
+        const { asks, rules } = watched();
+        const data = smallCenter();
+        const next = rules.nextOpenDay(data, MONDAY);
+        expect(rules.nextOpenDay(data, MONDAY)).toBe(next);
+        rules.nextOpenDay(data, TUESDAY);
+        expect(asks.filter(([q]) => q === 'nextOpenDay').map(([, , date]) => date)).toEqual([MONDAY, TUESDAY]);
+    });
+
+    test.each([
+        ['pieces, then options', ['pieces', 'options']],
+        ['options, then pieces', ['options', 'pieces']]
+    ])('R38 a stand-in\'s pieces and options come from one question, whichever is read first (%s)', (_, order) => {
+        const { smallCenter, MONDAY } = require('kvell-test/testCenters');
+        const { asks, rules } = watched();
+        const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY }] });
+        const answer = rules.standInFor(data, MONDAY, 't-ana');
+        // As Assign cover reads them: const { pieces, options } = standInFor(...).
+        for (const key of order) expect(answer[key].length).toBeGreaterThan(0);
+        expect(asks.map(([q]) => q).filter((q) => q.startsWith('standIn') && q !== 'standInCovers')).toEqual(['standInOptions']);
     });
 
     test('a question the failing rules couldn\'t answer throws; the next is answered by the rules started again', () => {
@@ -244,6 +284,62 @@ describe('the doorway holds a few data sets, and starts the rules again when the
         fail = false;
         await expect(rules.rulesReady()).resolves.toBeUndefined();
         expect(rules.planDay(data, MONDAY).date).toBe(MONDAY);
+    });
+
+    test('ACT-2 screens are drawn again once a waiting start has the rules back, but never for a start their own drawing needed', async () => {
+        let now = 0;
+        let traps = 1; // the questions that fail as a trap does, from the start
+        jest.doMock('c/kvellEngine', () => {
+            const real = jest.requireActual('c/kvellEngine');
+            return {
+                ...real,
+                startEngineNow: (module) => {
+                    if (++now > 1) throw new RangeError('too large to start at once');
+                    return trapping(real.startEngineNow(module));
+                },
+                startEngine: async (module) => trapping(real.startEngineNow(module))
+            };
+            function trapping(engine) {
+                return {
+                    ...engine,
+                    ask: (...args) => {
+                        if (traps > 0) {
+                            traps--;
+                            throw Object.assign(new Error('The rules stopped working (x).'), { stopped: true });
+                        }
+                        return engine.ask(...args);
+                    }
+                };
+            }
+        });
+        const rules = require('c/kvellRules');
+        const drawn = [];
+        // A screen that draws again when told, asking the rules something they keep no answer to.
+        const draw = () => {
+            try {
+                drawn.push(rules.isUsableRatio(4) ? 'answered' : 'no');
+            } catch (e) {
+                drawn.push(e.stopped ? 'stopped' : 'not ready');
+            }
+        };
+        const stop = rules.onRulesBack(draw);
+        draw();
+        expect(drawn).toEqual(['stopped']);
+        await rules.rulesReady();
+        expect(drawn).toEqual(['stopped', 'answered']);
+        // Records that make the rules fail every time: drawn again once, never in a loop.
+        traps = Infinity;
+        expect(() => rules.dayStatus(null)).toThrow('stopped');
+        expect(() => rules.dayStatus(null)).toThrow('not ready');
+        await rules.rulesReady();
+        expect(drawn).toEqual(['stopped', 'answered', 'stopped']);
+        for (let i = 0; i < 4; i++) await rules.rulesReady().catch(() => {});
+        expect(drawn).toEqual(['stopped', 'answered', 'stopped']);
+        // A screen gone is told nothing.
+        stop();
+        traps = 0;
+        await rules.rulesReady();
+        expect(drawn).toEqual(['stopped', 'answered', 'stopped']);
     });
 
     test('in a browser the rules are fetched and started before they answer; until then a question is refused', async () => {

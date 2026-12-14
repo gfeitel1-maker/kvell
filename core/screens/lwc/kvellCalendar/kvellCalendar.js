@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
-import { specialDaysOn, dayStatus } from 'c/kvellRules';
+import { specialDaysOn, dayStatus, onRulesBack } from 'c/kvellRules';
 import { addDays, weekdayOf } from 'c/kvellDateTime';
 import { heldDay, holdsAll } from 'c/coverageHeld';
 import { spoken } from 'c/kvellGrid';
@@ -70,6 +70,15 @@ export default class KvellCalendar extends LightningElement {
     }
 
     /** The week and month holding the date, as offsets from today's for the round-up. */
+    // ACT-2: drawn again once the rules are back after a stop (heldDay said so meanwhile).
+    connectedCallback() {
+        this.stopRulesBack = onRulesBack(() => this.change({}));
+    }
+
+    disconnectedCallback() {
+        this.stopRulesBack?.();
+    }
+
     change(changes) {
         this.input = { ...this.input, ...changes };
         const { data, today } = this.input;

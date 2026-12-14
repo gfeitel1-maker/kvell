@@ -128,10 +128,12 @@ Until the screens move to the rules in Rust, a change to what the rules answer i
 - **Assign cover's answers are kept, and refuse in values** (architecture round, 2026-12-07; the
   rules in Rust, step 2c). The doorway keeps planDay's plan per data set and date, and each cover
   answer per data set, date and stretch, so a screen asking again works nothing out again (ACT-15).
-  Inside the rules each new stretch works its day out again: asking about several stretches of one
-  day (Assign cover, "also cover" after a save) plans that day once per stretch, which the rules in
-  JavaScript did once in all. `usualDay`, `usualRoomBlocks` and `nextOpenDay` are kept per data set
-  and date too; `usualDay` and `usualRoomBlocks` come back frozen. The screens and the
+  Inside the rules each of these questions works its day out again: asking about several stretches
+  of one day (Assign cover, "also cover" after a save) plans that day once per stretch, which the
+  rules in JavaScript did once in all, and so do a stand-in's answer and the next open day (which
+  plans day after day until one opens). `usualDay`, `usualRoomBlocks` and `nextOpenDay` are kept per
+  data set and date too; `usualDay`, `usualRoomBlocks` and each cover answer come back frozen all
+  through, as they are shared. The screens and the
   connector ask through the doorway's one cover call, `coverFor(data, date, placeId, start, end)`:
   { refused, options }, where refused is why the stretch can't be asked about (a time's refusal,
   notATime, notOnFiveMinutes or endNotAfterStart; noSuchRoom, neither an active room nor a special
@@ -144,16 +146,21 @@ Until the screens move to the rules in Rust, a change to what the rules answer i
   { allDay, covers, pieces, blockIds, options }: whether the teacher is absent the whole day, the covers
   putting someone in their place, the day a stand-in takes, the usual blocks it was worked out from,
   and who could take it. It is kept per data set, date and teacher; the pieces, block ids and options
-  are worked out the first time they are read (a day the rules can't plan throws on every read). Inside
-  the rules it is `absentAllDay`, `standInCovers`, `standInPieces`, `standInBlockIds` and
-  `standInOptions`, which the rules' cases ask by name.
+  are worked out the first time they are read (a day the rules can't plan throws on every read), the
+  pieces and options by one question, `standInOptions`, whichever is read first. Inside the rules it
+  is `absentAllDay`, `standInCovers`, `standInPieces`, `standInBlockIds` and `standInOptions`, which
+  the rules' cases ask by name.
 - **A day is planned only when its records are held, asked in one place** (architecture round,
   2026-12-07). `coverageHeld`, plain JavaScript beside these rules, answers `heldDay(data, date)`:
   { status: planned, plan }, notLoaded (no records yet, or outside `data.range`) or unworkable (the
   rules can't plan it, as when the center's opening hours aren't times), so no screen plans a day it
   doesn't hold as if nobody were out (ACT-2). An unworkable day is kept per data set and date, so it
   isn't tried again on every draw, and every screen says it in `kvellGrid`'s one wording
-  (`unworkableText`, `UNWORKABLE_SHORT`), never as not loaded. It is also the one definition of the dates read around a
+  (`unworkableText`, `unworkableShort`), never as not loaded. The rules themselves not ready, or
+  stopped by a failure of their own, say nothing about the records: heldDay answers unworkable with
+  `stopped` for that draw alone, never kept, the same words say "Kvell's rules stopped working.
+  Reload the page." ("Reload page" in a week's or month's day), and the screens are drawn again once
+  the rules are back (the doorway's `onRulesBack`). It is also the one definition of the dates read around a
   date (`windowAround`, `centeredOn`) and of the dates today's screens need held (`neededForToday`:
   from today's Monday or the first of its month, whichever is earlier, to 31 days after today; ACT-1,
   ACT-17, SHOW-22). The Time off screen still checks its own dates through `isHeld`, handed on by

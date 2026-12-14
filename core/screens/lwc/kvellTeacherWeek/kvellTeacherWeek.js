@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
-import { blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverFor, groupCoverOptions, activeOn } from 'c/kvellRules';
+import { blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverFor, groupCoverOptions, activeOn, onRulesBack } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
-import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, takenOutText, weekDays, closedDayText } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, takenOutText, weekDays, closedDayText, unworkableText } from 'c/kvellGrid';
 import { takeOutChange, takeOutWords } from 'c/kvellCoverSession';
 import { placesById, placeName, coverPlaceId, coverPlaceFields, inPlaceOrder } from 'c/coveragePlaces';
 import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
@@ -182,6 +182,15 @@ export default class KvellTeacherWeek extends LightningElement {
         this.menu = null;
         this.drag = null;
         this.change({ teacherId: value, offset: 0 });
+    }
+
+    // ACT-2: drawn again once the rules are back after a stop (heldDay said so meanwhile).
+    connectedCallback() {
+        this.stopRulesBack = onRulesBack(() => this.change({}));
+    }
+
+    disconnectedCallback() {
+        this.stopRulesBack?.();
     }
 
     change(changes) {
@@ -817,7 +826,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
         const date = addDays(weekStart, weekday - 1);
         const day = { weekday, date, state: 'open', segments: [], hours: null };
         const held = heldDay(data, date);
-        if (held.status !== 'planned') return { ...day, state: held.status };
+        if (held.status !== 'planned') return { ...day, state: held.status, held };
         const { plan } = held;
         const mine = plan.teachers.find((t) => t.teacherId === teacherId);
         // A closed day stays closed for moving blocks (TEACH-41); with this teacher in a special program
@@ -884,7 +893,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             Object.assign(column.segments[0], { said: sentence, title: sentence });
         }
         else if (day.state === 'notLoaded') whole('notLoaded', 'Not loaded yet');
-        else if (day.state === 'unworkable') whole('unworkable', "Check the center's opening hours in Setup.");
+        else if (day.state === 'unworkable') whole('unworkable', unworkableText(undefined, day.held));
         else {
             // Before opening and after closing: the grey of closed time, as on the grid and a room's week (U13).
             const open = Math.max(toMinutes(day.hours.open), range.start);

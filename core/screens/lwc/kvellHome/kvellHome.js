@@ -3,6 +3,7 @@ import { roundUp, emptyView, sickReason } from 'c/kvellRoundUp';
 import { planText } from 'c/kvellPrintDay';
 import { word } from 'c/kvellWords';
 import { setupUnfinished } from 'c/kvellSetupItems';
+import { onRulesBack } from 'c/kvellRules';
 
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
 export const LINK_LIMIT = 2000;
@@ -486,10 +487,13 @@ export default class KvellHome extends LightningElement {
 
     connectedCallback() {
         window.addEventListener('afterprint', this.afterPrint);
+        // ACT-2: drawn again once the rules are back after a stop (heldDay said so meanwhile).
+        this.stopRulesBack = onRulesBack(() => this.change({}));
     }
 
     disconnectedCallback() {
         window.removeEventListener('afterprint', this.afterPrint);
+        this.stopRulesBack?.();
     }
 
     /**
