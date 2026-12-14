@@ -132,9 +132,16 @@ test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, 
     expect(job).toContain('approved/chrome-version.txt');
     expect(job).toMatch(/browsers install "chrome@\$version"/);
     expect(job).toContain('KVELL_CHROME=');
-    // The layout tests that measure words in Chrome run here, with that Chrome (SHOW-174, SHOW-175); the
-    // other jobs leave them to it (jest.config.js).
-    expect(job).toMatch(/^\s*run: npx sfdx-lwc-jest -- --maxWorkers=2 scripts\/wordsFit\.test\.js$/m);
+    // The layout tests that lay screens out in Chrome run here, with that Chrome (SHOW-174, SHOW-175, TEACH-4);
+    // the other jobs leave them to it (jest.config.js), and none starts Chrome without its sandbox.
+    expect(job).toMatch(/^\s*run: npx sfdx-lwc-jest -- --maxWorkers=2 scripts\/wordsFit\.test\.js scripts\/panelFit\.test\.js$/m);
+    // Every script under scripts/ and skills/ (subfolders too) and ci.yml; this file only names the flag.
+    const unsandboxed = ['scripts', 'skills']
+        .flatMap((dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).map((f) => path.join(dir, f)))
+        .filter((f) => /\.m?js$/.test(f) && f !== path.join('scripts', 'skills.test.js'))
+        .concat(path.join('.github', 'workflows', 'ci.yml'))
+        .filter((f) => read(f).includes('--no-sandbox'));
+    expect(unsandboxed).toEqual([]);
     expect(ci).not.toMatch(/macos|defaults write/);
 });
 

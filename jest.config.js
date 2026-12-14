@@ -19,13 +19,14 @@ module.exports = {
     setupFiles: [...(jestConfig.setupFiles ?? []), '<rootDir>/scripts/jestPage.js'],
     testMatch: ['**/__tests__/**/*.test.js', '<rootDir>/scripts/**/*.test.js', '<rootDir>/salesforce/*.test.js'],
     // Agents' worktrees live under .claude/worktrees; their copies must never run here.
-    // The layout tests that measure words in Chrome (scripts/wordsFit.test.js, SHOW-174, SHOW-175) run on
-    // GitHub only in the screen check's job, with its pinned Chrome (KVELL_CHROME) on its pinned machine;
-    // the other jobs, with a Chrome that changes under them, leave them to it. Everywhere else they run.
+    // The layout tests that lay screens out in Chrome (scripts/wordsFit.test.js, SHOW-174, SHOW-175, and
+    // scripts/panelFit.test.js, TEACH-4) run on GitHub only in the screen check's job, with its pinned Chrome
+    // (KVELL_CHROME) on its pinned machine; the other jobs, with a Chrome that changes under them, leave them
+    // to it. Everywhere else they run.
     testPathIgnorePatterns: [
         ...(jestConfig.testPathIgnorePatterns ?? []),
         '<rootDir>/.claude/',
-        ...(process.env.CI && !process.env.KVELL_CHROME ? ['<rootDir>/scripts/wordsFit.test.js'] : [])
+        ...(process.env.CI && !process.env.KVELL_CHROME ? ['<rootDir>/scripts/wordsFit.test.js', '<rootDir>/scripts/panelFit.test.js'] : [])
     ],
     // CI's shared machines run slowly at times; the 5-second default cut off passing tests there.
     testTimeout: 30000,
