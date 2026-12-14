@@ -29,4 +29,13 @@ fn r12_a_list_sent_as_text_is_refused_not_read_letter_by_letter() {
         ),
         Err("TypeError")
     );
+    // A whole list as text: JavaScript plans a day with no teachers.
+    assert_eq!(
+        asked("planDay", r#"[{"teachers":""},"2026-12-07"]"#),
+        Err("TypeError")
+    );
+    assert_eq!(
+        asked("planDay", r#"[{"rooms":"abc"},"2026-12-07"]"#),
+        Err("TypeError")
+    );
 }
