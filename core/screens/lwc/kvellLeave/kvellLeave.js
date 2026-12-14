@@ -1333,28 +1333,53 @@ export default class KvellLeave extends LightningElement {
     keepEarlier(draft) {
         if (!draft) return;
         this.keptAbsences = [...this.keptAbsences, draft];
-        this.session = failedAway(this.session, `${EARLIER}:${this.keptAbsences.length}`, `${this.absenceName(draft.draft)} isn't recorded yet. Bring it back to finish it.`);
+        this.session = failedAway(this.session, `${EARLIER}:${this.keptAbsences.length}`, this.keptWords(draft));
+    }
+
+    keptWords(draft) {
+        return `${this.absenceName(draft.draft)} isn't recorded yet. Bring it back to finish it.`;
     }
 
     get hasKeptAbsence() {
         return this.keptAbsences.length > 0;
     }
 
+    /** Bring it back sits beside its own words only, never beside other news. */
+    get bringBackShown() {
+        return this.hasKeptAbsence && this.noteText === this.keptWords(this.keptAbsences.at(-1));
+    }
+
+    /** A new absence in the form being recorded: Bring it back waits for its answer, so nothing is swapped out from under its save. */
+    get bringBackWaits() {
+        return !this.editingId && isWaiting(this.rec);
+    }
+
     /** Bring it back: the latest absence kept opens in Record absence; a new one there with changes of its own changes places with it. */
     bringBack() {
         const back = this.keptAbsences.at(-1);
-        if (!back) return;
+        if (!back || this.bringBackWaits) return;
         this.session = forgetFailed(this.session, `${EARLIER}:${this.keptAbsences.length}`);
         this.keptAbsences = this.keptAbsences.slice(0, -1);
         this.section = 'absences';
         if (this.editingId) this.stopEditing();
         const mine = !this.editingId && hasChanges(this.rec.ed) && !isWaiting(this.rec) ? keptOf(this.rec) : null;
-        this.recording = true;
-        this.asking = NOT_ASKING;
-        this.open(this.recordKey(null));
-        this.rec = resume(back);
+        // Its teacher's absences in the list, so its row shows once it is recorded.
+        this.teacherFilter = back.draft.teacherId ?? '';
+        this.filterSearch = null;
+        if (back.making) {
+            // Pressed before the screen last went: brought back as Record absence brings one back
+            // (the absence made, or its save taken back), never as a fresh form to press twice.
+            if (mine) letGo(this.recordKey(null));
+            keep(this.recordKey(null), back);
+            this.startRecording();
+        } else {
+            this.recording = true;
+            this.asking = NOT_ASKING;
+            this.open(this.recordKey(null));
+            this.rec = resume(back);
+            this.focusNext = '[data-panel="record"] h2';
+        }
         this.keepEarlier(mine);
-        this.focusNext = '[data-panel="record"] h2';
     }
 
     /**
@@ -1362,6 +1387,8 @@ export default class KvellLeave extends LightningElement {
      * what can't be saved yet is kept for later; a new one not recorded yet is kept as it is, never sent.
      */
     leaveRecord() {
+        // Nothing open and nothing typed: whatever is kept for a new absence stays kept (SHOW-134).
+        if (!this.recording && !hasChanges(this.rec.ed) && !isWaiting(this.rec)) return;
         if (this.recording) this.finishRecord({ leaving: true });
         // A new absence already sent is in flight: only what was changed after the press is kept,
         // never a pressable form that could make it twice. Once it is made that change goes to it,
