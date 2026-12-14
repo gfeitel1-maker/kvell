@@ -2,7 +2,7 @@
 # Every one must pass on a pull request's latest commit before it merges. The Salesforce dry run is
 # not here: it needs the org's sign-in, so it runs on the Mac (salesforce/skills/deploy-to-org).
 #
-# The screen check runs on GitHub's Mac with Chrome for Testing held at the version in
+# The screen check runs on GitHub's Linux machine with Chrome for Testing held at the version in
 # skills/test/screen-check/approved/chrome-version.txt. When it fails, this run's pictures (every one,
 # with the differences marked) are kept as the artifact "screen-check" for a week, for a builder to look
 # at and, when every change is meant, take as the new approved ones (skills/test/screen-check).
