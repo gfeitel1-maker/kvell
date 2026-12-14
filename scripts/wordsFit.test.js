@@ -2,6 +2,10 @@
  * Words fit in any font (SHOW-174, SHOW-175). A center's computers draw Kvell in their own fonts, some
  * wider than a Mac's, so these are laid out in Chrome with a wide one (Verdana where it exists) standing
  * in for them: a name never breaks inside a word, and the search box shows its words whole.
+ *
+ * On GitHub these run in the screen check's job (ci.yml), on its pinned machine with the pinned Chrome for
+ * Testing (KVELL_CHROME), as the pictures do, never a Chrome that changes under them; the Jest job, which
+ * has neither, leaves this file to it (jest.config.js). On a builder's computer they use its Chrome.
  */
 /* global document */
 const fs = require('fs');
@@ -14,7 +18,7 @@ const KvellSearch = require('c/kvellSearch').default;
 const { smallCenter, MONDAY } = require('../core/preview/testCenters');
 
 const lwc = path.join(__dirname, '..', 'core/screens/lwc');
-const CHROMES = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
+const CHROMES = [process.env.KVELL_CHROME, process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
     '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 const chrome = CHROMES.find((p) => p && fs.existsSync(p));
 const LONG_NAME = 'Alexandria Montgomery-Fitzgeraldine Okoro'; // invented, 40 characters and more
@@ -51,7 +55,6 @@ function layOut({ markup, component, width, box, probe, font = 'Verdana' }) {
     </script></body></html>`);
     const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-extensions', `--user-data-dir=${path.join(dir, 'profile')}`,
         `--window-size=${width},900`, '--virtual-time-budget=2000', '--dump-dom', `file://${page}`];
-    if (process.env.CI) args.unshift('--no-sandbox');
     const run = spawnSync(chrome, args, { encoding: 'utf8', timeout: 30000 });
     fs.rmSync(dir, { recursive: true, force: true });
     const title = /<title>([^<]*)<\/title>/.exec(run.stdout ?? '');
@@ -71,12 +74,14 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
             kvellText: 'Hi', before: '[]', edited: true, changedSinceEdit: true, sentAt: null, sentBy: null, result: ''
         };
         const plain = { ...message, id: 'm-noa', teacherId: 't-noa', edited: false, changedSinceEdit: false };
+        const short = { ...message, id: 'm-bo', teacherId: 't-bo' };
         return markupOf('c-kvell-to-send', KvellToSend, {
             data: {
                 ...data,
                 center: { ...data.center, channels: ['email', 'copy'], defaultChannel: 'email', timeZone: 'America/New_York' },
-                teachers: [...data.teachers, teacher, { id: 't-noa', name: 'Noa Elmstead', role: 'lead', active: true, email: 'noa.elmstead@example.invalid' }],
-                messages: [message, plain]
+                teachers: [...data.teachers, teacher, { id: 't-noa', name: 'Noa Elmstead', role: 'lead', active: true, email: 'noa.elmstead@example.invalid' },
+                    { id: 't-bo', name: 'Bo Ash', role: 'lead', active: true, email: 'bo@example.invalid' }],
+                messages: [message, plain, short]
             },
             today: MONDAY
         });
@@ -100,7 +105,7 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
         const tag = row.querySelector('.kv-tag');
         const place = !tag ? 'no tag' : tag.getBoundingClientRect().top >= what.getBoundingClientRect().bottom - 1 ? 'under' : 'beside';
         return { id: row.dataset.id, split, place, inRow: row.scrollWidth <= row.clientWidth };
-    }) : 'no rows'`;
+    }).sort((a, b) => a.id.localeCompare(b.id)) : 'no rows'`;
 
     test('SHOW-174 on a phone the tag goes under a long name rather than squeeze it, and no word breaks', async () => {
         needChrome();
@@ -108,6 +113,19 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
         expect(markup).toContain(LONG_NAME);
         expect(markup).toContain('Changed since');
         expect(layOut({ markup, component: 'kvellToSend', width: 375, box: 359, probe: PROBE })).toEqual([
+            { id: 'm-bo', split: [], place: 'under', inRow: true },
+            { id: 'm-long', split: [], place: 'under', inRow: true },
+            { id: 'm-noa', split: [], place: 'no tag', inRow: true }
+        ]);
+    }, 60000);
+
+    // At 1440px, To send's list beside its side panel (rows about 660px wide): the long name needs the room,
+    // so its tag goes under; a short one keeps its tag beside it.
+    test('SHOW-174 at a middle width the tag goes under whenever the words need the room, and stays beside short ones', async () => {
+        needChrome();
+        const markup = await toSendMarkup();
+        expect(layOut({ markup, component: 'kvellToSend', width: 1440, box: 1100, probe: PROBE })).toEqual([
+            { id: 'm-bo', split: [], place: 'beside', inRow: true },
             { id: 'm-long', split: [], place: 'under', inRow: true },
             { id: 'm-noa', split: [], place: 'no tag', inRow: true }
         ]);
@@ -116,7 +134,8 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
     test('SHOW-174 with room, the tag stays beside the name', async () => {
         needChrome();
         const markup = await toSendMarkup();
-        expect(layOut({ markup, component: 'kvellToSend', width: 1440, box: 1100, probe: PROBE })).toEqual([
+        expect(layOut({ markup, component: 'kvellToSend', width: 1900, box: 1900, probe: PROBE })).toEqual([
+            { id: 'm-bo', split: [], place: 'beside', inRow: true },
             { id: 'm-long', split: [], place: 'beside', inRow: true },
             { id: 'm-noa', split: [], place: 'no tag', inRow: true }
         ]);
@@ -138,27 +157,29 @@ describe('SHOW-175 the search box shows its words whole', () => {
         return { placeholder, fits: input.scrollWidth <= input.clientWidth, size, ending };
     }`;
 
-    // The boxes Kvell has (the search box's own width): Coverage's 280px column at any width (206px, narrow),
-    // Today's 260px and the other screens' 280px below 1180px (202px, 222px), then the usual 380px (322px).
+    // The boxes Kvell has (the search box's own width): Coverage's heading card, 280px at any width (206px,
+    // narrow); the other heading cards, Today's 260px and the rest 280px below 1180px (202px, 222px), then
+    // their usual 380px (322px); and the title row between 601 and 900px, which has room and keeps full size.
     test.each([
-        [1440, 206, true, '13.6px'],
-        [1024, 206, true, '13.6px'],
-        [1024, 202, false, '13.6px'],
-        [1024, 222, false, '13.6px'],
-        [1440, 322, false, '16px']
-    ])('SHOW-175 at %ipx, in a box %ipx wide (narrow: %s), "Find teachers and rooms" fits whole', async (width, box, narrow, size) => {
+        [1440, 206, 'Coverage\'s card', { card: true, narrow: true }, '13.6px'],
+        [1024, 206, 'Coverage\'s card', { card: true, narrow: true }, '13.6px'],
+        [1024, 202, 'a heading card', { card: true }, '13.6px'],
+        [1024, 222, 'a heading card', { card: true }, '13.6px'],
+        [1440, 322, 'a heading card', { card: true }, '16px'],
+        [800, 360, 'the title row', {}, '16px']
+    ])('SHOW-175 at %ipx, in a box %ipx wide (%s), "Find teachers and rooms" fits whole', async (width, box, where, props, size) => {
         needChrome();
-        const markup = await markupOf('c-kvell-search', KvellSearch, { teachers: [], rooms: [], narrow });
+        const markup = await markupOf('c-kvell-search', KvellSearch, { teachers: [], rooms: [], ...props });
         // Arial, a common font wider than a Mac's, fits whole; Verdana, about the widest there is, may need
         // the last resort in the narrowest boxes: its words end in "…", never cut through a letter.
         expect(layOut({ markup, component: 'kvellSearch', width, box, probe: PROBE, font: 'Arial' })).toEqual({ placeholder: 'Find teachers and rooms', fits: true, size, ending: 'ellipsis' });
         expect(layOut({ markup, component: 'kvellSearch', width, box, probe: PROBE }).ending).toBe('ellipsis');
     }, 60000);
 
-    test('SHOW-175 Coverage\'s heading card, in its narrow column, says so to its search box', () => {
+    test('SHOW-175 Coverage\'s heading card, in its narrow column, says so to its search box, and every heading card says it is one', () => {
         const app = fs.readFileSync(path.join(lwc, 'kvellApp', 'kvellApp.html'), 'utf8');
         const head = app.slice(app.indexOf('class="coverage-head"'));
         expect(head.slice(0, head.indexOf('</c-kvell-heading>'))).toMatch(/<c-kvell-heading narrow /);
-        expect(fs.readFileSync(path.join(lwc, 'kvellHeading', 'kvellHeading.html'), 'utf8')).toMatch(/<c-kvell-search [^>]*narrow=\{narrow\}/);
+        expect(fs.readFileSync(path.join(lwc, 'kvellHeading', 'kvellHeading.html'), 'utf8')).toMatch(/<c-kvell-search [^>]*\bcard\b[^>]*narrow=\{narrow\}/);
     });
 });

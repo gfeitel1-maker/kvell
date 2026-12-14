@@ -132,6 +132,9 @@ test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, 
     expect(job).toContain('approved/chrome-version.txt');
     expect(job).toMatch(/browsers install "chrome@\$version"/);
     expect(job).toContain('KVELL_CHROME=');
+    // The layout tests that measure words in Chrome run here, with that Chrome (SHOW-174, SHOW-175); the
+    // other jobs leave them to it (jest.config.js).
+    expect(job).toMatch(/^\s*run: npx sfdx-lwc-jest -- --maxWorkers=2 scripts\/wordsFit\.test\.js$/m);
     expect(ci).not.toMatch(/macos|defaults write/);
 });
 
