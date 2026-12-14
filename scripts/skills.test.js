@@ -26,7 +26,7 @@ const all = [...sectionSkills, ...partSkills];
 
 function walk(dir) {
     return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-        if (['node_modules', '.git', '.claude', '.sf', '.sfdx', 'coverage', 'dist', 'public', '.wrangler'].includes(e.name)) return [];
+        if (['node_modules', '.git', '.claude', '.sf', '.sfdx', 'coverage', 'dist', 'public', '.wrangler', 'target'].includes(e.name)) return [];
         const full = path.join(dir, e.name);
         return e.isDirectory() ? walk(full) : [full];
     });
