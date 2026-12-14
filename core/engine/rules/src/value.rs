@@ -367,6 +367,38 @@ impl Value {
     }
 }
 
+/// Digits in base 2, 8 or 16 as the nearest number, rounded as JavaScript rounds them (to nearest, ties
+/// to even), however many digits there are: past 2^53 a plain fold would round at every step.
+fn whole_in_radix(digits: &str, radix: u32) -> f64 {
+    let width = radix.trailing_zeros();
+    let mut bits: Vec<bool> = Vec::new();
+    for c in digits.chars() {
+        let d = c.to_digit(radix).unwrap_or(0);
+        for k in (0..width).rev() {
+            let bit = d >> k & 1 == 1;
+            if bit || !bits.is_empty() {
+                bits.push(bit);
+            }
+        }
+    }
+    if bits.len() <= 53 {
+        return bits
+            .iter()
+            .fold(0.0, |n, &b| n * 2.0 + f64::from(u8::from(b)));
+    }
+    let mut mantissa = bits[..53].iter().fold(0u64, |n, &b| n << 1 | u64::from(b));
+    let half = bits[53];
+    let rest = bits[54..].iter().any(|&b| b);
+    if half && (rest || mantissa & 1 == 1) {
+        mantissa += 1;
+    }
+    let shift = (bits.len() - 53) as i32;
+    if shift > 1023 {
+        return f64::INFINITY;
+    }
+    mantissa as f64 * 2f64.powi(shift)
+}
+
 /// Text read as a number: blank is zero; digits with an optional sign, point and exponent; 0x, 0o and 0b
 /// whole numbers; Infinity; anything else isn't a number.
 pub fn text_to_number(s: &str) -> f64 {
@@ -386,9 +418,7 @@ pub fn text_to_number(s: &str) -> f64 {
             if rest.is_empty() || !rest.chars().all(|c| c.is_digit(radix)) {
                 return f64::NAN;
             }
-            return rest.chars().fold(0.0, |n, c| {
-                n * radix as f64 + c.to_digit(radix).unwrap_or(0) as f64
-            });
+            return whole_in_radix(rest, radix);
         }
     }
     let (sign, body) = match t.as_bytes()[0] {
@@ -599,5 +629,22 @@ mod tests {
         assert!(Value::Number(9.0).lt(&text("10")));
         assert_eq!(Value::Undefined.compare(&text("a")), None);
         assert!(!Value::Undefined.le(&Value::Undefined));
+    }
+
+    #[test]
+    fn hex_past_2_to_the_53_rounds_as_javascript_rounds_it() {
+        assert_eq!(text_to_number("0x200000000000011"), 2f64.powi(57) + 32.0);
+        assert_eq!(text_to_number("0x200000000000010"), 2f64.powi(57));
+        assert_eq!(text_to_number("0x200000000000030"), 2f64.powi(57) + 64.0);
+        assert_eq!(text_to_number("0x1fffffffffffff"), 9007199254740991.0);
+        assert_eq!(text_to_number("0b101"), 5.0);
+        assert_eq!(
+            text_to_number(&format!("0x{}", "f".repeat(300))),
+            f64::INFINITY
+        );
+        assert_eq!(
+            text_to_number(&format!("0x{}", "f".repeat(256))),
+            f64::INFINITY
+        );
     }
 }

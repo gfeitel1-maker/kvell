@@ -15,8 +15,10 @@ use crate::value::{Object, Value, text_to_number};
 /// cleanly here rather than running the rules (and the WebAssembly's stack) out of room.
 pub const MAX_DEPTH: usize = 64;
 
-/// JSON read into values, as strictly as JSON.parse reads it (no "+1", "01" or "1."), nested at most
-/// `MAX_DEPTH` deep. Err says where it stopped.
+/// JSON read into values, refusing what JSON.parse refuses: loose numbers ("+1", "01", "1."), a control
+/// character unescaped inside text, a \u escape that isn't four hex digits, anything after the value;
+/// and, beyond JSON.parse, anything nested more than `MAX_DEPTH` deep. A lone half of a UTF-16 pair is read
+/// as U+FFFD (a deliberate difference, core/engine/rules/cases/README.md). Err says where it stopped.
 pub fn parse(src: &str) -> Result<Value, String> {
     let mut p = Parser {
         s: src.as_bytes(),
@@ -180,6 +182,10 @@ impl Parser<'_> {
             .src
             .get(self.i..self.i + 4)
             .ok_or("JSON: short \\u escape")?;
+        // Exactly four hex digits: from_str_radix alone would take "+abc".
+        if !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("JSON: bad \\u escape".to_string());
+        }
         self.i += 4;
         u32::from_str_radix(h, 16).map_err(|_| "JSON: bad \\u escape".to_string())
     }
@@ -190,6 +196,10 @@ impl Parser<'_> {
         loop {
             let start = self.i;
             while self.i < self.s.len() && self.s[self.i] != b'"' && self.s[self.i] != b'\\' {
+                // A control character must be escaped inside JSON text, as JSON.parse holds it.
+                if self.s[self.i] < 0x20 {
+                    return self.fail("a control character in text");
+                }
                 self.i += 1;
             }
             out.push_str(&self.src[start..self.i]);
@@ -371,6 +381,22 @@ mod tests {
         for fine in ["0", "-0", "10", "1.5", "1e3", "1E-3", "-0.25e+2"] {
             assert!(parse(fine).is_ok(), "{fine} was refused");
         }
+    }
+
+    #[test]
+    fn text_is_read_as_strictly_as_json_parse_reads_it() {
+        for loose in [
+            "\"a\nb\"",
+            "\"a\tb\"",
+            "\"\u{1}\"",
+            r#""\u+abc""#,
+            r#""\u-abc""#,
+            r#""\u12""#,
+            r#""\uzzzz""#,
+        ] {
+            assert!(parse(loose).is_err(), "{loose:?} was read");
+        }
+        assert_eq!(parse(r#""a\tb\u00e9""#).unwrap().to_text(), "a\tbé");
     }
 
     #[test]
