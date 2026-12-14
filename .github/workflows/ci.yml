@@ -40,7 +40,8 @@ jobs:
 
   rust:
     # Kvell's engine in Rust (core/engine; the Rust plan, D166, D167): its formatter, its checker with
-    # every warning an error, and its tests, on the Rust that core/engine/rust-toolchain.toml names.
+    # every warning an error, its tests, and a WebAssembly build check, on the Rust that
+    # core/engine/rust-toolchain.toml names.
     name: Rust engine
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -60,10 +61,14 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             core/engine/target/
-          key: rust-${{ runner.os }}-${{ hashFiles('core/engine/rust-toolchain.toml', 'core/engine/Cargo.lock') }}
+          # A change to the code builds on the last cache for the same Rust and crates, and saves its own.
+          key: rust-${{ runner.os }}-${{ hashFiles('core/engine/rust-toolchain.toml', 'core/engine/Cargo.lock') }}-${{ hashFiles('core/engine/**/*.rs') }}
+          restore-keys: rust-${{ runner.os }}-${{ hashFiles('core/engine/rust-toolchain.toml', 'core/engine/Cargo.lock') }}-
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # The rules reach the screens as WebAssembly (step 2), so the crate must build for it.
+      - run: cargo check --workspace --target wasm32-unknown-unknown --locked
 
   screens:
     # The screen check (D164) on GitHub's Mac, with Chrome held at the version the approved pictures

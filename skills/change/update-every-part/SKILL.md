@@ -32,7 +32,8 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    - "Lint, tests and build": `npm run lint`, the full Jest suite with its coverage minimums (the
      screens, the rules, the door, Salesforce's files, the skills and the menu), the Node tests of one
      computer, Cloudflare and the AI connector, and `npm run -s build:all` (step 3 again).
-   - "Rust engine": `cargo fmt`, `cargo clippy` (every warning an error) and `cargo test` in `core/engine`.
+   - "Rust engine": `cargo fmt`, `cargo clippy` (every warning an error), `cargo test` and a WebAssembly
+     `cargo check` in `core/engine`.
    - "Screen check", on GitHub's Mac: pictures of the main screens against the approved ones. A failure
      is read and accepted from the run's pictures ([screen-check](../../test/screen-check/SKILL.md)).
 

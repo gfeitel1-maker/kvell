@@ -106,7 +106,8 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
    `.github/workflows/ci.yml`: lint, the tests with their coverage, the Node tests of one computer,
    Cloudflare and the connector, `npm run build:all`, Rust's checks of `core/engine`, and the screen check on GitHub's Mac). A copy kept
    off GitHub runs each `run:` command in that file from Kvell's folder (`npm install` once first) instead,
-   the Rust ones from `core/engine`.
+   the Rust ones from `core/engine`, which need [rustup](https://rustup.rs) installed: the folder's
+   `rust-toolchain.toml` has it fetch the right Rust.
 
    All must pass on the latest commit. Never delete, skip or weaken a test to get there; if a test is in the way, tell
    the person what it protects and ask.

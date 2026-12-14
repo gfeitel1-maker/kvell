@@ -62,8 +62,7 @@ Paths here are relative to the kvell repo (or the worktree you are in).
   `scripts/protocol.test.js` fails the build otherwise. A new or changed behaviour updates the
   spec in the wiki, the protocol and its tests together.
 - Run tests with limited workers: `npx sfdx-lwc-jest -- --maxWorkers=2`. Lint: `npm run lint`.
-- The rules' engine in Rust (`core/engine`, the Rust plan in the wiki) runs `cargo` from that folder, so
-  its pinned Rust (`rust-toolchain.toml`) and its two-job limit for the shared Mac (`.cargo/config.toml`) apply.
+- Rust (`core/engine`): run `cargo` from that folder, so its pinned Rust and two-job limit apply.
 - How to deploy to the `kvell` org: `salesforce/skills/deploy-to-org/SKILL.md`.
 - Kvell is one repository in four parts (D145): `core/` (the same everywhere: screens, rules, the
   door), then `salesforce/`, `windows/` and `cloudflare/`, each holding only what is true of it alone.
