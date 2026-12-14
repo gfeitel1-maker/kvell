@@ -1701,7 +1701,17 @@ export function standInFor(data, date, teacherId) {
         const later = (work) => {
             let value;
             let done = false;
-            return { enumerable: true, get: () => (done ? value : ((done = true), (value = work()))) };
+            // Kept only once worked out: a day the rules can't plan throws again on every read.
+            return {
+                enumerable: true,
+                get: () => {
+                    if (!done) {
+                        value = work();
+                        done = true;
+                    }
+                    return value;
+                }
+            };
         };
         const answer = { allDay: absentAllDay(data, date, teacherId), covers: standInCovers(data, date, teacherId) };
         Object.defineProperties(answer, {

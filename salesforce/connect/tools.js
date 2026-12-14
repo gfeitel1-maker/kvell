@@ -15,7 +15,7 @@ import { placeName, coverPlaceId, coverPlaceFields, compareNames } from 'c/cover
 import { roundUp } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
 import { acceptPlan, alreadyAbsent, draftOf, timeErrors, shortDate, datesText, isNew } from 'c/kvellAcceptPlan';
-import { isDate, fullDate, longDate, addDays, weekdayOf, toMinutes } from 'c/kvellDateTime';
+import { isDate, fullDate, longDate, addDays, weekdayOf, toMinutes, timeWords } from 'c/kvellDateTime';
 import { KvellAnswer } from './session.js';
 import { NoAnswer } from './salesforce.js';
 
@@ -223,7 +223,14 @@ async function stretchOptions(session, args) {
         if (room.active === false) throw new Refusal(`${room.name.trim()} isn't an active ${word('program', data.words)}, so nobody can cover it.`);
         if (!running) throw new Refusal(`${room.name.trim()} doesn't run on ${shortDate(date)}, so nobody can cover it then.`);
     } else if (!room.active) throw new Refusal(`${room.name.trim()} isn't an active ${word('room', data.words)}, so nobody can cover it.`);
-    return { date, room, start, end, data, options: coverFor(data, date, room.id, start, end).options };
+    // R14, R11: a stretch the rules refuse is refused in words, never listed as nobody.
+    const { refused, options } = coverFor(data, date, room.id, start, end);
+    if (refused) {
+        throw new Refusal(timeWords(refused) ?? (room.kind === 'program'
+            ? `${room.name.trim()} doesn't run on ${shortDate(date)}, so nobody can cover it then.`
+            : `${room.name.trim()} isn't an active ${word('room', data.words)}, so nobody can cover it.`));
+    }
+    return { date, room, start, end, data, options };
 }
 
 async function readCoverOptions(session, args) {

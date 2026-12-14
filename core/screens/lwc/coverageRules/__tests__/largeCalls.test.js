@@ -75,4 +75,14 @@ describe('R38 a stand-in for an absent teacher, in one call: whether they are ou
         expect(first.pieces).toBe(first.pieces);
         expect(standInFor(smallCenter({ absences: [OUT] }), MONDAY, 't-ana')).not.toBe(first);
     });
+
+    test('R38 a day the rules can\'t plan throws each time its stand-in is read, never an empty answer after', () => {
+        const data = smallCenter({ absences: [OUT], center: { ...smallCenter().center, openTime: 'seven' } });
+        const answer = standInFor(data, MONDAY, 't-ana');
+        expect(() => standInPieces(data, MONDAY, 't-ana')).toThrow('Not a time: seven');
+        for (const part of ['pieces', 'options']) {
+            expect(() => answer[part]).toThrow('Not a time: seven');
+            expect(() => answer[part]).toThrow('Not a time: seven');
+        }
+    });
 });
