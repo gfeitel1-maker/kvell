@@ -2,7 +2,7 @@
  * The rules in Rust held to the answers the rules in JavaScript gave, recorded before they were removed
  * (the Rust plan, step 2c).
  *
- *   node core/engine/compare/compare.mjs [--centers 1000] [--seeds 1,2,3 | --seed 12345] [--wasm path/to/kvell_engine_wasm.wasm] [--record [--accept-changes]]
+ *   node core/engine/compare/compare.mjs [--centers 1000] [--seeds 1,2,3 | --seed 12345] [--wasm path/to/kvell_engine_wasm.wasm] [--record [--accept-changes]] [--against path/to/coverageRules.mjs]
  *
  * First every case file (core/engine/rules/cases) through the WebAssembly build, as the screens ask it
  * (names put in order by the page's own collator). Then, for each seed, random made-up centers
@@ -20,14 +20,20 @@
  * What a center was asked is only what comes from the center and the random streams, never from an
  * answer: a question asked about an answer (a plan's status, a problem's subjects, a list of options
  * grouped) counts among that question's answers, and the choices made about answers come from a
- * stream of their own. So a changed answer always shows as a changed answer; "the questions asked no
+ * stream of their own, one per center, so a change at one center moves no other center's. So a changed
+ * answer always shows as a changed answer, at the centers it changed; "the questions asked no
  * longer match" means centers.mjs or this file changed what they ask, and the recording can't say
  * anything until they are put back.
  *
  * `--record` writes the recording again, from Rust alone, only for a deliberate change to the rules. It
- * lists every center and question whose answers changed, and writes nothing if any did, or if the
- * questions asked changed, unless `--accept-changes` is given too: then the pull request says which
- * answers changed and why.
+ * lists every center and question whose answers changed, and writes nothing if any did, unless
+ * `--accept-changes` is given too: then it ends by saying how many answers it accepted, and the pull
+ * request says which changed and why. If the questions asked changed, it writes nothing, even with
+ * `--accept-changes`: put them back first.
+ *
+ * `--against` also asks every question of the rules in JavaScript at that path and fails on any answer
+ * that differs (but for the misshapen-records difference above). againstJavaScript.mjs runs it, to
+ * check the recording again; it is not part of CI.
  *
  * Any other seed has no recording: it is asked to find a question that breaks the engine (a `stopped`
  * error), which fails the run, and nothing else is compared (the nightly run, compare-nightly.yml).
@@ -40,7 +46,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { startEngine, startEngineNow, encode, decode } from '../../screens/lwc/kvellEngine/kvellEngine.js';
@@ -63,6 +69,13 @@ const wasmPath = flag('wasm', path.join(root, 'core/engine/target/wasm32-unknown
 const record = process.argv.includes('--record');
 const acceptChanges = process.argv.includes('--accept-changes');
 const RECORDED = path.join(here, 'recorded.json');
+// The rules in JavaScript, when the answers are checked against them too (againstJavaScript.mjs).
+const againstPath = flag('against', null);
+const js = againstPath ? await import(pathToFileURL(path.resolve(againstPath)).href) : null;
+const ALLOWED = 'throws {"name":"TypeError","kind":null}'; // Rust's refusal of a list sent as text
+const allowed = {};
+let checkedAgainstJs = 0;
+let breaksNow = [];
 const recorded = fs.existsSync(RECORDED) ? JSON.parse(fs.readFileSync(RECORDED, 'utf8')) : { seeds: {} };
 const bytes = fs.readFileSync(wasmPath);
 let engine = await startEngine(bytes);
@@ -127,6 +140,15 @@ function compare(where, page, question, args, held, fromAnswer = false) {
         page.answers[question].push(have);
     }
     if (page.shown[question].length < 3) page.shown[question].push(`${question}(${written.length > 600 ? `${written.slice(0, 600)}…` : written})\n    ${have.length > 600 ? `${have.slice(0, 600)}…` : have}`);
+    if (js) {
+        const want = outcome(() => js[question](...args));
+        checkedAgainstJs++;
+        if (want !== have) {
+            // Misshapen records: a list sent as text, which Rust refuses (cases/README.md).
+            if (breaksNow.length && breaksNow.every((b) => b === 'listAsText') && have === ALLOWED) allowed[question] = (allowed[question] ?? 0) + 1;
+            else differences.push({ ...difference(where, question, written, want, have), expected: 'JavaScript' });
+        }
+    }
     if (have.startsWith('stopped')) {
         broken++;
         differences.push({ where, question, args: written.slice(0, 2000), expected: 'Expected', want: 'an answer or a refusal', rust: have });
@@ -173,12 +195,14 @@ let checkedCenters = 0;
 for (const seed of seeds) {
     const rc = randomFrom(seed); // the centers
     const r = randomFrom((seed ^ 0x9e3779b9) >>> 0); // the questions asked about them
-    const ra = randomFrom((seed ^ 0x85ebca6b) >>> 0); // the choices made about their answers, which never move r
     for (let n = 0; n < centers; n++) {
+        // The choices made about this center's answers: its own stream, which never moves r or another center's.
+        const ra = randomFrom(createHash('sha256').update(`${seed} ${n}`).digest().readUInt32LE(0));
         const first = rc.pick(STARTS);
         const data = centerFrom(rc, first, DAYS);
         const breaks = rc.chance(0.1) ? misshape(rc, data) : [];
         if (breaks.length) misshapen++;
+        breaksNow = breaks;
         const where = `seed ${seed}, center ${n}${breaks.length ? ` (misshapen: ${breaks.join(', ')})` : ''}`;
         const page = sheet();
         try {
@@ -287,6 +311,7 @@ if (unasked.length) differences.push({ where: 'coverage', question: unasked.join
 const rare = Object.entries(seen).filter(([, n]) => n < 20);
 if (centers * seeds.length >= 500 && rare.length) differences.push({ where: 'the made-up centers', question: rare.map(([k]) => k).join(', '), args: '', want: 'at least 20 times', rust: rare.map(([, n]) => n).join(', ') });
 if (broken) console.log(`${broken} questions stopped the engine.`);
+if (js) console.log(`${checkedAgainstJs} answers checked against the rules in JavaScript (${path.basename(againstPath)}): ${differences.length} differences; lists sent as text that Rust refused (allowed): ${Object.entries(allowed).map(([q, k]) => `${q} ${k}`).join(', ') || 'none'}.`);
 const recordedSeeds = seeds.filter((seed) => recorded.seeds[seed]);
 if (recordedSeeds.length) console.log(`${checkedCenters} centers of seeds ${recordedSeeds.join(', ')} compared with the recorded answers.`);
 if (recordedSeeds.length && JSON.stringify(recorded.questions) !== JSON.stringify(QUESTIONS)) drifted.push('the list of questions');
@@ -301,8 +326,11 @@ if (drifted.length) {
 }
 if (record) {
     if (differences.length) console.log('\nNot recorded: the run failed (below).');
-    else if ((changed.length || drifted.length) && !acceptChanges) {
-        console.log('\nNot recorded: answers or questions differ from the recording (listed above). If every one is a change meant to the rules, record with --accept-changes too, and say in the pull request which answers changed and why.');
+    else if (drifted.length) {
+        console.log('\nNot recorded, even with --accept-changes: the questions asked differ from the recording (listed above). centers.mjs or compare.mjs changed what they ask; put them back, then record.');
+        process.exit(1);
+    } else if (changed.length && !acceptChanges) {
+        console.log('\nNot recorded: answers differ from the recording (listed above). If every one is a change meant to the rules, record with --accept-changes too, and say in the pull request which answers changed and why.');
         process.exit(1);
     } else {
         const file = {
@@ -312,7 +340,8 @@ if (record) {
         };
         fs.writeFileSync(RECORDED, `${JSON.stringify(file, null, 0).replace(/("seeds":\{|\],)/g, '$1\n')}\n`);
         console.log(`Recorded ${Object.values(lines).reduce((t, l) => t + l.length, 0)} centers: ${path.relative(root, RECORDED)}.`);
-        console.log('No differences.');
+        if (changed.length) console.log(`Accepted ${changed.length} changed answers, at ${new Set(changed.map((c) => c.where)).size} centers (listed above): say in the pull request which and why.`);
+        else console.log('No answers changed.');
         process.exit(0);
     }
 } else if (drifted.length) {
