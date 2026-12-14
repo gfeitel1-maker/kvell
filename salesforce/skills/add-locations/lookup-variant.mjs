@@ -24,14 +24,16 @@ const whole = flag === '--whole';
 const source = path.join(repo, 'salesforce/force-app/main/default');
 const target = path.join(out, 'salesforce/force-app/main/default');
 mkdirSync(target, { recursive: true });
-// The screens live in core/screens, a second package folder: the whole variant takes them too, the other none.
+// The other package folders (the screens in core/screens, the door cases in core/door/cases): the whole
+// variant takes every one sfdx-project.json lists, the other none (salesforce/lookupVariant.test.js).
 const project = JSON.parse(readFileSync(path.join(repo, 'sfdx-project.json'), 'utf8'));
-if (!whole) project.packageDirectories = project.packageDirectories.filter((d) => d.path !== 'core/screens');
+const others = project.packageDirectories.map((d) => d.path).filter((p) => p !== 'salesforce/force-app');
+if (!whole) project.packageDirectories = project.packageDirectories.filter((d) => d.path === 'salesforce/force-app');
 writeFileSync(path.join(out, 'sfdx-project.json'), JSON.stringify(project, null, 2));
 cpSync(path.join(repo, '.forceignore'), path.join(out, '.forceignore'));
 if (whole) {
     cpSync(source, target, { recursive: true });
-    cpSync(path.join(repo, 'core/screens'), path.join(out, 'core/screens'), { recursive: true });
+    for (const p of others) cpSync(path.join(repo, p), path.join(out, p), { recursive: true });
 }
 
 const shared = [];

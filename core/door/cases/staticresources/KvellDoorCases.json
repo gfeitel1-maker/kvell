@@ -1,12 +1,12 @@
 {
-    "about": "One table of cases for Kvell's door, run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made. Every name is invented.",
+    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made; '$made.<ref>' names the record an earlier change made for that step's ref. Every name is invented.",
     "users": { "u1": "Dana", "u2": "Jordan" },
     "records": {
         "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday" }],
         "ageGroups": [{ "Id": "g1", "Name": "Toddlers", "Children_Per_Teacher__c": 4 }, { "Id": "g2", "Name": "Twos", "Children_Per_Teacher__c": 6 }],
         "rooms": [{ "Id": "r1", "Name": "Toddlers 1", "Active__c": true, "Child_Count__c": 8 }, { "Id": "r2", "Name": "Twos 2", "Active__c": true, "Child_Count__c": 12 }],
         "roomAgeGroups": [{ "Id": "l1", "Room__c": "r1", "Age_Group__c": "g1" }],
-        "teachers": [{ "Id": "t1", "Name": "Ana Example", "Role__c": "Lead", "Active__c": true }, { "Id": "t2", "Name": "Cara Float", "Role__c": "Float", "Active__c": true }],
+        "teachers": [{ "Id": "t1", "Name": "Ana Example", "Role__c": "Lead", "Active__c": true }, { "Id": "t2", "Name": "Cara Float", "Role__c": "Float", "Active__c": true }, { "Id": "t3", "Name": "Lee Example", "Role__c": "Lead", "Active__c": true }],
         "usualBlocks": [{ "Id": "b1", "Teacher__c": "t2", "Kind__c": "On Shift", "Weekday__c": "Monday", "Start_Time__c": "07:00:00.000Z", "End_Time__c": "18:00:00.000Z" }],
         "absences": [],
         "covers": [{ "Id": "cv1", "Teacher__c": "t1", "Program__c": "p1", "Date__c": "2026-12-12", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" }, { "Id": "cv2", "Teacher__c": "t2", "Program__c": "p1", "Date__c": "2026-12-19", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" }],
@@ -49,7 +49,7 @@
                     { "op": "cover", "ref": "cover1", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "12:30", "end": "17:30", "standsInFor": "t1" }
                 ] } }
             ],
-            "change": { "label": "Removed a cover", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "new-3" }] },
+            "change": { "label": "Removed a cover", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "$made.cover0" }] },
             "answer": { "ok": false, "kind": "refused", "message": "Cara Float is in Ana Example's place on Mon, Dec 7, so their covers that day come off together. To take them out, choose \"Take Cara Float out of Ana Example's place\" in Coverage or in Cara Float's week. Nothing was saved." },
             "counts": { "covers": 4 }
         },
@@ -62,7 +62,7 @@
                     { "op": "cover", "ref": "cover1", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "12:30", "end": "17:30", "standsInFor": "t1" }
                 ] } }
             ],
-            "change": { "label": "Removed a cover", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "new-3" }, { "op": "delete", "o": "Kvell_Cover__c", "id": "new-4" }] },
+            "change": { "label": "Removed a cover", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "$made.cover0" }, { "op": "delete", "o": "Kvell_Cover__c", "id": "$made.cover1" }] },
             "answer": { "ok": true },
             "counts": { "covers": 2 }
         },
@@ -137,9 +137,15 @@
             "answer": { "ok": false, "kind": "refused", "message": "\"9am\" isn't a time. Use hours and minutes, like 09:30." }
         },
         {
-            "name": "ACT-7 a teacher no longer in Kvell is refused",
-            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t9", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
+            "name": "ACT-7 a teacher removed outside Kvell since the records were read is refused",
+            "gone": ["t3"],
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t3", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
             "answer": { "ok": false, "kind": "refused", "message": "That teacher is no longer available." }
+        },
+        {
+            "name": "HIST-21 refused: a cover of a teacher no record has, or ever had, in the same words as another location's",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t9", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "That belongs to another location. Nothing was saved." }
         },
         {
             "name": "HIST-19 a cover made as a plain record is refused",

@@ -67,7 +67,7 @@ it are `kvellSalesforceApp` and `kvellTimeOffPage`, which call it by name, and `
 - **Reading and saving:** `core/door/memoryDoor.js` shows all of it in JavaScript, and is the one to
   follow; on one computer and on Cloudflare it is the door itself, saved to SQLite after each change
   (`core/door/kept.js`, used by `windows/store.mjs` and `cloudflare/place.js`).
-  `scripts/doorCases.json` is the test: the new one must answer every case the same (the Kvell file's own are in `kvellFile`'s tests).
+  `core/door/cases/staticresources/KvellDoorCases.json` is the test: the new one must answer every case the same (the Kvell file's own are in `kvellFile`'s tests).
 - **The Kvell file:** give `kvellFile` the four things its first comment lists, and the center's own
   file opens there.
 - **Email and the form:** `KvellRequestEmail` and `KvellTimeOffForm` (Apex, in

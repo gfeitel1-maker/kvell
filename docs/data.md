@@ -135,7 +135,7 @@ to the door, the records read again, and the messages it calls for drafted and s
 a time. Where it is sent is an adapter: Aura in `kvellSalesforceApp`, REST in the connector
 (`salesforce/connect/session.js`), and the in-memory door (`core/door/memoryDoor.js`) in the preview and the
 tests; on one computer and on Cloudflare, `kvellSalesforceApp`'s same calls reach that door through `core/door/host.js`. The in-memory door holds Salesforce-shaped records and refuses what KvellDoor refuses; one
-table of cases (`scripts/doorCases.json`) checks it.
+table of cases (`core/door/cases/staticresources/KvellDoorCases.json`, run against both doors) checks it.
 
 ## Rules input
 
