@@ -66,6 +66,19 @@ describe('SHOW-134 LEAVE-16 Record absence opened afresh over a new absence not 
         expect(note(el)).toBe(DOV_KEPT);
     });
 
+    test('LEAVE-16 SHOW-134 opened afresh twice over absences not saved: both kept, the latest said first, each brought back in turn', async () => {
+        const el = render();
+        await typed(el, false);
+        el.teacherId = 't-ana';
+        await flush();
+        await setField($(el, '[data-panel="record"]'), '[data-field="date"]', '2026-12-08');
+        el.recordAbsence = { date: MONDAY, reason: 'Sick' };
+        await flush();
+        expect(note(el)).toBe("Ana Example's absence on Tue, Dec 8 isn't recorded yet. Bring it back to finish it.");
+        await click(el, '.note [data-action="bring-back"]');
+        expect([chosen(el), note(el)]).toEqual(['t-ana', DOV_KEPT]);
+    });
+
     test('LEAVE-16 SHOW-134 the earlier absence kept survives leaving the screen and coming back', async () => {
         const el = render();
         await typed(el, false);
