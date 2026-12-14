@@ -8,28 +8,45 @@ const rulesDoc = fs.readFileSync(path.join(root, 'docs/rules.md'), 'utf8');
 const kindsSection = rulesDoc.slice(rulesDoc.indexOf('## Problem kinds'));
 const documented = [...kindsSection.matchAll(/^\| ([a-z][a-zA-Z]+) \| R/gm)].map((m) => m[1]);
 
-// What the rules answer in their cases (core/engine/rules/cases), the answers the rules in Rust are held to:
-// every problem kind a plan reports, and every reason a need is unknown.
+// What the rules in Rust report when asked every one of their cases (core/engine/rules/cases), as the
+// build every part ships: every problem kind a plan reports, and every reason a need is unknown.
 const CASES = path.join(root, 'core/engine/rules/cases');
-const answered = { kinds: new Set(), needUnknown: new Set() };
-const look = (x) => {
-    if (Array.isArray(x)) return x.forEach(look);
-    if (!x || typeof x !== 'object') return;
-    if (Array.isArray(x.problems)) for (const p of x.problems) if (p?.kind) answered.kinds.add(p.kind);
-    if (typeof x.needUnknown === 'string') answered.needUnknown.add(x.needUnknown);
-    Object.values(x).forEach(look);
-};
-for (const f of fs.readdirSync(CASES).filter((n) => n.endsWith('.json'))) for (const c of JSON.parse(fs.readFileSync(path.join(CASES, f), 'utf8')).cases) look(c.answer);
+function reported() {
+    const { startEngineNow, decode } = require('../core/screens/lwc/kvellEngine/kvellEngine');
+    const engine = startEngineNow(require('../core/engine/wasm/compiled').default);
+    const found = { kinds: new Set(), needUnknown: new Set() };
+    const look = (x) => {
+        if (Array.isArray(x)) return x.forEach(look);
+        if (!x || typeof x !== 'object') return;
+        if (Array.isArray(x.problems)) for (const p of x.problems) if (p?.kind) found.kinds.add(p.kind);
+        if (typeof x.needUnknown === 'string') found.needUnknown.add(x.needUnknown);
+        Object.values(x).forEach(look);
+    };
+    for (const f of fs.readdirSync(CASES).filter((n) => n.endsWith('.json'))) {
+        const { centers, cases } = JSON.parse(fs.readFileSync(path.join(CASES, f), 'utf8'));
+        for (const c of cases) {
+            try {
+                look(engine.ask(c.ask, ...c.with.map((a) => decode(a?.$center ? centers[a.$center] : a))));
+            } catch {
+                // A refusal reports no problem.
+            }
+        }
+    }
+    return found;
+}
 
 describe('every problem kind is explained', () => {
-    test('the rules page lists every problem kind the rules report in their cases, and no other', () => {
-        expect([...documented].sort()).toEqual([...answered.kinds].sort());
+    const found = reported();
+
+    test('the rules page lists every problem kind the rules report, and no other', () => {
+        expect(found.kinds.size).toBeGreaterThan(10);
+        expect([...documented].sort()).toEqual([...found.kinds].sort());
     });
 
-    test('the tests\' lists of problem kinds and of reasons a need is unknown are the rules\' own', async () => {
+    test('the tests\' lists of problem kinds and of reasons a need is unknown are the ones the rules report', () => {
         const { PROBLEM_KINDS, NEED_UNKNOWN_REASONS } = require('../core/preview/testRules');
-        expect([...PROBLEM_KINDS].sort()).toEqual([...documented].sort());
-        expect([...NEED_UNKNOWN_REASONS].sort()).toEqual([...answered.needUnknown].sort());
+        expect([...PROBLEM_KINDS].sort()).toEqual([...found.kinds].sort());
+        expect([...NEED_UNKNOWN_REASONS].sort()).toEqual([...found.needUnknown].sort());
     });
 });
 

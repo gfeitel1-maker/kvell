@@ -30,6 +30,9 @@
  *
  * Names are put in order by the page's own language support (R35), as they always were: the rules ask
  * the page (`compareNames` below, and text's own `localeCompare`) whenever they compare two names.
+ * Both name English ('en'), never the browser's or the computer's own language, so every page puts
+ * names in the same order; the order still comes from the page's language data (ICU), which is why
+ * the checks run on one pinned Node version (.github/workflows/ci.yml).
  */
 const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
@@ -92,7 +95,7 @@ function pageSide() {
         imports: {
             env: {
                 kvell_compare_names: (a, aLen, b, bLen) => compareNames(read(a, aLen), read(b, bLen)),
-                kvell_compare_text: (a, aLen, b, bLen) => read(a, aLen).localeCompare(read(b, bLen))
+                kvell_compare_text: (a, aLen, b, bLen) => read(a, aLen).localeCompare(read(b, bLen), 'en')
             }
         },
         engine(instance) {

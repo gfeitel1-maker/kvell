@@ -243,7 +243,8 @@ mod tests {
                 ),
                 "checkTimes" => Ok(check_times(&arg(0), &arg(1)).map_or(Value::Null, Value::from)),
                 "splitDates" => Ok(crate::value::list(crate::records::split_dates(&arg(0)))),
-                _ => continue, // todayIn: the rules in Rust never ask the time zone
+                "todayIn" => continue, // the rules in Rust never ask the time zone
+                other => panic!("dateHelpers.json asks {other}, a helper this test doesn't know"),
             };
             asked += 1;
             let want = if case.get("throws").is_undefined() {

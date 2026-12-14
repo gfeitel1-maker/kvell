@@ -25,9 +25,8 @@ global.mockCalledFromTest = (stack) => {
     return Boolean(first) && /\/__tests__\/|\/scripts\/[^/]+\.test\.js/.test(first);
 };
 
-// The rules as the tests ask them (core/preview/testRules): the rules in Rust, through their doorway or directly.
-jest.mock('kvell-test/testRules', () => {
-    const real = jest.requireActual('kvell-test/testRules');
+/** The rules' questions in `real` (a module), each wrapped to note the calls a test makes itself. */
+global.mockWrapRules = (real) => {
     const names = require('./questions');
     const remember = (value, call, seen = 0) => {
         if (value === null || typeof value !== 'object' || global.mockAnswers.has(value) || seen > 50000) return seen;
@@ -58,7 +57,14 @@ jest.mock('kvell-test/testRules', () => {
         };
     }
     return wrapped;
-});
+};
+
+// The rules as the tests ask them: through their doorway (c/kvellRules), or through core/preview/testRules,
+// which offers the doorway's calls and the smaller questions asked of the rules directly. A call testRules
+// passes on to the doorway is noted once, as the test's call to testRules: the doorway's wrapper sees
+// testRules's, not the test, as its caller.
+jest.mock('kvell-test/testRules', () => global.mockWrapRules(jest.requireActual('kvell-test/testRules')));
+jest.mock('c/kvellRules', () => global.mockWrapRules(jest.requireActual('c/kvellRules')));
 
 let sinceExpect = 0; // the first call made after the last expect
 

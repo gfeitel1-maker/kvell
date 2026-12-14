@@ -92,6 +92,9 @@ const OPEN_ALL_DAY = {
     specialDays: []
 };
 
+// The two helpers below are the tests' own, built on planDay: the rules in Rust have no such
+// question, so each plans a small made-up center and reads the answer from its plan.
+
 /**
  * R6: the teachers a room needs for `children` at a minute of the day, from its age groups (a Map by
  * id): the need the plan gives that minute, in a center open all day; null when it can't be known.

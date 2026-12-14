@@ -2,7 +2,7 @@
  * The rules in Rust held to the answers the rules in JavaScript gave, recorded before they were removed
  * (the Rust plan, step 2c).
  *
- *   node core/engine/compare/compare.mjs [--centers 1000] [--seeds 1,2,3 | --seed 12345] [--wasm path/to/kvell_engine_wasm.wasm] [--record]
+ *   node core/engine/compare/compare.mjs [--centers 1000] [--seeds 1,2,3 | --seed 12345] [--wasm path/to/kvell_engine_wasm.wasm] [--record [--accept-changes]]
  *
  * First every case file (core/engine/rules/cases) through the WebAssembly build, as the screens ask it
  * (names put in order by the page's own collator). Then, for each seed, random made-up centers
@@ -10,16 +10,24 @@
  * stretches, teachers and records. An answer is what the case files write, fields in order, or what was
  * thrown: its name, a refusal's kind, and for an Error or a CoverRefused the words a person reads.
  *
- * recorded.json holds, for seeds 1, 2 and 3 with 1,000 centers each, a fingerprint of every center's
- * questions and one of each question's answers about it. They were recorded while both rules were here,
- * every answer from Rust checked against JavaScript's (`--record`, in the commit that added
- * recorded.json): equal, or the one deliberate difference for misshapen records
- * (core/engine/rules/cases/README.md, "Misshapen records": a list sent as text, which Rust refuses with a
- * TypeError). A recorded seed's answers must match them: a difference names the center and the question
- * and shows what Rust answers now. If the questions asked no longer match, centers.mjs or this file
- * changed what they ask, and the recording can't say anything: both are kept as they are. Only a
- * deliberate change to the rules records again (`--record`, now from Rust alone), and its pull request
- * says which answers changed and why (the run lists them).
+ * recorded.json holds, for seeds 1, 2 and 3 with 1,000 centers each, a fingerprint of what each center
+ * was asked and one of each question's answers about it. They were recorded while both rules were
+ * here, every answer from Rust checked against JavaScript's: equal, or the one deliberate difference for
+ * misshapen records (core/engine/rules/cases/README.md, "Misshapen records": a list sent as text, which
+ * Rust refuses with a TypeError). A recorded seed's answers must match them: a difference names the
+ * center and the question and shows what Rust answers now.
+ *
+ * What a center was asked is only what comes from the center and the random streams, never from an
+ * answer: a question asked about an answer (a plan's status, a problem's subjects, a list of options
+ * grouped) counts among that question's answers, and the choices made about answers come from a
+ * stream of their own. So a changed answer always shows as a changed answer; "the questions asked no
+ * longer match" means centers.mjs or this file changed what they ask, and the recording can't say
+ * anything until they are put back.
+ *
+ * `--record` writes the recording again, from Rust alone, only for a deliberate change to the rules. It
+ * lists every center and question whose answers changed, and writes nothing if any did, or if the
+ * questions asked changed, unless `--accept-changes` is given too: then the pull request says which
+ * answers changed and why.
  *
  * Any other seed has no recording: it is asked to find a question that breaks the engine (a `stopped`
  * error), which fails the run, and nothing else is compared (the nightly run, compare-nightly.yml).
@@ -53,6 +61,7 @@ console.log(`Seeds ${seeds.join(', ')}, ${centers} centers each.`);
 
 const wasmPath = flag('wasm', path.join(root, 'core/engine/target/wasm32-unknown-unknown/release/kvell_engine_wasm.wasm'));
 const record = process.argv.includes('--record');
+const acceptChanges = process.argv.includes('--accept-changes');
 const RECORDED = path.join(here, 'recorded.json');
 const recorded = fs.existsSync(RECORDED) ? JSON.parse(fs.readFileSync(RECORDED, 'utf8')) : { seeds: {} };
 const bytes = fs.readFileSync(wasmPath);
@@ -94,7 +103,9 @@ const BROKE = Symbol('the engine stopped');
 
 /**
  * One center's questions and answers, as they are asked: `asks` is every question with what it was
- * asked about, `answers` each question's answers in turn, both written out whole for the fingerprints.
+ * asked about, when that comes from the center alone (not from an answer); `answers` each question's
+ * answers in turn, with what it was asked about when that came from an answer; both written out whole
+ * for the fingerprints.
  */
 function sheet() {
     return { asks: [], answers: Object.fromEntries(QUESTIONS.map((q) => [q, []])), shown: Object.fromEntries(QUESTIONS.map((q) => [q, []])) };
@@ -102,16 +113,19 @@ function sheet() {
 
 /**
  * Asks Rust one question and gives back its answer (undefined when it threw); `held` is the token for the
- * records when one argument is them.
+ * records when one argument is them; `fromAnswer` when an argument is an earlier answer.
  */
-function compare(where, page, question, args, held) {
+function compare(where, page, question, args, held, fromAnswer = false) {
     asked[question]++;
     total++;
     let answer;
     const have = outcome(() => (answer = engine.ask(question, ...args.map((a, i) => (held && i === held.at ? held.token : a)))));
     const written = encode(args);
-    page.asks.push(`${question}(${written})`);
-    page.answers[question].push(have);
+    if (fromAnswer) page.answers[question].push(`${written} -> ${have}`);
+    else {
+        page.asks.push(`${question}(${written})`);
+        page.answers[question].push(have);
+    }
     if (page.shown[question].length < 3) page.shown[question].push(`${question}(${written.length > 600 ? `${written.slice(0, 600)}…` : written})\n    ${have.length > 600 ? `${have.slice(0, 600)}…` : have}`);
     if (have.startsWith('stopped')) {
         broken++;
@@ -159,6 +173,7 @@ let checkedCenters = 0;
 for (const seed of seeds) {
     const rc = randomFrom(seed); // the centers
     const r = randomFrom((seed ^ 0x9e3779b9) >>> 0); // the questions asked about them
+    const ra = randomFrom((seed ^ 0x85ebca6b) >>> 0); // the choices made about their answers, which never move r
     for (let n = 0; n < centers; n++) {
         const first = rc.pick(STARTS);
         const data = centerFrom(rc, first, DAYS);
@@ -170,6 +185,7 @@ for (const seed of seeds) {
             const token = engine.hold(data);
             const withData = (at) => ({ at, token });
             const ask = (question, args, held) => compare(where, page, question, args, held);
+            const askAbout = (question, args, held) => compare(where, page, question, args, held, true);
             const list = (key) => (Array.isArray(data[key]) ? data[key].filter((x) => x && typeof x === 'object') : []);
             const specialDays = Array.isArray(data.center?.specialDays) ? data.center.specialDays.filter((x) => x && typeof x === 'object') : [];
             const busy = list('absences').map((a) => a.date);
@@ -179,11 +195,11 @@ for (const seed of seeds) {
                 ask('usualDay', [data, date], withData(0));
                 ask('usualRoomBlocks', [data, date], withData(0));
                 if (plan) {
-                    ask('dayStatus', [plan]);
+                    askAbout('dayStatus', [plan]);
                     // Now and then without the records, as a screen may ask about a problem that needs none.
                     for (const p of plan.problems.slice(0, 6)) {
-                        if (r.chance(0.1)) ask('problemSubjects', [p, undefined]);
-                        else ask('problemSubjects', [p, data], withData(1));
+                        if (ra.chance(0.1)) askAbout('problemSubjects', [p, undefined]);
+                        else askAbout('problemSubjects', [p, data], withData(1));
                     }
                 }
                 const places = [...list('rooms').map((x) => x.id), ...list('programs').map((p) => p.id), 'nowhere'];
@@ -203,8 +219,8 @@ for (const seed of seeds) {
                             for (const f of o.facts) tally(`status ${f.status}`);
                             for (const e of o.effects) tally(`effect ${e.kind}`);
                         }
-                        ask('groupCoverOptions', [options]);
-                        for (const o of options.slice(0, 3)) ask('coverGroupOf', [o.facts]);
+                        askAbout('groupCoverOptions', [options]);
+                        for (const o of options.slice(0, 3)) askAbout('coverGroupOf', [o.facts]);
                     }
                 }
                 const absent = list('absences').filter((a) => a.date === date).map((a) => a.teacherId);
@@ -219,7 +235,7 @@ for (const seed of seeds) {
                         for (const m of o.misses) tally(`misses ${m.why}`);
                         if (o.out?.length) tally('stand-in out themself');
                     }
-                    ask('groupStandInOptions', [options]);
+                    askAbout('groupStandInOptions', [options]);
                 }
                 ask('teachersAsOf', [data, date], withData(0));
                 ask('isOpenOn', [data.center, date]);
@@ -271,25 +287,38 @@ if (unasked.length) differences.push({ where: 'coverage', question: unasked.join
 const rare = Object.entries(seen).filter(([, n]) => n < 20);
 if (centers * seeds.length >= 500 && rare.length) differences.push({ where: 'the made-up centers', question: rare.map(([k]) => k).join(', '), args: '', want: 'at least 20 times', rust: rare.map(([, n]) => n).join(', ') });
 if (broken) console.log(`${broken} questions stopped the engine.`);
+const recordedSeeds = seeds.filter((seed) => recorded.seeds[seed]);
+if (recordedSeeds.length) console.log(`${checkedCenters} centers of seeds ${recordedSeeds.join(', ')} compared with the recorded answers.`);
+if (recordedSeeds.length && JSON.stringify(recorded.questions) !== JSON.stringify(QUESTIONS)) drifted.push('the list of questions');
+// Every center and question whose answers changed, and every center asked otherwise, in full.
+if (changed.length) {
+    console.log(`\nAnswers that differ from the recording: ${changed.length}`);
+    for (const c of changed) console.log(`  ${c.where}: ${c.question}`);
+}
+if (drifted.length) {
+    console.log(`\nCenters asked other questions than were recorded: ${drifted.length}`);
+    for (const w of drifted) console.log(`  ${w}`);
+}
 if (record) {
-    if (differences.length === 0) {
-        if (changed.length) console.log(`Recorded again: ${changed.length} answers differ from the last recording (they are listed below for the pull request).`);
-        const seedsKept = { ...recorded.seeds, ...lines };
+    if (differences.length) console.log('\nNot recorded: the run failed (below).');
+    else if ((changed.length || drifted.length) && !acceptChanges) {
+        console.log('\nNot recorded: answers or questions differ from the recording (listed above). If every one is a change meant to the rules, record with --accept-changes too, and say in the pull request which answers changed and why.');
+        process.exit(1);
+    } else {
         const file = {
             about: "Fingerprints of the rules' answers about random made-up centers (compare.mjs says how they are read and when they may be recorded again). Each line is one center: what it was asked, then each question's answers in the order of scripts/coverCases/questions.js.",
             questions: QUESTIONS,
-            seeds: seedsKept
+            seeds: { ...recorded.seeds, ...lines }
         };
         fs.writeFileSync(RECORDED, `${JSON.stringify(file, null, 0).replace(/("seeds":\{|\],)/g, '$1\n')}\n`);
         console.log(`Recorded ${Object.values(lines).reduce((t, l) => t + l.length, 0)} centers: ${path.relative(root, RECORDED)}.`);
+        console.log('No differences.');
+        process.exit(0);
     }
-} else {
-    const recordedSeeds = seeds.filter((seed) => recorded.seeds[seed]);
-    if (recordedSeeds.length) console.log(`${checkedCenters} centers of seeds ${recordedSeeds.join(', ')} held to the recorded answers.`);
-    if (recordedSeeds.length && JSON.stringify(recorded.questions) !== JSON.stringify(QUESTIONS)) drifted.push('the list of questions');
-    if (drifted.length) differences.push({ where: drifted.slice(0, 5).join('; '), question: 'what was asked', args: '', want: 'the questions recorded', rust: `other questions (${drifted.length} centers): centers.mjs or compare.mjs changed what they ask, and the recording can no longer say anything; put them back` });
+} else if (drifted.length) {
+    differences.push({ where: drifted.slice(0, 5).join('; '), question: 'what was asked', args: '', want: 'the questions recorded', rust: `other questions (${drifted.length} centers): centers.mjs or compare.mjs changed what they ask, and the recording can no longer say anything; put them back` });
 }
-for (const c of changed) differences.push({ where: c.where, question: c.question, args: '', expected: 'Recorded', want: 'other answers (only their fingerprint is kept)', rust: `\n    ${c.shown.join('\n    ')}` });
+if (!record) for (const c of changed) differences.push({ where: c.where, question: c.question, args: '', expected: 'Recorded', want: 'other answers (only their fingerprint is kept)', rust: `\n    ${c.shown.join('\n    ')}` });
 if (differences.length) {
     for (const d of differences.slice(0, 10)) console.log(`\n${d.where}: ${d.question}(${d.args})\n  ${d.expected ?? 'Expected'}: ${d.want}\n  Rust:       ${d.rust}`);
     console.log(`\n${differences.length} differences. Run again with:`);
