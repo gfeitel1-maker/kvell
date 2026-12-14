@@ -1,0 +1,11 @@
+# Kvell's engine in Rust (wiki: product/rust-plan.md, D166, D167). Run cargo from this folder, so the
+# pinned toolchain (rust-toolchain.toml) and the two-job limit (.cargo/config.toml) apply.
+[workspace]
+members = ["rules"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100.1"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
