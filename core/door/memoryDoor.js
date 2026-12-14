@@ -13,6 +13,7 @@
  *   written over (D93, HIST-3), nor a cover placed over a change since (HIST-4, HIST-16);
  * - a cover names one room or one special program, never both or neither (ACT-7, ACCESS-38);
  * - a cover is made only by a cover step, never as a plain record (HIST-19);
+ * - nothing made or changed points at a record removed (Salesforce's own words, "entity is deleted");
  * - a special program a cover staffs isn't removed (ACT-68), and one removed takes its days;
  * - a placed day that stops running on a date takes that date's covers (ACT-75);
  * - a special day removed takes its rooms; links become exactly those wanted (HIST-5);
@@ -311,7 +312,18 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     }
 
     /** A new record: its Id is always the door's own, never one in `fields` (as Salesforce gives it). */
+    /**
+     * As Salesforce refuses a save whose lookup names a record removed (its own words, as KvellDoor
+     * passes them on, ACT-7): nothing points at a record that is gone, made or changed.
+     */
+    function notAtRemoved(fields) {
+        for (const [field, value] of Object.entries(fields)) {
+            if (field.endsWith('__c') && NAMES_ONE.has(field) && typeof value === 'string' && removed.has(value)) throw refused('entity is deleted');
+        }
+    }
+
     function insert(o, fields) {
+        notAtRemoved(fields);
         const r = { ...fields, Id: `new-${++n}` };
         if (CREATED.includes(o)) Object.assign(r, { CreatedDate: now(), CreatedById: actor, CreatedBy: { FirstName: users[actor] ?? null, Name: users[actor] ?? null } });
         listOf(o).push(r);
@@ -327,6 +339,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     }
 
     function write(o, id, fields) {
+        notAtRemoved(fields);
         const list = listOf(o);
         const at = list.findIndex((r) => r.Id === id);
         list[at] = { ...list[at], ...fields };
