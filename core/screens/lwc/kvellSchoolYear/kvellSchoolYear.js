@@ -10,7 +10,7 @@ import {
     WEEKDAYS, minutesOf, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, programProblems, programRecord, placementProblems, specialDayDraft
 } from 'c/kvellCalendarRules';
 import { start, resume, keptOf, madeFrom, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVED, SAVING, NOT_SAVED_YET, handOff, undid } from 'c/kvellAutosave';
-import { NO_SESSION, arrive, say, sayDone, inSlot, withAway, hearAway, failedAway } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, say, sayDone, inSlot, withAway, hearAway, failedAway, moved } from 'c/kvellEditorSession';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, merge, aboutFor, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
@@ -162,7 +162,10 @@ export default class KvellSchoolYear extends LightningElement {
     /** An editor refused and put away (its draft kept): the line says so until it is opened again (SHOW-134). */
     refusedAway(st, key, name) {
         if (heldReason(st) !== 'refused' || isWaiting(st)) return;
-        this.session = failedAway(this.session, key, `${name} wasn't saved. Open it again to finish.`);
+        const words = `${name} wasn't saved. Open it again to finish.`;
+        this.session = failedAway(this.session, key, words);
+        // Said now, in place of what the refusal said while it was open.
+        this.status = words;
     }
 
     @api
@@ -329,6 +332,8 @@ export default class KvellSchoolYear extends LightningElement {
         letGo(settled.key);
         const key = settled.specialDay ? specialKey(stored) : settled.key.startsWith('calendar:program:') ? programKey(made.id) : placingKey(stored);
         keep(key, { draft: { ...later.draft, id: made.id, ...(settled.specialDay ? { original: stored.original } : {}) }, baseline: stored });
+        // Its words on the line ("Your last change … isn't saved yet") follow it, so opening the record made ends them.
+        this.session = moved(this.session, settled.key, key);
     }
 
     /**
