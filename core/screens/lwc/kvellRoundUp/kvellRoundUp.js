@@ -1,7 +1,7 @@
 import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, usualDay, standInFor } from 'c/kvellRules';
 import { heldDay, isHeld } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural, Plural } from 'c/kvellWords';
-import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
+import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
 import { datesText, isNew, timesText } from 'c/kvellAcceptPlan';
@@ -312,8 +312,10 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         drafts: messages.drafts,
         failed: messages.failed,
         status: todayHeld.status === 'unworkable' ? 'unworkable' : status,
+        // ACT-2: unworkable only because the rules themselves stopped (heldDay), said as such.
+        stopped: Boolean(todayHeld.stopped),
         // SHOW-121: a special program running on a closed day is said after the closed-day sentence.
-        todayNote: todayHeld.status === 'unworkable' ? unworkableText('Today') : !plan ? 'Loading…' : status !== 'open' ? [closedDayText(data, today, today), programsOnly ? programsRunText(data, plan) : ''].filter(Boolean).join(' ') : '',
+        todayNote: todayHeld.status === 'unworkable' ? unworkableText('Today', todayHeld) : !plan ? 'Loading…' : status !== 'open' ? [closedDayText(data, today, today), programsOnly ? programsRunText(data, plan) : ''].filter(Boolean).join(' ') : '',
         // D104: on a closed day, the next day the center opens, to open in Coverage (R34).
         nextOpenDay: status && status !== 'open' ? nextOpenDay(data, today) : null,
         // D104: a closed day has no plan to print, email or text, so Today's plan says so instead of
@@ -416,7 +418,7 @@ export function comingUp(data, today) {
 export function atAGlance({ data, today }) {
     const { words } = data;
     const r = roundUp({ data, today });
-    const cover = r.status === 'closed' ? 'Closed today' : r.status === 'unworkable' ? UNWORKABLE_SHORT : `${r.shortSaid} to cover`;
+    const cover = r.status === 'closed' ? 'Closed today' : r.status === 'unworkable' ? unworkableShort(r) : `${r.shortSaid} to cover`;
     return [
         { key: 'cover', text: cover, some: r.roomsShort > 0 || r.status === 'unworkable' },
         { key: 'out', text: `${count(r.teachersOut, 'teacher', words)} ${word('absent', words)}`, some: r.teachersOut > 0 },
@@ -597,8 +599,8 @@ function dayTile(date, held, special, today, words, counted) {
     let facts;
     if (held.status === 'unworkable') {
         // ACT-2: held, but the rules can't plan it.
-        label += `: ${unworkableText()}`;
-        facts = lines([UNWORKABLE_SHORT]);
+        label += `: ${unworkableText(undefined, held)}`;
+        facts = lines([unworkableShort(held)]);
     } else if (!plan) {
         label += ': not loaded yet';
         facts = lines(['Not loaded yet']);
@@ -654,8 +656,8 @@ function monthCell(date, held, special, today, words, counted) {
     let label = `${longDate(date)}${base.today ? ', Today' : ''}`;
     if (held.status === 'unworkable') {
         // ACT-2: held, but the rules can't plan it; the cell says so briefly.
-        label += `: ${unworkableText()}`;
-        facts.push(UNWORKABLE_SHORT);
+        label += `: ${unworkableText(undefined, held)}`;
+        facts.push(unworkableShort(held));
     } else if (!plan) {
         label += ': not loaded yet';
     } else if (dayStatus(plan) !== 'open') {

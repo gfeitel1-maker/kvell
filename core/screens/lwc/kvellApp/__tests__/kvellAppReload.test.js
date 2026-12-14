@@ -17,8 +17,10 @@ jest.mock('c/kvellRules', () => {
     };
 });
 
-// Every day the rules themselves are asked to plan, by the records' token in the rules: what ACT-15
-// counts is work inside the rules, not calls to the doorway.
+// Every planDay question that reaches the rules themselves, by the records' token in the rules: so a
+// day's plan counted here is work inside the rules, not a call to the doorway that kept answer met.
+// Other questions (a stretch's cover, a stand-in, the next open day) plan their day inside the rules
+// too, which ACT-15 allows; they are not counted here.
 const mockWorked = [];
 jest.mock('c/kvellEngine', () => {
     const real = jest.requireActual('c/kvellEngine');
@@ -32,7 +34,7 @@ jest.mock('c/kvellEngine', () => {
     return { ...real, startEngineNow: (m) => watch(real.startEngineNow(m)), startEngine: async (m) => watch(await real.startEngine(m)) };
 });
 
-/** Each date was planned inside the rules at most once for each data set held. */
+/** Each date's planDay question reached the rules at most once for each data set held. */
 const workedOnce = () => {
     const byToken = new Map();
     for (const { token, date } of mockWorked) {

@@ -19,8 +19,8 @@
  * a new one), so the records are copied across once per data set (`hold`) and each later question
  * about them copies only its own arguments. The last few data sets asked about stay held; an older one
  * is let go (the rules free its memory) and held again if it is asked about again. Answers the screens
- * share are kept per data set: a day's plan, its usual room blocks and usual day (frozen, as the
- * rules in JavaScript kept them), the next open day, a stretch's cover, a stand-in's answer, and
+ * share are kept per data set: a day's plan, its usual room blocks and usual day, the next open day,
+ * a stretch's cover (these three frozen all through), a stand-in's answer, and
  * `teachersAsOf`'s records (the same object when nobody's day has come). An answer's day status is
  * kept per plan. Inside the rules each question works its day out afresh (ACT-15 says what that
  * allows).
@@ -29,7 +29,9 @@
  * records being copied in or let go, that call throws an error marked `stopped`, and the rules are
  * started again for the next one; held data sets are held again as they are asked about. A question
  * asked before the rules can answer throws an error marked `notReady`. Neither says anything about
- * the records (coverageHeld never takes them for a day that can't be planned).
+ * the records (coverageHeld never takes them for a day that can't be planned). When the rules could
+ * only be started again the waiting way, the screens that asked meanwhile are drawn again once they
+ * are back (`onRulesBack`).
  *
  * The large calls, given the records:
  * - planDay(data, date): a day planned (R1 to R38);
@@ -96,12 +98,35 @@ async function start() {
 rulesReady().catch(() => {});
 
 let restarting = null; // the waiting start after a failure, while it runs: never two at once
+const listeners = new Set(); // the screens drawn again once a waiting start has the rules back
+let telling = false; // while they are told: a failure then is never told again, so it can't loop
+
+/**
+ * ACT-2: `draw` is called once a waiting start (below) has the rules back, so a screen that said
+ * the rules had stopped while they started is drawn again. Not for a start a screen's own drawing
+ * after such a call needed: records that make the rules fail every time are said once, not in a loop.
+ * Answers a function that stops it (for a screen gone).
+ */
+export function onRulesBack(draw) {
+    listeners.add(draw);
+    return () => listeners.delete(draw);
+}
+
+function tell() {
+    telling = true;
+    try {
+        for (const draw of [...listeners]) draw();
+    } finally {
+        telling = false;
+    }
+}
 
 /** After the WebAssembly failed, the rules again, for the next question. */
 function restart() {
     held.length = 0;
     engine = null;
     if (restarting) return;
+    const told = !telling;
     try {
         engine = startEngineNow(compiled);
     } catch {
@@ -119,6 +144,7 @@ function restart() {
             });
         ready = restarting.then(() => {
             if (!engine) throw new Error('Kvell’s rules could not be started again.');
+            if (told) tell();
         });
         ready.catch(() => {
             ready = null;
@@ -228,14 +254,14 @@ export function problemSubjects(problem, data) {
  * (coverRefusal; null when they answer) and options who could cover (coverOptions; none when refused).
  * A refused stretch is said here, never thrown. One question works the day out once: coverOptions
  * refuses with a CoverRefused whose kind is coverRefusal's answer (kvellRules.test.js holds the two
- * alike). Kept per data set, date and stretch, shared: nobody changes it.
+ * alike). Kept per data set, date and stretch, shared and frozen all through.
  */
 export function coverFor(data, date, placeId, start, end) {
     return kept(data, 'coverFor', [date, placeId, start, end], () => {
         try {
-            return { refused: null, options: askAbout('coverOptions', data, date, placeId, start, end) };
+            return frozen({ refused: null, options: askAbout('coverOptions', data, date, placeId, start, end) });
         } catch (e) {
-            if (e?.name === 'CoverRefused') return { refused: e.kind, options: [] };
+            if (e?.name === 'CoverRefused') return frozen({ refused: e.kind, options: [] });
             throw e;
         }
     });
@@ -243,8 +269,8 @@ export function coverFor(data, date, placeId, start, end) {
 
 /**
  * R38 (D163): everything about putting one person in an absent teacher's place on a date, in one call:
- * { allDay (absentAllDay), covers (standInCovers), pieces (standInPieces), blockIds (standInBlockIds),
- * options (standInOptions' options) }. Asked again for the same data set, date and teacher it is the
+ * { allDay (absentAllDay), covers (standInCovers), pieces and options (standInOptions, asked once for
+ * both), blockIds (standInBlockIds) }. Asked again for the same data set, date and teacher it is the
  * same answer, shared: nobody changes it. The pieces, block ids and options are worked out the first
  * time they are read, so a screen that only asks who is in their place (Today, for every absent
  * teacher) plans nothing more.
@@ -267,11 +293,11 @@ export function standInFor(data, date, teacherId) {
             };
         };
         const answer = { allDay: askAbout('absentAllDay', data, date, teacherId), covers: askAbout('standInCovers', data, date, teacherId) };
-        // standInOptions answers the pieces too: once it has been asked, the pieces are its own.
+        // standInOptions answers the pieces with the options: one question, whichever is read first.
         let both = null;
         const withPieces = () => (both ??= askAbout('standInOptions', data, date, teacherId));
         Object.defineProperties(answer, {
-            pieces: later(() => (both ? both.pieces : askAbout('standInPieces', data, date, teacherId))),
+            pieces: later(() => withPieces().pieces),
             blockIds: later(() => askAbout('standInBlockIds', data, date, teacherId)),
             options: later(() => withPieces().options)
         });
