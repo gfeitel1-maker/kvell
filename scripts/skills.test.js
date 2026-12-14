@@ -119,7 +119,20 @@ test('the checks on GitHub run lint, the full Jest suite and the screen check', 
     expect(ci).toMatch(/^\s*- run: npm run lint$/m);
     expect(ci).toMatch(/^\s*- run: npx sfdx-lwc-jest --coverage -- --maxWorkers=2$/m);
     expect(ci).toMatch(/^\s*run: npm run -s screens$/m);
-    expect(ci).toMatch(/^\s*runs-on: macos-/m);
+});
+
+// The screen check runs on GitHub's Linux machine, which is always given (its Mac often wasn't), with
+// Chrome held at the approved pictures' version. Branch protection requires it by its name.
+test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, under its required name', () => {
+    const ci = read('.github', 'workflows', 'ci.yml');
+    const job = ci.slice(ci.indexOf('\n  screens:\n'));
+    expect(job).toMatch(/^ {4}name: Screen check$/m);
+    // Pinned, not ubuntu-latest: when GitHub moves "latest", every open pull request's required check would fail at once.
+    expect(job).toMatch(/^ {4}runs-on: ubuntu-26\.04$/m);
+    expect(job).toContain('approved/chrome-version.txt');
+    expect(job).toMatch(/browsers install "chrome@\$version"/);
+    expect(job).toContain('KVELL_CHROME=');
+    expect(ci).not.toMatch(/macos|defaults write/);
 });
 
 test('every link inside the skills, the sheets and the menu leads somewhere', () => {

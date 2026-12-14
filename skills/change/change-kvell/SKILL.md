@@ -110,7 +110,7 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
    Add to Kvell's data; don't rename or remove what is there. Existing records need it.
 5. Check: push the branch and open its pull request. GitHub runs every check (D168,
    `.github/workflows/ci.yml`: lint, the tests with their coverage, the Node tests of one computer,
-   Cloudflare and the connector, `npm run build:all`, Rust's checks of `core/engine`, and the screen check on GitHub's Mac). A copy kept
+   Cloudflare and the connector, `npm run build:all`, Rust's checks of `core/engine`, and the screen check on GitHub's Linux machine). A copy kept
    off GitHub runs each `run:` command in that file from Kvell's folder (`npm install` once first) instead,
    the Rust ones from `core/engine`, which need [rustup](https://rustup.rs) installed: the folder's
    `rust-toolchain.toml` has it fetch the right Rust.

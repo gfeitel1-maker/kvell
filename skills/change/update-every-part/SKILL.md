@@ -43,7 +43,7 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      (`core/screens/staticresources/kvellRules.resource`, the WebAssembly the screens run) are exactly
      what `core/engine` builds. `npm run rules:build` puts a new build where every part takes it; a
      difference prints the line that runs it again.
-   - "Screen check", on GitHub's Mac: pictures of the main screens against the approved ones. A failure
+   - "Screen check", on GitHub's Linux machine: pictures of the main screens against the approved ones. A failure
      is read and accepted from the run's pictures ([screen-check](../../test/screen-check/SKILL.md)).
 
    To try them before pushing, run `mac-checks`: the commands in `.mac-checks`, which are the first two
