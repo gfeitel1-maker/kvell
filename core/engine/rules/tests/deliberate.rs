@@ -38,4 +38,20 @@ fn r12_a_list_sent_as_text_is_refused_not_read_letter_by_letter() {
         asked("planDay", r#"[{"rooms":"abc"},"2026-12-07"]"#),
         Err("TypeError")
     );
+    // A closing special day naming its rooms as text: JavaScript closes the rooms "r", "-", "p", ….
+    assert_eq!(
+        asked(
+            "planDay",
+            r#"[{"center":{"specialDays":[{"id":"s1","date":"2026-12-07","closed":true,"roomIds":"r-pre"}]},"rooms":[{"id":"r-pre"}]},"2026-12-07"]"#
+        ),
+        Err("TypeError")
+    );
+    // An age group's rooms as text: JavaScript goes through the letters and finds no room.
+    assert_eq!(
+        asked(
+            "problemSubjects",
+            r#"[{"recordKind":"ageGroup","recordId":"g1"},{"rooms":"r-pre"}]"#
+        ),
+        Err("TypeError")
+    );
 }
