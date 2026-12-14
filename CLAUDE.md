@@ -48,8 +48,8 @@ the vault commits straight to `main` (kvell never does).
 Paths here are relative to the kvell repo (or the worktree you are in).
 
 - Branch and open a pull request for every change; never commit to `main`. The checks run on GitHub
-  (D168, `.github/workflows/ci.yml`: lint, the full Jest suite, the Node tests, `npm run build:all`, and
-  the screen check on GitHub's Mac, `skills/test/screen-check`). A pull request that changes anything
+  (D168, `.github/workflows/ci.yml`: lint, the full Jest suite, the Node tests, `npm run build:all`, Rust's
+  formatter, checker and tests of `core/engine`, and the screen check on GitHub's Mac, `skills/test/screen-check`). A pull request that changes anything
   under `salesforce/force-app/` or `core/screens/` also needs the Salesforce dry run on this Mac
   (`salesforce/skills/deploy-to-org`, step 2), its result written on the pull request. Merge only when
   every GitHub check has passed on the pull request's latest commit and an independent review is done,
@@ -62,6 +62,7 @@ Paths here are relative to the kvell repo (or the worktree you are in).
   `scripts/protocol.test.js` fails the build otherwise. A new or changed behaviour updates the
   spec in the wiki, the protocol and its tests together.
 - Run tests with limited workers: `npx sfdx-lwc-jest -- --maxWorkers=2`. Lint: `npm run lint`.
+- Rust (`core/engine`): run `cargo` from that folder, so its pinned Rust and two-job limit apply.
 - How to deploy to the `kvell` org: `salesforce/skills/deploy-to-org/SKILL.md`.
 - Kvell is one repository in four parts (D145): `core/` (the same everywhere: screens, rules, the
   door), then `salesforce/`, `windows/` and `cloudflare/`, each holding only what is true of it alone.

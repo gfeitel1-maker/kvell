@@ -17,3 +17,4 @@ cloudflare/.dev.vars
 /desktop/dist/
 /cloud/
 .screen-check/
+core/engine/target/

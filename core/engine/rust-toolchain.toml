@@ -1,0 +1,7 @@
+# One Rust for every builder and for the checks on GitHub. WebAssembly is how the rules will reach the
+# screens (step 2 of the Rust plan).
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"
