@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverRefusal, coverOptions, groupCoverOptions, activeOn } from 'c/kvellRules';
+import { blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverFor, groupCoverOptions, activeOn } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, takenOutText, weekDays, closedDayText } from 'c/kvellGrid';
 import { takeOutChange, takeOutWords } from 'c/kvellCoverSession';
@@ -587,8 +587,9 @@ export default class KvellTeacherWeek extends LightningElement {
         const option = (value, label, chosen) => ({ key: value || 'none', value, label, selected: value === chosen });
         let facts = [];
         let warnings = [];
-        if (this.coverDays.some((c) => c.date === form.date) && !coverRefusal(data, form.date, form.placeId, form.start, form.end)) {
-            const mine = coverOptions(data, form.date, form.placeId, form.start, form.end).filter((o) => o.teacherId === this.input.teacherId);
+        const cover = this.coverDays.some((c) => c.date === form.date) ? coverFor(data, form.date, form.placeId, form.start, form.end) : null;
+        if (cover && !cover.refused) {
+            const mine = cover.options.filter((o) => o.teacherId === this.input.teacherId);
             const [{ options: [o] } = { options: [] }] = groupCoverOptions(mine);
             if (o) {
                 const name = (id) => placeName(data, id);

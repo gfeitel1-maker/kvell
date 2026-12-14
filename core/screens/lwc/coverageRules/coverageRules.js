@@ -50,6 +50,8 @@ const KNOWN_KINDS = new Set(PROBLEM_KINDS);
 const SLOTS = (24 * 60) / SLOT_MINUTES;
 
 // ---------- small helpers ----------
+// The plain date and time helpers below are the rules' own; the screens use kvellDateTime's copy of them
+// (kvellDateTime.test.js holds the two to the same answers), so nothing outside the doorway reaches here.
 
 // Times already read: a day's plan reads the same few times thousands of times. At most 1,441 entries.
 const MINUTES = new Map();
@@ -219,8 +221,8 @@ export function usualBlockRefusal(block) {
 }
 
 /**
- * R1, R36: whether a usual block applies on a date: the one test every screen and every part uses
- * (Windows and Cloudflare through the door in memory). It applies within its effective dates (both
+ * R1, R36: whether a usual block applies on a date: the one test every screen uses (the doors keep
+ * their own, held to it: KvellDoor in Apex, and the door in memory, core/door/memoryDoor.js). It applies within its effective dates (both
  * ends included) and, by its repeat: every week on its weekday, or on its chosen dates only. A block
  * that can never apply (usualBlockRefusal) applies on no date. Its kind isn't read: whether it places
  * anyone is the caller's (availability never does, R37).
@@ -1596,6 +1598,16 @@ export function coverOptions(data, date, roomId, start, end) {
 }
 
 /**
+ * R14, R11: cover for a stretch in one call (the doorway's cover question): { refused, options }, where
+ * refused is coverRefusal's answer (null when the rules answer) and options coverOptions' (none when
+ * refused). A refused stretch is said here, never thrown.
+ */
+export function coverFor(data, date, placeId, start, end) {
+    const refused = coverRefusal(data, date, placeId, start, end);
+    return { refused, options: refused ? [] : coverOptions(data, date, placeId, start, end) };
+}
+
+/**
  * R37 (D154): when a teacher is available that day, from their "available" blocks that repeat onto
  * it, as [{ start, end }] in time order, overlapping or touching times joined, less any time they are
  * absent (R3: a whole-day absence leaves none); [] when none. A plain fact for Assign cover: it never moves anyone between groups, nor orders, filters or marks anyone (D23).
@@ -1674,6 +1686,45 @@ export function standInPieces(data, date, teacherId) {
 }
 
 /**
+ * R38 (D163): everything about putting one person in an absent teacher's place on a date, in one call
+ * (the doorway's stand-in question): { allDay (absentAllDay), covers (standInCovers), pieces
+ * (standInPieces), blockIds (standInBlockIds), options (standInOptions' options) }. Asked again for the
+ * same data set, date and teacher it is the same answer, shared: nobody changes it. The day's pieces,
+ * block ids and options are worked out the first time they are read, so a screen that only asks who is
+ * in their place plans nothing more.
+ */
+export function standInFor(data, date, teacherId) {
+    const kept = keptFor(data);
+    if (!kept.standIns) kept.standIns = new Map();
+    const key = JSON.stringify([date, teacherId]);
+    if (!kept.standIns.has(key)) {
+        const later = (work) => {
+            let value;
+            let done = false;
+            // Kept only once worked out: a day the rules can't plan throws again on every read.
+            return {
+                enumerable: true,
+                get: () => {
+                    if (!done) {
+                        value = work();
+                        done = true;
+                    }
+                    return value;
+                }
+            };
+        };
+        const answer = { allDay: absentAllDay(data, date, teacherId), covers: standInCovers(data, date, teacherId) };
+        Object.defineProperties(answer, {
+            pieces: later(() => standInPieces(data, date, teacherId)),
+            blockIds: later(() => standInBlockIds(data, date, teacherId)),
+            options: later(() => standInOptionsFrom(data, date, teacherId, answer.pieces))
+        });
+        kept.standIns.set(key, answer);
+    }
+    return kept.standIns.get(key);
+}
+
+/**
  * R38, ACT-78 (D163): the ids of a teacher's usual blocks that apply on a date (any kind), sorted: the
  * day a stand-in's pieces were worked out from, sent with the change so the door can tell when one of
  * them was removed since.
@@ -1697,12 +1748,17 @@ export function standInBlockIds(data, date, teacherId) {
  */
 export function standInOptions(data, date, teacherId) {
     const pieces = standInPieces(data, date, teacherId);
-    if (!pieces.length) return { pieces, options: [] };
+    return { pieces, options: standInOptionsFrom(data, date, teacherId, pieces) };
+}
+
+/** standInOptions' options for the pieces already worked out (standInPieces). */
+function standInOptionsFrom(data, date, teacherId, pieces) {
+    if (!pieces.length) return [];
     const work = workFor(data, date);
     const teachers = work.ctx.teachers
         .filter((t) => t.active && t.id !== teacherId && !absentAllDay(work.ctx, date, t.id))
         .sort((a, b) => compareNames(a.name, b.name) || byKey(a.id, b.id));
-    const options = teachers.map((teacher) => {
+    return teachers.map((teacher) => {
         const { takes, misses } = standInParts(work.ctx, teacher.id, pieces);
         return {
             teacherId: teacher.id,
@@ -1719,7 +1775,6 @@ export function standInOptions(data, date, teacherId) {
             misses
         };
     });
-    return { pieces, options };
 }
 
 /**

@@ -52,7 +52,7 @@ const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
  * (`sheet`) it fills the screen and closes with Close (SHOW-88).
  *
  * Inputs: `request` { roomId, start, end, assign?, fine? } (fine: the override marking the stretch,
- * as the plan lists it), `options` from coverageRules.coverOptions, `teachers` (their records, for
+ * as the plan lists it), `options` from the doorway's coverFor, `teachers` (their records, for
  * how to reach them), `sheet` (true in a phone's sheet),
  * `covers` [{ id, name, start, end }] (the room's covers in the stretch), `rooms`, `words`,
  * `staffing` { have, need } (the stretch's teachers present and needed, for the summary line).

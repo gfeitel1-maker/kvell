@@ -31,10 +31,10 @@
  * loader's date limits other than absences, covers and marked-fine rooms in range.
  *
  * Time is a clock that moves one second with each change, so `seen` from a read is never before a
- * save made earlier. Every name in any example is invented. Plain JavaScript; its one import is the
- * coverage rules' test of whether a usual block repeats onto a date (R36), itself plain JavaScript.
+ * save made earlier. Every name in any example is invented. Plain JavaScript with no import: whether a
+ * usual block repeats onto a date (R36) is the keeper's own (blockAppliesOn, below), as KvellDoor has its
+ * own in Apex, both held to the door's cases.
  */
-import { blockAppliesOn } from '../screens/lwc/coverageRules/coverageRules.js';
 
 const LISTS = {
     Kvell_Center__c: 'centers', Kvell_Age_Group__c: 'ageGroups', Kvell_Room__c: 'rooms', Kvell_Room_Age_Group__c: 'roomAgeGroups',
@@ -62,7 +62,7 @@ const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 const REPEATS = { 'Every Week': 'weekly', 'On Chosen Dates': 'dates', 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 'Every 4 Weeks': 'every4' };
 
 /** A usual block as Salesforce holds it, in the rules' words, for blockAppliesOn (as kvellRecords reads it). */
-function ruleBlock(b) {
+export function ruleBlock(b) {
     const day = WEEKDAY_NAMES.indexOf(b.Weekday__c);
     return {
         weekday: day < 0 ? b.Weekday__c : day === 0 ? 7 : day,
@@ -71,6 +71,50 @@ function ruleBlock(b) {
         repeats: REPEATS[b.Repeats__c] ?? b.Repeats__c ?? 'weekly',
         dates: b.Dates__c ?? ''
     };
+}
+
+// ---------- R36: whether a usual block repeats onto a date (the keeper's own) ----------
+// The same answers as the coverage rules' blockAppliesOn (scripts/memoryDoor.test.js holds them to it).
+// The keeper is loaded by its path in plain Node (windows/server.mjs, Cloudflare's worker), where the rules'
+// doorway can't be, so it keeps this test itself, as Salesforce's keeper does (KvellDoor.repeatsOnto).
+
+const wholeNumber = (value) => (typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : value);
+
+/** ISO weekday (1 = Monday ... 7 = Sunday) of a real date written "YYYY-MM-DD", else null. */
+function weekdayOfDate(date) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '');
+    if (!match) return null;
+    const when = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    if (when.getUTCMonth() !== Number(match[2]) - 1 || when.getUTCDate() !== Number(match[3])) return null;
+    const day = when.getUTCDay();
+    return day === 0 ? 7 : day;
+}
+const isDateText = (value) => weekdayOfDate(value) !== null;
+const repeatOf = (block) => (block.repeats === undefined || block.repeats === null || block.repeats === '' ? 'weekly' : block.repeats);
+const datesOf = (block) => (Array.isArray(block.dates) ? block.dates : typeof block.dates === 'string' ? block.dates.split(/[\s,;]+/).filter(Boolean) : []);
+
+/** R1, R36: whether a usual block (in the rules' words, ruleBlock) can ever apply: a repeat Kvell knows, a weekday or chosen dates, real dates in order. */
+function usable(block) {
+    const repeat = repeatOf(block);
+    if (repeat !== 'weekly' && repeat !== 'dates') return false;
+    const weekday = wholeNumber(block.weekday);
+    if (repeat !== 'dates' && !(Number.isInteger(weekday) && weekday >= 1 && weekday <= 7)) return false;
+    if ([block.effectiveFrom, block.effectiveUntil].some((d) => d && !isDateText(d))) return false;
+    if (repeat === 'dates') {
+        const dates = datesOf(block);
+        if (!dates.length || dates.some((d) => !isDateText(d))) return false;
+    }
+    return !(block.effectiveFrom && block.effectiveUntil && block.effectiveUntil < block.effectiveFrom);
+}
+
+/** R1, R36: whether a usual block (in the rules' words, ruleBlock) applies on a date: within its effective dates, every week on its weekday or on its chosen dates. */
+export function blockAppliesOn(block, date) {
+    const weekday = weekdayOfDate(date);
+    if (!block || weekday === null || !usable(block)) return false;
+    if (block.effectiveFrom && date < block.effectiveFrom) return false;
+    if (block.effectiveUntil && date > block.effectiveUntil) return false;
+    if (repeatOf(block) === 'dates') return datesOf(block).includes(date);
+    return wholeNumber(block.weekday) === weekday;
 }
 
 class Answer extends Error {

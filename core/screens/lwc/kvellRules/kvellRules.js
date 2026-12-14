@@ -2,9 +2,9 @@
  * The rules' one doorway (docs/rules.md, the COVER part of the protocol). Every screen and the
  * connector ask Kvell's rules through here, never coverageRules itself, so building the rules another
  * way (Rust, as WebAssembly or turned into plain JavaScript) changes what this module loads, not the
- * screens. Two other places still reach coverageRules and move with it: kvellDateTime, which shares
- * the plain date and time helpers (toMinutes, addDays, …) kept there, and the door in memory
- * (core/door/memoryDoor.js), which loads blockAppliesOn (R36) by its path.
+ * screens. Nothing else reaches the rules: the plain date and time helpers are kvellDateTime's own, and
+ * the door in memory (core/door/memoryDoor.js) keeps its own test of whether a usual block applies on a
+ * date, as Salesforce's door does.
  *
  * Loading: `rulesReady()` answers a promise that settles once the rules can be asked. The frame
  * waits for it with the first read of the records, and the preview before it shows a screen, so it
@@ -15,38 +15,45 @@
  * them here, once, and settles the promise when they are in; until then a rule asked is a mistake
  * in the caller, never an answer.
  *
- * What it answers, in the rules' words (docs/rules.md, "Rules input"):
- * - a day: planDay(data, date) and what it found: dayStatus, problemSubjects, nextOpenDay, usualDay,
- *   usualRoomBlocks;
- * - a cover: coverOptions, coverRefusal, groupCoverOptions, coverGroupOf, coverPlaceId, programWhere;
- * - a whole-day stand-in (R38): standInOptions, standInPieces, standInCovers, standInBlockIds,
- *   groupStandInOptions, absentAllDay;
- * - one record's rule: activeOn, teachersAsOf, blockAppliesOn, isAvailability, blocksMeet, repeatOf,
- *   REPEATS, datesOf, everyFewWeeks, repeatLanding, specialDaysOn, specialDayDates, programDayOccurs,
- *   programDayDates, openWeekdays, isOpenOn, whyClosed, isUsableRatio, compareNames.
- * Each is documented where it is written, in coverageRules.js.
+ * What a call copies: a call into rules built as WebAssembly copies what it is given across, and its
+ * answer back. So the questions about a center's records (`data`, docs/data.md "Rules input") are few
+ * and large, each answering a whole question a screen asks. A data set is never changed in place (a
+ * change makes a new one), so a build that copies the records across keeps them per data set, as
+ * today's rules keep what they work out from one: asking again about the same records then copies only
+ * the new arguments. The rest are small: each is given one record, a
+ * center's own settings, or an answer's few fields, never the records.
+ *
+ * The large calls, given the records:
+ * - planDay(data, date): a day planned (R1 to R38);
+ * - coverFor(data, date, placeId, start, end): cover for a stretch, { refused, options } (R14, R11);
+ * - standInFor(data, date, teacherId): one person in an absent teacher's place, { allDay, covers,
+ *   pieces, blockIds, options } (R38);
+ * - and for screens looking about a day: nextOpenDay, usualDay, usualRoomBlocks, teachersAsOf,
+ *   problemSubjects, programWhere.
+ * The small calls:
+ * - an answer's: dayStatus(plan), and the cover and stand-in lists in Assign cover's groups
+ *   (groupCoverOptions, groupStandInOptions);
+ * - one record's: activeOn, blockAppliesOn, isAvailability, blocksMeet, repeatOf, REPEATS, datesOf,
+ *   everyFewWeeks, repeatLanding, specialDaysOn, specialDayDates, programDayOccurs, programDayDates,
+ *   openWeekdays, isOpenOn, whyClosed, isUsableRatio, compareNames, coverPlaceId.
+ * Each is documented where it is written, in coverageRules.js. The rules' cases
+ * (core/engine/rules/cases) ask the rules by their own names, the smaller ones the large calls are
+ * made of included: those are what the rules in Rust must answer.
  */
 export {
     planDay,
-    dayStatus,
-    problemSubjects,
+    coverFor,
+    standInFor,
     nextOpenDay,
     usualDay,
     usualRoomBlocks,
-    coverOptions,
-    coverRefusal,
-    groupCoverOptions,
-    coverGroupOf,
-    coverPlaceId,
-    programWhere,
-    standInOptions,
-    standInPieces,
-    standInCovers,
-    standInBlockIds,
-    groupStandInOptions,
-    absentAllDay,
-    activeOn,
     teachersAsOf,
+    problemSubjects,
+    programWhere,
+    dayStatus,
+    groupCoverOptions,
+    groupStandInOptions,
+    activeOn,
     blockAppliesOn,
     isAvailability,
     blocksMeet,
@@ -63,7 +70,8 @@ export {
     isOpenOn,
     whyClosed,
     isUsableRatio,
-    compareNames
+    compareNames,
+    coverPlaceId
 } from 'c/coverageRules';
 
 const READY = Promise.resolve();

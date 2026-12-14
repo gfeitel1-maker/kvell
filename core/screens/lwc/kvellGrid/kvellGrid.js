@@ -1,4 +1,4 @@
-import { coverOptions, openWeekdays, whyClosed } from 'c/kvellRules';
+import { coverFor, openWeekdays, whyClosed } from 'c/kvellRules';
 import { clock, longDate, toMinutes, toTime } from 'c/kvellDateTime';
 import { word, Word, aWord, count, closedDaySentence } from 'c/kvellWords';
 import { NO_NAME, programWhere, placesById } from 'c/coveragePlaces';
@@ -475,7 +475,7 @@ export function alsoCoverTimes(data, plan, roomId, teacherId) {
     if (!room) return [];
     return room.under
         .filter((u) => {
-            const option = coverOptions(data, plan.date, roomId, u.start, u.end).find((o) => o.teacherId === teacherId);
+            const option = coverFor(data, plan.date, roomId, u.start, u.end).options.find((o) => o.teacherId === teacherId);
             return Boolean(option) && option.facts.every((f) => f.status === 'onShift');
         })
         .map((u) => ({ start: u.start, end: u.end }));

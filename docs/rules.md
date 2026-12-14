@@ -9,7 +9,7 @@ at least one test that names its number (`scripts/protocol.test.js`).
 Code: `core/screens/lwc/coverageRules/coverageRules.js`, asked through one doorway, `core/screens/lwc/kvellRules/kvellRules.js`
 Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
 Cases: `core/engine/rules/cases/`, the questions the rules answer and today's answers, each listing the
-rules it proves; `scripts/coverCases.test.js` asks the doorway every one, and the rules in Rust must answer them
+rules it proves; `scripts/coverCases.test.js` asks the rules every one, by the question's name in the rules, and the rules in Rust must answer them
 alike (the Rust plan, step 2). Its `README.md` says how to read them and how to record them again.
 
 | Rule | In plain words | Status |
@@ -124,11 +124,21 @@ alike (the Rust plan, step 2). Its `README.md` says how to read them and how to 
   2026-12-07). `coverOptions` keeps the day's working (every teacher's slots) per data set and date,
   beside planDay's plan, so asking about several stretches of one day (Assign cover, "also cover"
   after a save) works the day out once (ACT-15); it is kept only for the days Assign cover asks about.
-  `usualRoomBlocks` is kept per data set and date too, and comes back frozen. Why a stretch can't be
-  asked about is `coverRefusal(data, date, roomId, start, end)`: a time's refusal (notATime,
-  notOnFiveMinutes, endNotAfterStart), noSuchRoom (neither an active room nor a special program
-  running that day), or null. `coverOptions` throws a `CoverRefused` (its `kind` the same value)
-  only for a caller that didn't ask first; no caller reads an error's words.
+  `usualRoomBlocks` is kept per data set and date too, and comes back frozen. The screens and the
+  connector ask through the doorway's one cover call, `coverFor(data, date, placeId, start, end)`:
+  { refused, options }, where refused is why the stretch can't be asked about (a time's refusal,
+  notATime, notOnFiveMinutes or endNotAfterStart; noSuchRoom, neither an active room nor a special
+  program running that day) or null, and options is everyone who could cover it, none when refused.
+  A refusal is a value, never thrown; the connector refuses in its words. Inside the rules, coverFor
+  is `coverRefusal` with `coverOptions` (which throws a `CoverRefused` for a stretch refused), and the
+  rules' cases ask those two by name.
+- **A stand-in is asked in one call** (R38, D163). `standInFor(data, date, teacherId)` answers
+  { allDay, covers, pieces, blockIds, options }: whether the teacher is absent the whole day, the covers
+  putting someone in their place, the day a stand-in takes, the usual blocks it was worked out from,
+  and who could take it. It is kept per data set, date and teacher; the pieces, block ids and options
+  are worked out the first time they are read (a day the rules can't plan throws on every read). Inside
+  the rules it is `absentAllDay`, `standInCovers`, `standInPieces`, `standInBlockIds` and
+  `standInOptions`, which the rules' cases ask by name.
 - **A day is planned only when its records are held, asked in one place** (architecture round,
   2026-12-07). `coverageHeld`, plain JavaScript beside these rules, answers `heldDay(data, date)`:
   { status: planned, plan }, notLoaded (no records yet, or outside `data.range`) or unworkable (the
@@ -141,7 +151,7 @@ alike (the Rust plan, step 2). Its `README.md` says how to read them and how to 
   ACT-17, SHOW-22). The Time off screen still checks its own dates through `isHeld`, handed on by
   kvellAcceptPlan.
 - **Assign-cover facts** are: onShift (at work, not in a room), notScheduled, inThisRoom, inRoom,
-  covering, break, planning, absent, doubleBooked. They are grouped beside `coverOptions` here
+  covering, break, planning, absent, doubleBooked. They are grouped beside `coverFor` here
   (`groupCoverOptions`, `coverGroupOf`, `COVER_GROUPS`, R14), so Assign cover and the connector group
   alike. Every screen, the messages and the connector word a teacher's place and facts through one
   module, `kvellWhere`, in the center's own words.

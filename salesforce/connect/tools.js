@@ -7,7 +7,7 @@
  * A tool's run(session, args, { confirm }) answers { text } or { text, error: true }, or { ask } when
  * Kvell asks first (nothing was done): { message, would, confirm, minutes }.
  */
-import { planDay, coverOptions, dayStatus, groupCoverOptions, coverGroupOf, activeOn } from 'c/kvellRules';
+import { planDay, coverFor, dayStatus, groupCoverOptions, activeOn } from 'c/kvellRules';
 import { word, Word, plural, Plural, count } from 'c/kvellWords';
 import { whereWords, factLines, groupHeading, availableText } from 'c/kvellWhere';
 import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, programLine } from 'c/kvellGrid';
@@ -15,7 +15,7 @@ import { placeName, coverPlaceId, coverPlaceFields, compareNames } from 'c/cover
 import { roundUp } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
 import { acceptPlan, alreadyAbsent, draftOf, timeErrors, shortDate, datesText, isNew } from 'c/kvellAcceptPlan';
-import { isDate, fullDate, longDate, addDays, weekdayOf, toMinutes } from 'c/kvellDateTime';
+import { isDate, fullDate, longDate, addDays, weekdayOf, toMinutes, timeWords } from 'c/kvellDateTime';
 import { KvellAnswer } from './session.js';
 import { NoAnswer } from './salesforce.js';
 
@@ -200,7 +200,7 @@ const coverPlaces = (data, room) => ({ name: (id) => placeName(data, id), here: 
 /** What Assign cover would show for one teacher: their facts (a partial fit said part by part), then what choosing them would do. */
 function optionText(o, data, room) {
     const words = data.words;
-    const partial = o.partial ?? coverGroupOf(o.facts).partial;
+    const partial = o.partial;
     // API-19, SHOW-159: when they can be called in that day, said as Assign cover says it, one more fact.
     const facts = [...factLines(o.facts, partial, words, coverPlaces(data, room)), availableText(o.available)].filter(Boolean);
     const effects = o.effects.map((e) => (e.kind === 'under' ? `${placeName(data, e.roomId)} would be ${e.short} ${word('under', words)}, ${spoken(e.start, e.end)}` : `${placeName(data, e.roomId)} would have no ${word('lead', words)}, ${spoken(e.start, e.end)}`));
@@ -223,7 +223,14 @@ async function stretchOptions(session, args) {
         if (room.active === false) throw new Refusal(`${room.name.trim()} isn't an active ${word('program', data.words)}, so nobody can cover it.`);
         if (!running) throw new Refusal(`${room.name.trim()} doesn't run on ${shortDate(date)}, so nobody can cover it then.`);
     } else if (!room.active) throw new Refusal(`${room.name.trim()} isn't an active ${word('room', data.words)}, so nobody can cover it.`);
-    return { date, room, start, end, data, options: coverOptions(data, date, room.id, start, end) };
+    // R14, R11: a stretch the rules refuse is refused in words, never listed as nobody.
+    const { refused, options } = coverFor(data, date, room.id, start, end);
+    if (refused) {
+        throw new Refusal(timeWords(refused) ?? (room.kind === 'program'
+            ? `${room.name.trim()} doesn't run on ${shortDate(date)}, so nobody can cover it then.`
+            : `${room.name.trim()} isn't an active ${word('room', data.words)}, so nobody can cover it.`));
+    }
+    return { date, room, start, end, data, options };
 }
 
 async function readCoverOptions(session, args) {
@@ -358,7 +365,8 @@ async function recordAbsence(session, args, ctx) {
 async function assignCover(session, args, ctx) {
     const { date, room, start, end, data, options } = await stretchOptions(session, args);
     const teacher = teacherArg(session, args.teacher);
-    const option = options.find((o) => o.teacherId === teacher.id);
+    // As Assign cover lists them: in its group, so a partial fit is said part by part (R14).
+    const option = groupCoverOptions(options).flatMap((g) => g.options).find((o) => o.teacherId === teacher.id);
     if (!option) throw new Refusal(`${teacher.name.trim()} isn't one of the ${word('teachers', data.words)} Assign cover lists (only active ${word('teachers', data.words)} can cover).`);
     // API-23: a cover for a special program names it (programId), never as a room (ACT-67).
     const place = coverPlaceFields(data, room.id);

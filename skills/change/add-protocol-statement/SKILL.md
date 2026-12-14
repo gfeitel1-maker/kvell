@@ -25,7 +25,9 @@ Plain steps for any agent. The protocol is explained in `docs/protocol/README.md
 4. **Write the test** and put the ID at the start of its title (Jest), or in a comment directly
    above `@IsTest` (Apex). The test must fail if the behaviour breaks.
    A coverage rule (COVER) also gets its cases, which the rules in Rust must answer too:
-   1. In the rule's test, ask the rules through the doorway (`c/kvellRules`).
+   1. In the rule's test, ask the rule's own question, by its name in the rules (`c/coverageRules`, or
+      `c/kvellRules` when the doorway offers it by that name): a case is recorded only from a call to one of
+      the rules' questions (`scripts/coverCases/questions.js`). A new question is added to that list.
    2. Run `node scripts/coverCases/record.mjs`. It rewrites `core/engine/rules/cases/` from the tests and
       ends with a list of answers changed, cases gone or new, and rules a case proves.
    3. Check that list: every new case is the new rule, and every changed answer is a change the rule

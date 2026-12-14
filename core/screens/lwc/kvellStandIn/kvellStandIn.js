@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { standInOptions, standInCovers, standInBlockIds, standInPieces, groupStandInOptions } from 'c/kvellRules';
+import { standInFor, groupStandInOptions } from 'c/kvellRules';
 import { word, Word, count } from 'c/kvellWords';
 import { whereWords, groupHeading, effectText, lostTimes, availableText } from 'c/kvellWhere';
 import { spoken, NO_NAME } from 'c/kvellGrid';
@@ -93,7 +93,7 @@ export default class KvellStandIn extends LightningElement {
 
     /** The covers putting someone in their place that day, as the records hold them. */
     get current() {
-        return this.data && this.date && this.teacherId ? standInCovers(this.data, this.date, this.teacherId) : [];
+        return this.data && this.date && this.teacherId ? standInFor(this.data, this.date, this.teacherId).covers : [];
     }
 
     get hasStandIn() {
@@ -112,7 +112,7 @@ export default class KvellStandIn extends LightningElement {
         const c = this.current;
         if (!c.length) return '';
         const left = [];
-        for (const p of standInPieces(this.data, this.date, this.teacherId)) {
+        for (const p of standInFor(this.data, this.date, this.teacherId).pieces) {
             const placeId = p.programId || p.roomId;
             let cursor = toMinutes(p.start);
             const end = toMinutes(p.end);
@@ -134,7 +134,8 @@ export default class KvellStandIn extends LightningElement {
     get worked() {
         if (!this.data || !this.date || !this.teacherId || this.hasStandIn) return { pieces: [], options: [] };
         if (this.cache?.data === this.data && this.cache.date === this.date && this.cache.teacherId === this.teacherId) return this.cache.worked;
-        const worked = standInOptions(this.data, this.date, this.teacherId);
+        const { pieces, options } = standInFor(this.data, this.date, this.teacherId);
+        const worked = { pieces, options };
         this.cache = { data: this.data, date: this.date, teacherId: this.teacherId, worked };
         return worked;
     }
@@ -358,7 +359,7 @@ export default class KvellStandIn extends LightningElement {
         // SHOW-165: they take the part of the day they can; the rest stays uncovered and shows short in Coverage.
         const takes = this.worked.options.find((o) => o.teacherId === teacherId)?.takes ?? [];
         if (!takes.length) return;
-        const standIn = { teacherId, standsInFor: this.teacherId, date: this.date, pieces: takes, blockIds: standInBlockIds(this.data, this.date, this.teacherId) };
+        const standIn = { teacherId, standsInFor: this.teacherId, date: this.date, pieces: takes, blockIds: standInFor(this.data, this.date, this.teacherId).blockIds };
         const sent = track(this.saves, { type: 'standIn', standIn }, { name, removing: false }, 'stand-in');
         this.saves = sent.saves;
         this.status = 'Saving…';

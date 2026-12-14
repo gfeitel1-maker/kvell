@@ -1,12 +1,13 @@
 /**
- * The coverage rules' cases (core/engine/rules/cases/*.json): every case asks today's rules, through
- * their one doorway (kvellRules), and must get the answer it was recorded with
- * (scripts/coverCases/record.mjs). The same files are what the rules in Rust must answer (the Rust
- * plan, step 2). scripts/protocol.test.js counts each case as a test of the rules it names.
+ * The coverage rules' cases (core/engine/rules/cases/*.json): every case asks today's rules one of their
+ * questions (scripts/coverCases/questions.js), by its name in the rules, and must get the answer it was
+ * recorded with (scripts/coverCases/record.mjs). The same files are what the rules in Rust must answer
+ * (the Rust plan, step 2). scripts/protocol.test.js counts each case as a test of the rules it names.
  */
 const fs = require('fs');
 const path = require('path');
-const doorway = require('../core/screens/lwc/kvellRules/kvellRules');
+const rules = require('../core/screens/lwc/coverageRules/coverageRules');
+const QUESTIONS = require('./coverCases/questions');
 
 const DIR = path.join(__dirname, '../core/engine/rules/cases');
 const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).sort();
@@ -21,12 +22,12 @@ function decode(x) {
     return Array.isArray(x) ? x.map(decode) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, decode(v)]));
 }
 
-test('there are case files, and every case asks a rule the doorway offers and lists the coverage rules it proves', () => {
+test('there are case files, and every case asks one of the rules\' questions and lists the coverage rules it proves', () => {
     expect(files.length).toBeGreaterThan(5);
     for (const f of files) {
         const { centers, cases } = read(f);
         for (const c of cases) {
-            expect([f, c.name, Array.isArray(c.rules) && c.rules.every((r) => /^R\d+a?$/.test(r)), typeof doorway[c.ask], 'answer' in c || 'throws' in c]).toEqual([f, c.name, true, 'function', true]);
+            expect([f, c.name, Array.isArray(c.rules) && c.rules.every((r) => /^R\d+a?$/.test(r)), QUESTIONS.includes(c.ask) && typeof rules[c.ask], 'answer' in c || 'throws' in c]).toEqual([f, c.name, true, 'function', true]);
             for (const a of c.with) if (a?.$center) expect([f, c.name, a.$center in centers]).toEqual([f, c.name, true]);
         }
     }
@@ -40,7 +41,7 @@ describe.each(files)('%s', (file) => {
         if (c.throws) {
             let thrown;
             try {
-                doorway[c.ask](...args);
+                rules[c.ask](...args);
             } catch (e) {
                 thrown = e;
             }
@@ -48,7 +49,7 @@ describe.each(files)('%s', (file) => {
             expect({ name: thrown.name, kind: thrown.kind ?? null }).toEqual(c.throws);
             return;
         }
-        const answer = doorway[c.ask](...args);
+        const answer = rules[c.ask](...args);
         expect(encode(answer)).toEqual(c.answer);
     });
 });

@@ -1,6 +1,6 @@
 /**
- * Recording the rules' cases (scripts/coverCases/record.mjs): run as a Jest setup file, it wraps every
- * rule the doorway (c/kvellRules) offers, and notes each call a test file makes itself (directly, or
+ * Recording the rules' cases (scripts/coverCases/record.mjs): run as a Jest setup file, it wraps each of
+ * the rules' questions (questions.js), and notes each call a test file makes itself (directly, or
  * through a callback it hands to .map and the like; not the calls a screen or another module makes)
  * with the test's name, what it was asked and what it answered. A call counts as checked when the test
  * hands its answer, or part of it, to expect, or expects a plain value made after the last expect, or it threw; one
@@ -24,8 +24,7 @@ global.mockCalledFromTest = (stack) => {
 
 jest.mock('c/coverageRules', () => {
     const real = jest.requireActual('c/coverageRules');
-    const source = require('fs').readFileSync(require('path').join(__dirname, '../../core/screens/lwc/kvellRules/kvellRules.js'), 'utf8');
-    const names = /export \{([^}]*)\} from 'c\/coverageRules'/.exec(source)[1].split(',').map((n) => n.trim()).filter(Boolean);
+    const names = require('./questions');
     const remember = (value, call, seen = 0) => {
         if (value === null || typeof value !== 'object' || global.mockAnswers.has(value) || seen > 50000) return seen;
         global.mockAnswers.set(value, call);

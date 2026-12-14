@@ -1,8 +1,13 @@
 # The coverage rules' cases
 
 What Kvell's coverage rules (`docs/rules.md`, the COVER part of the protocol) answer, one question per
-case. `scripts/coverCases.test.js` asks today's JavaScript rules every case through their one doorway
-(`kvellRules`). The rules in Rust (step 2 of the Rust plan) must answer every case alike.
+case. `scripts/coverCases.test.js` asks today's JavaScript rules every case, each by its name in the
+rules. The rules in Rust (step 2 of the Rust plan) must answer every case alike.
+
+The cases ask the rules' questions (`scripts/coverCases/questions.js`), not the doorway's calls: the
+doorway (`kvellRules`) offers the screens a few large calls made of them (`coverFor` is `coverRefusal`
+with `coverOptions`; `standInFor` is the stand-in questions together), and the cases keep asking the
+smaller questions, so each answer is pinned on its own.
 
 ## A case file
 
@@ -23,7 +28,7 @@ One file per test file the cases were recorded from:
 - `rules`: the coverage rules the case proves. It is empty for a case the test used only to set up
   another. Such a case still pins its answer, but proves no rule. `scripts/protocol.test.js` counts
   each case as a test of every rule in its `rules`.
-- `ask`: the rule asked, by its name in the doorway.
+- `ask`: the question asked, by its name in the rules (one of `scripts/coverCases/questions.js`).
 - `with`: its arguments, in order. `{ "$center": "<key>" }` is a center, kept once in the file's
   `centers`. Each case gets a fresh copy of it.
 - `answer`: what the rule answers. A case that throws has `throws` instead: `{ "name", "kind" }` of what
@@ -40,7 +45,7 @@ and `answer` alike:
 ## Recording them
 
 The cases are recorded from the tests by `node scripts/coverCases/record.mjs`, so their answers are what
-today's rules answer. It notes each call a test makes itself to a doorway rule, in a test whose title
+today's rules answer. It notes each call a test makes itself to one of those questions, in a test whose title
 names a coverage rule. A call proves the test's rules when the test checks its answer: the test hands it,
 or a part of it, to `expect`, or expects a plain value worked out since its last `expect`, or the call throws.
 
