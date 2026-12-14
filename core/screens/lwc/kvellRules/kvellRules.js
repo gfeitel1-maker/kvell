@@ -29,9 +29,8 @@
  * records being copied in or let go, that call throws an error marked `stopped`, and the rules are
  * started again for the next one; held data sets are held again as they are asked about. A question
  * asked before the rules can answer throws an error marked `notReady`. Neither says anything about
- * the records (coverageHeld never takes them for a day that can't be planned). When the rules could
- * only be started again the waiting way, the screens that asked meanwhile are drawn again once they
- * are back (`onRulesBack`).
+ * the records (coverageHeld never takes them for a day that can't be planned). The screens are drawn
+ * again once the rules are back, whether they started again at once or the waiting way (`onRulesBack`).
  *
  * The large calls, given the records:
  * - planDay(data, date): a day planned (R1 to R38);
@@ -98,14 +97,17 @@ async function start() {
 rulesReady().catch(() => {});
 
 let restarting = null; // the waiting start after a failure, while it runs: never two at once
-const listeners = new Set(); // the screens drawn again once a waiting start has the rules back
+const listeners = new Set(); // the screens drawn again once the rules are back after a failure
 let telling = false; // while they are told: a failure then is never told again, so it can't loop
+let toTell = false; // a telling waiting for the drawing under way to end
 
 /**
- * ACT-2: `draw` is called once a waiting start (below) has the rules back, so a screen that said
- * the rules had stopped while they started is drawn again. Not for a start a screen's own drawing
- * after such a call needed: records that make the rules fail every time are said once, not in a loop.
- * Answers a function that stops it (for a screen gone).
+ * ACT-2: `draw` is called once the rules are back after a failure, so a screen that said the rules
+ * had stopped is drawn again: a moment after they started again at once (when the drawing that met
+ * the failure has ended), or once a waiting start (below) has them back. Not for a start a screen's
+ * own drawing after such a call needed: records that make the rules fail every time are said once,
+ * not in a loop. Each screen's drawing is its own: one that fails stops no other. Answers a function
+ * that stops it (for a screen gone).
  */
 export function onRulesBack(draw) {
     listeners.add(draw);
@@ -115,7 +117,13 @@ export function onRulesBack(draw) {
 function tell() {
     telling = true;
     try {
-        for (const draw of [...listeners]) draw();
+        for (const draw of [...listeners]) {
+            try {
+                draw();
+            } catch {
+                // That screen says what it can; the others are drawn all the same.
+            }
+        }
     } finally {
         telling = false;
     }
@@ -129,6 +137,14 @@ function restart() {
     const told = !telling;
     try {
         engine = startEngineNow(compiled);
+        // Started at once: the screens are drawn again once the drawing that met the failure ends.
+        if (told && !toTell) {
+            toTell = true;
+            Promise.resolve().then(() => {
+                toTell = false;
+                tell();
+            });
+        }
     } catch {
         // A page that may not start a module at once: start it the waiting way. Until it has, a
         // question says the rules aren't ready; rulesReady() waits for it.
