@@ -1,7 +1,7 @@
 {
- "about": "The coverage rules' cases recorded from core/screens/lwc/kvellRecords/__tests__/kvellRecordsRepeats.test.js (scripts/coverCases/record.mjs): each is a rule the doorway (kvellRules) offers, asked with \"with\" (a center by its key in \"centers\"), and what today's rules answer (\"answer\", \"$undefined\" for nothing) or throw (\"throws\"). scripts/coverCases.test.js runs every one. Every name is invented.",
+ "about": "The coverage rules' cases recorded from core/screens/lwc/kvellRecords/__tests__/kvellRecordsRepeats.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
  "centers": {
-  "60a4e4a81f": {
+  "d952b8a57e": {
    "center": {
     "id": "c1",
     "name": "Demo",
@@ -15,8 +15,10 @@
      4,
      5
     ],
+    "timeZone": "$undefined",
     "channels": [],
     "defaultChannel": null,
+    "kvellEmail": "$undefined",
     "setupDone": [],
     "specialDays": []
    },
@@ -25,7 +27,8 @@
     {
      "id": "g1",
      "name": "Toddlers",
-     "childrenPerTeacher": 4
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": "$undefined"
     }
    ],
    "rooms": [
@@ -52,6 +55,8 @@
      "active": true,
      "inactiveFrom": null,
      "qualifiedLead": false,
+     "email": "$undefined",
+     "mobile": "$undefined",
      "preferredChannel": null
     },
     {
@@ -61,6 +66,8 @@
      "active": true,
      "inactiveFrom": null,
      "qualifiedLead": false,
+     "email": "$undefined",
+     "mobile": "$undefined",
      "preferredChannel": null
     }
    ],
@@ -73,6 +80,8 @@
      "weekday": 1,
      "start": "07:00",
      "end": "12:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
      "repeats": "weekly",
      "dates": []
     },
@@ -84,6 +93,8 @@
      "weekday": 1,
      "start": "07:00",
      "end": "12:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
      "repeats": "every2",
      "dates": []
     },
@@ -95,6 +106,8 @@
      "weekday": null,
      "start": "07:00",
      "end": "12:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
      "repeats": "dates",
      "dates": [
       "2026-12-09",
@@ -109,6 +122,8 @@
      "weekday": 1,
      "start": "07:00",
      "end": "12:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
      "repeats": "weekly",
      "dates": []
     },
@@ -120,6 +135,8 @@
      "weekday": 1,
      "start": "07:00",
      "end": "12:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
      "repeats": "Every 5 Weeks",
      "dates": []
     }
@@ -155,7 +172,7 @@
    "ask": "planDay",
    "with": [
     {
-     "$center": "60a4e4a81f"
+     "$center": "d952b8a57e"
     },
     "2026-12-07"
    ],
@@ -264,7 +281,7 @@
    "ask": "coverOptions",
    "with": [
     {
-     "$center": "60a4e4a81f"
+     "$center": "d952b8a57e"
     },
     "2026-12-07",
     "r1",

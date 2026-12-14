@@ -8,10 +8,9 @@ at least one test that names its number (`scripts/protocol.test.js`).
 
 Code: `core/screens/lwc/coverageRules/coverageRules.js`, asked through one doorway, `core/screens/lwc/kvellRules/kvellRules.js`
 Tests: `core/screens/lwc/coverageRules/__tests__/coverageRules.test.js`
-Cases: `core/engine/rules/cases/`, one table of questions and the answers today's rules give, each naming its
-rules; `scripts/coverCases.test.js` asks the doorway every one, and the rules in Rust must answer them alike
-(the Rust plan, step 2). They are recorded from the tests by `node scripts/coverCases/record.mjs`: record again
-only when a rule changes what it answers on purpose, and read every changed answer in the pull request.
+Cases: `core/engine/rules/cases/`, the questions the rules answer and today's answers, each listing the
+rules it proves; `scripts/coverCases.test.js` asks the doorway every one, and the rules in Rust must answer them
+alike (the Rust plan, step 2). Its `README.md` says how to read them and how to record them again.
 
 | Rule | In plain words | Status |
 |---|---|---|

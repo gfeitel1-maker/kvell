@@ -10,17 +10,23 @@ const doorway = require('../core/screens/lwc/kvellRules/kvellRules');
 
 const DIR = path.join(__dirname, '../core/engine/rules/cases');
 const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).sort();
-// JSON has no Infinity or NaN: the case files write such a number { "$number": "Infinity" }.
-const read = (file) => JSON.parse(fs.readFileSync(path.join(DIR, file), 'utf8'), (k, v) => (v && typeof v === 'object' && typeof v.$number === 'string' ? Number(v.$number) : v));
-const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (typeof v === 'number' && !Number.isFinite(v) ? { $number: String(v) } : v)));
-const copy = (x) => (x === null || typeof x !== 'object' ? x : Array.isArray(x) ? x.map(copy) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, copy(v)])));
+// The case files write undefined as "$undefined" and a number JSON can't hold as { "$number": "Infinity" }
+// (core/engine/rules/cases/README.md): `encode` writes an answer that way, `decode` reads a center or an argument back.
+const read = (file) => JSON.parse(fs.readFileSync(path.join(DIR, file), 'utf8'));
+const encode = (x) => JSON.parse(JSON.stringify(x, (k, v) => (v === undefined ? '$undefined' : typeof v === 'number' && !Number.isFinite(v) ? { $number: String(v) } : v)));
+function decode(x) {
+    if (x === '$undefined') return undefined;
+    if (x === null || typeof x !== 'object') return x;
+    if (typeof x.$number === 'string') return Number(x.$number);
+    return Array.isArray(x) ? x.map(decode) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, decode(v)]));
+}
 
-test('there are case files, and every case names a coverage rule and a rule the doorway offers', () => {
+test('there are case files, and every case asks a rule the doorway offers and lists the coverage rules it proves', () => {
     expect(files.length).toBeGreaterThan(5);
     for (const f of files) {
         const { centers, cases } = read(f);
         for (const c of cases) {
-            expect([f, c.name, c.rules.length > 0, typeof doorway[c.ask], 'answer' in c || 'throws' in c]).toEqual([f, c.name, true, 'function', true]);
+            expect([f, c.name, Array.isArray(c.rules) && c.rules.every((r) => /^R\d+a?$/.test(r)), typeof doorway[c.ask], 'answer' in c || 'throws' in c]).toEqual([f, c.name, true, 'function', true]);
             for (const a of c.with) if (a?.$center) expect([f, c.name, a.$center in centers]).toEqual([f, c.name, true]);
         }
     }
@@ -30,7 +36,7 @@ describe.each(files)('%s', (file) => {
     const { centers, cases } = read(file);
     test.each(cases.map((c, i) => [`${i + 1}. ${c.ask}: ${c.name}`, c]))('%s', (title, c) => {
         // A fresh copy of each center, as each data set is new to the rules.
-        const args = c.with.map((a) => (a?.$center ? copy(centers[a.$center]) : a));
+        const args = c.with.map((a) => decode(a?.$center ? centers[a.$center] : a));
         if (c.throws) {
             let thrown;
             try {
@@ -43,7 +49,6 @@ describe.each(files)('%s', (file) => {
             return;
         }
         const answer = doorway[c.ask](...args);
-        if (c.answer === '$undefined') expect(answer).toBeUndefined();
-        else expect(plain(answer)).toEqual(plain(c.answer));
+        expect(encode(answer)).toEqual(c.answer);
     });
 });

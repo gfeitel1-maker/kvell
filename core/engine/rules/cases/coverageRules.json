@@ -1,5 +1,5 @@
 {
- "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/coverageRules.test.js (scripts/coverCases/record.mjs): each is a rule the doorway (kvellRules) offers, asked with \"with\" (a center by its key in \"centers\"), and what today's rules answer (\"answer\", \"$undefined\" for nothing) or throw (\"throws\"). scripts/coverCases.test.js runs every one. Every name is invented.",
+ "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/coverageRules.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
  "centers": {
   "3cb501f876": {
    "center": {
@@ -13152,7 +13152,7 @@
     }
    ]
   },
-  "a0b9adca66": {
+  "871e19785a": {
    "center": {
     "openTime": "07:00",
     "closeTime": "18:00",
@@ -13190,6 +13190,7 @@
      "id": "r-tod",
      "name": "Toddlers",
      "displayOrder": 1,
+     "active": "$undefined",
      "childCount": 8,
      "napStart": "12:30",
      "napEnd": "14:30",
@@ -13201,6 +13202,7 @@
      "id": "r-pre",
      "name": "Pre-K",
      "displayOrder": 2,
+     "active": "$undefined",
      "childCount": 10,
      "ageGroupIds": [
       "pre"
@@ -13211,22 +13213,26 @@
     {
      "id": "t-ana",
      "name": "Ana Example",
-     "role": "lead"
+     "role": "lead",
+     "active": "$undefined"
     },
     {
      "id": "t-ben",
      "name": "Ben Sample",
-     "role": "assistant"
+     "role": "assistant",
+     "active": "$undefined"
     },
     {
      "id": "t-cara",
      "name": "Cara Float",
-     "role": "float"
+     "role": "float",
+     "active": "$undefined"
     },
     {
      "id": "t-dov",
      "name": "Dov Test",
-     "role": "lead"
+     "role": "lead",
+     "active": "$undefined"
     }
    ],
    "usualBlocks": [
@@ -13580,8 +13586,7 @@
    "rules": [
     "R1",
     "R26",
-    "R6",
-    "R5"
+    "R6"
    ],
    "ask": "planDay",
    "with": [
@@ -30773,9 +30778,7 @@
   },
   {
    "name": "break round R10 identical breaks or on-shift blocks count once and are flagged",
-   "rules": [
-    "R10"
-   ],
+   "rules": [],
    "ask": "planDay",
    "with": [
     {
@@ -32442,7 +32445,7 @@
    "ask": "planDay",
    "with": [
     {
-     "$center": "a0b9adca66"
+     "$center": "871e19785a"
     },
     "2026-12-07"
    ],
@@ -32660,6 +32663,7 @@
     },
     {
      "teacherId": "t-y",
+     "name": "$undefined",
      "facts": [
       {
        "status": "notScheduled",

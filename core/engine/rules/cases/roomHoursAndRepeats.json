@@ -1,5 +1,5 @@
 {
- "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/roomHoursAndRepeats.test.js (scripts/coverCases/record.mjs): each is a rule the doorway (kvellRules) offers, asked with \"with\" (a center by its key in \"centers\"), and what today's rules answer (\"answer\", \"$undefined\" for nothing) or throw (\"throws\"). scripts/coverCases.test.js runs every one. Every name is invented.",
+ "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/roomHoursAndRepeats.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
  "centers": {
   "3605f59443": {
    "center": {
@@ -1986,7 +1986,7 @@
     }
    ]
   },
-  "255284d03f": {
+  "d94db54171": {
    "center": {
     "timeZone": "America/New_York",
     "absenceReasons": [
@@ -2310,6 +2310,7 @@
      "id": "ub-0006",
      "teacherId": "t-001",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "10:30",
      "end": "11:00"
@@ -2318,6 +2319,7 @@
      "id": "ub-0007",
      "teacherId": "t-001",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "10:30",
      "end": "11:00"
@@ -2326,6 +2328,7 @@
      "id": "ub-0008",
      "teacherId": "t-001",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "10:30",
      "end": "11:00"
@@ -2334,6 +2337,7 @@
      "id": "ub-0009",
      "teacherId": "t-001",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "10:30",
      "end": "11:00"
@@ -2342,6 +2346,7 @@
      "id": "ub-0010",
      "teacherId": "t-001",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "10:30",
      "end": "11:00"
@@ -2395,6 +2400,7 @@
      "id": "ub-0016",
      "teacherId": "t-002",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "14:30",
      "end": "15:00"
@@ -2403,6 +2409,7 @@
      "id": "ub-0017",
      "teacherId": "t-002",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "14:30",
      "end": "15:00"
@@ -2411,6 +2418,7 @@
      "id": "ub-0018",
      "teacherId": "t-002",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "14:30",
      "end": "15:00"
@@ -2419,6 +2427,7 @@
      "id": "ub-0019",
      "teacherId": "t-002",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "14:30",
      "end": "15:00"
@@ -2427,6 +2436,7 @@
      "id": "ub-0020",
      "teacherId": "t-002",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "14:30",
      "end": "15:00"
@@ -2480,6 +2490,7 @@
      "id": "ub-0026",
      "teacherId": "t-003",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "10:30",
      "end": "11:00"
@@ -2488,6 +2499,7 @@
      "id": "ub-0027",
      "teacherId": "t-003",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "10:30",
      "end": "11:00"
@@ -2496,6 +2508,7 @@
      "id": "ub-0028",
      "teacherId": "t-003",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "10:30",
      "end": "11:00"
@@ -2504,6 +2517,7 @@
      "id": "ub-0029",
      "teacherId": "t-003",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "10:30",
      "end": "11:00"
@@ -2512,6 +2526,7 @@
      "id": "ub-0030",
      "teacherId": "t-003",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "10:30",
      "end": "11:00"
@@ -2565,6 +2580,7 @@
      "id": "ub-0036",
      "teacherId": "t-004",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "14:30",
      "end": "15:00"
@@ -2573,6 +2589,7 @@
      "id": "ub-0037",
      "teacherId": "t-004",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "14:30",
      "end": "15:00"
@@ -2581,6 +2598,7 @@
      "id": "ub-0038",
      "teacherId": "t-004",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "14:30",
      "end": "15:00"
@@ -2589,6 +2607,7 @@
      "id": "ub-0039",
      "teacherId": "t-004",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "14:30",
      "end": "15:00"
@@ -2597,6 +2616,7 @@
      "id": "ub-0040",
      "teacherId": "t-004",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "14:30",
      "end": "15:00"
@@ -2650,6 +2670,7 @@
      "id": "ub-0046",
      "teacherId": "t-005",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "10:30",
      "end": "11:00"
@@ -2658,6 +2679,7 @@
      "id": "ub-0047",
      "teacherId": "t-005",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "10:30",
      "end": "11:00"
@@ -2666,6 +2688,7 @@
      "id": "ub-0048",
      "teacherId": "t-005",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "10:30",
      "end": "11:00"
@@ -2674,6 +2697,7 @@
      "id": "ub-0049",
      "teacherId": "t-005",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "10:30",
      "end": "11:00"
@@ -2682,6 +2706,7 @@
      "id": "ub-0050",
      "teacherId": "t-005",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "10:30",
      "end": "11:00"
@@ -2735,6 +2760,7 @@
      "id": "ub-0056",
      "teacherId": "t-006",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "14:30",
      "end": "15:00"
@@ -2743,6 +2769,7 @@
      "id": "ub-0057",
      "teacherId": "t-006",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "14:30",
      "end": "15:00"
@@ -2751,6 +2778,7 @@
      "id": "ub-0058",
      "teacherId": "t-006",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "14:30",
      "end": "15:00"
@@ -2759,6 +2787,7 @@
      "id": "ub-0059",
      "teacherId": "t-006",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "14:30",
      "end": "15:00"
@@ -2767,6 +2796,7 @@
      "id": "ub-0060",
      "teacherId": "t-006",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "14:30",
      "end": "15:00"
@@ -2820,6 +2850,7 @@
      "id": "ub-0066",
      "teacherId": "t-007",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "10:30",
      "end": "11:00"
@@ -2828,6 +2859,7 @@
      "id": "ub-0067",
      "teacherId": "t-007",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "10:30",
      "end": "11:00"
@@ -2836,6 +2868,7 @@
      "id": "ub-0068",
      "teacherId": "t-007",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "10:30",
      "end": "11:00"
@@ -2844,6 +2877,7 @@
      "id": "ub-0069",
      "teacherId": "t-007",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "10:30",
      "end": "11:00"
@@ -2852,6 +2886,7 @@
      "id": "ub-0070",
      "teacherId": "t-007",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "10:30",
      "end": "11:00"
@@ -2905,6 +2940,7 @@
      "id": "ub-0076",
      "teacherId": "t-008",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "14:30",
      "end": "15:00"
@@ -2913,6 +2949,7 @@
      "id": "ub-0077",
      "teacherId": "t-008",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "14:30",
      "end": "15:00"
@@ -2921,6 +2958,7 @@
      "id": "ub-0078",
      "teacherId": "t-008",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "14:30",
      "end": "15:00"
@@ -2929,6 +2967,7 @@
      "id": "ub-0079",
      "teacherId": "t-008",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "14:30",
      "end": "15:00"
@@ -2937,6 +2976,7 @@
      "id": "ub-0080",
      "teacherId": "t-008",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "14:30",
      "end": "15:00"
@@ -3350,6 +3390,7 @@
      "id": "ub-0126",
      "teacherId": "t-013",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "10:30",
      "end": "11:00"
@@ -3358,6 +3399,7 @@
      "id": "ub-0127",
      "teacherId": "t-013",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "10:30",
      "end": "11:00"
@@ -3366,6 +3408,7 @@
      "id": "ub-0128",
      "teacherId": "t-013",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "10:30",
      "end": "11:00"
@@ -3374,6 +3417,7 @@
      "id": "ub-0129",
      "teacherId": "t-013",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "10:30",
      "end": "11:00"
@@ -3382,6 +3426,7 @@
      "id": "ub-0130",
      "teacherId": "t-013",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "10:30",
      "end": "11:00"
@@ -3435,6 +3480,7 @@
      "id": "ub-0136",
      "teacherId": "t-014",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "14:30",
      "end": "15:00"
@@ -3443,6 +3489,7 @@
      "id": "ub-0137",
      "teacherId": "t-014",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "14:30",
      "end": "15:00"
@@ -3451,6 +3498,7 @@
      "id": "ub-0138",
      "teacherId": "t-014",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "14:30",
      "end": "15:00"
@@ -3459,6 +3507,7 @@
      "id": "ub-0139",
      "teacherId": "t-014",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "14:30",
      "end": "15:00"
@@ -3467,6 +3516,7 @@
      "id": "ub-0140",
      "teacherId": "t-014",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "14:30",
      "end": "15:00"
@@ -3520,6 +3570,7 @@
      "id": "ub-0146",
      "teacherId": "t-015",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "10:30",
      "end": "11:00"
@@ -3528,6 +3579,7 @@
      "id": "ub-0147",
      "teacherId": "t-015",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "10:30",
      "end": "11:00"
@@ -3536,6 +3588,7 @@
      "id": "ub-0148",
      "teacherId": "t-015",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "10:30",
      "end": "11:00"
@@ -3544,6 +3597,7 @@
      "id": "ub-0149",
      "teacherId": "t-015",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "10:30",
      "end": "11:00"
@@ -3552,6 +3606,7 @@
      "id": "ub-0150",
      "teacherId": "t-015",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "10:30",
      "end": "11:00"
@@ -3605,6 +3660,7 @@
      "id": "ub-0156",
      "teacherId": "t-016",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "14:30",
      "end": "15:00"
@@ -3613,6 +3669,7 @@
      "id": "ub-0157",
      "teacherId": "t-016",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "14:30",
      "end": "15:00"
@@ -3621,6 +3678,7 @@
      "id": "ub-0158",
      "teacherId": "t-016",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "14:30",
      "end": "15:00"
@@ -3629,6 +3687,7 @@
      "id": "ub-0159",
      "teacherId": "t-016",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "14:30",
      "end": "15:00"
@@ -3637,6 +3696,7 @@
      "id": "ub-0160",
      "teacherId": "t-016",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "14:30",
      "end": "15:00"
@@ -3645,6 +3705,7 @@
      "id": "ub-0161",
      "teacherId": "t-017",
      "kind": "onShift",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "09:00",
      "end": "17:00"
@@ -3653,6 +3714,7 @@
      "id": "ub-0162",
      "teacherId": "t-017",
      "kind": "onShift",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "09:00",
      "end": "17:00"
@@ -3661,6 +3723,7 @@
      "id": "ub-0163",
      "teacherId": "t-017",
      "kind": "onShift",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "09:00",
      "end": "17:00"
@@ -3669,6 +3732,7 @@
      "id": "ub-0164",
      "teacherId": "t-017",
      "kind": "onShift",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "09:00",
      "end": "17:00"
@@ -3677,6 +3741,7 @@
      "id": "ub-0165",
      "teacherId": "t-017",
      "kind": "onShift",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "09:00",
      "end": "17:00"
@@ -3685,6 +3750,7 @@
      "id": "ub-0166",
      "teacherId": "t-017",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 1,
      "start": "12:00",
      "end": "12:30"
@@ -3693,6 +3759,7 @@
      "id": "ub-0167",
      "teacherId": "t-017",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 2,
      "start": "12:00",
      "end": "12:30"
@@ -3701,6 +3768,7 @@
      "id": "ub-0168",
      "teacherId": "t-017",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 3,
      "start": "12:00",
      "end": "12:30"
@@ -3709,6 +3777,7 @@
      "id": "ub-0169",
      "teacherId": "t-017",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 4,
      "start": "12:00",
      "end": "12:30"
@@ -3717,6 +3786,7 @@
      "id": "ub-0170",
      "teacherId": "t-017",
      "kind": "break",
+     "roomId": "$undefined",
      "weekday": 5,
      "start": "12:00",
      "end": "12:30"
@@ -7869,7 +7939,7 @@
    "ask": "planDay",
    "with": [
     {
-     "$center": "255284d03f"
+     "$center": "d94db54171"
     },
     "2026-12-08"
    ],
@@ -10356,7 +10426,7 @@
    ],
    "ask": "specialDaysOn",
    "with": [
-    null,
+    "$undefined",
     "2026-12-11"
    ],
    "answer": []

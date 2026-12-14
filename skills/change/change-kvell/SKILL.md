@@ -99,7 +99,9 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
    own statements on a page of their own, `docs/protocol/ours.md`, numbered `OURS-1`, `OURS-2`, …, so
    a newer Kvell never uses the same number. Add that page to `PROTOCOL_DOCS` and `OURS` to `ID` in
    `scripts/protocol.test.js` (add-protocol-statement step 1), or the check can't see it. If one changes a statement Kvell came with, say which;
-   mark Kvell's **retired** and move its tests to yours.
+   mark Kvell's **retired** and move its tests to yours. A change to how a day is worked out also
+   re-records the rules' cases (add-protocol-statement, step 4): every answer its list says changed
+   must be one the person asked for.
 4. A new field or object also needs its place in the Kvell Admin permission set, or nobody can see it.
    Add to Kvell's data; don't rename or remove what is there. Existing records need it.
 5. Check: push the branch and open its pull request. GitHub runs every check (D168,

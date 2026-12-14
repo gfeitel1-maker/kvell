@@ -1,5 +1,5 @@
 {
- "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/dayStatus.test.js (scripts/coverCases/record.mjs): each is a rule the doorway (kvellRules) offers, asked with \"with\" (a center by its key in \"centers\"), and what today's rules answer (\"answer\", \"$undefined\" for nothing) or throw (\"throws\"). scripts/coverCases.test.js runs every one. Every name is invented.",
+ "about": "The coverage rules' cases recorded from core/screens/lwc/coverageRules/__tests__/dayStatus.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
  "centers": {
   "e7b37e801c": {
    "center": {
@@ -1244,7 +1244,7 @@
    ],
    "ask": "openWeekdays",
    "with": [
-    null
+    "$undefined"
    ],
    "answer": [
     1,
