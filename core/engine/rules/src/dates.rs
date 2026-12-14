@@ -4,9 +4,7 @@
 use crate::Thrown;
 use crate::value::{Value, is_space};
 
-#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
 pub const SLOT_MINUTES: i32 = 5;
-#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
 pub const SLOTS: usize = (24 * 60 / SLOT_MINUTES) as usize;
 
 fn digits(b: &[u8]) -> Option<i64> {
@@ -18,7 +16,6 @@ fn digits(b: &[u8]) -> Option<i64> {
 }
 
 /// "HH:MM" to minutes after midnight. Refuses anything else; "24:00" is allowed as an end.
-#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
 pub fn to_minutes(time: &Value) -> Result<i32, Thrown> {
     let s = time.or_else(Value::from("")).to_text();
     let b = s.as_bytes();
@@ -41,7 +38,6 @@ pub fn to_minutes(time: &Value) -> Result<i32, Thrown> {
 /// Minutes after midnight to "HH:MM". Only whole minutes from 0 to 1440 reach it; before midnight
 /// it writes the hour before and the minutes after it ("-1:55" for -5), where the rules in JavaScript
 /// write "-1:-5" (a deliberate difference, core/engine/rules/cases/README.md).
-#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
 pub fn to_time(minutes: i32) -> String {
     format!(
         "{:02}:{:02}",
@@ -51,7 +47,6 @@ pub fn to_time(minutes: i32) -> String {
 }
 
 /// R11: times are on 5-minute marks and an end is after its start. None when fine, else why not.
-#[allow(dead_code)] // Planning a day uses it: the next pull request of the Rust plan's step 2.
 pub fn check_times(start: &Value, end: &Value) -> Option<&'static str> {
     let (Ok(s), Ok(e)) = (to_minutes(start), to_minutes(end)) else {
         return Some("notATime");

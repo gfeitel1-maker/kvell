@@ -10,12 +10,7 @@ use kvell_rules::{PlainOrder, QUESTIONS, Value, ask};
 
 /// The questions the rules in Rust don't answer yet (the Rust plan, step 2, comes in three pull requests:
 /// the records, then planning a day, then cover and stand-in options). Their cases wait; every other case runs.
-const WAITING: [&str; 12] = [
-    "planDay",
-    "problemSubjects",
-    "nextOpenDay",
-    "usualDay",
-    "usualRoomBlocks",
+const WAITING: [&str; 7] = [
     "coverOptions",
     "coverRefusal",
     "groupCoverOptions",
