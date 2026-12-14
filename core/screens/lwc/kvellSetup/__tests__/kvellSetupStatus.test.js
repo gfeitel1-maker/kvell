@@ -1,0 +1,116 @@
+/*
+ * Setup's one status line while several saves are out: a section, a special day's editor, the saves
+ * of editors since closed, and removals (SHOW-134). Every name here is invented.
+ */
+import { createElement } from 'lwc';
+import KvellSetup from 'c/kvellSetup';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, resetPage } from 'kvell-test/testSupport';
+import { typeInto } from 'kvell-test/fieldDriver';
+
+function center(fields = {}) {
+    const data = smallCenter();
+    data.center = {
+        ...data.center,
+        id: 'ctr',
+        name: 'Maple Street Early Learning',
+        timeZone: 'America/New_York',
+        absenceReasons: ['Sick', 'Vacation', 'Training'],
+        specialDays: [
+            { id: 's-new', date: '2026-12-18', label: 'Staff training', closed: false, openTime: null, closeTime: '13:00', roomIds: ['r-pre'] },
+            { id: 's-mid', date: MONDAY, label: 'Late start', closed: false, openTime: '09:00', closeTime: null, roomIds: [] }
+        ],
+        ...fields
+    };
+    return data;
+}
+
+const sentOf = new WeakMap();
+function render(data = center()) {
+    const el = createElement('c-kvell-setup', { is: KvellSetup });
+    el.data = data;
+    el.today = MONDAY;
+    sentOf.set(el, []);
+    el.addEventListener('save', (e) => sentOf.get(el).push(e.detail.change));
+    document.body.appendChild(el);
+    return el;
+}
+const sent = (el) => sentOf.get(el);
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+const $ = (el, s) => roots(el).map((r) => r.querySelector(s)).find(Boolean) ?? null;
+const status = (el) => $(el, '[role="status"]').textContent;
+async function click(el, s) {
+    $(el, s).click();
+    await flush();
+}
+async function open(el, section) {
+    await click(el, `[data-section="${section}"]`);
+}
+/** A box typed in and left: the change is finished (SHOW-134). */
+async function typeAndLeave(input, value) {
+    await typeInto(input, value);
+    input.dispatchEvent(new CustomEvent('change'));
+    await flush();
+}
+/** The answer to the `i`th change sent, the records as they are then. */
+async function answer(el, i, data, ok = true) {
+    el.data = data;
+    el.saved = { token: sent(el)[i].token, ok, error: ok ? null : 'Salesforce said no.' };
+    await flush();
+}
+/** Staff training's name changed in its editor: sent. */
+async function changeStaffTraining(el) {
+    await open(el, 'special');
+    await click(el, '[data-edit="s-new"]');
+    await typeAndLeave($(el, '[data-special="label"]'), 'Staff day');
+}
+/** The center's name changed: sent; answered yes with the records holding it. */
+async function saveCenterName(el, i, data) {
+    await open(el, 'center');
+    await typeAndLeave($(el, '[data-field="name"]'), 'Maple Street');
+    expect(sent(el)).toHaveLength(i + 1);
+    await answer(el, i, { ...data, center: { ...data.center, name: 'Maple Street' } });
+}
+
+afterEach(() => {
+    resetPage();
+});
+
+describe('SHOW-134 Setup\'s status line while several saves are out', () => {
+    test('SETUP-7 SHOW-134 a special day\'s save refused after its editor closed, then the center saved', async () => {
+        const el = render();
+        await changeStaffTraining(el);
+        await click(el, '[data-action="close-special"]');
+        await answer(el, 0, center(), false);
+        expect(status(el)).toBe("Staff day wasn't saved. Open it again to finish.");
+        await saveCenterName(el, 1, center());
+        expect(status(el)).toBe('Saved.');
+    });
+
+    test('SETUP-7 SHOW-134 a special day refused while open, then closed, then the center saved', async () => {
+        const el = render();
+        await changeStaffTraining(el);
+        await answer(el, 0, center(), false);
+        expect(status(el)).toBe("Staff day wasn't saved.");
+        await click(el, '[data-action="close-special"]');
+        await saveCenterName(el, 1, center());
+        expect(status(el)).toBe('Saved.');
+    });
+
+    test('SETUP-7 SHOW-134 the center saved while a removal still waits: "Saving…"', async () => {
+        const el = render();
+        await open(el, 'special');
+        await click(el, '[data-remove="s-mid"]');
+        await click(el, '[data-confirm="s-mid"]');
+        await saveCenterName(el, 1, center());
+        expect(status(el)).toBe('Saving…');
+    });
+
+    test('SETUP-7 SHOW-134 the center saved while a closed editor\'s save still waits: "Saving…"', async () => {
+        const el = render();
+        await changeStaffTraining(el);
+        await click(el, '[data-action="close-special"]');
+        await saveCenterName(el, 1, center());
+        expect(status(el)).toBe('Saving…');
+    });
+});
