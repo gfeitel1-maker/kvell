@@ -7,6 +7,9 @@ import { isHeld } from 'c/coverageHeld';
 import { acceptPlan, draftOf, isNew, shortDate } from 'c/kvellAcceptPlan';
 import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, merge, isWaiting, cancel as cancelEditor, follow, handOff, heldReason, SAVING, undid } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, say, sayDone, inSlot, withAway, withActions, hearAway, failedAway, forgetFailed, moved } from 'c/kvellEditorSession';
+
+// Where new absences not saved wait when Record absence opened afresh over them (SHOW-134).
+const EARLIER = 'leave:absence:earlier';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy, outcomeUnknown, failedWords } from 'c/kvellSaveTracker';
 import { clearField } from 'c/kvellFieldErrors';
@@ -140,6 +143,7 @@ export default class KvellLeave extends LightningElement {
     _rec = start(this.emptyForm());
     _editingId = null;
     _recording = false;
+    keptAbsences = []; // new absences not saved, kept when Record absence opened afresh over them: Bring it back opens the latest (SHOW-134)
     closedKeys = new Set(); // records refused and put away: never back in the session until the admin opens them (SHOW-134)
     noteDay = null; // the day the note's words are about (Open … in Coverage), with the words it came with
     noteSaid = '';
@@ -275,7 +279,7 @@ export default class KvellLeave extends LightningElement {
         this.leaveRecord();
         this.recording = true;
         // Chosen for the admin, not by them: nothing saves until they finish a field (or press Save).
-        this.openRecord(null, { ...this.emptyForm(), date: this.form.date, teacherId: id }, { fresh: true });
+        this.keepEarlier(this.openRecord(null, { ...this.emptyForm(), date: this.form.date, teacherId: id }, { fresh: true }));
         this.teacherFilter = id;
         this.filterSearch = null;
         this.focusDate = true;
@@ -308,7 +312,7 @@ export default class KvellLeave extends LightningElement {
         // A teacher found on Today (U8, SHOW-69): chosen when active, focus going on to the date.
         // R5: active on the day asked for (D153).
         const found = asked.teacherId && activeTeachers(this.teachers, asked.date || this.form.date || this._today).some((t) => t.id === asked.teacherId);
-        this.openRecord(null, { ...this.emptyForm(), date: asked.date || this.form.date, reason, teacherId: found ? asked.teacherId : '' }, { fresh: true });
+        this.keepEarlier(this.openRecord(null, { ...this.emptyForm(), date: asked.date || this.form.date, reason, teacherId: found ? asked.teacherId : '' }, { fresh: true }));
         this.focusNext = found ? null : '[data-panel="record"] [data-field="teacherId"]';
         this.focusDate = Boolean(found);
     }
@@ -1289,6 +1293,7 @@ export default class KvellLeave extends LightningElement {
     /**
      * Open Record absence on an absence (or a new one, id null) with `values`, or as the admin left it
      * when it couldn't be saved yet (kept while they were away, SHOW-134), which is then tried again.
+     * Opened `fresh`, a new absence kept there with changes is taken out of the form and given back, to keep.
      */
     openRecord(id, values, { fresh = false, takeBack = true } = {}) {
         if (takeBack) this.open(this.recordKey(id));
@@ -1313,9 +1318,68 @@ export default class KvellLeave extends LightningElement {
             return;
         }
         const left = fresh ? null : kept(key);
+        const dropped = fresh ? kept(key) : null;
         letGo(key);
         this.rec = left ? resume(left) : start(values);
         if (left) this.finishRecord({ leaving: true });
+        return dropped && hasChanges(dropped) ? dropped : null;
+    }
+
+    /**
+     * A new absence typed and not saved, taken out of Record absence when it opened afresh for the admin
+     * (a teacher sent here, Today's Record absence): kept, and said on the note until Bring it back
+     * opens it again (SHOW-134, D108).
+     */
+    keepEarlier(draft) {
+        if (!draft) return;
+        this.keptAbsences = [...this.keptAbsences, draft];
+        this.session = failedAway(this.session, `${EARLIER}:${this.keptAbsences.length}`, this.keptWords(draft));
+    }
+
+    keptWords(draft) {
+        return `${this.absenceName(draft.draft)} isn't recorded yet. Bring it back to finish it.`;
+    }
+
+    get hasKeptAbsence() {
+        return this.keptAbsences.length > 0;
+    }
+
+    /** Bring it back sits beside its own words only, never beside other news. */
+    get bringBackShown() {
+        return this.hasKeptAbsence && this.noteText === this.keptWords(this.keptAbsences.at(-1));
+    }
+
+    /** A new absence in the form being recorded: Bring it back waits for its answer, so nothing is swapped out from under its save. */
+    get bringBackWaits() {
+        return !this.editingId && isWaiting(this.rec);
+    }
+
+    /** Bring it back: the latest absence kept opens in Record absence; a new one there with changes of its own changes places with it. */
+    bringBack() {
+        const back = this.keptAbsences.at(-1);
+        if (!back || this.bringBackWaits) return;
+        this.session = forgetFailed(this.session, `${EARLIER}:${this.keptAbsences.length}`);
+        this.keptAbsences = this.keptAbsences.slice(0, -1);
+        this.section = 'absences';
+        if (this.editingId) this.stopEditing();
+        const mine = !this.editingId && hasChanges(this.rec.ed) && !isWaiting(this.rec) ? keptOf(this.rec) : null;
+        // Its teacher's absences in the list, so its row shows once it is recorded.
+        this.teacherFilter = back.draft.teacherId ?? '';
+        this.filterSearch = null;
+        if (back.making) {
+            // Pressed before the screen last went: brought back as Record absence brings one back
+            // (the absence made, or its save taken back), never as a fresh form to press twice.
+            if (mine) letGo(this.recordKey(null));
+            keep(this.recordKey(null), back);
+            this.startRecording();
+        } else {
+            this.recording = true;
+            this.asking = NOT_ASKING;
+            this.open(this.recordKey(null));
+            this.rec = resume(back);
+            this.focusNext = '[data-panel="record"] h2';
+        }
+        this.keepEarlier(mine);
     }
 
     /**
@@ -1323,6 +1387,8 @@ export default class KvellLeave extends LightningElement {
      * what can't be saved yet is kept for later; a new one not recorded yet is kept as it is, never sent.
      */
     leaveRecord() {
+        // Nothing open and nothing typed: whatever is kept for a new absence stays kept (SHOW-134).
+        if (!this.recording && !hasChanges(this.rec.ed) && !isWaiting(this.rec)) return;
         if (this.recording) this.finishRecord({ leaving: true });
         // A new absence already sent is in flight: only what was changed after the press is kept,
         // never a pressable form that could make it twice. Once it is made that change goes to it,
@@ -1606,6 +1672,7 @@ export default class KvellLeave extends LightningElement {
         if (!this.editingId && isWaiting(this.rec) && !hasChanges(this.rec.ed)) letGo(this.recordKey(null));
         else keep(this.recordKey(this.editingId), keptOf(this.rec));
         // Saves still waiting go to the frame, which answers them (SHOW-134).
+        this.keptAbsences.forEach((d, i) => keep(`${EARLIER}:${i + 1}`, d));
         handOff(merge(merge(this.away, this.req?.saves), this.rec?.saves));
         this.away = NO_SAVES;
     }
@@ -1614,6 +1681,11 @@ export default class KvellLeave extends LightningElement {
     connectedCallback() {
         // Saves handed to the frame when this screen last went, still waiting: back here.
         this.session = arrive(this.session, 'leave:');
+        for (let i = 1; kept(`${EARLIER}:${i}`); i++) {
+            const d = kept(`${EARLIER}:${i}`);
+            letGo(`${EARLIER}:${i}`);
+            this.keepEarlier(d);
+        }
         const left = kept(this.recordKey(null));
         // One pressed before it went comes back when Record absence opens: still being made (its
         // save taken back) or made since (resumeMade), never as a fresh form to press twice.
