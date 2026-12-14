@@ -22,7 +22,9 @@
  * WebAssembly itself fails during a call (a trap, or the stack running out inside it), its memory can't be
  * trusted any more: the engine refuses every later call, and the page starts a new one. Anything else that
  * goes wrong (records the page can't write as JSON, such as a loop or a BigInt; a throw from the page's own
- * name order) is refused for that call alone, and the engine goes on.
+ * name order) is refused for that call alone, and the engine goes on. A throw from the name order leaves
+ * that one question's memory in the WebAssembly unfreed (the rules never got to give it back): harmless
+ * now and then, but nothing should count on it as a normal way out.
  *
  * Names are put in order by the page's own language support (R35), as they always were: the same
  * collator the rules in JavaScript use, and text's own `localeCompare`.
