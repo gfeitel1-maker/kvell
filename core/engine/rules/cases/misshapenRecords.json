@@ -923,6 +923,186 @@
    }
   },
   {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    "x",
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    "x",
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    "",
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    "",
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    5,
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    5,
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    true,
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    true,
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    null,
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    null,
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
+   "name": "records not shaped as docs/data.md says are refused R38 a stand-in's day from records that aren't a record, or with a missing absence, is refused",
+   "rules": [
+    "R38"
+   ],
+   "ask": "standInPieces",
+   "with": [
+    {
+     "absences": [
+      null
+     ]
+    },
+    "2026-12-07",
+    "t1"
+   ],
+   "throws": {
+    "name": "TypeError",
+    "kind": null
+   }
+  },
+  {
    "name": "a day planned from records not shaped as docs/data.md says is refused R3 R4 R22 a missing absence, cover or override in the list is refused",
    "rules": [
     "R3",

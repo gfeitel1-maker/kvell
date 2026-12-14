@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
+name = "kvell-engine-wasm"
+version = "0.1.0"
+dependencies = [
+ "kvell-rules",
+]
+
+[[package]]
 name = "kvell-rules"
 version = "0.1.0"

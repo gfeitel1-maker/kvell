@@ -185,7 +185,6 @@ pub struct Assessed {
 }
 
 /// The day planned, and the working behind it that cover and stand-ins ask about.
-#[allow(dead_code)] // Cover and stand-in options use it: the next pull request of the Rust plan's step 2.
 pub struct Work {
     pub ctx: Ctx,
     pub locations: Vec<Vec<Place>>,
@@ -194,7 +193,6 @@ pub struct Work {
     pub plan: Value,
 }
 
-#[allow(dead_code)] // Cover and stand-in options use it: the next pull request of the Rust plan's step 2.
 impl Work {
     /// The rooms and programs judged, by id (a later one with the same id wins, as the plan's lookups do).
     pub fn rooms_by_id(&self) -> KeyMap<usize> {
@@ -1155,7 +1153,6 @@ fn usual_range(ctx: &Ctx, b: usize, blocks: &[usize], own: Hours) -> Option<(f64
 
 /// R37: a teacher's "available" blocks that repeat onto the day, in minutes, joined where they overlap
 /// or touch; None when they marked none.
-#[allow(dead_code)] // Cover and stand-in options use it: the next pull request of the Rust plan's step 2.
 pub fn available_blocks(ctx: &Ctx, teacher_id: &Value) -> Option<Vec<(i32, i32)>> {
     let mut times: Vec<(i32, i32)> = Vec::new();
     for (i, b) in ctx.all_blocks.iter().enumerate() {
@@ -1186,7 +1183,6 @@ pub fn available_blocks(ctx: &Ctx, teacher_id: &Value) -> Option<Vec<(i32, i32)>
 }
 
 /// Stretches in minutes, less any time the teacher is absent that day (R3: a whole-day absence leaves none).
-#[allow(dead_code)] // Cover and stand-in options use it: the next pull request of the Rust plan's step 2.
 pub fn without_absences(
     ctx: &Ctx,
     teacher_id: &Value,
