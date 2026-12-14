@@ -276,6 +276,23 @@ describe('HIST-21 HIST-3 the in-memory door tells a record removed since from on
         expect(changeDay(again)).toMatchObject({ ok: false, kind: 'changed', message: 'Field trip was removed by someone else. Nothing was saved.' });
     });
 
+    test('a record removed while there was one location still belongs to it once a second is added', () => {
+        const addCedar = (door) => door.apply({ seen: door.now(), label: 'Added Cedar', location: 'c1', steps: [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Cedar Test Center' } }] });
+        const atBirch = (door) => door.apply({ seen: door.now(), label: 'Changed Field trip', location: 'c1', steps: [{ op: 'update', o: 'Kvell_Special_Day__c', id: 's1', name: 'Field trip', fields: { Closed__c: true } }] });
+        const removedSince = { ok: false, kind: 'changed', message: 'Field trip was removed by someone else. Nothing was saved.' };
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        expect(removeDay(door)).toMatchObject({ ok: true });
+        expect(addCedar(door)).toMatchObject({ ok: true });
+        expect(atBirch(door)).toMatchObject(removedSince);
+        // One kept before the removal said where: noted with no location, as this door once did.
+        const records = clone(table.records);
+        records.specialDays = [];
+        records.specialDayRooms = [];
+        const kept = memoryDoor(records, { me: 'u1', users: table.users, saved: { removed: [['s1', null]] } });
+        expect(addCedar(kept)).toMatchObject({ ok: true });
+        expect(atBirch(kept)).toMatchObject(removedSince);
+    });
+
     test('a door kept before removals were kept learns them from its history', () => {
         const records = clone(table.records);
         const first = memoryDoor(records, { me: 'u1', users: table.users });

@@ -321,7 +321,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     function remove(o, id) {
         const r = find(o, id);
-        if (r) removed.set(id, locationOf(LISTS[o], r) ?? null);
+        // With one location, a record needn't say it is there: it is noted under that one all the same.
+        if (r) removed.set(id, locationOf(LISTS[o], r) ?? (records.centers.length === 1 ? records.centers[0].Id : null));
         records[LISTS[o]] = listOf(o).filter((x) => x.Id !== id);
     }
 
@@ -530,6 +531,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         // The first of several: what was there before belonged to the only one there was.
         if (o === 'Kvell_Center__c' && records.centers.length === 1) {
             for (const list of OWN) records[list] = records[list].map((r) => ({ Center__c: records.centers[0].Id, ...r }));
+            for (const [id, at] of removed) if (at === null) removed.set(id, records.centers[0].Id); // and what was removed from it
         }
         const r = insert(o, fields);
         if (o === 'Kvell_Center__c') here = r.Id;
