@@ -107,6 +107,32 @@ private class KvellDoorCasesTest {
         }
     }
 
+    /**
+     * The case's `gone` records deleted outside Kvell (to the recycle bin): each is one of the table's
+     * records, and nothing in the table points at it, as the Jest runner holds too.
+     */
+    private static void removeGone(Object gone, Boolean also) {
+        if (gone == null) return;
+        List<Object> rows = new List<Object>();
+        for (String name : LISTS) {
+            rows.addAll(listOf(table().get('records'), name));
+            if (also) rows.addAll(listOf(table().get('also'), name));
+        }
+        List<Id> toDelete = new List<Id>();
+        for (Object raw : (List<Object>) gone) {
+            String tableId = (String) raw;
+            if (!ids.containsKey(tableId)) Assert.fail('\'gone\' names ' + tableId + ', which isn\'t one of the table\'s records.');
+            for (Object row : rows) {
+                Map<String, Object> fields = (Map<String, Object>) row;
+                if (fields.get('Id') != tableId && fields.values().contains(tableId)) {
+                    Assert.fail('\'gone\' names ' + tableId + ', which ' + fields.get('Id') + ' points at.');
+                }
+            }
+            toDelete.add(ids.get(tableId));
+        }
+        Database.delete(toDelete);
+    }
+
     /** A change from the table, its ids made Salesforce's. */
     private static Object translate(Object value, String key, String o) {
         if (value instanceof Map<String, Object>) {
@@ -123,7 +149,10 @@ private class KvellDoorCasesTest {
         }
         if (!(value instanceof String)) return value;
         String s = (String) value;
-        if (s.startsWith('$made.')) return made.get(s.substringAfter('$made.'));
+        if (s.startsWith('$made.')) {
+            if (!made.containsKey(s.substringAfter('$made.'))) Assert.fail('No earlier change made ' + s + '.');
+            return made.get(s.substringAfter('$made.'));
+        }
         if (ids.containsKey(s)) return ids.get(s);
         String kind = key == 'id' && o != null ? o : KIND_OF_KEY.get(key);
         if (kind == null) return s;
@@ -171,11 +200,7 @@ private class KvellDoorCasesTest {
         String name = (String) c.get('name');
         Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana'), 'u2' => admin('Jordan') };
         makeRecords(c.get('also') == true);
-        if (c.get('gone') != null) {
-            List<Id> gone = new List<Id>();
-            for (Object tableId : (List<Object>) c.get('gone')) gone.add(ids.get((String) tableId));
-            Database.delete(gone);
-        }
+        removeGone(c.get('gone'), c.get('also') == true);
         List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
         Map<String, Object> answer;
         Test.startTest();
@@ -251,7 +276,7 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(53, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(54, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
     }
 
     @IsTest
@@ -517,5 +542,10 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case53() {
         play(52);
+    }
+
+    @IsTest
+    static void case54() {
+        play(53);
     }
 }

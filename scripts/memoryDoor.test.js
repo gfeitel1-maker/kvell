@@ -15,14 +15,35 @@ function twoLocations() {
     return records;
 }
 
+/**
+ * The case's `gone` records removed outside Kvell, as Salesforce's recycle bin keeps them: each is one
+ * of the table's records, and nothing in the table points at it (KvellDoorCasesTest holds the same).
+ */
+function removeGone(records, gone) {
+    const removed = [];
+    for (const id of gone) {
+        const [list, r] = Object.entries(records).flatMap(([l, rs]) => rs.filter((x) => x.Id === id).map((x) => [l, x]))[0] ?? [];
+        if (!r) throw new Error(`'gone' names ${id}, which isn't one of the table's records.`);
+        const pointing = Object.values(records).flat().filter((x) => x.Id !== id && Object.values(x).includes(id));
+        if (pointing.length) throw new Error(`'gone' names ${id}, which ${pointing.map((x) => x.Id).join(', ')} point at.`);
+        records[list] = records[list].filter((x) => x !== r);
+        removed.push([id, r.Center__c ?? null]);
+    }
+    return removed;
+}
+
 function play(c) {
     const records = c.also ? twoLocations() : clone(table.records);
-    for (const list of Object.keys(records)) records[list] = records[list].filter((r) => !(c.gone ?? []).includes(r.Id)); // removed outside Kvell
-    const door = memoryDoor(records, { me: 'u1', users: table.users });
+    const removed = removeGone(records, c.gone ?? []);
+    const door = memoryDoor(records, { me: 'u1', users: table.users, ...(removed.length ? { saved: { removed } } : {}) });
     const startSeen = door.now();
     const made = [];
     const refs = {}; // an earlier step's ref -> the record it made ('$made.<ref>' in a change)
-    const resolve = (x) => JSON.parse(JSON.stringify(x), (k, v) => (typeof v === 'string' && v.startsWith('$made.') ? refs[v.slice(6)] : v));
+    const resolve = (x) => JSON.parse(JSON.stringify(x), (k, v) => {
+        if (typeof v !== 'string' || !v.startsWith('$made.')) return v;
+        if (!(v.slice(6) in refs)) throw new Error(`${c.name}: no earlier change made ${v}.`);
+        return refs[v.slice(6)];
+    });
     for (const e of c.earlier ?? []) {
         const answer = door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by });
         expect(answer).toMatchObject({ ok: true });
@@ -225,7 +246,8 @@ describe('FILE-5 ACCESS-43 HIST-1 the in-memory door makes and undoes as Salesfo
     });
 
     test('ACCESS-43 HIST-1 a change refused after choosing who can open the location leaves who can open it as it was', () => {
-        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users, overseers: ['u1'] });
+        // A room removed since (HIST-21: a removed record is known where it was, so its step answers).
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users, overseers: ['u1'], saved: { removed: [['r-gone', 'c1']] } });
         const limited = door.apply({ seen: door.now(), label: 'Only the people chosen', steps: [{ op: 'whoOpens', id: 'c1', name: 'Birch Test Center', everyone: false }] });
         expect(limited).toMatchObject({ ok: true });
         const answer = door.apply({
@@ -238,5 +260,48 @@ describe('FILE-5 ACCESS-43 HIST-1 the in-memory door makes and undoes as Salesfo
         expect(answer).toMatchObject({ ok: false, kind: 'changed' });
         expect(door.state().chosen).toEqual([]);
         expect(door.load(null, null, null, null, { by: 'u2' }).locations).toEqual([]);
+    });
+});
+
+describe('HIST-21 HIST-3 the in-memory door tells a record removed since from one that is nowhere, as Salesforce does', () => {
+    const ELSEWHERE = 'That belongs to another location. Nothing was saved.';
+    const removeDay = (door) => door.apply({ seen: door.now(), label: 'Removed Field trip', steps: [{ op: 'delete', o: 'Kvell_Special_Day__c', id: 's1', name: 'Field trip' }] }, { by: 'u2' });
+    const changeDay = (door) => door.apply({ seen: door.now(), label: 'Changed Field trip', steps: [{ op: 'update', o: 'Kvell_Special_Day__c', id: 's1', name: 'Field trip', fields: { Closed__c: true } }] });
+
+    test('a record removed is still known where it was when the door is kept and opened again', () => {
+        const records = clone(table.records);
+        const first = memoryDoor(records, { me: 'u1', users: table.users });
+        expect(removeDay(first)).toMatchObject({ ok: true });
+        const again = memoryDoor(records, { me: 'u1', users: table.users, saved: { ...first.state(), history: first.history } });
+        expect(changeDay(again)).toMatchObject({ ok: false, kind: 'changed', message: 'Field trip was removed by someone else. Nothing was saved.' });
+    });
+
+    test('a door kept before removals were kept learns them from its history', () => {
+        const records = clone(table.records);
+        const first = memoryDoor(records, { me: 'u1', users: table.users });
+        expect(removeDay(first)).toMatchObject({ ok: true });
+        const { removed, ...before } = first.state(); // eslint-disable-line no-unused-vars
+        const again = memoryDoor(records, { me: 'u1', users: table.users, saved: { ...before, history: first.history } });
+        expect(changeDay(again)).toMatchObject({ ok: false, kind: 'changed' });
+    });
+
+    test('a change refused puts back what it removed: the record is there again, not removed', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const refusedChange = door.apply({
+            seen: door.now(), label: 'Removed Field trip, and a cover of nobody',
+            steps: [{ op: 'delete', o: 'Kvell_Special_Day__c', id: 's1', name: 'Field trip' }, { op: 'cover', teacherId: '', roomId: 'r1', date: '2026-12-07', start: '09:00', end: '10:00' }]
+        });
+        expect(refusedChange).toMatchObject({ ok: false });
+        expect(door.state().removed).toEqual([]);
+        expect(changeDay(door)).toMatchObject({ ok: true });
+    });
+
+    test('a room no record has, named anywhere a step names a record, is refused in the location words, with one location or two', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const links = { seen: door.now(), label: 'Changed Field trip', steps: [{ op: 'links', kind: 'specialDayRooms', parent: 's1', name: 'Field trip', wanted: ['r1', 'r9'] }] };
+        expect(door.apply(links)).toMatchObject({ ok: false, kind: 'refused', message: ELSEWHERE });
+        const two = memoryDoor(twoLocations(), { me: 'u1', users: table.users });
+        expect(two.apply({ ...links, seen: two.now(), location: 'c1' })).toMatchObject({ ok: false, kind: 'refused', message: ELSEWHERE });
+        expect(door.apply({ ...links, steps: [{ ...links.steps[0], wanted: ['r1', 'r2'] }] })).toMatchObject({ ok: true });
     });
 });

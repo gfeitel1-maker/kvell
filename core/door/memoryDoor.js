@@ -19,8 +19,10 @@
  * - an age group removed takes its room links and is cleared from programs naming it (ROOMS-47);
  * - Undo by the admin who made the change only, once, never over a newer change (HIST-8);
  * - a change happens at one location: the one it names, or the only one. What it makes belongs there,
- *   and one touching or naming another location's record is refused (HIST-21, HIST-22). With one
- *   center (or none) the records needn't say which they belong to: there is only the one.
+ *   and one touching or naming another location's record is refused (HIST-21, HIST-22), as is one
+ *   naming a record that is nowhere, in the same words; one removed since is known where it was, as
+ *   Salesforce's recycle bin keeps it, and left to its step's own words. With one center (or none)
+ *   the records needn't say which they belong to: there is only the one.
  * - a location kept to the people chosen (Only_People_Chosen__c) is open to its owner, to overseers and
  *   to those; nobody else is answered anything of it, and only an overseer changes who (ACCESS-42 to
  *   ACCESS-47); only an empty location is removed (ACCESS-48);
@@ -46,6 +48,13 @@ const plusDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 864
 // The records that say their location themselves; every other hangs off a teacher, a room or a special day (docs/data.md).
 const OWN = new Set(['ageGroups', 'rooms', 'teachers', 'specialDays', 'programs', 'programDays', 'messageTemplates', 'calendarEvents', 'requests']);
 const CREATED = ['Kvell_Request__c', 'Kvell_Override__c']; // read with who made them and when
+// Where a step names a record (HIST-21): its own id, the records a cover or links step names, and the
+// lookups in its fields. A string there that no record has, nor ever had, is nowhere.
+const NAMES_ONE = new Set([
+    'id', 'teacherId', 'roomId', 'programId', 'standsInFor', 'parent',
+    'Center__c', 'Teacher__c', 'Room__c', 'Program__c', 'Age_Group__c', 'Special_Day__c', 'Stands_In_For__c', 'Request__c', 'Replaces__c'
+]);
+const NAMES_MANY = new Set(['wanted', 'standInBlocks']);
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // R36 (D163): every week or on chosen dates; a block once saved to repeat every 2, 3 or 4 weeks is read as it
 // was, a repeat the rules don't know, so it applies on no date until the admin changes it.
@@ -124,6 +133,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     let n = saved?.n ?? 0;
     const touchedAt = new Map(saved?.touched ?? []); // record id -> { at (ms), by }
     const history = saved?.history ?? []; // newest last: { id, label, area, action, group, records, byId, by, at, undoes }
+    // HIST-21: record id -> the location it was at, for every record removed (through the door, or
+    // outside it as `saved.removed` says), as Salesforce's recycle bin keeps them. A door kept before
+    // this was kept learns it from its history.
+    const removed = new Map(saved?.removed ?? history.flatMap((e) => e.records.filter((r) => r.op === 'delete').map((r) => [r.id, e.location ?? null])));
     /** The clock moved on by `step` ms, and never behind the real one when there is one. */
     const tick = (step) => {
         time = clock ? Math.max(time + step, Math.floor(clock() / 1000) * 1000) : time + step;
@@ -255,20 +268,40 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (o === 'Kvell_Center__c' && (field === 'OwnerId' || field === 'Only_People_Chosen__c')) throw refused(`Who can open this ${word('location', 'location')} is changed in Setup. ${nothing}`);
     };
 
-    /** HIST-21: every record `named` touches or points at (any id anywhere in it) must belong here. */
+    /**
+     * HIST-21: every record `named` touches or points at (any id anywhere in it) must belong here, or
+     * have been here when it was removed (its step then says so in its own words). One named where a
+     * record is (NAMES_ONE, NAMES_MANY) that is nowhere is refused in the same words, so nothing is
+     * given away. A ref to what the change itself makes ('@...') is not a record yet.
+     */
     function stay(named, nothing = 'Nothing was saved.') {
-        if (records.centers.length < 2) return;
+        if (!records.centers.length) return;
+        const several = records.centers.length > 1; // with one, every record is its
+        const elsewhere = () => refused(`That belongs to another ${word('location', 'location')}. ${nothing}`);
         const said = new Set();
-        const gather = (v) => {
-            if (typeof v === 'string') said.add(v);
-            else if (v && typeof v === 'object') Object.values(v).forEach(gather);
+        const naming = new Set();
+        const gather = (v, key) => {
+            if (typeof v === 'string') {
+                said.add(v);
+                if (NAMES_ONE.has(key) && v && !v.startsWith('@')) naming.add(v);
+            } else if (Array.isArray(v)) v.forEach((x) => (NAMES_MANY.has(key) ? gather(x, 'id') : gather(x)));
+            else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => gather(x, k));
         };
         gather(named);
+        const known = new Set();
         for (const list of Object.values(LISTS)) {
             for (const r of records[list]) {
-                if (said.has(r.Id) && locationOf(list, r) !== here) throw refused(`That belongs to another ${word('location', 'location')}. ${nothing}`);
+                if (!said.has(r.Id)) continue;
+                if (several && locationOf(list, r) !== here) throw elsewhere();
+                known.add(r.Id);
             }
         }
+        for (const [id, at] of removed) {
+            if (!said.has(id) || known.has(id)) continue;
+            if (several && at !== here) throw elsewhere();
+            known.add(id);
+        }
+        for (const id of naming) if (!known.has(id)) throw elsewhere();
     }
 
     const ownsField = (o) => OWN.has(LISTS[o]) && records.centers.length > 1;
@@ -287,7 +320,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     }
 
     function remove(o, id) {
-        records[LISTS[o]] = listOf(o).filter((r) => r.Id !== id);
+        const r = find(o, id);
+        if (r) removed.set(id, locationOf(LISTS[o], r) ?? null);
+        records[LISTS[o]] = listOf(o).filter((x) => x.Id !== id);
     }
 
     function write(o, id, fields) {
@@ -563,6 +598,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (!copy && ['teachers', 'rooms', 'requests'].some((list) => records[list]?.some((r) => locationOf(list, r) === step.id))) {
             throw refused("This location still has teachers, rooms or time-off requests, so it can't be removed.");
         }
+        for (const list of Object.keys(records).filter((l) => l !== 'centers')) {
+            for (const r of records[list]) if (locationOf(list, r) === step.id) removed.set(r.Id, step.id);
+        }
         const inside = Object.keys(records).filter((list) => list !== 'centers').map((list) => [list, records[list].filter((r) => locationOf(list, r) !== step.id)]);
         for (const [list, left] of inside) records[list] = left;
         remove('Kvell_Center__c', step.id);
@@ -750,6 +788,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const copies = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, [...v]]));
         const stamps = new Map(touchedAt);
         const people = new Set(chosen); // who is chosen to open each location (ACCESS-43), put back too
+        const gone = new Map(removed); // what was removed (HIST-21), put back too
         const entries = history.length;
         for (const [k, v] of Object.entries(copies)) records[k] = v;
         try {
@@ -760,6 +799,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             for (const [k, v] of stamps) touchedAt.set(k, v);
             chosen.clear();
             for (const p of people) chosen.add(p);
+            removed.clear();
+            for (const [k, v] of gone) removed.set(k, v);
             history.length = entries;
             if (e instanceof Answer) return { ok: false, kind: e.kind, message: e.message };
             throw e;
@@ -773,7 +814,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         now,
         /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */
         state() {
-            return { time, n, touched: [...touchedAt], chosen: [...chosen] };
+            return { time, n, touched: [...touchedAt], chosen: [...chosen], removed: [...removed] };
         },
         /** Moves the clock on (ms), as time passes between a read and a change. */
         wait(ms) {
