@@ -68,7 +68,7 @@ const needChrome = () => expect([chrome ? 'Chrome found' : 'No Chrome: set CHROM
 describe('SHOW-174 a name in To send never breaks inside a word', () => {
     async function toSendMarkup() {
         const data = smallCenter();
-        const teacher = { id: 't-long', name: LONG_NAME, role: 'assistant', active: true, email: 'alexandria.montgomery@example.invalid' };
+        const teacher = { id: 't-long', name: LONG_NAME, role: 'assistant', active: true, email: 'alexandria.montgomery-fitzgeraldine.okoro@example.invalid' };
         const message = {
             id: 'm-long', teacherId: 't-long', date: MONDAY, status: 'draft', kind: 'new', channel: 'email', subject: 'A change', body: 'Hi',
             kvellText: 'Hi', before: '[]', edited: true, changedSinceEdit: true, sentAt: null, sentBy: null, result: ''
@@ -104,7 +104,20 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
         }
         const tag = row.querySelector('.kv-tag');
         const place = !tag ? 'no tag' : tag.getBoundingClientRect().top >= what.getBoundingClientRect().bottom - 1 ? 'under' : 'beside';
-        return { id: row.dataset.id, split, place, inRow: row.scrollWidth <= row.clientWidth };
+        // The rule itself, in whatever font drew it: the tag is under exactly when the words' own width
+        // (their longest line, unwrapped), the gap and the tag don't fit in the row.
+        let rule = true;
+        if (tag) {
+            const free = what.cloneNode(true);
+            free.style.cssText = 'position:absolute;visibility:hidden;width:max-content;flex:none';
+            row.append(free);
+            const style = getComputedStyle(row);
+            const room = row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            const needs = free.getBoundingClientRect().width + parseFloat(style.columnGap) + tag.getBoundingClientRect().width;
+            free.remove();
+            rule = place === (needs > room + 0.5 ? 'under' : 'beside');
+        }
+        return { id: row.dataset.id, split, place, rule, inRow: row.scrollWidth <= row.clientWidth };
     }).sort((a, b) => a.id.localeCompare(b.id)) : 'no rows'`;
 
     test('SHOW-174 on a phone the tag goes under a long name rather than squeeze it, and no word breaks', async () => {
@@ -113,9 +126,9 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
         expect(markup).toContain(LONG_NAME);
         expect(markup).toContain('Changed since');
         expect(layOut({ markup, component: 'kvellToSend', width: 375, box: 359, probe: PROBE })).toEqual([
-            { id: 'm-bo', split: [], place: 'under', inRow: true },
-            { id: 'm-long', split: [], place: 'under', inRow: true },
-            { id: 'm-noa', split: [], place: 'no tag', inRow: true }
+            { id: 'm-bo', split: [], place: 'under', rule: true, inRow: true },
+            { id: 'm-long', split: [], place: 'under', rule: true, inRow: true },
+            { id: 'm-noa', split: [], place: 'no tag', rule: true, inRow: true }
         ]);
     }, 60000);
 
@@ -125,9 +138,9 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
         needChrome();
         const markup = await toSendMarkup();
         expect(layOut({ markup, component: 'kvellToSend', width: 1440, box: 1100, probe: PROBE })).toEqual([
-            { id: 'm-bo', split: [], place: 'beside', inRow: true },
-            { id: 'm-long', split: [], place: 'under', inRow: true },
-            { id: 'm-noa', split: [], place: 'no tag', inRow: true }
+            { id: 'm-bo', split: [], place: 'beside', rule: true, inRow: true },
+            { id: 'm-long', split: [], place: 'under', rule: true, inRow: true },
+            { id: 'm-noa', split: [], place: 'no tag', rule: true, inRow: true }
         ]);
     }, 60000);
 
@@ -135,9 +148,9 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
         needChrome();
         const markup = await toSendMarkup();
         expect(layOut({ markup, component: 'kvellToSend', width: 1900, box: 1900, probe: PROBE })).toEqual([
-            { id: 'm-bo', split: [], place: 'beside', inRow: true },
-            { id: 'm-long', split: [], place: 'beside', inRow: true },
-            { id: 'm-noa', split: [], place: 'no tag', inRow: true }
+            { id: 'm-bo', split: [], place: 'beside', rule: true, inRow: true },
+            { id: 'm-long', split: [], place: 'beside', rule: true, inRow: true },
+            { id: 'm-noa', split: [], place: 'no tag', rule: true, inRow: true }
         ]);
     }, 60000);
 });
