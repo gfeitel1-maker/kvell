@@ -545,7 +545,8 @@ export function dayStatus(plan) {
 export const groupCoverOptions = (options, order) => ask('groupCoverOptions', options, order);
 /** @type {(options: readonly (StandInOption | Frozen<StandInOption>)[]) => Grouped<StandInOption>[]} */
 export const groupStandInOptions = (options) => ask('groupStandInOptions', options);
-/** @type {(teacher: Teacher, date: DateText) => boolean} */
+// R5: a missing date leaves only Active to go by (the rules check inactiveFrom only against a date).
+/** @type {(teacher: Teacher, date: DateText | null | undefined) => boolean} */
 export const activeOn = (teacher, date) => ask('activeOn', teacher, date);
 /** @type {(block: UsualBlock, date: DateText) => boolean} */
 export const blockAppliesOn = (block, date) => ask('blockAppliesOn', block, date);

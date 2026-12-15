@@ -16,7 +16,8 @@ import { notSavedWords } from 'c/kvellSaveTracker';
  *
  * A session is { pending, status, next, also }, never changed in place:
  * - pending: the covers sent and not yet answered, by token: { home, removing?, teacher, teacherId?,
- *   room, roomId?, date, start, end } (home: sent from Today's sheet, answered on Today);
+ *   room, roomId?, date, start, end }, or for a stand-in taken out (ACT-77) { home, removing, takeOut,
+ *   teacher, absent, date } (home: sent from Today's sheet, answered on Today);
  * - status: what has been said about the covers chosen, sentence after sentence;
  * - next: after a cover saved, { roomId, message } (the room covered; whether a message to its
  *   teacher waits in To send), for the ways on (U12);

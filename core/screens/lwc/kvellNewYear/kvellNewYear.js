@@ -1,3 +1,6 @@
+// @ts-check
+/** @import { Records, Id, DateText } from 'kvell/types' */
+/** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
 import { LightningElement, api } from 'lwc';
 import { activeOn } from 'c/kvellRules';
 import { word, count } from 'c/kvellWords';
@@ -8,7 +11,7 @@ import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker
 import { escapeKeeps } from 'c/kvellAskFirst';
 
 /** ["a", "b", "c"] as "a, b and c". */
-const andList = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] ?? '');
+const andList = (/** @type {readonly string[]} */ list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] ?? '');
 
 /**
  * Setup's "New school year" (SETUP-109, SETUP-110, D153): the first day of the new school year, chosen
@@ -27,31 +30,49 @@ const andList = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} an
  * Inputs: `data` (the rules input), `today`, `from` (the first day chosen, or ''), `saved` { token, ok, error }.
  * Events: `newyear` { from } (a day chosen, or '' to work from today again); `save` { change };
  * `navigate` { screen: 'teachers' }; `openimport` (Setup opens its import).
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ names: string[], from: DateText, inactiveNow: boolean, unchanged: Id[] }} Leavers what a save of who isn't returning needs back when answered
+ * @typedef {{ type: string, changes: object[], how: string, startDate: DateText, teacherIds: Id[] }} LeaversChange
+ * @typedef {{ ok: true, change: LeaversChange, said: string, inactiveNow: boolean, changed: Id[], unchanged: Id[], covers: { teacherId: Id, count: number }[], coversTo: DateText, why?: undefined }
+ *   | { ok: false, why: string, unchanged: Id[], change?: undefined, said?: undefined, inactiveNow?: undefined, changed?: undefined, covers?: undefined, coversTo?: undefined }} LeaversPlan
+ *   planNotReturning's answer, as its comment in kvellUsualSchedule gives it (that file isn't typed yet)
  */
 export default class KvellNewYear extends LightningElement {
+    /** @type {Records | undefined} */
     @api data;
+    /** @type {DateText | undefined} */
     @api today;
+    /** @type {DateText | ''} */
     @api from = '';
     dateError = '';
+    /** @type {string | null} */
     typed = null; // a day typed that couldn't be taken, kept in the field while it is said why
+    /** @type {Id[]} */
     ticked = [];
     asking = false;
     status = '';
+    /** @type {Saves} */
     saves = NO_SAVES;
+    /** @type {string | null} */
     focusNext = null;
+    /** @type {Answer | undefined} */
     _saved;
 
     @api
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
-        const { saves, settled } = settle(this.saves, value);
+        // The one save sent from here carries what confirmLeavers gave it (Leavers).
+        const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & Leavers) | null }} */ (settle(this.saves, value));
         if (!settled) return;
         this.saves = saves;
-        if (!value.ok) {
-            this.status = failedWords("Who isn't returning wasn't saved", value.error);
+        // Settled only by an answer to a save sent here, so there is one (both casts below).
+        if (!(/** @type {Answer} */ (value)).ok) {
+            this.status = failedWords("Who isn't returning wasn't saved", /** @type {Answer} */ (value).error);
             return;
         }
         // SETUP-110: only those changed are named; anyone who needed nothing is said apart.
@@ -73,13 +94,19 @@ export default class KvellNewYear extends LightningElement {
         return this.typed ?? this.from;
     }
 
-    /** "Nothing needed changing for Cara Float: already on no usual schedule and inactive from Jan 4." */
+    /**
+     * "Nothing needed changing for Cara Float: already on no usual schedule and inactive from Jan 4."
+     * @param {readonly Id[]} ids
+     */
     unchangedWords(ids) {
         const names = andList(ids.map((id) => nameOf((this.data?.teachers ?? []).find((t) => t.id === id))));
         return `Nothing needed changing for ${names}: already on no ${word('usualSchedule', this.words)} and inactive from ${monthDay(this.on)}.`;
     }
 
-    /** The first day, when one is chosen and it is today or later. */
+    /**
+     * The first day, when one is chosen and it is today or later.
+     * @returns {DateText | ''}
+     */
     get on() {
         return isDate(this.from) && this.today && this.from >= this.today ? this.from : '';
     }
@@ -103,7 +130,10 @@ export default class KvellNewYear extends LightningElement {
         return `Change a ${word('teacher', this.words)}'s ${word('usualSchedule', this.words)}`;
     }
 
-    /** SETUP-109: the day typed or picked: today or later, else said and not taken. */
+    /**
+     * SETUP-109: the day typed or picked: today or later, else said and not taken.
+     * @param {{ target: { value?: string, unreadable?: boolean } }} event the date field's change (kvellDateField: value, unreadable)
+     */
     chooseDate(event) {
         const field = event.target;
         const value = field.value ?? '';
@@ -114,7 +144,8 @@ export default class KvellNewYear extends LightningElement {
             return;
         }
         // SETUP-109: a day that can't be taken also stops the one held before, so it is never left in force unseen.
-        if (field.unreadable || !isDate(value) || value < this.today) {
+        // A missing today compares false, as before.
+        if (field.unreadable || !isDate(value) || value < /** @type {DateText} */ (this.today)) {
             this.dateError = field.unreadable || !isDate(value) ? 'Write a date, such as Sep 1.' : 'Choose today or a later day: the days before today stay as they were.';
             this.typed = value;
             this.asking = false;
@@ -155,7 +186,8 @@ export default class KvellNewYear extends LightningElement {
             .sort((a, b) => compareNames(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
             .map((t) => {
                 // What was done already is said: inactive from a day (R5), or their schedule ending before the first day.
-                const leaving = isDate(t.inactiveFrom) && t.inactiveFrom <= on;
+                // isDate checked it is a date (kvellDateTime isn't typed, so it doesn't narrow).
+                const leaving = isDate(t.inactiveFrom) && /** @type {DateText} */ (t.inactiveFrom) <= on;
                 const ending = currentBlocks(data, t.id, this.today).length > 0 && currentBlocks(data, t.id, on).length === 0;
                 const note = leaving ? `Inactive from ${monthDay(t.inactiveFrom)}` : ending ? `On no ${schedule} from ${monthDay(on)}` : '';
                 return {
@@ -181,6 +213,7 @@ export default class KvellNewYear extends LightningElement {
         return `Tick each ${word('teacher', this.words)} who isn't coming back. Nothing is saved until you confirm, and nobody is deleted.`;
     }
 
+    /** @param {{ target: { dataset: { id: Id }, checked: boolean } }} event a teacher's tick (data-id) */
     tick(event) {
         const id = event.target.dataset.id;
         this.ticked = event.target.checked ? [...new Set([...this.ticked, id])] : this.ticked.filter((x) => x !== id);
@@ -196,8 +229,10 @@ export default class KvellNewYear extends LightningElement {
         return String(this.ticked.length === 0);
     }
 
+    /** @returns {LeaversPlan} */
     get plan() {
-        return planNotReturning(this.data, this.today, this.on, this.ticked);
+        // kvellUsualSchedule isn't typed yet: its answer read as its comment gives it.
+        return /** @type {LeaversPlan} */ (planNotReturning(this.data, this.today, this.on, this.ticked));
     }
 
     askLeavers() {
@@ -218,7 +253,7 @@ export default class KvellNewYear extends LightningElement {
     get question() {
         const plan = this.plan;
         if (!plan.ok) return '';
-        const nameOfId = (id) => nameOf((this.data?.teachers ?? []).find((t) => t.id === id));
+        const nameOfId = (/** @type {Id} */ id) => nameOf((this.data?.teachers ?? []).find((t) => t.id === id));
         const names = andList(plan.changed.map(nameOfId));
         const schedule = word('usualSchedule', this.words);
         const on = this.on;
@@ -260,13 +295,15 @@ export default class KvellNewYear extends LightningElement {
         this.focusNext = '[data-action="leavers"]';
     }
 
+    /** @param {KeyboardEvent} event */
     askKey(event) {
         if (escapeKeeps(event)) this.cancelAsk();
     }
 
     renderedCallback() {
         if (!this.focusNext) return;
-        const target = this.template.querySelector(this.focusNext);
+        // The template is this component's shadow root, and focusNext names one of its buttons.
+        const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusNext));
         this.focusNext = null;
         if (target) target.focus();
     }
