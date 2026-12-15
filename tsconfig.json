@@ -275,6 +275,7 @@
         "core/screens/lwc/kvellDateTime/kvellDateTime.js",
         "core/screens/lwc/kvellWriteMessage/kvellWriteMessage.js",
         "core/screens/lwc/kvellUsualSchedule/kvellUsualSchedule.js",
+        "core/screens/lwc/kvellStandIn/kvellStandIn.js",
         "core/screens/lwc/kvellTimeField/kvellTimeField.js",
         "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js",
         "core/screens/lwc/kvellLogo/kvellLogo.js",

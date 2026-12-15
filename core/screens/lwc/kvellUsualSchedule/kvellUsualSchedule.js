@@ -71,8 +71,9 @@ export function planChange(data, today, intent, realToday = today) {
             return planSave(data, today, intent.teacherId, intent.block, when);
         case 'move':
         case 'copy':
-            // Teachers and a teacher's week ask only about a block in the records they pass (a form whose block
-            // has gone is closed first, a drag checks), so one is there (the casts, here and below).
+            // Teachers draws Move…, Copy… and Remove in the block's own row, and its drag lives on that row. A
+            // teacher's week closes its Move…/Copy… menu when a reload drops the block, and its drag lives on the
+            // block's segment. So one is there (the casts, here and below).
             return planMove(data, today, /** @type {UsualBlock} */ (blockOf(data, intent.blockId)), intent.to, intent.action === 'copy', when);
         case 'remove':
             return planRemove(today, /** @type {UsualBlock} */ (blockOf(data, intent.blockId)), when);
