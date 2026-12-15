@@ -123,6 +123,11 @@ export interface UsualBlock {
     effectiveUntil?: DateText | null;
     /** R36; a block saved under D154 may still read 'every2' to 'every4', which never applies (DATA-46). */
     repeats?: 'weekly' | 'dates' | string;
+    /**
+     * R36: the chosen dates. Screens get them split into a list (kvellRecords); the rules also read them as
+     * the one text Salesforce stores, separated by commas, semicolons, spaces or line breaks, as the memory
+     * door's ruleBlock passes them.
+     */
     dates?: DateText[];
     note?: string;
 }
