@@ -127,6 +127,7 @@ export function childText(count) {
 export function napText(room, words) {
     const { napStart, napEnd } = room;
     if (blank(napStart) && blank(napEnd)) return `No ${word('nap', words)}`;
+    // TIME has just matched both, so both are times.
     if (TIME.test(napStart ?? '') && TIME.test(napEnd ?? '') && /** @type {string} */ (napEnd) > /** @type {string} */ (napStart)) return `${Word('nap', words)} ${clock(napStart)} to ${clock(napEnd)}`;
     return `${Word('nap', words)} times not usable`;
 }
@@ -196,11 +197,11 @@ export function checkRoom(draft, words, center = {}) {
     const hours = 'openTime' in draft || 'closeTime' in draft;
     if (hours) Object.assign(errors, hoursErrors(draft, center));
     if (Object.keys(errors).length) return { errors, record: null };
-    // No errors, so the name is there and both numbers are read.
+    // No errors, so the name is there and the child count is read; a blank display order stays null.
     /** @type {Omit<Room, 'id'> & { id?: Id }} */
     const record = {
         name: /** @type {string} */ (draft.name).trim(),
-        displayOrder: /** @type {number} */ (displayOrder),
+        displayOrder,
         childCount: /** @type {number} */ (childCount),
         napStart: draft.napStart || null,
         napEnd: draft.napEnd || null,
@@ -222,6 +223,7 @@ export function checkRoom(draft, words, center = {}) {
 function hoursErrors(draft, center) {
     /** @type {Errors} */
     const errors = {};
+    // As const, so each key is one of RoomDraft's own fields.
     for (const key of /** @type {const} */ (['openTime', 'closeTime'])) {
         const refused = draft[key] ? checkTimes(draft[key], '24:00') : null;
         // checkTimes refuses only in the three ways timeWords words, so it never answers null here.
@@ -251,11 +253,11 @@ export function checkAgeGroup(draft, words) {
     const per = `per ${word('teacher', words)}`;
     const children = readWhole(draft.childrenPerTeacher);
     if (children === null) errors.childrenPerTeacher = `Enter children ${per} (1 or more).`;
-    else if (!(/** @type {number} */ (children) >= 1 && /** @type {number} */ (children) <= RATIO_MAX)) errors.childrenPerTeacher = `Children ${per} must be a whole number from 1 to ${RATIO_MAX}.`;
+    else if (!(children >= 1 && children <= RATIO_MAX)) errors.childrenPerTeacher = `Children ${per} must be a whole number from 1 to ${RATIO_MAX}.`;
     const nap = readWhole(draft.napChildrenPerTeacher);
     if (nap !== null && !(nap >= 1 && nap <= RATIO_MAX)) errors.napChildrenPerTeacher = `${Word('nap', words)} children ${per} must be a whole number from 1 to ${RATIO_MAX}, or blank.`;
     if (Object.keys(errors).length) return { errors, record: null };
     // No errors, so the name is there and the ratio is read; a blank nap figure stays null.
-    const record = { name: /** @type {string} */ (draft.name).trim(), childrenPerTeacher: /** @type {number} */ (children), napChildrenPerTeacher: /** @type {number} */ (nap) };
+    const record = { name: /** @type {string} */ (draft.name).trim(), childrenPerTeacher: /** @type {number} */ (children), napChildrenPerTeacher: nap };
     return { errors, record: draft.id ? { id: draft.id, ...record } : record };
 }

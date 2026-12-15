@@ -6,11 +6,6 @@ import { LightningElement, api } from 'lwc';
 let nextId = 1;
 
 /**
- * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ id: Id | '', name: string }} Option a teacher who can be chosen ('' for everyone, in the absences filter)
- */
-
-/**
  * The names a teacher field lists: those holding what is typed (any part, any case, spaces at the
  * ends dropped), every one while the box is empty or still shows the teacher chosen. Kept in the
  * order given. `options` are { id, name }; `chosenText` is what the box shows for the one chosen.
@@ -55,6 +50,9 @@ export function exactMatch(options, search) {
  * `noMatchesText`. Events (not bubbling): `type` { search, id } as the admin types (id: the one
  * teacher with exactly that name, or ''), `pick` { id } when a match is chosen, `leave` when focus
  * leaves the box. Method: `focus()`.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ id: Id | '', name: string }} Option a teacher who can be chosen ('' for everyone, in the absences filter)
  */
 export default class KvellTeacherPicker extends LightningElement {
     static delegatesFocus = true;

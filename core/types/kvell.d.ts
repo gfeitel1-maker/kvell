@@ -65,13 +65,15 @@ export interface AgeGroup {
     id: Id;
     name?: string;
     childrenPerTeacher?: number;
-    napChildrenPerTeacher?: number;
+    /** Blank (null): the same as awake; the rules read only a number of 1 or more. */
+    napChildrenPerTeacher?: number | null;
 }
 
 export interface Room {
     id: Id;
     name?: string;
-    displayOrder?: number;
+    /** Blank (null) sorts as 0 (R35). */
+    displayOrder?: number | null;
     /** Missing means active. */
     active?: boolean;
     childCount?: number;

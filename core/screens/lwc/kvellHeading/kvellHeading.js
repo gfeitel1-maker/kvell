@@ -29,9 +29,15 @@ export default class KvellHeading extends LightningElement {
     @api day = '';
     /** @type {CenterWords} */
     @api words;
-    /** Passed on to the search as they are. @type {readonly object[]} */
+    /**
+     * Passed on to the search as they are.
+     * @type {readonly object[]}
+     */
     @api teachers = [];
-    /** Passed on to the search as they are. @type {readonly object[]} */
+    /**
+     * Passed on to the search as they are.
+     * @type {readonly object[]}
+     */
     @api rooms = [];
     /** @type {string} */
     @api absence = '';
