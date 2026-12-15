@@ -1,5 +1,6 @@
 // @ts-check
 /** @import { Records, Teacher, Id, DateText } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
 /** @import { FieldErrors } from 'c/kvellFieldErrors' */
 /** @import { Held } from 'c/kvellAutosave' */
 import { NO_NAME } from 'c/kvellGrid';
@@ -26,7 +27,7 @@ export const STATUSES = [
 ];
 /**
  * Where a request came from, in words; the teacher form in the center's word for teacher (D48).
- * @type {(source: string | null | undefined, words?: Records['words']) => string}
+ * @type {(source: string | null | undefined, words?: CenterWords) => string}
  */
 // Looked up by name: a source not listed (or none) gives undefined, so 'Pasted'.
 export const sourceLabel = (source, words) => /** @type {Record<string, string>} */ ({ email: 'Forwarded by email', paste: 'Pasted', upload: 'From a file', form: `${Word('teacher', words)} form` })[/** @type {string} */ (source)] ?? 'Pasted';
