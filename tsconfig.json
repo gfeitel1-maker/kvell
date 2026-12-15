@@ -256,6 +256,10 @@
         "core/screens/lwc/kvellSaveTracker/kvellSaveTracker.js",
         "core/screens/lwc/kvellLeave/leaveShared.js",
         "core/screens/lwc/kvellTimeField/kvellTimeField.js",
-        "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js"
+        "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js",
+        "core/screens/lwc/kvellLogo/kvellLogo.js",
+        "core/screens/lwc/kvellWords/kvellWords.js",
+        "core/screens/lwc/kvellDraft/kvellDraft.js",
+        "core/screens/lwc/kvellSchoolYear/programs.js"
     ]
 }
