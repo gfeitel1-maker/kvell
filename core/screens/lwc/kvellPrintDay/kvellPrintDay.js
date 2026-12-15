@@ -238,7 +238,7 @@ function stretches(planned, inRoom, w, teacherName, leadCheck) {
  * (printed from Coverage) says its own date where today's says "today".
  * @param {Records | null | undefined} data
  * @param {DateText | null | undefined} today
- * @param {DateText | null} [now] the real today (by default the day printed; a missing one returns null above)
+ * @param {DateText | null} [now] the real today; when not given, the day printed (a missing day printed returns null above)
  * @returns {Summary | SummaryNote | null}
  */
 export function summarySheet(data, today, now = today) {
@@ -295,11 +295,13 @@ export function planText(data, today, which) {
             `${s.outHead}: ${s.out}`,
             '',
             `${s.coversHead}:`,
-            // Past the note, the summary has every part (a note-only one is loading or closed).
+            // Past the note, the summary has every part (a note-only one is loading or closed): its covers,
             ...list(/** @type {Line[]} */ (s.covers), s.noCovers),
             '',
             `${s.underHead}:`,
+            // its rooms under,
             ...list(/** @type {Line[]} */ (s.under), s.noUnder),
+            // and every room (both casts on this line).
             ...(/** @type {SheetRoom[]} */ (s.rooms).length ? ['', `${s.roomsHead}:`, .../** @type {SheetRoom[]} */ (s.rooms).map((r) => `- ${r.name} (${r.needs}): ${r.today}`)] : [])
         ];
         return { subject: s.title, text: [...head, ...body].join('\n') };

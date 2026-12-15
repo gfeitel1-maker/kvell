@@ -1,3 +1,4 @@
+// @ts-check
 import { LightningElement, api } from 'lwc';
 import { readDate, shortDate, fullDate, monthYear, localToday } from 'c/kvellDateTime';
 import { fieldIds, shownError, describedBy, takeValue, typing, commit, focusInput } from 'c/kvellTypedField';
@@ -6,17 +7,27 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 const DAY_MS = 86400000;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-const pad = (n) => String(n).padStart(2, '0');
-const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
-const asDate = (value) => new Date(`${value}T00:00:00Z`);
-const fromDate = (d) => d.toISOString().slice(0, 10);
+const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
+const iso = (/** @type {number} */ y, /** @type {number} */ m, /** @type {number} */ d) => `${y}-${pad(m)}-${pad(d)}`;
+const asDate = (/** @type {string} */ value) => new Date(`${value}T00:00:00Z`);
+const fromDate = (/** @type {Date} */ d) => d.toISOString().slice(0, 10);
 
-/** The date `n` days after "YYYY-MM-DD". */
+/**
+ * The date `n` days after "YYYY-MM-DD".
+ * @param {string} value
+ * @param {number} n
+ * @returns {string}
+ */
 function addDays(value, n) {
     return fromDate(new Date(asDate(value).getTime() + n * DAY_MS));
 }
 
-/** The same day `n` months on, kept inside the month (Jan 31 + 1 month is Feb 28). */
+/**
+ * The same day `n` months on, kept inside the month (Jan 31 + 1 month is Feb 28).
+ * @param {string} value "YYYY-MM-DD"
+ * @param {number} n
+ * @returns {string}
+ */
 function addMonths(value, n) {
     const [y, m, d] = value.split('-').map(Number);
     const first = new Date(Date.UTC(y, m - 1 + n, 1));
@@ -39,17 +50,27 @@ function addMonths(value, n) {
  * `event.target.dataset` read as from a native box. Text it can't read is never taken as blank: the
  * value is the text as typed (no screen's check takes it as a date), `unreadable` is true, and it
  * says so. Escape while typing takes what is typed first.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`).
  */
 export default class KvellDateField extends LightningElement {
     static delegatesFocus = true;
 
+    /** @type {string} */
     @api label = '';
+    /** @type {string} */
     @api hint = '';
+    /** @type {string} */
     @api error = '';
+    /** @type {boolean} */
     @api required = false;
+    /** @type {boolean} */
     @api disabled = false;
+    /** @type {string} */
     @api min = '';
+    /** @type {string} */
     @api max = '';
+    /** @type {string | null | undefined} */
     @api today = '';
 
     ids = fieldIds('kv-date');
@@ -75,6 +96,7 @@ export default class KvellDateField extends LightningElement {
     get value() {
         return this._value;
     }
+    /** @param {unknown} v */
     set value(v) {
         // A value that isn't a date (typed text handed back, or a draft kept with it) shows as it is,
         // marked unreadable, never as a blank box: so it can be seen and fixed, and emptying the box
@@ -90,8 +112,10 @@ export default class KvellDateField extends LightningElement {
         focusInput(this);
     }
 
+    /** @returns {string} */
     get base() {
-        return /^\d{4}-\d{2}-\d{2}$/.test(this.today ?? '') ? this.today : localToday();
+        // The test checked today is a date.
+        return /^\d{4}-\d{2}-\d{2}$/.test(this.today ?? '') ? /** @type {string} */ (this.today) : localToday();
     }
     get inputId() {
         return this.ids.inputId;
@@ -105,6 +129,7 @@ export default class KvellDateField extends LightningElement {
     get dialogId() {
         return `${this.ids.uid}-calendar`;
     }
+    /** @returns {string} */
     get shownError() {
         return shownError(this, 'Write a date such as 12/8 or Dec 8.');
     }
@@ -129,6 +154,7 @@ export default class KvellDateField extends LightningElement {
     get weekdays() {
         return WEEKDAYS.map((full) => ({ full, name: full.charAt(0) }));
     }
+    /** @param {string} value */
     outside(value) {
         return (this.min && value < this.min) || (this.max && value > this.max);
     }
@@ -137,8 +163,10 @@ export default class KvellDateField extends LightningElement {
         const first = asDate(this.month);
         const lead = (first.getUTCDay() + 6) % 7;
         const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+        /** @type {(string | null)[]} */
         const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => addDays(this.month, i))];
         while (cells.length % 7) cells.push(null);
+        /** @type {{ key: string, days: object[] }[]} */
         const weeks = [];
         for (let i = 0; i < cells.length; i += 7) {
             weeks.push({
@@ -165,6 +193,7 @@ export default class KvellDateField extends LightningElement {
         return weeks;
     }
 
+    /** @param {Event & { target: HTMLInputElement }} event */
     typing(event) {
         typing(this, event);
         if (this.open) this.close(false);
@@ -174,10 +203,15 @@ export default class KvellDateField extends LightningElement {
         commit(this, (typedText) => readDate(typedText, { today: this.base }), (date) => shortDate(date, this.base));
     }
 
-    /** Take a value: show it the Kvell way and tell the screen when it changed. */
+    /**
+     * Take a value: show it the Kvell way and tell the screen when it changed.
+     * @param {string} next
+     * @param {boolean} always
+     */
     set(next, always) {
         if (next) this.text = shortDate(next, this.base);
-        const input = this.template.querySelector('input');
+        // The box is always in the template.
+        const input = /** @type {HTMLInputElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('input'));
         input.value = this.text;
         if (next !== this._value || always) {
             this._value = next;
@@ -185,6 +219,7 @@ export default class KvellDateField extends LightningElement {
         }
     }
 
+    /** @param {KeyboardEvent} event */
     key(event) {
         if (event.key === 'Enter') {
             if (this.open) this.close(false);
@@ -210,7 +245,10 @@ export default class KvellDateField extends LightningElement {
         else this.show(true);
     }
 
-    /** Open the calendar on the box's date (or today), under the box or above it when there's no room. */
+    /**
+     * Open the calendar on the box's date (or today), under the box or above it when there's no room.
+     * @param {boolean} toDay
+     */
     show(toDay) {
         if (this.disabled) return;
         const start = readDate(this.text, { today: this.base }) || (ISO.test(this._value) ? this._value : '') || this.base;
@@ -225,7 +263,8 @@ export default class KvellDateField extends LightningElement {
 
     /** Under the box, or above it when there's no room below; kept inside the window. */
     placeUnder() {
-        const box = this.template.querySelector('.box').getBoundingClientRect();
+        // The box is always in the template.
+        const box = /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.box')).getBoundingClientRect();
         const height = 340;
         const below = box.bottom + 4;
         const top = below + height > window.innerHeight && box.top - height - 4 > 0 ? box.top - height - 4 : below;
@@ -233,11 +272,13 @@ export default class KvellDateField extends LightningElement {
         this.place = `top: ${Math.round(top)}px; left: ${Math.round(left)}px;`;
     }
 
+    /** @param {boolean} toBox */
     close(toBox) {
         this.open = false;
         window.removeEventListener('scroll', this.closeOnScroll, true);
         window.removeEventListener('resize', this.placeOnResize);
-        if (toBox) this.template.querySelector('input')?.focus();
+        // The template is this component's shadow root.
+        if (toBox) /** @type {ShadowRoot} */ (this.template).querySelector('input')?.focus();
     }
 
     disconnectedCallback() {
@@ -248,21 +289,31 @@ export default class KvellDateField extends LightningElement {
     renderedCallback() {
         if (this.focusDay && this.open) {
             this.focusDay = false;
-            this.template.querySelector(`.day[data-value="${this.active}"]`)?.focus();
+            // The template is this component's shadow root; a day is a button.
+            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`.day[data-value="${this.active}"]`))?.focus();
         }
     }
 
-    /** Clicks in the calendar keep focus where it is, so the calendar doesn't close under the click. */
+    /**
+     * Clicks in the calendar keep focus where it is, so the calendar doesn't close under the click.
+     * @param {Event} event
+     */
     holdFocus(event) {
         event.preventDefault();
     }
 
-    /** Focus leaving the field and its calendar closes the calendar. */
+    /**
+     * Focus leaving the field and its calendar closes the calendar.
+     * @param {FocusEvent} event
+     */
     leave(event) {
-        const to = event.relatedTarget;
-        if (this.open && !(to && this.template.querySelector('.date').contains(to))) this.close(false);
+        // Focus moves to an element, or to nothing.
+        const to = /** @type {Node | null} */ (event.relatedTarget);
+        // The field's wrapper is always in the template.
+        if (this.open && !(to && /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.date')).contains(to))) this.close(false);
     }
 
+    /** @param {{ currentTarget: { dataset: { value: string } } }} event a day of the calendar (data-value) */
     pick(event) {
         const { value } = event.currentTarget.dataset;
         this.cantRead = false;
@@ -271,19 +322,27 @@ export default class KvellDateField extends LightningElement {
         this.set(value, false);
     }
 
+    /** @param {{ currentTarget: { dataset: { by: string } } }} event the previous or next month (data-by) */
     moveMonth(event) {
         this.goTo(addMonths(this.active, Number(event.currentTarget.dataset.by)), false);
     }
 
+    /**
+     * @param {string} value
+     * @param {boolean} toDay
+     */
     goTo(value, toDay) {
         this.active = value;
         this.month = `${value.slice(0, 7)}-01`;
         this.focusDay = toDay;
     }
 
+    /** @param {KeyboardEvent} event */
     dayKey(event) {
+        /** @type {Record<string, number>} */
         const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
         const weekday = (asDate(this.active).getUTCDay() + 6) % 7;
+        /** @type {string | null} */
         let next = null;
         if (event.key in moves) next = addDays(this.active, moves[event.key]);
         else if (event.key === 'PageUp') next = addMonths(this.active, -1);
@@ -300,6 +359,7 @@ export default class KvellDateField extends LightningElement {
         this.goTo(next, true);
     }
 
+    /** @param {KeyboardEvent} event */
     calendarKey(event) {
         if (event.key === 'Escape') {
             event.stopPropagation();
