@@ -1,0 +1,313 @@
+/**
+ * Kvell's types, for the TypeScript checker only (`npm run types`, tsconfig.json): the screens stay
+ * JavaScript, their types written as comments the checker reads, so nothing here is built or deployed.
+ * A screen names these with `/** @import { Records, DayPlan } from 'kvell/types' *\/`.
+ *
+ * The records are the rules input (docs/data.md, "Rules input"); the answers are what the rules' doorway
+ * (core/screens/lwc/kvellRules) gives back. Times are "HH:MM" in the center's own wall-clock time, dates
+ * "YYYY-MM-DD", weekdays 1 (Monday) to 7 (Sunday). Records come from people and files, so a field may be
+ * missing or not what it should be: the rules say so as a problem (docs/rules.md, "Problem kinds"),
+ * and these types say what a record should hold, not what it is promised to.
+ */
+
+/** "YYYY-MM-DD". */
+export type DateText = string;
+/** "HH:MM", in the center's own wall-clock time. */
+export type TimeText = string;
+export type Id = string;
+
+/** What every screen shares from the doorway: frozen all through, so no screen can change it for the others (ACT-15). */
+export type Frozen<T> = T extends (...args: never[]) => unknown
+    ? T
+    : T extends readonly (infer U)[]
+      ? readonly Frozen<U>[]
+      : T extends object
+        ? { readonly [K in keyof T]: Frozen<T[K]> }
+        : T;
+
+// ---------- the records (docs/data.md, "Rules input") ----------
+
+export interface SpecialDay {
+    id: Id;
+    date: DateText;
+    label?: string;
+    closed?: boolean;
+    openTime?: TimeText | null;
+    closeTime?: TimeText | null;
+    repeatUntil?: DateText | null;
+    skippedDates?: DateText[];
+    /** The mark of the school-calendar event the day was added from; null when added by hand (D158). */
+    fromCalendar?: string | null;
+    roomIds?: Id[];
+}
+
+export interface Center {
+    id?: Id;
+    name?: string;
+    openTime?: TimeText;
+    closeTime?: TimeText;
+    openWeekdays?: number[];
+    timeZone?: string;
+    specialDays?: SpecialDay[];
+    /** Turns on the lead check (R13a); off by default (D74). */
+    leadRequired?: boolean;
+}
+
+export interface AgeGroup {
+    id: Id;
+    name?: string;
+    childrenPerTeacher?: number;
+    napChildrenPerTeacher?: number;
+}
+
+export interface Room {
+    id: Id;
+    name?: string;
+    displayOrder?: number;
+    /** Missing means active. */
+    active?: boolean;
+    childCount?: number;
+    napStart?: TimeText | null;
+    napEnd?: TimeText | null;
+    ageGroupIds?: Id[];
+}
+
+export interface DailyCount {
+    id: Id;
+    roomId: Id;
+    date: DateText;
+    count: number;
+    source?: string;
+}
+
+export type Role = 'lead' | 'assistant' | 'float' | 'substitute' | 'admin';
+
+export interface Teacher {
+    id: Id;
+    name?: string;
+    role?: Role | string;
+    /** Missing means active. */
+    active?: boolean;
+    inactiveFrom?: DateText | null;
+    email?: string;
+    mobile?: string;
+}
+
+export type BlockKind = 'room' | 'break' | 'planning' | 'onShift' | 'available';
+
+export interface UsualBlock {
+    id: Id;
+    teacherId: Id;
+    kind: BlockKind;
+    roomId?: Id | null;
+    /** Null on chosen dates. */
+    weekday?: number | null;
+    start: TimeText;
+    end: TimeText;
+    effectiveFrom?: DateText | null;
+    effectiveUntil?: DateText | null;
+    /** R36; a block saved under D154 may still read 'every2' to 'every4', which never applies (DATA-46). */
+    repeats?: 'weekly' | 'dates' | string;
+    dates?: DateText[];
+    note?: string;
+}
+
+export interface Absence {
+    id: Id;
+    teacherId: Id;
+    date: DateText;
+    /** Both blank: the whole day. */
+    start?: TimeText | null;
+    end?: TimeText | null;
+    /** Never read by the rules (D25). */
+    reason?: string;
+}
+
+export interface Cover {
+    id: Id;
+    teacherId: Id;
+    roomId?: Id | null;
+    /** In place of roomId, for a cover of a special program (R29). */
+    programId?: Id | null;
+    date: DateText;
+    start: TimeText;
+    end: TimeText;
+    /** The absent teacher whose place a whole-day stand-in takes (R38). */
+    standsInFor?: Id | null;
+}
+
+export interface Program {
+    id: Id;
+    name?: string;
+    active?: boolean;
+    roomId?: Id | null;
+    place?: string;
+    start?: TimeText;
+    end?: TimeText;
+    ageGroupId?: Id | null;
+    childCount?: number;
+    staffNeeded?: number;
+}
+
+export interface ProgramDay {
+    id: Id;
+    programId: Id;
+    date: DateText;
+    repeatUntil?: DateText | null;
+    skippedDates?: DateText[];
+    start?: TimeText | null;
+    end?: TimeText | null;
+}
+
+/** A center's records, as the rules take them. A data set is never changed in place: a change makes a new one. */
+export interface Records {
+    center?: Center;
+    ageGroups?: AgeGroup[];
+    rooms?: Room[];
+    dailyCounts?: DailyCount[];
+    teachers?: Teacher[];
+    usualBlocks?: UsualBlock[];
+    absences?: Absence[];
+    covers?: Cover[];
+    programs?: Program[];
+    programDays?: ProgramDay[];
+    /** The center's renamed words (not read by the rules). */
+    words?: Record<string, string>;
+    /** Time-off requests (Kvell_Request__c; not read by the rules). */
+    requests?: unknown[];
+    /** Anything else the screens carry with the records (requests, messages, the range read). */
+    [more: string]: unknown;
+}
+
+// ---------- the doorway's answers ----------
+
+/** A problem the rules report (docs/rules.md, "Problem kinds"): its kind, and whatever it names. */
+export interface Problem {
+    kind: string;
+    [names: string]: unknown;
+}
+
+export interface Hours {
+    open: TimeText;
+    close: TimeText;
+}
+
+export interface Stretch {
+    start: TimeText;
+    end: TimeText;
+}
+
+export interface PlannedPlace {
+    roomId?: Id;
+    programId?: Id;
+    kind: string;
+    hours: Hours | null;
+    children?: number;
+    needUnknown?: string | null;
+    required: (Stretch & { need: number })[];
+    staffing: (Stretch & { need: number; have: number })[];
+    under: (Stretch & { need: number; have: number })[];
+    overrides: unknown[];
+    noLead: Stretch[];
+    [more: string]: unknown;
+}
+
+export interface Segment extends Stretch {
+    place: string;
+    roomId?: Id;
+    programId?: Id;
+    [more: string]: unknown;
+}
+
+export interface PlannedTeacher {
+    teacherId: Id;
+    scheduled: boolean;
+    homeRoomId?: Id | null;
+    segments: Segment[];
+    [more: string]: unknown;
+}
+
+/** A day planned (R1 to R38). */
+export interface DayPlan {
+    date: DateText;
+    closed: boolean;
+    hours: Hours | null;
+    rooms: PlannedPlace[];
+    teachers: PlannedTeacher[];
+    problems: Problem[];
+    [more: string]: unknown;
+}
+
+export interface Fact extends Stretch {
+    status: string;
+    placeId?: Id;
+}
+
+/** Someone who could cover a stretch (R14). */
+export interface CoverOption {
+    teacherId: Id;
+    name: string;
+    facts: Fact[];
+    effects: unknown[];
+    available: unknown[];
+    [more: string]: unknown;
+}
+
+/** R14, R11: { refused, options }; refused is why the stretch can't be asked about, or null. */
+export interface CoverAnswer {
+    refused: string | null;
+    options: CoverOption[];
+}
+
+export interface StandInPiece extends Stretch {
+    roomId?: Id;
+    programId?: Id;
+}
+
+export interface StandInOption extends CoverOption {
+    role?: string;
+    out: unknown[];
+    takes: StandInPiece[];
+    misses: unknown[];
+}
+
+/** R38 (D163): one person in an absent teacher's place; its last three worked out when first read. */
+export interface StandInAnswer {
+    allDay: boolean;
+    covers: Cover[];
+    pieces: StandInPiece[];
+    blockIds: Id[];
+    options: StandInOption[];
+}
+
+export interface UsualDay {
+    hours: Hours | null;
+    scheduled: Id[];
+}
+
+export interface UsualRoomBlock extends Stretch {
+    teacherId: Id;
+    roomId: Id;
+}
+
+/** R34, R30. */
+export type DayStatus = 'open' | 'closed' | 'programsOnly';
+
+export interface Grouped<T> {
+    key: string;
+    options: (T & { partial: boolean })[];
+}
+
+/** What stands for a data set held in the rules (kvellEngine's `hold`): only the engine that gave it reads it. */
+export type HeldToken = Readonly<object>;
+
+/**
+ * The rules built as WebAssembly, as kvellEngine starts them. `ask` answers whatever the question named
+ * answers, in the case files' values: the doorway says, call by call, what that is.
+ */
+export interface Engine {
+    hold(data: Records): HeldToken;
+    release(token: HeldToken): void;
+    heldCount(): number;
+    ask(question: string, ...args: unknown[]): any;
+}

@@ -48,7 +48,7 @@ the vault commits straight to `main` (kvell never does).
 Paths here are relative to the kvell repo (or the worktree you are in).
 
 - Branch and open a pull request for every change; never commit to `main`. The checks run on GitHub
-  (D168, `.github/workflows/ci.yml`: lint, the full Jest suite, the Node tests, `npm run build:all`, Rust's
+  (D168, `.github/workflows/ci.yml`: lint, the screens' type check (`npm run -s types`, `skills/change/type-a-screen`), the full Jest suite, the Node tests, `npm run build:all`, Rust's
   formatter, checker and tests of `core/engine`, and the screen check on GitHub's Linux machine, `skills/test/screen-check`). A pull request that changes anything
   under `salesforce/force-app/` or `core/screens/` also needs the Salesforce dry run on this Mac
   (`salesforce/skills/deploy-to-org`, step 2), its result written on the pull request. Merge only when

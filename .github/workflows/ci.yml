@@ -32,6 +32,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # The screens' types, written as comments the TypeScript checker reads (skills/change/type-a-screen).
+      - run: npm run -s types
       - run: npx sfdx-lwc-jest --coverage -- --maxWorkers=2
       - run: node --no-warnings --test windows/server.test.mjs
       - run: node --no-warnings --test cloudflare/cloud.test.mjs
