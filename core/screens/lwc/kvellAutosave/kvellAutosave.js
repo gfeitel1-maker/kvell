@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Autosave for one editor (D108): changes save themselves as the admin works, and nothing ever asks
  * about changes not saved. Built on the edited draft (kvellDraft), the save tracker
@@ -72,7 +73,27 @@
  *                                         brings it back
  *
  * Plain JavaScript with no Salesforce import.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ name: string, known: Id[] }} Making a new record being made: what finds it once made (madeFrom)
+ * @typedef {Edited & { refused?: boolean, making?: Making }} Kept a draft kept while the admin is away (kvellDraft's keep)
+ * @typedef {{ errors?: FieldErrors | null, record?: object | null }} Checked what a screen's check gives
+ * @typedef {{ check(draft: Values): Checked, change(record: object): object, about: About, prefix: string, name: string }} Redo
+ *   what sends again a change finished while one waits
+ * @typedef {{ check(draft: Values): Checked, change(record: object): object, about?: About, prefix?: string, name?: string, byHand?: boolean, explicit?: boolean, touchedOnly?: boolean }} FinishOptions
+ * @typedef {About & { key?: string, name: string, before: Values, draft: Values, redo: Redo, isNew?: boolean, known?: Set<Id> | null }} Sent
+ *   what each save finish sends carries: name, before, draft and redo from finish; key, isNew and known
+ *   from the screen's `about` (known from idsOf, or null)
+ * @typedef {Settled & Partial<Sent>} Answered a save answered from a pool that also holds a screen's own
+ *   saves (the frame's handed-off ones, a screen's away): one finish sent carries what Sent says; a
+ *   screen's own (a Remove, a file's days) only its own about, so none of Sent's fields may be there
+ * @typedef {'' | 'invalid' | 'refused'} Held why changes are held unsent
+ * @typedef {{ ed: Edited, errors: FieldErrors, saves: Saves, again: boolean, status: string, held: Held, refusedDraft?: Values, touched?: string[], conflicts?: string[], making?: Making }} Editor
  */
+/** @import { Id, Records } from 'kvell/types' */
+/** @import { Values, Edited } from 'c/kvellDraft' */
+/** @import { Saves, Answer, About, Settled } from 'c/kvellSaveTracker' */
+/** @import { FieldErrors } from 'c/kvellFieldErrors' */
 import { edited, edit, hasChanges, refused, putBack, sameValues, kept as keptDraft, keep, letGo, showDraftsOf, follow as followDraft } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, waitingFor, merge, forget, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';
 import { NO_ERRORS, clearField, hasErrors } from 'c/kvellFieldErrors';
@@ -83,20 +104,36 @@ export const SAVING = 'Saving…';
 export const SAVED = 'Saved.';
 export const NOT_SAVED_YET = 'Not saved yet';
 
-/** An answer saying the frame's Undo went through: a screen's "Saved." no longer describes the records. */
+/**
+ * An answer saying the frame's Undo went through: a screen's "Saved." no longer describes the records.
+ * @param {Answer | null | undefined} value
+ * @returns {boolean}
+ */
 export function undid(value) {
     return Boolean(value?.ok && String(value.token ?? '').startsWith('undo-'));
 }
 
-/** The host's answer for a call whose outcome can't be told ("That may not have saved. …"). */
+/**
+ * The host's answer for a call whose outcome can't be told ("That may not have saved. …").
+ * @type {(saved: Answer | null | undefined) => boolean}
+ */
 const unknownAnswer = (saved) => outcomeUnknown(saved?.error);
 
+/** @type {(who: string) => string} */
 const elsewhereWords = (who) => `${who} was changed elsewhere. Please check it before saving.`;
 
+/**
+ * @param {Values} values
+ * @returns {Editor}
+ */
 export function start(values) {
     return { ed: edited(values), errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: '' };
 }
 
+/**
+ * @param {Kept} ed
+ * @returns {Editor}
+ */
 export function resume(ed) {
     const plain = { draft: ed.draft, baseline: ed.baseline };
     const making = ed.making ? { making: ed.making } : {};
@@ -104,8 +141,14 @@ export function resume(ed) {
     return { ed: plain, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: 'refused', refusedDraft: ed.draft, ...making };
 }
 
+/**
+ * @param {Editor} st
+ * @returns {Kept}
+ */
 export function keptOf(st) {
-    const first = waitingFor(st.saves)[0];
+    // Every save of an editor is sent by finish, so it carries what Sent says.
+    const first = /** @type {Sent | undefined} */ (waitingFor(st.saves)[0]);
+    /** @type {Kept} */
     let ed = first ? { draft: st.ed.draft, baseline: first.before } : st.ed;
     // A new record still being made: what finds it once made (madeFrom), so it comes back as that
     // record, never as a second Add.
@@ -119,6 +162,11 @@ export function keptOf(st) {
  * A kept new draft whose record was made while the admin was away: that record, found among
  * `list` as kvellSaveTracker's madeBy finds it (not known before, matching by `match`, by default
  * the name sent), or null.
+ * @template {{ id: Id, name?: unknown }} R
+ * @param {{ making?: Making } | null | undefined} keptEd a kept draft or an open editor (of which only `making` is read)
+ * @param {readonly R[] | null | undefined} list
+ * @param {(record: R) => boolean} [match]
+ * @returns {R | null}
  */
 export function madeFrom(keptEd, list, match) {
     // An open editor (its `making`, after a refused or unknown create) is looked up the same way.
@@ -127,12 +175,24 @@ export function madeFrom(keptEd, list, match) {
     return madeBy(list, new Set(known), match ?? ((r) => String(r?.name ?? '').trim() === name));
 }
 
+/**
+ * @param {Editor} st
+ * @param {string} field
+ * @param {unknown} value
+ * @param {string[][]} [groups]
+ * @returns {Editor}
+ */
 export function typed(st, field, value, groups = []) {
     const together = groups.find((g) => g.includes(field)) ?? [field];
     const touched = [...new Set([...(st.touched ?? []), ...together])];
     return { ...st, ed: edit(st.ed, field, value), errors: clearField(st.errors, field, groups), touched };
 }
 
+/**
+ * @param {Editor} st
+ * @param {FinishOptions} options
+ * @returns {{ st: Editor, change: (object & { token: string }) | null }}
+ */
 export function finish(st, options) {
     const { check, change, about = {}, prefix = 'save', name = '', byHand = false, explicit = false, touchedOnly = false } = options;
     // Back to what is saved: nothing to send, and nothing wrong.
@@ -169,22 +229,32 @@ export function finish(st, options) {
     return { st: { ...st, ed, errors: NO_ERRORS, saves: out.saves, again: false, status: SAVING, held: '', conflicts: [] }, change: out.change };
 }
 
+/**
+ * @param {Editor} st
+ * @param {Answer | null | undefined} saved
+ * @param {Values | null} [stored]
+ * @returns {{ st: Editor, settled: (Settled & Sent & { again: boolean }) | null }}
+ */
 export function answer(st, saved, stored) {
-    const { saves, settled } = settle(st.saves, saved);
+    // Every save of an editor is sent by finish, so it carries what Sent says.
+    const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & Sent) | null }} */ (settle(st.saves, saved));
     if (!settled) return { st, settled: null };
     const again = st.again;
     // Saved; fields both changed and still held keep their words until resolved.
     if (settled.ok) return { st: { ...st, saves, again: false, status: st.conflicts?.length ? st.status : SAVED }, settled: { ...settled, again } };
     const who = settled.name || 'That change';
+    /** @type {Edited} */
     let ed = refused(st.ed, settled.before);
     // An outcome that can't be told is never said as "wasn't saved" (SHOW-134).
     let status = unknownAnswer(saved) ? `${who} may not have saved. Please check before trying again.` : `${who} wasn't saved.`;
+    /** @type {string[]} */
     let conflicts = [];
     if (stored) {
         // Refused, perhaps over someone else's change: the fields not typed take what the records
         // hold now, so a later save never writes back old values; fields both changed are said.
         const out = followDraft(ed, stored);
-        ed = out.ed;
+        // Followed from a draft, it is one.
+        ed = /** @type {Edited} */ (out.ed);
         conflicts = out.conflicts;
         if (out.conflicts.length) status = `${who} was changed elsewhere, so it wasn't saved. Please check it.`;
     }
@@ -199,18 +269,36 @@ export function answer(st, saved, stored) {
     };
 }
 
+/**
+ * @param {Editor | null | undefined} st
+ * @returns {boolean}
+ */
 export function isWaiting(st) {
-    return Boolean(st) && waiting(st.saves);
+    // Boolean(st) checked there is one (it doesn't narrow).
+    return Boolean(st) && waiting(/** @type {Editor} */ (st).saves);
 }
 
+/**
+ * @param {{ held?: Held } | null | undefined} st an editor (of which only `held` is read)
+ * @returns {Held}
+ */
 export function heldReason(st) {
     return st?.held ?? '';
 }
 
+/**
+ * @param {Editor | null | undefined} st
+ * @returns {boolean}
+ */
 export function notSaved(st) {
-    return Boolean(st) && hasChanges(st.ed);
+    // Boolean(st) checked there is one (it doesn't narrow).
+    return Boolean(st) && hasChanges(/** @type {Editor} */ (st).ed);
 }
 
+/**
+ * @param {Editor} st
+ * @returns {Editor}
+ */
 export function cancel(st) {
     return { ...st, ed: putBack(st.ed), errors: NO_ERRORS, again: false, held: '', conflicts: [] };
 }
@@ -220,10 +308,16 @@ export function cancel(st) {
  * draft changed by someone else says so ("Pre-K was changed elsewhere. Please check it before saving."), and
  * when they changed a field typed here too it is held: nothing is sent until the admin edits it
  * again or presses Try again (D93).
+ * @template {Editor | null | undefined} S
+ * @param {S} st
+ * @param {Values} stored
+ * @param {string} who
+ * @returns {S}
  */
 export function follow(st, stored, who) {
     if (!st || waiting(st.saves)) return st;
-    const { ed, elsewhere, conflicts } = followDraft(st.ed, stored);
+    // Followed from a draft, it is one.
+    const { ed, elsewhere, conflicts } = /** @type {{ ed: Edited, elsewhere: boolean, conflicts: string[] }} */ (followDraft(st.ed, stored));
     if (ed === st.ed) return st;
     if (conflicts.length) {
         const all = [...new Set([...(st.conflicts ?? []), ...conflicts])];
@@ -232,35 +326,50 @@ export function follow(st, stored, who) {
     return { ...st, ed, status: elsewhere ? elsewhereWords(who) : '' };
 }
 
+/**
+ * @param {Saves | null | undefined} saves
+ * @param {Answer | null | undefined} saved
+ * @returns {{ saves: Saves, settled: Answered | null, status: string, kept: Partial<Kept> | null, change: (object & { token: string }) | null }}
+ *   `kept` has a draft and baseline only for a save finish sent
+ */
 export function answerAway(saves, saved) {
-    const out = settle(saves, saved);
+    // The pool may hold a screen's own saves as well as those finish sent, so what settles is
+    // Answered: Sent's fields, each perhaps missing (the cast).
+    const out = /** @type {{ saves: Saves, settled: Answered | null }} */ (settle(saves, saved));
     if (!out.settled) return { saves: out.saves, settled: null, status: '', kept: null, change: null };
     const { settled } = out;
     // A change finished after this one, kept when its editor went.
-    const later = settled.key ? keptDraft(settled.key) : null;
+    // What is kept under an editor's key is its draft (kvellDraft's keep).
+    const later = settled.key ? /** @type {Kept | null} */ (keptDraft(settled.key)) : null;
     const who = settled.name || 'That change';
     if (!settled.ok) {
         return {
             saves: out.saves,
             settled,
             status: unknownAnswer(saved) ? `${who} may not have saved. Open it again to check.` : `${who} wasn't saved. Open it again to finish.`,
-            kept: { draft: later?.draft ?? settled.draft, baseline: settled.before, refused: true, ...(settled.isNew && unknownAnswer(saved) ? { making: { name: settled.name, known: [...(settled.known ?? [])] } } : {}) },
+            // isNew comes only in an editor's about, which finish sends with its name (the cast).
+            kept: { draft: later?.draft ?? settled.draft, baseline: settled.before, refused: true, ...(settled.isNew && unknownAnswer(saved) ? { making: { name: /** @type {string} */ (settled.name), known: [...(settled.known ?? [])] } } : {}) },
             change: null
         };
     }
     if (!later || sameValues(later.draft, settled.draft)) {
-        if (later) letGo(settled.key);
+        // A draft was found under the key, so there is one.
+        if (later) letGo(/** @type {string} */ (settled.key));
         return { saves: out.saves, settled, status: SAVED, kept: null, change: null };
     }
     const laterWords = `Your last change to ${who} isn't saved yet. Open it again to finish.`;
     // A new record's later change waits for the screen to find the record it made.
     if (settled.isNew || !settled.redo) return { saves: out.saves, settled, status: laterWords, kept: null, change: null };
-    const next = finish(resume({ draft: later.draft, baseline: settled.draft }), { ...settled.redo, byHand: true });
+    // It has a redo, so finish sent it, with its draft (the cast).
+    const next = finish(resume({ draft: later.draft, baseline: /** @type {Values} */ (settled.draft) }), { ...settled.redo, byHand: true });
     if (!next.change) {
-        keep(settled.key, { draft: later.draft, baseline: settled.draft });
+        // A later draft was found under the key, so there is one; it has a redo, so finish sent it,
+        // with its draft (the casts).
+        keep(/** @type {string} */ (settled.key), { draft: later.draft, baseline: /** @type {Values} */ (settled.draft) });
         return { saves: out.saves, settled, status: laterWords, kept: null, change: null };
     }
-    letGo(settled.key);
+    // A later draft was found under the key, so there is one.
+    letGo(/** @type {string} */ (settled.key));
     return { saves: merge(out.saves, next.st.saves), settled, status: SAVING, kept: null, change: next.change };
 }
 
@@ -271,26 +380,40 @@ export function answerAway(saves, saved) {
  * (frameHeard), so nothing waiting is lost with the screen: "Saved." sends a change kept after it;
  * a refusal keeps the draft as typed, marked refused, to open again. A screen shown again takes back
  * its own (takeOrphans). They last as long as the tab.
+ * @type {Saves}
  */
 let orphans = NO_SAVES;
 
+/** @param {Saves | null | undefined} saves */
 export function handOff(saves) {
     orphans = merge(orphans, saves);
 }
 
-/** The saves handed off whose `about.key` passes `matchKey`, taken back from the frame. */
+/**
+ * The saves handed off whose `about.key` passes `matchKey`, taken back from the frame.
+ * @param {(key: string) => boolean} matchKey
+ * @returns {Saves}
+ */
 export function takeOrphans(matchKey) {
-    const mine = forget(orphans, (about) => !matchKey(about?.key ?? ''));
-    orphans = forget(orphans, (about) => matchKey(about?.key ?? ''));
+    // A save finish sent carries its screen's key, text or missing; a screen's own carries none, so
+    // it reads as '' (both casts: Partial<Sent> says just that).
+    const mine = forget(orphans, (about) => !matchKey(/** @type {Partial<Sent>} */ (about)?.key ?? ''));
+    orphans = forget(orphans, (about) => matchKey(/** @type {Partial<Sent>} */ (about)?.key ?? ''));
     return mine;
 }
 
-/** The frame heard an answer: { change } to dispatch for a change kept after a handed-off save, or null when it isn't one of theirs. */
+/**
+ * The frame heard an answer: { change } to dispatch for a change kept after a handed-off save, or null when it isn't one of theirs.
+ * @param {Answer | null | undefined} saved
+ * @returns {{ change: (object & { token: string }) | null, status: string } | null}
+ */
 export function frameHeard(saved) {
     const out = answerAway(orphans, saved);
     if (!out.settled) return null;
     orphans = out.saves;
-    if (out.kept && out.settled.key) keep(out.settled.key, out.kept);
+    // A save with a key is one finish sent (a screen's own carries none), so what is kept has its
+    // draft and baseline (the cast).
+    if (out.kept && out.settled.key) keep(out.settled.key, /** @type {Kept} */ (out.kept));
     return { change: out.change, status: out.status };
 }
 
@@ -301,13 +424,18 @@ export function forgetOrphans() {
 
 // ---------- the latest records the frame holds ----------
 
-/** The frame notes the records it holds on every change (noteRecords), so a change sent after its screen has gone is planned against them (latestRecords). */
+/**
+ * The frame notes the records it holds on every change (noteRecords), so a change sent after its screen has gone is planned against them (latestRecords).
+ * @type {Records | undefined}
+ */
 let latest;
 
+/** @param {Records | undefined} data */
 export function noteRecords(data) {
     latest = data;
 }
 
+/** @returns {Records | undefined} */
 export function latestRecords() {
     return latest;
 }
@@ -316,6 +444,7 @@ export function latestRecords() {
  * A location's records are about to show (SHOW-137), whatever was shown last, even by a Kvell since
  * closed: when that was another, its kept drafts are set aside, and nothing the frame held for it
  * stands any more. Words its screens left are still said.
+ * @param {string | null | undefined} id
  */
 export function showLocation(id) {
     if (!showDraftsOf(id)) return;
@@ -325,14 +454,21 @@ export function showLocation(id) {
 
 // ---------- words a screen leaves for the frame as it goes ----------
 
+/** @type {string[]} */
 let frameNotes = [];
 
-/** A screen going says something the admin must hear (a Send not made): the frame says it next. */
+/**
+ * A screen going says something the admin must hear (a Send not made): the frame says it next.
+ * @param {string | null | undefined} text
+ */
 export function tellFrame(text) {
     if (text) frameNotes = [...frameNotes, text];
 }
 
-/** What screens that went left to say, taken by the frame. */
+/**
+ * What screens that went left to say, taken by the frame.
+ * @returns {string[]}
+ */
 export function takeFrameNotes() {
     const notes = frameNotes;
     frameNotes = [];

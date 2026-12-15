@@ -73,11 +73,11 @@ export function placesById(data) {
 /**
  * R27: a room's or a special program's name, as the center wrote it; "(no name)" for none.
  * @param {Records | null | undefined} data
- * @param {Id | null} id null (a cover with no place, coverPlaceId) finds none
+ * @param {Id | null | undefined} id none (a cover with no place, coverPlaceId) finds none, as isProgram
  * @returns {string}
  */
 export function placeName(data, id) {
-    // A Map finds nothing for null.
+    // A Map finds nothing for null or undefined.
     return nameOf(placesById(data).get(/** @type {Id} */ (id)));
 }
 
