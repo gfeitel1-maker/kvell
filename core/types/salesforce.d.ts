@@ -7,3 +7,9 @@ declare module '@salesforce/resourceUrl/*' {
     const resource: string | WebAssembly.Module;
     export default resource;
 }
+
+/** An Apex method a screen calls: given its parameters, it answers what the method returns. */
+declare module '@salesforce/apex/*' {
+    const call: (params?: object) => Promise<unknown>;
+    export default call;
+}
