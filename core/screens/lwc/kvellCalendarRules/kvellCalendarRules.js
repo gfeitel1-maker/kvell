@@ -59,9 +59,9 @@ export function timeProblem(time) {
 }
 
 /**
- * "Pre-K 6", "Pre-K 6 and Pre-K 7", "Infants, Pre-K 6 and Pre-K 7".
+ * "Pre-K 6", "Pre-K 6 and Pre-K 7", "Infants, Pre-K 6 and Pre-K 7"; nothing for an empty list.
  * @param {string[]} names
- * @returns {string}
+ * @returns {string | undefined}
  */
 export function nameList(names) {
     return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
@@ -376,7 +376,7 @@ export function sentSpecialDays(pending, data) {
         if (!p?.change || p.matches?.(data ?? {})) continue;
         const changes = p.change.type === 'saveRecords' ? p.change.changes ?? [] : [p.change];
         changes.forEach((c, i) => {
-            // A special day's save sends specialDayRecord's record (the cast).
+            // A special day's save sends specialDayRecord's record, alone or among a calendar file's grouped saves (kvellCalendarPlan's eventRecords) (the cast).
             if (c.type === 'saveRecord' && c.kind === 'specialDay' && c.record && !c.record.id) out.push(/** @type {SpecialDay} */ ({ ...c.record, id: `sent:${key}:${i}` }));
         });
     }

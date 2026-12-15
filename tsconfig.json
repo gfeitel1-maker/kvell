@@ -278,6 +278,7 @@
         "core/screens/lwc/kvellStandIn/kvellStandIn.js",
         "core/screens/lwc/kvellCalendarRules/kvellCalendarRules.js",
         "core/screens/lwc/kvellSpecialDayEditor/kvellSpecialDayEditor.js",
+        "core/screens/lwc/kvellCoverPanel/kvellCoverPanel.js",
         "core/screens/lwc/kvellTimeField/kvellTimeField.js",
         "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js",
         "core/screens/lwc/kvellLogo/kvellLogo.js",

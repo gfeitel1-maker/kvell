@@ -541,7 +541,8 @@ export function dayStatus(plan) {
     return /** @type {DayStatus} */ (statusKept.get(plan));
 }
 
-/** @type {(options: readonly (CoverOption | Frozen<CoverOption>)[], order: readonly Id[]) => Grouped<CoverOption>[]} */
+// R14: with no order the rules use the usual one (cover.rs, order_or), as Assign cover and a teacher's week ask.
+/** @type {(options: readonly (CoverOption | Frozen<CoverOption>)[], order?: readonly Id[]) => Grouped<CoverOption>[]} */
 export const groupCoverOptions = (options, order) => ask('groupCoverOptions', options, order);
 /** @type {(options: readonly (StandInOption | Frozen<StandInOption>)[]) => Grouped<StandInOption>[]} */
 export const groupStandInOptions = (options) => ask('groupStandInOptions', options);
@@ -571,8 +572,8 @@ export const specialDaysOn = (specialDays, date) => ask('specialDaysOn', special
 export const specialDayDates = (specialDay, from, to) => ask('specialDayDates', specialDay, from, to);
 /** @type {(programDay: ProgramDay, date: DateText) => boolean} */
 export const programDayOccurs = (programDay, date) => ask('programDayOccurs', programDay, date);
-// R23: this reads only a day's date, last date and days taken off (records.rs, special_day_dates), so
-// a placing's draft is read as a placed day.
+// R27, repeating as R23: this reads only a day's date, last date and days taken off (records.rs,
+// special_day_dates). placementProblems passes just those three, built from a placing's draft, with no id or programId.
 /** @type {(programDay: Pick<ProgramDay, 'date' | 'repeatUntil' | 'skippedDates'>, from: DateText, to: DateText) => DateText[]} */
 export const programDayDates = (programDay, from, to) => ask('programDayDates', programDay, from, to);
 /** @type {(center: Center | undefined) => number[]} */

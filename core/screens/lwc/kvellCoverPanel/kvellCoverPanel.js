@@ -1,3 +1,8 @@
+// @ts-check
+/** @import { Id, TimeText, Teacher, CoverOption, Override, Frozen } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
+/** @import { Places } from 'c/kvellWhere' */
+/** @import { CoverRequest } from 'c/kvellCoverSession' */
 import { LightningElement, api } from 'lwc';
 import { word, aWord, count } from 'c/kvellWords';
 import { factLines, groupHeading, effectText, lostTimes, absentText, availableText } from 'c/kvellWhere';
@@ -5,9 +10,11 @@ import { groupCoverOptions } from 'c/kvellRules';
 import { checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 
+/** @type {WeakSet<KvellCoverPanel>} */
 const focused = new WeakSet(); // panels that have taken focus once (not a field, so no re-render)
 // ACT-66: the teachers ticked "Asked, waiting", kept for as long as this window is open (every
 // Assign cover shares it) and never saved, so it is the admin's own note of who they have called.
+/** @type {Set<Id>} */
 const asked = new Set();
 
 /** Forget who was ticked "Asked, waiting", as closing the window does: for tests, each of which is a window of its own. */
@@ -58,20 +65,36 @@ const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
  * `staffing` { have, need } (the stretch's teachers present and needed, for the summary line).
  * Events: `choose` { teacherId }, `remove` { coverId }, `close`, and, bubbling, `markfine`
  * { roomId, start, end, note } and `removefine` { overrideId }.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {CoverRequest & { fine?: Override | null }} PanelRequest the stretch asked about, with the override marking it fine, if any
+ * @typedef {{ id: Id, name?: string, start: TimeText, end: TimeText, standIn?: string }} PanelCover who is covering the room in the stretch (kvellCoverSession's assignCover)
+ * @typedef {{ id: Id, name?: string, kind?: string }} PanelPlace a room or a special program, as the frame's places list them
+ * @typedef {{ have: number, need: number }} Staffing the stretch's teachers present and needed (assignCover gives it only with a need)
  */
 export default class KvellCoverPanel extends LightningElement {
+    /** @type {PanelRequest | undefined} */
     @api request;
+    /** @type {readonly (CoverOption | Frozen<CoverOption>)[]} */
     @api options = [];
+    /** @type {readonly PanelCover[]} */
     @api covers = [];
+    /** @type {readonly PanelPlace[]} */
     @api rooms = [];
+    /** @type {CenterWords} */
     @api words;
+    /** @type {Staffing | null | undefined} */
     @api staffing;
+    /** @type {readonly Teacher[]} */
     @api teachers = [];
+    /** @type {boolean | string} */
     @api sheet = false;
     askedIds = [...asked]; // who is ticked "Asked, waiting", read again on each tick so the rows redraw
     search = ''; // what is typed in Find
     more = false; // more of the list lies below what shows
+    /** @type {Id | null} */
     confirming = null; // the cover whose Remove is being asked about
+    /** @type {string | null} */
     focusNext = null; // where focus goes after the next render
     marking = false; // "It's fine: fewer children" is open, asking for which times
     fineDraft = { start: '', end: '', note: '' }; // what is typed there
@@ -104,7 +127,8 @@ export default class KvellCoverPanel extends LightningElement {
     /** Where the stretch stands: "1 of 2 teachers", "0 of 1 teacher". */
     get summary() {
         const { have, need } = this.staffing ?? {};
-        if (!Number.isInteger(have) || !Number.isInteger(need) || need <= 0) return '';
+        // Number.isInteger has just said it is a number (the cast).
+        if (!Number.isInteger(have) || !Number.isInteger(need) || /** @type {number} */ (need) <= 0) return '';
         return `${have} of ${need} ${word(need === 1 ? 'teacher' : 'teachers', this.words)}`;
     }
 
@@ -189,7 +213,8 @@ export default class KvellCoverPanel extends LightningElement {
     /** Offered only in Assign cover, on a room's stretch that is under and not marked already. */
     get canMarkFine() {
         const { have, need } = this.staffing ?? {};
-        return this.isAssign && !this.isProgram && !this.fine && Number.isInteger(have) && Number.isInteger(need) && have < need;
+        // Number.isInteger has just said both are numbers (the casts).
+        return this.isAssign && !this.isProgram && !this.fine && Number.isInteger(have) && Number.isInteger(need) && /** @type {number} */ (have) < /** @type {number} */ (need);
     }
 
     /** "Mark Infants 3 fine: fewer children", heading the times asked for. */
@@ -213,6 +238,7 @@ export default class KvellCoverPanel extends LightningElement {
         this.focusNext = '[data-fine-field="start"]';
     }
 
+    /** @param {{ target: { dataset: { fineField: 'start' | 'end' | 'note' }, value: string } }} event a From, Until or note box */
     handleFineInput(event) {
         this.fineDraft = { ...this.fineDraft, [event.target.dataset.fineField]: event.target.value };
     }
@@ -224,7 +250,10 @@ export default class KvellCoverPanel extends LightningElement {
         this.focusNext = '[data-action="mark-fine"]';
     }
 
-    /** Times are checked here first, in plain words (ACT-62); the door checks them again. */
+    /**
+     * Times are checked here first, in plain words (ACT-62); the door checks them again.
+     * @param {Event} event the form's submit
+     */
     handleSaveFine(event) {
         event.preventDefault();
         const start = (this.fineDraft.start ?? '').slice(0, 5);
@@ -242,7 +271,8 @@ export default class KvellCoverPanel extends LightningElement {
         this.marking = false;
         this.fineError = '';
         const note = (this.fineDraft.note ?? '').trim().slice(0, 255);
-        this.dispatchEvent(new CustomEvent('markfine', { bubbles: true, detail: { roomId: this.request.roomId, start, end, note } }));
+        // The frame draws the panel only with a request (hasPanel, coverSheet) (the cast).
+        this.dispatchEvent(new CustomEvent('markfine', { bubbles: true, detail: { roomId: /** @type {PanelRequest} */ (this.request).roomId, start, end, note } }));
     }
 
     handleAskRemoveFine() {
@@ -257,9 +287,11 @@ export default class KvellCoverPanel extends LightningElement {
 
     handleRemoveFine() {
         this.askingFine = false;
-        this.dispatchEvent(new CustomEvent('removefine', { bubbles: true, detail: { overrideId: this.fine.overrideId } }));
+        // Remove the mark is drawn only inside the fine mark's box (lwc:if={fine}) (the cast).
+        this.dispatchEvent(new CustomEvent('removefine', { bubbles: true, detail: { overrideId: /** @type {Override} */ (this.fine).overrideId } }));
     }
 
+    /** @param {{ target: { value: string } }} event the Find box */
     handleFind(event) {
         this.search = event.target.value;
     }
@@ -271,8 +303,10 @@ export default class KvellCoverPanel extends LightningElement {
 
     /** Whether more of the list lies below, for the fade at the bottom. */
     measure() {
-        const body = this.template.querySelector('.body');
-        const more = Boolean(body) && body.scrollTop + body.clientHeight < body.scrollHeight - 1;
+        // The template is this component's shadow root, and .body is the list's box (the casts).
+        const body = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.body'));
+        // Boolean(body) has just said the box is there (the casts).
+        const more = Boolean(body) && /** @type {HTMLElement} */ (body).scrollTop + /** @type {HTMLElement} */ (body).clientHeight < /** @type {HTMLElement} */ (body).scrollHeight - 1;
         if (more !== this.more) this.more = more;
     }
 
@@ -328,17 +362,27 @@ export default class KvellCoverPanel extends LightningElement {
         });
     }
 
-    /** Each group's heading, in the center's words. */
+    /**
+     * Each group's heading, in the center's words.
+     * @param {string} key
+     * @returns {string | undefined}
+     */
     groupHeading(key) {
         return groupHeading(key, this.words, this.placeWord);
     }
 
-    /** How the places are named in a teacher's facts: by the panel's rooms, "this room" for the one covered. */
+    /**
+     * How the places are named in a teacher's facts: by the panel's rooms, "this room" for the one covered.
+     * @returns {Places}
+     */
     get places() {
         return { name: (id) => this.roomName(id), here: this.placeWord };
     }
 
-    /** One teacher's row: where they are, what choosing them would take or do, how to reach them. */
+    /**
+     * One teacher's row: where they are, what choosing them would take or do, how to reach them.
+     * @param {(CoverOption | Frozen<CoverOption>) & { partial: boolean }} o
+     */
     rowOf(o) {
         const name = o.name?.trim() || NO_NAME;
         const effects = o.effects.map((e, i) => ({ key: `e${i}`, ...effectText(e, this.words, (id) => this.roomName(id)) }));
@@ -378,8 +422,13 @@ export default class KvellCoverPanel extends LightningElement {
         };
     }
 
-    /** SHOW-85: their email and mobile from their record, each a link when it can be one. */
+    /**
+     * SHOW-85: their email and mobile from their record, each a link when it can be one.
+     * @param {Id} teacherId
+     * @param {string} name
+     */
     contactOf(teacherId, name) {
+        /** @type {Partial<Teacher>} */
         const record = (this.teachers ?? []).find((t) => t.id === teacherId) ?? {};
         const email = typeof record.email === 'string' ? record.email.trim() : '';
         const mobile = typeof record.mobile === 'string' ? record.mobile.trim() : '';
@@ -397,7 +446,10 @@ export default class KvellCoverPanel extends LightningElement {
         };
     }
 
-    /** ACT-66: "Asked, waiting" ticked or cleared, for this window only; nothing is sent. */
+    /**
+     * ACT-66: "Asked, waiting" ticked or cleared, for this window only; nothing is sent.
+     * @param {{ target: { dataset: { asked: Id }, checked: boolean } }} event a teacher's tick
+     */
     handleAsked(event) {
         const id = event.target.dataset.asked;
         if (event.target.checked) asked.add(id);
@@ -413,6 +465,10 @@ export default class KvellCoverPanel extends LightningElement {
         return this.isAssign ? `No active ${word('teachers', this.words)}.` : `Nobody is ${word('covering', this.words)} here now.`;
     }
 
+    /**
+     * @param {Id | null | undefined} roomId
+     * @returns {string}
+     */
     roomName(roomId) {
         return (this.rooms ?? []).find((r) => r.id === roomId)?.name?.trim() || NO_NAME;
     }
@@ -424,22 +480,25 @@ export default class KvellCoverPanel extends LightningElement {
         // Opened in place, the panel gets its height only once the grid has laid out the details
         // beside the stretch, after this first render: measured again whenever the list's box
         // changes size, so the fade shows from the start (U4).
-        const body = this.template.querySelector('.body');
+        // The template is this component's shadow root, and .body is the list's box (the casts).
+        const body = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.body'));
         if (!this.watching && body && typeof ResizeObserver === 'function') {
             this.watching = new ResizeObserver(() => this.measure());
             this.watching.observe(body);
         }
         if (this.focusNext) {
-            const target = this.template.querySelector(this.focusNext);
+            // The template is this component's shadow root, and focusNext names a field or a button (the casts).
+            const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusNext));
             this.focusNext = null;
             target?.focus();
         }
         if (focused.has(this)) return;
         focused.add(this);
-        (this.template.querySelector('[data-find]') ?? this.template.querySelector('[data-close]'))?.focus({ preventScroll: true });
+        // The template is this component's shadow root, and Find and Collapse/Close are a box and a button (the casts, all three).
+        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-find]') ?? /** @type {ShadowRoot} */ (this.template).querySelector('[data-close]'))?.focus({ preventScroll: true });
     }
 
-    /** Remove asks first, in the cover's row. */
+    /** @param {{ currentTarget: { dataset: { coverId: Id } } }} event a cover's Remove: it asks first, in the cover's row */
     handleAskRemove(event) {
         const id = event.currentTarget.dataset.coverId;
         this.confirming = id;
@@ -453,11 +512,13 @@ export default class KvellCoverPanel extends LightningElement {
         this.focusNext = `[data-action="ask-remove"][data-cover-id="${id}"]`;
     }
 
+    /** @param {{ currentTarget: { dataset: { coverId: Id } } }} event the cover's Remove, asked about */
     handleRemove(event) {
         this.confirming = null;
         this.dispatchEvent(new CustomEvent('remove', { detail: { coverId: event.currentTarget.dataset.coverId } }));
     }
 
+    /** @param {{ currentTarget: { dataset: { teacherId: Id } } }} event a teacher's Assign */
     handleChoose(event) {
         this.dispatchEvent(new CustomEvent('choose', { detail: { teacherId: event.currentTarget.dataset.teacherId } }));
     }
@@ -466,7 +527,10 @@ export default class KvellCoverPanel extends LightningElement {
         this.dispatchEvent(new CustomEvent('close'));
     }
 
-    /** Escape answers Keep while Remove is being asked about, cancels marking fine, and closes the panel otherwise. */
+    /**
+     * Escape answers Keep while Remove is being asked about, cancels marking fine, and closes the panel otherwise.
+     * @param {KeyboardEvent} event
+     */
     handleKeydown(event) {
         if (event.key !== 'Escape') return;
         if (this.confirming) this.handleKeep();
