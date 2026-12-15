@@ -526,6 +526,13 @@
     }
 }
 
+/* A phone narrower than 360px keeps the top bar's room for the screen's title: the mark gives way (D173). */
+@media (max-width: 359.98px) {
+    .toolbar-mark {
+        display: none;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .side_open,
     .cover-sheet {
