@@ -265,7 +265,8 @@ export interface Stretch {
 
 /** How many staff a place needs over a stretch. */
 export interface NeedAt extends Stretch {
-    need: number;
+    /** null when it can't be worked out (R6: shown as "?"). */
+    need: number | null;
 }
 
 /** How many it needs and has over a stretch. */

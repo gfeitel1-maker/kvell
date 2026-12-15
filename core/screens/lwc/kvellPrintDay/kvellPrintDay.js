@@ -5,8 +5,23 @@
  *
  * Plain JavaScript with no Salesforce code, over the coverage rules, so the Windows version and the
  * connector reuse it unchanged.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ key: string, text: string }} Line
+ * @typedef {{ id: Id, name: string, needs: string, today: string, under: string, problem: boolean }} SheetRoom a room's line on the day's sheet
+ * @typedef {{ closed: boolean, note?: string, out: string[], covers: Line[], under: Line[], rooms: SheetRoom[] }} DaySheet
+ * @typedef {{ key: TimeText, time: string, staffing: string, who: string, problem: boolean }} Row a stretch of a room's page
+ * @typedef {{ id: Id, name: string, what: string, needs: string, hours: string, rows: Row[] }} PlanRoom a room's page
+ * @typedef {{ date: string, center: string, title: string, heading: string, rooms: PlanRoom[], note: string, dayNote: string }} DailyPlan
+ * @typedef {{ date: string, center: string, title: string, note: string }} SheetHead
+ * @typedef {SheetHead & { dayNote: string, outHead: string, dayHead: string, out: string, coversHead: string, covers: Line[], noCovers: string, underHead: string, under: Line[], noUnder: string, roomsHead: string, roomHead: string, caption: string, rooms: SheetRoom[] }} Summary
+ * @typedef {SheetHead & { [K in Exclude<keyof Summary, keyof SheetHead>]?: undefined }} SummaryNote a summary that is only its note (loading or closed): none of the parts
+ * @typedef {Frozen<DayPlan>} Plan
  */
 
+// @ts-check
+/** @import { Records, DayPlan, Hours, Frozen, UsualRoomBlock, Id, DateText, TimeText, Stretch } from 'kvell/types' */
+/** @import { Planned } from 'c/coveragePlaces' */
 import { dayStatus, usualRoomBlocks } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { word, Word, plural, Plural } from 'c/kvellWords';
@@ -19,12 +34,18 @@ const STEP = 5;
 /**
  * Who is missing from which room today: room id → the ids of teachers whose usual room block in force
  * today puts them there while they are absent.
+ * @param {Records} data
+ * @param {DateText} today
+ * @param {Plan} plan
+ * @returns {Map<Id, Set<Id>>}
  */
 function awayFrom(data, today, plan) {
     // The rules' own test of which usual room blocks apply today (R1), so a block they refuse never marks a room.
+    /** @type {Map<Id, Frozen<UsualRoomBlock>[]>} */
     const usual = new Map();
     for (const b of usualRoomBlocks(data, today)) usual.set(b.teacherId, [...(usual.get(b.teacherId) ?? []), b]);
-    const overlaps = (a, b) => toMinutes(a.start) < toMinutes(b.end) && toMinutes(b.start) < toMinutes(a.end);
+    const overlaps = (/** @type {Stretch} */ a, /** @type {Stretch} */ b) => toMinutes(a.start) < toMinutes(b.end) && toMinutes(b.start) < toMinutes(a.end);
+    /** @type {Map<Id, Set<Id>>} */
     const away = new Map();
     for (const t of plan.teachers) {
         for (const s of t.segments.filter((x) => x.place === 'absent')) {
@@ -42,24 +63,30 @@ function awayFrom(data, today, plan) {
  * in display order with what it needs and its day in a few words. null while the day isn't held (ACT-2).
  * `today` is the day the sheet is for; `now`, when given, is the real today, so another day's sheet
  * (printed from Coverage, SETUP-96) never says "today".
+ * @param {Records} data
+ * @param {DateText} today
+ * @param {DateText | null} [now]
+ * @returns {DaySheet | null}
  */
 export function daySheet(data, today, now = today) {
     const { plan } = heldDay(data, today);
     if (!plan) return null;
     const words = data.words;
-    const w = (k) => word(k, words);
+    const w = (/** @type {string} */ k) => word(k, words);
     const status = dayStatus(plan);
     if (status === 'closed') return { closed: true, out: [], covers: [], under: [], rooms: [] };
     const roomsById = placesById(data); // rooms, and special programs after them (R27)
     const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
-    const roomName = (id) => placeName(data, id);
-    const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
-    const day = { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) };
-    const clip = (s) => spoken(toTime(Math.max(toMinutes(s.start), day.start)), toTime(Math.min(toMinutes(s.end), day.end)));
+    const roomName = (/** @type {Id} */ id) => placeName(data, id);
+    const teacherName = (/** @type {Id} */ id) => teachersById.get(id)?.name?.trim() || NO_NAME;
+    // Hours are null only on a day closed all day, which returned above.
+    const day = { start: toMinutes(/** @type {Hours} */ (plan.hours).open), end: toMinutes(/** @type {Hours} */ (plan.hours).close) };
+    const clip = (/** @type {Stretch} */ s) => spoken(toTime(Math.max(toMinutes(s.start), day.start)), toTime(Math.min(toMinutes(s.end), day.end)));
     const out = plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).map((t) => teacherName(t.teacherId)).sort(compareNames);
     const away = awayFrom(data, today, plan);
     const covers = plan.teachers
-        .flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => ({ who: teacherName(t.teacherId), roomId: s.roomId, start: s.start, text: `${teacherName(t.teacherId)} in ${roomName(s.roomId)}, ${clip(s)}` })))
+        // A cover's stretch is always in a place: the rules write its roomId with its coverId.
+        .flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => ({ who: teacherName(t.teacherId), roomId: s.roomId, start: s.start, text: `${teacherName(t.teacherId)} in ${roomName(/** @type {Id} */ (s.roomId))}, ${clip(s)}` })))
         .sort((a, b) => compareNames(a.who, b.who) || a.start.localeCompare(b.start));
     const rooms = inPlaceOrder(plan.rooms, roomsById)
         .map((planned) => {
@@ -94,30 +121,36 @@ export function daySheet(data, today, now = today) {
  * marked "(cover)". Never an absence reason or a request's text (D25, ACCESS-7): it reads only the
  * rules' plan and names, which hold neither. A closed day, a day not loaded or one that can't be worked
  * out is a `note` instead; a closed day with a special program running says so in `dayNote`.
+ * @param {Records | null | undefined} data
+ * @param {DateText | null | undefined} today
+ * @returns {DailyPlan | null}
  */
 export function dailyPlan(data, today) {
     if (!data || !today) return null;
     const words = data.words;
-    const w = (k) => word(k, words);
+    const w = (/** @type {string} */ k) => word(k, words);
     const date = fullDate(today);
     const center = data.center?.name?.trim() || '';
+    /** @type {DailyPlan} */
     const base = { date, center, title: `Daily plan · ${longDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', dayNote: '' };
     const held = heldDay(data, today);
     if (held.status === 'unworkable') return { ...base, note: unworkableText('Today', held) };
     if (held.status === 'notLoaded') return { ...base, note: 'Today is still loading.' };
-    const { plan } = held;
+    // Neither unworkable nor still loading: the day is planned, so it has its plan.
+    const { plan } = /** @type {{ plan: Plan }} */ (held);
     const status = dayStatus(plan);
     if (status === 'closed') return { ...base, note: closedDayText(data, today, today) };
     // SHOW-123: a closed day with a special program running prints only the programs, said under the title.
     const dayNote = status === 'programsOnly' ? `${closedDayText(data, today)} ${programsRunText(data, plan)}` : '';
     const roomsById = placesById(data); // rooms, and special programs after them (R27)
     const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
-    const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
+    const teacherName = (/** @type {Id} */ id) => teachersById.get(id)?.name?.trim() || NO_NAME;
     // D74: no lead is printed only while the center's lead check is on (SHOW-91).
     const leadCheck = data.center?.leadRequired === true;
     // planDay only lists rooms from the data, so every room has its record. R35: the shared order.
     const rooms = inPlaceOrder(plan.rooms, roomsById).map((planned) => {
         const name = placeName(data, planned.roomId);
+        /** @type {PlanRoom} */
         const room = { id: planned.roomId, name, what: '', needs: 'Closed today', hours: '', rows: [] };
         if (!planned.hours) return room;
         const inRoom = plan.teachers.flatMap((t) => t.segments.filter((s) => s.place === 'room' && s.roomId === planned.roomId).map((s) => ({ ...s, teacherId: t.teacherId })));
@@ -129,16 +162,26 @@ export function dailyPlan(data, today) {
             what: program ? `${Word('program', words)}${where ? ` ${where}` : ''}` : '',
             needs: needsText(planned, words, roomsById.get(planned.roomId)),
             hours: program ? spoken(planned.hours.open, planned.hours.close) : `open ${spoken(planned.hours.open, planned.hours.close)}`,
-            rows: stretches(planned, inRoom, w, teacherName, leadCheck)
+            // Its hours were checked above.
+            rows: stretches(/** @type {Planned & { hours: Hours }} */ (planned), inRoom, w, teacherName, leadCheck)
         };
     });
     return { ...base, rooms, dayNote, note: rooms.length ? '' : `No ${w('rooms')} to plan.` };
 }
 
-/** The room's open hours as stretches where the need, the count, the lead and the people stay the same. */
+/**
+ * The room's open hours as stretches where the need, the count, the lead and the people stay the same.
+ * @param {Planned & { hours: Hours }} planned a place open that day
+ * @param {readonly (Stretch & { teacherId: Id, coverId?: Id })[]} inRoom
+ * @param {(key: string) => string} w
+ * @param {(id: Id) => string} teacherName
+ * @param {boolean} leadCheck
+ * @returns {Row[]}
+ */
 function stretches(planned, inRoom, w, teacherName, leadCheck) {
     const open = toMinutes(planned.hours.open);
     const slots = (toMinutes(planned.hours.close) - open) / STEP;
+    /** @type {<S extends Stretch>(list: readonly S[], fn: (i: number, s: S) => void) => void} */
     const at = (list, fn) => {
         for (const s of list) {
             const from = Math.max(0, (toMinutes(s.start) - open) / STEP);
@@ -146,21 +189,27 @@ function stretches(planned, inRoom, w, teacherName, leadCheck) {
             for (let i = from; i < to; i++) fn(i, s);
         }
     };
+    /** @type {(number | null)[]} */
     const need = Array(slots).fill(0);
+    /** @type {number[]} */
     const have = Array(slots).fill(0);
+    /** @type {boolean[]} */
     const noLead = Array(slots).fill(false);
+    /** @type {Map<Id, boolean>[]} */
     const people = Array.from({ length: slots }, () => new Map());
     at(planned.required, (i, s) => (need[i] = s.need));
     at(planned.staffing, (i, s) => (have[i] = s.have));
     if (leadCheck) at(planned.noLead, (i) => (noLead[i] = true));
     at(inRoom, (i, s) => people[i].set(s.teacherId, Boolean(s.coverId) || people[i].get(s.teacherId) === true));
-    const key = (i) => `${need[i]}|${have[i]}|${noLead[i]}|${[...people[i]].map(([id, c]) => `${id}:${c}`).sort().join(',')}`;
+    const key = (/** @type {number} */ i) => `${need[i]}|${have[i]}|${noLead[i]}|${[...people[i]].map(([id, c]) => `${id}:${c}`).sort().join(',')}`;
+    /** @type {Row[]} */
     const rows = [];
     for (let i = 0; i < slots; ) {
         let j = i;
         while (j < slots && key(j) === key(i)) j++;
         const n = need[i];
         const h = have[i];
+        /** @type {string[]} */
         const parts = [];
         if (n === null) parts.push(`${h} of ?`, "need can't be worked out");
         else if (n === 0 && h === 0) parts.push('Nobody needed');
@@ -187,11 +236,15 @@ function stretches(planned, inRoom, w, teacherName, leadCheck) {
  * headed in the center's words; a closed day or a day not loaded is a `note`.
  * SETUP-96: `today` is the day printed; `now`, when given, is the real today. Another day's sheet
  * (printed from Coverage) says its own date where today's says "today".
+ * @param {Records | null | undefined} data
+ * @param {DateText | null | undefined} today
+ * @param {DateText | null} [now] the real today (by default the day printed; a missing one returns null above)
+ * @returns {Summary | SummaryNote | null}
  */
 export function summarySheet(data, today, now = today) {
     if (!data || !today) return null;
     const words = data.words;
-    const w = (k) => word(k, words);
+    const w = (/** @type {string} */ k) => word(k, words);
     const isToday = today === now;
     const date = fullDate(today);
     const center = data.center?.name?.trim() || '';
@@ -224,6 +277,10 @@ export function summarySheet(data, today, now = today) {
  * for the admin's own email or messages app: a subject (the printed title) and the text, holding the
  * same facts as the paper and nothing more (never an absence reason or a request's text, SETUP-10).
  * Lines end in "\n". null with nothing to give.
+ * @param {Records | null | undefined} data
+ * @param {DateText | null | undefined} today
+ * @param {string} which
+ * @returns {{ subject: string, text: string } | null}
  */
 export function planText(data, today, which) {
     if (which === 'summary') {
@@ -231,18 +288,19 @@ export function planText(data, today, which) {
         if (!s) return null;
         const head = [s.title, s.center, s.date].filter(Boolean);
         if (s.note) return { subject: s.title, text: [...head, '', s.note].join('\n') };
-        const list = (items, none) => (items.length ? items.map((i) => `- ${i.text}`) : [none]);
+        const list = (/** @type {readonly Line[]} */ items, /** @type {string | undefined} */ none) => (items.length ? items.map((i) => `- ${i.text}`) : [none]);
         const body = [
             ...(s.dayNote ? ['', s.dayNote] : []),
             '',
             `${s.outHead}: ${s.out}`,
             '',
             `${s.coversHead}:`,
-            ...list(s.covers, s.noCovers),
+            // Past the note, the summary has every part (a note-only one is loading or closed).
+            ...list(/** @type {Line[]} */ (s.covers), s.noCovers),
             '',
             `${s.underHead}:`,
-            ...list(s.under, s.noUnder),
-            ...(s.rooms.length ? ['', `${s.roomsHead}:`, ...s.rooms.map((r) => `- ${r.name} (${r.needs}): ${r.today}`)] : [])
+            ...list(/** @type {Line[]} */ (s.under), s.noUnder),
+            ...(/** @type {SheetRoom[]} */ (s.rooms).length ? ['', `${s.roomsHead}:`, .../** @type {SheetRoom[]} */ (s.rooms).map((r) => `- ${r.name} (${r.needs}): ${r.today}`)] : [])
         ];
         return { subject: s.title, text: [...head, ...body].join('\n') };
     }

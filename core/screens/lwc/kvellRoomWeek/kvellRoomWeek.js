@@ -1,3 +1,6 @@
+// @ts-check
+/** @import { Records, Room, Center, DayPlan, Frozen, UsualRoomBlock, Id, DateText, TimeText, Stretch } from 'kvell/types' */
+/** @import { HeldDay } from 'c/coverageHeld' */
 import { LightningElement, api } from 'lwc';
 import { usualRoomBlocks, specialDaysOn, dayStatus, onRulesBack } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
@@ -27,16 +30,27 @@ const DAY_PX = 96; // a day's narrowest column; days share any room left over
  * `needdata` { date } (passed on by the frame, kvellApp) with the first day of the week shown that the
  * records don't cover yet, so whatever holds them loads from there (it loads only for a date
  * outside what it holds, so the Monday alone isn't enough when only the week's end is missing).
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ data: Records | undefined, today: DateText | undefined, roomId: Id | undefined, weeks: number }} Input
+ * @typedef {{ ready: boolean, backLabel?: string, missing?: string, header?: { line: string }, monday?: DateText, changeLabel?: string, weekLabel?: string, inactive?: string, firstUnloaded?: DateText, columns?: object[], hourLabels?: unknown[], hourLines?: unknown[], gridStyle?: string, bodyStyle?: string }} View
+ *   what the template draws: only `ready` until the records and today are there
+ * @typedef {{ title: string, ariaLabel: string, actionable?: boolean, className: string }} Drawn a stretch of the room's coverage column (kvellGrid's coverageColumn)
+ * @typedef {{ present: string, absent: string }} Who
  */
 export default class KvellRoomWeek extends LightningElement {
+    /** @type {Input} */
     input = { data: undefined, today: undefined, roomId: undefined, weeks: 0 };
+    /** @type {View} */
     view = { ready: false };
+    /** @type {DateText | null} */
     asked = null;
 
     @api
     get data() {
         return this.input.data;
     }
+    /** @param {Records | undefined} value */
     set data(value) {
         this.change({ data: value });
     }
@@ -45,6 +59,7 @@ export default class KvellRoomWeek extends LightningElement {
     get today() {
         return this.input.today;
     }
+    /** @param {DateText | undefined} value */
     set today(value) {
         this.change({ today: value });
     }
@@ -53,6 +68,7 @@ export default class KvellRoomWeek extends LightningElement {
     get roomId() {
         return this.input.roomId;
     }
+    /** @param {Id | undefined} value */
     set roomId(value) {
         this.change({ roomId: value, weeks: 0 });
     }
@@ -66,6 +82,7 @@ export default class KvellRoomWeek extends LightningElement {
         this.stopRulesBack?.();
     }
 
+    /** @param {Partial<Input>} changes */
     change(changes) {
         this.input = { ...this.input, ...changes };
         this.view = layOut(this.input);
@@ -108,24 +125,34 @@ export default class KvellRoomWeek extends LightningElement {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms' } }));
     }
 
+    /** @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's heading (data-date) */
     openDay(event) {
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date, roomId: this.input.roomId } }));
     }
 
+    /** @param {{ currentTarget: { dataset: { date: DateText, start: TimeText, end: TimeText } } }} event a stretch (data-date, data-start, data-end) */
     openStretch(event) {
         const { date, start, end } = event.currentTarget.dataset;
         this.dispatchEvent(new CustomEvent('openday', { detail: { date, roomId: this.input.roomId, start, end } }));
     }
 }
 
-/** The center's usual hours to draw when no day is open; 7:00 AM to 6:00 PM when they can't be used (ACT-2). */
+/**
+ * The center's usual hours to draw when no day is open; 7:00 AM to 6:00 PM when they can't be used (ACT-2).
+ * @param {Center | undefined} center
+ * @returns {{ open: TimeText, close: TimeText }}
+ */
 function centerHours(center) {
     const open = center?.openTime ?? '07:00';
     const close = center?.closeTime ?? '18:00';
     return checkTimes(open, close) ? { open: '07:00', close: '18:00' } : { open, close };
 }
 
-/** Everything the template draws, from the inputs. */
+/**
+ * Everything the template draws, from the inputs.
+ * @param {Input} input
+ * @returns {View}
+ */
 function layOut({ data, today, roomId, weeks }) {
     if (!data || !today) return { ready: false };
     const words = data.words;
@@ -135,7 +162,8 @@ function layOut({ data, today, roomId, weeks }) {
 
     const name = nameOf(room);
     const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
-    const dates = weekDays(data.center).map((weekday) => addDays(monday, weekday - 1));
+    /** @type {DateText[]} */
+    const dates = weekDays(data.center).map((/** @type {number} */ weekday) => addDays(monday, weekday - 1));
     // One muted line, as a teacher's week gives its facts (U13): the age groups, the child count and
     // the nap window, nap said once ("Infants · 8 children · Nap 12:00 PM to 2:00 PM", U17); what the
     // room needs each day shows in its counts (D103) and is said with the day's list.
@@ -149,6 +177,7 @@ function layOut({ data, today, roomId, weeks }) {
     const held = dates.map((date) => heldDay(data, date));
     const plans = held.map((h) => h.plan);
     // The span of the open days; closed and unloaded days take it as it is. With none open, the center's hours.
+    /** @type {{ start: number, end: number }[]} */
     const ranges = plans.filter((p) => p && dayStatus(p) === 'open').map(timeRange);
     const range = ranges.length
         ? { start: Math.min(...ranges.map((r) => r.start)), end: Math.max(...ranges.map((r) => r.end)) }
@@ -167,7 +196,12 @@ function layOut({ data, today, roomId, weeks }) {
     };
 }
 
-/** The room's age groups by name, youngest first (ROOMS-6), "Infants; Toddlers"; none says so. */
+/**
+ * The room's age groups by name, youngest first (ROOMS-6), "Infants; Toddlers"; none says so.
+ * @param {Room} room
+ * @param {Records} data
+ * @returns {string}
+ */
 function groupNames(room, data) {
     const ids = room.ageGroupIds ?? [];
     if (!ids.length) return `No ${word('ageGroup', data.words)}`;
@@ -181,6 +215,7 @@ function groupNames(room, data) {
  * no need (D103: the counts say it; the day's list says it to a screen reader); a closed day's
  * column says the center's word ("Closed day") and its heading any special day's name, with the
  * whole sentence on hover and to a screen reader (D104).
+ * @param {{ date: DateText, plan: Frozen<DayPlan> | null, unworkable?: HeldDay | null, room: Room, name: string, range: { start: number, end: number }, today: DateText, data: Records }} day
  */
 function dayColumn({ date, plan, unworkable = null, room, name, range, today, data }) {
     const words = data.words;
@@ -204,21 +239,23 @@ function dayColumn({ date, plan, unworkable = null, room, name, range, today, da
     }
     // On a closed day with only special programs running (R30) the room isn't planned: it is closed.
     const planned = plan.rooms.find((r) => r.roomId === room.id) ?? { roomId: room.id, kind: 'room', hours: null };
-    const special = specialDaysOn(data.center?.specialDays, date).find((d) => !(d.roomIds ?? []).length || d.roomIds.includes(room.id));
+    // Past a day with no rooms listed (all of them), its roomIds are there.
+    const special = specialDaysOn(data.center?.specialDays, date).find((d) => !(d.roomIds ?? []).length || /** @type {Id[]} */ (d.roomIds).includes(room.id));
     const label = special?.label?.trim() ?? '';
     const roomName = `${name}, ${said}`;
     const column = coverageColumn({ planned, room, roomName, range, words });
     if (!planned.hours) {
         // The center closed (D104's sentence), or only this room (its special day's name, or the word).
         const sentence = dayStatus(plan) !== 'open' ? closedDayText(data, date, today) : `${roomName}: ${label || Word('closedDay', words)}.`;
-        const segments = column.segments.map((s) => ({ ...s, label: Word('closedDay', words), title: sentence, ariaLabel: sentence }));
+        const segments = column.segments.map((/** @type {Drawn} */ s) => ({ ...s, label: Word('closedDay', words), title: sentence, ariaLabel: sentence }));
         return { ...base, needs: '', listLabel: `${said}, ${Word('closedDay', words)}`, special: label, segments, columnClass: 'column' };
     }
     const usual = usualRoomBlocks(data, date).filter((b) => b.roomId === room.id);
-    const segments = column.segments.map((s) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, usual, room.id, s, data))));
+    const segments = column.segments.map((/** @type {Drawn & Stretch} */ s) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, usual, room.id, s, data))));
     return { ...base, needs: '', listLabel: `${said}, ${column.needs}`, special: label, segments, columnClass: 'column' };
 }
 
+/** @type {(a: Stretch, from: number, to: number) => number} */
 const overlap = (a, from, to) => Math.max(0, Math.min(toMinutes(a.end), to) - Math.max(toMinutes(a.start), from));
 
 /**
@@ -227,16 +264,25 @@ const overlap = (a, from, to) => Math.max(0, Math.min(toMinutes(a.end), to) - Ma
  * whose usual room block for this room overlaps both the stretch and their absence, so a teacher
  * split between rooms is missed where they'd have been, and nobody is missed after their usual
  * hours. Only these two: Kvell never names anyone as a choice to cover (D23).
+ * @param {Frozen<DayPlan>} plan
+ * @param {readonly Frozen<UsualRoomBlock>[]} usual
+ * @param {Id} roomId
+ * @param {Stretch} seg
+ * @param {Records} data
+ * @returns {Who}
  */
 function whoIn(plan, usual, roomId, seg, data) {
     const words = data.words;
     const from = toMinutes(seg.start);
     const to = toMinutes(seg.end);
     const names = new Map((data.teachers ?? []).map((t) => [t.id, nameOf(t)]));
+    /** @type {{ name: string, text: string }[]} */
     const present = [];
+    /** @type {{ name: string, text: string }[]} */
     const absent = [];
     for (const teacher of plan.teachers) {
-        const name = names.get(teacher.teacherId);
+        // The plan's teachers are the records' own (planDay lists them from the data), so each has a name.
+        const name = /** @type {string} */ (names.get(teacher.teacherId));
         const here = teacher.segments.filter((s) => s.place === 'room' && s.roomId === roomId && overlap(s, from, to));
         if (here.length) {
             const covering = here.some((s) => s.coverId);
@@ -249,7 +295,7 @@ function whoIn(plan, usual, roomId, seg, data) {
         const missed = away.some((a) => blocks.some((b) => overlap(b, Math.max(from, toMinutes(a.start)), Math.min(to, toMinutes(a.end)))));
         if (missed) absent.push({ name, text: name });
     }
-    const list = (items) => items.sort((a, b) => compareNames(a.name, b.name)).map((p) => p.text).join(', ');
+    const list = (/** @type {{ name: string, text: string }[]} */ items) => items.sort((a, b) => compareNames(a.name, b.name)).map((p) => p.text).join(', ');
     return {
         present: present.length ? `In the ${word('room', words)}: ${list(present)}` : `In the ${word('room', words)}: nobody`,
         absent: absent.length ? `${Word('absent', words)}: ${list(absent)}` : ''
@@ -259,6 +305,8 @@ function whoIn(plan, usual, roomId, seg, data) {
 /**
  * A stretch with who is in it: in its title (hover) and spoken name only. The cell itself shows its
  * count alone, as the day grid does (D61, D70): names never drawn on the grid.
+ * @param {Drawn} seg
+ * @param {Who} who
  */
 function withWho(seg, who) {
     const said = `${who.present}.${who.absent ? ` ${who.absent}.` : ''}`;
