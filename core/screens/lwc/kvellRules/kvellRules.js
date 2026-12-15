@@ -571,7 +571,9 @@ export const specialDaysOn = (specialDays, date) => ask('specialDaysOn', special
 export const specialDayDates = (specialDay, from, to) => ask('specialDayDates', specialDay, from, to);
 /** @type {(programDay: ProgramDay, date: DateText) => boolean} */
 export const programDayOccurs = (programDay, date) => ask('programDayOccurs', programDay, date);
-/** @type {(programDay: ProgramDay, from: DateText, to: DateText) => DateText[]} */
+// R23: this reads only a day's date, last date and days taken off (records.rs, special_day_dates), so
+// a placing's draft is read as a placed day.
+/** @type {(programDay: Pick<ProgramDay, 'date' | 'repeatUntil' | 'skippedDates'>, from: DateText, to: DateText) => DateText[]} */
 export const programDayDates = (programDay, from, to) => ask('programDayDates', programDay, from, to);
 /** @type {(center: Center | undefined) => number[]} */
 export const openWeekdays = (center) => ask('openWeekdays', center);

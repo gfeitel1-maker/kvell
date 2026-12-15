@@ -500,7 +500,7 @@ export function timeWords(refused, { one = false } = {}) {
 }
 
 /**
- * One time checked alone (as an opening, closing or a special day's time): its words, or null when fine. Callers skip a blank one: here it would get the "Write a time" words.
+ * One time checked alone (as an opening, closing or a special day's time): its words, or null when fine. Callers handle a blank one themselves: here it would get the "Write a time" words.
  * @param {TimeText | null | undefined} time
  * @returns {string | null}
  */
