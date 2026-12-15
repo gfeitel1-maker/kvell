@@ -81,16 +81,8 @@ export function activeTeachers(teachers, date) {
  * @returns {string[]}
  */
 export function centerReasons(data) {
-    return (data?.center?.absenceReasons ?? []).filter(named);
-}
-
-/**
- * A reason with words in it.
- * @param {unknown} r
- * @returns {r is string}
- */
-function named(r) {
-    return typeof r === 'string' && Boolean(r.trim());
+    // The filter keeps only strings with words in them, which the checker can't see through.
+    return /** @type {string[]} */ ((data?.center?.absenceReasons ?? []).filter((r) => typeof r === 'string' && r.trim()));
 }
 
 /**

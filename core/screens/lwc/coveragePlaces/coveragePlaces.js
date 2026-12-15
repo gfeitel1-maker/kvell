@@ -87,7 +87,7 @@ export function placeName(data, id) {
  * @returns {boolean}
  */
 export function isProgram(data, id) {
-    // A missing id is no place's: the map answers undefined for it.
+    // A missing id is asked of the map as it is, as before; the cast only lets it be asked.
     return placesById(data).get(/** @type {Id} */ (id))?.kind === 'program';
 }
 
@@ -103,12 +103,8 @@ export function comparePlaces(a, b) {
     /** @type {(p: PlaceLike | null | undefined) => boolean} */
     const program = (p) => p?.kind === 'program';
     if (program(a) !== program(b)) return program(a) ? 1 : -1;
-    if (program(a)) {
-        // Both are programs here (the line above), so both are there.
-        const x = /** @type {PlaceLike} */ (a);
-        const y = /** @type {PlaceLike} */ (b);
-        return byKey(x.start ?? '', y.start ?? '') || compareNames(nameOf(x), nameOf(y)) || byKey(String(x.id), String(y.id));
-    }
+    // Both are programs here (the line above), so both are there.
+    if (program(a)) return byKey(/** @type {PlaceLike} */ (a).start ?? '', /** @type {PlaceLike} */ (b).start ?? '') || compareNames(nameOf(a), nameOf(b)) || byKey(String(/** @type {PlaceLike} */ (a).id), String(/** @type {PlaceLike} */ (b).id));
     return (a?.displayOrder ?? 0) - (b?.displayOrder ?? 0) || compareNames(nameOf(a), nameOf(b)) || byKey(String(a?.id ?? ''), String(b?.id ?? ''));
 }
 

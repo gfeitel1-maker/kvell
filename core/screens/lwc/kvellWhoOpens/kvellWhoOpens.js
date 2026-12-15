@@ -54,18 +54,13 @@ export default class KvellWhoOpens extends LightningElement {
         if (!value || !(value.token in this.waiting)) return;
         const { [value.token]: answered, ...rest } = this.waiting; // eslint-disable-line no-unused-vars
         this.waiting = rest;
-        // A refusal carries Salesforce's words; with none, refused stays empty and no problem shows.
-        if (!value.ok) this.refused = /** @type {string} */ (value.error);
+        // A refusal with no words shows nothing, and clears an earlier refusal's words (a known gap).
+        if (!value.ok) this.refused = value.error ?? '';
         this.status = Object.keys(rest).length ? 'Saving…' : value.ok && !this.refused ? 'Saved.' : '';
     }
 
     get isReady() {
         return Boolean(this.access?.people);
-    }
-
-    /** The access read: everything that asks this is drawn, and pressed, only inside isReady. */
-    get ready() {
-        return /** @type {Ready} */ (this.access);
     }
 
     get isLoading() {
@@ -81,7 +76,8 @@ export default class KvellWhoOpens extends LightningElement {
     }
 
     get everyone() {
-        return Object.values(this.waiting).reduce((now, w) => w.everyone ?? now, this.ready.everyone);
+        // Drawn only inside isReady, so access is the list read.
+        return Object.values(this.waiting).reduce((now, w) => w.everyone ?? now, /** @type {Ready} */ (this.access).everyone);
     }
 
     /** The choice as it stands, the one being asked about included. */
@@ -94,7 +90,8 @@ export default class KvellWhoOpens extends LightningElement {
     }
 
     get choosing() {
-        return this.ready.canChange && !this.everyone;
+        // Drawn only inside isReady, so access is the list read.
+        return /** @type {Ready} */ (this.access).canChange && !this.everyone;
     }
 
     get everyoneLabel() {
@@ -120,13 +117,14 @@ export default class KvellWhoOpens extends LightningElement {
     get people() {
         const { everyone } = this;
         const asked = Object.fromEntries(Object.values(this.waiting).filter((w) => w.id).map((w) => [w.id, w.opens]));
-        return this.ready.people
+        // Drawn only inside isReady, so access is the list read.
+        return /** @type {Ready} */ (this.access).people
             // A person with no `how` has no note: NOTES has no entry for null or undefined.
             .map((p) => {
                 const fixed = FIXED.includes(p.how);
                 return { id: p.id, name: p.name, fixed, note: NOTES[/** @type {string} */ (p.how)] ?? '', opens: fixed || (asked[p.id] ?? Boolean(p.how)), gone: p.how === 'gone', can: p.opens };
             })
-            .filter((p) => this.choosing || (!p.gone && (p.can || (everyone && !this.ready.everyone))));
+            .filter((p) => this.choosing || (!p.gone && (p.can || (everyone && !/** @type {Ready} */ (this.access).everyone))));
     }
 
     /** @param {{ target: { value: string } }} event one of the two choices */
@@ -147,8 +145,10 @@ export default class KvellWhoOpens extends LightningElement {
         this.focusOn('chosen');
     }
 
-    /** The button pressed is going, so focus goes to the choice it leaves. */
-    /** @param {string} value */
+    /**
+     * The button pressed is going, so focus goes to the choice it leaves.
+     * @param {string} value
+     */
     focusOn(value) {
         // Asking only comes from the two choices, so they are drawn.
         /** @type {HTMLInputElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`input[value="${value}"]`)).focus();
@@ -157,8 +157,8 @@ export default class KvellWhoOpens extends LightningElement {
     /** @param {{ target: { dataset: { id: Id }, checked: boolean } }} event a person's box (data-id) */
     choosePerson(event) {
         const { id } = event.target.dataset;
-        // Every box is drawn from the people, so the person is there.
-        const { name } = /** @type {Person} */ (this.ready.people.find((p) => p.id === id));
+        // Every box is drawn from the people read (inside isReady), so the person is there.
+        const { name } = /** @type {Person} */ (/** @type {Ready} */ (this.access).people.find((p) => p.id === id));
         const opens = event.target.checked;
         this.send(opens ? { add: { id, name } } : { remove: { id, name } }, { id, opens });
     }

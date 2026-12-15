@@ -26,8 +26,10 @@ export default class KvellTimeField extends LightningElement {
     @api label = '';
     /** @type {string} */
     @api hint = '';
-    /** What a blank box stands for, shown faintly inside it ("7:00 AM"). */
-    /** @type {string} */
+    /**
+     * What a blank box stands for, shown faintly inside it ("7:00 AM").
+     * @type {string}
+     */
     @api placeholder = '';
     /** @type {string} */
     @api error = '';
