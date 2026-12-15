@@ -272,6 +272,18 @@ describe('FILE-4 reading a Kvell file', () => {
         expect([door.records.usualBlocks.length, answer.report.counts.usualBlocks]).toEqual([file.counts.usualBlocks - 1, file.counts.usualBlocks - 1]);
     });
 
+    test('FILE-4 a weekly or every-2-weeks block\'s leftover dates that can\'t be read are cleared without a word: only a block on chosen dates is said', async () => {
+        const file = copy((await saved()).file);
+        const [weekly, every2] = file.records.usualBlocks;
+        Object.assign(weekly, { repeats: 'weekly', dates: ['12/25'] });
+        Object.assign(every2, { repeats: 'every2', dates: ['soon', '2026-12-08'] });
+        const read = readFile(JSON.stringify(file));
+        expect(read.leftOut).toBeUndefined();
+        expect(read.records.usualBlocks.slice(0, 2).map((b) => b.dates)).toEqual([[], ['2026-12-08']]);
+        const answer = await openFile(adapterOf(memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } })), read, { name: 'New Example' });
+        expect(answer.report.problems).toEqual([]);
+    });
+
     test('FILE-4 a sent time as Salesforce sends one reads, its offset up to 14 hours either way', async () => {
         const file = copy((await saved()).file);
         for (const sentAt of ['2026-12-07T10:00:00.000+0000', '2026-12-07T10:00:00.000+14:00', '2026-12-07T10:00:00-1200']) {

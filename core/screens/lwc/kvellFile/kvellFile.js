@@ -412,9 +412,10 @@ export function readFile(text) {
         for (const r of rows) {
             if (list === 'usualBlocks') {
                 const lost = undated(r, 'dates');
+                // Only a block on chosen dates uses them; another's leftover entries go without a word.
                 // On chosen dates with none left, Salesforce refuses it (Dates_Needed): the whole block is left out.
                 if (lost && r.repeats === 'dates' && !/** @type {unknown[]} */ (r.dates).length) undatedBlocks.add(r);
-                else chosen += lost;
+                else if (r.repeats === 'dates') chosen += lost;
             }
             if (list === 'specialDays' || list === 'programDays') skipped += undated(r, 'skippedDates');
         }
