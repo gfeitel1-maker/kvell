@@ -95,6 +95,7 @@ describe('LEAVE-10 LEAVE-11 Accept refuses in words, and then sends nothing', ()
     test.each([
         ['times off the five-minute marks', times('13:02', '17:00'), {}, [['times', 'Use times on 5-minute marks, such as 7:30 or 7:35.']]],
         ['an end before the start', times('18:00', '17:00'), {}, [['times', 'The end time must be after the start time.']]],
+        ['24:00 typed as the end, no time an absence keeps (SETUP-77 FILE-4)', times('13:00', '24:00'), {}, [['times', 'Write the times such as 7:30 AM or 2:15 PM.']]],
         ['a missing time', times('', '17:00'), {}, [['times', 'Enter a start and an end time, or choose whole day.']]],
         ['a last day before the first', { endDate: '2026-12-01' }, {}, [['endDate', 'The last day is before the first day.']]],
         ['more than 60 days', { endDate: '2027-03-01' }, {}, [['endDate', 'That is more than 60 days. Check the dates.']]],

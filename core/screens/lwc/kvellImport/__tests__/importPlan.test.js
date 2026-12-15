@@ -255,12 +255,12 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
             Rooms: [ROOMS, ['A', 'Infants', 'lots'], ['B', 'Infants', 4, null, null, 'first'], ['C', 'Infants', 4, null, null, null, 'maybe'], ['D', 'Infants', 4, '12:00'], ['E', 'Infants', 4, 'noon', 'later'], ['F', 'Infants', 4, '12:02', '13:00'], ['G', 'Infants', 4, '14:00', '13:00'], ['H', 'Infants'], [null, 'Infants', 4], ['I', null, 3]]
         }, { data: empty() });
         expect(texts(section(p, 'ageGroups').problems)).toEqual([
-            'Row 2: "four" isn\'t a number of children per teacher. Write a whole number of 1 or more, such as 4 or 1:4.',
-            'Row 3: "half" isn\'t a number of children per teacher at nap. Write a whole number of 1 or more, or leave it blank for the same as usual.',
+            'Row 2: "four" isn\'t a number of children per teacher. Write a whole number from 1 to 999, such as 4 or 1:4.',
+            'Row 3: "half" isn\'t a number of children per teacher at nap. Write a whole number from 1 to 999, or leave it blank for the same as usual.',
             'Row 4: "Threes" has no children per teacher, so it can\'t be added.'
         ]);
         expect(texts(section(p, 'rooms').problems)).toEqual([
-            'Row 2: "lots" isn\'t a number of children. Write a whole number of 0 or more.',
+            'Row 2: "lots" isn\'t a number of children. Write a whole number from 0 to 9999.',
             'Row 3: "first" isn\'t an order on screens. Write a whole number from 0 to 9999, or leave it blank.',
             'Row 4: "maybe" in Active isn\'t yes or no.',
             'Row 5: nap needs both a start and an end, or neither.',
@@ -272,6 +272,21 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
             'Row 10: no room name, so it was skipped.',
             "Row 11: \"I\" has no age group. Add one in Rooms."
         ]);
+    });
+
+    test('IMPORT-10 FILE-4 numbers and names past what the screens keep are refused: 999 children per teacher, 9999 children, an age group\'s name over 80', () => {
+        const p = plan({
+            'Age groups': [AGE, ['Ones', '1:1000'], ['Twos', 3, 1000], ['Threes', '1:999', 999], ['x'.repeat(81), 4]],
+            Rooms: [ROOMS, ['A', 'Threes', 10000], ['B', 'Threes', 9999]]
+        }, { data: empty() });
+        expect(texts(section(p, 'ageGroups').problems)).toEqual([
+            'Row 2: "1:1000" isn\'t a number of children per teacher. Write a whole number from 1 to 999, such as 4 or 1:4.',
+            'Row 3: "1000" isn\'t a number of children per teacher at nap. Write a whole number from 1 to 999, or leave it blank for the same as usual.',
+            'Row 5: the name is longer than 80 characters.'
+        ]);
+        expect(texts(section(p, 'rooms').problems)).toEqual(['Row 2: "10000" isn\'t a number of children. Write a whole number from 0 to 9999.']);
+        expect(p.steps.ageGroups.map((x) => [x.record.name, x.record.childrenPerTeacher, x.record.napChildrenPerTeacher])).toEqual([['Threes', 999, 999]]);
+        expect(p.steps.rooms.map((x) => [x.record.name, x.record.childCount])).toEqual([['B', 9999]]);
     });
 
     test('IMPORT-10 teacher values', () => {
@@ -658,6 +673,9 @@ describe('IMPORT-35 a room the roster names that Kvell won\'t have is asked abou
             ['roster-room-group:sunflowers', 'Which age group is "Sunflowers"?', false, ['Toddlers', 'Pre-K', 'Infants', 'None for now (add one in Rooms)']]
         ]);
         expect(plan(sheets, { data: data(), answers: { ...answers, 'roster-room-children:sunflowers': 'lots', 'roster-room-group:sunflowers': 'tod' } }).questions[1]).toMatchObject({ answer: undefined, given: 'lots' });
+        // FILE-4: no more than the Rooms screen keeps.
+        expect(plan(sheets, { data: data(), answers: { ...answers, 'roster-room-children:sunflowers': '10000', 'roster-room-group:sunflowers': 'tod' } }).questions[1]).toMatchObject({ answer: undefined, given: '10000' });
+        expect(plan(sheets, { data: data(), answers: { ...answers, 'roster-room-children:sunflowers': '9999', 'roster-room-group:sunflowers': 'tod' } }).questions[1]).toMatchObject({ answer: 9999 });
         const p = plan(sheets, { data: data(), answers: { ...answers, 'roster-room-children:sunflowers': ' 12 ', 'roster-room-group:sunflowers': 'tod' } });
         expect(p.unanswered).toBe(0);
         expect(p.steps.rooms.map((x) => [x.record, x.groups, x.from])).toEqual([[{ name: 'Sunflowers', childCount: 12, displayOrder: 3, active: true, napStart: null, napEnd: null }, [{ id: 'tod' }], { file: 'center.xlsx', sheet: 'Roster', row: 2 }]]);

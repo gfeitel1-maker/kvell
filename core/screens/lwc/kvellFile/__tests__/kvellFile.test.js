@@ -162,6 +162,7 @@ describe('FILE-4 reading a Kvell file', () => {
         ['a sent time that isn\'t one', (f) => (f.records.messages[0].sentAt = 'yesterday')],
         ['a sent time on a day that isn\'t one', (f) => (f.records.messages[0].sentAt = '2026-02-30T10:00:00Z')],
         ['a sent time without its seconds and zone', (f) => (f.records.messages[0].sentAt = '2026-12-07T10:00')],
+        ['a sent time with an offset no place has', (f) => (f.records.messages[0].sentAt = '2026-12-07T10:00:00.000+1500')],
         // Salesforce's own limits (docs/data.md, "Field limits"), which it would refuse part way.
         ['a role that isn\'t one', (f) => (f.records.teachers[0].role = 'cook')],
         ['a name of 81 characters', (f) => (f.records.teachers[0].name = 'N'.repeat(81))],
@@ -247,14 +248,36 @@ describe('FILE-4 reading a Kvell file', () => {
         expect([read.records.specialDays[0].skippedDates, read.records.usualBlocks[0].dates]).toEqual([['2026-12-18'], ['2026-12-08', '2026-12-15']]);
         const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
         const answer = await openFile(adapterOf(door), read, { name: 'New Example' });
-        expect(answer.report.problems).toEqual(["1 skipped date couldn't be read and was left out.", "2 usual schedule blocks' chosen dates couldn't be read and were left out."]);
+        // At the source the block never applied (DATA-46); here its good dates do, and the line says so.
+        expect(answer.report.problems).toEqual(["1 skipped date couldn't be read and was left out.", "2 chosen dates of usual schedule blocks couldn't be read and were left out; the rest of those blocks' dates now apply."]);
         expect(door.records.specialDays[0].Skipped_Dates__c).toBe('2026-12-18');
     });
 
-    test('FILE-4 a sent time as Salesforce sends one reads', async () => {
+    test('FILE-4 a block on chosen dates none of which can be read is left out whole, named, never half saved; one unreadable date is said once', async () => {
         const file = copy((await saved()).file);
-        file.records.messages[0].sentAt = '2026-12-07T10:00:00.000+0000';
-        expect(readFile(JSON.stringify(file)).records.messages[0].sentAt).toBe('2026-12-07T10:00:00.000+0000');
+        const [one, none] = file.records.usualBlocks;
+        Object.assign(one, { repeats: 'dates', dates: ['2026-12-08', '8 Dec'] });
+        Object.assign(none, { repeats: 'dates', dates: ['soon', 'later'] });
+        const teacher = file.records.teachers.find((t) => t.ref === none.teacherId).name;
+        const room = file.records.rooms.find((r) => r.ref === none.roomId)?.name;
+        const read = readFile(JSON.stringify(file));
+        expect(read.records.usualBlocks.map((b) => b.ref)).not.toContain(none.ref);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), read, { name: 'New Example' });
+        expect(answer.ok).toBe(true);
+        expect(answer.report.problems).toEqual([
+            "1 chosen date of a usual schedule block couldn't be read and was left out; the rest of that block's dates now apply.",
+            `A usual schedule block for ${teacher}${room ? ` in ${room}` : ''} was left out, as none of its chosen dates could be read.`
+        ]);
+        expect([door.records.usualBlocks.length, answer.report.counts.usualBlocks]).toEqual([file.counts.usualBlocks - 1, file.counts.usualBlocks - 1]);
+    });
+
+    test('FILE-4 a sent time as Salesforce sends one reads, its offset up to 14 hours either way', async () => {
+        const file = copy((await saved()).file);
+        for (const sentAt of ['2026-12-07T10:00:00.000+0000', '2026-12-07T10:00:00.000+14:00', '2026-12-07T10:00:00-1200']) {
+            file.records.messages[0].sentAt = sentAt;
+            expect(readFile(JSON.stringify(file)).records.messages[0].sentAt).toBe(sentAt);
+        }
     });
 
     test('FILE-1 FILE-4 a file made by hand with the center\'s id and Kvell\'s email address opens without them', async () => {

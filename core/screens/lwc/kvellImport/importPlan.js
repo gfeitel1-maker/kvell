@@ -66,6 +66,8 @@ function sheetDefinitions(words) {
         const n = wholeNumber(v, 0);
         return n !== null && n <= 9999 ? n : null;
     };
+    // A room's children: 4 digits, as the Rooms screen keeps them (Child_Count__c).
+    const childCount = displayOrder;
     // A teacher's Email__c is an Email field, which holds 80 characters; checked as the Teachers screen checks it.
     const email = (v) => (cellText(v) && !emailError(cellText(v), 80) ? cellText(v) : null);
     const defs = {
@@ -82,7 +84,7 @@ function sheetDefinitions(words) {
                     width: 22,
                     field: 'childrenPerTeacher',
                     read: ratio,
-                    bad: (t) => `"${t}" isn't a number of children per ${w('teacher')}. Write a whole number of 1 or more, such as 4 or 1:4.`,
+                    bad: (t) => `"${t}" isn't a number of children per ${w('teacher')}. Write a whole number from 1 to 999, such as 4 or 1:4.`,
                     said: (was, now) => `children per ${w('teacher')} from ${was ?? 'none'} to ${now}`,
                     needed: (name) => `"${name}" has no children per ${w('teacher')}, so it can't be added.`
                 },
@@ -94,7 +96,7 @@ function sheetDefinitions(words) {
                     field: 'napChildrenPerTeacher',
                     read: ratio,
                     fresh: null,
-                    bad: (t) => `"${t}" isn't a number of children per ${w('teacher')} at ${w('nap')}. Write a whole number of 1 or more, or leave it blank for the same as usual.`,
+                    bad: (t) => `"${t}" isn't a number of children per ${w('teacher')} at ${w('nap')}. Write a whole number from 1 to 999, or leave it blank for the same as usual.`,
                     said: (was, now) => `at ${w('nap')} from ${was ?? 'the same'} to ${now}`
                 }
             ],
@@ -113,8 +115,8 @@ function sheetDefinitions(words) {
                     required: true,
                     width: 12,
                     field: 'childCount',
-                    read: (v) => wholeNumber(v, 0),
-                    bad: (t) => `"${t}" isn't a number of children. Write a whole number of 0 or more.`,
+                    read: childCount,
+                    bad: (t) => `"${t}" isn't a number of children. Write a whole number from 0 to 9999.`,
                     said: (was, now) => `children from ${was ?? 'none'} to ${now}`,
                     needed: (name) => `"${name}" has no number of children, so it can't be added.`
                 },
@@ -338,11 +340,11 @@ function wholeNumber(v, min) {
     return n >= min ? n : null;
 }
 
-/** Children per teacher: 4, "4", "1:4", "1 to 4" or "1/4". */
+/** Children per teacher: 4, "4", "1:4", "1 to 4" or "1/4", from 1 to 999 (3 digits, as the Age groups screen keeps them). */
 function ratio(v) {
     const t = cellText(v).toLowerCase();
     const m = /^(?:1\s*(?::|to|\/)\s*)?(\d+)$/.exec(t);
-    return m && Number(m[1]) >= 1 ? Number(m[1]) : null;
+    return m && Number(m[1]) >= 1 && Number(m[1]) <= 999 ? Number(m[1]) : null;
 }
 
 function yesNo(v) {
@@ -485,14 +487,15 @@ function isExample(r, key) {
 /**
  * A question, asked once for this import whatever rows it covers: its answer if given (and one of
  * its choices), otherwise undefined, and the rows wait for it. `choices` 'number' asks for a whole
- * number of 0 or more, typed (a new room's children, IMPORT-35): `given` keeps what was typed.
+ * number from 0 to 9999, typed (a new room's children, IMPORT-35): `given` keeps what was typed.
  */
 function ask(ctx, id, text, choices, row, section) {
     let q = ctx.plan.questions.find((x) => x.id === id);
     if (!q) {
         const given = ctx.answers[id];
         const number = choices === 'number';
-        const answer = number ? wholeNumber(given, 0) ?? undefined : choices.some((c) => c.value === given) ? given : undefined;
+        const typed = number ? wholeNumber(given, 0) : null;
+        const answer = number ? (typed !== null && typed <= 9999 ? typed : undefined) : choices.some((c) => c.value === given) ? given : undefined;
         q = { id, text, choices: number ? [] : choices, ...(number ? { number, given: cellText(given) } : {}), rows: [], answer, section: section.title };
         ctx.plan.questions.push(q);
     }
@@ -620,7 +623,13 @@ function planAgeGroups(ctx, sources) {
         one: 'ageGroup',
         known: new Map((ctx.data.ageGroups ?? []).map((g) => [nameKey(g.name), { id: g.id, name: g.name }])),
         facts: (g) => `1 to ${g.childrenPerTeacher ?? '?'}`,
-        addSaid: ({ name }, g) => `${name}, 1 to ${g.childrenPerTeacher}${g.napChildrenPerTeacher ? `, at ${ctx.w('nap')} 1 to ${g.napChildrenPerTeacher}` : ''}`
+        addSaid: ({ name }, g) => `${name}, 1 to ${g.childrenPerTeacher}${g.napChildrenPerTeacher ? `, at ${ctx.w('nap')} 1 to ${g.napChildrenPerTeacher}` : ''}`,
+        // FILE-4: no longer than the Age groups screen keeps a name.
+        before: ({ r, name }) => {
+            if (name.length <= 80) return true;
+            problem(r.section, r.row, `the name is longer than 80 characters.`);
+            return false;
+        }
     });
 }
 

@@ -175,6 +175,18 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         expect([text($('.status')), $('textarea[data-field="body"]').value.trim(), $('[data-note="held"]'), sent().length]).toEqual(['Changes discarded.', 'Hi Ana, new words', null, 1]);
     });
 
+    test('MSG-42 FILE-4 a text longer than Salesforce keeps is held with its error, never sent, so a moved location takes it whole', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('x'.repeat(32769));
+        const area = $('textarea[data-field="body"]');
+        expect([sent(), text(area.parentElement.querySelector('.kv-error')), held()]).toEqual([[], 'Keep the text shorter.', ['Cancel', 'Not saved yet']]);
+        // The longest Salesforce keeps saves.
+        await typeText('x'.repeat(32768));
+        expect(sent()).toMatchObject([{ type: 'saveRecord', kind: 'message', record: { id: 'm1', body: 'x'.repeat(32768) } }]);
+    });
+
     test('SHOW-134 MSG-42 a refused text keeps what was typed, with Try again; Undo takes back a saved one', async () => {
         const el = render();
         const sent = saves(el);

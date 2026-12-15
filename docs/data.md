@@ -29,9 +29,11 @@ log to none.
 
 ## Field limits (FILE-4)
 
-What every part keeps for a record's fields, as Salesforce's objects hold them, so a Kvell file is
-checked against one contract and refused the same way everywhere (`FIELD_LIMITS` in kvellFile;
-its test checks the table against the objects here). Blank is always allowed.
+The format and length every part keeps for a record's fields, as Salesforce's objects hold them, so a
+Kvell file is checked against one contract and refused the same way everywhere (`FIELD_LIMITS` in
+kvellFile; its test checks the table against the objects here). Only formats and lengths: a blank
+passes this check, and which fields a record needs, and Salesforce's own validation rules, aren't
+checked here. The screens and the import that write these fields keep the same limits.
 
 - **Text:** every record's name, a special day's label, an absence's or request's reason, a request's
   kind and a program's place: 80 characters. A center's time zone: 60. A teacher's mobile: 40. A
@@ -51,7 +53,8 @@ its test checks the table against the objects here). Blank is always allowed.
   only as no longer used); a message's status (draft, sent, failed, discarded) and kind (new, update,
   written); message wording's kind (change, update, back, own). Weekdays are 1 to 7.
 - **Times** "HH:MM" within the day; **dates** real dates, "YYYY-MM-DD"; a message's sent time a date
-  and time as Salesforce sends one ("2026-12-07T10:00:00.000+0000", or ending in Z).
+  and time as Salesforce sends one ("2026-12-07T10:00:00.000+0000", or ending in Z), its offset at most
+  14 hours either way.
 
 ## Locations (D119, D126, D128)
 

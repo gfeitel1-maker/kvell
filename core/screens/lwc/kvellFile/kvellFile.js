@@ -112,11 +112,13 @@ const KEPT_IN_FILE = new Set(['by', 'at', 'added', 'sentBy', 'editedByName']);
 const NOT_THE_CENTERS = ['id', 'specialDays', 'kvellEmail'];
 
 /**
- * FILE-4: what each field the open writes must be, list by list, so a file is checked whole before
- * anything is saved and never stops part way. Kvell's own contract, the same on every part
+ * FILE-4: the format and length each field the open writes must have, list by list, so a file is
+ * checked against them whole before anything is saved. Kvell's own contract, the same on every part
  * (docs/data.md, "Field limits"), as Salesforce's objects hold it: kvellFile.test.js checks this
- * table against them. Blank is always fine; a field not here isn't written. Every file Kvell saves
- * keeps these, as its screens do.
+ * table against them. Only formats and lengths: which fields a record needs, and Salesforce's own
+ * validation rules, aren't checked here, so the open can still stop part way on one of those (rust-plan
+ * follow-up 11). A blank passes this check; a field not here isn't written. The screens and the import
+ * that write these fields keep the same limits.
  * @type {Record<'center' | ListName, Record<string, FieldLimit>>}
  */
 export const FIELD_LIMITS = (() => {
@@ -180,12 +182,14 @@ const isWeekday = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 
 /** @type {(v: unknown) => boolean} */
 const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 /**
- * A date and time as Salesforce sends one, or this computer's door: "2026-12-07T10:00:00.000+0000" or "…Z".
+ * A date and time as Salesforce sends one, or this computer's door: "2026-12-07T10:00:00.000+0000" or "…Z",
+ * its offset from UTC a real one (at most 14 hours either way).
  * @type {(v: unknown) => boolean}
  */
 const isMoment = (v) => {
-    const m = typeof v === 'string' ? /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d):[0-5]\d(\.\d{1,3})?(Z|[+-]\d\d:?\d\d)$/.exec(v) : null;
-    return Boolean(m) && isDate(m?.[1]) && isTime(m?.[2]);
+    const m = typeof v === 'string' ? /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d):[0-5]\d(\.\d{1,3})?(?:Z|[+-](\d\d):?([0-5]\d))$/.exec(v) : null;
+    const offset = m?.[4] === undefined ? 0 : Number(m[4]) * 60 + Number(m[5]);
+    return Boolean(m) && isDate(m?.[1]) && isTime(m?.[2]) && offset <= 14 * 60;
 };
 /** @type {(list: unknown[]) => number} */
 const joined = (list) => list.join(',').length; // as saved: one character between each
@@ -391,6 +395,8 @@ export function readFile(text) {
     const names = new Set(['center']);
     let skipped = 0;
     let chosen = 0;
+    /** @type {Set<FileRecord>} a block on chosen dates none of which could be read */
+    const undatedBlocks = new Set();
     for (const { list, since } of LISTS) {
         const older = since && records[list] === undefined && file.counts?.[list] === undefined;
         if (older) records[list] = [];
@@ -404,7 +410,12 @@ export function readFile(text) {
         }
         lists.set(list, new Set(rows.map((r) => r.ref)));
         for (const r of rows) {
-            if (list === 'usualBlocks') chosen += undated(r, 'dates');
+            if (list === 'usualBlocks') {
+                const lost = undated(r, 'dates');
+                // On chosen dates with none left, Salesforce refuses it (Dates_Needed): the whole block is left out.
+                if (lost && r.repeats === 'dates' && !/** @type {unknown[]} */ (r.dates).length) undatedBlocks.add(r);
+                else chosen += lost;
+            }
             if (list === 'specialDays' || list === 'programDays') skipped += undated(r, 'skippedDates');
         }
         if (rows.some((r) => !fits(r, FIELD_LIMITS[list]))) throw damaged();
@@ -419,14 +430,25 @@ export function readFile(text) {
         }
     }
     layersOf(records.requests);
+    /** @type {(ref: unknown, list: 'teachers' | 'rooms') => string} */
+    const nameOf = (ref, list) => String(records[list].find((/** @type {FileRecord} */ x) => x.ref === ref)?.name ?? '').trim();
+    const blocksLeftOut = [...undatedBlocks].map((b) => {
+        const teacher = nameOf(b.teacherId, 'teachers');
+        const room = nameOf(b.roomId, 'rooms');
+        return `A usual schedule block${teacher ? ` for ${teacher}` : ''}${room ? ` in ${room}` : ''} was left out, as none of its chosen dates could be read.`;
+    });
+    records.usualBlocks = records.usualBlocks.filter((/** @type {FileRecord} */ b) => !undatedBlocks.has(b));
     // FILE-11 (D163): a usual block's first date, kept by an older Kvell for a block every 2, 3 or 4 weeks, is
     // kept no longer; the block itself comes in as it was (its repeat too), shown for the admin to change.
     records.usualBlocks = records.usualBlocks.map((/** @type {Fields} */ b) => without(b, ['firstDate']));
     /** @type {(n: number, one: string, many: string) => string} */
     const said = (n, one, many) => (n === 1 ? `1 ${one} couldn't be read and was left out.` : `${n} ${many} couldn't be read and were left out.`);
+    // At the source a block with a date it can't read never applies; here its good dates do, so the line says so.
     const leftOut = [
         ...(skipped ? [said(skipped, 'skipped date', 'skipped dates')] : []),
-        ...(chosen ? [said(chosen, "usual schedule block's chosen date", "usual schedule blocks' chosen dates")] : [])
+        ...(chosen === 1 ? ["1 chosen date of a usual schedule block couldn't be read and was left out; the rest of that block's dates now apply."] : []),
+        ...(chosen > 1 ? [`${chosen} chosen dates of usual schedule blocks couldn't be read and were left out; the rest of those blocks' dates now apply.`] : []),
+        ...blocksLeftOut
     ];
     return { ...file, location: center.name, history: Array.isArray(file.history) ? file.history : [], ...(leftOut.length ? { leftOut } : {}) };
 }
@@ -655,7 +677,7 @@ export function compared(file, lists, ids, name) {
         }
         if (there.size) problems.push(`${there.size} more ${there.size === 1 ? 'record is' : 'records are'} there than in the file (${def.list}).`);
     }
-    // FILE-4: dates edited in Salesforce that couldn't be read, left out when the file was read.
+    // FILE-4: dates edited in Salesforce that couldn't be read, and a block left with none, left out when the file was read.
     problems.push(...(file.leftOut ?? []));
     // Received here when the file was opened, so "tomorrow" in one now counts from that day.
     return { counts, problems, unread: file.records.requests.filter((r) => r.status === 'new').length };

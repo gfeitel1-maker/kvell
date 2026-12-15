@@ -130,6 +130,17 @@ export function checkTimes(start, end) {
 }
 
 /**
+ * R11 for the times a record keeps (a usual block's, an absence's, a request's): as checkTimes, and an
+ * end within the day, as Salesforce's time fields keep it, so "24:00" typed as an end isn't a time (FILE-4).
+ * @param {TimeText | null | undefined} start
+ * @param {TimeText | null | undefined} end
+ * @returns {TimeRefusal | null}
+ */
+export function checkKeptTimes(start, end) {
+    return end === '24:00' ? 'notATime' : checkTimes(start, end);
+}
+
+/**
  * A real calendar date written "YYYY-MM-DD" ("2026-02-30" is not one). Its argument is read as text,
  * so a list holding one date, such as ['2026-01-01'], passes too.
  * @param {unknown} value

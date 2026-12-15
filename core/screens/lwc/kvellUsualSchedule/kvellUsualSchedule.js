@@ -4,7 +4,7 @@
 import { openWeekdays, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, everyFewWeeks, activeOn } from 'c/kvellRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
-import { monthDay, shortDate, timeWords, addDays, checkTimes, toMinutes, isDate } from 'c/kvellDateTime';
+import { monthDay, shortDate, timeWords, addDays, checkTimes, checkKeptTimes, toMinutes, isDate } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 
 /**
@@ -429,7 +429,7 @@ function blockErrors(b, words) {
     if (!b.start || !b.end) {
         errors.times = 'Give a start and an end time.';
     } else {
-        const refused = checkTimes(b.start, b.end);
+        const refused = checkKeptTimes(b.start, b.end);
         // timeWords has words for every refusal checkTimes gives (the cast).
         if (refused) errors.times = /** @type {string} */ (timeWords(refused));
     }
