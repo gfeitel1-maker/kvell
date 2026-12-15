@@ -37,7 +37,7 @@ const MINUTES = new Map();
 
 /**
  * "HH:MM" to minutes after midnight. Throws on anything else. "24:00" is allowed as an end.
- * @param {TimeText | null | undefined} time
+ * @param {TimeText} time
  * @returns {number}
  */
 export function toMinutes(time) {
@@ -63,8 +63,8 @@ export function toTime(minutes) {
 }
 
 /**
- * ISO weekday (1 = Monday ... 7 = Sunday) of a calendar date, with no time zone involved.
- * @param {DateText | null | undefined} date
+ * ISO weekday (1 = Monday ... 7 = Sunday) of a calendar date, with no time zone involved. Throws on anything else.
+ * @param {DateText} date
  * @returns {number}
  */
 export function weekdayOf(date) {
@@ -119,8 +119,9 @@ export function checkTimes(start, end) {
     let s;
     let e;
     try {
-        s = toMinutes(start);
-        e = toMinutes(end);
+        // A blank time, or anything else that isn't one, throws, caught below as notATime (the casts, both lines).
+        s = toMinutes(/** @type {TimeText} */ (start));
+        e = toMinutes(/** @type {TimeText} */ (end));
     } catch {
         return 'notATime';
     }
@@ -129,7 +130,8 @@ export function checkTimes(start, end) {
 }
 
 /**
- * A real calendar date written "YYYY-MM-DD" ("2026-02-30" is not one).
+ * A real calendar date written "YYYY-MM-DD" ("2026-02-30" is not one). Its argument is read as text,
+ * so a list holding one date, such as ['2026-01-01'], passes too.
  * @param {unknown} value
  * @returns {boolean}
  */
@@ -276,7 +278,7 @@ export function localToday() {
  * text after it.
  * @param {unknown} value
  * @param {{ today?: string | null, yearStart?: number, textAfter?: boolean, date1904?: boolean }} [options]
- * @returns {string | null}
+ * @returns {DateText | '' | null}
  */
 export function readDate(value, { today, yearStart, textAfter = false, date1904 = false } = {}) {
     if (typeof value === 'number') {
@@ -498,7 +500,7 @@ export function timeWords(refused, { one = false } = {}) {
 }
 
 /**
- * One time checked alone (as an opening, closing or a special day's time): its words, or null when fine. A blank one is not checked here.
+ * One time checked alone (as an opening, closing or a special day's time): its words, or null when fine. Callers skip a blank one: here it would get the "Write a time" words.
  * @param {TimeText | null | undefined} time
  * @returns {string | null}
  */

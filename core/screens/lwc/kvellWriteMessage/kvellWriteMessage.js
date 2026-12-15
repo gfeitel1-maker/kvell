@@ -1,3 +1,7 @@
+// @ts-check
+/** @import { Records, Id, DateText } from 'kvell/types' */
+/** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
+/** @import { FieldErrors } from 'c/kvellFieldErrors' */
 import { LightningElement, api } from 'lwc';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { longDate } from 'c/kvellDateTime';
@@ -28,9 +32,19 @@ const BLANK = '';
  * Inputs: `data` (the rules input), `today`, `saved` { token, ok, error }.
  * Events: `save` { change: { type: 'saveRecords', written: true, name, changes, token } };
  * `done` { status, count } once they are made; `close` when the admin closes it.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ templateId: Id | '', teacherIds: Id[], date: string, subject: string, body: string, values: Record<string, string> }} Form
+ *   what is written: the ready-made message started from (or a blank one), the teachers, the day as the date
+ *   field gives it (text as typed while it can't be read), the subject, the text, and each fill-in field's value
+ * @typedef {{ id: Id, name?: string | null, kind: string, subject?: string | null, body?: string | null }} Template
+ *   one of the center's ready-made messages (docs/data.md, messageTemplates), as ownMessages gives them (kvellMessages isn't typed yet)
+ * @typedef {{ field: string, start: number, end: number }} Caret where the cursor last was in the subject or the text
  */
 export default class KvellWriteMessage extends LightningElement {
+    /** @type {DateText | undefined} */
     _today;
+    /** @type {Records | undefined} */
     records;
 
     /** The center's today: the day {Day} starts on, until another is chosen. */
@@ -38,26 +52,35 @@ export default class KvellWriteMessage extends LightningElement {
     get today() {
         return this._today;
     }
+    /** @param {DateText | undefined} value */
     set today(value) {
         this._today = value;
         if (this.form && !this.form.date && value) this.form = { ...this.form, date: value };
     }
 
+    /** @type {Answer | undefined} */
     _saved;
+    /** @type {Form | null} */
     form = null;
+    /** @type {FieldErrors & { day?: string }} */
     errors = {};
+    /** @type {Saves} */
     saves = NO_SAVES;
     status = '';
+    /** @type {Caret | null} */
     caret = null;
+    /** @type {string | null} */
     focusNext = '[data-write-title]';
 
     @api
     get data() {
         return this.records;
     }
+    /** @param {Records | undefined} value */
     set data(value) {
         this.records = value;
-        if (!this.form) this.form = kept(KEY)?.draft ?? this.blank();
+        // Only disconnectedCallback keeps anything under this key: the form, as written (the cast).
+        if (!this.form) this.form = /** @type {{ draft: Form } | null} */ (kept(KEY))?.draft ?? this.blank();
         if (!this.form.date && this._today) this.form = { ...this.form, date: this._today };
         // A teacher no longer listed (or made inactive) is no longer chosen.
         const active = new Set(this.teachers.map((t) => t.id));
@@ -68,9 +91,11 @@ export default class KvellWriteMessage extends LightningElement {
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
-        const { saves, settled } = settle(this.saves, value);
+        // The one save sent from here carries how many messages it makes (create).
+        const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & { count: number }) | null }} */ (settle(this.saves, value));
         if (!settled) return;
         this.saves = saves;
         if (!settled.ok) {
@@ -86,6 +111,7 @@ export default class KvellWriteMessage extends LightningElement {
         this.dispatchEvent(new CustomEvent('done', { detail: { status, count: n } }));
     }
 
+    /** @returns {Form} */
     blank() {
         return { templateId: BLANK, teacherIds: [], date: this.today ?? '', subject: '', body: '', values: {} };
     }
@@ -96,10 +122,13 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     renderedCallback() {
-        const box = this.template.querySelector('textarea[data-field="body"]');
+        // The template is this component's shadow root, and the selector names a textarea (the casts).
+        const box = /** @type {HTMLTextAreaElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('textarea[data-field="body"]'));
         if (box && this.form && box.value !== this.form.body) box.value = this.form.body;
         if (!this.focusNext) return;
-        const target = this.template.querySelector(this.focusNext);
+        // The template is this component's shadow root, and focusNext names a title, a field or a list
+        // of ticks, each focusable (the casts).
+        const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusNext));
         this.focusNext = null;
         target?.focus();
     }
@@ -132,10 +161,11 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get startChoices() {
-        const chosen = this.form.templateId;
+        // Drawn only with a form (hasData), so there is one (the cast).
+        const chosen = /** @type {Form} */ (this.form).templateId;
         return [
             { value: BLANK, label: `A blank ${word('message', this.words)}`, selected: chosen === BLANK },
-            ...ownMessages(this.records).map((t) => ({ value: t.id, label: String(t.name ?? '').trim() || '(no name)', selected: chosen === t.id }))
+            ...ownMessages(this.records).map((/** @type {Template} */ t) => ({ value: t.id, label: String(t.name ?? '').trim() || '(no name)', selected: chosen === t.id }))
         ];
     }
 
@@ -148,12 +178,14 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get teacherRows() {
-        const on = new Set(this.form.teacherIds);
+        // Drawn only with a form (hasData) (the cast).
+        const on = new Set(/** @type {Form} */ (this.form).teacherIds);
         return this.teachers.map((t) => ({ id: t.id, name: String(t.name ?? '').trim() || '(no name)', checked: on.has(t.id) }));
     }
 
     get chosenLine() {
-        const n = this.form.teacherIds.length;
+        // Drawn only with a form (hasData) (the cast).
+        const n = /** @type {Form} */ (this.form).teacherIds.length;
         return n ? `${n} chosen` : 'None chosen yet';
     }
 
@@ -171,14 +203,16 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get usesDay() {
-        return isField(FIELDS.day, fieldsIn(`${this.form.subject}\n${this.form.body}`));
+        // Read only with a form: drawn with one (hasData), and by addRoom and create, fired from what is drawn (the casts).
+        return isField(FIELDS.day, fieldsIn(`${/** @type {Form} */ (this.form).subject}\n${/** @type {Form} */ (this.form).body}`));
     }
 
     /** One box for each fill-in field the text uses beyond first name, the day and the center (MSG-48). */
     get formBoxes() {
-        return formFields(this.form.subject, this.form.body).map((label, i) => {
+        // Drawn only with a form (hasData) (the casts, here and below).
+        return formFields(/** @type {Form} */ (this.form).subject, /** @type {Form} */ (this.form).body).map((label, i) => {
             const error = this.errors[`field:${label}`] ?? '';
-            return { key: label, id: `write-field-${i}`, errorId: `write-field-${i}-error`, label: `${label} (required)`, field: label, value: this.form.values[label] ?? '', error, invalid: error ? 'true' : 'false', describedBy: error ? `write-field-${i}-error` : null };
+            return { key: label, id: `write-field-${i}`, errorId: `write-field-${i}-error`, label: `${label} (required)`, field: label, value: /** @type {Form} */ (this.form).values[label] ?? '', error, invalid: error ? 'true' : 'false', describedBy: error ? `write-field-${i}-error` : null };
         });
     }
 
@@ -187,13 +221,15 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get chips() {
-        return [FIELDS.firstName, FIELDS.day, FIELDS.center, ...formFields(this.form.subject, this.form.body)].map((label) => ({ key: label, label, token: `{${label}}`, aria: `Put in the fill-in field ${label}` }));
+        // Drawn only with a form (hasData) (the casts).
+        return [FIELDS.firstName, FIELDS.day, FIELDS.center, ...formFields(/** @type {Form} */ (this.form).subject, /** @type {Form} */ (this.form).body)].map((label) => ({ key: label, label, token: `{${label}}`, aria: `Put in the fill-in field ${label}` }));
     }
 
     get chipsLabel() {
         return 'Fill-in fields, or type {Any name} for your own';
     }
 
+    /** @param {string} key */
     err(key) {
         const error = this.errors[key] ?? '';
         return { error, invalid: error ? 'true' : 'false', describedBy: error ? `write-${key}-error` : null };
@@ -230,7 +266,8 @@ export default class KvellWriteMessage extends LightningElement {
 
     /** The message filled for the first teacher chosen (an example name before any is), as it is typed (MSG-48). */
     get preview() {
-        const f = this.form;
+        // Drawn only with a form (hasData) (the cast).
+        const f = /** @type {Form} */ (this.form);
         const first = this.teachers.find((t) => f.teacherIds.includes(t.id));
         const teacher = first ?? { name: 'Ana Example' };
         const values = { ...f.values, ...standardValues(this.records, teacher, f.date) };
@@ -243,7 +280,8 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get createLabel() {
-        const n = this.form.teacherIds.length;
+        // Drawn only with a form (hasData) (the cast).
+        const n = /** @type {Form} */ (this.form).teacherIds.length;
         return n ? `Create ${count(n, 'message', this.words)}` : `Create ${word('messages', this.words)}`;
     }
 
@@ -257,25 +295,30 @@ export default class KvellWriteMessage extends LightningElement {
 
     // ---------- writing ----------
 
+    /** @param {Partial<Form>} changes */
     set(changes) {
-        this.form = { ...this.form, ...changes };
+        // Called only from what the panel draws, so with a form (hasData) (the cast).
+        this.form = { .../** @type {Form} */ (this.form), ...changes };
         const cleared = { ...this.errors };
         for (const k of Object.keys(changes)) delete cleared[k === 'teacherIds' ? 'teachers' : k === 'date' ? 'day' : k];
         this.errors = cleared;
     }
 
+    /** @param {{ target: { value: Id | '' } }} event the start choice: a ready-made message's id, or '' for a blank one */
     chooseStart(event) {
         const id = event.target.value;
-        const t = ownMessages(this.records).find((x) => x.id === id);
+        const t = ownMessages(this.records).find((/** @type {Template} */ x) => x.id === id);
         // A ready-made message's subject and text come in; its own fields are boxes to fill (MSG-48).
         // MSG-49: a ready-made message with no subject of its own starts with its name as the subject.
         this.set({ templateId: id, subject: t ? String(t.subject ?? '').trim() || String(t.name ?? '').trim() : '', body: t ? t.body ?? '' : '', values: {} });
         this.errors = {};
     }
 
+    /** @param {{ target: { dataset: { id: Id }, checked: boolean } }} event a teacher's tick */
     toggleTeacher(event) {
         const id = event.target.dataset.id;
-        const ids = this.form.teacherIds.filter((x) => x !== id);
+        // Fired only from the panel, drawn with a form (hasData) (the cast).
+        const ids = /** @type {Form} */ (this.form).teacherIds.filter((x) => x !== id);
         this.set({ teacherIds: event.target.checked ? [...ids, id] : ids });
     }
 
@@ -292,15 +335,17 @@ export default class KvellWriteMessage extends LightningElement {
     /**
      * A room's teachers added, keeping any chosen already (MSG-48): those its usual schedule places
      * there on the day {Day} reads, or with no day, in effect today.
+     * @param {{ target: { value: Id | '' } }} event the room choice: a room's id, or '' for the prompt
      */
     addRoom(event) {
         const roomId = event.target.value;
         if (!roomId) return;
-        const day = this.usesDay && this.form.date ? this.form.date : null;
+        // Fired only from the panel, drawn with a form (hasData) (the casts in this method).
+        const day = this.usesDay && /** @type {Form} */ (this.form).date ? /** @type {Form} */ (this.form).date : null;
         const ids = teachersInRoom(this.records, roomId, { day, today: this.today });
         const room = String((this.records?.rooms ?? []).find((r) => r.id === roomId)?.name ?? '').trim();
-        const added = ids.filter((id) => !this.form.teacherIds.includes(id));
-        this.set({ teacherIds: [...this.form.teacherIds, ...added] });
+        const added = ids.filter((/** @type {Id} */ id) => !/** @type {Form} */ (this.form).teacherIds.includes(id));
+        this.set({ teacherIds: [.../** @type {Form} */ (this.form).teacherIds, ...added] });
         const when = day ? ` on ${longDate(day)}` : '';
         this.status = ids.length
             ? `Added ${count(added.length, 'teacher', this.words)} from ${room}${when}.`
@@ -308,39 +353,49 @@ export default class KvellWriteMessage extends LightningElement {
         event.target.value = '';
     }
 
+    /** @param {{ target: { dataset: { field: 'subject' | 'body' }, value: string } }} event the subject or the text */
     typeText(event) {
         this.set({ [event.target.dataset.field]: event.target.value });
     }
 
+    /** @param {{ target: { value: string } }} event the date field's change */
     chooseDay(event) {
         this.set({ date: event.target.value ?? '' });
     }
 
+    /** @param {{ target: { dataset: { fill: string }, value: string } }} event a fill-in field's box */
     typeValue(event) {
         const field = event.target.dataset.fill;
-        this.form = { ...this.form, values: { ...this.form.values, [field]: event.target.value } };
+        // Fired only from the panel, drawn with a form (hasData) (the casts).
+        this.form = { .../** @type {Form} */ (this.form), values: { .../** @type {Form} */ (this.form).values, [field]: event.target.value } };
         const cleared = { ...this.errors };
         delete cleared[`field:${field}`];
         this.errors = cleared;
     }
 
+    /** @param {{ target: { dataset: { field: string }, selectionStart: number | null, selectionEnd: number | null, value: string } }} event the subject or the text, left */
     noteCaret(event) {
         const box = event.target;
         this.caret = { field: box.dataset.field, start: box.selectionStart ?? box.value.length, end: box.selectionEnd ?? box.value.length };
     }
 
-    /** A chip: its field goes where the cursor was in the subject or the text (the text's end otherwise). */
+    /**
+     * A chip: its field goes where the cursor was in the subject or the text (the text's end otherwise).
+     * @param {{ currentTarget: { dataset: { token: string } } }} event
+     */
     putField(event) {
         const token = event.currentTarget.dataset.token;
         const field = this.caret?.field === 'subject' ? 'subject' : 'body';
-        const now = this.form[field];
+        // Fired only from the panel, drawn with a form (hasData) (the cast).
+        const now = /** @type {Form} */ (this.form)[field];
         const at = this.caret?.field === field ? Math.min(this.caret.start, now.length) : now.length;
         const end = this.caret?.field === field ? Math.min(this.caret.end, now.length) : now.length;
         const value = `${now.slice(0, at)}${token}${now.slice(end)}`;
         this.set({ [field]: value });
         this.caret = { field, start: at + token.length, end: at + token.length };
         Promise.resolve().then(() => {
-            const box = this.template.querySelector(`[data-field="${field}"]`);
+            // The template is this component's shadow root, and the field is the subject's box or the text's (the casts).
+            const box = /** @type {HTMLInputElement | HTMLTextAreaElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-field="${field}"]`));
             if (!box) return;
             box.value = value;
             box.focus();
@@ -351,7 +406,8 @@ export default class KvellWriteMessage extends LightningElement {
     /** Create: one draft per teacher, through the frame with its own token; nothing is sent (MSG-49). */
     create() {
         if (this.busy) return;
-        const f = this.form;
+        // Pressed only in the panel, drawn with a form (hasData) (the cast).
+        const f = /** @type {Form} */ (this.form);
         const errors = checkWriting({ ...f, date: this.usesDay ? f.date : '' }, this.words);
         this.errors = errors;
         if (hasErrors(errors)) {
@@ -369,7 +425,7 @@ export default class KvellWriteMessage extends LightningElement {
             return;
         }
         // HIST-20: named by its ready-made message, or by its subject when nothing in it is filled in; else by the count alone.
-        const template = ownMessages(this.records).find((t) => t.id === f.templateId)?.name;
+        const template = ownMessages(this.records).find((/** @type {Template} */ t) => t.id === f.templateId)?.name;
         const name = template ?? (fieldsIn(f.subject).length ? '' : f.subject);
         const change = { type: 'saveRecords', written: true, name: String(name ?? '').trim(), changes: records.map((record) => ({ type: 'saveRecord', kind: 'message', record })) };
         const out = send(this.saves, change, { count: records.length }, 'write');
@@ -383,6 +439,7 @@ export default class KvellWriteMessage extends LightningElement {
         this.dispatchEvent(new CustomEvent('close'));
     }
 
+    /** @param {KeyboardEvent} event */
     key(event) {
         if (event.key === 'Escape') {
             event.stopPropagation();
