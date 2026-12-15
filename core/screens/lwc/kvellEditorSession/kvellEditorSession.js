@@ -89,11 +89,11 @@
  *   with the fields the status line keeps (said, shownAs, done, failed, actions), and those a screen sets (quiet)
  * @typedef {{ key: string, ed: Edited }} Adopted the record a kept new draft made: what opens instead
  * @typedef {{ session: Session, kept: Kept | null, waiting: boolean, adopted: Adopted | null }} Opened
- * @typedef {(Settled & Sent) | null} Heard the save an answer was to, as it was sent
+ * @typedef {Answered | null} Heard the save an answer was to: one finish sent carries what Sent says
  */
-/** @import { Editor, Kept, Sent, FinishOptions } from 'c/kvellAutosave' */
+/** @import { Editor, Kept, Sent, Answered, FinishOptions } from 'c/kvellAutosave' */
 /** @import { Values, Edited } from 'c/kvellDraft' */
-/** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
+/** @import { Saves, Answer } from 'c/kvellSaveTracker' */
 import { SAVING, SAVED, start, resume, keptOf, typed, finish, answer, answerAway, merge, follow as followEditor, cancel as cancelEditor, isWaiting, notSaved, heldReason, handOff, takeOrphans, undid } from 'c/kvellAutosave';
 import { keep, kept as keptDraft, letGo } from 'c/kvellDraft';
 import { NO_SAVES, forget, waiting, waitingFor } from 'c/kvellSaveTracker';
@@ -292,11 +292,13 @@ function openEditor(s, key, draft, made) {
     const away = merge(s.away, s.editing?.saves);
     // Its save still waiting (from before it was closed): the editor takes it back, so it is
     // answered here and nothing is sent twice; a change kept after it goes once it is answered.
-    // Every editor's save is sent by finish with the screen's `key` in its about, as Sent says (the cast).
-    const mine = forget(away, (about) => /** @type {Sent} */ (about).key !== key);
+    // An editor's save carries the screen's `key` in its about; a screen's own save in away carries
+    // none, so it is never this editor's (the cast: Partial<Sent> says just that).
+    const mine = forget(away, (about) => /** @type {Partial<Sent>} */ (about).key !== key);
     if (waiting(mine)) {
         letGo(key);
-        // One waits (just checked), and finish sent it, so it carries what Sent says (the cast).
+        // One waits (just checked), under this editor's key, so finish sent it and it carries what
+        // Sent says (the cast).
         const last = /** @type {Sent} */ (waitingFor(mine).at(-1));
         const ed = { draft: kept?.draft ?? last.draft, baseline: last.draft };
         const editing = { ...start(draft), ed, saves: mine, again: true, status: SAVING };
@@ -385,13 +387,15 @@ export function save(s, options) {
  * answer says and the session's line what it shows; `settled` null when the answer isn't to one of them.
  * @param {Session} s
  * @param {Answer | null | undefined} saved
- * @returns {{ session: Session, settled: Heard, change: (object & { token: string }) | null, kept: Kept | null, status: string | null }}
+ * @returns {{ session: Session, settled: Heard, change: (object & { token: string }) | null, kept: Partial<Kept> | null, status: string | null }}
  */
 export function hearAway(s, saved) {
     const gone = answerAway(s.away, saved);
     if (!gone.settled) return { session: s, settled: null, change: null, kept: null, status: null };
-    // Every save handed away is an editor's, sent with the screen's `key` in its about (the casts, both
-    // lines); settled was checked just above, which the checker doesn't carry into the filter's function.
+    // Asked only of an editor's save, sent with the screen's `key` in its about: a session's away may
+    // also hold a screen's own saves, but Setup and School year ask only for an editor's, and the
+    // other screens hand away only those (the casts, both lines). settled was checked just above,
+    // which the checker doesn't carry into the filter's function.
     const failed = (s.failed ?? []).filter((f) => f.key !== /** @type {{ key: string }} */ (gone.settled).key);
     // Refused, or saved with a later change kept and not sent: not saved, for the line.
     if (gone.status !== SAVED && gone.status !== SAVING) failed.push({ key: /** @type {string} */ (gone.settled.key), status: gone.status });
@@ -411,8 +415,9 @@ export function hear(s, saved, stored) {
     const record = (key) => (typeof stored === 'function' ? stored(key) : stored);
     const gone = hearAway(now, saved);
     if (gone.settled) {
-        // Every save handed away is an editor's, sent with the screen's `key` in its about (the cast).
-        if (gone.kept) keep(/** @type {string} */ (gone.settled.key), gone.kept);
+        // The screens that use hear hand away only editors' saves, which finish sent with the screen's
+        // `key` in its about, so what is kept has its draft and baseline (the casts).
+        if (gone.kept) keep(/** @type {string} */ (gone.settled.key), /** @type {Kept} */ (gone.kept));
         return { session: gone.session, settled: gone.settled, away: true, change: gone.change, slot: null };
     }
     if (now.editing) {
