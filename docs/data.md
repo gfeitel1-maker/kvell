@@ -156,6 +156,7 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 | `programDays` | `{ id, programId, date, repeatUntil, skippedDates, start, end }`: a program placed on a date, repeating weekly as a special day does (R27); blank times are the program's usual ones |
 | `words` | the center's renamed words (not read by the rules; for the screens) |
 | `requests` | `{ id, teacherId, source, kind, reason, status, text, from, startDate, endDate, start, end, checked, replacesId, separate, added }`: time-off requests (D65; not read by the rules; for Time off). `reason` is the center's own, as it is (DATA-28); both times blank = whole day; `replacesId`: the earlier request it changes (LEAVE-27) |
+| `messages` | `{ id, teacherId, date, subject, body, kvellText, before, status, channel, kind, edited, editedBy, editedByName, changedSinceEdit, sentAt, sentBy, result }`: messages to teachers (R18), drafts and those sent or failed lately (not read by the rules; for To send and Assign cover's "ready to send"); `date` is null for one the admin wrote about no day (MSG-49) |
 | `messageTemplates` | `{ id, name, kind: 'change' / 'update' / 'back' / 'own', subject, body, fields }`: the center's message wording (not read by the rules; for messages, D116) |
 | `calendarEvents` | `{ id, name, key, first, last, eventPrint, datesPrint }`: the events of the school's calendar a file added days for, one per event per school year (not read by the rules; for the calendar file, SETUP-155) |
 

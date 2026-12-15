@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { Records, Cover, DayPlan, Id, DateText, TimeText, Stretch } from 'kvell/types' */
 import { coverFor } from 'c/kvellRules';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, takenOutText, alsoCoverTimes } from 'c/kvellGrid';
@@ -22,7 +24,22 @@ import { notSavedWords } from 'c/kvellSaveTracker';
  *   same teacher for the room's other times under (ACT-65).
  *
  * `data` is the records held (docs/data.md), `date` the day shown, `plan` that day planned.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ home: boolean, removing?: undefined, takeOut?: undefined, teacher: string, teacherId: Id, roomId: Id, room: string, date: DateText, start: TimeText, end: TimeText }} Adding
+ *   a cover sent
+ * @typedef {{ home: boolean, removing: true, takeOut?: undefined, teacher: string, room: string, date: DateText, start: TimeText, end: TimeText }} Removing
+ *   a cover's removal sent
+ * @typedef {{ home: boolean, removing: true, takeOut: true, teacher: string, absent: string, date: DateText }} TakingOut
+ *   a stand-in taken out (ACT-77)
+ * @typedef {Adding | Removing | TakingOut} Pending
+ * @typedef {{ roomId: Id, message: boolean }} Next
+ * @typedef {{ teacherId: Id, teacher: string, roomId: Id, date: DateText, sent: Stretch[] }} Also
+ * @typedef {{ pending: Readonly<Record<string, Pending>>, status: string, next: Next | null, also: Also | null }} Session
+ * @typedef {{ roomId: Id, start: TimeText, end: TimeText, assign?: boolean }} CoverRequest
+ * @typedef {{ token: string, ok?: boolean, error?: unknown }} Saved an answer to a change
  */
+/** @type {Readonly<Session>} */
 export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '', next: null, also: null });
 
 /**
@@ -32,6 +49,7 @@ export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '
  * stands (`staffing`: { have, need }, SHOW-32). `refused` when the rules refuse the request (its
  * room made inactive or gone by new records): Assign cover closes (SHOW-26). `dayCovers`: the day's
  * cover records, each with roomId its place's id.
+ * @param {{ data: Records, date: DateText, plan: DayPlan | null | undefined, dayCovers?: readonly Cover[], request: CoverRequest | null | undefined }} asked
  */
 export function assignCover({ data, date, plan, dayCovers = [], request }) {
     if (!request || !plan) return { options: [], covers: [], staffing: null, refused: false };
@@ -50,6 +68,8 @@ export function assignCover({ data, date, plan, dayCovers = [], request }) {
  * A teacher chosen in Assign cover for `request` on `date`: what was said before is no longer said,
  * and the cover goes with its own token, so only the answer to it says whether it saved (S1).
  * Returns { session, change }.
+ * @param {Session} session
+ * @param {{ data: Records, date: DateText, request: CoverRequest, teacherId: Id, token: string, home?: boolean }} chosen
  */
 export function chooseTeacher(session, { data, date, request, teacherId, token, home = false }) {
     const { roomId, start, end } = request;
@@ -60,10 +80,14 @@ export function chooseTeacher(session, { data, date, request, teacherId, token, 
  * "Also cover" pressed for `times` ([{ start, end }]): each saved as its own cover, one after
  * another, each with its own token from `newToken()`; what was said stays, and these times are no
  * longer offered (ACT-65). Returns { session, changes }.
+ * @param {Session & { also: Also }} session one with "Also cover" offered (waysOn)
+ * @param {{ data: Records, times: readonly Stretch[], newToken: () => string }} chosen
  */
 export function chooseAlso(session, { data, times, newToken }) {
     const { teacherId, roomId, date } = session.also;
+    /** @type {Session} */
     let next = { ...session, also: { ...session.also, sent: [...session.also.sent, ...times] } };
+    /** @type {ReturnType<typeof send>['change'][]} */
     const changes = [];
     for (const { start, end } of times) {
         const sent = send(next, data, { teacherId, roomId, date, start, end }, newToken(), false);
@@ -77,8 +101,11 @@ export function chooseAlso(session, { data, times, newToken }) {
  * A cover removed (after Remove was asked and answered): `record` is the cover record, its roomId
  * its place's id. It goes with a token, so it is said removed only once its answer comes back
  * (ACT-18). Returns { session, change }.
+ * @param {Session} session
+ * @param {{ data: Records, record: Cover & { roomId: Id }, token: string, home?: boolean }} chosen
  */
 export function chooseRemove(session, { data, record, token, home = false }) {
+    /** @type {Removing} */
     const pending = { removing: true, home, teacher: teacherName(data, record.teacherId), room: roomName(data, record.roomId), date: record.date, start: record.start, end: record.end };
     const next = quiet(session);
     return {
@@ -91,6 +118,8 @@ export function chooseRemove(session, { data, record, token, home = false }) {
  * ACT-77 (D163): taking someone out of an absent teacher's place, from any of their covers there: all of
  * that person's covers in that teacher's place that day, and no one else's, in one change, the same
  * change Today's Take out sends, on any date.
+ * @param {Records | null | undefined} data
+ * @param {Cover} cover
  */
 export function takeOutChange(data, cover) {
     const { teacherId, standsInFor, date } = cover;
@@ -98,7 +127,12 @@ export function takeOutChange(data, cover) {
     return { type: 'saveRecords', how: 'standInRemoved', teacherId, standsInFor, date, changes: ids.map((id) => ({ type: 'removeRecord', kind: 'cover', id })) };
 }
 
-/** ACT-77: how Take out is named and asked: "Take Sam Example out of Ana Example's place" (label) and the question. */
+/**
+ * ACT-77: how Take out is named and asked: "Take Sam Example out of Ana Example's place" (label) and the question.
+ * @param {Records | null | undefined} data
+ * @param {Cover} cover
+ * @returns {{ label: string, question: string }}
+ */
 export function takeOutWords(data, cover) {
     const label = `Take ${teacherName(data, cover.teacherId)} out of ${teacherName(data, cover.standsInFor)}'s place`;
     return { label, question: `${label}?` };
@@ -108,8 +142,11 @@ export function takeOutWords(data, cover) {
  * ACT-77 on the grid (D163): a cover that is part of a stand-in, its Take out asked and answered: that
  * person taken out of the teacher's place that day, with a token, said once its answer comes back.
  * Returns { session, change }.
+ * @param {Session} session
+ * @param {{ data: Records, record: Cover, token: string, home?: boolean }} chosen
  */
 export function chooseTakeOut(session, { data, record, token, home = false }) {
+    /** @type {TakingOut} */
     const pending = { removing: true, home, takeOut: true, teacher: teacherName(data, record.teacherId), absent: teacherName(data, record.standsInFor), date: record.date };
     const next = quiet(session);
     return {
@@ -125,6 +162,10 @@ export function chooseTakeOut(session, { data, record, token, home = false }) {
  * words: that it saved, that a message to its teacher waits in To send, or why it didn't (ACT-16,
  * SHOW-70). A cover for a day other than `date` names its day. Any other answer leaves the session
  * as it is (the same object).
+ * @param {Session} session
+ * @param {Saved | null | undefined} saved
+ * @param {{ data: Records | null | undefined, date: DateText, where: 'home' | 'grid' | null }} at
+ * @returns {Session}
  */
 export function answer(session, saved, { data, date, where }) {
     const pending = saved && session.pending[saved.token];
@@ -136,6 +177,7 @@ export function answer(session, saved, { data, date, where }) {
     const words = data?.words;
     const on = pending.date === date ? '' : ` on ${longDate(pending.date)}`;
     let said;
+    /** @type {Next | null} */
     let next = null; // the ways on only after a cover saved
     let also = result.also;
     if (pending.takeOut) {
@@ -154,7 +196,8 @@ export function answer(session, saved, { data, date, where }) {
         next = { roomId: pending.roomId, message: waiting };
         if (!pending.home) {
             const same = also?.teacherId === pending.teacherId && also?.roomId === pending.roomId && also?.date === pending.date;
-            also = { teacherId: pending.teacherId, teacher: pending.teacher, roomId: pending.roomId, date: pending.date, sent: same ? also.sent : [] };
+            // same is true only with an also.
+            also = { teacherId: pending.teacherId, teacher: pending.teacher, roomId: pending.roomId, date: pending.date, sent: same ? /** @type {Also} */ (also).sent : [] };
         }
     } else {
         said = notSavedWords(`${Word('cover', words)} for ${pending.teacher} in ${pending.room}${on}`, saved.error);
@@ -167,6 +210,9 @@ export function answer(session, saved, { data, date, where }) {
 /**
  * What was said is no longer said (another day, view or screen, or a new Assign cover). With
  * `ways`, the ways on go too (Undo: the cover they follow may be what is undone).
+ * @param {Session} session
+ * @param {{ ways?: boolean }} [options]
+ * @returns {Session}
  */
 export function quiet(session, { ways = false } = {}) {
     if (!session.status && !(ways && session.next)) return session;
@@ -184,6 +230,8 @@ export function quiet(session, { ways = false } = {}) {
  *   times under on `date` (alsoCoverTimes), leaving out those already sent: each row
  *   { key, start, end, label } "Also cover Toddlers 1:00 PM to 1:30 PM with Cara Float", and
  *   allLabel "Cover all 3 with Cara Float" when there is more than one (else null).
+ * @param {Session} session
+ * @param {{ data: Records, plan: DayPlan | null | undefined, date: DateText }} shown
  */
 export function waysOn(session, { data, plan, date }) {
     const shown = Boolean(session.status);
@@ -195,32 +243,49 @@ export function waysOn(session, { data, plan, date }) {
         nextUnder = { roomId: session.next.roomId, label: `Next ${word(place?.kind === 'program' ? 'program' : 'room', words)} ${word('under', words)}` };
     }
     const rows = shown ? alsoRows(session.also, data, plan, date) : [];
+    // Rows come only from an also (alsoRows).
     const also = rows.length
-        ? { label: `Also cover ${roomName(data, session.also.roomId)} with ${session.also.teacher}`, rows, allLabel: rows.length > 1 ? `Cover all ${rows.length} with ${session.also.teacher}` : null }
+        ? { label: `Also cover ${roomName(data, /** @type {Also} */ (session.also).roomId)} with ${/** @type {Also} */ (session.also).teacher}`, rows, allLabel: rows.length > 1 ? `Cover all ${rows.length} with ${/** @type {Also} */ (session.also).teacher}` : null }
         : null;
     return { toSend, nextUnder, also };
 }
 
 // ---------- inside ----------
 
+/** @type {WeakMap<Also, { plan: DayPlan, data: Records, rows: { key: string, start: TimeText, end: TimeText, label: string }[] }>} */
 const alsoCache = new WeakMap(); // each offer's rows, worked out once per records and plan (cover for a stretch is not cheap)
 
-/** ACT-65: the "Also cover" rows, worked out again from the records held, so a time covered meanwhile drops out. */
+/**
+ * ACT-65: the "Also cover" rows, worked out again from the records held, so a time covered meanwhile drops out.
+ * @param {Also | null} also
+ * @param {Records} data
+ * @param {DayPlan | null | undefined} plan
+ * @param {DateText} date
+ * @returns {{ key: string, start: TimeText, end: TimeText, label: string }[]}
+ */
 function alsoRows(also, data, plan, date) {
     if (!also || !plan || also.date !== date) return [];
     const cached = alsoCache.get(also);
     if (cached && cached.plan === plan && cached.data === data) return cached.rows;
     const room = roomName(data, also.roomId);
     const rows = alsoCoverTimes(data, plan, also.roomId, also.teacherId)
-        .filter((t) => !also.sent.some((x) => x.start < t.end && x.end > t.start))
-        .map((t) => ({ key: `${t.start}-${t.end}`, start: t.start, end: t.end, label: `Also cover ${room} ${spoken(t.start, t.end)} with ${also.teacher}` }));
+        .filter((/** @type {Stretch} */ t) => !also.sent.some((x) => x.start < t.end && x.end > t.start))
+        .map((/** @type {Stretch} */ t) => ({ key: `${t.start}-${t.end}`, start: t.start, end: t.end, label: `Also cover ${room} ${spoken(t.start, t.end)} with ${also.teacher}` }));
     alsoCache.set(also, { plan, data, rows });
     return rows;
 }
 
-/** One cover sent with its own token: { session, change }. ACT-67: a special program's cover names it (programId), never as a room (R29). */
+/**
+ * One cover sent with its own token: { session, change }. ACT-67: a special program's cover names it (programId), never as a room (R29).
+ * @param {Session} session
+ * @param {Records} data
+ * @param {{ teacherId: Id, roomId: Id, date: DateText, start: TimeText, end: TimeText }} cover
+ * @param {string} token
+ * @param {boolean} home
+ */
 function send(session, data, cover, token, home) {
     const { teacherId, roomId, date, start, end } = cover;
+    /** @type {Adding} */
     const pending = { home, teacher: teacherName(data, teacherId), teacherId, roomId, room: roomName(data, roomId), date, start, end };
     return {
         session: { ...session, pending: { ...session.pending, [token]: pending } },
@@ -228,10 +293,20 @@ function send(session, data, cover, token, home) {
     };
 }
 
+/**
+ * @param {Records | null | undefined} data
+ * @param {Id | null | undefined} teacherId
+ * @returns {string}
+ */
 function teacherName(data, teacherId) {
     return data?.teachers?.find((t) => t.id === teacherId)?.name?.trim() || NO_NAME;
 }
 
+/**
+ * @param {Records | null | undefined} data
+ * @param {Id} roomId
+ * @returns {string}
+ */
 function roomName(data, roomId) {
     return data ? placeName(data, roomId) : NO_NAME;
 }

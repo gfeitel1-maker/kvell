@@ -138,6 +138,28 @@ export interface Absence {
     requestId?: Id | null;
 }
 
+/** A message to a teacher (R18), as kvellRecords reads it. Never read by the rules. */
+export interface Message {
+    id: Id;
+    teacherId?: Id | null;
+    /** None for one the admin wrote about no day (MSG-49). */
+    date?: DateText | null;
+    subject?: string;
+    body?: string;
+    kvellText?: string;
+    before?: string;
+    status?: string | null;
+    channel?: string | null;
+    kind?: string;
+    edited?: boolean;
+    editedBy?: Id | null;
+    editedByName?: string | null;
+    changedSinceEdit?: boolean;
+    sentAt?: string | null;
+    sentBy?: string | null;
+    result?: string;
+}
+
 /** A time-off request (D65), as kvellRecords reads it. Never read by the rules. */
 export interface LeaveRequest {
     id: Id;
@@ -213,6 +235,8 @@ export interface Records {
     words?: Record<string, string>;
     /** Time-off requests (Kvell_Request__c; not read by the rules). */
     requests?: LeaveRequest[];
+    /** Messages to teachers (R18): drafts, and those sent or failed lately (not read by the rules). */
+    messages?: Message[];
     /** The dates the dated records were read for, both included (ACT-2); none: a data set built whole. */
     range?: DateRange | null;
     /** Anything else the screens carry with the records not named above). */
