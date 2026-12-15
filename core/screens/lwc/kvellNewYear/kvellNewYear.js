@@ -70,7 +70,7 @@ export default class KvellNewYear extends LightningElement {
         const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & Leavers) | null }} */ (settle(this.saves, value));
         if (!settled) return;
         this.saves = saves;
-        // Settled only by an answer to a save sent here, so there is one.
+        // Settled only by an answer to a save sent here, so there is one (both casts below).
         if (!(/** @type {Answer} */ (value)).ok) {
             this.status = failedWords("Who isn't returning wasn't saved", /** @type {Answer} */ (value).error);
             return;
@@ -94,15 +94,19 @@ export default class KvellNewYear extends LightningElement {
         return this.typed ?? this.from;
     }
 
-    /** "Nothing needed changing for Cara Float: already on no usual schedule and inactive from Jan 4." */
-    /** @param {readonly Id[]} ids */
+    /**
+     * "Nothing needed changing for Cara Float: already on no usual schedule and inactive from Jan 4."
+     * @param {readonly Id[]} ids
+     */
     unchangedWords(ids) {
         const names = andList(ids.map((id) => nameOf((this.data?.teachers ?? []).find((t) => t.id === id))));
         return `Nothing needed changing for ${names}: already on no ${word('usualSchedule', this.words)} and inactive from ${monthDay(this.on)}.`;
     }
 
-    /** The first day, when one is chosen and it is today or later. */
-    /** @returns {DateText | ''} */
+    /**
+     * The first day, when one is chosen and it is today or later.
+     * @returns {DateText | ''}
+     */
     get on() {
         return isDate(this.from) && this.today && this.from >= this.today ? this.from : '';
     }
@@ -126,8 +130,10 @@ export default class KvellNewYear extends LightningElement {
         return `Change a ${word('teacher', this.words)}'s ${word('usualSchedule', this.words)}`;
     }
 
-    /** SETUP-109: the day typed or picked: today or later, else said and not taken. */
-    /** @param {{ target: { value?: string, unreadable?: boolean } }} event the date field's change (kvellDateField: value, unreadable) */
+    /**
+     * SETUP-109: the day typed or picked: today or later, else said and not taken.
+     * @param {{ target: { value?: string, unreadable?: boolean } }} event the date field's change (kvellDateField: value, unreadable)
+     */
     chooseDate(event) {
         const field = event.target;
         const value = field.value ?? '';
@@ -296,6 +302,7 @@ export default class KvellNewYear extends LightningElement {
 
     renderedCallback() {
         if (!this.focusNext) return;
+        // The template is this component's shadow root, and focusNext names one of its buttons.
         const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusNext));
         this.focusNext = null;
         if (target) target.focus();

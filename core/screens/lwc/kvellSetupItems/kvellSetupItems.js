@@ -15,8 +15,10 @@ import { activeOn } from 'c/kvellRules';
 
 let sentCount = 0; // Mark done's tokens, unique in the tab
 
-/** The items of setting up a center, in order (SETUP-105); their keys are what the center keeps once marked done. */
-/** @type {SetupKey[]} */
+/**
+ * The items of setting up a center, in order (SETUP-105); their keys are what the center keeps once marked done.
+ * @type {SetupKey[]}
+ */
 export const SETUP_ITEMS = ['center', 'ageGroups', 'rooms', 'teachers'];
 
 /**
@@ -282,8 +284,10 @@ export default class KvellSetupItems extends LightningElement {
         return !this.source?.center?.id;
     }
 
-    /** Mark done, shown only once there is a center to save on (canMark). */
-    /** @param {{ currentTarget: { dataset: { key: SetupKey } } }} event an item's Mark done (data-key) */
+    /**
+     * Mark done, shown only once there is a center to save on (canMark).
+     * @param {{ currentTarget: { dataset: { key: SetupKey } } }} event an item's Mark done (data-key)
+     */
     mark(event) {
         const key = event.currentTarget.dataset.key;
         // Mark done is shown only with a center (canMark).
@@ -312,6 +316,7 @@ export default class KvellSetupItems extends LightningElement {
     renderedCallback() {
         if (!this.focusHeading) return;
         this.focusHeading = false;
+        // The template is this component's shadow root; its card heading is an element that takes focus, when shown.
         /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-heading]'))?.focus();
     }
 }

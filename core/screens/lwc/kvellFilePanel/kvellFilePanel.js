@@ -32,11 +32,14 @@ const LARGEST = 50000000; // bytes: a center of a hundred teachers, years on, is
  * Event: `kvellfile` with { do: 'save', id }, { do: 'open', file, name } or { do: 'go', location }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * The file's own shapes are kvellFile's (not typed yet), as its comments give them:
+ * The file's own shapes are kvellFile's (not typed yet), as its comments give them, and a file read
+ * only as far as readFile checks it:
  * @typedef {Partial<Record<string, number>>} Counts how many records each list holds
- * @typedef {{ kvellFile: number, id: string, savedAt: string, location: string, counts: Counts, records: { words?: CenterWords }, history: unknown[] }} KvellFile
+ * @typedef {{ kvellFile: number, id: string, savedAt?: string, location?: unknown, counts: Counts, records: { words?: CenterWords }, history?: unknown[] }} KvellFile
+ *   a file read: readFile checks neither `savedAt` nor `location` (a file that isn't Kvell's may hold anything there)
+ * @typedef {KvellFile & { savedAt: string, location: string }} MadeFile a file this Kvell just made (kvellFile.saveFile)
  * @typedef {{ counts: Counts, problems: string[], unread: number }} Report what an opened file came to
- * @typedef {{ doing?: 'save' | 'open', done?: number, total?: number, did?: 'save' | 'open', file?: KvellFile, location?: string, name?: string, report?: Report, error?: string }} Work
+ * @typedef {{ doing?: 'save' | 'open', done?: number, total?: number, did?: 'save' | 'open', file?: MadeFile, location?: string, name?: string, report?: Report, error?: string }} Work
  *   what fileWork last showed: how it goes while it does, then what it did
  */
 export default class KvellFilePanel extends LightningElement {
@@ -63,6 +66,7 @@ export default class KvellFilePanel extends LightningElement {
     /** @param {Work | undefined} value */
     set work(value) {
         // What had focus goes when the answer comes: it moves to the answer, unless the admin is elsewhere.
+        // (The template is this component's shadow root.)
         if (this._work?.doing === 'open' && value?.report && /** @type {ShadowRoot} */ (this.template).activeElement) this.focusAfter = '[data-note="report"] .kv-title';
         this._work = value;
         if (value?.did === 'save' && value.file && asked === value.file.id) {
@@ -113,7 +117,7 @@ export default class KvellFilePanel extends LightningElement {
 
     /**
      * The browser's own download: nothing is kept anywhere else.
-     * @param {KvellFile} file
+     * @param {MadeFile} file
      */
     download(file) {
         const name = `${file.location.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Kvell'} ${localDay(file.savedAt)}.kvell`;
@@ -151,7 +155,8 @@ export default class KvellFilePanel extends LightningElement {
         try {
             if (file.size > LARGEST) throw new FileError('That file is too big to be a Kvell file.');
             this.chosen = readFile(await textOf(file));
-            this.name = /** @type {KvellFile} */ (this.chosen).location; // readFile answers a file or throws
+            // readFile answers a file or throws. Its location isn't checked to be text: taken as text here, as before (follow-up).
+            this.name = /** @type {string} */ (/** @type {KvellFile} */ (this.chosen).location);
             this.nameError = '';
             this.focusAfter = 'input.kv-input';
         } catch (e) {
@@ -173,16 +178,18 @@ export default class KvellFilePanel extends LightningElement {
         this.nameError = '';
     }
 
-    // The chosen file's parts are drawn only while there is one (showChosen).
     get chosenName() {
+        // Drawn only while a file is chosen (showChosen).
         return /** @type {KvellFile} */ (this.chosen).location;
     }
 
     get chosenDate() {
+        // Drawn only while a file is chosen (showChosen).
         return dayWords(/** @type {KvellFile} */ (this.chosen).savedAt);
     }
 
     get chosenCounts() {
+        // Drawn only while a file is chosen (showChosen); both casts on this line.
         return this.said(/** @type {KvellFile} */ (this.chosen).counts, /** @type {KvellFile} */ (this.chosen).records.words).join(' · ');
     }
 
@@ -244,6 +251,7 @@ export default class KvellFilePanel extends LightningElement {
         const name = this.name.trim();
         this.nameError = name ? '' : 'Type a name.';
         if (this.nameError) {
+            // The template is this component's shadow root; the name box is an input, when shown.
             /** @type {HTMLInputElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('input.kv-input'))?.focus();
             return;
         }
@@ -258,12 +266,13 @@ export default class KvellFilePanel extends LightningElement {
         return this.opened?.report ?? null;
     }
 
-    // The report's parts are drawn only while there is one.
     get unreadNote() {
+        // The report's parts are drawn only while there is one.
         return /** @type {Report} */ (this.report).unread ? 'New time-off requests now show today as the day they came. Check any that say "today" or "tomorrow".' : '';
     }
 
     get hasProblems() {
+        // The report's parts are drawn only while there is one.
         return /** @type {Report} */ (this.report).problems.length > 0;
     }
 
@@ -272,28 +281,32 @@ export default class KvellFilePanel extends LightningElement {
     }
 
     get reportLines() {
+        // The report's parts are drawn only while there is one.
         return this.said(/** @type {Report} */ (this.report).counts, this.words).map((text, i) => ({ key: `r${i}`, text }));
     }
 
     get problemLines() {
+        // The report's parts are drawn only while there is one.
         const { problems } = /** @type {Report} */ (this.report);
         const shown = problems.slice(0, 20).map((text, i) => ({ key: `p${i}`, text }));
         return problems.length > 20 ? [...shown, { key: 'more', text: `And ${problems.length - 20} more.` }] : shown;
     }
 
-    // Go is drawn only with a report, so after an opening.
     get goLabel() {
+        // Go is drawn only with a report, so after an opening.
         return `Go to ${/** @type {Work} */ (this._work).name}`;
     }
 
     renderedCallback() {
         if (!this.focusAfter) return;
+        // The template is this component's shadow root, and focusAfter names one of its elements.
         const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusAfter));
         this.focusAfter = null;
         target?.focus();
     }
 
     go() {
+        // Go is drawn only with a report, so after an opening.
         this.dispatchEvent(new CustomEvent('kvellfile', { detail: { do: 'go', location: /** @type {Work} */ (this._work).location } }));
     }
 }
@@ -309,14 +322,17 @@ function localDay(iso) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** @param {string} iso */
+/** @param {string | undefined} iso a file's savedAt, which readFile doesn't check: not a date says so */
 function dayWords(iso) {
-    const d = new Date(iso);
+    // A missing one makes an Invalid Date, said below as no day.
+    const d = new Date(/** @type {string} */ (iso));
     return Number.isNaN(d.getTime()) ? 'on a day it doesn\'t say' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/** Where the browser downloads the text from: its own memory, or, where the page may not use that, the address itself (shorter files only). */
-/** @param {string} text */
+/**
+ * Where the browser downloads the text from: its own memory, or, where the page may not use that, the address itself (shorter files only).
+ * @param {string} text
+ */
 function address(text) {
     try {
         return URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
