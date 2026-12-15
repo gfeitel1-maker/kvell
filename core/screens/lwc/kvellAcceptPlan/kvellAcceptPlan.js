@@ -1,3 +1,6 @@
+// @ts-check
+/** @import { Records, Absence, LeaveRequest, Teacher, Id, DateText, TimeText } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
 import { isOpenOn, activeOn } from 'c/kvellRules';
 import { isHeld } from 'c/coverageHeld';
 import { NO_NAME, spoken } from 'c/kvellGrid';
@@ -11,6 +14,12 @@ import { isDate, shortDate as dateShown, timeWords, addDays, checkTimes } from '
  * Accept, or Cancel the earlier request, will send, what it refuses and why in words, what it says
  * once done, and which dates must be loaded before it can be checked (LEAVE-10, LEAVE-11, LEAVE-22,
  * LEAVE-27, LEAVE-28, LEAVE-73). Nothing here sends, loads or changes anything.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ start?: TimeText | null, end?: TimeText | null }} Times a stretch of one day: both blank, the whole day
+ * @typedef {{ teacherId: Id, reason: string, startDate: DateText, endDate: DateText, wholeDay: boolean, start: TimeText, end: TimeText }} RequestDraft
+ *   a request's form as the admin has it: '' for a field not filled in
+ * @typedef {{ field: string | null, text: string }} Refusal a refusal in words; field null for one about no field
  */
 
 export const MAX_DAYS = 60; // a request of more than 60 days is refused
@@ -23,63 +32,105 @@ export const HOLD_AFTER = 31;
 /**
  * "Wed, Dec 9" (with the year when `today` is given and it isn't this year), or the value as it came
  * when it isn't a date ("No date" when there is none).
+ * @param {DateText | null | undefined} date
+ * @param {DateText} [today]
+ * @returns {string}
  */
 export function shortDate(date, today) {
     return isDate(date) ? dateShown(date, today) : date || 'No date';
 }
 
-/** Times as said aloud ("9:00 AM to 11:00 AM"), "Whole day", or as stored when they can't be read. */
+/**
+ * Times as said aloud ("9:00 AM to 11:00 AM"), "Whole day", or as stored when they can't be read.
+ * @param {TimeText | null | undefined} start
+ * @param {TimeText | null | undefined} end
+ * @returns {string}
+ */
 export function timesText(start, end) {
     if (!start && !end) return 'Whole day';
     if (checkTimes(start, end) === 'notATime') return `${start || '?'} to ${end || '?'}`;
     return spoken(start, end);
 }
 
-/** The same inside a sentence: "whole day", or the times as they are. */
+/**
+ * The same inside a sentence: "whole day", or the times as they are.
+ * @param {TimeText | null | undefined} start
+ * @param {TimeText | null | undefined} end
+ * @returns {string}
+ */
 export function timesPhrase(start, end) {
     return !start && !end ? 'whole day' : timesText(start, end);
 }
 
+/**
+ * @param {DateText | null | undefined} startDate
+ * @param {DateText | null | undefined} endDate
+ * @returns {string}
+ */
 export function datesText(startDate, endDate) {
     if (!startDate) return endDate ? `First day not given, until ${shortDate(endDate)}` : 'No dates yet';
     return endDate && endDate !== startDate ? `${shortDate(startDate)} to ${shortDate(endDate)}` : shortDate(startDate);
 }
 
+/** @type {(data: Records | null | undefined, id: Id | null | undefined) => string} */
 const nameOf = (data, id) => (data?.teachers ?? []).find((t) => t.id === id)?.name?.trim() || NO_NAME;
 
 // ---------- absences ----------
 
-/** Two stretches of one day overlap; a whole day overlaps everything. */
+/**
+ * Two stretches of one day overlap; a whole day overlaps everything.
+ * @param {Times} a
+ * @param {Times} b
+ * @returns {boolean}
+ */
 export function overlaps(a, b) {
     if ((!a.start && !a.end) || (!b.start && !b.end)) return true;
-    return a.start < b.end && b.start < a.end;
+    // Past the whole-day check, both times are there for what Kvell saves (timeErrors refuses one alone,
+    // as Salesforce's Times_Both_Or_Neither does). One alone can still come from the door on one computer
+    // or Cloudflare (memoryDoor doesn't model validation rules) or from before that rule: it compares false
+    // either way, so it misses a part-day overlap (9:00 to blank, then 10:00 to 12:00, is accepted), though
+    // it still clashes with a whole day. The checker can't see this, hence the casts.
+    return /** @type {TimeText} */ (a.start) < /** @type {TimeText} */ (b.end) && /** @type {TimeText} */ (b.start) < /** @type {TimeText} */ (a.end);
 }
 
 /**
  * The stretches already held cover the whole of the one wanted, together if need be (1-3pm and
  * 3-5pm cover 1-5pm): a whole day only by a whole day.
+ * @param {readonly Times[]} held
+ * @param {Times} wanted
+ * @returns {boolean}
  */
 export function covers(held, wanted) {
     if (held.some((h) => !h.start && !h.end)) return true;
     if (!wanted.start && !wanted.end) return false;
-    let reached = wanted.start;
+    // Past the whole-day checks both times are there, as in overlaps; one alone (see there) compares false, so it covers nothing.
+    let reached = /** @type {TimeText} */ (wanted.start);
     for (const h of [...held].sort((a, b) => String(a.start).localeCompare(String(b.start)))) {
-        if (h.start <= reached && h.end > reached) reached = h.end;
+        if (/** @type {TimeText} */ (h.start) <= reached && /** @type {TimeText} */ (h.end) > reached) reached = /** @type {TimeText} */ (h.end);
     }
-    return reached >= wanted.end;
+    return reached >= /** @type {TimeText} */ (wanted.end);
 }
 
-/** An absence held for that teacher on that day at an overlapping time (never `exceptId`, the one being changed): LEAVE-16. */
+/**
+ * An absence held for that teacher on that day at an overlapping time (never `exceptId`, the one being changed): LEAVE-16.
+ * @param {readonly Absence[] | null | undefined} absences
+ * @param {Times & { teacherId: Id | null, date: DateText | null }} record
+ * @param {Id | null} [exceptId]
+ * @returns {boolean}
+ */
 export function alreadyAbsent(absences, record, exceptId = null) {
     return (absences ?? []).some((a) => (exceptId == null || a.id !== exceptId) && a.teacherId === record.teacherId && a.date === record.date && overlaps(a, record));
 }
 
+/** @type {readonly (string | null | undefined)[]} A request with no status (missing or null) is none of them, so new. */
 const DONE = ['setAside', 'accepted', 'replaced'];
 
 /**
  * A request still to process: new, or with a status Kvell doesn't know (blank or odd values pass
  * through from the records, DATA-2). The home, the list of screens and the Time off screen's New
  * filter all count with this, so their numbers agree.
+ * @param {Pick<LeaveRequest, 'status'> | null | undefined} request
+ * @returns {boolean}
  */
 export function isNew(request) {
     return !DONE.includes(request?.status);
@@ -87,7 +138,12 @@ export function isNew(request) {
 
 // ---------- a request's form ----------
 
-/** Times refused in words, as Record absence and a request's form say them; none when they are fine. */
+/**
+ * Times refused in words, as Record absence and a request's form say them; none when they are fine.
+ * @param {TimeText | null | undefined} start
+ * @param {TimeText | null | undefined} end
+ * @returns {string[]}
+ */
 export function timeErrors(start, end) {
     if (!start || !end) return ['Enter a start and an end time, or choose whole day.'];
     const refused = timeWords(checkTimes(start, end));
@@ -97,6 +153,9 @@ export function timeErrors(start, end) {
 /**
  * A request as its form starts: { teacherId, reason, startDate, endDate, wholeDay, start, end }, the
  * reason the closest of the center's own (LEAVE-71).
+ * @param {LeaveRequest | null | undefined} request
+ * @param {readonly string[]} reasons
+ * @returns {RequestDraft | null}
  */
 export function draftOf(request, reasons) {
     if (!request) return null;
@@ -111,11 +170,17 @@ export function draftOf(request, reasons) {
     };
 }
 
-/** The problems with a request's form, each { field, text } (field: the control it is about). */
+/**
+ * The problems with a request's form, each { field, text } (field: the control it is about).
+ * @param {RequestDraft} draft
+ * @param {{ forAccept: boolean, words: CenterWords }} options
+ * @returns {Refusal[]}
+ */
 export function checkDraft(draft, { forAccept, words }) {
     const d = draft;
+    /** @type {Refusal[]} */
     const errors = [];
-    const add = (field, text) => errors.push({ field, text });
+    const add = (/** @type {string} */ field, /** @type {string} */ text) => errors.push({ field, text });
     if (forAccept && !d.teacherId) add('teacherId', `Choose the ${word('teacher', words)} it is from.`);
     if (forAccept && !d.startDate) add('startDate', 'Enter the first day.');
     if (d.startDate && !isDate(d.startDate)) add('startDate', 'The first day is not a date.');
@@ -128,7 +193,12 @@ export function checkDraft(draft, { forAccept, words }) {
     return errors;
 }
 
-/** The request record a form saves, with its status, marked checked (D85). */
+/**
+ * The request record a form saves, with its status, marked checked (D85).
+ * @param {Id | null} id
+ * @param {RequestDraft} draft
+ * @param {string} status
+ */
 export function draftRecord(id, draft, status) {
     const d = draft;
     return {
@@ -150,6 +220,10 @@ export function draftRecord(id, draft, status) {
  * Days outside the records held can't be checked against absences already recorded: the records
  * from the first day to the last are needed (one load holds them when the last is at most 31 days
  * after the first), and Accept is refused in words until then.
+ * @param {DateText[]} unheld
+ * @param {DateText} startDate
+ * @param {DateText} last
+ * @returns {{ errors: string[], need: { date: DateText, to: DateText } | null }}
  */
 function unheldProblem(unheld, startDate, last) {
     if (!unheld.length) return { errors: [], need: null };
@@ -184,30 +258,40 @@ function unheldProblem(unheld, startDate, last) {
  * or null; `changes` the steps to send as one saveRecords change, in order; `earlier` the request it
  * replaces (a plan with one is shown first, with `heading`, `lines` and `yesLabel`, LEAVE-27); `done`
  * what to say once saved; `saying` what to say while it saves; `date` the first day recorded or null.
+ * @param {Records | null | undefined} data
+ * @param {LeaveRequest | null | undefined} request
+ * @param {RequestDraft} draft
+ * @param {{ cancel?: boolean, requests?: readonly LeaveRequest[] }} [options]
  */
 export function acceptPlan(data, request, draft, { cancel = false, requests = data?.requests ?? [] } = {}) {
     const words = data?.words;
     const errors = cancel ? [] : checkDraft(draft, { forAccept: true, words });
     const id = request?.id ?? null;
     const record = draftRecord(id, draft, 'accepted');
-    const held = (date) => isHeld(data?.range, date);
+    const held = (/** @type {DateText} */ date) => isHeld(data?.range, date);
+    /** @type {DateText[]} */
     const days = [];
+    /** @type {{ date: DateText, held: Absence }[]} */
     const partly = [];
+    /** @type {DateText[]} */
     const unheld = [];
+    /** @type {{ date: DateText, to: DateText } | null} */
     let need = null;
     let closed = 0;
     let already = 0;
     const earlierId = request?.replacesId;
     const earlier = earlierId ? requests.find((r) => r.id === earlierId) ?? null : null;
     // A general problem is about the request's days as a whole, not one field: it shows in the summary.
-    const general = (text) => errors.push({ field: null, text });
+    const general = (/** @type {string} */ text) => errors.push({ field: null, text });
     if (earlierId && !earlier) general("The earlier request can't be found. To accept this one on its own, choose It's a separate request.");
     const teacher = (data?.teachers ?? []).find((t) => t.id === record.teacherId);
     // R5: judged on the request's first day (one inactive from a later day can still be away before it, D153);
     // the days from that day on are skipped below and said.
-    if (!cancel && !errors.length && teacher && !activeOn(teacher, record.startDate)) {
+    // checkDraft has refused an Accept with no first day, and there are no errors here.
+    if (!cancel && !errors.length && teacher && !activeOn(teacher, /** @type {DateText} */ (record.startDate))) {
         errors.push({ field: 'teacherId', text: `${nameOf(data, record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.` });
     }
+    /** @type {Absence[]} */
     let removed = [];
     let inactiveDays = 0; // R5 (D153): days on or after the day the teacher is inactive from, never recorded
     if (!errors.length) {
@@ -218,19 +302,22 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
         if (earlier) {
             const from = earlier.startDate || earlier.endDate;
             const to = earlier.endDate || earlier.startDate;
-            if (isDate(from) && isDate(to) && to >= from && to <= addDays(from, MAX_DAYS)) {
-                for (let date = from; date <= to; date = addDays(date, 1)) if (!held(date)) unheld.push(date);
-                first = !first || from < first ? from : first;
-                end = !end || to > end ? to : end;
+            // isDate says both are dates before they are compared, which the checker can't see (kvellDateTime isn't typed yet).
+            if (isDate(from) && isDate(to) && /** @type {DateText} */ (to) >= /** @type {DateText} */ (from) && /** @type {DateText} */ (to) <= addDays(from, MAX_DAYS)) {
+                for (let date = /** @type {DateText} */ (from); date <= /** @type {DateText} */ (to); date = addDays(date, 1)) if (!held(date)) unheld.push(date);
+                first = !first || /** @type {DateText} */ (from) < first ? /** @type {DateText} */ (from) : first;
+                end = !end || /** @type {DateText} */ (to) > end ? /** @type {DateText} */ (to) : end;
             }
             const linked = (data?.absences ?? []).filter((a) => a.requestId === earlier.id);
             // A change keeps an earlier absence only on a day it still asks for, with the same times.
-            const same = (a) => !cancel && a.date >= record.startDate && a.date <= last && (a.start ?? null) === (record.start ?? null) && (a.end ?? null) === (record.end ?? null);
+            // Read only for an Accept (the !cancel comes first), whose first day checkDraft has made sure of; last is that day or later.
+            const same = (/** @type {Absence} */ a) => !cancel && a.date >= /** @type {DateText} */ (record.startDate) && a.date <= /** @type {DateText} */ (last) && (a.start ?? null) === (record.start ?? null) && (a.end ?? null) === (record.end ?? null);
             removed = linked.filter((a) => !same(a)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
         }
         const gone = new Set(removed.map((a) => a.id));
         const theirs = (data?.absences ?? []).filter((a) => a.teacherId === record.teacherId && !gone.has(a.id));
-        for (let date = cancel ? null : record.startDate; date && date <= last; date = addDays(date, 1)) {
+        // Only an Accept loops (a cancel starts at null), and checkDraft has made it give a first day, so a last one.
+        for (let date = cancel ? null : record.startDate; date && date <= /** @type {DateText} */ (last); date = addDays(date, 1)) {
             const clashes = theirs.filter((a) => a.date === date && overlaps(a, record));
             if (!isOpenOn(data?.center, date)) closed++; // R34, counted as closed first
             else if (teacher && !activeOn(teacher, date)) inactiveDays++;
@@ -239,7 +326,8 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
             else if (clashes.length) partly.push({ date, held: clashes[0] });
             else days.push(date);
         }
-        const outside = unheldProblem([...new Set(unheld)].sort(), first, end);
+        // With no day unheld these go unused; a day unheld has set them (the request's own days, or the earlier one's).
+        const outside = unheldProblem([...new Set(unheld)].sort(), /** @type {DateText} */ (first), /** @type {DateText} */ (end));
         outside.errors.forEach(general);
         need = outside.need;
         // Names the row it clashes with, as the absence records list it, where Change and Remove are (U9).
@@ -264,7 +352,8 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
     const skipped = [
         closed ? `${closed} closed ${closed === 1 ? 'day' : 'days'} skipped` : '',
         already ? `${already} ${already === 1 ? 'day' : 'days'} already recorded` : '',
-        inactiveDays ? `${inactiveDays} ${inactiveDays === 1 ? 'day' : 'days'} from ${shortDate(teacher.inactiveFrom)} skipped: ${name} is inactive from then` : ''
+        // Days are counted inactive only with a teacher.
+        inactiveDays ? `${inactiveDays} ${inactiveDays === 1 ? 'day' : 'days'} from ${shortDate(/** @type {Teacher} */ (teacher).inactiveFrom)} skipped: ${name} is inactive from then` : ''
     ].filter(Boolean);
     const recorded = days.length ? `Recorded for ${name} on ${count} (${datesText(days[0], days.at(-1))})` : `Nothing new to record for ${name}`;
     const removedDays = removed.map((a) => (a.start || a.end ? `${shortDate(a.date)} (${timesText(a.start, a.end)})` : shortDate(a.date))).join('; ');

@@ -1,5 +1,5 @@
 // @ts-check
-/** @import { Id, DateText } from 'kvell/types' */
+/** @import { Id, DateText, LeaveRequest } from 'kvell/types' */
 /**
  * Is a leave request the same as, or a change to, one the same teacher sent before (LEAVE-25)?
  * Plain JavaScript with no Salesforce import. It only suggests: the leave screen shows what it
@@ -9,7 +9,6 @@
  * endDate, added, replacesId, separate }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ id: Id, teacherId?: Id | null, status?: string, text?: string | null, startDate?: DateText | null, endDate?: DateText | null, added?: string | null, replacesId?: Id | null, separate?: boolean }} LeaveRequest
  */
 
 /** How many days apart two requests' dates may be and still look like one changing the other. */

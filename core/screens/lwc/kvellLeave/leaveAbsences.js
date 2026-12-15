@@ -1,3 +1,7 @@
+// @ts-check
+/** @import { Records, Teacher, Absence, Id, DateText, TimeText, DateRange } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
+/** @import { Refusal } from './leaveShared' */
 import { planDay, dayStatus, activeOn } from 'c/kvellRules';
 import { NO_NAME, daySummary } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
@@ -10,6 +14,12 @@ import { errorsOf, teacherName, activeTeachers, errorView, heldView } from './le
  * Time off's absence records part (D25, D37, LEAVE-16, LEAVE-22, LEAVE-60): the list held, Earlier
  * and Later, Record absence's form and checks, and what a saved absence does to its day. Plain
  * functions of what they are given; the screen (kvellLeave) holds the state, sends and says.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ teacherId: Id, search?: string, date: DateText, wholeDay: boolean, start: TimeText, end: TimeText, reason: string }} AbsenceForm
+ *   Record absence's form as the admin has it: '' for a field not filled in
+ * @typedef {{ errors?: Readonly<{ teacherId?: string, date?: string, times?: string, note?: string }> | null, status?: string }} RecordEditor
+ *   Record absence's editor (kvellAutosave), the parts read here: its errors by field ('note' is about no field)
  */
 
 // Whatever holds the records loads them from a week before a date to 31 days after it
@@ -17,25 +27,46 @@ import { errorsOf, teacherName, activeTeachers, errorView, heldView } from './le
 const HOLD_BEFORE = 7;
 const HOLD_AFTER = 31;
 
-/** The date to ask for so a load around it ends the day before the dates held. */
+/**
+ * The date to ask for so a load around it ends the day before the dates held.
+ * @param {DateRange} range
+ * @returns {DateText}
+ */
 export function earlierDate(range) {
     return addDays(range.from, -(HOLD_AFTER + 1));
 }
 
-/** The date to ask for so a load around it starts the day after the dates held. */
+/**
+ * The date to ask for so a load around it starts the day after the dates held.
+ * @param {DateRange} range
+ * @returns {DateText}
+ */
 export function laterDate(range) {
     return addDays(range.to, HOLD_BEFORE + 1);
 }
 
+/**
+ * @param {DateText | null | undefined} today
+ * @returns {AbsenceForm}
+ */
 export function emptyForm(today) {
     return { teacherId: '', search: '', date: today ?? '', wholeDay: true, start: '', end: '', reason: '' };
 }
 
+/**
+ * @param {Id | null | undefined} id
+ * @returns {string}
+ */
 export function recordKey(id) {
     return `leave:absence:${id ?? 'new'}`;
 }
 
-/** An absence as Record absence's form has it. */
+/**
+ * An absence as Record absence's form has it.
+ * @param {Absence} a
+ * @param {readonly string[]} reasons
+ * @returns {AbsenceForm}
+ */
 export function absenceValues(a, reasons) {
     return {
         teacherId: a.teacherId ?? '',
@@ -43,18 +74,30 @@ export function absenceValues(a, reasons) {
         wholeDay: !a.start && !a.end,
         start: a.start ?? '',
         end: a.end ?? '',
-        reason: reasons.includes(a.reason) ? a.reason : ''
+        // An absence with no reason isn't in the list, so includes says no and it reads ''.
+        reason: reasons.includes(/** @type {string} */ (a.reason)) ? /** @type {string} */ (a.reason) : ''
     };
 }
 
-/** "Ben Sample's absence on Mon, Dec 7", for the status line. */
+/**
+ * "Ben Sample's absence on Mon, Dec 7", for the status line.
+ * @param {Pick<AbsenceForm, 'teacherId' | 'date'>} f
+ * @param {readonly Teacher[]} teachers
+ * @param {CenterWords} words
+ * @returns {string}
+ */
 export function absenceName(f, teachers, words) {
     const absence = word('absence', words);
     const day = isDate(f.date) ? ` on ${shortDate(f.date)}` : '';
     return f.teacherId ? `${teacherName(teachers, f.teacherId)}'s ${absence}${day}` : `The ${absence}${day}`;
 }
 
-/** "Ben Sample, Mon, Dec 7, whole day": what a save says it saved. */
+/**
+ * "Ben Sample, Mon, Dec 7, whole day": what a save says it saved.
+ * @param {AbsenceForm} f
+ * @param {readonly Teacher[]} teachers
+ * @returns {string}
+ */
 export function absenceWhat(f, teachers) {
     return `${teacherName(teachers, f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(f.wholeDay ? null : f.start, f.wholeDay ? null : f.end)}`;
 }
@@ -63,11 +106,15 @@ export function absenceWhat(f, teachers) {
  * Record absence's checks (D37: no preview): an active teacher (an absence being changed may keep
  * the one it has), a date, times, the day's records held (LEAVE-22) and no clash. Returns the
  * absence to save, or the problems. A day not held is asked for (`need(date)`), and checked then.
+ * @param {AbsenceForm} f
+ * @param {Id | null | undefined} editing the absence being changed, or none for a new one
+ * @param {{ data: Records | null | undefined, words: CenterWords, isHeld: (date: DateText) => boolean, need: (date: DateText) => void }} held
  */
 export function recordCheck(f, editing, { data, words, isHeld, need }) {
     const teachers = data?.teachers ?? [];
+    /** @type {Refusal[]} */
     const errors = [];
-    const add = (field, text) => errors.push({ field, text });
+    const add = (/** @type {string | null} */ field, /** @type {string} */ text) => errors.push({ field, text });
     const keeps = Boolean(editing) && (data?.absences ?? []).some((a) => a.id === editing && a.teacherId === f.teacherId);
     if (!keeps && !activeTeachers(teachers, f.date).some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', words)}.`);
     if (!isDate(f.date)) add('date', 'Enter the date.');
@@ -84,9 +131,15 @@ export function recordCheck(f, editing, { data, words, isHeld, need }) {
     return errors.length ? { errors: errorsOf(errors), record: null } : { errors: {}, record };
 }
 
-/** What a day now looks like, in rooms under (D83), from the records held. */
+/**
+ * What a day now looks like, in rooms under (D83), from the records held.
+ * @param {Records} data
+ * @param {DateText} date
+ * @param {CenterWords} words
+ * @returns {string}
+ */
 export function dayEffect(data, date, words) {
-    const w = (k) => word(k, words);
+    const w = (/** @type {string} */ k) => word(k, words);
     const on = shortDate(date);
     const plan = planDay(data, date);
     if (dayStatus(plan) !== 'open') return `The center is closed on ${on}.`;
@@ -95,7 +148,13 @@ export function dayEffect(data, date, words) {
     return `${count(n, 'room', words)} ${n === 1 ? 'is' : 'are'} ${w('under')} on ${on}.`;
 }
 
-/** The teachers the absences filter offers: those with absences held, and the one chosen even with none. */
+/**
+ * The teachers the absences filter offers: those with absences held, and the one chosen even with none.
+ * @param {readonly Absence[]} absences
+ * @param {readonly Teacher[]} teachers
+ * @param {Id | null | undefined} teacherFilter
+ * @returns {{ id: Id, name: string }[]}
+ */
 export function teacherFilterOptions(absences, teachers, teacherFilter) {
     const ids = new Set(absences.map((a) => a.teacherId));
     // The teacher chosen stays in the list even with nothing recorded in these dates.
@@ -106,10 +165,15 @@ export function teacherFilterOptions(absences, teachers, teacherFilter) {
         .sort((a, b) => compareNames(a.name, b.name));
 }
 
-/** Absences held, newest first, with their reason (the only place it shows, D25). */
+/**
+ * Absences held, newest first, with their reason (the only place it shows, D25).
+ * @param {readonly Absence[]} absences
+ * @param {readonly Teacher[]} teachers
+ * @param {{ teacherFilter: Id | null | undefined, editingId: Id | null | undefined, words: CenterWords }} options
+ */
 export function absenceRows(absences, teachers, { teacherFilter, editingId, words }) {
     // R5: "(inactive)" as of the absence's own day (D153).
-    const inactiveOn = (id, date) => teachers.some((t) => t.id === id && !activeOn(t, date));
+    const inactiveOn = (/** @type {Id} */ id, /** @type {DateText} */ date) => teachers.some((t) => t.id === id && !activeOn(t, date));
     return absences
         .filter((a) => !teacherFilter || a.teacherId === teacherFilter)
         .map((a) => ({ a, name: teacherName(teachers, a.teacherId) }))
@@ -129,6 +193,10 @@ export function absenceRows(absences, teachers, { teacherFilter, editingId, word
         });
 }
 
+/**
+ * @param {CenterWords} words
+ * @param {number} shown
+ */
 export function absenceHeads(words, shown) {
     return {
         teacher: Word('teacher', words),
@@ -141,26 +209,47 @@ export function absenceHeads(words, shown) {
     };
 }
 
+/**
+ * @param {Id | null | undefined} teacherFilter
+ * @param {CenterWords} words
+ * @returns {string}
+ */
 export function absencesEmpty(teacherFilter, words) {
     return teacherFilter ? `No ${word('absence', words)} records for this ${word('teacher', words)} in these dates.` : `No ${word('absence', words)} records in these dates.`;
 }
 
+/**
+ * @param {DateRange | null | undefined} range
+ * @param {unknown} rangeAsked the dates held when Earlier or Later was pressed, or null
+ * @returns {string}
+ */
 export function rangeText(range, rangeAsked) {
     if (!range?.from || !range?.to) return '';
     if (rangeAsked) return 'Loading…';
     return `${shortDate(range.from)} to ${shortDate(range.to)}`;
 }
 
-/** Earlier and Later move the dates held (every absence can be reached, not only this month's). */
+/**
+ * Earlier and Later move the dates held (every absence can be reached, not only this month's).
+ * @param {DateRange | null | undefined} range
+ * @param {CenterWords} words
+ */
 export function rangeMoves(range, words) {
     if (!isDate(range?.from) || !isDate(range?.to)) return null;
     const absence = word('absence', words);
     return {
-        earlierLabel: `Show the ${absence} records before ${shortDate(range.from)}`,
-        laterLabel: `Show the ${absence} records after ${shortDate(range.to)}`
+        // isDate has just said both are there.
+        earlierLabel: `Show the ${absence} records before ${shortDate(/** @type {DateRange} */ (range).from)}`,
+        laterLabel: `Show the ${absence} records after ${shortDate(/** @type {DateRange} */ (range).to)}`
     };
 }
 
+/**
+ * @param {Absence | null | undefined} a
+ * @param {readonly Teacher[]} teachers
+ * @param {CenterWords} words
+ * @returns {string}
+ */
 export function removeLabel(a, teachers, words) {
     return a ? `Remove ${teacherName(teachers, a.teacherId)}'s ${word('absence', words)} on ${shortDate(a.date)}` : '';
 }
@@ -168,6 +257,10 @@ export function removeLabel(a, teachers, words) {
 /**
  * The editor's head (U7): a new one is "Record absence"; one being changed is named by its
  * teacher, with what it is and its date on the kind line, as it is saved (not as being typed).
+ * @param {Absence | null | undefined} a
+ * @param {readonly Teacher[]} teachers
+ * @param {CenterWords} words
+ * @returns {{ title: string, kindLine: string, closeLabel: string }}
  */
 export function recordHead(a, teachers, words) {
     const absence = word('absence', words);
@@ -176,7 +269,15 @@ export function recordHead(a, teachers, words) {
     return { title: name, kindLine: `Change ${absence} · ${shortDate(a.date)}`, closeLabel: `Close ${name}'s ${absence}` };
 }
 
-/** What Record absence's teacher box shows: what is typed, or the teacher chosen (an inactive one said so). */
+/**
+ * What Record absence's teacher box shows: what is typed, or the teacher chosen (an inactive one said so).
+ * @param {string | null} recordSearch
+ * @param {Id} id
+ * @param {Id | null | undefined} editingId
+ * @param {readonly Teacher[]} teachers
+ * @param {DateText} date
+ * @returns {string}
+ */
 export function recordSearchShown(recordSearch, id, editingId, teachers, date) {
     if (recordSearch !== null) return recordSearch;
     // An absence held with no teacher shows as such, rather than as an empty box.
@@ -185,7 +286,12 @@ export function recordSearchShown(recordSearch, id, editingId, teachers, date) {
     return `${teacherName(teachers, id)}${inactive ? ' (inactive)' : ''}`;
 }
 
-/** Record absence's form: `f` as the admin has it, `rec` its editor, `teacher` its teacher field (comboSource). */
+/**
+ * Record absence's form: `f` as the admin has it, `rec` its editor, `teacher` its teacher field (comboSource).
+ * @param {AbsenceForm} f
+ * @param {RecordEditor} rec
+ * @param {{ reasons: readonly string[], words: CenterWords, teacher: unknown, editingId: Id | null | undefined }} options
+ */
 export function recordFormView(f, rec, { reasons, words, teacher, editingId }) {
     return {
         teacherLabel: `${Word('teacher', words)} (required)`,
@@ -206,6 +312,10 @@ export function recordFormView(f, rec, { reasons, words, teacher, editingId }) {
     };
 }
 
+/**
+ * @param {CenterWords} words
+ * @returns {string}
+ */
 export function filterNoMatches(words) {
     return `No ${word('teachers', words)} match.`;
 }

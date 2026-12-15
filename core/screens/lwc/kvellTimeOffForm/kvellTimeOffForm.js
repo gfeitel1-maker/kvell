@@ -1,3 +1,6 @@
+// @ts-check
+/** @import { DateText, TimeText } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
 import { word } from 'c/kvellWords';
 
@@ -6,6 +9,15 @@ import { word } from 'c/kvellWords';
  * nothing and shows no staff names, schedules or center data (FORM-2); it asks only for the fields
  * below (FORM-1) and hands them to sendRequest, which the host supplies (kvellTimeOffPage calls
  * Kvell's Apex; the preview pretends). The server checks every field again (FORM-4).
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ email: string, kind: string, firstDay: DateText, lastDay: DateText, wholeDay: boolean, start: TimeText, end: TimeText, note: string, extra: string }} TimeOffForm
+ *   the form as the teacher has it: '' for a field not filled in
+ * @typedef {{ email?: string, kind?: string, firstDay?: string, lastDay?: string, times?: string, note?: string, [field: string]: string | undefined }} FormErrors
+ *   each field's error, keyed as the server keys them (FORM-4)
+ * @typedef {{ email: string, kind: string, firstDay: DateText, lastDay: DateText, wholeDay: boolean, startTime: TimeText | null, endTime: TimeText | null, note: string, extra: string, elapsedMs: number }} SentRequest
+ *   what is handed to sendRequest
+ * @typedef {{ outcome?: string, errors?: FormErrors }} SendAnswer the server's answer: 'sent', 'check' (with errors) or one of PROBLEMS
  */
 
 export const MAX_NOTE = 1000;
@@ -14,6 +26,7 @@ const DAYS_BACK = 7;
 const DAYS_AHEAD = 366;
 const MAX_SPAN_DAYS = 60;
 const ADDRESS = /^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\]+\.[A-Za-z]{2,}$/;
+/** @type {readonly (keyof TimeOffForm | 'times')[]} */
 const ORDER = ['email', 'kind', 'firstDay', 'lastDay', 'times', 'note'];
 
 /** What the page says when a request isn't taken. One sentence each, the same for any address (FORM-5). */
@@ -33,15 +46,24 @@ const KINDS = [
     { key: 'other', label: 'Other' }
 ];
 
-/** yyyy-mm-dd for a date in the browser's own day. */
+/**
+ * yyyy-mm-dd for a date in the browser's own day.
+ * @param {Date} date
+ * @returns {DateText}
+ */
 function isoDay(date) {
-    const pad = (n) => String(n).padStart(2, '0');
+    const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** Days from a to b, both yyyy-mm-dd; NaN if either isn't a real date. */
+/**
+ * Days from a to b, both yyyy-mm-dd; NaN if either isn't a real date.
+ * @param {string | null | undefined} a
+ * @param {string | null | undefined} b
+ * @returns {number}
+ */
 function daysBetween(a, b) {
-    const at = (s) => {
+    const at = (/** @type {string | null | undefined} */ s) => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(s ?? '')) return NaN;
         const d = new Date(`${s}T00:00:00Z`);
         return d.toISOString().slice(0, 10) === s ? d.getTime() : NaN;
@@ -49,15 +71,25 @@ function daysBetween(a, b) {
     return Math.round((at(b) - at(a)) / 86400000);
 }
 
-/** Minutes after midnight for hh:mm on a 5-minute mark (R11), or null. */
+/**
+ * Minutes after midnight for hh:mm on a 5-minute mark (R11), or null.
+ * @param {string | null | undefined} value
+ * @returns {number | null}
+ */
 function minutes(value) {
     const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value ?? '');
     if (!m || Number(m[2]) % 5 !== 0) return null;
     return Number(m[1]) * 60 + Number(m[2]);
 }
 
-/** The fields to fix, in plain words, keyed as the server keys them (FORM-4). Empty means it can go. */
+/**
+ * The fields to fix, in plain words, keyed as the server keys them (FORM-4). Empty means it can go.
+ * @param {Readonly<TimeOffForm>} form
+ * @param {DateText} today
+ * @returns {FormErrors}
+ */
 export function checkForm(form, today) {
+    /** @type {FormErrors} */
     const errors = {};
     const email = (form.email ?? '').trim();
     if (!email) errors.email = 'Enter your email address.';
@@ -85,14 +117,25 @@ export function checkForm(form, today) {
 const EMPTY = Object.freeze({ email: '', kind: '', firstDay: '', lastDay: '', wholeDay: true, start: '', end: '', note: '', extra: '' });
 
 export default class KvellTimeOffForm extends LightningElement {
-    /** (request) => Promise<{ outcome, errors }>: sends one request (KvellTimeOffForm.send). */
+    /**
+     * (request) => Promise<{ outcome, errors }>: sends one request (KvellTimeOffForm.send).
+     * @type {((request: SentRequest) => Promise<SendAnswer | null | undefined>) | undefined}
+     */
     @api sendRequest;
-    /** The center's words, if a host has them; the public page has none, so Kvell's own are used. */
+    /**
+     * The center's words, if a host has them; the public page has none, so Kvell's own are used.
+     * @type {CenterWords}
+     */
     @api words;
-    /** Today as yyyy-mm-dd; the browser's own day when not given. */
+    /**
+     * Today as yyyy-mm-dd; the browser's own day when not given.
+     * @type {DateText | undefined}
+     */
     @api today;
 
+    /** @type {TimeOffForm} */
     form = { ...EMPTY };
+    /** @type {FormErrors} */
     errors = {};
     problem = '';
     status = '';
@@ -135,9 +178,11 @@ export default class KvellTimeOffForm extends LightningElement {
     renderedCallback() {
         if (!this.focusTitle) return;
         this.focusTitle = false;
-        this.template.querySelector('h1')?.focus();
+        // The form uses shadow DOM, so its template is there.
+        /** @type {ShadowRoot} */ (this.template).querySelector('h1')?.focus();
     }
 
+    /** @param {{ target: { dataset: { field: keyof TimeOffForm }, type: string, checked: boolean, value: string } }} event a field (data-field) */
     edit(event) {
         const { field } = event.target.dataset;
         const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
@@ -149,11 +194,13 @@ export default class KvellTimeOffForm extends LightningElement {
         }
     }
 
+    /** @param {{ target: { value: string } }} event one of the kinds */
     chooseKind(event) {
         this.form = { ...this.form, kind: event.target.value };
         if (this.errors.kind) this.errors = Object.fromEntries(Object.entries(this.errors).filter(([key]) => key !== 'kind'));
     }
 
+    /** @param {Event} event the form's submit */
     async submit(event) {
         event.preventDefault();
         if (this.sending) return;
@@ -179,7 +226,8 @@ export default class KvellTimeOffForm extends LightningElement {
         this.sending = true;
         this.status = 'Sending your request…';
         try {
-            const answer = await this.sendRequest(request);
+            // Every host gives one (kvellTimeOffPage, the preview); with none, the call throws and is caught below as not sent.
+            const answer = await /** @type {(request: SentRequest) => Promise<SendAnswer | null | undefined>} */ (this.sendRequest)(request);
             if (answer?.outcome === 'sent') {
                 this.sent = true;
                 this.focusTitle = true;
@@ -189,7 +237,8 @@ export default class KvellTimeOffForm extends LightningElement {
                 this.status = '';
                 this.focusFirstError();
             } else {
-                this.problem = PROBLEMS[answer?.outcome] ?? PROBLEMS.failed;
+                // Looked up by name: an outcome not listed (or none) gives undefined, so failed.
+                this.problem = /** @type {Record<string, string>} */ (PROBLEMS)[/** @type {string} */ (answer?.outcome)] ?? PROBLEMS.failed;
                 this.status = '';
             }
         } catch {
@@ -202,7 +251,9 @@ export default class KvellTimeOffForm extends LightningElement {
 
     focusFirstError() {
         const first = ORDER.find((key) => this.errors[key]);
-        Promise.resolve().then(() => this.template.querySelector(`[data-error-for="${first}"]`)?.focus());
+        // The form uses shadow DOM, so its template is there. The kinds carry their own ids (kind-sick…), so
+        // there is no [data-error-for="kind"]: with no kind chosen, focus stays where it was (a follow-up).
+        Promise.resolve().then(() => /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-error-for="${first}"]`))?.focus());
     }
 
     startAgain() {
