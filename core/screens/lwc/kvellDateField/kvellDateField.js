@@ -277,6 +277,7 @@ export default class KvellDateField extends LightningElement {
         this.open = false;
         window.removeEventListener('scroll', this.closeOnScroll, true);
         window.removeEventListener('resize', this.placeOnResize);
+        // The template is this component's shadow root.
         if (toBox) /** @type {ShadowRoot} */ (this.template).querySelector('input')?.focus();
     }
 
@@ -288,18 +289,23 @@ export default class KvellDateField extends LightningElement {
     renderedCallback() {
         if (this.focusDay && this.open) {
             this.focusDay = false;
+            // The template is this component's shadow root; a day is a button.
             /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`.day[data-value="${this.active}"]`))?.focus();
         }
     }
 
-    /** Clicks in the calendar keep focus where it is, so the calendar doesn't close under the click. */
-    /** @param {Event} event */
+    /**
+     * Clicks in the calendar keep focus where it is, so the calendar doesn't close under the click.
+     * @param {Event} event
+     */
     holdFocus(event) {
         event.preventDefault();
     }
 
-    /** Focus leaving the field and its calendar closes the calendar. */
-    /** @param {FocusEvent} event */
+    /**
+     * Focus leaving the field and its calendar closes the calendar.
+     * @param {FocusEvent} event
+     */
     leave(event) {
         // Focus moves to an element, or to nothing.
         const to = /** @type {Node | null} */ (event.relatedTarget);

@@ -45,8 +45,10 @@ const HELD = {
     messageTemplate: 'messageTemplates', calendarEvent: 'calendarEvents'
 };
 
-/** HIST-20: what each kind of Kvell's drafts is about, as its wording is named ("Kvell's wording for a change"). */
-/** @type {Record<string, string>} */
+/**
+ * HIST-20: what each kind of Kvell's drafts is about, as its wording is named ("Kvell's wording for a change").
+ * @type {Record<string, string>}
+ */
 const WORDING_NAMES = { change: 'a change', update: 'another change, after one was sent', back: 'a day back to how it was' };
 
 /**
@@ -92,8 +94,10 @@ export function partsOf(change) {
 
 /** @type {(list: readonly { id?: Id, name?: string | null }[] | null | undefined, id: unknown) => string} */
 const nameOf = (list, id) => (list ?? []).find((x) => x.id === id)?.name?.trim() || '(no name)';
-/** Where a cover is: the place it staffs, its special program's name, else its room's (DATA-31, R29). */
-/** @type {(r: Fields, data: Records | null | undefined) => string} */
+/**
+ * Where a cover is: the place it staffs, its special program's name, else its room's (DATA-31, R29).
+ * @type {(r: Fields, data: Records | null | undefined) => string}
+ */
 const placeOf = (r, data) => placeName(data, coverPlaceId(r));
 
 /**
