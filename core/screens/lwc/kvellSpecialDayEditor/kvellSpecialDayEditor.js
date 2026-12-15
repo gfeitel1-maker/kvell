@@ -1,3 +1,10 @@
+// @ts-check
+/** @import { Records, Id, DateText, SpecialDay } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
+/** @import { SpecialDayDraft, SpecialDayRecord, SpecialDayErrors } from 'c/kvellCalendarRules' */
+/** @import { Editor, Kept, Sent, Held, Making } from 'c/kvellAutosave' */
+/** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
+/** @import { Values } from 'c/kvellDraft' */
 import { LightningElement, api } from 'lwc';
 import { Word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
@@ -14,6 +21,9 @@ const TIMES = ['openTime', 'closeTime'];
  * The checks every special day gets, on Setup and the Calendar alike (SETUP-6, SETUP-13, SETUP-70):
  * { errors, record }, `record` null while anything is wrong. `sent` are new special days sent from
  * elsewhere and not yet in the records, which count (SETUP-7).
+ * @param {SpecialDayDraft} d
+ * @param {{ data?: Records | null, words?: CenterWords, sent?: SpecialDay[] }} context
+ * @returns {{ errors: SpecialDayErrors, record: SpecialDayRecord | null }}
  */
 export function checkSpecialDay(d, { data, words, sent = [] }) {
     const errors = specialDayProblems(d, { data: data ?? {}, words, others: otherSpecialDays(d, data, sent) });
@@ -24,11 +34,19 @@ export function checkSpecialDay(d, { data, words, sent = [] }) {
 
 // ---------- the host's side: one special day saved as the admin works, the same on both screens ----------
 
+/** @type {(list: readonly Id[] | null | undefined) => Id[]} */
 const sorted = (list) => [...(list ?? [])].sort();
+/** @type {(a: readonly Id[] | null | undefined, b: readonly Id[] | null | undefined) => boolean} */
 const sameList = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+/** @type {(data: Records | null | undefined) => SpecialDay[]} */
 const daysIn = (data) => data?.center?.specialDays ?? [];
 
-/** Where a special day's draft is kept while the admin is away (kvellDraft): by its id, or a new one by where it was added. */
+/**
+ * Where a special day's draft is kept while the admin is away (kvellDraft): by its id, or a new one by where it was added.
+ * @param {{ id?: Id } | null | undefined} draft
+ * @param {string} [where]
+ * @returns {string}
+ */
 export function specialKey(draft, where = '') {
     return `specialDay:${draft?.id ?? `new${where ? `:${where}` : ''}`}`;
 }
@@ -39,13 +57,23 @@ export function specialKey(draft, where = '') {
  * record made twice); a change kept after it is the draft, and goes once the save is answered. `key`
  * is where the editor's draft is kept; `fresh` the draft it would otherwise open on. Returns
  * { saves, st }: `st` null when none of the screen's saves is this editor's.
+ * @param {Saves | null | undefined} saves
+ * @param {string} key
+ * @param {Values} fresh
+ * @returns {{ saves: Saves | null | undefined, st: Editor | null }}
  */
 export function takeBack(saves, key, fresh) {
-    const mine = forget(saves, (about) => about?.key !== key);
+    // An editor's save carries the screen's `key` in its about; a screen's own save carries none, so
+    // it is never this editor's (the cast: Partial<Sent> says just that).
+    const mine = forget(saves, (about) => /** @type {Partial<Sent>} */ (about)?.key !== key);
     if (!waiting(mine)) return { saves, st: null };
-    const back = kept(key);
+    // What is kept under an editor's key is its draft (keep, in kvellAutosave), never something a
+    // screen holds (the cast).
+    const back = /** @type {Kept | null} */ (kept(key));
     letGo(key);
-    const last = waitingFor(mine).at(-1);
+    // One waits (just checked), under this editor's key, so finish sent it and it carries what Sent
+    // says (the cast).
+    const last = /** @type {Sent} */ (waitingFor(mine).at(-1));
     const ed = { draft: back?.draft ?? last.draft, baseline: last.draft };
     return { saves: forget(saves, { key }), st: { ...start(fresh), ed, saves: mine, again: true, status: SAVING } };
 }
@@ -56,22 +84,34 @@ export function takeBack(saves, key, fresh) {
  * not known before), with what was typed after the press, to send now; null when there is none.
  * `lost`: the press was made but the day isn't in the records (refused, or its answer missed), said
  * so the admin checks the list before pressing again.
+ * @param {string} where
+ * @param {Records | null | undefined} data
+ * @returns {{ st: Editor | null, lost: boolean }}
  */
 export function madeSpecial(where, data) {
     const key = specialKey(null, where);
-    const back = kept(key);
+    // What is kept under an editor's key is its draft (keep, in kvellAutosave) (the cast).
+    const back = /** @type {Kept | null} */ (kept(key));
     if (!back?.making) return { st: null, lost: false };
-    const made = madeFrom(back, daysIn(data), (x) => (x.label ?? '').trim() === back.making.name);
+    // Its making was checked just above, and madeFrom asks this at once (the cast).
+    const made = madeFrom(back, daysIn(data), (x) => (x.label ?? '').trim() === /** @type {Making} */ (back.making).name);
     if (!made) return { st: null, lost: true };
     letGo(key);
     const stored = specialDayDraft(made);
     return { st: resume({ draft: { ...back.draft, id: made.id, original: stored.original }, baseline: stored }), lost: false };
 }
 
-/** The editor opened on `held` (or a new day on `date`): a draft kept from before comes back as it was. */
+/**
+ * The editor opened on `held` (or a new day on `date`): a draft kept from before comes back as it was.
+ * @param {SpecialDay | null | undefined} held
+ * @param {DateText | ''} date
+ * @param {string} [where]
+ * @returns {Editor}
+ */
 export function openSpecial(held, date, where = '') {
     const draft = specialDayDraft(held ?? null, date);
-    const back = kept(specialKey(draft, where));
+    // What is kept under an editor's key is its draft (keep, in kvellAutosave) (the cast).
+    const back = /** @type {Kept | null} */ (kept(specialKey(draft, where)));
     return back ? resume(back) : start(draft);
 }
 
@@ -81,6 +121,9 @@ export function openSpecial(held, date, where = '') {
  * it carries the ids known before it, so the day it made is found (SETUP-7: never made twice).
  * `byHand` (a press: Add special day, Try again, Enter on a saved day) also sends a draft held over
  * a refusal or a change made elsewhere.
+ * @param {SpecialEditor} st
+ * @param {{ data?: Records | null, words?: CenterWords, sent?: SpecialDay[], key?: string, byHand?: boolean }} context
+ * @returns {{ st: Editor, change: (object & { token: string }) | null }}
  */
 export function finishSpecial(st, { data, words, sent, key, byHand = false }) {
     const d = st.ed.draft;
@@ -88,7 +131,8 @@ export function finishSpecial(st, { data, words, sent, key, byHand = false }) {
         byHand,
         // Once its press has sent it, changes finished while it is being made go after it (one save at a time).
         explicit: !d.id && !isWaiting(st),
-        check: (draft) => checkSpecialDay(draft, { data, words, sent }),
+        // finish checks the editor's own draft, a special day's (the cast).
+        check: (draft) => checkSpecialDay(/** @type {SpecialDayDraft} */ (draft), { data, words, sent }),
         change: (record) => ({ type: 'saveRecord', kind: 'specialDay', record }),
         // `key`: where its draft is kept, so a refusal answered after the editor closed keeps it there.
         about: { isNew: !d.id, known: idsOf(daysIn(data)), key: key ?? specialKey(d), specialDay: true },
@@ -97,7 +141,12 @@ export function finishSpecial(st, { data, words, sent, key, byHand = false }) {
     });
 }
 
-/** The records hold the day as it was sent: by its id, or a new one by what it is. */
+/**
+ * The records hold the day as it was sent: by its id, or a new one by what it is.
+ * @param {Records | null | undefined} data
+ * @param {{ known?: Set<Id> | null, record: SpecialDayRecord }} about
+ * @returns {boolean}
+ */
 function holds(data, about) {
     const record = about.record;
     return daysIn(data).some((x) => (record.id ? x.id === record.id : !about.known?.has(x.id))
@@ -110,9 +159,14 @@ function holds(data, about) {
  * The answer to one of the editor's saves (SETUP-7, SETUP-42): saved only when Salesforce said yes
  * and the reloaded records hold it. A new day once made (even in part, a room refused) is the one
  * the editor changes from then on, keeping what was typed. `settled` is null for anyone else's answer.
+ * @param {SpecialEditor} st
+ * @param {Answer | null | undefined} value
+ * @param {Records | null | undefined} data
+ * @returns {{ st: Editor, settled: (Settled & Sent & { again: boolean }) | null }}
  */
 export function answerSpecial(st, value, data) {
-    const waited = aboutFor(st?.saves, value);
+    // The editor's saves are all finishSpecial's, so each carries what SpecialSent says (the cast).
+    const waited = /** @type {SpecialSent | null} */ (aboutFor(st?.saves, value));
     if (!waited) return { st, settled: null };
     // What was sent, as the records should now hold it.
     const about = { ...waited, record: specialDayRecord(waited.draft) };
@@ -121,7 +175,8 @@ export function answerSpecial(st, value, data) {
     const id = st.ed.draft.id;
     const held = id && daysIn(data).find((x) => x.id === id);
     const out = answer(st, confirmed, held ? specialDayDraft(held) : undefined);
-    if (!about.isNew || out.st.ed.draft.id) return out;
+    // answer keeps the editor on its own draft, a special day's (the cast).
+    if (!about.isNew || /** @type {SpecialEditor} */ (out.st).ed.draft.id) return out;
     const record = about.record;
     const made = madeBy(daysIn(data), about.known, (x) => x.date === record.date && (x.label ?? '').trim() === record.label);
     if (!made) return out;
@@ -133,6 +188,10 @@ export function answerSpecial(st, value, data) {
 /**
  * SETUP-7, SETUP-42: an answer of yes to a special day's save counts only once the reloaded records
  * hold what was sent; otherwise it is answered as not confirmed.
+ * @param {{ draft: SpecialDayDraft, known?: Set<Id> | null }} about
+ * @param {Answer | null | undefined} value
+ * @param {Records | null | undefined} data
+ * @returns {Answer | null | undefined}
  */
 export function confirmSpecial(about, value, data) {
     if (!value?.ok || holds(data, { ...about, record: specialDayRecord(about.draft) })) return value;
@@ -143,12 +202,19 @@ export function confirmSpecial(about, value, data) {
  * SETUP-7, SETUP-93: the new special days sent and not yet in the records, from any of a screen's
  * saves still waiting (an editor's, one since closed, or a file's days being added: `about.newDays`),
  * each with a stand-in id, so the checks count them and the same day is never sent twice.
+ * @param {readonly (Saves | null | undefined)[]} saveLists
+ * @param {Records | null | undefined} data
+ * @returns {SpecialDay[]}
  */
 export function sentDays(saveLists, data) {
+    /** @type {SpecialDay[]} */
     const out = [];
     let n = 0;
     for (const saves of saveLists) {
-        for (const about of waitingFor(saves)) {
+        // Read as an editor's save (SpecialSent) or a file's days being added (newDays). Not so on the
+        // Calendar: a new program's or placing's save handed to its screen also has isNew and a draft,
+        // read here as a special day's (wiki follow-up 7) (the cast).
+        for (const about of /** @type {Partial<SpecialSent & { newDays: SpecialDayRecord[] }>[]} */ (waitingFor(saves))) {
             n++;
             const records = about?.newDays ?? (about?.isNew && about.draft ? [specialDayRecord(about.draft)] : []);
             records.forEach((record, i) => {
@@ -164,10 +230,14 @@ export function sentDays(saveLists, data) {
  * same: looked for on every reload (by the label sent, not known before) and, once there, adopted.
  * The editor then changes it, held no more, its Add special day gone (SHOW-134); `adopted` tells the
  * screen to send a change typed since.
+ * @param {SpecialEditor | null | undefined} st
+ * @param {Records | null | undefined} data
+ * @returns {SpecialEditor | null | undefined}
  */
 export function adoptSpecial(st, data) {
     if (!st?.making || st.ed?.draft?.id) return st;
-    const made = madeFrom(st, daysIn(data), (x) => (x.label ?? '').trim() === st.making.name);
+    // Its making was checked just above, and madeFrom asks this at once (the cast).
+    const made = madeFrom(st, daysIn(data), (x) => (x.label ?? '').trim() === /** @type {Making} */ (st.making).name);
     if (!made) return st;
     const stored = specialDayDraft(made);
     return {
@@ -182,7 +252,12 @@ export function adoptSpecial(st, data) {
     };
 }
 
-/** The records brought the day being changed: fields not typed in follow them (SHOW-134); a new one made meanwhile is adopted. */
+/**
+ * The records brought the day being changed: fields not typed in follow them (SHOW-134); a new one made meanwhile is adopted.
+ * @param {SpecialEditor | null | undefined} st
+ * @param {Records | null | undefined} data
+ * @returns {SpecialEditor | null | undefined}
+ */
 export function followSpecial(st, data) {
     st = adoptSpecial(st, data);
     const id = st?.ed?.draft?.id;
@@ -191,7 +266,11 @@ export function followSpecial(st, data) {
     return follow(st, specialDayDraft(held), held.label?.trim() || 'Special day');
 }
 
-/** What a field's change may have fixed, so those errors go (SETUP-11, SETUP-93). */
+/**
+ * What a field's change may have fixed, so those errors go (SETUP-11, SETUP-93).
+ * @param {string} field
+ * @returns {string[]}
+ */
 export function clearsFor(field) {
     if (TIMES.includes(field)) return [...TIMES, 'change'];
     if (field === 'date') return ['date', 'change', 'repeatUntil'];
@@ -217,35 +296,55 @@ export function clearsFor(field) {
  * new day is made only by it), Try again, or Enter on a saved day; `cancel` from Cancel; `close` from
  * Close or Escape.
  * Methods: `focusOn('first' | 'error')`.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {Editor & { ed: { draft: SpecialDayDraft }, adopted?: true }} SpecialEditor the editor's state (kvellAutosave's) on a special day's draft (openSpecial); `adopted` once a new day made meanwhile is found
+ * @typedef {Sent & { draft: SpecialDayDraft, isNew: boolean, known: Set<Id>, key: string, specialDay: true }} SpecialSent
+ *   what each of the editor's saves carries: finish's (Sent), and finishSpecial's about
+ * @typedef {'date' | 'label' | 'openTime' | 'closeTime' | 'repeatUntil'} TextField a field typed or chosen as text (data-special)
  */
 export default class KvellSpecialDayEditor extends LightningElement {
+    /** @type {Records | undefined} */
     @api data;
+    /** @type {CenterWords | undefined} */
     @api words;
+    /** @type {DateText | undefined} */
     @api today;
     @api dateFixed = false;
+    /** @type {Held} */
     @api held = '';
+    /** @type {SpecialDayDraft | undefined} */
     @api draft;
+    /** @type {SpecialDayErrors} */
     _errors = NO_ERRORS;
 
+    /** @returns {SpecialDayErrors} */
     @api
     get errors() {
         return this._errors;
     }
+    /** @param {SpecialDayErrors | null | undefined} value */
     set errors(value) {
         this._errors = value ?? NO_ERRORS;
     }
 
-    /** Focus its first field (the date, or the name when the date is fixed), or the first thing to fix. */
+    /**
+     * Focus its first field (the date, or the name when the date is fixed), or the first thing to fix.
+     * @param {'first' | 'error'} what
+     */
     @api
     focusOn(what) {
         const target = what === 'error'
             ? '[aria-invalid="true"], [data-invalid="true"], .focus-error'
             : this.dateFixed ? '[data-special="label"]' : '[data-special="date"]';
-        this.template.querySelector(target)?.focus();
+        // The template is this component's shadow root, and the selectors name fields and an error
+        // line, each focusable (the casts).
+        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(target))?.focus();
     }
 
     get d() {
-        return this.draft;
+        // The hosts draw the editor only with a draft (the cast).
+        return /** @type {SpecialDayDraft} */ (this.draft);
     }
 
     get title() {
@@ -276,7 +375,10 @@ export default class KvellSpecialDayEditor extends LightningElement {
         return this.usualTime('closeTime');
     }
 
-    /** What a blank time stands for: the center's, or its rooms' own; "Usual time" when those differ. */
+    /**
+     * What a blank time stands for: the center's, or its rooms' own; "Usual time" when those differ.
+     * @param {'openTime' | 'closeTime'} key
+     */
     usualTime(key) {
         const usual = this.data?.center?.[key];
         const rooms = this.data?.rooms ?? [];
@@ -315,6 +417,7 @@ export default class KvellSpecialDayEditor extends LightningElement {
         const chosen = new Set(this.d.roomIds);
         const active = sortPlaces(all.filter((r) => r.active !== false)).map((r) => r.id);
         const others = [...chosen].filter((id) => !active.includes(id));
+        /** @type {(id: Id) => string} */
         const name = (id) => nameOf(all.find((r) => r.id === id));
         // The group's error marks its first box, so focus lands there and the error is read with it.
         return [...active, ...others].map((id, i) => ({
@@ -332,6 +435,7 @@ export default class KvellSpecialDayEditor extends LightningElement {
 
     /** aria-describedby for the name and the change: its error, if any (time and date fields hold their own). */
     get described() {
+        /** @type {(k: keyof SpecialDayErrors) => string | null} */
         const ids = (k) => (this.errors[k] ? `special-${k}-error` : null);
         return { label: ids('label'), change: ids('change') };
     }
@@ -357,43 +461,53 @@ export default class KvellSpecialDayEditor extends LightningElement {
         return !this.d.id;
     }
 
-    /** The draft changed: the host keeps it and drops the errors it may have fixed. */
+    /**
+     * The draft changed: the host keeps it and drops the errors it may have fixed.
+     * @param {keyof SpecialDayDraft} field
+     * @param {unknown} value
+     */
     edit(field, value) {
         this.dispatchEvent(new CustomEvent('draftchange', { detail: { draft: { ...this.d, [field]: value }, clears: clearsFor(field) } }));
     }
 
+    /**
+     * @param {boolean} [focus]
+     * @param {boolean} [byHand]
+     */
     finish(focus = false, byHand = false) {
         this.dispatchEvent(new CustomEvent('finish', { detail: { focus, byHand } }));
     }
 
-    /** A key typed in the name: kept, not sent. */
+    /** @param {{ target: { dataset: { special: 'label' }, value: string } }} event a key typed in the name: kept, not sent */
     typeField(event) {
         this.edit(event.target.dataset.special, event.target.value);
     }
 
-    /** The name left (its change), or a date or time read: the change is finished. */
+    /** @param {{ target: { dataset: { special: TextField }, value: string } }} event the name left (its change), or a date or time read: the change is finished */
     finishField(event) {
         const { special } = event.target.dataset;
         if (event.target.value !== this.d[special]) this.edit(special, event.target.value);
         this.finish();
     }
 
-    /** Closed, or other hours: kept as the choice moves (arrow keys step through it); saved once the choice is left. */
+    /** @param {{ target: { value: 'closed' | 'hours' } }} event closed, or other hours: kept as the choice moves (arrow keys step through it); saved once the choice is left */
     chooseClosed(event) {
         this.edit('closed', event.target.value === 'closed');
     }
 
+    /** @param {{ currentTarget: Node, relatedTarget: Node | null }} event focus leaving the What changes choice, to an element or to nothing */
     leaveChange(event) {
         if (event.currentTarget.contains(event.relatedTarget)) return;
         this.finish();
     }
 
+    /** @param {{ target: { checked: boolean } }} event the repeat tick */
     toggleRepeat(event) {
         this.edit('repeats', event.target.checked);
         this.finish();
     }
 
-    /** A room ticked or unticked: what it changes, and whether the date already closes those rooms, are judged again. */
+    /** @param {{ target: { dataset: { id: Id }, checked: boolean } }} event a room ticked or unticked: what it changes, and whether the date already closes those rooms, are judged again */
     toggleRoom(event) {
         const { id } = event.target.dataset;
         const rooms = this.d.roomIds.filter((r) => r !== id);
@@ -401,14 +515,20 @@ export default class KvellSpecialDayEditor extends LightningElement {
         this.finish();
     }
 
-    /** Enter in the name finishes it at once, focus going to anything left to fix. */
+    /**
+     * Enter in the name finishes it at once, focus going to anything left to fix.
+     * @param {KeyboardEvent} event
+     */
     nameKey(event) {
         if (event.key !== 'Enter') return;
         event.preventDefault();
         this.finish(true, !this.isNew);
     }
 
-    /** Escape (no list or calendar open inside) closes it, as Close does: what can be saved is, the rest kept. */
+    /**
+     * Escape (no list or calendar open inside) closes it, as Close does: what can be saved is, the rest kept.
+     * @param {KeyboardEvent} event
+     */
     editorKey(event) {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
