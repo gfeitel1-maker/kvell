@@ -66,6 +66,7 @@ export function cancels(text) {
  */
 function span(request) {
     const first = request.startDate || request.endDate;
+    // first is one of the two dates, so at least one is there.
     return first ? [first, /** @type {DateText} */ (request.endDate || request.startDate)] : null;
 }
 

@@ -27,6 +27,7 @@ export const STATUSES = [
  * Where a request came from, in words; the teacher form in the center's word for teacher (D48).
  * @type {(source: string | null | undefined, words?: Records['words']) => string}
  */
+// Looked up by name: a source not listed (or none) gives undefined, so 'Pasted'.
 export const sourceLabel = (source, words) => /** @type {Record<string, string>} */ ({ email: 'Forwarded by email', paste: 'Pasted', upload: 'From a file', form: `${Word('teacher', words)} form` })[/** @type {string} */ (source)] ?? 'Pasted';
 /** @type {(key: string | null | undefined) => string} */
 export const statusLabel = (key) => STATUSES.find((s) => s.key === key)?.label ?? 'New';

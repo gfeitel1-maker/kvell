@@ -54,6 +54,7 @@ export default class KvellWhoOpens extends LightningElement {
         if (!value || !(value.token in this.waiting)) return;
         const { [value.token]: answered, ...rest } = this.waiting; // eslint-disable-line no-unused-vars
         this.waiting = rest;
+        // A refusal carries Salesforce's words; with none, refused stays empty and no problem shows.
         if (!value.ok) this.refused = /** @type {string} */ (value.error);
         this.status = Object.keys(rest).length ? 'Saving…' : value.ok && !this.refused ? 'Saved.' : '';
     }
@@ -120,6 +121,7 @@ export default class KvellWhoOpens extends LightningElement {
         const { everyone } = this;
         const asked = Object.fromEntries(Object.values(this.waiting).filter((w) => w.id).map((w) => [w.id, w.opens]));
         return this.ready.people
+            // A person with no `how` has no note: NOTES has no entry for null or undefined.
             .map((p) => {
                 const fixed = FIXED.includes(p.how);
                 return { id: p.id, name: p.name, fixed, note: NOTES[/** @type {string} */ (p.how)] ?? '', opens: fixed || (asked[p.id] ?? Boolean(p.how)), gone: p.how === 'gone', can: p.opens };

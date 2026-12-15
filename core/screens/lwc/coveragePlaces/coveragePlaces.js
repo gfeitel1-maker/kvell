@@ -46,11 +46,13 @@ export function nameOf(place) {
  * @returns {Map<Id, Place>}
  */
 export function placesById(data) {
+    // has() just said it is there.
     if (data && typeof data === 'object' && placesCache.has(data)) return /** @type {Map<Id, Place>} */ (placesCache.get(data));
     /** @type {Map<Id, Place>} */
     const places = new Map((data?.rooms ?? []).map((r) => [r.id, { ...r, kind: 'room' }]));
     for (const p of data?.programs ?? []) {
         if (places.has(p.id)) continue;
+        // A program came from data, so data is there.
         const where = programWhere(/** @type {Records} */ (data), p);
         places.set(p.id, {
             id: p.id,
