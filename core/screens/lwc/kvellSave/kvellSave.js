@@ -53,7 +53,10 @@ import { BEFORE, AFTER, windowAround, centeredOn } from 'c/coverageHeld';
 export { BEFORE, AFTER, windowAround, centeredOn };
 export const NOTHING_TO_UNDO = 'Nothing to undo.';
 
-/** @type {readonly (string | undefined)[]} */
+/**
+ * undefined is in the type so `includes(change?.type)` can ask with no change, or one with no type: it is never listed.
+ * @type {readonly (string | undefined)[]}
+ */
 const CHANGES = ['addCover', 'standIn', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'whoOpens', 'undo'];
 
 /** @type {number} */

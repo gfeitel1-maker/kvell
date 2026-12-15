@@ -102,12 +102,13 @@ export default class KvellHistory extends LightningElement {
     }
 
     previousDay() {
-        // Offered only with a day shown.
+        // Always offered, with no check of its own: every host gives today before the frame draws a
+        // screen (it waits for the records), so a day is shown. With none, addDays throws "Not a date".
         this.goTo(addDays(/** @type {DateText} */ (this.day), -1));
     }
 
     nextDay() {
-        // Offered only with a day shown.
+        // Offered only with a day shown (canGoNext).
         this.goTo(addDays(/** @type {DateText} */ (this.day), 1));
     }
 
@@ -128,8 +129,10 @@ export default class KvellHistory extends LightningElement {
         this.ask();
     }
 
-    /** Arrow keys move the choice along the chips (a radio group), Home and End to either end. */
-    /** @param {KeyboardEvent & { currentTarget: HTMLElement }} event */
+    /**
+     * Arrow keys move the choice along the chips (a radio group), Home and End to either end.
+     * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
+     */
     moveChoice(event) {
         moveAlong(event);
     }
