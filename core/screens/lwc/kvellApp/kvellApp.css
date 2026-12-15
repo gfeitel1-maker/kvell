@@ -25,8 +25,9 @@
     margin-top: var(--kv-space-4);
 }
 
-/* Only on a phone (below 600px): the Menu button in the top bar, and the menu's own head. */
-.menu-button {
+/* Only on a phone (below 600px): Kvell's mark and the Menu button in the top bar, and the menu's own head. */
+.menu-button,
+.toolbar-mark {
     display: none;
 }
 
@@ -467,6 +468,11 @@
         display: inline-flex;
         align-items: center;
         gap: var(--kv-space-2);
+    }
+
+    .toolbar-mark {
+        display: inline-block;
+        height: var(--kv-space-5);
     }
 
     .title {

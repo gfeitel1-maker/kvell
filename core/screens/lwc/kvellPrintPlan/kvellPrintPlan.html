@@ -1,5 +1,7 @@
 <template>
     <article lwc:if={view} class="print" aria-label="Daily plan">
+        <!-- Kvell's logo, small, heads the plan (D173). -->
+        <c-kvell-logo class="print-logo"></c-kvell-logo>
         <h1 class="title">{view.title}</h1>
         <p lwc:if={view.dayNote} class="scope" data-note="programs-only">{view.dayNote}</p>
         <template lwc:if={view.note}>
@@ -34,6 +36,7 @@
     </article>
     <!-- SETUP-76: the whole day on one page. -->
     <article lwc:if={sheet} class="print sheet" aria-label="Day summary">
+        <c-kvell-logo class="print-logo"></c-kvell-logo>
         <h1 class="title">{sheet.title}</h1>
         <header class="page-head">
             <p lwc:if={sheet.center} class="center-name">{sheet.center}</p>
