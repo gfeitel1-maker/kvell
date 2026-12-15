@@ -1,5 +1,7 @@
 <template>
     <nav class="nav kv-card kv-surface" aria-label="Screens">
+        <!-- Kvell's logo heads the list of screens (D173). -->
+        <c-kvell-logo class="brand"></c-kvell-logo>
         <template for:each={rows} for:item="item">
             <template lwc:if={item.separator}>
                 <span key={item.key} class="sep" role="separator"></span>

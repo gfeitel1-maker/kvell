@@ -106,6 +106,9 @@
             "c/kvellLocations": [
                 "./core/screens/lwc/kvellLocations/kvellLocations.js"
             ],
+            "c/kvellLogo": [
+                "./core/screens/lwc/kvellLogo/kvellLogo.js"
+            ],
             "c/kvellMessageWording": [
                 "./core/screens/lwc/kvellMessageWording/kvellMessageWording.js"
             ],
