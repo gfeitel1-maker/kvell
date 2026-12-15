@@ -1,3 +1,7 @@
+// @ts-check
+/** @import { Records, Teacher, LeaveRequest, Id, DateText } from 'kvell/types' */
+/** @import { RequestDraft } from 'c/kvellAcceptPlan' */
+/** @import { Editor } from 'c/kvellAutosave' */
 import { openWeekdays, activeOn } from 'c/kvellRules';
 import { word, Word } from 'c/kvellWords';
 import { readRequest, requestReason } from 'c/kvellDates';
@@ -15,6 +19,14 @@ import { STATUSES, sourceLabel, statusLabel, errorsOf, teacherName, errorView, h
  * functions of what they are given; the screen (kvellLeave) holds the state, sends and says.
  *
  * `ctx` is what most of them read: { teachers, words, reasonNames, requests, timeZone }.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ teachers: readonly Teacher[], words: Records['words'], reasonNames: readonly string[], requests: LeaveRequest[], timeZone?: string }} Ctx
+ * @typedef {'new' | 'setAside' | 'done'} Tab a tab of the list
+ * @typedef {{ record: { id: Id, [field: string]: unknown }, about: { saying: string, refusal: string } }} Decision
+ *   a change the admin's choice sends, with what is said once it is answered (or refused)
+ * @typedef {{ key: string, label: string, className: string }} NoteAction
+ * @typedef {{ text: string, source: string, fileName: string, error: string, errorField: string }} AddBox Add request's box
  */
 
 export const MAX_TEXT = 32000;
@@ -22,31 +34,53 @@ export const MAX_FILE_BYTES = 1024 * 1024;
 export const UNCHECKED = 'From the message. Please check.';
 export const SCATTERED = 'The message mentions other days too. Only the first is filled in.';
 
-/** How a tab's requests read in the count line above the list ("2 new requests", "1 request set aside", "3 requests done"). */
+/**
+ * How a tab's requests read in the count line above the list ("2 new requests", "1 request set aside", "3 requests done").
+ * @type {Record<Tab, [string, string]>}
+ */
 const STATUS_COUNT = { new: ['new ', ''], setAside: ['', ' set aside'], done: ['', ' done'] };
 
-/** What a tab with no requests says (D155). */
+/**
+ * What a tab with no requests says (D155).
+ * @type {Record<Tab, string>}
+ */
 const STATUS_EMPTY = { new: 'No new requests.', setAside: 'No requests set aside.', done: 'No requests done yet.' };
 
 /**
  * The tab a request is listed under (LEAVE-77, D155): New for a new one or one with a status Kvell
  * doesn't know (as Today counts them, D65), Set aside, or Done for one accepted or replaced.
+ * @param {LeaveRequest} request
+ * @returns {Tab}
  */
 export function tabOf(request) {
     if (isNew(request)) return 'new';
     return request.status === 'setAside' ? 'setAside' : 'done';
 }
 
+/**
+ * @param {Id} id
+ * @returns {string}
+ */
 export function requestKey(id) {
     return `leave:request:${id}`;
 }
 
-/** The center's absence reasons once each, trimmed, in its order: what a request's reason is chosen from (D99). */
+/**
+ * The center's absence reasons once each, trimmed, in its order: what a request's reason is chosen from (D99).
+ * @param {readonly string[]} reasons
+ * @returns {string[]}
+ */
 export function reasonNamesOf(reasons) {
     return [...new Set(reasons.map((r) => r.trim()))];
 }
 
-/** A request's reason in a row's tag or a panel's kind line: "No reason yet" when there is none. */
+/**
+ * A request's reason in a row's tag or a panel's kind line: "No reason yet" when there is none.
+ * @param {LeaveRequest} request
+ * @param {readonly string[]} reasonNames
+ * @param {Records['words']} words
+ * @returns {string}
+ */
 export function reasonTag(request, reasonNames, words) {
     return requestReason(request, reasonNames).reason || `No ${word('reason', words)} yet`;
 }
@@ -56,12 +90,19 @@ export function reasonTag(request, reasonNames, words) {
  * and reason): only a teacher active on its first day is matched (LEAVE-1, R5); "to close" ends at the center's closing
  * time (LEAVE-3); the reason is the closest of the center's own (LEAVE-70). Whether the text lists
  * separate days is shown from the text, never saved.
+ * @param {string | null | undefined} text
+ * @param {DateText} day
+ * @param {Records | null | undefined} data
+ * @param {readonly string[]} reasonNames
  */
 export function readFrom(text, day, data, reasonNames) {
     const teachers = data?.teachers ?? [];
+    /** @type {(pool: Teacher[]) => ReturnType<typeof readRequest>} */
     const read = (pool) => readRequest(text, day, pool, data?.center?.closeTime, openWeekdays(data?.center), reasonNames);
     const guess = read(teachers.filter((t) => t.active !== false));
-    delete guess.scattered;
+    // Whether the text lists separate days is shown from it, never saved, so it goes (the cast: what
+    // readRequest gives always has it).
+    delete /** @type {{ scattered?: boolean }} */ (guess).scattered;
     // R5 (D153): matched only when active on the request's own first day (else the day it counts from).
     // With no such single match (an address a former teacher shared, say), matched again over only
     // those active that day.
@@ -71,7 +112,11 @@ export function readFrom(text, day, data, reasonNames) {
     return guess;
 }
 
-/** A forwarded email not yet read here: one that arrived with only its text and is still to process (LEAVE-52). */
+/**
+ * A forwarded email not yet read here: one that arrived with only its text and is still to process (LEAVE-52).
+ * @param {LeaveRequest} r
+ * @returns {boolean}
+ */
 export function isUnread(r) {
     const unread = r.source === 'email' && r.checked !== true && (r.status === 'new' || r.status === 'setAside');
     return unread && !(r.teacherId || r.startDate || r.endDate || r.start || r.end || r.reason || r.kind);
@@ -81,14 +126,20 @@ export function isUnread(r) {
  * The day a request's words ("tomorrow") count from when its email gives no date: for a forwarded
  * email the day it arrived, in the center's time zone, so its reading never moves from day to day;
  * otherwise today.
+ * @param {LeaveRequest | null | undefined} r
+ * @param {DateText} today
+ * @param {string | null | undefined} timeZone
+ * @returns {DateText}
  */
 export function readingDay(r, today, timeZone) {
     if (r?.source !== 'email' || typeof r.added !== 'string') return today;
     if (isDate(r.added)) return r.added;
     const at = new Date(r.added);
     if (Number.isNaN(at.getTime())) return today;
+    /** @type {(zone: string) => DateText} */
     const day = (zone) => {
-        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at).map((p) => [p.type, p.value]));
+        // Asked for year, month and day, the parts have each (the cast).
+        const parts = /** @type {{ year: string, month: string, day: string }} */ (Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at).map((p) => [p.type, p.value])));
         return `${parts.year}-${parts.month}-${parts.day}`;
     };
     try {
@@ -98,17 +149,32 @@ export function readingDay(r, today, timeZone) {
     }
 }
 
+/**
+ * @param {LeaveRequest} request
+ * @param {readonly Teacher[]} teachers
+ * @param {Records['words']} words
+ * @returns {string}
+ */
 export function whoOf(request, teachers, words) {
     if (request.teacherId) return teacherName(teachers, request.teacherId);
     return request.from?.trim() ? `${request.from.trim()} (no ${word('teacher', words)} matched)` : `No ${word('teacher', words)} matched`;
 }
 
-/** "Ana Example's request" (or "The request" with no teacher matched), for the status line. */
+/**
+ * "Ana Example's request" (or "The request" with no teacher matched), for the status line.
+ * @param {LeaveRequest | null | undefined} r
+ * @param {readonly Teacher[]} teachers
+ * @returns {string}
+ */
 export function requestName(r, teachers) {
     return r?.teacherId ? `${teacherName(teachers, r.teacherId)}'s request` : 'The request';
 }
 
-/** The requests shown: undated first (they need reading), then by first day. */
+/**
+ * The requests shown: undated first (they need reading), then by first day.
+ * @param {Ctx} ctx
+ * @param {{ statusFilter: Tab, chosenId: Id | null | undefined, adding: boolean }} shown
+ */
 export function requestRows(ctx, { statusFilter, chosenId, adding }) {
     return ctx.requests
         .filter((r) => tabOf(r) === statusFilter)
@@ -128,35 +194,57 @@ export function requestRows(ctx, { statusFilter, chosenId, adding }) {
         });
 }
 
-/** What the list is showing, above it: "2 new requests", "1 request set aside", "3 requests done". */
+/**
+ * What the list is showing, above it: "2 new requests", "1 request set aside", "3 requests done".
+ * @param {number} n
+ * @param {Tab} statusFilter
+ * @returns {string}
+ */
 export function requestsCount(n, statusFilter) {
     const [before, after] = STATUS_COUNT[statusFilter];
     return `${n} ${before}${n === 1 ? 'request' : 'requests'}${after}`;
 }
 
+/**
+ * @param {Tab} statusFilter
+ * @returns {string}
+ */
 export function requestsEmpty(statusFilter) {
     return STATUS_EMPTY[statusFilter];
 }
 
-/** The request as its form has it, or the problems; its status is left as it is (only Accept and Set aside change it). */
+/**
+ * The request as its form has it, or the problems; its status is left as it is (only Accept and Set aside change it).
+ * @param {RequestDraft} draft
+ * @param {Id | null} id
+ * @param {Records['words']} words
+ * @param {string | null | undefined} [draftSearch]
+ */
 export function requestCheck(draft, id, words, draftSearch) {
     const list = checkDraft(draft, { forAccept: false, words });
     // A name typed that matches no one isn't taken as clearing the teacher.
     if (!draft.teacherId && draftSearch?.trim()) list.unshift({ field: 'teacherId', text: `Choose the ${word('teacher', words)} it is from.` });
     if (list.length) return { errors: errorsOf(list), record: null };
     const record = draftRecord(id, draft, null);
-    delete record.status;
+    // Its status is left as it is, so the record sent has none (the cast: draftRecord's always has one).
+    delete /** @type {{ status?: string | null }} */ (record).status;
     return { errors: {}, record };
 }
 
 // ---------- duplicates, redos and updates (LEAVE-25 to LEAVE-28) ----------
 
-/** The day a request was added ("Fri, Dec 4"), in the center's time zone; null when not known. */
+/**
+ * The day a request was added ("Fri, Dec 4"), in the center's time zone; null when not known.
+ * @param {unknown} added
+ * @param {string | null | undefined} timeZone
+ * @returns {string | null}
+ */
 export function addedDay(added, timeZone) {
     if (typeof added !== 'string' || !added) return null;
     if (isDate(added)) return shortDate(added);
     const at = new Date(added);
     if (Number.isNaN(at.getTime())) return null;
+    /** @type {(zone: string) => string} */
     const format = (zone) => new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'short', month: 'short', day: 'numeric' }).format(at);
     try {
         return format(timeZone || 'UTC');
@@ -165,7 +253,12 @@ export function addedDay(added, timeZone) {
     }
 }
 
-/** "request from Fri, Dec 4 (Mon, Dec 14 to Wed, Dec 16, accepted)", or "earlier request (…)" with no day added. */
+/**
+ * "request from Fri, Dec 4 (Mon, Dec 14 to Wed, Dec 16, accepted)", or "earlier request (…)" with no day added.
+ * @param {LeaveRequest} earlier
+ * @param {string | null | undefined} timeZone
+ * @returns {string}
+ */
 function earlierText(earlier, timeZone) {
     const day = addedDay(earlier.added, timeZone);
     const status = statusLabel(STATUSES.some((s) => s.key === earlier.status) ? earlier.status : 'new').toLowerCase();
@@ -176,8 +269,13 @@ function earlierText(earlier, timeZone) {
  * The note on a request that may repeat or change an earlier one, with the admin's choices;
  * Kvell never decides alone. A request linked as a change says what it changes. Compared with
  * the teacher chosen here, so an unmatched request is compared once the admin chooses one.
+ * @param {LeaveRequest} r
+ * @param {Pick<RequestDraft, 'teacherId'>} d
+ * @param {Ctx} ctx
+ * @returns {{ text: string, actions: NoteAction[] } | null}
  */
 export function relatedView(r, d, ctx) {
+    /** @type {(key: string, label: string, primary?: boolean) => NoteAction} */
     const button = (key, label, primary) => ({ key, label, className: `kv-button${primary ? '' : ' kv-button_secondary'} kv-focus kv-button_small` });
     if (r.replacesId) {
         const earlier = ctx.requests.find((x) => x.id === r.replacesId);
@@ -200,14 +298,25 @@ export function relatedView(r, d, ctx) {
     };
 }
 
-/** A replaced request says so, and which later one replaced it when that is held. */
+/**
+ * A replaced request says so, and which later one replaced it when that is held.
+ * @param {LeaveRequest} r
+ * @param {readonly LeaveRequest[]} requests
+ * @returns {string}
+ */
 function replacedText(r, requests) {
     const by = requests.find((x) => x.replacesId === r.id && x.status === 'accepted');
     const later = by ? ` (${by.startDate || by.endDate ? datesText(by.startDate, by.endDate) : 'a cancellation'})` : '';
     return `Replaced by a later request${later}.`;
 }
 
-/** The admin's answer to the note, as the change it sends and what is said once it is answered (or refused). */
+/**
+ * The admin's answer to the note, as the change it sends and what is said once it is answered (or refused).
+ * @param {string} action
+ * @param {Id} id
+ * @param {Id | null | undefined} earlierId
+ * @returns {Decision}
+ */
 export function relatedAnswer(action, id, earlierId) {
     if (action === 'link') {
         return {
@@ -226,6 +335,10 @@ export function relatedAnswer(action, id, earlierId) {
  * The request's reason field (LEAVE-71): the center's reasons, labelled in its word for reason, with
  * a hint while it shows the closest to what the request came as, and where the list is kept when
  * there is none.
+ * @param {LeaveRequest} r
+ * @param {Pick<RequestDraft, 'reason'>} d
+ * @param {readonly string[]} reasonNames
+ * @param {Records['words']} words
  */
 function reasonView(r, d, reasonNames, words) {
     const shown = requestReason(r, reasonNames);
@@ -249,6 +362,11 @@ function reasonView(r, d, reasonNames, words) {
  * The chosen request's panel: `r` the request, `d` its form as the admin has it, `req` its editor.
  * `teacher` is its teacher field (comboSource), `saving` whether its Accept is still saving, and
  * `separateDays()` whether its text lists days not in a row (asked only when what was read shows).
+ * @template {{ id: Id, lines: readonly unknown[] }} P
+ * @param {LeaveRequest} r
+ * @param {RequestDraft} d
+ * @param {Ctx} ctx
+ * @param {{ req: Editor, plan: P | null | undefined, checked: readonly Id[], teacher: unknown, saving: boolean, separateDays: () => boolean }} parts
  */
 export function requestDetail(r, d, ctx, { req, plan, checked, teacher, saving, separateDays }) {
     const status = STATUSES.some((s) => s.key === r.status) ? r.status : 'new';
@@ -291,7 +409,8 @@ export function requestDetail(r, d, ctx, { req, plan, checked, teacher, saving, 
         fieldsClass: `kv-fieldset kv-box fields${guessed ? ' fields_guessed' : ''}`,
         setAsideLabel: status === 'setAside' ? 'Move back to new' : 'Set aside',
         ...errorView(req.errors, ['teacherId', 'startDate', 'endDate', 'times']),
-        timesWrong: Boolean(req.errors?.times),
+        // The times' error, when there is one (the cast: FieldErrors names no field).
+        timesWrong: Boolean(/** @type {{ times?: string }} */ (req.errors)?.times),
         // Changes save themselves (SHOW-134): the status line says so; "Not saved yet" only for what is held.
         status: req.status,
         ...heldView(req),
@@ -303,6 +422,10 @@ export function requestDetail(r, d, ctx, { req, plan, checked, teacher, saving, 
 /**
  * Set aside (or Move back to new): the status it moves to and what is said once answered (or
  * refused). A duplicate is set aside the same way (Set aside as a duplicate): nothing is deleted (ACCESS-9).
+ * @param {Id} id
+ * @param {string | null | undefined} current
+ * @param {boolean} [duplicate]
+ * @returns {Decision}
  */
 export function setAsideChange(id, current, duplicate) {
     const status = current === 'setAside' ? 'new' : 'setAside';
@@ -317,9 +440,13 @@ export function setAsideChange(id, current, duplicate) {
 
 // ---------- adding a request ----------
 
+/** @type {Readonly<AddBox>} */
 export const EMPTY_ADD = Object.freeze({ text: '', source: 'paste', fileName: '', error: '', errorField: 'text' });
 
-/** The add box's and file chooser's error, each tied to its control. */
+/**
+ * The add box's and file chooser's error, each tied to its control.
+ * @param {AddBox} add
+ */
 export function addView(add) {
     const { error, errorField } = add;
     const text = error && errorField === 'text' ? error : '';
@@ -328,14 +455,22 @@ export function addView(add) {
     return { hasError: Boolean(error), summary: summaryWords(error ? { [add.errorField]: error } : {}), textError: text, textInvalid: String(Boolean(text)), fileError: file, fileInvalid: String(Boolean(file)) };
 }
 
-/** Why a file can't be read here (only a .txt or .eml file up to 1 MB can), or null. */
+/**
+ * Why a file can't be read here (only a .txt or .eml file up to 1 MB can), or null.
+ * @param {{ name: string, size: number }} file the file chosen (a File, of which its name and size are read)
+ * @returns {string | null}
+ */
 export function fileProblem(file) {
     if (!/\.(txt|eml)$/i.test(file.name)) return 'Choose a .txt or .eml file.';
     if (file.size > MAX_FILE_BYTES) return 'That file is larger than 1 MB. Paste the message instead.';
     return null;
 }
 
-/** Why the message (already trimmed) can't be added, or null. */
+/**
+ * Why the message (already trimmed) can't be added, or null.
+ * @param {string} text
+ * @returns {string | null}
+ */
 export function textProblem(text) {
     if (!text) return 'Paste the message, or choose its file.';
     if (text.length > MAX_TEXT) return `The message is longer than ${MAX_TEXT.toLocaleString('en-US')} characters. Paste only the part about the time off.`;
