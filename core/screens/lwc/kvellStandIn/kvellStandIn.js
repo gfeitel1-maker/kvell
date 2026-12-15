@@ -185,16 +185,19 @@ export default class KvellStandIn extends LightningElement {
      */
     placesSaid(pieces) {
         const order = [];
+        /** @type {Map<Id | null | undefined, string[]>} */
         const times = new Map();
         for (const p of pieces) {
             if (!times.has(p.placeId)) {
                 order.push(p.placeId);
                 times.set(p.placeId, []);
             }
-            times.get(p.placeId).push(spoken(p.start, p.end));
+            // Set just above when it wasn't there (the cast).
+            /** @type {string[]} */ (times.get(p.placeId)).push(spoken(p.start, p.end));
         }
         const and = (/** @type {string[]} */ list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0]);
-        return order.map((id) => `${this.placeName(id)}, ${and(times.get(id))}`).join('; ');
+        // Each place in order was set in times with it (the cast).
+        return order.map((id) => `${this.placeName(id)}, ${and(/** @type {string[]} */ (times.get(id)))}`).join('; ');
     }
 
     /** @param {{ target: { value: string } }} event the Find box */
@@ -244,7 +247,7 @@ export default class KvellStandIn extends LightningElement {
      * @returns {string}
      */
     groupWords(key) {
-        // Keys come from the rules' COVER_GROUPS, each with a heading there (the cast).
+        // Keys come from the rules' COVER_GROUPS, each with a heading in kvellWhere's groupHeading (the cast).
         if (key !== 'here') return /** @type {string} */ (groupHeading(key, this.words, word('room', this.words)));
         const places = new Set(this.worked.pieces.map((p) => p.programId || p.roomId));
         return `Already in ${this.absentName}'s ${word(places.size > 1 ? 'rooms' : 'room', this.words)} then`;
@@ -299,6 +302,7 @@ export default class KvellStandIn extends LightningElement {
         const role = o.role ? Word(o.role, this.words) : 'No role';
         const available = availableText(o.available);
         const kinds = [];
+        /** @type {Map<string, string[]>} */
         const times = new Map();
         for (const f of o.facts) {
             const said = this.placeWords(f);
@@ -306,7 +310,8 @@ export default class KvellStandIn extends LightningElement {
                 kinds.push(said);
                 times.set(said, []);
             }
-            times.get(said).push(spoken(f.start, f.end));
+            // Set just above when it wasn't there (the cast).
+            /** @type {string[]} */ (times.get(said)).push(spoken(f.start, f.end));
         }
         // SHOW-160: someone with no place on the plan then who said when they are available reads just that.
         const offOnly = o.facts.length > 0 && o.facts.every((f) => f.status === 'notScheduled');
@@ -316,7 +321,8 @@ export default class KvellStandIn extends LightningElement {
         else where = capital(listed(kinds));
         const rooms = [...new Set(o.effects.map((e) => e.roomId))];
         const affects = rooms.length === 1 ? `Changes ${this.placeName(rooms[0])}` : rooms.length > 1 ? `Changes ${rooms.length} other ${word('rooms', this.words)}` : '';
-        const lines = kinds.map((k, i) => ({ key: `f${i}`, text: `${capital(k)}, ${listed(times.get(k))}` }));
+        // Each kind was set in times with it (the cast).
+        const lines = kinds.map((k, i) => ({ key: `f${i}`, text: `${capital(k)}, ${listed(/** @type {string[]} */ (times.get(k)))}` }));
         if (available && !offOnly) lines.push({ key: 'available', text: available });
         const effects = o.effects.map((e, i) => ({ key: `e${i}`, ...effectText(e, this.words, (id) => this.placeName(id)) }));
         const lost = lostTimes(o.facts, this.words).map((l, i) => ({ key: `l${i}`, ...l }));
@@ -407,7 +413,8 @@ export default class KvellStandIn extends LightningElement {
         // SHOW-165: they take the part of the day they can; the rest stays uncovered and shows short in Coverage.
         const takes = this.worked.options.find((o) => o.teacherId === teacherId)?.takes ?? [];
         if (!takes.length) return;
-        // Put in is drawn only in a row, and rows only with the records, the day and the teacher (worked) (the casts).
+        // At the click, the guard above holds them: worked gives a teacher something to take only with the
+        // records, the day and the teacher, so past `if (!takes.length) return` all three are there (the casts).
         const standIn = { teacherId, standsInFor: this.teacherId, date: this.date, pieces: takes, blockIds: standInFor(/** @type {Records} */ (this.data), /** @type {DateText} */ (this.date), /** @type {Id} */ (this.teacherId)).blockIds };
         const sent = track(this.saves, { type: 'standIn', standIn }, { name, removing: false }, 'stand-in');
         this.saves = sent.saves;
