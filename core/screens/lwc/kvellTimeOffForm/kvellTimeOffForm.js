@@ -251,7 +251,8 @@ export default class KvellTimeOffForm extends LightningElement {
 
     focusFirstError() {
         const first = ORDER.find((key) => this.errors[key]);
-        // The form uses shadow DOM, so its template is there; the field may not be (none is in error).
+        // The form uses shadow DOM, so its template is there. The kinds carry their own ids (kind-sick…), so
+        // there is no [data-error-for="kind"]: with no kind chosen, focus stays where it was (a follow-up).
         Promise.resolve().then(() => /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-error-for="${first}"]`))?.focus());
     }
 

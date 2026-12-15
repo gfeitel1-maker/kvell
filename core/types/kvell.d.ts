@@ -164,11 +164,11 @@ export interface Message {
 export interface LeaveRequest {
     id: Id;
     teacherId?: Id | null;
-    source?: string;
+    source?: string | null;
     kind?: string | null;
     /** The center's own reason, as it is (DATA-28). */
     reason?: string | null;
-    status?: string;
+    status?: string | null;
     text?: string | null;
     from?: string | null;
     startDate?: DateText | null;
