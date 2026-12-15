@@ -50,7 +50,7 @@ export function newPlacing(from, { date = '', programId = '' }) {
 /**
  * A placed day's draft from its record, keeping where the editor was opened from.
  * @param {ProgramDay} day
- * @param {PlacingDraft} ui
+ * @param {Pick<PlacingDraft, 'fixedProgram' | 'fixedDate' | 'from'>} ui
  * @returns {PlacingDraft}
  */
 export function placedDraft(day, ui) {
