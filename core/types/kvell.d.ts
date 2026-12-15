@@ -78,6 +78,9 @@ export interface Room {
     napStart?: TimeText | null;
     napEnd?: TimeText | null;
     ageGroupIds?: Id[];
+    /** The room's own hours (ROOMS-40); none: the center's. */
+    openTime?: TimeText | null;
+    closeTime?: TimeText | null;
 }
 
 export interface DailyCount {

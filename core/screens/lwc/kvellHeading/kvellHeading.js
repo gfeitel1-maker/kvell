@@ -1,3 +1,6 @@
+// @ts-check
+/** @import { Id } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 
@@ -13,23 +16,43 @@ import { word, Word } from 'c/kvellWords';
  * Today), `undoDisabled`, `undoTitle`, `note`, `locations`, `location`, `overview` (All locations is
  * shown), `leaving`, `lines` (the day at a glance: { key, text, sub?, label?, to? }).
  * Events: `choose` and `query` (the search's, passed on), `undo`, `location` { id }, `overview`, `glance` { to }.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ key: string, text: string, sub?: string, label?: string, to?: string }} GlanceLine a line of the day at a glance
+ * @typedef {{ id: Id, name: string }} Location
+ * @typedef {HTMLElement & { focusInput(): void, clear(): void }} Search the search (kvellSearch), with its methods
  */
 export default class KvellHeading extends LightningElement {
+    /** @type {string} */
     @api heading = '';
+    /** @type {string} */
     @api day = '';
+    /** @type {CenterWords} */
     @api words;
+    /** Passed on to the search as they are. @type {readonly object[]} */
     @api teachers = [];
+    /** Passed on to the search as they are. @type {readonly object[]} */
     @api rooms = [];
+    /** @type {string} */
     @api absence = '';
+    /** @type {string} */
     @api undoDisabled = 'true';
+    /** @type {string} */
     @api undoTitle = '';
+    /** @type {string} */
     @api note = '';
+    /** @type {readonly Location[]} */
     @api locations = [];
+    /** @type {Id | undefined} */
     @api location;
+    /** @type {boolean} */
     @api overview = false;
+    /** @type {boolean} */
     @api leaving = false;
+    /** @type {readonly GlanceLine[]} */
     @api lines = [];
     // In a narrow column (Coverage's 280px), so the search box's words are a step smaller to fit whole (SHOW-175).
+    /** @type {boolean} */
     @api narrow = false;
     locationsOpen = false;
     pressed = false;
@@ -45,48 +68,58 @@ export default class KvellHeading extends LightningElement {
     }
 
     disconnectedCallback() {
-        window.removeEventListener('pointerdown', this.onPress);
+        // Connected first, so the handler is set.
+        window.removeEventListener('pointerdown', /** @type {() => void} */ (this.onPress));
     }
 
     renderedCallback() {
         if (!this.focusLocation) return;
         this.focusLocation = false;
-        this.template.querySelector('[data-action="location"]')?.focus();
+        // The heading uses shadow DOM, so its template is there; the button may not be.
+        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-action="location"]'))?.focus();
     }
 
     /** SHOW-67: Ctrl/Cmd+K puts focus in the search. */
     @api
     focusSearch() {
-        this.template.querySelector('c-kvell-search').focusInput();
+        // The search is always drawn, in the heading's shadow DOM.
+        /** @type {Search} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-search')).focusInput();
     }
 
     /** Empties the search (another screen shown, D155). */
     @api
     clearSearch() {
-        this.template.querySelector('c-kvell-search')?.clear();
+        // The heading uses shadow DOM, so its template is there.
+        /** @type {Search | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-search'))?.clear();
     }
 
     /** After a move to a screen, focus starts on its title. */
     @api
     focusTitle() {
-        this.template.querySelector('[data-heading-title]').focus();
+        // The title is always drawn, in the heading's shadow DOM.
+        /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-heading-title]')).focus();
     }
 
     /** Focus back on the location button (after its list closes). */
     @api
     focusLocationButton() {
-        this.template.querySelector('[data-action="location"]')?.focus();
+        // The heading uses shadow DOM, so its template is there; the button may not be.
+        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-action="location"]'))?.focus();
     }
 
     undo() {
         this.dispatchEvent(new CustomEvent('undo'));
     }
 
+    /** @param {CustomEvent} event the search's choose, passed on */
     passChoose(event) {
         this.dispatchEvent(new CustomEvent('choose', { detail: event.detail }));
     }
 
-    /** What the search holds, for Rooms and Teachers to narrow their lists to (D155). */
+    /**
+     * What the search holds, for Rooms and Teachers to narrow their lists to (D155).
+     * @param {CustomEvent} event
+     */
     passQuery(event) {
         this.dispatchEvent(new CustomEvent('query', { detail: event.detail }));
     }
@@ -99,6 +132,7 @@ export default class KvellHeading extends LightningElement {
         return this.lines.map((g) => ({ ...g, subHidden: g.to && g.sub ? 'true' : null }));
     }
 
+    /** @param {{ currentTarget: { dataset: { to: string } } }} event a line's link (data-to) */
     chooseLine(event) {
         this.dispatchEvent(new CustomEvent('glance', { detail: { to: event.currentTarget.dataset.to } }));
     }
@@ -140,7 +174,10 @@ export default class KvellHeading extends LightningElement {
         return `location-choice location-all kv-focus${this.overview ? ' kv-selected' : ''}`;
     }
 
-    /** Focus goes on the button as the list opens, which Safari leaves to us, so Escape is heard (SHOW-139). */
+    /**
+     * Focus goes on the button as the list opens, which Safari leaves to us, so Escape is heard (SHOW-139).
+     * @param {{ currentTarget: HTMLElement }} event
+     */
     toggleLocations(event) {
         this.locationsOpen = !this.locationsOpen;
         if (this.locationsOpen) event.currentTarget.focus();
@@ -150,13 +187,17 @@ export default class KvellHeading extends LightningElement {
         this.pressed = true;
     }
 
+    /** @param {KeyboardEvent} event */
     locationKey(event) {
         if (event.key !== 'Escape' || !this.locationsOpen) return;
         event.stopPropagation();
         this.closeLocations();
     }
 
-    /** Focus gone elsewhere (a Tab); to nowhere is a press, which is heard itself. */
+    /**
+     * Focus gone elsewhere (a Tab); to nowhere is a press, which is heard itself.
+     * @param {{ relatedTarget: Node | null, currentTarget: HTMLElement }} event
+     */
     leaveLocations(event) {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) this.locationsOpen = false;
     }
@@ -166,7 +207,10 @@ export default class KvellHeading extends LightningElement {
         this.focusLocation = true;
     }
 
-    /** Another location, or the one shown, chosen: the frame decides; the list closes. */
+    /**
+     * Another location, or the one shown, chosen: the frame decides; the list closes.
+     * @param {{ currentTarget: { dataset: { id: Id } } }} event a location's button (data-id)
+     */
     chooseLocation(event) {
         const { id } = event.currentTarget.dataset;
         if (id === this.location && !this.overview) this.closeLocations();

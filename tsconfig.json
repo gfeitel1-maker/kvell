@@ -260,6 +260,10 @@
         "core/screens/lwc/kvellLogo/kvellLogo.js",
         "core/screens/lwc/kvellWords/kvellWords.js",
         "core/screens/lwc/kvellDraft/kvellDraft.js",
-        "core/screens/lwc/kvellSchoolYear/programs.js"
+        "core/screens/lwc/kvellSchoolYear/programs.js",
+        "core/screens/lwc/kvellRoomFacts/kvellRoomFacts.js",
+        "core/screens/lwc/kvellHeading/kvellHeading.js",
+        "core/screens/lwc/kvellEngine/kvellEngine.js",
+        "core/screens/lwc/kvellTeacherPicker/kvellTeacherPicker.js"
     ]
 }
