@@ -1,11 +1,17 @@
+// @ts-check
+/** @import { Id } from 'kvell/types' */
 import { LightningElement, api } from 'lwc';
 
+/** @type {number} */
 let nextId = 1;
 
 /**
  * The names a teacher field lists: those holding what is typed (any part, any case, spaces at the
  * ends dropped), every one while the box is empty or still shows the teacher chosen. Kept in the
  * order given. `options` are { id, name }; `chosenText` is what the box shows for the one chosen.
+ * @template {Option} O
+ * @param {{ options?: readonly O[] | null, search?: string | null, chosen?: string | null, chosenText?: string | null }} asked
+ * @returns {O[]}
  */
 export function teacherMatches({ options = [], search = '', chosen = '', chosenText = '' }) {
     const typed = String(search ?? '')
@@ -15,7 +21,12 @@ export function teacherMatches({ options = [], search = '', chosen = '', chosenT
     return (options ?? []).filter((t) => showingChosen || !typed || t.name.toLowerCase().includes(typed));
 }
 
-/** The one option whose name is exactly what is typed (any case, spaces at the ends dropped): its id, or '' for none or more than one. */
+/**
+ * The one option whose name is exactly what is typed (any case, spaces at the ends dropped): its id, or '' for none or more than one.
+ * @param {readonly Option[] | null | undefined} options
+ * @param {string | null | undefined} search
+ * @returns {Id | ''}
+ */
 export function exactMatch(options, search) {
     const typed = String(search ?? '')
         .trim()
@@ -39,20 +50,34 @@ export function exactMatch(options, search) {
  * `noMatchesText`. Events (not bubbling): `type` { search, id } as the admin types (id: the one
  * teacher with exactly that name, or ''), `pick` { id } when a match is chosen, `leave` when focus
  * leaves the box. Method: `focus()`.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ id: Id | '', name: string }} Option a teacher who can be chosen ('' for everyone, in the absences filter)
  */
 export default class KvellTeacherPicker extends LightningElement {
     static delegatesFocus = true;
 
+    /** @type {string} */
     @api label = '';
+    /** @type {string} */
     @api listLabel = '';
+    /** @type {string} */
     @api hint = '';
+    /** @type {string} */
     @api error = '';
+    /** @type {boolean} */
     @api required = false;
+    /** @type {string} */
     @api placeholder = '';
+    /** @type {readonly Option[]} */
     @api options = [];
+    /** @type {string} */
     @api search = '';
+    /** @type {string} */
     @api chosen = '';
+    /** @type {string} */
     @api chosenText = '';
+    /** @type {string} */
     @api noMatchesText = '';
 
     uid = `kv-teacher-${nextId++}`;
@@ -61,7 +86,8 @@ export default class KvellTeacherPicker extends LightningElement {
 
     @api
     focus() {
-        this.template.querySelector('input')?.focus();
+        // The picker uses shadow DOM, so its template is there.
+        /** @type {ShadowRoot} */ (this.template).querySelector('input')?.focus();
     }
 
     get inputId() {
@@ -124,7 +150,10 @@ export default class KvellTeacherPicker extends LightningElement {
         }));
     }
 
-    /** Typing lists the names that hold it; a name typed in full that only one teacher has chooses them. */
+    /**
+     * Typing lists the names that hold it; a name typed in full that only one teacher has chooses them.
+     * @param {{ target: { value: string } }} event the box's input
+     */
     typing(event) {
         const search = event.target.value;
         this.open = true;
@@ -147,7 +176,10 @@ export default class KvellTeacherPicker extends LightningElement {
         this.dispatchEvent(new CustomEvent('leave'));
     }
 
-    /** Down and Up move through the matches (opening the list), Enter chooses, Escape closes the list. */
+    /**
+     * Down and Up move through the matches (opening the list), Enter chooses, Escape closes the list.
+     * @param {KeyboardEvent} event
+     */
     key(event) {
         const n = this.matches.length;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -172,15 +204,20 @@ export default class KvellTeacherPicker extends LightningElement {
         }
     }
 
-    /** A pointer press on a match keeps focus in the box, so the list doesn't close before the click lands. */
+    /**
+     * A pointer press on a match keeps focus in the box, so the list doesn't close before the click lands.
+     * @param {Event} event
+     */
     holdFocus(event) {
         event.preventDefault();
     }
 
+    /** @param {{ currentTarget: { dataset: { id: Id | '' } } }} event a match (data-id) */
     pick(event) {
         this.choose(event.currentTarget.dataset.id);
     }
 
+    /** @param {Id | ''} id */
     choose(id) {
         this.open = false;
         this.dispatchEvent(new CustomEvent('pick', { detail: { id } }));
