@@ -81,8 +81,12 @@
  * @typedef {{ check(draft: Values): Checked, change(record: object): object, about: About, prefix: string, name: string }} Redo
  *   what sends again a change finished while one waits
  * @typedef {{ check(draft: Values): Checked, change(record: object): object, about?: About, prefix?: string, name?: string, byHand?: boolean, explicit?: boolean, touchedOnly?: boolean }} FinishOptions
- * @typedef {About & { key?: string, name: string, before: Values, draft: Values, redo: Redo, isNew?: boolean, known?: Id[] }} Sent
- *   what each save sent from here carries (finish), with what the screen's `about` adds
+ * @typedef {About & { key?: string, name: string, before: Values, draft: Values, redo: Redo, isNew?: boolean, known?: Set<Id> | null }} Sent
+ *   what each save finish sends carries: name, before, draft and redo from finish; key, isNew and known
+ *   from the screen's `about` (known from idsOf, or null)
+ * @typedef {Settled & Partial<Sent>} Answered a save answered from a pool that also holds a screen's own
+ *   saves (the frame's handed-off ones, a screen's away): one finish sent carries what Sent says; a
+ *   screen's own (a Remove, a file's days) only its own about, so none of Sent's fields may be there
  * @typedef {'' | 'invalid' | 'refused'} Held why changes are held unsent
  * @typedef {{ ed: Edited, errors: FieldErrors, saves: Saves, again: boolean, status: string, held: Held, refusedDraft?: Values, touched?: string[], conflicts?: string[], making?: Making }} Editor
  */
@@ -159,7 +163,7 @@ export function keptOf(st) {
  * `list` as kvellSaveTracker's madeBy finds it (not known before, matching by `match`, by default
  * the name sent), or null.
  * @template {{ id: Id, name?: unknown }} R
- * @param {Kept | null | undefined} keptEd
+ * @param {{ making?: Making } | null | undefined} keptEd a kept draft or an open editor (of which only `making` is read)
  * @param {readonly R[] | null | undefined} list
  * @param {(record: R) => boolean} [match]
  * @returns {R | null}
@@ -325,11 +329,13 @@ export function follow(st, stored, who) {
 /**
  * @param {Saves | null | undefined} saves
  * @param {Answer | null | undefined} saved
- * @returns {{ saves: Saves, settled: (Settled & Sent) | null, status: string, kept: Kept | null, change: (object & { token: string }) | null }}
+ * @returns {{ saves: Saves, settled: Answered | null, status: string, kept: Partial<Kept> | null, change: (object & { token: string }) | null }}
+ *   `kept` has a draft and baseline only for a save finish sent
  */
 export function answerAway(saves, saved) {
-    // Every save of an editor is sent by finish, so it carries what Sent says.
-    const out = /** @type {{ saves: Saves, settled: (Settled & Sent) | null }} */ (settle(saves, saved));
+    // The pool may hold a screen's own saves as well as those finish sent, so what settles is
+    // Answered: Sent's fields, each perhaps missing (the cast).
+    const out = /** @type {{ saves: Saves, settled: Answered | null }} */ (settle(saves, saved));
     if (!out.settled) return { saves: out.saves, settled: null, status: '', kept: null, change: null };
     const { settled } = out;
     // A change finished after this one, kept when its editor went.
@@ -341,7 +347,8 @@ export function answerAway(saves, saved) {
             saves: out.saves,
             settled,
             status: unknownAnswer(saved) ? `${who} may not have saved. Open it again to check.` : `${who} wasn't saved. Open it again to finish.`,
-            kept: { draft: later?.draft ?? settled.draft, baseline: settled.before, refused: true, ...(settled.isNew && unknownAnswer(saved) ? { making: { name: settled.name, known: [...(settled.known ?? [])] } } : {}) },
+            // isNew comes only in an editor's about, which finish sends with its name (the cast).
+            kept: { draft: later?.draft ?? settled.draft, baseline: settled.before, refused: true, ...(settled.isNew && unknownAnswer(saved) ? { making: { name: /** @type {string} */ (settled.name), known: [...(settled.known ?? [])] } } : {}) },
             change: null
         };
     }
@@ -353,10 +360,12 @@ export function answerAway(saves, saved) {
     const laterWords = `Your last change to ${who} isn't saved yet. Open it again to finish.`;
     // A new record's later change waits for the screen to find the record it made.
     if (settled.isNew || !settled.redo) return { saves: out.saves, settled, status: laterWords, kept: null, change: null };
-    const next = finish(resume({ draft: later.draft, baseline: settled.draft }), { ...settled.redo, byHand: true });
-    // A later draft was found under the key, so there is one.
+    // It has a redo, so finish sent it, with its draft (the cast).
+    const next = finish(resume({ draft: later.draft, baseline: /** @type {Values} */ (settled.draft) }), { ...settled.redo, byHand: true });
     if (!next.change) {
-        keep(/** @type {string} */ (settled.key), { draft: later.draft, baseline: settled.draft });
+        // A later draft was found under the key, so there is one; it has a redo, so finish sent it,
+        // with its draft (the casts).
+        keep(/** @type {string} */ (settled.key), { draft: later.draft, baseline: /** @type {Values} */ (settled.draft) });
         return { saves: out.saves, settled, status: laterWords, kept: null, change: null };
     }
     // A later draft was found under the key, so there is one.
@@ -386,9 +395,10 @@ export function handOff(saves) {
  * @returns {Saves}
  */
 export function takeOrphans(matchKey) {
-    // Every save handed off was sent by finish, so its key is text or missing (both casts).
-    const mine = forget(orphans, (about) => !matchKey(/** @type {Sent} */ (about)?.key ?? ''));
-    orphans = forget(orphans, (about) => matchKey(/** @type {Sent} */ (about)?.key ?? ''));
+    // A save finish sent carries its screen's key, text or missing; a screen's own carries none, so
+    // it reads as '' (both casts: Partial<Sent> says just that).
+    const mine = forget(orphans, (about) => !matchKey(/** @type {Partial<Sent>} */ (about)?.key ?? ''));
+    orphans = forget(orphans, (about) => matchKey(/** @type {Partial<Sent>} */ (about)?.key ?? ''));
     return mine;
 }
 
@@ -401,7 +411,9 @@ export function frameHeard(saved) {
     const out = answerAway(orphans, saved);
     if (!out.settled) return null;
     orphans = out.saves;
-    if (out.kept && out.settled.key) keep(out.settled.key, out.kept);
+    // A save with a key is one finish sent (a screen's own carries none), so what is kept has its
+    // draft and baseline (the cast).
+    if (out.kept && out.settled.key) keep(out.settled.key, /** @type {Kept} */ (out.kept));
     return { change: out.change, status: out.status };
 }
 
