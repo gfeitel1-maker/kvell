@@ -30,7 +30,7 @@ export function nextChoice(key, at, count) {
 
 /**
  * The keydown handler, on the element around the choices (the tab list or the radio group): its buttons are the choices.
- * A key pressed on anything else inside the row (not one of its choices) is left alone (SHOW-40).
+ * A key pressed on anything else inside the row (not one of its choices) is left alone (LEAVE-77, MSG-10, HIST-12).
  * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
  */
 export function moveChoice(event) {
