@@ -1,9 +1,13 @@
+// @ts-check
+/** @import { Records, Id, DateText } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
 import { Plural } from 'c/kvellWords';
 import { longDate, addDays } from 'c/kvellDateTime';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
 
 // The history's areas (Kvell_Change__c.Area__c), each named in the center's words for its chip.
+/** @type {[string, (w: CenterWords) => string][]} */
 const AREAS = [
     ['Covers', (w) => Plural('cover', w)],
     ['Absences', (w) => Plural('absence', w)],
@@ -24,18 +28,27 @@ const AREAS = [
  * Inputs: `data` (the center, for its words and time zone), `today`, and `history` { day, area,
  * entries, more, me, loading, error } from whatever holds the records.
  * Events: `needhistory` { day, area } (area null for all) whenever the day or the area changes.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ id: Id, label?: string, at?: string | number, byId?: Id, by?: string, from?: string, undone?: boolean }} Entry a change in the history
+ * @typedef {{ day: DateText, area?: string | null, entries?: Entry[], more?: boolean, me?: Id, loading?: boolean, error?: string }} History
  */
 export default class KvellHistory extends LightningElement {
+    /** @type {Records | undefined} */
     @api data;
+    /** @type {History | undefined} */
     @api history;
+    /** @type {DateText | null | undefined} */
     chosenDay = null;
     area = 'all';
+    /** @type {DateText | undefined} */
     _today;
 
     @api
     get today() {
         return this._today;
     }
+    /** @param {DateText | undefined} value */
     set today(value) {
         const asked = this.day;
         this._today = value;
@@ -64,6 +77,7 @@ export default class KvellHistory extends LightningElement {
         this.dispatchEvent(new CustomEvent('needhistory', { detail: { day: this.day, area: this.area === 'all' ? null : this.area } }));
     }
 
+    /** @param {DateText | undefined} day */
     goTo(day) {
         this.chosenDay = day;
         this.ask();
@@ -88,18 +102,23 @@ export default class KvellHistory extends LightningElement {
     }
 
     previousDay() {
-        this.goTo(addDays(this.day, -1));
+        // Always offered, with no check of its own: every host gives today before the frame draws a
+        // screen (it waits for the records), so a day is shown. With none, addDays throws "Not a date".
+        this.goTo(addDays(/** @type {DateText} */ (this.day), -1));
     }
 
     nextDay() {
-        this.goTo(addDays(this.day, 1));
+        // Offered only with a day shown (canGoNext).
+        this.goTo(addDays(/** @type {DateText} */ (this.day), 1));
     }
 
     /** There is no history after today, so Next day is offered only before it. */
     get canGoNext() {
-        return Boolean(this.day && this.day < this._today);
+        // A missing today compares false, as before.
+        return Boolean(this.day && this.day < /** @type {DateText} */ (this._today));
     }
 
+    /** @param {{ currentTarget: { dataset: { key: string } } }} event an area's chip (data-key) */
     chooseArea(event) {
         this.area = event.currentTarget.dataset.key;
         this.ask();
@@ -110,13 +129,17 @@ export default class KvellHistory extends LightningElement {
         this.ask();
     }
 
-    /** Arrow keys move the choice along the chips (a radio group), Home and End to either end. */
+    /**
+     * Arrow keys move the choice along the chips (a radio group), Home and End to either end.
+     * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
+     */
     moveChoice(event) {
         moveAlong(event);
     }
 
     get chips() {
-        return [['all', () => 'All'], ...AREAS].map(([key, label]) => {
+        // The cast says the literal is a pair, as each of AREAS is, not an array of either.
+        return [/** @type {[string, (w: CenterWords) => string]} */ (['all', () => 'All']), ...AREAS].map(([key, label]) => {
             const on = this.area === key;
             return { key, label: label(this.words), checked: String(on), tabIndex: on ? '0' : '-1', className: 'kv-chip kv-focus' };
         });
@@ -173,7 +196,8 @@ export default class KvellHistory extends LightningElement {
 
     get emptyText() {
         if (!this.filtered) return 'No changes on this day.';
-        const label = AREAS.find(([key]) => key === this.area)[1](this.words);
+        // The area is always one of AREAS here (filtered: not 'all').
+        const label = /** @type {[string, (w: CenterWords) => string]} */ (AREAS.find(([key]) => key === this.area))[1](this.words);
         return `No changes to ${label.toLowerCase()} on this day.`;
     }
 
@@ -196,7 +220,11 @@ export default class KvellHistory extends LightningElement {
     }
 }
 
-/** Times on the center's clock ("9:12 AM"); a time zone the browser doesn't know falls back to the browser's. */
+/**
+ * Times on the center's clock ("9:12 AM"); a time zone the browser doesn't know falls back to the browser's.
+ * @param {string | undefined} timeZone
+ * @returns {Intl.DateTimeFormat}
+ */
 function clockFormat(timeZone) {
     try {
         return new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' });

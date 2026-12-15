@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Kvell's one save sequence, whoever saves: the screens in Salesforce (kvellSalesforceApp), the
  * connector (salesforce/connect/session.js) and the preview. A change is described in the screens' words
@@ -26,7 +27,21 @@
  *   today() -> 'YYYY-MM-DD'               today at the center.
  *
  * `options` (a person's yes, for the connector) are handed to apply and send unchanged.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ ok?: boolean, kind?: string, message?: string, said?: unknown, code?: string | null, entryId?: Id | null, touched?: unknown, unknown?: boolean }} Answer the door's answer
+ * @typedef {{ type?: string, ids?: Id[], written?: boolean, fromFile?: boolean, cover?: { date?: DateText }, standIn?: { date?: DateText }, [field: string]: unknown }} Change a change, in the screens' words
+ * @typedef {object} Door where a change goes (see above)
+ * @property {(change: object, options: object) => Promise<Answer | null | undefined>} apply
+ * @property {(ids: Id[] | undefined, label: string, options: object) => Promise<Answer>} send
+ * @property {(date: DateText | undefined, again: boolean, around: Records | null | undefined) => Promise<Records>} reload
+ * @property {() => { data: Records | null | undefined, seen: string | null | undefined }} held
+ * @property {(seen: string) => Promise<{ id?: Id }[] | null>} [since]
+ * @property {() => DateText} today
+ * @typedef {{ entryId: Id, label: string, fromFile: boolean }} Undoable
+ * @typedef {{ drafts: unknown[], problem: string, entryId: Id | null | undefined }} Drafting
  */
+/** @import { Records, Id, DateText } from 'kvell/types' */
 import { toDoorSteps, undoneAsChange } from 'c/kvellRecords';
 import { describeChange, importedFrom } from 'c/kvellChangeWords';
 import { draftsFor } from 'c/kvellMessages';
@@ -38,8 +53,13 @@ import { BEFORE, AFTER, windowAround, centeredOn } from 'c/coverageHeld';
 export { BEFORE, AFTER, windowAround, centeredOn };
 export const NOTHING_TO_UNDO = 'Nothing to undo.';
 
+/**
+ * undefined is in the type so `includes(change?.type)` can ask with no change, or one with no type: it is never listed.
+ * @type {readonly (string | undefined)[]}
+ */
 const CHANGES = ['addCover', 'standIn', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'whoOpens', 'undo'];
 
+/** @type {number} */
 let groups = 0; // each action's own group id, so its history entries read together
 
 /**
@@ -56,13 +76,21 @@ let groups = 0; // each action's own group id, so its history entries read toget
  *   { ok, kind, message, said, code, answer, entryIds, drafted, draftProblem }. A door that throws
  *   rejects this save only; the next still runs.
  * - undoable() is what Undo would take back next: { label } or null.
+ * @param {Door} door
+ * @param {{ now?: () => number }} [clock]
  */
 export function saveSequence(door, { now = () => Date.now() } = {}) {
     let tail = Promise.resolve();
+    /** @type {Undoable[]} */
     const undoStack = []; // this sequence's own changes, newest last: { entryId, label, fromFile }
+    /** @type {Set<Id | null | undefined>} */
     const own = new Set(); // every history entry this sequence saved
     const group = () => `g${now()}-${++groups}`;
 
+    /**
+     * @param {DateText | undefined} date
+     * @param {Records | null | undefined} around
+     */
     async function reload(date, around) {
         try {
             return await door.reload(date, false, around);
@@ -76,6 +104,8 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
      * re-read is sent with that re-read's time only when every change saved since it was read was
      * this sequence's own; otherwise (anyone else's, or it can't be told) with its own read time, so
      * the door refuses it over the other change.
+     * @param {string | null | undefined} captured
+     * @param {{ seen: string | null | undefined }} held
      */
     async function seenFor(captured, held) {
         if (captured === undefined) return held.seen;
@@ -89,6 +119,10 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         return captured;
     }
 
+    /**
+     * @param {Change} change every caller sends one; the ?. below stays as a guard
+     * @param {{ begin?: () => void, seen?: string | null, data?: Records | null, [option: string]: unknown }} options
+     */
     async function run(change, { begin, seen, data, ...options }) {
         if (!CHANGES.includes(change?.type)) return null;
         if (change.type === 'undo' && !undoStack.length) return { ok: false, nothing: true, message: NOTHING_TO_UNDO, said: null, entryIds: [], drafted: [], draftProblem: '' };
@@ -96,11 +130,15 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         const held = door.held();
         const before = data === undefined ? held.data : data;
         const words = before?.words ?? {};
+        /** @type {Undoable | null} */
         let undoing = null;
+        /** @type {{ label: string } | null} */
         let described = null;
+        /** @type {Answer | null | undefined} */
         let answer;
         if (change.type === 'undo') {
-            undoing = undoStack.at(-1);
+            // An Undo with nothing to undo returned above, so the stack has one.
+            undoing = /** @type {Undoable} */ (undoStack.at(-1));
             answer = await door.apply({ undo: undoing.entryId, words }, options);
         } else {
             let steps;
@@ -109,10 +147,11 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
                 if (change.type !== 'sendMessages') steps = toDoorSteps(change, before);
             } catch (e) {
                 // A change that can't be put together is said, and nothing goes to the door.
-                answer = { ok: false, message: e?.message || 'That change couldn\'t be made. Nothing was saved.' };
+                // A throw can be anything; the cast only lets its message be read, which ?. does safely.
+                answer = { ok: false, message: /** @type {{ message?: string } | null | undefined} */ (e)?.message || 'That change couldn\'t be made. Nothing was saved.' };
             }
             const file = answer ? '' : importedFrom(change); // IMPORT-15
-            if (!answer && change.type === 'sendMessages') answer = await door.send(change.ids, described.label, options);
+            if (!answer && change.type === 'sendMessages') answer = await door.send(change.ids, /** @type {{ label: string }} */ (described).label, options); // described unless it threw, which set answer
             else if (!answer) answer = await door.apply({ ...described, ...(file ? { from: file } : {}), group: group(), seen: await seenFor(seen, held), words, steps }, options);
             // Sent messages are never offered to Undo; nor are messages the admin wrote (MSG-49): messages are
             // never deleted (ACCESS-9), so one not wanted is taken back with Don't send.
@@ -139,7 +178,8 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
             // Saved (or sent) all the same: said as done, with a note that the records couldn't be
             // read again, never as refused (SHOW-134, MSG-42). No messages can be drafted without them.
             // A support code in the failed read's own words is always passed on.
-            const code = /For support: [\w-]+/.exec(String(e?.message ?? e ?? ''))?.[0];
+            // A throw can be anything; the cast only lets its message be read, which ?. does safely.
+            const code = /For support: [\w-]+/.exec(String(/** @type {{ message?: string } | null | undefined} */ (e)?.message ?? e ?? ''))?.[0];
             const support = code ? ` ${code}.` : '';
             const sentThem = change.type === 'sendMessages';
             const problem = !ok ? '' : sentThem
@@ -153,6 +193,11 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         return result(answer, ok, await draftMessages(before, after, told));
     }
 
+    /**
+     * @param {Answer} answer
+     * @param {boolean} ok
+     * @param {Drafting} drafting
+     */
     function result(answer, ok, drafting) {
         return {
             ok,
@@ -173,6 +218,10 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
      * (kvellMessages), so only what really saved is told, even after a refusal. The drafts save
      * through the door as one change of their own (not one Undo takes back: undoing the change
      * redrafts them), and the records are read again so To send shows them.
+     * @param {Records | null | undefined} before
+     * @param {Records} after
+     * @param {unknown} change
+     * @returns {Promise<Drafting>}
      */
     async function draftMessages(before, after, change) {
         const drafts = draftsFor({ before, after, change, today: door.today() });
@@ -193,6 +242,10 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
     }
 
     return {
+        /**
+         * @param {Change} change
+         * @param {{ begin?: () => void, seen?: string | null, data?: Records | null, [option: string]: unknown }} [options]
+         */
         save(change, options = {}) {
             const turn = tail.then(() => run(change, options));
             tail = turn.then(
@@ -202,7 +255,8 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
             return turn;
         },
         undoable() {
-            return undoStack.length ? { label: undoStack.at(-1).label } : null;
+            // The length has just said there is one.
+            return undoStack.length ? { label: /** @type {Undoable} */ (undoStack.at(-1)).label } : null;
         }
     };
 }
