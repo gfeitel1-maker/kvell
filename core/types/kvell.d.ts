@@ -134,6 +134,31 @@ export interface Absence {
     end?: TimeText | null;
     /** Never read by the rules (D25). */
     reason?: string;
+    /** The request whose Accept recorded it (LEAVE-27); none for one recorded by hand. Never read by the rules. */
+    requestId?: Id | null;
+}
+
+/** A time-off request (D65), as kvellRecords reads it. Never read by the rules. */
+export interface LeaveRequest {
+    id: Id;
+    teacherId?: Id | null;
+    source?: string;
+    kind?: string | null;
+    /** The center's own reason, as it is (DATA-28). */
+    reason?: string | null;
+    status?: string;
+    text?: string | null;
+    from?: string | null;
+    startDate?: DateText | null;
+    endDate?: DateText | null;
+    /** Both blank: the whole day. */
+    start?: TimeText | null;
+    end?: TimeText | null;
+    checked?: boolean;
+    /** The earlier request this one changes (LEAVE-27). */
+    replacesId?: Id | null;
+    separate?: boolean;
+    added?: string | null;
 }
 
 export interface Cover {
@@ -187,7 +212,7 @@ export interface Records {
     /** The center's renamed words (not read by the rules). */
     words?: Record<string, string>;
     /** Time-off requests (Kvell_Request__c; not read by the rules). */
-    requests?: unknown[];
+    requests?: LeaveRequest[];
     /** The dates the dated records were read for, both included (ACT-2); none: a data set built whole. */
     range?: DateRange | null;
     /** Anything else the screens carry with the records not named above). */
