@@ -21,7 +21,7 @@
  *
  * Plain JavaScript with no Salesforce import.
  *
- * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * Types: written as comments the TypeScript checker reads (`npm run types`).
  * @typedef {Readonly<Record<string, string>>} FieldErrors each field's error, in words
  */
 

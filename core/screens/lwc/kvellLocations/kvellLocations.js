@@ -20,7 +20,7 @@ import { openWeekdays } from 'c/kvellRules';
 export function newLocationChange(name, data, seen) {
     /** @type {Records} */
     const held = data ?? {};
-    const { center = /** @type {Center} */ ({}), words = {} } = held;
+    const { center = {}, words = {} } = held;
     const record = {
         name,
         openTime: center.openTime ?? '07:00',

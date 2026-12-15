@@ -12,7 +12,7 @@ import { LightningElement, api } from 'lwc';
  * Input: `items` [{ key, label, badge?, badgeWords?, current?, separator? }].
  * Event: `navigate` { screen }.
  *
- * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * Types: written as comments the TypeScript checker reads (`npm run types`).
  * @typedef {{ key: string, label: string, badge?: number | string, badgeWords?: string, current?: boolean, separator?: boolean }} NavItem
  */
 export default class KvellNav extends LightningElement {

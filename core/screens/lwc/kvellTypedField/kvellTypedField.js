@@ -20,7 +20,7 @@
  *
  * Plain JavaScript with no Salesforce import.
  *
- * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * Types: written as comments the TypeScript checker reads (`npm run types`).
  * @typedef {object} TypedField the field itself (kvellDateField, kvellTimeField)
  * @property {string} text what the box shows
  * @property {string | null | undefined} _value
