@@ -59,6 +59,8 @@ export interface Center {
     leadRequired?: boolean;
     /** The center's own absence reasons, for Record absence (screens only; the rules don't read them). */
     absenceReasons?: unknown[];
+    /** The first setup's items marked done, by key (SETUP-106; screens only; the rules don't read them). */
+    setupDone?: string[];
 }
 
 export interface AgeGroup {

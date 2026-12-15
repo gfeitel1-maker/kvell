@@ -1,3 +1,14 @@
+// @ts-check
+/** @import { Records, Center, Id, DateText } from 'kvell/types' */
+/** @import { Answer } from 'c/kvellSaveTracker' */
+/**
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {'center' | 'ageGroups' | 'rooms' | 'teachers'} SetupKey an item of setting up (SETUP-105)
+ * @typedef {{ missing: Record<SetupKey, string[]>, summary: Record<SetupKey, string> }} SetupFacts
+ * @typedef {{ screen: string, startSection?: string, label: string }} Go where an item is filled in
+ * @typedef {{ key: SetupKey, label: string, complete: boolean, done: boolean, line: string, go: Go }} SetupItem
+ * @typedef {{ token: string, key: SetupKey, setupDone: SetupKey[] }} Marking a Mark done sent and not answered yet
+ */
 import { LightningElement, api } from 'lwc';
 import { word, Word, count } from 'c/kvellWords';
 import { activeOn } from 'c/kvellRules';
@@ -5,9 +16,14 @@ import { activeOn } from 'c/kvellRules';
 let sentCount = 0; // Mark done's tokens, unique in the tab
 
 /** The items of setting up a center, in order (SETUP-105); their keys are what the center keeps once marked done. */
+/** @type {SetupKey[]} */
 export const SETUP_ITEMS = ['center', 'ageGroups', 'rooms', 'teachers'];
 
-/** The items the center has marked done (SETUP-106), in order; a key Kvell doesn't know is left out. */
+/**
+ * The items the center has marked done (SETUP-106), in order; a key Kvell doesn't know is left out.
+ * @param {Records | null | undefined} data
+ * @returns {SetupKey[]}
+ */
 export function setupDoneOf(data) {
     const marked = new Set(data?.center?.setupDone ?? []);
     return SETUP_ITEMS.filter((key) => marked.has(key));
@@ -17,6 +33,8 @@ export function setupDoneOf(data) {
  * SETUP-108: whether setting up isn't finished, so Today shows "Set up Kvell": never once all four
  * items are marked done; otherwise while there are no rooms or no teachers, or once some (not all)
  * are marked. A center with rooms and teachers that never marked anything works as before.
+ * @param {Records | null | undefined} data
+ * @returns {boolean}
  */
 export function setupUnfinished(data) {
     if (!data) return false;
@@ -29,25 +47,32 @@ export function setupUnfinished(data) {
  * What each item holds and the first thing it lacks, worked out from the records alone (SETUP-105),
  * so it can be left and picked up at any time: { missing: { key: [text] }, summary: { key: text } }.
  * An item is complete when nothing is missing.
+ * @param {Records | null | undefined} data
+ * @param {DateText | undefined} today
+ * @returns {SetupFacts}
  */
 export function setupFacts(data, today) {
+    /** @type {Records} */
     const d = data ?? {};
     const words = d.words;
-    const w = (k) => word(k, words);
+    const w = (/** @type {string} */ k) => word(k, words);
+    /** @type {Center} */
     const c = d.center ?? {};
-    const missing = {};
+    // Filled in below, one key for each item.
+    const missing = /** @type {SetupFacts['missing']} */ ({});
     // 1. The center (SETUP-2's fields).
-    const lacking = [
+    const lacking = /** @type {string[]} */ ([
         !c.name?.trim() && "the center's name",
         !(c.openTime && c.closeTime) && 'opening and closing times',
         !c.openWeekdays?.length && 'the days it opens',
         !c.timeZone && 'its time zone'
-    ].filter(Boolean);
+    ].filter(Boolean)); // filter(Boolean) leaves only the strings
     missing.center = lacking.length ? [`Still missing: ${and(lacking)}.`] : [];
     // 2. Age groups and their ratios.
     const groups = d.ageGroups ?? [];
     missing.ageGroups = groups.length ? [] : [`No ${w('ageGroups')} yet.`];
-    const badRatio = groups.filter((g) => !(Number.isInteger(g.childrenPerTeacher) && g.childrenPerTeacher >= 1));
+    // Number.isInteger checked it is a number (it doesn't narrow).
+    const badRatio = groups.filter((g) => !(Number.isInteger(g.childrenPerTeacher) && /** @type {number} */ (g.childrenPerTeacher) >= 1));
     if (badRatio.length) missing.ageGroups.push(`${names(badRatio)} ${badRatio.length === 1 ? 'has' : 'have'} no ${w('ratio')}.`);
     // 3. Rooms, each with an age group.
     const rooms = (d.rooms ?? []).filter((r) => r.active !== false);
@@ -58,7 +83,8 @@ export function setupFacts(data, today) {
     const teachers = (d.teachers ?? []).filter((t) => activeOn(t, today)); // R5: as of today (D153)
     missing.teachers = teachers.length ? [] : [`No ${w('teachers')} yet.`];
     const blocks = d.usualBlocks ?? [];
-    const noWeek = teachers.filter((t) => !['substitute', 'admin'].includes(t.role) && !blocks.some((b) => b.teacherId === t.id && (!b.effectiveUntil || !today || b.effectiveUntil >= today)));
+    // A teacher with no role is none of these.
+    const noWeek = teachers.filter((t) => !['substitute', 'admin'].includes(/** @type {string} */ (t.role)) && !blocks.some((b) => b.teacherId === t.id && (!b.effectiveUntil || !today || b.effectiveUntil >= today)));
     if (noWeek.length) missing.teachers.push(`${names(noWeek)} ${noWeek.length === 1 ? 'has' : 'have'} no ${w('usualSchedule')}.`);
     const summary = {
         center: c.name?.trim() ?? '',
@@ -72,17 +98,22 @@ export function setupFacts(data, today) {
 /**
  * Each item as it is named and where it is filled in (SETUP-105, SETUP-107): the center in Setup's
  * center section, age groups and rooms on Rooms, teachers on Teachers.
+ * @param {Records | null | undefined} data
+ * @param {DateText | undefined} today
+ * @returns {SetupItem[]}
  */
 export function setupItemsOf(data, today) {
     const words = data?.words;
     const { missing, summary } = setupFacts(data, today);
     const done = new Set(setupDoneOf(data));
+    /** @type {Record<SetupKey, string>} */
     const labels = {
         center: 'The center',
         ageGroups: Word('ageGroups', words),
         rooms: Word('rooms', words),
         teachers: `${Word('teachers', words)} and their week`
     };
+    /** @type {Record<SetupKey, Go>} */
     const goes = {
         center: { screen: 'setup', startSection: 'center', label: 'Go to Setup' },
         ageGroups: { screen: 'rooms', label: `Go to ${Word('rooms', words)}` },
@@ -115,14 +146,20 @@ export function setupItemsOf(data, today) {
  * `finished` { text } once the last item is marked done and the card goes (SETUP-106).
  */
 export default class KvellSetupItems extends LightningElement {
+    /** @type {DateText | undefined} */
     @api today;
+    /** @type {unknown[]} */
     @api locations = [];
     @api inSetup = false;
+    /** @type {Records | undefined} */
     source;
+    /** @type {Marking | null} */
     marking = null; // { token, key, setupDone }: the Mark done sent and not answered yet; one at a time
+    /** @type {SetupKey[]} */
     confirmed = []; // items this card saw saved, kept only until the next records come
     status = '';
     focusHeading = false;
+    /** @type {Answer | undefined} */
     _saved;
 
     /** The records: each time they come, the card follows them alone (an Undo brings a row back). */
@@ -130,6 +167,7 @@ export default class KvellSetupItems extends LightningElement {
     get data() {
         return this.source;
     }
+    /** @param {Records | undefined} value */
     set data(value) {
         this.source = value;
         this.confirmed = [];
@@ -140,13 +178,16 @@ export default class KvellSetupItems extends LightningElement {
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
         const sent = this.marking;
         if (!sent || sent.token !== value?.token) return;
         this.marking = null;
-        const { label } = this.items.find((i) => i.key === sent.key);
-        if (value.ok) {
+        // Every key sent is one of the items, which are always all there.
+        const { label } = /** @type {SetupItem} */ (this.items.find((i) => i.key === sent.key));
+        // Its token matched, so there is an answer.
+        if (/** @type {Answer} */ (value).ok) {
             this.confirmed = [...this.confirmed, sent.key];
             if (SETUP_ITEMS.every((k) => sent.setupDone.includes(k))) {
                 // The last one: the card goes, so Today says it and takes focus (SETUP-106).
@@ -242,11 +283,14 @@ export default class KvellSetupItems extends LightningElement {
     }
 
     /** Mark done, shown only once there is a center to save on (canMark). */
+    /** @param {{ currentTarget: { dataset: { key: SetupKey } } }} event an item's Mark done (data-key) */
     mark(event) {
         const key = event.currentTarget.dataset.key;
-        const center = this.source.center;
+        // Mark done is shown only with a center (canMark).
+        const center = /** @type {Center & { id: Id }} */ (/** @type {Records} */ (this.source).center);
         if (this.marking) {
-            const { label } = this.items.find((i) => i.key === this.marking.key);
+            // Still marking (checked just above); its key is one of the items.
+            const { label } = /** @type {SetupItem} */ (this.items.find((i) => i.key === /** @type {Marking} */ (this.marking).key));
             this.status = `Still saving ${label}…`;
             return;
         }
@@ -259,6 +303,7 @@ export default class KvellSetupItems extends LightningElement {
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'center', record: { id: center.id, setupDone }, token } } }));
     }
 
+    /** @param {{ currentTarget: { dataset: { screen: string, section?: string } } }} event a link (data-screen, data-section) */
     go(event) {
         const { screen, section } = event.currentTarget.dataset;
         this.dispatchEvent(new CustomEvent('navigate', { detail: section ? { screen, startSection: section } : { screen } }));
@@ -267,17 +312,25 @@ export default class KvellSetupItems extends LightningElement {
     renderedCallback() {
         if (!this.focusHeading) return;
         this.focusHeading = false;
-        this.template.querySelector('[data-heading]')?.focus();
+        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-heading]'))?.focus();
     }
 }
 
-/** "Infants 1, Infants 2 and 3 more". */
+/**
+ * "Infants 1, Infants 2 and 3 more".
+ * @param {readonly { name?: string | null }[]} list
+ * @returns {string | undefined}
+ */
 function names(list) {
     const shown = list.slice(0, 3).map((x) => x.name?.trim() || '(no name)');
     return list.length > 3 ? `${shown.join(', ')} and ${list.length - 3} more` : and(shown);
 }
 
-/** ["a", "b", "c"] as "a, b and c". */
+/**
+ * ["a", "b", "c"] as "a, b and c"; nothing for none.
+ * @param {readonly string[]} list
+ * @returns {string | undefined}
+ */
 function and(list) {
     return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0];
 }
