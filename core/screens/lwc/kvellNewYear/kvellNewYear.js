@@ -186,7 +186,7 @@ export default class KvellNewYear extends LightningElement {
             .sort((a, b) => compareNames(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
             .map((t) => {
                 // What was done already is said: inactive from a day (R5), or their schedule ending before the first day.
-                // isDate checked it is a date (kvellDateTime isn't typed, so it doesn't narrow).
+                // isDate checked it is a date (it answers a plain true or false, so it doesn't narrow).
                 const leaving = isDate(t.inactiveFrom) && /** @type {DateText} */ (t.inactiveFrom) <= on;
                 const ending = currentBlocks(data, t.id, this.today).length > 0 && currentBlocks(data, t.id, on).length === 0;
                 const note = leaving ? `Inactive from ${monthDay(t.inactiveFrom)}` : ending ? `On no ${schedule} from ${monthDay(on)}` : '';

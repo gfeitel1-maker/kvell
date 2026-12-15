@@ -302,8 +302,9 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
         if (earlier) {
             const from = earlier.startDate || earlier.endDate;
             const to = earlier.endDate || earlier.startDate;
-            // isDate says both are dates before they are compared, which the checker can't see (kvellDateTime isn't typed yet).
-            if (isDate(from) && isDate(to) && /** @type {DateText} */ (to) >= /** @type {DateText} */ (from) && /** @type {DateText} */ (to) <= addDays(from, MAX_DAYS)) {
+            // isDate says both are dates before they are compared, which the checker can't see (it answers a plain
+            // true or false, so it doesn't narrow).
+            if (isDate(from) && isDate(to) && /** @type {DateText} */ (to) >= /** @type {DateText} */ (from) && /** @type {DateText} */ (to) <= addDays(/** @type {DateText} */ (from), MAX_DAYS)) {
                 for (let date = /** @type {DateText} */ (from); date <= /** @type {DateText} */ (to); date = addDays(date, 1)) if (!held(date)) unheld.push(date);
                 first = !first || /** @type {DateText} */ (from) < first ? /** @type {DateText} */ (from) : first;
                 end = !end || /** @type {DateText} */ (to) > end ? /** @type {DateText} */ (to) : end;
