@@ -266,6 +266,8 @@
         "core/screens/lwc/kvellNewYear/kvellNewYear.js",
         "core/screens/lwc/kvellSetupItems/kvellSetupItems.js",
         "core/screens/lwc/kvellFilePanel/kvellFilePanel.js",
+        "core/screens/lwc/kvellDateField/kvellDateField.js",
+        "core/screens/lwc/kvellChangeWords/kvellChangeWords.js",
         "core/screens/lwc/kvellTimeField/kvellTimeField.js",
         "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js",
         "core/screens/lwc/kvellLogo/kvellLogo.js",

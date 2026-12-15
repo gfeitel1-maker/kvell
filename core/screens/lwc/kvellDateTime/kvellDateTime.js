@@ -203,6 +203,9 @@ export function localToday() {
  * after the date are left aside and a range is read as its first day, so "9/7/2026 (Labor Day)",
  * "Sep 7, 2026 - Labor Day", "December 21-January 1" and "Nov 26-27" are read; a typed date has no
  * text after it.
+ * @param {unknown} value
+ * @param {{ today?: string | null, yearStart?: number, textAfter?: boolean, date1904?: boolean }} [options]
+ * @returns {string | null}
  */
 export function readDate(value, { today, yearStart, textAfter = false, date1904 = false } = {}) {
     if (typeof value === 'number') {

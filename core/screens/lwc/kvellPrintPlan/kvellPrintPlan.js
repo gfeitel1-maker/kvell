@@ -49,7 +49,7 @@ export default class KvellPrintPlan extends LightningElement {
             ...full,
             hasCovers: full.covers.length > 0,
             hasUnder: full.under.length > 0,
-            rooms: full.rooms.map((/** @type {{ problem?: boolean }} */ r) => ({ ...r, className: r.problem ? 'problem' : '' })),
+            rooms: full.rooms.map((r) => ({ ...r, className: r.problem ? 'problem' : '' })),
             hasRooms: full.rooms.length > 0
         };
     }
@@ -60,8 +60,7 @@ export default class KvellPrintPlan extends LightningElement {
         if (!p) return null;
         return {
             ...p,
-            // kvellPrintDay's rooms, each with its rows (typed when kvellPrintDay is).
-            rooms: p.rooms.map((/** @type {{ id: string, name: string, rows: { problem?: boolean }[] }} */ r) => ({
+            rooms: p.rooms.map((r) => ({
                 ...r,
                 headingId: `room-${r.id}`,
                 caption: `${r.name}, ${p.date}`,
