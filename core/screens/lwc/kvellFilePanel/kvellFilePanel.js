@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { Records } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
+/** @import { Counts, KvellFile, MadeFile, Report, Work } from 'c/kvellFile' */
 import { LightningElement, api } from 'lwc';
 import { word, count } from 'c/kvellWords';
 import { readFile, FileError } from 'c/kvellFile';
@@ -32,15 +33,7 @@ const LARGEST = 50000000; // bytes: a center of a hundred teachers, years on, is
  * Event: `kvellfile` with { do: 'save', id }, { do: 'open', file, name } or { do: 'go', location }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * The file's own shapes are kvellFile's (not typed yet), as its comments give them, and a file read
- * only as far as readFile checks it:
- * @typedef {Partial<Record<string, number>>} Counts how many records each list holds
- * @typedef {{ kvellFile: number, id: string, savedAt?: string, location?: unknown, counts: Counts, records: { words?: CenterWords }, history?: unknown[] }} KvellFile
- *   a file read: readFile checks neither `savedAt` nor `location` (a file that isn't Kvell's may hold anything there)
- * @typedef {KvellFile & { savedAt: string, location: string }} MadeFile a file this Kvell just made (kvellFile.saveFile)
- * @typedef {{ counts: Counts, problems: string[], unread: number }} Report what an opened file came to
- * @typedef {{ doing?: 'save' | 'open', done?: number, total?: number, did?: 'save' | 'open', file?: MadeFile, location?: string, name?: string, report?: Report, error?: string }} Work
- *   what fileWork last showed: how it goes while it does, then what it did
+ * The file's own shapes (KvellFile, MadeFile, Counts, Report, Work) are kvellFile's.
  */
 export default class KvellFilePanel extends LightningElement {
     /** @type {Records | undefined} */
