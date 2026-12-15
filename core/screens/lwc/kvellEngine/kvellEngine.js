@@ -109,6 +109,7 @@ const TOKEN = Symbol('kvell held records');
 export async function startEngine(source) {
     const page = pageSide();
     // instantiate answers an Instance for a module, { instance } for bytes; the line below tells them apart.
+    // The BufferSource cast only picks one of instantiate's overloads: it is false when a Module is passed.
     const started = /** @type {WebAssembly.Instance | WebAssembly.WebAssemblyInstantiatedSource} */ (await WebAssembly.instantiate(/** @type {BufferSource} */ (source), page.imports));
     return page.engine(started instanceof WebAssembly.Instance ? started : started.instance);
 }
@@ -194,7 +195,7 @@ function engineOver(x, read) {
     const result = () => read(x.kvell_result_ptr(), x.kvell_result_len());
     /** @type {(token: unknown) => number} */
     const heldBy = (token) => {
-        const id = token && typeof token === 'object' ? tokens.get(/** @type {HeldToken} */ (token)) : undefined;
+        const id = token && typeof token === 'object' ? tokens.get(token) : undefined;
         if (id === undefined) throw new Error('These records are not held by these rules (released, or held by other rules).');
         return id;
     };
