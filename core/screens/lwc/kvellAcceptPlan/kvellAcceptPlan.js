@@ -197,7 +197,7 @@ export function checkDraft(draft, { forAccept, words }) {
  * The request record a form saves, with its status, marked checked (D85).
  * @param {Id | null} id
  * @param {RequestDraft} draft
- * @param {string} status
+ * @param {string | null} status null from Time off's own save, which then takes it out (requestCheck)
  */
 export function draftRecord(id, draft, status) {
     const d = draft;
