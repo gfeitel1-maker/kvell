@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { Records, Id, DateText } from 'kvell/types' */
 /** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
+/** @import { NotReturning } from 'c/kvellUsualSchedule' */
 import { LightningElement, api } from 'lwc';
 import { activeOn } from 'c/kvellRules';
 import { word, count } from 'c/kvellWords';
@@ -33,10 +34,6 @@ const andList = (/** @type {readonly string[]} */ list) => (list.length > 1 ? `$
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ names: string[], from: DateText, inactiveNow: boolean, unchanged: Id[] }} Leavers what a save of who isn't returning needs back when answered
- * @typedef {{ type: string, changes: object[], how: string, startDate: DateText, teacherIds: Id[] }} LeaversChange
- * @typedef {{ ok: true, change: LeaversChange, said: string, inactiveNow: boolean, changed: Id[], unchanged: Id[], covers: { teacherId: Id, count: number }[], coversTo: DateText, why?: undefined }
- *   | { ok: false, why: string, unchanged: Id[], change?: undefined, said?: undefined, inactiveNow?: undefined, changed?: undefined, covers?: undefined, coversTo?: undefined }} LeaversPlan
- *   planNotReturning's answer, as its comment in kvellUsualSchedule gives it (that file isn't typed yet)
  */
 export default class KvellNewYear extends LightningElement {
     /** @type {Records | undefined} */
@@ -188,7 +185,8 @@ export default class KvellNewYear extends LightningElement {
                 // What was done already is said: inactive from a day (R5), or their schedule ending before the first day.
                 // isDate checked it is a date (it answers a plain true or false, so it doesn't narrow).
                 const leaving = isDate(t.inactiveFrom) && /** @type {DateText} */ (t.inactiveFrom) <= on;
-                const ending = currentBlocks(data, t.id, this.today).length > 0 && currentBlocks(data, t.id, on).length === 0;
+                // Drawn only once a first day is chosen (hasFrom), which needs today (on) (the cast).
+                const ending = currentBlocks(data, t.id, /** @type {DateText} */ (this.today)).length > 0 && currentBlocks(data, t.id, on).length === 0;
                 const note = leaving ? `Inactive from ${monthDay(t.inactiveFrom)}` : ending ? `On no ${schedule} from ${monthDay(on)}` : '';
                 return {
                     id: t.id,
@@ -229,10 +227,10 @@ export default class KvellNewYear extends LightningElement {
         return String(this.ticked.length === 0);
     }
 
-    /** @returns {LeaversPlan} */
+    /** @returns {NotReturning} */
     get plan() {
-        // kvellUsualSchedule isn't typed yet: its answer read as its comment gives it.
-        return /** @type {LeaversPlan} */ (planNotReturning(this.data, this.today, this.on, this.ticked));
+        // Read only once a first day is chosen (hasFrom), which needs today (on), so there is one (the cast).
+        return planNotReturning(this.data, /** @type {DateText} */ (this.today), this.on, this.ticked);
     }
 
     askLeavers() {

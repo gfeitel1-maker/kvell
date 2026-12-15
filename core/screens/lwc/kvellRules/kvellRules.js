@@ -545,8 +545,9 @@ export function dayStatus(plan) {
 export const groupCoverOptions = (options, order) => ask('groupCoverOptions', options, order);
 /** @type {(options: readonly (StandInOption | Frozen<StandInOption>)[]) => Grouped<StandInOption>[]} */
 export const groupStandInOptions = (options) => ask('groupStandInOptions', options);
-// R5: a missing date leaves only Active to go by (the rules check inactiveFrom only against a date).
-/** @type {(teacher: Teacher, date: DateText | null | undefined) => boolean} */
+// R5: a missing date leaves only Active to go by (the rules check inactiveFrom only against a date);
+// a missing teacher is not active.
+/** @type {(teacher: Teacher | null | undefined, date: DateText | null | undefined) => boolean} */
 export const activeOn = (teacher, date) => ask('activeOn', teacher, date);
 /** @type {(block: UsualBlock, date: DateText) => boolean} */
 export const blockAppliesOn = (block, date) => ask('blockAppliesOn', block, date);
@@ -554,13 +555,15 @@ export const blockAppliesOn = (block, date) => ask('blockAppliesOn', block, date
 export const isAvailability = (block) => ask('isAvailability', block);
 /** @type {(a: UsualBlock, b: UsualBlock) => boolean} */
 export const blocksMeet = (a, b) => ask('blocksMeet', a, b);
-/** @type {(block: Partial<UsualBlock>) => string} */
+// R36: these four read only a block's repeat and chosen dates (records.rs), the dates a list or one
+// text, so a block form's fields are read as a record's.
+/** @type {(block: { repeats?: string | null }) => string} */
 export const repeatOf = (block) => ask('repeatOf', block);
-/** @type {(block: UsualBlock) => DateText[]} */
+/** @type {(block: { dates?: readonly DateText[] | string | null }) => DateText[]} */
 export const datesOf = (block) => ask('datesOf', block);
-/** @type {(block: UsualBlock) => number | null} */
+/** @type {(block: { repeats?: string | null }) => number | null} */
 export const everyFewWeeks = (block) => ask('everyFewWeeks', block);
-/** @type {(block: UsualBlock) => string} */
+/** @type {(block: { repeats?: string | null, dates?: readonly DateText[] | string | null }) => string} */
 export const repeatLanding = (block) => ask('repeatLanding', block);
 /** @type {(specialDays: readonly SpecialDay[] | undefined, date: DateText) => SpecialDay[]} */
 export const specialDaysOn = (specialDays, date) => ask('specialDaysOn', specialDays, date);

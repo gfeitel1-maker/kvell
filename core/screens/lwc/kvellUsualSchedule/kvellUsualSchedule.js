@@ -1,3 +1,6 @@
+// @ts-check
+/** @import { Records, Id, DateText, TimeText, UsualBlock, Room, Teacher } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
 import { openWeekdays, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, everyFewWeeks, activeOn } from 'c/kvellRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
@@ -37,6 +40,28 @@ import { word, Word, count } from 'c/kvellWords';
  * `realToday` (TEACH-58, D153): the center's today, when `today` is instead the first day of a new
  * school year being prepared; every rule above then reads that day as today, and the words name it
  * ("from Sep 1" rather than "from today on").
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ id?: Id, weekday?: number | string | null, kind?: string, roomId?: Id | null, start?: TimeText, end?: TimeText, repeats?: string, dates?: DateText[] | string }} FormBlock
+ *   a block form's fields as a screen sends them: the weekday as the form's text or a number, the dates a list or text separated by commas
+ * @typedef {{ weekday: number | string, start: TimeText, end: TimeText }} Where where Move… or Copy… puts a block
+ * @typedef {{ action: 'save', teacherId: Id, block: FormBlock } | { action: 'move' | 'copy', blockId: Id, to: Where } | { action: 'remove', blockId: Id } | { action: 'copyFirstDay', teacherId: Id }} Intent
+ * @typedef {{ type: string, [field: string]: unknown }} Change a change for Kvell's door
+ * @typedef {{ weekday?: string, kind?: string, roomId?: string, times?: string, repeats?: string, dates?: string }} Errors each form field's refusal, in words
+ * @typedef {{ id?: Id, teacherId?: Id, kind?: string, roomId?: Id | null, weekday?: number | string | null, start?: TimeText, end?: TimeText,
+ *   effectiveFrom?: DateText, effectiveUntil?: DateText | null, repeats?: string, dates?: DateText[] }} Fields a block's fields, as saved or as they will stand
+ * @typedef {{ ok: false, why: string, errors: Errors }} Refused
+ * @typedef {{ ok: true, change: Change | null, said: string, done?: string, failed?: string, lands?: Fields }} Planned
+ *   what to send (`change` null: nothing), with `done`, `failed` and `lands` for save, move and copy
+ * @typedef {(Refused | Planned) & { source?: number, targets?: number[] }} Plan planChange's answer; copyFirstDay's also names its weekdays
+ * @typedef {{ type: 'saveRecords', changes: Change[], how: 'notReturning', startDate: DateText, teacherIds: Id[] }} NotReturningChange
+ * @typedef {{ ok: true, change: NotReturningChange, said: string, inactiveNow: boolean, changed: Id[], unchanged: Id[], covers: { teacherId: Id, count: number }[], coversTo: DateText }
+ *   | { ok: false, why: string, unchanged: Id[] }} NotReturning planNotReturning's answer
+ * @param {Records | null | undefined} data
+ * @param {DateText} today
+ * @param {Intent} intent
+ * @param {DateText} [realToday]
+ * @returns {Plan}
  */
 export function planChange(data, today, intent, realToday = today) {
     // TEACH-58: while a new school year is prepared, `today` is its first day and the words say so.
@@ -46,13 +71,16 @@ export function planChange(data, today, intent, realToday = today) {
             return planSave(data, today, intent.teacherId, intent.block, when);
         case 'move':
         case 'copy':
-            return planMove(data, today, blockOf(data, intent.blockId), intent.to, intent.action === 'copy', when);
+            // Teachers and a teacher's week ask only about a block in the records they pass (a form whose block
+            // has gone is closed first, a drag checks), so one is there (the casts, here and below).
+            return planMove(data, today, /** @type {UsualBlock} */ (blockOf(data, intent.blockId)), intent.to, intent.action === 'copy', when);
         case 'remove':
-            return planRemove(today, blockOf(data, intent.blockId), when);
+            return planRemove(today, /** @type {UsualBlock} */ (blockOf(data, intent.blockId)), when);
         case 'copyFirstDay':
             return planCopyFirstDay(data, today, intent.teacherId, when);
         default:
-            throw new Error(`Unknown usual-schedule action: ${intent.action}`);
+            // Every action Kvell's screens send is above; any other is said by name (the cast).
+            throw new Error(`Unknown usual-schedule action: ${/** @type {{ action: string }} */ (intent).action}`);
     }
 }
 
@@ -61,24 +89,36 @@ const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
 // A break or planning time lies over a room or on-shift block (the spec's slices of a day); two of the same layer clash.
 // Availability (R37) is a layer of its own: it clashes with no assignment, only with other availability.
 const AWAY = ['break', 'planning'];
+/** @type {(kind: string) => string} */
 const layerOf = (kind) => (AWAY.includes(kind) ? 'away' : kind === 'available' ? 'available' : 'work');
+/** @type {Planned} */
 const NOTHING = Object.freeze({ ok: true, change: null, said: 'Nothing changed.' });
 // What a block's repeat is cleared to when it goes back to every week.
 const WEEKLY = Object.freeze({ repeats: 'weekly', dates: [] });
 
+/** @type {(record: Fields) => Change} */
 const save = (record) => ({ type: 'saveRecord', kind: 'usualBlock', record });
 
-/** TEACH-58: "from today on", or "from Sep 1" while a new school year is prepared. */
+/**
+ * TEACH-58: "from today on", or "from Sep 1" while a new school year is prepared.
+ * @param {DateText | null | undefined} on
+ * @param {DateText | null | undefined} [realToday]
+ */
 export function onWords(on, realToday = on) {
     return !on || on === realToday ? 'from today on' : `from ${monthDay(on)}`;
 }
 
-/** A block's chosen dates, each once, in order. */
+/**
+ * A block's chosen dates, each once, in order.
+ * @type {(b: UsualBlock | FormBlock) => DateText[]}
+ */
 const chosenDates = (b) => [...new Set(datesOf(b))].sort();
 
 /**
  * R36, TEACH-56: what a block's repeat writes. Nothing for every week, so a weekly block is saved as
  * before; chosen dates' repeat and dates; any other repeat as it is (blockErrors refuses it first).
+ * @param {UsualBlock | FormBlock} b
+ * @returns {Fields}
  */
 function repeatFields(b) {
     const repeat = repeatOf(b);
@@ -91,6 +131,8 @@ function repeatFields(b) {
  * TEACH-56: how a block repeats, in words, for its row: '' every week, or "On Tue, Sep 8 and Tue, Sep 22".
  * Dates already past are left out of the list. TEACH-62 (D163): a block once set to every 2, 3 or 4
  * weeks says what is wrong and what to do (OLD_REPEAT_WORDS); any other repeat Kvell doesn't know, as written.
+ * @param {UsualBlock} b
+ * @param {DateText | null | undefined} today
  */
 export function repeatWords(b, today) {
     const repeat = repeatOf(b);
@@ -102,12 +144,23 @@ export function repeatWords(b, today) {
     return `On ${dates.length > 1 ? `${dates.slice(0, -1).join(', ')} and ${dates[dates.length - 1]}` : dates[0]}`;
 }
 
-/** Blocks still on the schedule today or later (the rest are history and stay as they were); everyone's with `anyone`. */
+/**
+ * Blocks still on the schedule today or later (the rest are history and stay as they were); everyone's with `anyone`.
+ * @param {Records | null | undefined} data
+ * @param {Id | null | undefined} teacherId
+ * @param {DateText} today
+ * @param {boolean} [anyone]
+ * @returns {UsualBlock[]}
+ */
 export function currentBlocks(data, teacherId, today, anyone = false) {
     return (data?.usualBlocks ?? []).filter((b) => (anyone || b.teacherId === teacherId) && (!b.effectiveUntil || b.effectiveUntil >= today));
 }
 
-/** True when a block already applied before today, so changing it must not rewrite those days (TEACH-9). */
+/**
+ * True when a block already applied before today, so changing it must not rewrite those days (TEACH-9).
+ * @param {{ effectiveFrom?: DateText | null }} block
+ * @param {DateText} today
+ */
 export function startedBefore(block, today) {
     return !block.effectiveFrom || block.effectiveFrom < today;
 }
@@ -115,6 +168,7 @@ export function startedBefore(block, today) {
 /**
  * TEACH-62 (D163): a block once set to repeat every 2, 3 or 4 weeks, which Kvell no longer does, in plain
  * words: what it is, that it counts on no day, and what to do. Never turned into every week by Kvell.
+ * @param {UsualBlock} b
  */
 export function oldRepeatWords(b) {
     return `Every ${everyFewWeeks(b)} weeks, which Kvell no longer does, so it isn't counted. Change it to every week or chosen dates.`;
@@ -123,28 +177,42 @@ export function oldRepeatWords(b) {
 /**
  * A block that can be moved or copied: still on the schedule today or later, a kind Kvell knows, on a
  * weekday (every week, a repeat Kvell knows; not on chosen dates), with times it can read.
+ * @param {UsualBlock} b
+ * @param {DateText} today
  */
 export function canMove(b, today) {
     return (!b.effectiveUntil || b.effectiveUntil >= today) && KINDS.includes(b.kind) && isWeekday(weekdayNumber(b.weekday)) && !checkTimes(b.start, b.end)
         && REPEATS.includes(repeatOf(b)) && repeatOf(b) !== 'dates';
 }
 
-/** What a block is, in the center's words: its room's name, or its kind. */
+/**
+ * What a block is, in the center's words: its room's name, or its kind.
+ * @param {{ kind?: string, roomId?: Id | null }} b
+ * @param {Records | null | undefined} data
+ */
 export function blockWhat(b, data) {
     if (b.kind !== 'room') return kindLabel(b.kind, data?.words);
     return b.roomId ? nameOf((data?.rooms ?? []).find((r) => r.id === b.roomId)) : `No ${word('room', data?.words)} chosen`;
 }
 
+/**
+ * @param {string | null | undefined} kind
+ * @param {CenterWords | undefined} words
+ */
 export function kindLabel(kind, words) {
     if (kind === 'onShift') return 'On shift';
     if (kind === 'available') return 'Available';
-    if (KINDS.includes(kind)) return Word(kind, words);
+    // includes compares by value, so a missing kind is simply not one of them (the casts).
+    if (KINDS.includes(/** @type {string} */ (kind))) return Word(/** @type {string} */ (kind), words);
     return kind ? String(kind) : 'No kind';
 }
 
 /**
  * Move… or Copy…'s form (TEACH-43, TEACH-44): named by the block, Save named by what it does, and
  * the days the center is open (with the block's own day, should the center no longer open then).
+ * @param {{ kind?: string, roomId?: Id | null, weekday?: number | string | null, mode?: string }} block
+ * @param {Records | null | undefined} data
+ * @param {readonly number[]} open
  */
 export function moveForm(block, data, open) {
     const what = blockWhat(block, data);
@@ -158,7 +226,15 @@ export function moveForm(block, data, open) {
 
 // ---------- the plans ----------
 
-/** TEACH-8, TEACH-9: a block form's save. */
+/**
+ * TEACH-8, TEACH-9: a block form's save.
+ * @param {Records | null | undefined} data
+ * @param {DateText} today
+ * @param {Id} teacherId
+ * @param {FormBlock} b
+ * @param {string} [when]
+ * @returns {Plan}
+ */
 function planSave(data, today, teacherId, b, when = 'from today on') {
     const errors = blockErrors(b, data?.words);
     if (Object.keys(errors).length) return refusal(errors);
@@ -167,7 +243,8 @@ function planSave(data, today, teacherId, b, when = 'from today on') {
     const fields = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: onDates ? null : Number(b.weekday), start: b.start, end: b.end, ...repeatFields(b) };
     const original = b.id ? blockOf(data, b.id) : null;
     if (!original) {
-        const said = onDates ? 'Adding it on the dates chosen.' : `Adding to ${DAY_NAMES[fields.weekday]}.`;
+        // Not on chosen dates, so the weekday is a number (just above; the cast).
+        const said = onDates ? 'Adding it on the dates chosen.' : `Adding to ${DAY_NAMES[/** @type {number} */ (fields.weekday)]}.`;
         return sending(save({ teacherId, ...fields, effectiveFrom: today }), said, said, "The new block wasn't added", fields);
     }
     if (sameBlock(original, fields)) return NOTHING;
@@ -189,6 +266,13 @@ function planSave(data, today, teacherId, b, when = 'from today on') {
  * rules: a block already in use ends the day before today and the new one starts today; one not
  * started yet moves in place; a copy is a new block from today (or the block's own later start),
  * keeping its end date. A move to where the block already is sends nothing.
+ * @param {Records | null | undefined} data
+ * @param {DateText} today
+ * @param {UsualBlock} b
+ * @param {Where} to
+ * @param {boolean} copy
+ * @param {string} [onToday]
+ * @returns {Plan}
  */
 function planMove(data, today, b, to, copy, onToday = 'from today on') {
     const refused = moveRefusal(data, b, to, copy, today);
@@ -214,7 +298,13 @@ function planMove(data, today, b, to, copy, onToday = 'from today on') {
     return sending(change, `${copy ? 'Copying' : 'Moving'} ${what} to ${place}.`, `${copy ? 'Copied' : 'Moved'} ${what} to ${place}.`, `${what} wasn't ${copy ? 'copied' : 'moved'}`, lands);
 }
 
-/** TEACH-9: taken off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
+/**
+ * TEACH-9: taken off the schedule from today on: removed if it never applied yet, otherwise ended yesterday.
+ * @param {DateText} today
+ * @param {UsualBlock} b
+ * @param {string} [when]
+ * @returns {Plan}
+ */
 function planRemove(today, b, when = 'from today on') {
     const said = startedBefore(b, today) ? `Removing it ${when}.` : 'Removing it.';
     return { ok: true, change: retireOf(b, today), said };
@@ -225,6 +315,11 @@ function planRemove(today, b, when = 'from today on') {
  * every copy first, then the old blocks taken off, so a refusal part way never leaves a day emptied.
  * Refused, with nothing sent, when the first day has no block, one Salesforce would refuse, or one
  * in a room the coverage rules skip (which would spread that problem to every other day).
+ * @param {Records | null | undefined} data
+ * @param {DateText} today
+ * @param {Id} teacherId
+ * @param {string} [when]
+ * @returns {Plan}
  */
 function planCopyFirstDay(data, today, teacherId, when = 'from today on') {
     const words = data?.words;
@@ -235,12 +330,13 @@ function planCopyFirstDay(data, today, teacherId, when = 'from today on') {
     const mine = currentBlocks(data, teacherId, today);
     const from = mine.filter((b) => repeatOf(b) !== 'dates' && weekdayNumber(b.weekday) === source);
     const broken = from.map((b) => Object.values(blockErrors(b, words))[0]).find(Boolean);
-    const skipped = from.find((b) => b.kind === 'room' && (!roomsById.has(b.roomId) || roomsById.get(b.roomId).active === false));
+    // A Map answers false for a missing room id, and gives a room for one it has (the casts, here and below).
+    const skipped = from.find((b) => b.kind === 'room' && (!roomsById.has(/** @type {Id} */ (b.roomId)) || /** @type {Room} */ (roomsById.get(/** @type {Id} */ (b.roomId))).active === false));
     let why = '';
     if (!from.length) why = `Add a block to ${DAY_NAMES[source]} first.`;
     else if (broken) why = `${DAY_NAMES[source]} has a block that needs fixing first: ${broken}`;
-    else if (skipped) why = roomsById.has(skipped.roomId)
-        ? `${nameOf(roomsById.get(skipped.roomId))} is inactive. Please change ${DAY_NAMES[source]}'s block first.`
+    else if (skipped) why = roomsById.has(/** @type {Id} */ (skipped.roomId))
+        ? `${nameOf(roomsById.get(/** @type {Id} */ (skipped.roomId)))} is inactive. Please change ${DAY_NAMES[source]}'s block first.`
         : `${DAY_NAMES[source]} has a block with a missing ${word('room', words)}. Please change it first.`;
     if (why) return { ok: false, why, errors: {}, source, targets };
     const created = [];
@@ -259,15 +355,35 @@ function planCopyFirstDay(data, today, teacherId, when = 'from today on') {
 
 // ---------- the pieces ----------
 
+/**
+ * @param {Change} change
+ * @param {string} said
+ * @param {string} done
+ * @param {string} failed
+ * @param {Fields} lands
+ * @returns {Planned}
+ */
 function sending(change, said, done, failed, lands) {
     return { ok: true, change, said, done, failed, lands };
 }
 
+/**
+ * @param {Errors} errors
+ * @returns {Refused}
+ */
 function refusal(errors) {
     return { ok: false, why: Object.values(errors)[0], errors };
 }
 
-/** TEACH-41: why block `b` can't go to `to`, with the form field it belongs to; null when it can. */
+/**
+ * TEACH-41: why block `b` can't go to `to`, with the form field it belongs to; null when it can.
+ * @param {Records | null | undefined} data
+ * @param {UsualBlock} b
+ * @param {Where} to
+ * @param {boolean} copy
+ * @param {DateText} today
+ * @returns {{ field: string, text: string } | null}
+ */
 function moveRefusal(data, b, to, copy, today) {
     const words = data?.words;
     const errors = blockErrors({ ...b, weekday: to.weekday, start: to.start, end: to.end }, words);
@@ -278,7 +394,8 @@ function moveRefusal(data, b, to, copy, today) {
     const start = toMinutes(to.start);
     const end = toMinutes(to.end);
     const { openTime, closeTime } = data?.center ?? {};
-    if (!checkTimes(openTime, closeTime) && (start < toMinutes(openTime) || end > toMinutes(closeTime))) {
+    // checkTimes has just read both as times (the casts).
+    if (!checkTimes(openTime, closeTime) && (start < toMinutes(/** @type {TimeText} */ (openTime)) || end > toMinutes(/** @type {TimeText} */ (closeTime)))) {
         return { field: 'times', text: `That's outside the center's hours, ${spoken(openTime, closeTime)}.` };
     }
     // Another of the same layer at those times on a date both fall on (R36: a block on chosen dates only clashes on the dates it shares).
@@ -296,18 +413,24 @@ function moveRefusal(data, b, to, copy, today) {
  * TEACH-56: how it repeats, under `repeats`: every week or on chosen dates (TEACH-62: a block once every
  * 2, 3 or 4 weeks is asked to choose one), and at least one chosen date, each a real date; a block on
  * chosen dates needs no day.
+ * @param {UsualBlock | FormBlock} b
+ * @param {CenterWords | undefined} words
+ * @returns {Errors}
  */
 function blockErrors(b, words) {
+    /** @type {Errors} */
     const errors = {};
     const repeat = repeatOf(b);
     if (repeat !== 'dates' && !isWeekday(weekdayNumber(b.weekday))) errors.weekday = 'Choose a day.';
-    if (!KINDS.includes(b.kind)) errors.kind = 'Choose what this block is.';
+    // includes compares by value, so a missing kind is simply not one of them (the cast).
+    if (!KINDS.includes(/** @type {string} */ (b.kind))) errors.kind = 'Choose what this block is.';
     if (b.kind === 'room' && !b.roomId) errors.roomId = `Choose the ${word('room', words)}.`;
     if (!b.start || !b.end) {
         errors.times = 'Give a start and an end time.';
     } else {
         const refused = checkTimes(b.start, b.end);
-        if (refused) errors.times = timeWords(refused);
+        // timeWords has words for every refusal checkTimes gives (the cast).
+        if (refused) errors.times = /** @type {string} */ (timeWords(refused));
     }
     if (everyFewWeeks(b)) errors.repeats = `Kvell no longer repeats a block every ${everyFewWeeks(b)} weeks. Choose Every week or On chosen dates.`;
     else if (!REPEATS.includes(repeat)) errors.repeats = 'Choose how it repeats.';
@@ -327,11 +450,16 @@ function blockErrors(b, words) {
  * Answers { ok: true, change, said, inactiveNow, changed, unchanged, covers, coversTo } or { ok: false,
  * why, unchanged }; `covers` is [{ teacherId, count }]: each one's covers from the first day to
  * `coversTo`, the month read for it (DATA-43: covers further ahead aren't read).
+ * @param {Records | null | undefined} data
+ * @param {DateText} today
+ * @param {DateText | ''} from
+ * @param {readonly Id[] | null | undefined} teacherIds
+ * @returns {NotReturning}
  */
 export function planNotReturning(data, today, from, teacherIds) {
     const teachers = data?.teachers ?? [];
     const words = data?.words;
-    const byId = (id) => teachers.find((t) => t.id === id);
+    const byId = (/** @type {Id} */ id) => teachers.find((t) => t.id === id);
     const ids = [...new Set(teacherIds ?? [])].filter((id) => activeOn(byId(id), today));
     if (!ids.length) return { ok: false, why: `Tick each ${word('teacher', words)} who isn't returning first.`, unchanged: [] };
     const on = isDate(from) && from > today ? from : today;
@@ -340,10 +468,12 @@ export function planNotReturning(data, today, from, teacherIds) {
     const changed = [];
     const unchanged = [];
     for (const id of ids) {
-        const t = byId(id);
+        // Only a teacher there passes activeOn above (a missing one is not active; the cast).
+        const t = /** @type {Teacher} */ (byId(id));
         const ends = currentBlocks(data, id, on).map((b) => retireOf(b, on));
         // Already inactive from that day or before: nothing more to say about them.
-        const stop = inactiveNow ? { active: false } : isDate(t.inactiveFrom) && t.inactiveFrom <= on ? null : { inactiveFrom: on };
+        // isDate checked it is a date (it answers a plain true or false, so it doesn't narrow; the cast).
+        const stop = inactiveNow ? { active: false } : isDate(t.inactiveFrom) && /** @type {DateText} */ (t.inactiveFrom) <= on ? null : { inactiveFrom: on };
         if (!ends.length && !stop) {
             unchanged.push(id);
             continue;
@@ -365,42 +495,67 @@ export function planNotReturning(data, today, from, teacherIds) {
 /** DATA-43: the days after a new school year's first day whose covers are read with it (as KvellController's FIRST_DAY_COVERS). */
 export const FIRST_DAY_COVERS = 31;
 
-/** ["a", "b", "c"] as "a, b and c". */
+/**
+ * ["a", "b", "c"] as "a, b and c".
+ * @param {readonly string[]} list
+ */
 function andNames(list) {
     return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] ?? '';
 }
 
-/** Taking a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
+/**
+ * Taking a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday.
+ * @param {UsualBlock} b
+ * @param {DateText} today
+ * @returns {Change}
+ */
 function retireOf(b, today) {
     if (startedBefore(b, today)) return save({ id: b.id, effectiveUntil: addDays(today, -1) });
     return { type: 'removeRecord', kind: 'usualBlock', id: b.id };
 }
 
-/** Two blocks the same: what, where, when and how they repeat (R36). */
+/**
+ * Two blocks the same: what, where, when and how they repeat (R36).
+ * @param {UsualBlock} original
+ * @param {Fields} fields
+ */
 export function sameBlock(original, fields) {
     // By the dates it lands on, not as typed (repeatLanding): chosen dates in any order are the same.
-    const repeat = (x) => repeatLanding(x);
-    const day = (x) => (repeatOf(x) === 'dates' ? null : weekdayNumber(x.weekday));
+    const repeat = (/** @type {UsualBlock | Fields} */ x) => repeatLanding(x);
+    const day = (/** @type {UsualBlock | Fields} */ x) => (repeatOf(x) === 'dates' ? null : weekdayNumber(x.weekday));
     return original.kind === fields.kind && (original.roomId ?? null) === (fields.roomId ?? null) && day(original) === day(fields)
         && original.start === fields.start && original.end === fields.end && repeat(original) === repeat(fields);
 }
 
+/**
+ * @param {Fields} record
+ * @param {DateText | null | undefined} until
+ * @returns {Fields}
+ */
 function withUntil(record, until) {
     return until ? { ...record, effectiveUntil: until } : record;
 }
 
+/**
+ * @param {Records | null | undefined} data
+ * @param {Id} id
+ */
 function blockOf(data, id) {
     return (data?.usualBlocks ?? []).find((b) => b.id === id);
 }
 
+/** @param {unknown} value */
 function weekdayNumber(value) {
     return typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
 }
 
+/** @param {unknown} n */
 function isWeekday(n) {
-    return Number.isInteger(n) && n >= 1 && n <= 7;
+    // Number.isInteger answered true, so it is a number (the casts).
+    return Number.isInteger(n) && /** @type {number} */ (n) >= 1 && /** @type {number} */ (n) <= 7;
 }
 
+/** @param {{ name?: string } | undefined} record */
 function nameOf(record) {
     return record?.name?.trim() || NO_NAME;
 }
