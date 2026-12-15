@@ -182,8 +182,8 @@ export default class KvellFilePanel extends LightningElement {
     }
 
     get chosenCounts() {
-        // Drawn only while a file is chosen (showChosen), the first two casts. A file's words aren't checked
-        // (readFile): a word is taken only where it is text (kvellWords), so others name no word (the last cast).
+        // Drawn only while a file is chosen (showChosen), the first two casts. A file's words are blank or
+        // words, each as text, as readFile checks (the last cast).
         return this.said(/** @type {KvellFile} */ (this.chosen).counts, /** @type {CenterWords} */ (/** @type {KvellFile} */ (this.chosen).records.words)).join(' · ');
     }
 
