@@ -36,9 +36,10 @@ export function ask(id, question, more = {}) {
 /**
  * @param {Asking | null | undefined} asking
  * @param {Id} id
- * @returns {asking is Asking}
+ * @returns {boolean}
  */
 export function isAsked(asking, id) {
+    // Boolean() doesn't tell the checker `asking` is there; the && does, at run time.
     return Boolean(asking) && /** @type {Asking} */ (asking).id === id;
 }
 
@@ -48,7 +49,8 @@ export function isAsked(asking, id) {
  * @returns {string}
  */
 export function questionFor(asking, id) {
-    return isAsked(asking, id) ? asking.question : '';
+    // isAsked is true only for a question that is there (with this id).
+    return isAsked(asking, id) ? /** @type {Asking} */ (asking).question : '';
 }
 
 /**

@@ -47,6 +47,19 @@ describe('moveChoice: the keydown handler on the row', () => {
         expect([clicked, document.activeElement === buttons[2], event.defaultPrevented]).toEqual([['C'], true, true]);
     });
 
+    test('LEAVE-77 MSG-10 HIST-12 a key pressed on something in the row that is not one of its choices chooses nothing', () => {
+        const { group, clicked } = row();
+        const other = document.createElement('a');
+        other.href = '#';
+        group.appendChild(other);
+        for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End']) {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            other.dispatchEvent(event);
+            expect([key, event.defaultPrevented]).toEqual([key, false]);
+        }
+        expect(clicked).toEqual([]);
+    });
+
     test('any other key is left alone', () => {
         const { buttons, clicked } = row();
         const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });

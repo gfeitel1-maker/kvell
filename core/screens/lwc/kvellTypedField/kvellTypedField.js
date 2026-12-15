@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * What Kvell's typed fields (kvellDateField, kvellTimeField) share: a text box that reads what is
  * typed when the admin leaves it or presses Enter, shows it the Kvell way, and keeps text it can't
@@ -18,23 +19,52 @@
  *   focusInput(field)                -> focus the box itself
  *
  * Plain JavaScript with no Salesforce import.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`).
+ * @typedef {object} TypedField the field itself (kvellDateField, kvellTimeField)
+ * @property {string} text what the box shows
+ * @property {string | null | undefined} _value
+ * @property {boolean} editing
+ * @property {boolean} cantRead
+ * @property {string} [error] the screen's error
+ * @property {string} [hint]
+ * @property {string} [hintId]
+ * @property {string} [errorId]
+ * @property {string} [shownError]
+ * @property {{ querySelector(selector: string): HTMLInputElement | null }} template
+ * @property {(event: Event) => boolean} dispatchEvent
  */
 
 let nextId = 1;
 
+/** @param {string} prefix */
 export function fieldIds(prefix) {
     const uid = `${prefix}-${nextId++}`;
     return { uid, inputId: `${uid}-input`, hintId: `${uid}-hint`, errorId: `${uid}-error` };
 }
 
+/**
+ * @param {TypedField} field
+ * @param {string} unreadable
+ * @returns {string}
+ */
 export function shownError(field, unreadable) {
     return field.error || (field.cantRead ? unreadable : '');
 }
 
+/**
+ * @param {TypedField} field
+ * @returns {string | null}
+ */
 export function describedBy(field) {
     return [field.hint ? field.hintId : '', field.shownError ? field.errorId : ''].filter(Boolean).join(' ') || null;
 }
 
+/**
+ * @param {TypedField} field
+ * @param {string | null | undefined} value
+ * @param {string} text
+ */
 export function takeValue(field, value, text) {
     // The screen handing back the text the field just said it can't read changes nothing: the box
     // keeps it, and keeps saying how to write it.
@@ -46,6 +76,10 @@ export function takeValue(field, value, text) {
     }
 }
 
+/**
+ * @param {TypedField} field
+ * @param {Event & { target: HTMLInputElement }} event
+ */
 export function typing(field, event) {
     // The box's own input event stays inside: the screen hears one change, with what was typed read.
     event.stopPropagation();
@@ -54,6 +88,11 @@ export function typing(field, event) {
     field.cantRead = false;
 }
 
+/**
+ * @param {TypedField} field
+ * @param {(typed: string) => string | null} read
+ * @param {(value: string) => string} show
+ */
 export function commit(field, read, show) {
     field.editing = false;
     const typedText = String(field.text ?? '').trim();
@@ -70,6 +109,7 @@ export function commit(field, read, show) {
     }
 }
 
+/** @param {TypedField} field */
 export function focusInput(field) {
     field.template.querySelector('input')?.focus();
 }
