@@ -85,8 +85,11 @@ const nameOf = (data, id) => (data?.teachers ?? []).find((t) => t.id === id)?.na
  */
 export function overlaps(a, b) {
     if ((!a.start && !a.end) || (!b.start && !b.end)) return true;
-    // Kvell saves both times or neither (timeErrors refuses one alone). One alone, typed in Salesforce
-    // itself, compares false either way, so it never overlaps: the checker can't see that, hence the casts.
+    // Past the whole-day check, both times are there for what Kvell saves (timeErrors refuses one alone,
+    // as Salesforce's Times_Both_Or_Neither does). One alone can still come from the door on one computer
+    // or Cloudflare (memoryDoor doesn't model validation rules) or from before that rule: it compares false
+    // either way, so it misses a part-day overlap (9:00 to blank, then 10:00 to 12:00, is accepted), though
+    // it still clashes with a whole day. The checker can't see this, hence the casts.
     return /** @type {TimeText} */ (a.start) < /** @type {TimeText} */ (b.end) && /** @type {TimeText} */ (b.start) < /** @type {TimeText} */ (a.end);
 }
 
@@ -100,7 +103,7 @@ export function overlaps(a, b) {
 export function covers(held, wanted) {
     if (held.some((h) => !h.start && !h.end)) return true;
     if (!wanted.start && !wanted.end) return false;
-    // Past the whole-day checks, as in overlaps: Kvell saves both times or neither, and one alone compares false.
+    // Past the whole-day checks both times are there, as in overlaps; one alone (see there) compares false, so it covers nothing.
     let reached = /** @type {TimeText} */ (wanted.start);
     for (const h of [...held].sort((a, b) => String(a.start).localeCompare(String(b.start)))) {
         if (/** @type {TimeText} */ (h.start) <= reached && /** @type {TimeText} */ (h.end) > reached) reached = /** @type {TimeText} */ (h.end);
@@ -119,7 +122,7 @@ export function alreadyAbsent(absences, record, exceptId = null) {
     return (absences ?? []).some((a) => (exceptId == null || a.id !== exceptId) && a.teacherId === record.teacherId && a.date === record.date && overlaps(a, record));
 }
 
-/** @type {readonly (string | undefined)[]} A request with no status is none of them, so new. */
+/** @type {readonly (string | null | undefined)[]} A request with no status (missing or null) is none of them, so new. */
 const DONE = ['setAside', 'accepted', 'replaced'];
 
 /**
