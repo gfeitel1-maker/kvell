@@ -78,9 +78,12 @@ export function heldDay(data, date) {
         // Only the rules' own refusal of these records is remembered. The rules not started yet, or
         // stopped by a failure inside them (they start again for the next question), say nothing about
         // the records: said for this draw, and the day is tried again next time.
+        // A throw can be anything; the cast only lets the two flags be read, and ?. reads them safely
+        // off null, undefined or a plain string, which have neither.
         const down = /** @type {{ notReady?: boolean, stopped?: boolean } | null} */ (e);
         if (down?.notReady || down?.stopped) return RULES_STOPPED;
         if (!unworkableByData.has(data)) unworkableByData.set(data, new Set());
+        // The line above makes the set when there is none, so get finds one.
         /** @type {Set<DateText>} */ (unworkableByData.get(data)).add(date);
         return UNWORKABLE;
     }

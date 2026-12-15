@@ -185,7 +185,7 @@ export interface Records {
     requests?: unknown[];
     /** The dates the dated records were read for, both included (ACT-2); none: a data set built whole. */
     range?: DateRange | null;
-    /** Anything else the screens carry with the records (requests, messages, the range read). */
+    /** Anything else the screens carry with the records not named above). */
     [more: string]: unknown;
 }
 

@@ -37,6 +37,7 @@ export const NO_ERRORS = Object.freeze({});
 export function clearField(errors, field, groups = []) {
     const gone = groups.find((g) => g.includes(field)) ?? [field];
     if (!gone.some((key) => key in (errors ?? {}))) return errors ?? NO_ERRORS;
+    // No errors give nothing to clear and returned above, so errors is there.
     return Object.fromEntries(Object.entries(/** @type {FieldErrors} */ (errors)).filter(([key]) => !gone.includes(key)));
 }
 
