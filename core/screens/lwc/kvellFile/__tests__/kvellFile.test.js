@@ -129,6 +129,58 @@ describe('FILE-4 reading a Kvell file', () => {
         expect(await broken(change)).toThrow(DAMAGED);
     });
 
+    // FILE-4: every field the open writes is checked before anything is saved (follow-up 5). Each is a
+    // made-up file, damaged by hand, that read whole before and stopped part way when opened. A name
+    // is changed on message wording, which nothing names, so only the name itself is wrong.
+    test.each([
+        ['a name that isn\'t text', (f) => (f.records.teachers[0].name = 42)],
+        ['a special day\'s label that isn\'t text', (f) => (f.records.specialDays[0].label = ['Closed'])],
+        ['a location name that isn\'t text', (f) => (f.records.center.name = 7)],
+        ['a request\'s text that isn\'t text', (f) => (f.records.requests[0].text = { words: 'Out' })],
+        ['a request\'s sender that isn\'t text', (f) => (f.records.requests[0].from = 12)],
+        ['a blank among a room\'s age groups', (f) => (f.records.rooms[0].ageGroupIds = [null])],
+        ['an empty name among a special day\'s rooms', (f) => (f.records.specialDays[0].roomIds = [''])],
+        ['a room\'s age group from another list', (f) => (f.records.rooms[0].ageGroupIds = [f.records.teachers[0].ref])],
+        ['skipped dates that aren\'t a list', (f) => (f.records.specialDays[0].skippedDates = '2026-12-25')],
+        ['a skipped date that isn\'t a date', (f) => (f.records.specialDays[0].skippedDates = ['Christmas'])],
+        ['a message wording\'s fields that aren\'t a list', (f) => (f.records.messageTemplates[0].fields = 'Where')],
+        ['a time that isn\'t HH:MM', (f) => (f.records.covers[0].start = '9am')],
+        ['a time out of the day', (f) => (f.records.overrides[0].end = '25:00')],
+        ['the center\'s time that isn\'t HH:MM', (f) => (f.records.center.openTime = '7:30')],
+        ['a date that isn\'t one', (f) => (f.records.absences[0].date = '2026-02-30')],
+        ['a number that isn\'t one', (f) => (f.records.ageGroups[0].childrenPerTeacher = 'four')],
+        ['a yes or no that isn\'t one', (f) => (f.records.rooms[0].active = 'yes')],
+        ['the center\'s absence reasons that aren\'t a list', (f) => (f.records.center.absenceReasons = 'Sick')],
+        ['the center\'s channels that aren\'t a list of text', (f) => (f.records.center.channels = [1])],
+        ['the center\'s finished setup items that aren\'t a list', (f) => (f.records.center.setupDone = 'center')],
+        ['the center\'s open weekdays that aren\'t weekdays', (f) => (f.records.center.openWeekdays = [1, 'Funday'])],
+        ['the center\'s words that aren\'t text', (f) => (f.records.words = { room: 3 })],
+        ['the center\'s words that aren\'t a list of words', (f) => (f.records.words = ['class'])],
+        ['a sent time that isn\'t one', (f) => (f.records.messages[0].sentAt = 'yesterday')],
+        ['a file id that isn\'t text', (f) => (f.id = 12345678)],
+        ['a name used in two lists', (f) => (f.records.messageTemplates[0].ref = f.records.teachers[0].ref)],
+        ['a name like one every object has', (f) => (f.records.messageTemplates[0].ref = 'constructor')],
+        ['a name the center goes by', (f) => (f.records.messageTemplates[0].ref = 'center')],
+        ['a name with a colon, as links are named', (f) => (f.records.messageTemplates[0].ref = 'rooms-1:ageGroups-1')]
+    ])('FILE-4 %s is refused whole', async (name, change) => {
+        expect(await broken(change)).toThrow(DAMAGED);
+    });
+
+    test('FILE-4 a damaged file is refused before the location is made: nothing is saved, and the admin is told in plain words', async () => {
+        const file = copy((await saved()).file);
+        file.records.teachers[0].name = 42;
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const said = [];
+        // As the file panel does: the file read first, then opened only if it reads.
+        try {
+            await fileWork(adapterOf(door), { do: 'open', file: readFile(JSON.stringify(file)), name: 'New Example' }, { location: null, savedAt: AT.savedAt }, (w) => said.push(w), (e) => `Said: ${e.message}`);
+        } catch (e) {
+            said.push({ refused: e.message });
+        }
+        expect(said).toEqual([{ refused: DAMAGED }]);
+        expect(door.records.centers ?? []).toEqual([]);
+    });
+
     test('a whole one reads as it was saved', async () => {
         const { file } = await saved();
         expect(readFile(JSON.stringify(file))).toEqual(file);

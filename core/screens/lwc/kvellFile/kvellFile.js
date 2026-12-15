@@ -59,6 +59,8 @@ import { toCenterData, toRecordFields } from 'c/kvellRecords';
  * @typedef {{ ref: string, record: FileRecord }} Entry
  * @typedef {{ def: ListDef, rows: Entry[], linked?: Link }} Step
  * @typedef {(done: number, total: number) => void} Progress
+ * @typedef {'text' | 'time' | 'date' | 'moment' | 'number' | 'yesNo' | 'weekday' | 'weekdays' | 'texts' | 'dates' | 'none'} FieldKind
+ *   what a field in a file must be (FIELD_KINDS): a moment is a date and time; `none` is a field no Kvell file holds
  */
 
 export const VERSION = 1;
@@ -102,6 +104,61 @@ const LISTS = [
 const KEPT_IN_FILE = new Set(['by', 'at', 'added', 'sentBy', 'editedByName']);
 /** An address of this copy of Kvell's own: no use at another. */
 const NOT_THE_CENTERS = ['id', 'specialDays', 'kvellEmail'];
+
+/**
+ * FILE-4: what each field the open writes must be, list by list, so a file is checked whole before
+ * anything is saved and never stops part way. Blank is always fine. A choice (a role, a status) is
+ * any text: a value Kvell doesn't name is written back as it was read. A weekday is its number.
+ * A field not here isn't written.
+ * @type {Record<'center' | ListName, Record<string, FieldKind>>}
+ */
+const FIELD_KINDS = {
+    center: {
+        name: 'text', openTime: 'time', closeTime: 'time', openWeekdays: 'weekdays', timeZone: 'text', absenceReasons: 'texts',
+        channels: 'texts', defaultChannel: 'text', kvellEmail: 'text', setupDone: 'texts'
+    },
+    ageGroups: { name: 'text', childrenPerTeacher: 'number', napChildrenPerTeacher: 'number' },
+    rooms: { name: 'text', displayOrder: 'number', active: 'yesNo', childCount: 'number', napStart: 'time', napEnd: 'time', openTime: 'time', closeTime: 'time' },
+    teachers: { name: 'text', role: 'text', active: 'yesNo', inactiveFrom: 'date', qualifiedLead: 'yesNo', email: 'text', mobile: 'text', preferredChannel: 'text' },
+    requests: {
+        source: 'text', kind: 'text', reason: 'text', status: 'text', text: 'text', from: 'text', startDate: 'date', endDate: 'date',
+        start: 'time', end: 'time', checked: 'yesNo', separate: 'yesNo'
+    },
+    usualBlocks: { kind: 'text', weekday: 'weekday', start: 'time', end: 'time', effectiveFrom: 'date', effectiveUntil: 'date', repeats: 'text', dates: 'dates' },
+    absences: { date: 'date', start: 'time', end: 'time', reason: 'text' },
+    programs: { name: 'text', active: 'yesNo', place: 'text', start: 'time', end: 'time', childCount: 'number', staffNeeded: 'number' },
+    programDays: { date: 'date', repeatUntil: 'date', skippedDates: 'dates', start: 'time', end: 'time' },
+    covers: { date: 'date', start: 'time', end: 'time' },
+    specialDays: { label: 'text', date: 'date', closed: 'yesNo', openTime: 'time', closeTime: 'time', repeatUntil: 'date', skippedDates: 'dates', fromCalendar: 'text' },
+    overrides: { date: 'date', start: 'time', end: 'time', note: 'text' },
+    messages: {
+        date: 'date', subject: 'text', body: 'text', kvellText: 'text', before: 'text', status: 'text', channel: 'text', kind: 'text',
+        edited: 'yesNo', changedSinceEdit: 'yesNo', result: 'text', sentAt: 'moment', editedBy: 'none'
+    },
+    messageTemplates: { name: 'text', kind: 'text', subject: 'text', body: 'text', fields: 'texts' },
+    calendarEvents: { name: 'text', key: 'text', first: 'date', last: 'date', eventPrint: 'text', datesPrint: 'text' }
+};
+
+/** @type {(v: unknown) => boolean} */
+const isDate = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v);
+/** @type {(v: unknown) => boolean} */
+const isWeekday = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 7; // Monday is 1 (docs/data.md)
+/** @type {Record<FieldKind, (v: unknown) => boolean>} */
+const FITS = {
+    text: (v) => typeof v === 'string',
+    time: (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
+    date: isDate,
+    moment: (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) && !Number.isNaN(Date.parse(v)),
+    number: (v) => typeof v === 'number' && Number.isFinite(v),
+    yesNo: (v) => typeof v === 'boolean',
+    weekday: isWeekday,
+    weekdays: (v) => Array.isArray(v) && v.every(isWeekday),
+    texts: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string'),
+    dates: (v) => Array.isArray(v) && v.every(isDate),
+    none: () => false
+};
+/** @type {(record: Fields, kinds: Record<string, FieldKind>) => boolean} */
+const fits = (record, kinds) => Object.entries(kinds).every(([key, kind]) => isBlank(record[key]) || FITS[kind](record[key]));
 
 export class FileError extends Error {}
 
@@ -254,10 +311,17 @@ export function readFile(text) {
     if (file.kvellFile > VERSION) throw new FileError('That file is from a newer Kvell. Please update this Kvell first.');
     const damaged = () => new FileError('That Kvell file is damaged. Please save a new one.');
     const { records } = file;
-    if (file.kvellFile < 1 || !/^[A-Za-z0-9]{8,32}$/.test(file.id ?? '') || !records || typeof records !== 'object') throw damaged();
+    if (file.kvellFile < 1 || typeof file.id !== 'string' || !/^[A-Za-z0-9]{8,32}$/.test(file.id) || !records || typeof records !== 'object') throw damaged();
     const { center } = records;
     if (!center?.name || !center.openTime || !center.closeTime || !center.timeZone || !Array.isArray(center.openWeekdays)) throw damaged();
+    if (!fits(center, FIELD_KINDS.center)) throw damaged();
+    // The center's words: each renamed word as text (DATA-27).
+    const { words } = records;
+    if (!isBlank(words) && (typeof words !== 'object' || Array.isArray(words) || !Object.values(words).every((w) => typeof w === 'string'))) throw damaged();
     const lists = new Map();
+    // Every name once in the whole file, as records are found by name when it opens: never one every
+    // object has (constructor), the center's own, or one with a colon, as a link between two is named.
+    const names = new Set(['center']);
     for (const { list, since } of LISTS) {
         const older = since && records[list] === undefined && file.counts?.[list] === undefined;
         if (older) records[list] = [];
@@ -265,15 +329,20 @@ export function readFile(text) {
         // Every record the file says it holds, and no name used twice: one cut short or edited is never half brought in.
         if (!Array.isArray(rows) || rows.length !== (older ? 0 : file.counts?.[list])) throw damaged();
         if (rows.some((r) => !r || typeof r !== 'object' || typeof r.ref !== 'string')) throw damaged();
+        for (const { ref } of rows) {
+            if (!ref || names.has(ref) || ref in {} || ref.includes(':')) throw damaged();
+            names.add(ref);
+        }
         lists.set(list, new Set(rows.map((r) => r.ref)));
-        if (lists.get(list).size !== rows.length) throw damaged();
+        if (rows.some((r) => !fits(r, FIELD_KINDS[list]))) throw damaged();
     }
     for (const { list, refs, many = {} } of LISTS) {
         /** @type {(target: ListName, value: unknown) => boolean} */
         const known = (target, value) => isBlank(value) || lists.get(target).has(value);
         for (const r of records[list]) {
             if (Object.entries(refs).some(([key, target]) => !known(target, r[key]))) throw damaged();
-            if (Object.entries(many).some(([key, target]) => !isBlank(r[key]) && !(Array.isArray(r[key]) && r[key].every((v) => known(target, v))))) throw damaged();
+            // A link names a record each time: no blank among them.
+            if (Object.entries(many).some(([key, target]) => !isBlank(r[key]) && !(Array.isArray(r[key]) && r[key].every((v) => !isBlank(v) && known(target, v))))) throw damaged();
         }
     }
     layersOf(records.requests);
@@ -290,8 +359,7 @@ export function readFile(text) {
  * @returns {string}
  */
 function nameIn({ list, named }, r) {
-    // A name or label isn't checked to be text (follow-up FILE-4): one that isn't throws here, after the
-    // center is made, and the frame shows the browser's own message (the casts, both lines).
+    // A name or label is text or blank, as readFile checks (the casts, both lines).
     if (['ageGroups', 'rooms', 'teachers', 'programs', 'messageTemplates'].includes(list)) return /** @type {string | null | undefined} */ (r.name)?.trim() || named;
     return list === 'specialDays' ? /** @type {string | null | undefined} */ (r.label)?.trim() || named : named;
 }
@@ -439,9 +507,9 @@ function inParts(rows) {
  * @returns {Fields}
  */
 function fieldsIn(def, record, ids) {
-    // A reference is a ref, as readFile checks, and a blank one never reaches here (translated). A link
-    // list's entries can be blank (readFile lets null and "" through): looked up as text, they find no
-    // id. A day's rooms are looked up as text too, as indexing reads anything (the casts).
+    // A reference is a ref, as readFile checks, and a blank one never reaches here (translated); so is
+    // each of a link list's entries, never blank. A day's rooms are looked up as text, as indexing
+    // reads anything (the casts).
     const { sentAt, ...rest } = full(without(translated(def, record, (ref) => ids[/** @type {string} */ (ref)], (ref) => ids[/** @type {string} */ (ref)] ?? ref), [...KEPT_IN_FILE]));
     const { fields } = toRecordFields(def.kind, rest);
     return sentAt ? { ...fields, Sent_At__c: sentAt } : fields;
@@ -454,9 +522,7 @@ function fieldsIn(def, record, ids) {
  * @returns {Fields}
  */
 function linkFields({ kind, parent, child }, record, ids) {
-    // A link's child is a ref, or blank: readFile lets null and "" through, which find no id here, so
-    // the door refuses the link part way, after the center and rooms are made (follow-up FILE-4).
-    // Indexing reads anything as text (the casts, both lines).
+    // A link's child is a ref of the right list, never blank, as readFile checks (the casts, both lines).
     const { fields } = toRecordFields(kind, { [parent]: ids[record.ref], [child]: ids[/** @type {string} */ (record.child)] });
     return { ...fields, Unique_Key__c: `${ids[record.ref]}:${ids[/** @type {string} */ (record.child)]}` }; // DATA-8
 }
