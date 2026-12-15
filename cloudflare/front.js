@@ -46,6 +46,12 @@ export const front = {
             const rules = await env.ASSETS.fetch(new Request(new URL('/kvellRules.wasm', url)));
             return reply(rules.status, 'application/wasm', rules.body);
         }
+        // The browser's tab shows Kvell's mark (D173).
+        const icon = { '/kvell-mark.svg': ['/kvell-mark.svg', 'image/svg+xml'], '/favicon.ico': ['/kvell.ico', 'image/x-icon'] }[url.pathname];
+        if (request.method === 'GET' && icon) {
+            const file = await env.ASSETS.fetch(new Request(new URL(icon[0], url)));
+            return reply(file.status, icon[1], file.body);
+        }
         const call = /^\/apex\/([A-Za-z]+\.[A-Za-z]+)$/.exec(url.pathname);
         if (request.method !== 'POST' || !call) return reply(404, 'text/plain; charset=utf-8', 'Not here.');
         // CLOUD-1: only Kvell's own page calls: another site's page can't send this header to this address.

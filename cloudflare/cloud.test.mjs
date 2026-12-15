@@ -46,7 +46,7 @@ function kvell({ store = storage(), env = { KVELL_OVERSEERS: 'everyone' }, clock
     let place = new Place({ storage: store }, env, { clock });
     const whole = {
         ...env,
-        ASSETS: { fetch: async (r) => new Response({ '/index.html': PAGE, '/kvellRules.wasm': 'rules' }[new URL(r.url).pathname] ?? 'app();') },
+        ASSETS: { fetch: async (r) => new Response({ '/index.html': PAGE, '/kvellRules.wasm': 'rules', '/kvell-mark.svg': 'mark', '/kvell.ico': 'icon' }[new URL(r.url).pathname] ?? 'app();') },
         KVELL: { idFromName: (n) => n, get: () => ({ fetch: (url, init) => place.fetch(new Request(url, init)) }) }
     };
     return {
@@ -100,6 +100,12 @@ test('CLOUD-1 only someone the center\'s Cloudflare Access signed in is answered
     const rules = await k.request('/kvellRules.wasm', { as: DANA });
     assert.deepEqual([rules.headers.get('content-type'), await rules.text()], ['application/wasm', 'rules']);
     assert.equal((await k.request('/kvellRules.wasm')).status, 403);
+    // Kvell's mark for the browser's tab (D173), as the files core/brand holds; never to someone not signed in.
+    const mark = await k.request('/kvell-mark.svg', { as: DANA });
+    assert.deepEqual([mark.headers.get('content-type'), await mark.text()], ['image/svg+xml', 'mark']);
+    const icon = await k.request('/favicon.ico', { as: DANA });
+    assert.deepEqual([icon.headers.get('content-type'), await icon.text()], ['image/x-icon', 'icon']);
+    assert.equal((await k.request('/favicon.ico')).status, 403);
     // A call without Kvell's page's mark, or from another site, is refused.
     assert.equal((await k.call(DANA, 'KvellController.changesSince', { since: null }, {})).status, 403);
     assert.equal((await k.call(DANA, 'KvellController.changesSince', { since: null }, { 'X-Kvell': '1', Origin: 'https://elsewhere.example' })).status, 403);

@@ -35,6 +35,22 @@ const asElsewhere = (kvell) => new Promise((resolve, reject) => {
 const addCenter = (kvell, seen = kvell.door().now()) => call(kvell, 'KvellController.applyChange', { change: { label: 'Added Birch Example', area: 'Setup', action: 'Added', seen, steps: [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Birch Example', Time_Zone__c: 'America/New_York' } }] } });
 const addTeacher = (kvell, seen, Name) => call(kvell, 'KvellController.applyChange', { change: { label: `Added ${Name}`, area: 'Teachers', action: 'Added', seen, steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name, Role__c: 'Lead' } }] } });
 
+test("the browser's tab and window show Kvell's mark (D173), the files core/brand holds", async () => {
+    const kvell = await start(folder());
+    try {
+        const page = await (await fetch(`http://127.0.0.1:${kvell.port}/`)).text();
+        assert.match(page, /<link rel="icon" href="\/kvell-mark\.svg" type="image\/svg\+xml">/);
+        const mark = await fetch(`http://127.0.0.1:${kvell.port}/kvell-mark.svg`);
+        assert.equal(mark.headers.get('content-type'), 'image/svg+xml');
+        assert.equal(await mark.text(), fs.readFileSync(new URL('../core/brand/kvell-mark.svg', import.meta.url), 'utf8'));
+        const icon = await fetch(`http://127.0.0.1:${kvell.port}/favicon.ico`);
+        assert.equal(icon.headers.get('content-type'), 'image/x-icon');
+        assert.ok(Buffer.from(await icon.arrayBuffer()).equals(fs.readFileSync(new URL('../core/brand/kvell.ico', import.meta.url))));
+    } finally {
+        await kvell.stop();
+    }
+});
+
 test('DESK-1 Kvell answers only on this computer, only to the page it opened with its key', async () => {
     const kvell = await start(folder());
     try {

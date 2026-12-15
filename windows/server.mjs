@@ -29,9 +29,9 @@ export function dataFolder(env = process.env, platform = process.platform, home 
     return path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'kvell');
 }
 
-/** The screens: from inside the program when it is one file, else from windows/dist. Text, or bytes for the rules. */
+/** The screens: from inside the program when it is one file, else from windows/dist. Text, or bytes for the rules and the icon. */
 function asset(name) {
-    const binary = name.endsWith('.wasm');
+    const binary = name.endsWith('.wasm') || name.endsWith('.ico');
     try {
         const sea = typeof require === 'function' ? require('node:sea') : null;
         if (sea?.isSea()) return binary ? Buffer.from(sea.getAsset(name)) : sea.getAsset(name, 'utf8');
@@ -41,8 +41,13 @@ function asset(name) {
     const here = path.dirname(fileURLToPath(import.meta.url)); // windows/, or windows/dist/ once built into one file
     // From source before a build, the page is the one every browser part shares (core/build/page.html).
     // (Unbuilt, app.js is then the screens' source, which a browser can't run: build first, as before.)
-    // The rules are the static resource every part shares (core/screens/staticresources).
-    const shared = { 'index.html': [path.join(here, '..', 'core', 'build', 'page.html')], 'kvellRules.wasm': [path.join(here, '..', 'core', 'screens', 'staticresources', 'kvellRules.resource')] }[name] ?? [];
+    // The rules are the static resource every part shares (core/screens/staticresources); the logo's files, core/brand's (D173).
+    const shared = {
+        'index.html': [path.join(here, '..', 'core', 'build', 'page.html')],
+        'kvellRules.wasm': [path.join(here, '..', 'core', 'screens', 'staticresources', 'kvellRules.resource')],
+        'kvell-mark.svg': [path.join(here, '..', 'core', 'brand', 'kvell-mark.svg')],
+        'kvell.ico': [path.join(here, '..', 'core', 'brand', 'kvell.ico')]
+    }[name] ?? [];
     const found = [path.join(here, 'dist', name), path.join(here, name), ...shared].find((f) => fs.existsSync(f));
     if (!found) throw new Error(`${name} is missing: run npm run windows:build first.`);
     return binary ? fs.readFileSync(found) : fs.readFileSync(found, 'utf8');
@@ -71,6 +76,9 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
     const page = asset('index.html').replace('<!--KVELL-->', `<script>window.KVELL_ME = ${JSON.stringify(me.id)};</script>`);
     const app = asset('app.js');
     const rules = asset('kvellRules.wasm');
+    // The browser's tab and window show Kvell's mark (D173).
+    const mark = asset('kvell-mark.svg');
+    const icon = asset('kvell.ico');
 
     let lost = false;
     async function answer(name, params) {
@@ -108,6 +116,8 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
         if (req.method === 'GET' && url.pathname === '/') return send(200, 'text/html; charset=utf-8', page);
         if (req.method === 'GET' && url.pathname === '/app.js') return send(200, 'text/javascript; charset=utf-8', app);
         if (req.method === 'GET' && url.pathname === '/kvellRules.wasm') return send(200, 'application/wasm', rules);
+        if (req.method === 'GET' && url.pathname === '/kvell-mark.svg') return send(200, 'image/svg+xml', mark);
+        if (req.method === 'GET' && url.pathname === '/favicon.ico') return send(200, 'image/x-icon', icon);
         if (req.method === 'GET' && url.pathname === '/alive') return send(200, 'text/plain', 'Kvell');
         const call = /^\/apex\/([A-Za-z]+\.[A-Za-z]+)$/.exec(url.pathname);
         if (req.method !== 'POST' || !call) return send(404, 'text/plain', 'Not here.');

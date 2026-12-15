@@ -26,6 +26,13 @@
     border-top: 0.5pt solid var(--kv-line);
 }
 
+/* Kvell's logo, small, at the top of the first page (D173). */
+.print-logo {
+    display: block;
+    height: 16pt;
+    margin-bottom: 8pt;
+}
+
 /* "Daily plan · Monday, December 7" heads the first page, a step under a room's name. */
 .title {
     margin: 0 0 12pt;

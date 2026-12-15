@@ -170,6 +170,32 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
 - Things the admin does dozens of times an hour, like hovering stretches or moving through rows, change colour only and never move.
 - Under reduced motion, drop movement but keep colour and opacity changes.
 
+## Kvell's logo (D173)
+
+Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", drawn as paths (no font), in
+`--kv-blue` and `--kv-ink`, on a clear background.
+
+- **Where it lives:** `core/brand/kvell-logo.svg` (the mark and the word), `core/brand/kvell-mark.svg` (the
+  mark alone, square, for small places) and `core/brand/kvell.ico` (made from the mark). The screens draw it
+  with `c-kvell-logo` (add `mark` for the mark alone), named "Kvell" for screen readers; its test fails if
+  its paths and the files differ.
+- **Where it shows:** small at the top of the list of screens (on a phone, atop the Menu sheet: the top bar keeps its
+  room for the title); small at the top of the printed plan; the browser's tab on every part (the preview's build copies the
+  mark beside it; the Windows program and Cloudflare serve `/kvell-mark.svg` and `/favicon.ico`); the
+  Salesforce app's logo (`salesforce/force-app/main/default/contentassets/kvellLogo`). Nowhere else, and
+  never larger than a heading.
+- **To change the drawing:**
+  1. Change both SVG files, then copy their `d` paths into `core/screens/lwc/kvellLogo/kvellLogo.html`.
+  2. Run `npx sfdx-lwc-jest -- --maxWorkers=2 kvellLogo` until it passes.
+  3. Make the icon sizes again, from the repository root: `node skills/design/visual-design/icons.mjs`. It
+     draws the mark with the Chrome already on the computer (nothing to install) and writes
+     `core/brand/kvell.ico` (16 to 256 pixels) and the Salesforce app's logo (256 pixels).
+  4. For Salesforce, raise the version in `kvellLogo.asset-meta.xml` and `logoVersion` in
+     `Kvell.app-meta.xml` by one, so an org takes the new picture.
+  5. Look at it (Steps, step 7), at a computer's width and a phone's, and in the print preview.
+- **Not done yet:** `Kvell.exe`'s own icon (the program file and its black window) is still Node's: setting
+  it needs a tool that edits a Windows program's resources, which isn't on the builders' computers.
+
 ## Components
 
 - **Button (D45):**

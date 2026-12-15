@@ -6,6 +6,12 @@
     padding: var(--kv-space-2);
 }
 
+/* Kvell's logo (D173): small, on its own line, its left edge in line with the screens' names. */
+.brand {
+    height: var(--kv-space-5);
+    margin: var(--kv-space-2) var(--kv-space-3);
+}
+
 .nav-item {
     display: flex;
     justify-content: space-between;
@@ -56,6 +62,11 @@
     .nav {
         display: flex;
         flex-wrap: wrap;
+    }
+
+    /* Here the list is a row that wraps: the logo keeps a line of its own above the screens. */
+    .brand {
+        flex-basis: 100%;
     }
 
     .sep {
