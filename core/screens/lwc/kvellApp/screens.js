@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { Records, Id } from 'kvell/types' */
 import { word, Word } from 'c/kvellWords';
 
 /**
@@ -10,7 +12,14 @@ import { word, Word } from 'c/kvellWords';
  * saving, the one thing leaving asks about, SHOW-35) and `title` (when the title isn't the label).
  *
  * The template still needs one `lwc:if` per screen, each attribute reading `target`.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {Record<string, string> | undefined} Words the center's renamed words
+ * @typedef {{ roomId?: Id | null, teacherId?: Id | null, [field: string]: unknown }} Target the navigation fields a screen was given
+ * @typedef {{ data?: Records | null, target: Target, words: Words }} TitleFrom
+ * @typedef {{ key: string, label?: string | ((words: Words) => string), group?: number, within?: string, component?: string, takes: string[], editor?: string, title?: (from: TitleFrom) => string }} Screen
  */
+/** @type {Screen[]} */
 export const SCREENS = [
     { key: 'home', label: 'Today', group: 1, takes: [] },
     { key: 'day', label: 'Coverage', group: 1, takes: [] },
@@ -42,17 +51,31 @@ export const SCREENS = [
     }
 ];
 
-/** The screen with that key, or undefined. */
+/**
+ * The screen with that key, or undefined.
+ * @param {string} key
+ * @returns {Screen | undefined}
+ */
 export function screenOf(key) {
     return SCREENS.find((s) => s.key === key);
 }
 
-/** A screen's name in the center's words. */
+/**
+ * A screen's name in the center's words.
+ * @param {Screen} screen
+ * @param {Words} words
+ * @returns {string | undefined}
+ */
 export function labelOf(screen, words) {
     return typeof screen.label === 'function' ? screen.label(words) : screen.label;
 }
 
-/** The navigation fields `screen` takes from `detail`, each null when not sent. */
+/**
+ * The navigation fields `screen` takes from `detail`, each null when not sent.
+ * @param {Screen} screen
+ * @param {Record<string, unknown>} [detail]
+ * @returns {Target}
+ */
 export function targetOf(screen, detail = {}) {
     return Object.fromEntries(screen.takes.map((field) => [field, detail[field] ?? null]));
 }

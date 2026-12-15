@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { Records, DateText } from 'kvell/types' */
 import { LightningElement, api } from 'lwc';
 import { Word } from 'c/kvellWords';
 import { dailyPlan, summarySheet } from 'c/kvellPrintDay';
@@ -19,11 +21,17 @@ import { dailyPlan, summarySheet } from 'c/kvellPrintDay';
  *
  * Inputs: `data` (the rules input with its optional `range`), `today`, `which`, and `date` (the
  * Daily summary's day; today when not given).
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  */
 export default class KvellPrintPlan extends LightningElement {
+    /** @type {Records | undefined} */
     @api data;
+    /** @type {DateText | undefined} */
     @api today;
+    /** @type {'all' | 'summary'} */
     @api which = 'all';
+    /** @type {DateText | undefined} */
     @api date;
 
     get isSummary() {
@@ -35,12 +43,14 @@ export default class KvellPrintPlan extends LightningElement {
         if (!this.isSummary) return null;
         const s = summarySheet(this.data, this.date || this.today, this.today);
         if (!s || s.note) return s;
+        // A day with its sheet: one still loading or closed always says why in its note (never empty).
+        const full = /** @type {Extract<typeof s, { covers: unknown }>} */ (s);
         return {
-            ...s,
-            hasCovers: s.covers.length > 0,
-            hasUnder: s.under.length > 0,
-            rooms: s.rooms.map((r) => ({ ...r, className: r.problem ? 'problem' : '' })),
-            hasRooms: s.rooms.length > 0
+            ...full,
+            hasCovers: full.covers.length > 0,
+            hasUnder: full.under.length > 0,
+            rooms: full.rooms.map((/** @type {{ problem?: boolean }} */ r) => ({ ...r, className: r.problem ? 'problem' : '' })),
+            hasRooms: full.rooms.length > 0
         };
     }
 
@@ -50,7 +60,8 @@ export default class KvellPrintPlan extends LightningElement {
         if (!p) return null;
         return {
             ...p,
-            rooms: p.rooms.map((r) => ({
+            // kvellPrintDay's rooms, each with its rows (typed when kvellPrintDay is).
+            rooms: p.rooms.map((/** @type {{ id: string, name: string, rows: { problem?: boolean }[] }} */ r) => ({
                 ...r,
                 headingId: `room-${r.id}`,
                 caption: `${r.name}, ${p.date}`,

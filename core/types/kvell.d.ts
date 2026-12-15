@@ -16,6 +16,12 @@ export type DateText = string;
 export type TimeText = string;
 export type Id = string;
 
+/** From one date to another, both included. */
+export interface DateRange {
+    from: DateText;
+    to: DateText;
+}
+
 /** What every screen shares from the doorway: frozen all through, so no screen can change it for the others (ACT-15). */
 export type Frozen<T> = T extends (...args: never[]) => unknown
     ? T
@@ -175,6 +181,8 @@ export interface Records {
     words?: Record<string, string>;
     /** Time-off requests (Kvell_Request__c; not read by the rules). */
     requests?: unknown[];
+    /** The dates the dated records were read for, both included (ACT-2); none: a data set built whole. */
+    range?: DateRange | null;
     /** Anything else the screens carry with the records (requests, messages, the range read). */
     [more: string]: unknown;
 }

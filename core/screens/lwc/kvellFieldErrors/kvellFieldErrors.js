@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * A form's errors, the same way on every editing screen: each error shown in place under its field
  * and tied to it for a screen reader (aria-invalid, aria-describedby with its hint), a field's error
@@ -19,16 +20,31 @@
  *                                         (`limit`: that field's Salesforce length) or not shaped as one
  *
  * Plain JavaScript with no Salesforce import.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {Readonly<Record<string, string>>} FieldErrors each field's error, in words
  */
 
+/** @type {FieldErrors} */
 export const NO_ERRORS = Object.freeze({});
 
+/**
+ * @param {FieldErrors | null | undefined} errors
+ * @param {string} field
+ * @param {string[][]} [groups]
+ * @returns {FieldErrors}
+ */
 export function clearField(errors, field, groups = []) {
     const gone = groups.find((g) => g.includes(field)) ?? [field];
     if (!gone.some((key) => key in (errors ?? {}))) return errors ?? NO_ERRORS;
-    return Object.fromEntries(Object.entries(errors).filter(([key]) => !gone.includes(key)));
+    return Object.fromEntries(Object.entries(/** @type {FieldErrors} */ (errors)).filter(([key]) => !gone.includes(key)));
 }
 
+/**
+ * @param {FieldErrors | null | undefined} errors
+ * @param {string} key
+ * @param {string} [hint]
+ */
 export function fieldAria(errors, key, hint = '') {
     const error = errors?.[key] ?? '';
     const errorId = `error-${key}`;
@@ -42,16 +58,29 @@ export function fieldAria(errors, key, hint = '') {
     };
 }
 
+/**
+ * @param {FieldErrors | null | undefined} errors
+ * @returns {boolean}
+ */
 export function hasErrors(errors) {
     return Object.keys(errors ?? {}).length > 0;
 }
 
+/**
+ * @param {FieldErrors | null | undefined} errors
+ * @returns {string}
+ */
 export function summaryWords(errors) {
     const n = Object.keys(errors ?? {}).length;
     if (!n) return '';
     return n === 1 ? 'One thing to fix before saving.' : `${n} things to fix before saving.`;
 }
 
+/**
+ * @param {string[] | null | undefined} order
+ * @param {FieldErrors | null | undefined} errors
+ * @returns {string | null}
+ */
 export function firstInError(order, errors) {
     return (order ?? []).find((key) => errors?.[key]) ?? null;
 }
@@ -63,10 +92,19 @@ const LOCAL = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
 const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?';
 const EMAIL = new RegExp(`^${LOCAL}(?:\\.${LOCAL})*@(?:${LABEL}\\.)+[A-Za-z]{2,}$`);
 
+/**
+ * @param {unknown} text
+ * @returns {boolean}
+ */
 export function isEmail(text) {
     return EMAIL.test(String(text ?? ''));
 }
 
+/**
+ * @param {unknown} text
+ * @param {number} limit
+ * @returns {string}
+ */
 export function emailError(text, limit) {
     const email = String(text ?? '');
     if (email.length > limit) return `Keep the email address to ${limit} characters.`;

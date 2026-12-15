@@ -241,6 +241,12 @@
         "core/screens/lwc/kvellNav/kvellNav.js",
         "core/screens/lwc/kvellChoiceKeys/kvellChoiceKeys.js",
         "core/screens/lwc/kvellAskFirst/kvellAskFirst.js",
-        "core/screens/lwc/kvellLocations/kvellLocations.js"
+        "core/screens/lwc/kvellLocations/kvellLocations.js",
+        "core/screens/lwc/kvellApp/screens.js",
+        "core/screens/lwc/kvellPrintPlan/kvellPrintPlan.js",
+        "core/screens/lwc/kvellSummary/kvellSummary.js",
+        "core/screens/lwc/kvellFieldErrors/kvellFieldErrors.js",
+        "core/screens/lwc/kvellTypedField/kvellTypedField.js",
+        "core/screens/lwc/coverageHeld/coverageHeld.js"
     ]
 }

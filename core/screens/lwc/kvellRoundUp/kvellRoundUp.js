@@ -23,6 +23,7 @@ export function emptyView() {
  * worked out only with `calendar` (Coverage's Week and Month): they plan every day of the month, which
  * the home and the counts beside the screens don't show (S4). `weeks` and `months` move the
  * calendar's week and month on from today's (Previous / Next).
+ * @param {{ data: object | null | undefined, today: string | null | undefined, chosen?: string | null, calendar?: boolean, weeks?: number, months?: number }} asked
  */
 export function roundUp({ data, today, chosen, calendar = false, weeks = 0, months = 0 }) {
     if (!data || !today) return emptyView();
