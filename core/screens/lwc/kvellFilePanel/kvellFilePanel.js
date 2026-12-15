@@ -182,8 +182,9 @@ export default class KvellFilePanel extends LightningElement {
     }
 
     get chosenCounts() {
-        // Drawn only while a file is chosen (showChosen); both casts on this line.
-        return this.said(/** @type {KvellFile} */ (this.chosen).counts, /** @type {KvellFile} */ (this.chosen).records.words).join(' · ');
+        // Drawn only while a file is chosen (showChosen), the first two casts. A file's words aren't checked
+        // (readFile): a word is taken only where it is text (kvellWords), so others name no word (the last cast).
+        return this.said(/** @type {KvellFile} */ (this.chosen).counts, /** @type {CenterWords} */ (/** @type {KvellFile} */ (this.chosen).records.words)).join(' · ');
     }
 
     /**
@@ -315,9 +316,10 @@ function localDay(iso) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** @param {string | undefined} iso a file's savedAt, which readFile doesn't check: not a date says so */
+/** @param {unknown} iso a file's savedAt, which readFile doesn't check: not a date says so */
 function dayWords(iso) {
-    // A missing one makes an Invalid Date, said below as no day.
+    // new Date reads anything: one missing, or text that isn't a date, makes an Invalid Date, said below as
+    // no day; a number reads as a time (the cast).
     const d = new Date(/** @type {string} */ (iso));
     return Number.isNaN(d.getTime()) ? 'on a day it doesn\'t say' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }

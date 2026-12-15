@@ -30,12 +30,13 @@ import { toCenterData, toRecordFields } from 'c/kvellRecords';
  * @typedef {Fields & { ref: string, name?: unknown, label?: unknown, teacherId?: unknown, roomId?: unknown, date?: unknown, added?: unknown, replacesId?: unknown, status?: unknown, child?: unknown }} FileRecord
  *   a record in a file: its name there (`ref`), checked to be text; the fields read here by name, none checked
  *   but its references (blank, or a ref in the list each names)
- * @typedef {{ center: Fields, words?: CenterWords } & Record<ListName, FileRecord[]>} FileRecords
- *   a file's records, list by list: readFile checks each list is records with refs
+ * @typedef {{ center: Fields, words?: unknown } & Record<ListName, FileRecord[]>} FileRecords
+ *   a file's records, list by list: readFile checks each list is records with refs, and not the words
  * @typedef {Partial<Record<string, number>>} Counts how many records each list holds
- * @typedef {{ kvellFile: number, id: string, savedAt?: string, location?: unknown, counts: Counts, records: FileRecords, history?: unknown[] }} KvellFile
- *   a file read: readFile checks neither `savedAt` nor `location`
- * @typedef {KvellFile & { savedAt: string, location: string }} MadeFile a file this Kvell just made (saveFile)
+ * @typedef {{ kvellFile: number, id: unknown, savedAt?: unknown, location?: unknown, counts: Counts, records: FileRecords, history?: unknown[] }} KvellFile
+ *   a file read: readFile checks `id` only as RegExp's test reads it (a number of 8 digits passes), and
+ *   neither `savedAt` nor `location`
+ * @typedef {KvellFile & { id: string, savedAt: string, location: string }} MadeFile a file this Kvell just made (saveFile)
  * @typedef {{ counts: Counts, problems: string[], unread: number }} Report what an opened file came to
  * @typedef {{ doing?: 'save' | 'open', done?: number, total?: number, did?: 'save' | 'open', file?: MadeFile, location?: string, name?: string, report?: Report, error?: string }} Work
  *   what fileWork shows: how it goes while it does, then what it did
@@ -289,8 +290,8 @@ export function readFile(text) {
  * @returns {string}
  */
 function nameIn({ list, named }, r) {
-    // A name or label isn't checked to be text: one that isn't throws here, which fileWork says in
-    // words (wordsOf), as before (the casts, both lines).
+    // A name or label isn't checked to be text (follow-up FILE-4): one that isn't throws here, after the
+    // center is made, and the frame shows the browser's own message (the casts, both lines).
     if (['ageGroups', 'rooms', 'teachers', 'programs', 'messageTemplates'].includes(list)) return /** @type {string | null | undefined} */ (r.name)?.trim() || named;
     return list === 'specialDays' ? /** @type {string | null | undefined} */ (r.label)?.trim() || named : named;
 }
@@ -438,8 +439,9 @@ function inParts(rows) {
  * @returns {Fields}
  */
 function fieldsIn(def, record, ids) {
-    // A reference is a ref, as readFile checks, and a blank never reaches here (translated); a day's
-    // rooms are looked up as text, as indexing reads anything (the casts).
+    // A reference is a ref, as readFile checks, and a blank one never reaches here (translated). A link
+    // list's entries can be blank (readFile lets null and "" through): looked up as text, they find no
+    // id. A day's rooms are looked up as text too, as indexing reads anything (the casts).
     const { sentAt, ...rest } = full(without(translated(def, record, (ref) => ids[/** @type {string} */ (ref)], (ref) => ids[/** @type {string} */ (ref)] ?? ref), [...KEPT_IN_FILE]));
     const { fields } = toRecordFields(def.kind, rest);
     return sentAt ? { ...fields, Sent_At__c: sentAt } : fields;
@@ -452,7 +454,9 @@ function fieldsIn(def, record, ids) {
  * @returns {Fields}
  */
 function linkFields({ kind, parent, child }, record, ids) {
-    // A link's child is a ref, as readFile checks (the casts, both lines).
+    // A link's child is a ref, or blank: readFile lets null and "" through, which find no id here, so
+    // the door refuses the link part way, after the center and rooms are made (follow-up FILE-4).
+    // Indexing reads anything as text (the casts, both lines).
     const { fields } = toRecordFields(kind, { [parent]: ids[record.ref], [child]: ids[/** @type {string} */ (record.child)] });
     return { ...fields, Unique_Key__c: `${ids[record.ref]}:${ids[/** @type {string} */ (record.child)]}` }; // DATA-8
 }
@@ -466,8 +470,8 @@ const plain = (v) => {
     if (v && typeof v === 'object') return JSON.stringify(Object.entries(v).filter(([, x]) => !isBlank(x)).sort(([a], [b]) => a.localeCompare(b)));
     return String(v);
 };
-/** @type {(v: unknown) => number} */
 // Date.parse reads anything as text, so the cast changes nothing.
+/** @type {(v: unknown) => number} */
 const when = (v) => Math.floor(Date.parse(/** @type {string} */ (v)) / 1000); // Salesforce keeps whole seconds
 /** @type {(key: string, a: unknown, b: unknown) => boolean} */
 const same = (key, a, b) => (isBlank(a) && isBlank(b)) || a === b || (key === 'sentAt' ? when(a) === when(b) : !isBlank(a) && !isBlank(b) && plain(a) === plain(b));
@@ -489,7 +493,8 @@ export function compared(file, lists, ids, name) {
     const data = held(lists);
     const problems = [];
     if (differs({ ...file.records.center, name }, data.center)) problems.push("The center's details aren't the same.");
-    if (differs(file.records.words ?? {}, data.words)) problems.push("The center's words aren't the same.");
+    // A file's words aren't checked: differs reads the keys of whatever is there, as Object.keys does (the cast).
+    if (differs(/** @type {Fields} */ (file.records.words ?? {}), data.words)) problems.push("The center's words aren't the same.");
     /** @type {Record<string, number>} */
     const counts = {};
     for (const def of LISTS) {
