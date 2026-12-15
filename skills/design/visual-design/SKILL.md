@@ -179,8 +179,8 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
   mark alone, square, for small places) and `core/brand/kvell.ico` (made from the mark). The screens draw it
   with `c-kvell-logo` (add `mark` for the mark alone), named "Kvell" for screen readers; its test fails if
   its paths and the files differ.
-- **Where it shows:** small at the top of the list of screens; on a phone, the mark at the start of the top
-  bar; small at the top of the printed plan; the browser's tab on every part (the preview's build copies the
+- **Where it shows:** small at the top of the list of screens (on a phone, atop the Menu sheet: the top bar keeps its
+  room for the title); small at the top of the printed plan; the browser's tab on every part (the preview's build copies the
   mark beside it; the Windows program and Cloudflare serve `/kvell-mark.svg` and `/favicon.ico`); the
   Salesforce app's logo (`salesforce/force-app/main/default/contentassets/kvellLogo`). Nowhere else, and
   never larger than a heading.

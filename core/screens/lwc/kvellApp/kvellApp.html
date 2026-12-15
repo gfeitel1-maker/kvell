@@ -12,8 +12,6 @@
         <main class={mainClass}>
             <!-- Below 900px (D151): the title row over the screen; wider, each screen's heading card holds it (SHOW-149). -->
             <header lwc:if={showToolbar} class="toolbar">
-                <!-- On a phone, where the list of screens (and the logo heading it) folds away, Kvell's mark starts the top bar (D173). -->
-                <c-kvell-logo mark class="toolbar-mark"></c-kvell-logo>
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Menu
                 </button>

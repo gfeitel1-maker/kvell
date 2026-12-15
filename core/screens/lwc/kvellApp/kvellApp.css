@@ -25,9 +25,8 @@
     margin-top: var(--kv-space-4);
 }
 
-/* Only on a phone (below 600px): Kvell's mark and the Menu button in the top bar, and the menu's own head. */
-.menu-button,
-.toolbar-mark {
+/* Only on a phone (below 600px): the Menu button in the top bar, and the menu's own head. */
+.menu-button {
     display: none;
 }
 
@@ -470,11 +469,6 @@
         gap: var(--kv-space-2);
     }
 
-    .toolbar-mark {
-        display: inline-block;
-        height: var(--kv-space-5);
-    }
-
     .title {
         flex: 1;
         min-width: 0;
@@ -523,13 +517,6 @@
     .leave-status {
         margin-left: var(--kv-space-3);
         margin-right: var(--kv-space-3);
-    }
-}
-
-/* A phone narrower than 360px keeps the top bar's room for the screen's title: the mark gives way (D173). */
-@media (max-width: 359.98px) {
-    .toolbar-mark {
-        display: none;
     }
 }
 

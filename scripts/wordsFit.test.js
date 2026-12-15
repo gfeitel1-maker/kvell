@@ -16,7 +16,6 @@ const { createElement } = require('lwc');
 const KvellToSend = require('c/kvellToSend').default;
 const KvellSearch = require('c/kvellSearch').default;
 const KvellApp = require('c/kvellApp').default;
-const KvellLogo = require('c/kvellLogo').default;
 const { smallCenter, MONDAY } = require('../core/preview/testCenters');
 
 const lwc = path.join(__dirname, '..', 'core/screens/lwc');
@@ -46,12 +45,9 @@ async function markupOf(tag, is, props, act = () => {}) {
  * on the shadow root, whose answer comes back. Chrome won't make its window narrower than 500px, so a
  * narrower phone is `frame`: the page drawn in a frame that wide, whose own width the styles' widths see.
  */
-function layOut({ markup, component, width, box, probe, font = 'Verdana', inner = [], frame }) {
-    // `inner`: components drawn inside this one, whose own styles come too, their `:host` as their tag.
+function layOut({ markup, component, width, box, probe, font = 'Verdana', frame }) {
     const css = [path.join(lwc, 'kvellStyles', 'kvellStyles.css'), path.join(lwc, component, `${component}.css`)]
-        .map((f) => fs.readFileSync(f, 'utf8').replace("@import 'c/kvellStyles';", ''))
-        .concat(inner.map((c) => fs.readFileSync(path.join(lwc, c, `${c}.css`), 'utf8').replace("@import 'c/kvellStyles';", '')
-            .replace(/:host/g, `c-${c.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)}`))).join('\n');
+        .map((f) => fs.readFileSync(f, 'utf8').replace("@import 'c/kvellStyles';", '')).join('\n');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-fit-'));
     const page = path.join(dir, 'fit.html');
     const drawn = `<!doctype html><html><head><meta charset="utf-8"><title>-</title></head><body style="margin:0"><div id="host" style="${box ? `width:${box}px` : ''}"></div><script>
@@ -164,11 +160,11 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
     }, 60000);
 });
 
-describe("a phone's top bar keeps each screen's title whole (D173)", () => {
-    /** The phone's top bar on each screen, as kvellApp draws it below 600px, with Kvell's mark drawn in it. */
+// D173: on a phone Kvell's logo heads the menu, never the top bar, which keeps its room for the title.
+describe("SHOW-68 a phone's top bar keeps each screen's title whole", () => {
+    /** The phone's top bar on each screen, as kvellApp draws it below 600px. */
     async function topBars() {
         window.matchMedia = () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} });
-        const logo = await markupOf('c-kvell-logo', KvellLogo, { mark: true });
         const el = createElement('c-kvell-app', { is: KvellApp });
         Object.assign(el, { data: smallCenter(), today: MONDAY });
         document.body.appendChild(el);
@@ -177,15 +173,15 @@ describe("a phone's top bar keeps each screen's title whole (D173)", () => {
         for (const screen of ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'setup']) {
             el.shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen } }));
             await flush();
-            bars.push(el.shadowRoot.querySelector('header.toolbar').outerHTML.replace(/(<c-kvell-logo[^>]*>)[\s\S]*?(<\/c-kvell-logo>)/, `$1${logo}$2`));
+            bars.push(el.shadowRoot.querySelector('header.toolbar').outerHTML);
         }
         document.body.removeChild(el);
         delete window.matchMedia;
         return bars.join('');
     }
 
-    // For each bar: its title, the parts of words split over two lines, whether the bar holds everything
-    // without spilling, and whether the mark shows.
+    // For each bar: its title, the parts of words split over two lines, whether Menu, the title and Undo
+    // share one line, and whether the bar holds everything without spilling.
     const PROBE = `(root) => [...root.querySelectorAll('header.toolbar')].map((bar) => {
         const title = bar.querySelector('.title');
         const node = title.firstChild;
@@ -200,22 +196,17 @@ describe("a phone's top bar keeps each screen's title whole (D173)", () => {
         const middle = (e) => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); };
         const oneLine = new Set([bar.querySelector('.menu-button'), title, bar.querySelector('.undo')].map(middle)).size === 1
             && title.getClientRects().length === 1 && Math.round(title.getBoundingClientRect().height) <= Math.ceil(parseFloat(getComputedStyle(title).lineHeight) || 30);
-        return { title: node.data, split, oneLine, inBar: bar.scrollWidth <= bar.clientWidth, mark: bar.querySelector('.toolbar-mark svg')?.getBoundingClientRect().width > 0 };
+        return { title: node.data, split, oneLine, inBar: bar.scrollWidth <= bar.clientWidth };
     })`;
 
     const TITLES = ['Today', 'Coverage', 'Calendar', 'Rooms', 'Teachers', 'Time off', 'To send', 'Setup'];
 
-    test.each([
-        [320, false],
-        [359, false],
-        [360, true],
-        [375, true]
-    ])('at %ipx each title stays whole, on one line with Menu and Undo (the mark shows: %s)', async (width, mark) => {
+    test.each([320, 375])('SHOW-68 at %ipx each title stays whole, on one line with Menu and Undo', async (width) => {
         needChrome();
         const markup = await topBars();
-        expect(markup).toContain('toolbar-mark');
-        expect(layOut({ markup, component: 'kvellApp', width: 500, frame: width, probe: PROBE, inner: ['kvellLogo'] }))
-            .toEqual(TITLES.map((title) => ({ title, split: [], oneLine: true, inBar: true, mark })));
+        expect(markup).not.toContain('c-kvell-logo');
+        expect(layOut({ markup, component: 'kvellApp', width: 500, frame: width, probe: PROBE }))
+            .toEqual(TITLES.map((title) => ({ title, split: [], oneLine: true, inBar: true })));
     }, 60000);
 });
 
