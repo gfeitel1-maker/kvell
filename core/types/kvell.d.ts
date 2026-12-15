@@ -180,8 +180,10 @@ export interface Records {
 }
 
 // ---------- the doorway's answers ----------
+// Each holds exactly the fields the rules in Rust give (scripts/types.test.js compares them with real
+// answers), so a misspelt field is an error, not an unknown.
 
-/** A problem the rules report (docs/rules.md, "Problem kinds"): its kind, and whatever it names. */
+/** A problem the rules report (docs/rules.md, "Problem kinds"): its kind, its rule, and whatever it names. */
 export interface Problem {
     kind: string;
     [names: string]: unknown;
@@ -197,34 +199,64 @@ export interface Stretch {
     end: TimeText;
 }
 
-export interface PlannedPlace {
-    roomId?: Id;
-    programId?: Id;
-    kind: string;
-    hours: Hours | null;
-    children?: number;
-    needUnknown?: string | null;
-    required: (Stretch & { need: number })[];
-    staffing: (Stretch & { need: number; have: number })[];
-    under: (Stretch & { need: number; have: number })[];
-    overrides: unknown[];
-    noLead: Stretch[];
-    [more: string]: unknown;
+/** How many staff a place needs over a stretch. */
+export interface NeedAt extends Stretch {
+    need: number;
 }
 
+/** How many it needs and has over a stretch. */
+export interface StaffingAt extends NeedAt {
+    have: number;
+}
+
+/** A stretch where a place is short, and by how many. */
+export interface ShortAt extends Stretch {
+    short: number;
+}
+
+/** R21: an override that applies today, with who marked it and why. */
+export interface Override extends Stretch {
+    overrideId: Id;
+    until: TimeText;
+    by: string;
+    note: string;
+}
+
+/** A room or a special program on the day planned. */
+export interface PlannedPlace {
+    kind: string;
+    roomId?: Id;
+    programId?: Id;
+    programDayId?: Id;
+    name?: string;
+    place?: string;
+    ageGroupId?: Id | null;
+    staffNeeded?: number | null;
+    hours: Hours | null;
+    children?: number | null;
+    needUnknown: string | null;
+    required: NeedAt[];
+    staffing: StaffingAt[];
+    under: ShortAt[];
+    overrides: Override[];
+    /** R13a: needs a teacher but no lead is present. */
+    noLead: Stretch[];
+}
+
+/** Where a teacher is over a stretch of the day planned. */
 export interface Segment extends Stretch {
     place: string;
     roomId?: Id;
-    programId?: Id;
-    [more: string]: unknown;
+    coverId?: Id;
+    /** The places when they are in two at once (doubleBooked). */
+    roomIds?: Id[];
 }
 
 export interface PlannedTeacher {
     teacherId: Id;
     scheduled: boolean;
-    homeRoomId?: Id | null;
+    homeRoomId: Id | null;
     segments: Segment[];
-    [more: string]: unknown;
 }
 
 /** A day planned (R1 to R38). */
@@ -235,12 +267,20 @@ export interface DayPlan {
     rooms: PlannedPlace[];
     teachers: PlannedTeacher[];
     problems: Problem[];
-    [more: string]: unknown;
 }
 
+/** Where a teacher is over a stretch, said as a status. */
 export interface Fact extends Stretch {
     status: string;
+    roomId?: Id;
     placeId?: Id;
+}
+
+/** What taking a teacher away does to the place they leave. */
+export interface Effect extends Stretch {
+    roomId: Id;
+    kind: 'under' | 'noLead';
+    short?: number;
 }
 
 /** Someone who could cover a stretch (R14). */
@@ -248,9 +288,9 @@ export interface CoverOption {
     teacherId: Id;
     name: string;
     facts: Fact[];
-    effects: unknown[];
-    available: unknown[];
-    [more: string]: unknown;
+    effects: Effect[];
+    /** R37: when they can be called in. */
+    available: Stretch[];
 }
 
 /** R14, R11: { refused, options }; refused is why the stretch can't be asked about, or null. */
@@ -259,16 +299,22 @@ export interface CoverAnswer {
     options: CoverOption[];
 }
 
+/** A piece of an absent teacher's day, in one place. */
 export interface StandInPiece extends Stretch {
     roomId?: Id;
     programId?: Id;
 }
 
+/** A piece a stand-in can't take, and why. */
+export interface StandInMiss extends StandInPiece {
+    why: string;
+}
+
 export interface StandInOption extends CoverOption {
-    role?: string;
-    out: unknown[];
+    role: string;
+    out: Stretch[];
     takes: StandInPiece[];
-    misses: unknown[];
+    misses: StandInMiss[];
 }
 
 /** R38 (D163): one person in an absent teacher's place; its last three worked out when first read. */
@@ -309,5 +355,6 @@ export interface Engine {
     hold(data: Records): HeldToken;
     release(token: HeldToken): void;
     heldCount(): number;
+    // any: each question answers its own shape; the doorway (kvellRules) says, call by call, which.
     ask(question: string, ...args: unknown[]): any;
 }

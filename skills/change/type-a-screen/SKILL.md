@@ -17,19 +17,22 @@ the Windows program and Cloudflare would each need a TypeScript build.
 
 1. **Pick the next file,** smallest first, among those `tsconfig.json`'s `include` doesn't list yet.
    The rules' doorway (`kvellRules`) was the first, so the answers the screens read are typed.
-2. **Mark it typed:** `// @ts-check` on a line of its own before the first line of code, and the types
-   it uses from the shared file in one comment: `/** @import { Records, Id } from 'kvell/types' */`.
-   Add the file to `include` in `tsconfig.json`. `scripts/types.test.js` fails a file marked and not
-   checked, or checked and not marked.
+2. **Mark it typed:** `// @ts-check` on a line of its own above the first `import` or other statement
+   (further down, TypeScript ignores it), and the types it uses from the shared file in one comment:
+   `/** @import { Records, Id } from 'kvell/types' */`. Add the file to `include` in `tsconfig.json`.
+   `scripts/types.test.js` fails a marker below the first statement, and any `.js` or `.mjs` file in
+   Kvell marked and not checked, or checked and not marked.
 3. **Run `npm run -s types`** and give each thing it asks about its type, in a comment just above it:
    `/** @type {Records | undefined} */` above an `@api` field, `/** @param {KeyboardEvent} event */`
    above a method, `/** @typedef … */` for a shape only this file uses. A shape more than one file
    uses goes in `core/types/kvell.d.ts`, written from `docs/data.md` and what the rules answer, never
-   guessed.
+   guessed. The rules' answers there hold exactly the fields the rules in Rust give, with no catch-all,
+   and `scripts/types.test.js` compares them with real answers: a field the rules add or drop fails it.
 4. **Change nothing it does.** Only comments, and a cast where the file already counts on something
    the checker can't see, with a comment saying why (`/** @type {Records} */ (this.data)` in a
    method offered only once there are records). Never `@ts-ignore`, `@ts-expect-error` or
-   `@ts-nocheck` (`scripts/types.test.js` fails them), and no `any` without a comment saying why.
+   `@ts-nocheck`, and no `any` without a comment starting `any:` that says why, on its line or just
+   above (`scripts/types.test.js` fails each).
    If the checker finds a real mistake (a value that can really be missing, a wrong field), stop: fixing
    it changes what Kvell does, so it is a change of its own, with its protocol statement and test
    ([add-protocol-statement](../add-protocol-statement/SKILL.md)), in its own pull request.

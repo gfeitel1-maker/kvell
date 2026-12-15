@@ -7,7 +7,7 @@
         "checkJs": false,
         "strict": true,
         "noEmit": true,
-        "skipLibCheck": true,
+        "skipLibCheck": false,
         "types": [],
         "paths": {
             "c/coverageHeld": [
@@ -229,7 +229,8 @@
             "kvell/types": [
                 "./core/types/kvell.d.ts"
             ]
-        }
+        },
+        "noPropertyAccessFromIndexSignature": true
     },
     "include": [
         "core/types/*.d.ts",

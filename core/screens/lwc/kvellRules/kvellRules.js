@@ -244,10 +244,10 @@ function guarded(work) {
 }
 
 /**
- * Asks the rules one question; what it answers, each call below says.
+ * Asks the rules one question.
  * @param {string} question
  * @param {...unknown} args
- * @returns {any}
+ * @returns {any} any: each question answers its own shape; each exported call below says which.
  */
 function ask(question, ...args) {
     const asked = engine;
@@ -290,7 +290,7 @@ function records(data) {
  * @param {string} question
  * @param {Records | null | undefined} data
  * @param {...unknown} rest
- * @returns {any}
+ * @returns {any} any: as `ask`, each exported call below says what it answers.
  */
 function askAbout(question, data, ...rest) {
     return ask(question, records(data), ...rest);

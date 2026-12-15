@@ -14,13 +14,13 @@ let tokens = 0; // each removal's own token, so only the answer to it settles it
  * Events: `removelocation` { token }, which whatever holds the records hears wherever this is shown.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ id: Id, name?: string, removable?: boolean }} Location one the admin can open
+ * @typedef {{ id: Id, name?: string, removable?: boolean }} LocationChoice one the admin can open
  * @typedef {{ token?: string, ok?: boolean, error?: string }} Saved the answer to a removal sent
  */
 export default class KvellRemoveLocation extends LightningElement {
     /** @type {Records | undefined} */
     @api data;
-    /** @type {Location[]} */
+    /** @type {LocationChoice[]} */
     @api locations = [];
     /** @type {{ id: Id, question: string } | null} */
     asking = NOT_ASKING;
