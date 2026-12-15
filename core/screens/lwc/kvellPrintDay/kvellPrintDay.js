@@ -298,7 +298,7 @@ export function planText(data, today, which) {
             `${s.outHead}: ${s.out}`,
             '',
             `${s.coversHead}:`,
-            // Past the note, the summary has every part (a note-only one is loading or closed): its covers,
+            // Past the note, the summary has every part (a note-only one is loading, closed or not plannable): its covers,
             ...list(/** @type {Line[]} */ (s.covers), s.noCovers),
             '',
             `${s.underHead}:`,
