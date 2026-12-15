@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { Records, Teacher, Id, DateText } from 'kvell/types' */
 /** @import { FieldErrors } from 'c/kvellFieldErrors' */
+/** @import { Held } from 'c/kvellAutosave' */
 import { NO_NAME } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
 import { Word } from 'c/kvellWords';
@@ -118,7 +119,7 @@ export function firstErrorSelector(panelKey, order, errors) {
 
 /**
  * "Not saved yet", Cancel and (after a refusal) Try again: shown only while changes are held (SHOW-134).
- * @param {unknown} st
+ * @param {{ held?: Held } | null | undefined} st the editor (kvellAutosave), of which only `held` is read
  * @returns {{ held: boolean, heldText: string, refused: boolean }}
  */
 export function heldView(st) {

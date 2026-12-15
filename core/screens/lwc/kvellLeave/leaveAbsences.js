@@ -2,6 +2,7 @@
 /** @import { Records, Teacher, Absence, Id, DateText, TimeText, DateRange } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
 /** @import { Refusal } from './leaveShared' */
+/** @import { Held } from 'c/kvellAutosave' */
 import { planDay, dayStatus, activeOn } from 'c/kvellRules';
 import { NO_NAME, daySummary } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
@@ -18,7 +19,7 @@ import { errorsOf, teacherName, activeTeachers, errorView, heldView } from './le
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ teacherId: Id, search?: string, date: DateText, wholeDay: boolean, start: TimeText, end: TimeText, reason: string }} AbsenceForm
  *   Record absence's form as the admin has it: '' for a field not filled in
- * @typedef {{ errors?: Readonly<{ teacherId?: string, date?: string, times?: string, note?: string }> | null, status?: string }} RecordEditor
+ * @typedef {{ errors?: Readonly<{ teacherId?: string, date?: string, times?: string, note?: string }> | null, status?: string, held?: Held }} RecordEditor
  *   Record absence's editor (kvellAutosave), the parts read here: its errors by field ('note' is about no field)
  */
 
