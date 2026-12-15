@@ -1,3 +1,4 @@
+// @ts-check
 import { LightningElement, api } from 'lwc';
 import { readTime, clock } from 'c/kvellDateTime';
 import { fieldIds, shownError, describedBy, takeValue, typing, commit, focusInput } from 'c/kvellTypedField';
@@ -15,16 +16,24 @@ import { fieldIds, shownError, describedBy, takeValue, typing, commit, focusInpu
  * read is never taken as blank: the value is that text as typed (which no screen's check takes as a
  * time, so it is never saved), `unreadable` is true, and it says so under the box. Escape first
  * takes what is being typed, so a screen closing on Escape never loses it.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`).
  */
 export default class KvellTimeField extends LightningElement {
     static delegatesFocus = true;
 
+    /** @type {string} */
     @api label = '';
+    /** @type {string} */
     @api hint = '';
     /** What a blank box stands for, shown faintly inside it ("7:00 AM"). */
+    /** @type {string} */
     @api placeholder = '';
+    /** @type {string} */
     @api error = '';
+    /** @type {boolean} */
     @api required = false;
+    /** @type {boolean} */
     @api disabled = false;
     /** What was typed can't be read as a time: the value is the text as typed, never blank. */
     @api
@@ -32,13 +41,16 @@ export default class KvellTimeField extends LightningElement {
         return this.cantRead;
     }
     // Marked wrong with no words of its own: one error shared by two boxes (Start and End) sits under the other.
+    /** @type {boolean} */
     @api invalid = false;
     // Those shared words, so a screen reader on this box hears why too (an id can't reach into the other box).
+    /** @type {string} */
     @api sharedError = '';
 
     ids = fieldIds('kv-time');
     text = '';
     cantRead = false;
+    /** @type {string | null | undefined} */
     _value = '';
     editing = false;
 
@@ -46,6 +58,7 @@ export default class KvellTimeField extends LightningElement {
     get value() {
         return this._value;
     }
+    /** @param {unknown} v */
     set value(v) {
         // A stored time Kvell can't read ("7am" in an old record) shows as it is, so it can be seen and fixed.
         const raw = v ? String(v) : '';
@@ -68,6 +81,7 @@ export default class KvellTimeField extends LightningElement {
     get errorId() {
         return this.ids.errorId;
     }
+    /** @returns {string} */
     get shownError() {
         return shownError(this, 'Write a time such as 7:30 AM or 2:15 PM.');
     }
@@ -87,6 +101,7 @@ export default class KvellTimeField extends LightningElement {
         return [describedBy(this), this.sharedShown ? this.sharedErrorId : ''].filter(Boolean).join(' ') || null;
     }
 
+    /** @param {Event & { target: HTMLInputElement }} event */
     typing(event) {
         typing(this, event);
     }
@@ -95,6 +110,7 @@ export default class KvellTimeField extends LightningElement {
         commit(this, readTime, clock);
     }
 
+    /** @param {KeyboardEvent} event */
     key(event) {
         if (event.key === 'Enter') {
             this.commit();

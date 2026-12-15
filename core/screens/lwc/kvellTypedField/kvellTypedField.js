@@ -31,7 +31,7 @@
  * @property {string} [hintId]
  * @property {string} [errorId]
  * @property {string} [shownError]
- * @property {{ querySelector(selector: string): HTMLInputElement | null }} template
+ * @property {Pick<ParentNode, 'querySelector'> | null} template its shadow root, there once it renders
  * @property {(event: Event) => boolean} dispatchEvent
  */
 
@@ -99,7 +99,8 @@ export function commit(field, read, show) {
     const got = typedText ? read(typedText) : '';
     field.cantRead = got === null;
     if (got) field.text = show(got);
-    const input = field.template.querySelector('input');
+    // A field commits and takes focus only once it has rendered, so its shadow root is there.
+    const input = /** @type {Pick<ParentNode, 'querySelector'>} */ (field.template).querySelector('input');
     if (input) input.value = field.text;
     // Unreadable text stays the value, as typed: never a blank that would wipe a saved one.
     const next = got ?? typedText;
@@ -111,5 +112,6 @@ export function commit(field, read, show) {
 
 /** @param {TypedField} field */
 export function focusInput(field) {
-    field.template.querySelector('input')?.focus();
+    // Asked of a field on the page, so its shadow root is there.
+    /** @type {Pick<ParentNode, 'querySelector'>} */ (field.template).querySelector('input')?.focus();
 }
