@@ -1,0 +1,240 @@
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "allowJs": true,
+        "checkJs": false,
+        "strict": true,
+        "noEmit": true,
+        "skipLibCheck": false,
+        "types": [],
+        "paths": {
+            "c/coverageHeld": [
+                "./core/screens/lwc/coverageHeld/coverageHeld.js"
+            ],
+            "c/coveragePlaces": [
+                "./core/screens/lwc/coveragePlaces/coveragePlaces.js"
+            ],
+            "c/kvellAcceptPlan": [
+                "./core/screens/lwc/kvellAcceptPlan/kvellAcceptPlan.js"
+            ],
+            "c/kvellApp": [
+                "./core/screens/lwc/kvellApp/kvellApp.js"
+            ],
+            "c/kvellAskFirst": [
+                "./core/screens/lwc/kvellAskFirst/kvellAskFirst.js"
+            ],
+            "c/kvellAutosave": [
+                "./core/screens/lwc/kvellAutosave/kvellAutosave.js"
+            ],
+            "c/kvellCalendar": [
+                "./core/screens/lwc/kvellCalendar/kvellCalendar.js"
+            ],
+            "c/kvellCalendarFile": [
+                "./core/screens/lwc/kvellCalendarFile/kvellCalendarFile.js"
+            ],
+            "c/kvellCalendarFileDrop": [
+                "./core/screens/lwc/kvellCalendarFileDrop/kvellCalendarFileDrop.js"
+            ],
+            "c/kvellCalendarPlan": [
+                "./core/screens/lwc/kvellCalendarPlan/kvellCalendarPlan.js"
+            ],
+            "c/kvellCalendarRules": [
+                "./core/screens/lwc/kvellCalendarRules/kvellCalendarRules.js"
+            ],
+            "c/kvellChangeWords": [
+                "./core/screens/lwc/kvellChangeWords/kvellChangeWords.js"
+            ],
+            "c/kvellChoiceKeys": [
+                "./core/screens/lwc/kvellChoiceKeys/kvellChoiceKeys.js"
+            ],
+            "c/kvellCoverPanel": [
+                "./core/screens/lwc/kvellCoverPanel/kvellCoverPanel.js"
+            ],
+            "c/kvellCoverSession": [
+                "./core/screens/lwc/kvellCoverSession/kvellCoverSession.js"
+            ],
+            "c/kvellDailyView": [
+                "./core/screens/lwc/kvellDailyView/kvellDailyView.js"
+            ],
+            "c/kvellDateField": [
+                "./core/screens/lwc/kvellDateField/kvellDateField.js"
+            ],
+            "c/kvellDateTime": [
+                "./core/screens/lwc/kvellDateTime/kvellDateTime.js"
+            ],
+            "c/kvellDates": [
+                "./core/screens/lwc/kvellDates/kvellDates.js"
+            ],
+            "c/kvellDraft": [
+                "./core/screens/lwc/kvellDraft/kvellDraft.js"
+            ],
+            "c/kvellEditorSession": [
+                "./core/screens/lwc/kvellEditorSession/kvellEditorSession.js"
+            ],
+            "c/kvellEngine": [
+                "./core/screens/lwc/kvellEngine/kvellEngine.js"
+            ],
+            "c/kvellFieldErrors": [
+                "./core/screens/lwc/kvellFieldErrors/kvellFieldErrors.js"
+            ],
+            "c/kvellFile": [
+                "./core/screens/lwc/kvellFile/kvellFile.js"
+            ],
+            "c/kvellFilePanel": [
+                "./core/screens/lwc/kvellFilePanel/kvellFilePanel.js"
+            ],
+            "c/kvellGrid": [
+                "./core/screens/lwc/kvellGrid/kvellGrid.js"
+            ],
+            "c/kvellHeading": [
+                "./core/screens/lwc/kvellHeading/kvellHeading.js"
+            ],
+            "c/kvellHistory": [
+                "./core/screens/lwc/kvellHistory/kvellHistory.js"
+            ],
+            "c/kvellHome": [
+                "./core/screens/lwc/kvellHome/kvellHome.js"
+            ],
+            "c/kvellImport": [
+                "./core/screens/lwc/kvellImport/kvellImport.js"
+            ],
+            "c/kvellLeave": [
+                "./core/screens/lwc/kvellLeave/kvellLeave.js"
+            ],
+            "c/kvellLocations": [
+                "./core/screens/lwc/kvellLocations/kvellLocations.js"
+            ],
+            "c/kvellMessageWording": [
+                "./core/screens/lwc/kvellMessageWording/kvellMessageWording.js"
+            ],
+            "c/kvellMessages": [
+                "./core/screens/lwc/kvellMessages/kvellMessages.js"
+            ],
+            "c/kvellNav": [
+                "./core/screens/lwc/kvellNav/kvellNav.js"
+            ],
+            "c/kvellNewYear": [
+                "./core/screens/lwc/kvellNewYear/kvellNewYear.js"
+            ],
+            "c/kvellOverview": [
+                "./core/screens/lwc/kvellOverview/kvellOverview.js"
+            ],
+            "c/kvellPrintDay": [
+                "./core/screens/lwc/kvellPrintDay/kvellPrintDay.js"
+            ],
+            "c/kvellPrintPlan": [
+                "./core/screens/lwc/kvellPrintPlan/kvellPrintPlan.js"
+            ],
+            "c/kvellRecords": [
+                "./core/screens/lwc/kvellRecords/kvellRecords.js"
+            ],
+            "c/kvellRelated": [
+                "./core/screens/lwc/kvellRelated/kvellRelated.js"
+            ],
+            "c/kvellRemoveLocation": [
+                "./core/screens/lwc/kvellRemoveLocation/kvellRemoveLocation.js"
+            ],
+            "c/kvellRoomFacts": [
+                "./core/screens/lwc/kvellRoomFacts/kvellRoomFacts.js"
+            ],
+            "c/kvellRoomWeek": [
+                "./core/screens/lwc/kvellRoomWeek/kvellRoomWeek.js"
+            ],
+            "c/kvellRooms": [
+                "./core/screens/lwc/kvellRooms/kvellRooms.js"
+            ],
+            "c/kvellRoundUp": [
+                "./core/screens/lwc/kvellRoundUp/kvellRoundUp.js"
+            ],
+            "c/kvellRules": [
+                "./core/screens/lwc/kvellRules/kvellRules.js"
+            ],
+            "c/kvellSalesforceApp": [
+                "./core/screens/lwc/kvellSalesforceApp/kvellSalesforceApp.js"
+            ],
+            "c/kvellSave": [
+                "./core/screens/lwc/kvellSave/kvellSave.js"
+            ],
+            "c/kvellSaveTracker": [
+                "./core/screens/lwc/kvellSaveTracker/kvellSaveTracker.js"
+            ],
+            "c/kvellSchoolYear": [
+                "./core/screens/lwc/kvellSchoolYear/kvellSchoolYear.js"
+            ],
+            "c/kvellSearch": [
+                "./core/screens/lwc/kvellSearch/kvellSearch.js"
+            ],
+            "c/kvellSetup": [
+                "./core/screens/lwc/kvellSetup/kvellSetup.js"
+            ],
+            "c/kvellSetupItems": [
+                "./core/screens/lwc/kvellSetupItems/kvellSetupItems.js"
+            ],
+            "c/kvellSheets": [
+                "./core/screens/lwc/kvellSheets/kvellSheets.js"
+            ],
+            "c/kvellSpecialDayEditor": [
+                "./core/screens/lwc/kvellSpecialDayEditor/kvellSpecialDayEditor.js"
+            ],
+            "c/kvellStandIn": [
+                "./core/screens/lwc/kvellStandIn/kvellStandIn.js"
+            ],
+            "c/kvellSummary": [
+                "./core/screens/lwc/kvellSummary/kvellSummary.js"
+            ],
+            "c/kvellTeacherDay": [
+                "./core/screens/lwc/kvellTeacherDay/kvellTeacherDay.js"
+            ],
+            "c/kvellTeacherPicker": [
+                "./core/screens/lwc/kvellTeacherPicker/kvellTeacherPicker.js"
+            ],
+            "c/kvellTeacherWeek": [
+                "./core/screens/lwc/kvellTeacherWeek/kvellTeacherWeek.js"
+            ],
+            "c/kvellTeachers": [
+                "./core/screens/lwc/kvellTeachers/kvellTeachers.js"
+            ],
+            "c/kvellTimeField": [
+                "./core/screens/lwc/kvellTimeField/kvellTimeField.js"
+            ],
+            "c/kvellTimeOffForm": [
+                "./core/screens/lwc/kvellTimeOffForm/kvellTimeOffForm.js"
+            ],
+            "c/kvellTimeOffPage": [
+                "./core/screens/lwc/kvellTimeOffPage/kvellTimeOffPage.js"
+            ],
+            "c/kvellToSend": [
+                "./core/screens/lwc/kvellToSend/kvellToSend.js"
+            ],
+            "c/kvellTypedField": [
+                "./core/screens/lwc/kvellTypedField/kvellTypedField.js"
+            ],
+            "c/kvellUsualSchedule": [
+                "./core/screens/lwc/kvellUsualSchedule/kvellUsualSchedule.js"
+            ],
+            "c/kvellWhere": [
+                "./core/screens/lwc/kvellWhere/kvellWhere.js"
+            ],
+            "c/kvellWhoOpens": [
+                "./core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js"
+            ],
+            "c/kvellWords": [
+                "./core/screens/lwc/kvellWords/kvellWords.js"
+            ],
+            "c/kvellWriteMessage": [
+                "./core/screens/lwc/kvellWriteMessage/kvellWriteMessage.js"
+            ],
+            "kvell/types": [
+                "./core/types/kvell.d.ts"
+            ]
+        },
+        "noPropertyAccessFromIndexSignature": true
+    },
+    "include": [
+        "core/types/*.d.ts",
+        "core/screens/lwc/kvellRules/kvellRules.js",
+        "core/screens/lwc/kvellRemoveLocation/kvellRemoveLocation.js"
+    ]
+}

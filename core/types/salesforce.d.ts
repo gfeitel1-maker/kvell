@@ -1,0 +1,9 @@
+/**
+ * What Salesforce gives a screen that imports a static resource: its address in a browser. In Node
+ * (Jest and the connector) the rules' resource is the WebAssembly already compiled
+ * (core/engine/wasm/compiled.js, jest.config.js), so the doorway takes either.
+ */
+declare module '@salesforce/resourceUrl/*' {
+    const resource: string | WebAssembly.Module;
+    export default resource;
+}

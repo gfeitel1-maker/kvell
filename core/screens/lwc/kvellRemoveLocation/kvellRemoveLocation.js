@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { Records, Center, Id } from 'kvell/types' */
 import { LightningElement, api } from 'lwc';
 import { word, count } from 'c/kvellWords';
 import { NOT_ASKING, ask, escapeKeeps } from 'c/kvellAskFirst';
@@ -10,15 +12,26 @@ let tokens = 0; // each removal's own token, so only the answer to it settles it
  *
  * Inputs: `data`, `locations` (every one the admin can open; `removable`: opened from a file), `saved` { token, ok, error }.
  * Events: `removelocation` { token }, which whatever holds the records hears wherever this is shown.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ id: Id, name?: string, removable?: boolean }} LocationChoice one the admin can open
+ * @typedef {{ token?: string, ok?: boolean, error?: string }} Saved the answer to a removal sent
  */
 export default class KvellRemoveLocation extends LightningElement {
+    /** @type {Records | undefined} */
     @api data;
+    /** @type {LocationChoice[]} */
     @api locations = [];
+    /** @type {{ id: Id, question: string } | null} */
     asking = NOT_ASKING;
-    token = null; // the removal sent, waiting for its answer
+    /** @type {string | null} the removal sent, waiting for its answer */
+    token = null;
+    /** @type {string | null} what takes focus once drawn */
     focusAfter = null;
+    /** @type {Saved | undefined} */
     _saved;
 
+    /** @type {Saved | undefined} */
     @api
     get saved() {
         return this._saved;
@@ -60,9 +73,10 @@ export default class KvellRemoveLocation extends LightningElement {
         return this.token !== null;
     }
 
+    /** Offered only with a center to remove (`offered`), so the records and their center are there. */
     start() {
-        const { rooms = [], teachers = [], center, words } = this.data;
-        const { id, name } = center;
+        const { rooms = [], teachers = [], center, words } = /** @type {Records} */ (this.data);
+        const { id, name } = /** @type {Center & { id: Id }} */ (center);
         this.asking = ask(id, this.copy
             ? `Remove ${name} and everything in it, with its ${count(rooms.length, 'room', words)} and ${count(teachers.length, 'teacher', words)}? It was opened from a Kvell file, and the file isn't removed. This can't be undone.`
             : `Remove ${name}, everything set up there and its history? This can't be undone.`);
@@ -74,6 +88,7 @@ export default class KvellRemoveLocation extends LightningElement {
         this.focusAfter = '[data-action="remove-location"]';
     }
 
+    /** @param {KeyboardEvent} event */
     keys(event) {
         if (!this.sent && escapeKeeps(event)) this.keep();
     }
@@ -86,7 +101,9 @@ export default class KvellRemoveLocation extends LightningElement {
 
     renderedCallback() {
         if (!this.focusAfter) return;
-        const target = this.template.querySelector(this.focusAfter);
+        // A screen with its own shadow root (not light DOM), so it has a template.
+        const root = /** @type {NonNullable<typeof this.template>} */ (this.template);
+        const target = /** @type {HTMLElement | null} */ (root.querySelector(this.focusAfter));
         this.focusAfter = null;
         if (target) target.focus();
     }

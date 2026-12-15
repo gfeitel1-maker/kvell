@@ -132,8 +132,8 @@ the one recorded from the rules in JavaScript before they were removed. Its `REA
   of one day (Assign cover, "also cover" after a save) plans that day once per stretch, which the
   rules in JavaScript did once in all, and so do a stand-in's answer and the next open day (which
   plans day after day until one opens). `usualDay`, `usualRoomBlocks` and `nextOpenDay` are kept per
-  data set and date too; `usualDay`, `usualRoomBlocks` and each cover answer come back frozen all
-  through, as they are shared. The screens and the
+  data set and date too; the plan, `usualDay`, `usualRoomBlocks`, each cover answer and a stand-in's
+  answer (its parts as they are first read) come back frozen all through, as they are shared. The screens and the
   connector ask through the doorway's one cover call, `coverFor(data, date, placeId, start, end)`:
   { refused, options }, where refused is why the stretch can't be asked about (a time's refusal,
   notATime, notOnFiveMinutes or endNotAfterStart; noSuchRoom, neither an active room nor a special
