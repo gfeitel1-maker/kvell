@@ -1,3 +1,4 @@
+// @ts-check
 import { LightningElement, api } from 'lwc';
 
 /**
@@ -10,8 +11,12 @@ import { LightningElement, api } from 'lwc';
  *
  * Input: `items` [{ key, label, badge?, badgeWords?, current?, separator? }].
  * Event: `navigate` { screen }.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ key: string, label: string, badge?: number | string, badgeWords?: string, current?: boolean, separator?: boolean }} NavItem
  */
 export default class KvellNav extends LightningElement {
+    /** @type {NavItem[]} */
     @api items = [];
 
     get rows() {
@@ -25,6 +30,7 @@ export default class KvellNav extends LightningElement {
         }));
     }
 
+    /** @param {{ currentTarget: { dataset: { screen: string } } }} event a screen's button (data-screen) */
     choose(event) {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: event.currentTarget.dataset.screen } }));
     }
