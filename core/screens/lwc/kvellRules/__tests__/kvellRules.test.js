@@ -115,15 +115,35 @@ describe('what the doorway keeps, and how it starts the rules', () => {
     test('ACT-15 the answers every screen shares are frozen all through, so no screen can change them for the others', () => {
         const data = smallCenter();
         const frozenThrough = (x) => !x || typeof x !== 'object' || (Object.isFrozen(x) && Object.values(x).every(frozenThrough));
+        const absent = data.teachers[0].id;
+        data.absences = [...(data.absences ?? []), { id: 'a-shared', teacherId: absent, date: MONDAY, start: null, end: null }];
+        const standIn = doorway.standInFor(data, MONDAY, absent);
+        // A stand-in's parts are worked out when first read, and frozen then.
+        const parts = { pieces: standIn.pieces, blockIds: standIn.blockIds, options: standIn.options };
         const shared = {
+            planDay: doorway.planDay(data, MONDAY),
             usualDay: doorway.usualDay(data, MONDAY),
             usualRoomBlocks: doorway.usualRoomBlocks(data, MONDAY),
             coverFor: doorway.coverFor(data, MONDAY, 'r-tod', '09:00', '10:00'),
-            coverForRefused: doorway.coverFor(data, MONDAY, 'r-gone', '09:00', '10:00')
+            coverForRefused: doorway.coverFor(data, MONDAY, 'r-gone', '09:00', '10:00'),
+            standInFor: standIn,
+            standInPieces: parts.pieces,
+            standInBlockIds: parts.blockIds,
+            standInOptions: parts.options
         };
         expect(shared.coverFor.options.length).toBeGreaterThan(0);
         expect(shared.usualRoomBlocks.length).toBeGreaterThan(0);
-        expect(Object.fromEntries(Object.entries(shared).map(([k, v]) => [k, frozenThrough(v)]))).toEqual({ usualDay: true, usualRoomBlocks: true, coverFor: true, coverForRefused: true });
+        expect([shared.planDay.rooms.length, parts.pieces.length, parts.options.length]).toEqual([expect.any(Number), expect.any(Number), expect.any(Number)]);
+        expect(parts.pieces.length).toBeGreaterThan(0);
+        expect(Object.fromEntries(Object.entries(shared).map(([k, v]) => [k, frozenThrough(v)]))).toEqual({
+            planDay: true, usualDay: true, usualRoomBlocks: true, coverFor: true, coverForRefused: true,
+            standInFor: true, standInPieces: true, standInBlockIds: true, standInOptions: true
+        });
+        // Shared, so a screen that tries to change one changes nothing for the others.
+        expect(() => {
+            'use strict';
+            shared.planDay.rooms.push({});
+        }).toThrow(TypeError);
     });
 
     test('R35 names in the order the rules give them', () => {

@@ -22,10 +22,11 @@
  * about them copies only its own arguments. The last few data sets asked about stay held; an older one
  * is let go (the rules free its memory) and held again if it is asked about again. Answers the screens
  * share are kept per data set: a day's plan, its usual room blocks and usual day, the next open day,
- * a stretch's cover (these three frozen all through), a stand-in's answer, and
- * `teachersAsOf`'s records (the same object when nobody's day has come). An answer's day status is
- * kept per plan. Inside the rules each question works its day out afresh (ACT-15 says what that
- * allows).
+ * a stretch's cover, a stand-in's answer (each answer from the rules frozen all through, a stand-in's
+ * parts as they are first read, so no screen can change one for the others), and `teachersAsOf`'s
+ * records (the same object when nobody's day has come: the records' own, read-only by their type). An
+ * answer's day status is kept per plan. Inside the rules each question works its day out afresh
+ * (ACT-15 says what that allows).
  *
  * If the WebAssembly fails during a call (a trap: a mistake in the rules), whether a question or the
  * records being copied in or let go, that call throws an error marked `stopped`, and the rules are
@@ -51,7 +52,11 @@
  * rules' cases (core/engine/rules/cases). Two are answered on this side, from what the rules are given:
  * compareNames is the names order the rules ask the page for (R35, kvellEngine), and REPEATS the
  * repeats a usual block may have (R36), held to the rules by the doorway's tests.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  */
+// @ts-check
+/** @import { Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, UsualRoomBlock, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, DateText, Id } from 'kvell/types' */
 import RULES from '@salesforce/resourceUrl/kvellRules';
 import { startEngine, startEngineNow, compareNames } from 'c/kvellEngine';
 
@@ -66,11 +71,17 @@ export const REPEATS = Object.freeze(['weekly', 'dates']);
 const COULD_NOT_LOAD = "Kvell couldn't load its rules. Check the connection and try again.";
 const LOAD_WITHIN = 30_000; // ms: a download that hangs is given up, so the page offers Try again
 
-let compiled = null; // the WebAssembly module, kept to start the rules again
+/** @type {WebAssembly.Module | null} the WebAssembly module, kept to start the rules again */
+let compiled = null;
+/** @type {Engine | null} */
 let engine = null;
+/** @type {Promise<void> | null} */
 let ready = null;
 
-/** Settles once the rules can be asked; call it before the first screen draws. */
+/**
+ * Settles once the rules can be asked; call it before the first screen draws.
+ * @returns {Promise<void>}
+ */
 export function rulesReady() {
     if (!ready) {
         ready = start().catch((e) => {
@@ -101,14 +112,21 @@ async function start() {
     }
 }
 
+/** @returns {Promise<Engine>} */
 async function fetchAndStart() {
-    const answer = await fetch(RULES);
+    const answer = await fetch(/** @type {string} */ (RULES));
     if (!answer.ok) throw new Error(`The rules were refused (${answer.status}).`);
     compiled = await WebAssembly.compile(await answer.arrayBuffer());
     return startEngine(compiled);
 }
 
-/** `work`'s answer, or a refusal once `ms` have passed without one. */
+/**
+ * `work`'s answer, or a refusal once `ms` have passed without one.
+ * @template T
+ * @param {number} ms
+ * @param {Promise<T>} work
+ * @returns {Promise<T>}
+ */
 function within(ms, work) {
     return new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error(`The rules took longer than ${ms / 1000} seconds.`)), ms);
@@ -129,8 +147,10 @@ function within(ms, work) {
 // A failure here is said to whoever waits for rulesReady(), not left unheard.
 rulesReady().catch(() => {});
 
-let restarting = null; // the waiting start after a failure, while it runs: never two at once
-const listeners = new Set(); // the screens drawn again once the rules are back after a failure
+/** @type {Promise<void> | null} the waiting start after a failure, while it runs: never two at once */
+let restarting = null;
+/** @type {Set<() => void>} the screens drawn again once the rules are back after a failure */
+const listeners = new Set();
 let telling = false; // while they are told: a failure then is never told again, so it can't loop
 let toTell = false; // a telling waiting for the drawing under way to end
 
@@ -141,6 +161,8 @@ let toTell = false; // a telling waiting for the drawing under way to end
  * own drawing after such a call needed: records that make the rules fail every time are said once,
  * not in a loop. Each screen's drawing is its own: one that fails stops no other. Answers a function
  * that stops it (for a screen gone).
+ * @param {() => void} draw
+ * @returns {() => boolean}
  */
 export function onRulesBack(draw) {
     listeners.add(draw);
@@ -169,7 +191,7 @@ function restart() {
     if (restarting) return;
     const told = !telling;
     try {
-        engine = startEngineNow(compiled);
+        engine = startEngineNow(/** @type {WebAssembly.Module} */ (compiled));
         // Started at once: the screens are drawn again once the drawing that met the failure ends.
         if (told && !toTell) {
             toTell = true;
@@ -181,7 +203,7 @@ function restart() {
     } catch {
         // A page that may not start a module at once: start it the waiting way. Until it has, a
         // question says the rules aren't ready; rulesReady() waits for it.
-        restarting = startEngine(compiled)
+        restarting = startEngine(/** @type {WebAssembly.Module} */ (compiled))
             .then((started) => {
                 engine = started;
             })
@@ -206,28 +228,44 @@ function notReady() {
     return Object.assign(new Error('Kvell’s rules are not ready: wait for rulesReady() before the first screen draws.'), { notReady: true });
 }
 
-/** A call into the rules: if the WebAssembly failed during it, it throws and the rules start again. */
+/**
+ * A call into the rules: if the WebAssembly failed during it, it throws and the rules start again.
+ * @template T
+ * @param {() => T} work
+ * @returns {T}
+ */
 function guarded(work) {
     try {
         return work();
     } catch (e) {
-        if (e?.stopped) restart();
+        if (/** @type {{ stopped?: boolean } | null} */ (e)?.stopped) restart();
         throw e;
     }
 }
 
-/** Asks the rules one question. */
+/**
+ * Asks the rules one question.
+ * @param {string} question
+ * @param {...unknown} args
+ * @returns {any} any: each question answers its own shape; each exported call below says which.
+ */
 function ask(question, ...args) {
-    if (!engine) throw notReady();
-    return guarded(() => engine.ask(question, ...args));
+    const asked = engine;
+    if (!asked) throw notReady();
+    return guarded(() => asked.ask(question, ...args));
 }
 
 // ---------- the records, copied across once per data set ----------
 
 const HOLD = 4; // data sets held at once: a screen's records, its records as of today, and one or two before
-const held = []; // [{ data, token }], the latest last
+/** @type {{ data: object, token: HeldToken }[]} the latest last */
+const held = [];
 
-/** The token standing for `data` in the rules, holding it if it isn't yet; anything not a record goes as it is. */
+/**
+ * The token standing for `data` in the rules, holding it if it isn't yet; anything not a record goes as it is.
+ * @param {unknown} data
+ * @returns {unknown}
+ */
 function records(data) {
     if (data === null || typeof data !== 'object') return data;
     const at = held.findIndex((h) => h.data === data);
@@ -236,64 +274,120 @@ function records(data) {
         held.push(h);
         return h.token;
     }
-    if (!engine) throw notReady();
-    const token = guarded(() => engine.hold(data));
+    const holder = engine;
+    if (!holder) throw notReady();
+    const token = guarded(() => holder.hold(/** @type {Records} */ (data)));
     held.push({ data, token });
     while (held.length > HOLD) {
-        const { token: old } = held.shift();
-        guarded(() => engine.release(old));
+        const { token: old } = /** @type {{ token: HeldToken }} */ (held.shift());
+        guarded(() => holder.release(old));
     }
     return token;
 }
 
-/** Asks about a data set: its records held, then the question. */
+/**
+ * Asks about a data set: its records held, then the question.
+ * @param {string} question
+ * @param {Records | null | undefined} data
+ * @param {...unknown} rest
+ * @returns {any} any: as `ask`, each exported call below says what it answers.
+ */
 function askAbout(question, data, ...rest) {
     return ask(question, records(data), ...rest);
 }
 
-// Answers kept per data set (a WeakMap: they go when the data set does), by question and arguments.
+/** @type {WeakMap<object, Map<string, unknown>>} answers kept per data set (they go when the data set does), by question and arguments */
 const keptByData = new WeakMap();
 
+/**
+ * @template T
+ * @param {Records | null | undefined} data
+ * @param {string} question
+ * @param {unknown[]} rest
+ * @param {() => T} work
+ * @returns {T}
+ */
 function kept(data, question, rest, work) {
     if (data === null || typeof data !== 'object') return work();
     let answers = keptByData.get(data);
     if (!answers) keptByData.set(data, (answers = new Map()));
     const key = JSON.stringify([question, ...rest]);
     if (!answers.has(key)) answers.set(key, work()); // a throw is never kept: it throws again
-    return answers.get(key);
+    return /** @type {T} */ (answers.get(key));
 }
 
 // ---------- the large calls ----------
 
-/** An answer every screen shares, frozen all through, so no screen can change it for the others. */
+/**
+ * An answer every screen shares, frozen all through, so no screen can change it for the others.
+ * @template T
+ * @param {T} x
+ * @returns {Frozen<T>}
+ */
 function frozen(x) {
     if (x && typeof x === 'object' && !Object.isFrozen(x)) {
         for (const v of Object.values(x)) frozen(v);
         Object.freeze(x);
     }
-    return x;
+    return /** @type {Frozen<T>} */ (x);
 }
 
+/**
+ * R1 to R38: a day planned. Kept per data set and date, shared and frozen all through.
+ * @param {Records} data
+ * @param {DateText} date
+ * @returns {Frozen<DayPlan>}
+ */
 export function planDay(data, date) {
-    return kept(data, 'planDay', [date], () => askAbout('planDay', data, date));
+    return kept(data, 'planDay', [date], () => frozen(/** @type {DayPlan} */ (askAbout('planDay', data, date))));
 }
 
+/**
+ * The usual room blocks that apply on a date. Kept per data set and date, shared and frozen all through.
+ * @param {Records} data
+ * @param {DateText} date
+ * @returns {Frozen<UsualRoomBlock[]>}
+ */
 export function usualRoomBlocks(data, date) {
-    return kept(data, 'usualRoomBlocks', [date], () => frozen(askAbout('usualRoomBlocks', data, date)));
+    return kept(data, 'usualRoomBlocks', [date], () => frozen(/** @type {UsualRoomBlock[]} */ (askAbout('usualRoomBlocks', data, date))));
 }
 
+/**
+ * A date's usual hours and who is scheduled, or null when it is closed. Kept, shared and frozen all through.
+ * @param {Records} data
+ * @param {DateText} date
+ * @returns {Frozen<UsualDay> | null}
+ */
 export function usualDay(data, date) {
-    return kept(data, 'usualDay', [date], () => frozen(askAbout('usualDay', data, date)));
+    return kept(data, 'usualDay', [date], () => frozen(/** @type {UsualDay | null} */ (askAbout('usualDay', data, date))));
 }
 
+/**
+ * The next day after `date` the center opens, or null when none comes. Kept per data set and date.
+ * @param {Records} data
+ * @param {DateText} date
+ * @returns {DateText | null}
+ */
 export function nextOpenDay(data, date) {
     return kept(data, 'nextOpenDay', [date], () => askAbout('nextOpenDay', data, date));
 }
 
+/**
+ * Where a special program runs, in words, and its room when it has one.
+ * @param {Records} data
+ * @param {unknown} program
+ * @returns {{ text: string, roomId: Id | null }}
+ */
 export function programWhere(data, program) {
     return askAbout('programWhere', data, program);
 }
 
+/**
+ * The teachers and rooms a problem is about, whatever fields it uses.
+ * @param {Problem | Frozen<Problem>} problem
+ * @param {Records} data
+ * @returns {{ teacherIds: Id[], roomIds: Id[] }}
+ */
 export function problemSubjects(problem, data) {
     return ask('problemSubjects', problem, records(data));
 }
@@ -304,13 +398,20 @@ export function problemSubjects(problem, data) {
  * A refused stretch is said here, never thrown. One question works the day out once: coverOptions
  * refuses with a CoverRefused whose kind is coverRefusal's answer (kvellRules.test.js holds the two
  * alike). Kept per data set, date and stretch, shared and frozen all through.
+ * @param {Records} data
+ * @param {DateText} date
+ * @param {Id} placeId
+ * @param {string} start
+ * @param {string} end
+ * @returns {Frozen<CoverAnswer>}
  */
 export function coverFor(data, date, placeId, start, end) {
     return kept(data, 'coverFor', [date, placeId, start, end], () => {
         try {
-            return frozen({ refused: null, options: askAbout('coverOptions', data, date, placeId, start, end) });
+            return frozen(/** @type {CoverAnswer} */ ({ refused: null, options: askAbout('coverOptions', data, date, placeId, start, end) }));
         } catch (e) {
-            if (e?.name === 'CoverRefused') return frozen({ refused: e.kind, options: [] });
+            const refusal = /** @type {{ name?: string, kind?: string } | null} */ (e);
+            if (refusal?.name === 'CoverRefused') return frozen(/** @type {CoverAnswer} */ ({ refused: refusal.kind ?? null, options: [] }));
             throw e;
         }
     });
@@ -320,13 +421,22 @@ export function coverFor(data, date, placeId, start, end) {
  * R38 (D163): everything about putting one person in an absent teacher's place on a date, in one call:
  * { allDay (absentAllDay), covers (standInCovers), pieces and options (standInOptions, asked once for
  * both), blockIds (standInBlockIds) }. Asked again for the same data set, date and teacher it is the
- * same answer, shared: nobody changes it. The pieces, block ids and options are worked out the first
- * time they are read, so a screen that only asks who is in their place (Today, for every absent
- * teacher) plans nothing more.
+ * same answer, shared and frozen all through: nobody changes it. The pieces, block ids and options are
+ * worked out (and frozen) the first time they are read, so a screen that only asks who is in their place
+ * (Today, for every absent teacher) plans nothing more.
+ * @param {Records} data
+ * @param {DateText} date
+ * @param {Id} teacherId
+ * @returns {Frozen<StandInAnswer>}
  */
 export function standInFor(data, date, teacherId) {
     return kept(data, 'standInFor', [date, teacherId], () => {
+        /**
+         * @param {() => unknown} work
+         * @returns {PropertyDescriptor}
+         */
         const later = (work) => {
+            /** @type {unknown} */
             let value;
             let done = false;
             // Kept only once worked out: a day the rules can't plan throws again on every read.
@@ -334,15 +444,16 @@ export function standInFor(data, date, teacherId) {
                 enumerable: true,
                 get: () => {
                     if (!done) {
-                        value = work();
+                        value = frozen(work());
                         done = true;
                     }
                     return value;
                 }
             };
         };
-        const answer = { allDay: askAbout('absentAllDay', data, date, teacherId), covers: askAbout('standInCovers', data, date, teacherId) };
+        const answer = { allDay: askAbout('absentAllDay', data, date, teacherId), covers: frozen(askAbout('standInCovers', data, date, teacherId)) };
         // standInOptions answers the pieces with the options: one question, whichever is read first.
+        /** @type {{ pieces: unknown, options: unknown } | null} */
         let both = null;
         const withPieces = () => (both ??= askAbout('standInOptions', data, date, teacherId));
         Object.defineProperties(answer, {
@@ -350,7 +461,8 @@ export function standInFor(data, date, teacherId) {
             blockIds: later(() => askAbout('standInBlockIds', data, date, teacherId)),
             options: later(() => withPieces().options)
         });
-        return answer;
+        // Frozen as it is (freezing through would read, and so work out, its last three now).
+        return /** @type {Frozen<StandInAnswer>} */ (Object.freeze(answer));
     });
 }
 
@@ -358,9 +470,28 @@ export function standInFor(data, date, teacherId) {
  * R5: the records with each teacher inactive from their `inactiveFrom` on, as of `today`. The rules
  * say who that is; here the answer is made of the records' own objects, so it is the same object when
  * nobody's day has come (nothing is planned again needlessly), and each teacher not changed is the
- * same record.
+ * same record. Shared like the other answers, and so read-only by its type; it is the records' own
+ * objects, which the doorway doesn't freeze, since they are the screens' records.
  */
+/** @type {WeakMap<object, { today: DateText, out: Readonly<Records> }>} */
 const asOfKept = new WeakMap();
+/**
+ * @overload
+ * @param {Records} data
+ * @param {DateText} today
+ * @returns {Readonly<Records>}
+ */
+/**
+ * @overload
+ * @param {null | undefined} data
+ * @param {DateText} today
+ * @returns {null | undefined}
+ */
+/**
+ * @param {Records | null | undefined} data
+ * @param {DateText} today
+ * @returns {Readonly<Records> | null | undefined}
+ */
 export function teachersAsOf(data, today) {
     // No records yet (a screen drawn before the first load): nothing to change, so nothing to ask, and
     // a screen may draw before the rules are ready (the rules answer the same, held by the doorway's tests).
@@ -375,13 +506,17 @@ export function teachersAsOf(data, today) {
         // The rules down for a moment (starting again after a failure): what they last said of these
         // records, or the records as held, so a screen still draws; nothing is kept, and the screens
         // are drawn again once the rules are back (onRulesBack).
-        if (e?.notReady || e?.stopped) return before ? before.out : data;
+        const down = /** @type {{ notReady?: boolean, stopped?: boolean } | null} */ (e);
+        if (down?.notReady || down?.stopped) return before ? before.out : data;
         throw e;
     }
     const mine = Array.isArray(data.teachers) ? data.teachers : null;
+    /** @type {Teacher[] | null} */
     const theirs = Array.isArray(answer?.teachers) ? answer.teachers : null;
+    /** @type {Readonly<Records>} */
     let out = answer;
     if (mine && theirs && mine.length === theirs.length) {
+        /** @type {(t: Teacher, i: number) => boolean} */
         const changed = (t, i) => theirs[i]?.active === false && t?.active !== false;
         out = mine.some(changed) ? { ...data, teachers: mine.map((t, i) => (changed(t, i) ? { ...t, active: false } : t)) } : data;
     } else if (!mine && !theirs) {
@@ -393,30 +528,54 @@ export function teachersAsOf(data, today) {
 
 // ---------- the small calls ----------
 
+/** @type {WeakMap<object, DayStatus>} */
 const statusKept = new WeakMap();
-/** R34, R30: a day's status from its plan: 'open', 'closed' or 'programsOnly'. Kept per plan. */
+/**
+ * R34, R30: a day's status from its plan: 'open', 'closed' or 'programsOnly'. Kept per plan.
+ * @param {Frozen<DayPlan> | DayPlan} plan
+ * @returns {DayStatus}
+ */
 export function dayStatus(plan) {
     if (plan === null || typeof plan !== 'object') return ask('dayStatus', plan);
     if (!statusKept.has(plan)) statusKept.set(plan, ask('dayStatus', plan));
-    return statusKept.get(plan);
+    return /** @type {DayStatus} */ (statusKept.get(plan));
 }
 
+/** @type {(options: readonly (CoverOption | Frozen<CoverOption>)[], order: readonly Id[]) => Grouped<CoverOption>[]} */
 export const groupCoverOptions = (options, order) => ask('groupCoverOptions', options, order);
+/** @type {(options: readonly (StandInOption | Frozen<StandInOption>)[]) => Grouped<StandInOption>[]} */
 export const groupStandInOptions = (options) => ask('groupStandInOptions', options);
+/** @type {(teacher: Teacher, date: DateText) => boolean} */
 export const activeOn = (teacher, date) => ask('activeOn', teacher, date);
+/** @type {(block: UsualBlock, date: DateText) => boolean} */
 export const blockAppliesOn = (block, date) => ask('blockAppliesOn', block, date);
+/** @type {(block: UsualBlock) => boolean} */
 export const isAvailability = (block) => ask('isAvailability', block);
+/** @type {(a: UsualBlock, b: UsualBlock) => boolean} */
 export const blocksMeet = (a, b) => ask('blocksMeet', a, b);
+/** @type {(block: Partial<UsualBlock>) => string} */
 export const repeatOf = (block) => ask('repeatOf', block);
+/** @type {(block: UsualBlock) => DateText[]} */
 export const datesOf = (block) => ask('datesOf', block);
+/** @type {(block: UsualBlock) => number | null} */
 export const everyFewWeeks = (block) => ask('everyFewWeeks', block);
+/** @type {(block: UsualBlock) => string} */
 export const repeatLanding = (block) => ask('repeatLanding', block);
+/** @type {(specialDays: readonly SpecialDay[] | undefined, date: DateText) => SpecialDay[]} */
 export const specialDaysOn = (specialDays, date) => ask('specialDaysOn', specialDays, date);
+/** @type {(specialDay: SpecialDay, from: DateText, to: DateText) => DateText[]} */
 export const specialDayDates = (specialDay, from, to) => ask('specialDayDates', specialDay, from, to);
+/** @type {(programDay: ProgramDay, date: DateText) => boolean} */
 export const programDayOccurs = (programDay, date) => ask('programDayOccurs', programDay, date);
+/** @type {(programDay: ProgramDay, from: DateText, to: DateText) => DateText[]} */
 export const programDayDates = (programDay, from, to) => ask('programDayDates', programDay, from, to);
+/** @type {(center: Center | undefined) => number[]} */
 export const openWeekdays = (center) => ask('openWeekdays', center);
+/** @type {(center: Center | undefined, date: DateText) => boolean} */
 export const isOpenOn = (center, date) => ask('isOpenOn', center, date);
+/** @type {(center: Center | undefined, date: DateText) => { specialDays: SpecialDay[], weekday: number | null } | null} */
 export const whyClosed = (center, date) => ask('whyClosed', center, date);
+/** @type {(childrenPerTeacher: unknown) => boolean} */
 export const isUsableRatio = (childrenPerTeacher) => ask('isUsableRatio', childrenPerTeacher);
+/** @type {(cover: Partial<Cover>) => Id | null} */
 export const coverPlaceId = (cover) => ask('coverPlaceId', cover);

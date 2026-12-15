@@ -30,7 +30,8 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    Cloudflare's page). It must finish with no error.
 4. **Run every check:** push the branch and open its pull request; GitHub runs the checks that decide a
    merge (D168, `.github/workflows/ci.yml`) on every commit. Every job must pass on the latest commit:
-   - "Lint, tests and build": `npm run lint`, the full Jest suite with its coverage minimums (the
+   - "Lint, tests and build": `npm run lint`, the type check (`npm run -s types`: the screens' types,
+     [type-a-screen](../type-a-screen/SKILL.md)), the full Jest suite with its coverage minimums (the
      screens, the rules, the door, Salesforce's files, the skills and the menu), the Node tests of one
      computer, Cloudflare and the AI connector, and `npm run -s build:all` (step 3 again).
    - "Rust engine": `cargo fmt`, `cargo clippy` (every warning an error, for this computer and for

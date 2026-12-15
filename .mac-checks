@@ -5,6 +5,7 @@
 # says how to run that here). The comparison is held to answers recorded on Node's official build of the
 # version in .nvmrc, so it runs on that build (npx fetches it once): on another Node a name may sort otherwise.
 npm run lint
+npm run -s types
 npx sfdx-lwc-jest --coverage -- --maxWorkers=2
 node --no-warnings --test windows/server.test.mjs
 node --no-warnings --test cloudflare/cloud.test.mjs

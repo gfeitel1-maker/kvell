@@ -5,6 +5,7 @@
   "description": "Kvell: teacher coverage for early childhood admin teams",
   "scripts": {
     "lint": "eslint .",
+    "types": "tsc -p tsconfig.json",
     "test": "sfdx-lwc-jest -- --maxWorkers=2",
     "test:coverage": "sfdx-lwc-jest --coverage -- --maxWorkers=2",
     "preview:build": "rollup -c core/preview/rollup.config.mjs && cp core/brand/kvell-mark.svg core/preview/dist/",
@@ -34,7 +35,8 @@
     "lwc": "^9.6.1",
     "pixelmatch": "8.0.0",
     "pngjs": "7.0.0",
-    "rollup": "^4.70.0"
+    "rollup": "^4.70.0",
+    "typescript": "7.0.2"
   },
   "license": "PolyForm-Noncommercial-1.0.0"
 }
