@@ -103,7 +103,7 @@ export function placedWords(p) {
  * @returns {DateText[]}
  */
 export function placedDates(day) {
-    // A day that repeats has its last date.
+    // repeats() has just said repeatUntil is a real date.
     return programDayDates(day, day.date, repeats(day) ? /** @type {DateText} */ (day.repeatUntil) : day.date);
 }
 

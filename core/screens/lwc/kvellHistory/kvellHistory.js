@@ -135,6 +135,7 @@ export default class KvellHistory extends LightningElement {
     }
 
     get chips() {
+        // The cast says the literal is a pair, as each of AREAS is, not an array of either.
         return [/** @type {[string, (w: CenterWords) => string]} */ (['all', () => 'All']), ...AREAS].map(([key, label]) => {
             const on = this.area === key;
             return { key, label: label(this.words), checked: String(on), tabIndex: on ? '0' : '-1', className: 'kv-chip kv-focus' };

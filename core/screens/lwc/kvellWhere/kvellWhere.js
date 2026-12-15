@@ -147,8 +147,10 @@ export function toTeacher(where, words, places = {}, inSentence = false) {
     // A room, a cover and the rest are kinds of a stretch that is there; only the default may have none.
     switch (whereKind(where)) {
         case 'room':
+            // A room is a kind only a stretch that is there has (whereKind).
             return `${inSentence ? 'in ' : ''}${name(/** @type {Where} */ (where).roomId)}`;
         case 'cover':
+            // A cover is a kind only a stretch that is there has (whereKind).
             return `${word('covering', words)} ${name(/** @type {Where} */ (where).roomId)}`;
         case 'break':
             return `${inSentence ? 'on ' : ''}${word('break', words)}`;
