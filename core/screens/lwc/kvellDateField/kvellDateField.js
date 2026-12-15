@@ -60,15 +60,15 @@ export default class KvellDateField extends LightningElement {
     @api label = '';
     /** @type {string} */
     @api hint = '';
-    /** @type {string} */
+    /** @type {string | undefined} */
     @api error = '';
     /** @type {boolean} */
     @api required = false;
     /** @type {boolean} */
     @api disabled = false;
-    /** @type {string} */
+    /** @type {string | undefined} */
     @api min = '';
-    /** @type {string} */
+    /** @type {string | undefined} */
     @api max = '';
     /** @type {string | null | undefined} */
     @api today = '';
@@ -210,7 +210,7 @@ export default class KvellDateField extends LightningElement {
      */
     set(next, always) {
         if (next) this.text = shortDate(next, this.base);
-        // The box is always in the template.
+        // The template is this component's shadow root, and the box is always in it.
         const input = /** @type {HTMLInputElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('input'));
         input.value = this.text;
         if (next !== this._value || always) {
@@ -263,7 +263,7 @@ export default class KvellDateField extends LightningElement {
 
     /** Under the box, or above it when there's no room below; kept inside the window. */
     placeUnder() {
-        // The box is always in the template.
+        // The template is this component's shadow root, and the box is always in it.
         const box = /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.box')).getBoundingClientRect();
         const height = 340;
         const below = box.bottom + 4;
@@ -309,7 +309,7 @@ export default class KvellDateField extends LightningElement {
     leave(event) {
         // Focus moves to an element, or to nothing.
         const to = /** @type {Node | null} */ (event.relatedTarget);
-        // The field's wrapper is always in the template.
+        // The template is this component's shadow root, and the field's wrapper is always in it.
         if (this.open && !(to && /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.date')).contains(to))) this.close(false);
     }
 
