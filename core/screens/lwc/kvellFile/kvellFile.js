@@ -3,6 +3,7 @@
 /** @import { CenterWords } from 'c/kvellWords' */
 import { aWord } from 'c/kvellWords';
 import { toCenterData, toRecordFields } from 'c/kvellRecords';
+import { isEmail } from 'c/kvellFieldErrors';
 
 /**
  * The Kvell file (D138, docs/protocol/file.md): everything one location holds, in one file that
@@ -26,16 +27,18 @@ import { toCenterData, toRecordFields } from 'c/kvellRecords';
  *   a list of records in a file (LISTS)
  * @typedef {'centers' | 'roomAgeGroups' | 'specialDayRooms' | 'changes' | Exclude<ListName, 'specialDays'> | 'specialDays'} ReadName
  *   a list Salesforce is asked for (READ)
- * @typedef {{ [field: string]: unknown }} Fields a record's fields, unchecked
+ * @typedef {{ [field: string]: unknown }} Fields a record's fields, as many as it has
  * @typedef {Fields & { ref: string, name?: unknown, label?: unknown, teacherId?: unknown, roomId?: unknown, date?: unknown, added?: unknown, replacesId?: unknown, status?: unknown, child?: unknown }} FileRecord
- *   a record in a file: its name there (`ref`), checked to be text; the fields read here by name, none checked
- *   but its references (blank, or a ref in the list each names)
+ *   a record in a file: its name there (`ref`), text; its references, blank or a ref in the list each names;
+ *   and each field the open writes as FIELD_LIMITS says (readFile). Typed `unknown` all the same: a file
+ *   made by hand may hold any field, and the fields kept in the file and not written (`added`) aren't checked
  * @typedef {{ center: Fields, words?: unknown } & Record<ListName, FileRecord[]>} FileRecords
- *   a file's records, list by list: readFile checks each list is records with refs, and not the words
+ *   a file's records, list by list: readFile checks each list is records with refs, and the words are text
  * @typedef {Partial<Record<string, number>>} Counts how many records each list holds
- * @typedef {{ kvellFile: number, id: unknown, savedAt?: unknown, location?: unknown, counts: Counts, records: FileRecords, history?: unknown[] }} KvellFile
- *   a file read: readFile checks `id` only as RegExp's test reads it (a number of 8 digits passes), and
- *   neither `savedAt` nor `location`
+ * @typedef {{ kvellFile: number, id: string, savedAt?: unknown, location?: string, counts: Counts, records: FileRecords, history?: unknown[], leftOut?: string[] }} KvellFile
+ *   a file read: readFile checks `id` is text of 8 to 32 letters and digits, and answers `location` as the
+ *   center's name, checked to be text; `savedAt` isn't checked. `leftOut`: what couldn't be read and was
+ *   left out, said in plain words (dates edited in Salesforce by hand)
  * @typedef {KvellFile & { id: string, savedAt: string, location: string }} MadeFile a file this Kvell just made (saveFile)
  * @typedef {{ counts: Counts, problems: string[], unread: number }} Report what an opened file came to
  * @typedef {{ doing?: 'save' | 'open', done?: number, total?: number, did?: 'save' | 'open', file?: MadeFile, location?: string, name?: string, report?: Report, error?: string }} Work
@@ -59,6 +62,11 @@ import { toCenterData, toRecordFields } from 'c/kvellRecords';
  * @typedef {{ ref: string, record: FileRecord }} Entry
  * @typedef {{ def: ListDef, rows: Entry[], linked?: Link }} Step
  * @typedef {(done: number, total: number) => void} Progress
+ * @typedef {'text' | 'email' | 'choice' | 'choices' | 'time' | 'date' | 'moment' | 'number' | 'yesNo' | 'weekday' | 'weekdays' | 'texts' | 'dates' | 'none'} FieldKind
+ *   what a field in a file must be: a moment is a date and time, as Salesforce sends one; `none` is a field no Kvell file holds
+ * @typedef {{ kind: FieldKind, max?: number, digits?: number, of?: readonly string[] }} FieldLimit
+ *   a field the open writes: its kind; the most characters (a list's, joined as it is saved); the most
+ *   digits of a whole number; the values a choice takes, in the rules' names
  */
 
 export const VERSION = 1;
@@ -102,6 +110,124 @@ const LISTS = [
 const KEPT_IN_FILE = new Set(['by', 'at', 'added', 'sentBy', 'editedByName']);
 /** An address of this copy of Kvell's own: no use at another. */
 const NOT_THE_CENTERS = ['id', 'specialDays', 'kvellEmail'];
+
+/**
+ * FILE-4: the format and length each field the open writes must have, list by list, so a file is
+ * checked against them whole before anything is saved. Kvell's own contract, the same on every part
+ * (docs/data.md, "Field limits"), as Salesforce's objects hold it: kvellFile.test.js checks this
+ * table against them. Only formats and lengths: which fields a record needs, and Salesforce's own
+ * validation rules, aren't checked here, so the open can still stop part way on one of those (rust-plan
+ * follow-up 11). A blank passes this check; a field not here isn't written. The screens and the import
+ * that write these fields keep the same limits.
+ * @type {Record<'center' | ListName, Record<string, FieldLimit>>}
+ */
+export const FIELD_LIMITS = (() => {
+    const text = (/** @type {number} */ max) => ({ kind: /** @type {const} */ ('text'), max });
+    const whole = (/** @type {number} */ digits) => ({ kind: /** @type {const} */ ('number'), digits });
+    const choice = (/** @type {readonly string[]} */ of) => ({ kind: /** @type {const} */ ('choice'), of });
+    const TIME = { kind: /** @type {const} */ ('time') };
+    const DATE = { kind: /** @type {const} */ ('date') };
+    const YES_NO = { kind: /** @type {const} */ ('yesNo') };
+    const NAME = text(80); // every record's name
+    const LONG = text(32768);
+    const CHANNELS = ['email', 'outlook', 'vonage', 'teams', 'copy'];
+    return {
+        center: {
+            name: NAME, openTime: TIME, closeTime: TIME, openWeekdays: { kind: 'weekdays' }, timeZone: text(60),
+            absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
+            setupDone: { kind: 'texts', max: 255 }
+        },
+        ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
+        rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },
+        teachers: {
+            name: NAME, role: choice(['lead', 'assistant', 'float', 'substitute', 'admin']), active: YES_NO, inactiveFrom: DATE, qualifiedLead: YES_NO,
+            email: { kind: 'email', max: 80 }, mobile: text(40), preferredChannel: choice(CHANNELS)
+        },
+        requests: {
+            source: choice(['email', 'paste', 'upload', 'form']), kind: text(80), reason: text(80), status: choice(['new', 'accepted', 'setAside', 'replaced']),
+            text: LONG, from: text(255), startDate: DATE, endDate: DATE, start: TIME, end: TIME, checked: YES_NO, separate: YES_NO
+        },
+        usualBlocks: {
+            kind: choice(['room', 'break', 'planning', 'onShift', 'available']), weekday: { kind: 'weekday' }, start: TIME, end: TIME,
+            effectiveFrom: DATE, effectiveUntil: DATE, repeats: choice(['weekly', 'dates', 'every2', 'every3', 'every4']), dates: { kind: 'dates', max: 32768 }
+        },
+        absences: { date: DATE, start: TIME, end: TIME, reason: text(80) },
+        programs: { name: NAME, active: YES_NO, place: text(80), start: TIME, end: TIME, childCount: whole(4), staffNeeded: whole(3) },
+        programDays: { date: DATE, repeatUntil: DATE, skippedDates: { kind: 'dates', max: 32768 }, start: TIME, end: TIME },
+        covers: { date: DATE, start: TIME, end: TIME },
+        specialDays: {
+            label: NAME, date: DATE, closed: YES_NO, openTime: TIME, closeTime: TIME, repeatUntil: DATE, skippedDates: { kind: 'dates', max: 32768 },
+            fromCalendar: text(255)
+        },
+        overrides: { date: DATE, start: TIME, end: TIME, note: text(255) },
+        messages: {
+            date: DATE, subject: text(255), body: LONG, kvellText: LONG, before: LONG, status: choice(['draft', 'sent', 'failed', 'discarded']),
+            channel: choice(['email', 'copy']), kind: choice(['new', 'update', 'written']), edited: YES_NO, changedSinceEdit: YES_NO, result: text(255),
+            sentAt: { kind: 'moment' }, editedBy: { kind: 'none' }
+        },
+        messageTemplates: { name: NAME, kind: choice(['change', 'update', 'back', 'own']), subject: text(255), body: LONG, fields: { kind: 'texts', max: 1000 } },
+        calendarEvents: { name: NAME, key: text(255), first: DATE, last: DATE, eventPrint: text(20), datesPrint: text(20) }
+    };
+})();
+
+/** @type {(v: unknown) => boolean} */
+const isDate = (v) => {
+    if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(v)) return false;
+    const d = new Date(`${v}T00:00:00Z`);
+    // A month or day out of range ("2026-13-01") is no time at all, or another day ("2026-02-30").
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v);
+};
+/** @type {(v: unknown) => boolean} */
+const isWeekday = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 7; // Monday is 1 (docs/data.md)
+/** @type {(v: unknown) => boolean} */
+const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+/**
+ * A date and time as Salesforce sends one, or this computer's door: "2026-12-07T10:00:00.000+0000" or "…Z",
+ * its offset from UTC a real one (at most 14 hours either way).
+ * @type {(v: unknown) => boolean}
+ */
+const isMoment = (v) => {
+    const m = typeof v === 'string' ? /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d):[0-5]\d(\.\d{1,3})?(?:Z|[+-](\d\d):?([0-5]\d))$/.exec(v) : null;
+    const offset = m?.[4] === undefined ? 0 : Number(m[4]) * 60 + Number(m[5]);
+    return Boolean(m) && isDate(m?.[1]) && isTime(m?.[2]) && offset <= 14 * 60;
+};
+/** @type {(list: unknown[]) => number} */
+const joined = (list) => list.join(',').length; // as saved: one character between each
+/** @type {(v: unknown, limit: FieldLimit) => boolean} */
+function fitsLimit(v, { kind, max = Infinity, digits = 0, of = [] }) {
+    if (kind === 'text') return typeof v === 'string' && v.length <= max;
+    if (kind === 'email') return typeof v === 'string' && v.length <= max && isEmail(v);
+    if (kind === 'choice') return typeof v === 'string' && of.includes(v);
+    if (kind === 'choices') return Array.isArray(v) && v.every((x) => typeof x === 'string' && of.includes(x));
+    if (kind === 'time') return isTime(v);
+    if (kind === 'date') return isDate(v);
+    if (kind === 'moment') return isMoment(v);
+    if (kind === 'number') return typeof v === 'number' && Number.isInteger(v) && Math.abs(v) < 10 ** digits;
+    if (kind === 'yesNo') return typeof v === 'boolean';
+    if (kind === 'weekday') return isWeekday(v);
+    if (kind === 'weekdays') return Array.isArray(v) && v.every(isWeekday);
+    if (kind === 'texts') return Array.isArray(v) && v.every((x) => typeof x === 'string') && joined(v) <= max;
+    // A list of dates; one that isn't a date is left out first (undated), as Salesforce may hold one edited by hand.
+    if (kind === 'dates') return Array.isArray(v) && v.every(isDate) && joined(v) <= max;
+    return false;
+}
+/** @type {(record: Fields, limits: Record<string, FieldLimit>) => boolean} */
+const fits = (record, limits) => Object.entries(limits).every(([key, limit]) => isBlank(record[key]) || fitsLimit(record[key], limit));
+
+/**
+ * FILE-4: a list of dates with the entries that aren't dates left out, and how many were. A skipped date
+ * or a block's chosen date can be edited straight in Salesforce, so a real file may hold one Kvell can't read.
+ * @param {FileRecord} record
+ * @param {string} key
+ * @returns {number}
+ */
+function undated(record, key) {
+    const list = record[key];
+    if (!Array.isArray(list)) return 0;
+    const dates = list.filter(isDate);
+    record[key] = dates;
+    return list.length - dates.length;
+}
 
 export class FileError extends Error {}
 
@@ -254,10 +380,23 @@ export function readFile(text) {
     if (file.kvellFile > VERSION) throw new FileError('That file is from a newer Kvell. Please update this Kvell first.');
     const damaged = () => new FileError('That Kvell file is damaged. Please save a new one.');
     const { records } = file;
-    if (file.kvellFile < 1 || !/^[A-Za-z0-9]{8,32}$/.test(file.id ?? '') || !records || typeof records !== 'object') throw damaged();
+    if (file.kvellFile < 1 || typeof file.id !== 'string' || !/^[A-Za-z0-9]{8,32}$/.test(file.id) || !records || typeof records !== 'object') throw damaged();
     const { center } = records;
     if (!center?.name || !center.openTime || !center.closeTime || !center.timeZone || !Array.isArray(center.openWeekdays)) throw damaged();
+    if (!fits(center, FIELD_LIMITS.center)) throw damaged();
+    // FILE-1, FILE-7: what is the copy's own (its id, Kvell's email address) is never brought in, even from a file made by hand.
+    records.center = without(center, NOT_THE_CENTERS);
+    // The center's words: each renamed word as text (DATA-27).
+    const { words } = records;
+    if (!isBlank(words) && (typeof words !== 'object' || Array.isArray(words) || !Object.values(words).every((w) => typeof w === 'string') || JSON.stringify(words).length > 32768)) throw damaged();
     const lists = new Map();
+    // Every name once in the whole file, as records are found by name when it opens: never one every
+    // object has (constructor), the center's own, or one with a colon, as a link between two is named.
+    const names = new Set(['center']);
+    let skipped = 0;
+    let chosen = 0;
+    /** @type {Set<FileRecord>} a block on chosen dates none of which could be read */
+    const undatedBlocks = new Set();
     for (const { list, since } of LISTS) {
         const older = since && records[list] === undefined && file.counts?.[list] === undefined;
         if (older) records[list] = [];
@@ -265,22 +404,54 @@ export function readFile(text) {
         // Every record the file says it holds, and no name used twice: one cut short or edited is never half brought in.
         if (!Array.isArray(rows) || rows.length !== (older ? 0 : file.counts?.[list])) throw damaged();
         if (rows.some((r) => !r || typeof r !== 'object' || typeof r.ref !== 'string')) throw damaged();
+        for (const { ref } of rows) {
+            if (!ref || names.has(ref) || ref in {} || ref.includes(':')) throw damaged();
+            names.add(ref);
+        }
         lists.set(list, new Set(rows.map((r) => r.ref)));
-        if (lists.get(list).size !== rows.length) throw damaged();
+        for (const r of rows) {
+            if (list === 'usualBlocks') {
+                const lost = undated(r, 'dates');
+                // Only a block on chosen dates uses them; another's leftover entries go without a word.
+                // On chosen dates with none left, Salesforce refuses it (Dates_Needed): the whole block is left out.
+                if (lost && r.repeats === 'dates' && !/** @type {unknown[]} */ (r.dates).length) undatedBlocks.add(r);
+                else if (r.repeats === 'dates') chosen += lost;
+            }
+            if (list === 'specialDays' || list === 'programDays') skipped += undated(r, 'skippedDates');
+        }
+        if (rows.some((r) => !fits(r, FIELD_LIMITS[list]))) throw damaged();
     }
     for (const { list, refs, many = {} } of LISTS) {
         /** @type {(target: ListName, value: unknown) => boolean} */
         const known = (target, value) => isBlank(value) || lists.get(target).has(value);
         for (const r of records[list]) {
             if (Object.entries(refs).some(([key, target]) => !known(target, r[key]))) throw damaged();
-            if (Object.entries(many).some(([key, target]) => !isBlank(r[key]) && !(Array.isArray(r[key]) && r[key].every((v) => known(target, v))))) throw damaged();
+            // A link names a record each time: no blank among them.
+            if (Object.entries(many).some(([key, target]) => !isBlank(r[key]) && !(Array.isArray(r[key]) && r[key].every((v) => !isBlank(v) && known(target, v))))) throw damaged();
         }
     }
     layersOf(records.requests);
+    /** @type {(ref: unknown, list: 'teachers' | 'rooms') => string} */
+    const nameOf = (ref, list) => String(records[list].find((/** @type {FileRecord} */ x) => x.ref === ref)?.name ?? '').trim();
+    const blocksLeftOut = [...undatedBlocks].map((b) => {
+        const teacher = nameOf(b.teacherId, 'teachers');
+        const room = nameOf(b.roomId, 'rooms');
+        return `A usual schedule block${teacher ? ` for ${teacher}` : ''}${room ? ` in ${room}` : ''} was left out, as none of its chosen dates could be read.`;
+    });
+    records.usualBlocks = records.usualBlocks.filter((/** @type {FileRecord} */ b) => !undatedBlocks.has(b));
     // FILE-11 (D163): a usual block's first date, kept by an older Kvell for a block every 2, 3 or 4 weeks, is
     // kept no longer; the block itself comes in as it was (its repeat too), shown for the admin to change.
     records.usualBlocks = records.usualBlocks.map((/** @type {Fields} */ b) => without(b, ['firstDate']));
-    return { ...file, location: center.name, history: Array.isArray(file.history) ? file.history : [] };
+    /** @type {(n: number, one: string, many: string) => string} */
+    const said = (n, one, many) => (n === 1 ? `1 ${one} couldn't be read and was left out.` : `${n} ${many} couldn't be read and were left out.`);
+    // At the source a block with a date it can't read never applies; here its good dates do, so the line says so.
+    const leftOut = [
+        ...(skipped ? [said(skipped, 'skipped date', 'skipped dates')] : []),
+        ...(chosen === 1 ? ["1 chosen date of a usual schedule block couldn't be read and was left out; the rest of that block's dates now apply."] : []),
+        ...(chosen > 1 ? [`${chosen} chosen dates of usual schedule blocks couldn't be read and were left out; the rest of those blocks' dates now apply.`] : []),
+        ...blocksLeftOut
+    ];
+    return { ...file, location: center.name, history: Array.isArray(file.history) ? file.history : [], ...(leftOut.length ? { leftOut } : {}) };
 }
 
 /**
@@ -290,8 +461,7 @@ export function readFile(text) {
  * @returns {string}
  */
 function nameIn({ list, named }, r) {
-    // A name or label isn't checked to be text (follow-up FILE-4): one that isn't throws here, after the
-    // center is made, and the frame shows the browser's own message (the casts, both lines).
+    // A name or label is text or blank, as readFile checks (the casts, both lines).
     if (['ageGroups', 'rooms', 'teachers', 'programs', 'messageTemplates'].includes(list)) return /** @type {string | null | undefined} */ (r.name)?.trim() || named;
     return list === 'specialDays' ? /** @type {string | null | undefined} */ (r.label)?.trim() || named : named;
 }
@@ -439,9 +609,9 @@ function inParts(rows) {
  * @returns {Fields}
  */
 function fieldsIn(def, record, ids) {
-    // A reference is a ref, as readFile checks, and a blank one never reaches here (translated). A link
-    // list's entries can be blank (readFile lets null and "" through): looked up as text, they find no
-    // id. A day's rooms are looked up as text too, as indexing reads anything (the casts).
+    // A reference is a ref, as readFile checks, and a blank one never reaches here (translated); so is
+    // each of a link list's entries, never blank. A day's rooms are looked up as text, as indexing
+    // reads anything (the casts).
     const { sentAt, ...rest } = full(without(translated(def, record, (ref) => ids[/** @type {string} */ (ref)], (ref) => ids[/** @type {string} */ (ref)] ?? ref), [...KEPT_IN_FILE]));
     const { fields } = toRecordFields(def.kind, rest);
     return sentAt ? { ...fields, Sent_At__c: sentAt } : fields;
@@ -454,9 +624,7 @@ function fieldsIn(def, record, ids) {
  * @returns {Fields}
  */
 function linkFields({ kind, parent, child }, record, ids) {
-    // A link's child is a ref, or blank: readFile lets null and "" through, which find no id here, so
-    // the door refuses the link part way, after the center and rooms are made (follow-up FILE-4).
-    // Indexing reads anything as text (the casts, both lines).
+    // A link's child is a ref of the right list, never blank, as readFile checks (the casts, both lines).
     const { fields } = toRecordFields(kind, { [parent]: ids[record.ref], [child]: ids[/** @type {string} */ (record.child)] });
     return { ...fields, Unique_Key__c: `${ids[record.ref]}:${ids[/** @type {string} */ (record.child)]}` }; // DATA-8
 }
@@ -493,7 +661,7 @@ export function compared(file, lists, ids, name) {
     const data = held(lists);
     const problems = [];
     if (differs({ ...file.records.center, name }, data.center)) problems.push("The center's details aren't the same.");
-    // A file's words aren't checked: differs reads the keys of whatever is there, as Object.keys does (the cast).
+    // A file's words are blank or words, each as text, as readFile checks (the cast).
     if (differs(/** @type {Fields} */ (file.records.words ?? {}), data.words)) problems.push("The center's words aren't the same.");
     /** @type {Record<string, number>} */
     const counts = {};
@@ -510,6 +678,8 @@ export function compared(file, lists, ids, name) {
         }
         if (there.size) problems.push(`${there.size} more ${there.size === 1 ? 'record is' : 'records are'} there than in the file (${def.list}).`);
     }
+    // FILE-4: dates edited in Salesforce that couldn't be read, and a block left with none, left out when the file was read.
+    problems.push(...(file.leftOut ?? []));
     // Received here when the file was opened, so "tomorrow" in one now counts from that day.
     return { counts, problems, unread: file.records.requests.filter((r) => r.status === 'new').length };
 }

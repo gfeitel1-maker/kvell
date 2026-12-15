@@ -63,7 +63,7 @@ describe('IMPORT-33 a roster through the import screen', () => {
         expect(box.hasAttribute('aria-describedby')).toBe(false);
         expect($(el, '.number [aria-live="polite"]')).not.toBeNull();
         await answer(el, 'roster-room-children:robins', 'twelve');
-        expect($(el, '.number [aria-live="polite"] .kv-error').textContent).toBe('"twelve" isn\'t a number of children. Write a whole number of 0 or more.');
+        expect($(el, '.number [aria-live="polite"] .kv-error').textContent).toBe('"twelve" isn\'t a number of children. Write a whole number from 0 to 9999.');
         const typed = $(el, 'input[data-question="roster-room-children:robins"]');
         expect(typed.getAttribute('aria-invalid')).toBe('true');
         expect($(el, `[id="${typed.getAttribute('aria-describedby')}"]`).textContent).toBe($(el, '.number .kv-error').textContent);

@@ -6,7 +6,7 @@ import { isHeld } from 'c/coverageHeld';
 import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word, aWord } from 'c/kvellWords';
 import { requestReason } from 'c/kvellDates';
-import { isDate, shortDate as dateShown, timeWords, addDays, checkTimes } from 'c/kvellDateTime';
+import { isDate, shortDate as dateShown, timeWords, addDays, checkTimes, checkKeptTimes } from 'c/kvellDateTime';
 
 /**
  * Accepting a time-off request, worked out in plain JavaScript (no Salesforce imports), so the
@@ -146,7 +146,7 @@ export function isNew(request) {
  */
 export function timeErrors(start, end) {
     if (!start || !end) return ['Enter a start and an end time, or choose whole day.'];
-    const refused = timeWords(checkTimes(start, end));
+    const refused = timeWords(checkKeptTimes(start, end));
     return refused ? [refused] : [];
 }
 

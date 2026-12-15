@@ -148,7 +148,7 @@ export default class KvellFilePanel extends LightningElement {
         try {
             if (file.size > LARGEST) throw new FileError('That file is too big to be a Kvell file.');
             this.chosen = readFile(await textOf(file));
-            // readFile answers a file or throws. Its location isn't checked to be text: taken as text here, as before (follow-up).
+            // readFile answers a file or throws, its location the center's name, checked to be text (FILE-4) (the casts).
             this.name = /** @type {string} */ (/** @type {KvellFile} */ (this.chosen).location);
             this.nameError = '';
             this.focusAfter = 'input.kv-input';
@@ -182,8 +182,8 @@ export default class KvellFilePanel extends LightningElement {
     }
 
     get chosenCounts() {
-        // Drawn only while a file is chosen (showChosen), the first two casts. A file's words aren't checked
-        // (readFile): a word is taken only where it is text (kvellWords), so others name no word (the last cast).
+        // Drawn only while a file is chosen (showChosen), the first two casts. A file's words are blank or
+        // words, each as text, as readFile checks (the last cast).
         return this.said(/** @type {KvellFile} */ (this.chosen).counts, /** @type {CenterWords} */ (/** @type {KvellFile} */ (this.chosen).records.words)).join(' · ');
     }
 

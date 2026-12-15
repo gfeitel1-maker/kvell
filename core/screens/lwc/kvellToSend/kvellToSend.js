@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word, aWord, count } from 'c/kvellWords';
-import { emailProblem } from 'c/kvellMessages';
+import { emailProblem, TEXT_MAX } from 'c/kvellMessages';
 import { longDate } from 'c/kvellDateTime';
 import { start, isWaiting, notSaved, heldReason, tellFrame, NOT_SAVED_YET, SAVED } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, leave, open as openEditor, putAway as putTextAway, close as closeEditor, rekey, type, save as saveEditor, hear as hearSave, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
@@ -677,6 +677,8 @@ export default class KvellToSend extends LightningElement {
                 const body = String(draft.body ?? '').trim();
                 // MSG-42
                 if (!body) return { errors: { body: `A ${word('message', this.words)} can't be empty.` }, record: null };
+                // MSG-42, FILE-4: never longer than Salesforce keeps, so a moved location takes it whole.
+                if (body.length > TEXT_MAX) return { errors: { body: 'Keep the text shorter.' }, record: null };
                 return { errors: {}, record: { id: m.id, body, edited: true, changedSinceEdit: false, ...by } };
             },
             change: (record) => ({ type: 'saveRecord', kind: 'message', record }),

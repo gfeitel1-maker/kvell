@@ -31,6 +31,8 @@ describe('TEACH-8 a block form refused in words, by field', () => {
         ['a missing time', { end: '' }, { times: 'Give a start and an end time.' }],
         ['an unreadable time', { start: 'soon' }, { times: 'Write the times such as 7:30 AM or 2:15 PM.' }],
         ['a time off the 5-minute marks', { start: '08:03' }, { times: 'Use times on 5-minute marks, such as 7:30 or 7:35.' }],
+        // FILE-4: "24:00" typed as an end is no time Salesforce keeps, nor one a Kvell file takes.
+        ['24:00 typed as the end (SETUP-77 FILE-4)', { end: '24:00' }, { times: 'Write the times such as 7:30 AM or 2:15 PM.' }],
         ['an end not after the start', { end: '08:00' }, { times: 'The end time must be after the start time.' }],
         ['several at once, the first said', { weekday: '0', roomId: '' }, { weekday: 'Choose a day.', roomId: 'Choose the room.' }]
     ])('TEACH-8 %s', (_, block, errors) => {

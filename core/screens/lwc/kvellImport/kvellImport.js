@@ -276,7 +276,7 @@ export default class KvellImport extends LightningElement {
             number: Boolean(q.number),
             value: q.given ?? '',
             errorId: `e-${q.id}`.replace(/[^\w-]/g, '_'),
-            error: q.number && q.given && q.answer === undefined ? `"${q.given}" isn't a number of children. Write a whole number of 0 or more.` : '',
+            error: q.number && q.given && q.answer === undefined ? `"${q.given}" isn't a number of children. Write a whole number from 0 to 9999.` : '',
             invalid: q.number && q.given && q.answer === undefined ? 'true' : null,
             // The box names the error only while there is one; the error is announced as it appears.
             describedBy: q.number && q.given && q.answer === undefined ? `e-${q.id}`.replace(/[^\w-]/g, '_') : null,

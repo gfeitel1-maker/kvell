@@ -27,6 +27,35 @@ The change history and the support log are `Kvell_Change__c` and `Kvell_Support_
 time-off requests are `Kvell_Request__c`. A change and a request belong to a location; the support
 log to none.
 
+## Field limits (FILE-4)
+
+The format and length every part keeps for a record's fields, as Salesforce's objects hold them, so a
+Kvell file is checked against one contract and refused the same way everywhere (`FIELD_LIMITS` in
+kvellFile; its test checks the table against the objects here). Only formats and lengths: a blank
+passes this check, and which fields a record needs, and Salesforce's own validation rules, aren't
+checked here. The screens and the import that write these fields keep the same limits.
+
+- **Text:** every record's name, a special day's label, an absence's or request's reason, a request's
+  kind and a program's place: 80 characters. A center's time zone: 60. A teacher's mobile: 40. A
+  teacher's email: an email address of at most 80. A request's sender, a message's subject and result,
+  message wording's subject, a room marked fine's note, a special day's calendar mark and a calendar
+  event's key: 255. A calendar event's two fingerprints: 20. Long text (a request's text, a message's
+  text, Kvell's text and day as it was, message wording's text): 32,768.
+- **Lists, joined as saved (one character between each):** the center's finished setup items: 255;
+  message wording's own fields: 1,000; the center's absence reasons, skipped dates and a block's chosen
+  dates: 32,768. The center's words, as saved: 32,768.
+- **Whole numbers:** children per teacher (and at nap time) and a program's staff needed: up to 3
+  digits; a room's display order and child count, and a program's child count: up to 4.
+- **Choices, in the rules' names:** a teacher's role (lead, assistant, float, substitute, admin); a
+  channel (email, outlook, vonage, teams, copy), and a message's only email or copy; a request's source
+  (email, paste, upload, form) and status (new, accepted, setAside, replaced); a usual block's kind
+  (room, break, planning, onShift, available) and repeat (weekly, dates, and every2 to every4, kept
+  only as no longer used); a message's status (draft, sent, failed, discarded) and kind (new, update,
+  written); message wording's kind (change, update, back, own). Weekdays are 1 to 7.
+- **Times** "HH:MM" within the day; **dates** real dates, "YYYY-MM-DD"; a message's sent time a date
+  and time as Salesforce sends one ("2026-12-07T10:00:00.000+0000", or ending in Z), its offset at most
+  14 hours either way.
+
 ## Locations (D119, D126, D128)
 
 A location is a `Kvell_Center__c` record. Nine objects name theirs in `Center__c`, a master-detail

@@ -1,6 +1,7 @@
 // The Kvell file (docs/protocol/file.md): saved from one Kvell, read, opened in another, and checked.
 // Salesforce is the in-memory door over invented centers.
-import { saveFile, readFile, openFile, fileWork } from 'c/kvellFile';
+import { saveFile, readFile, openFile, fileWork, FIELD_LIMITS } from 'c/kvellFile';
+import { toRecordFields } from 'c/kvellRecords';
 import { memoryDoor } from 'kvell-door/memoryDoor';
 import { recordsOf } from 'kvell-test/asRecords';
 import { exampleCenter } from 'kvell-test/centers/index';
@@ -127,6 +128,178 @@ describe('FILE-4 reading a Kvell file', () => {
         ['no records', (f) => delete f.records]
     ])('%s is refused whole', async (name, change) => {
         expect(await broken(change)).toThrow(DAMAGED);
+    });
+
+    // FILE-4: every field the open writes is checked before anything is saved (follow-up 5). Each is a
+    // made-up file, damaged by hand, that read whole before and stopped part way when opened. A name
+    // is changed on message wording, which nothing names, so only the name itself is wrong.
+    test.each([
+        ['a name that isn\'t text', (f) => (f.records.teachers[0].name = 42)],
+        ['a special day\'s label that isn\'t text', (f) => (f.records.specialDays[0].label = ['Closed'])],
+        ['a location name that isn\'t text', (f) => (f.records.center.name = 7)],
+        ['a request\'s text that isn\'t text', (f) => (f.records.requests[0].text = { words: 'Out' })],
+        ['a request\'s sender that isn\'t text', (f) => (f.records.requests[0].from = 12)],
+        ['a blank among a room\'s age groups', (f) => (f.records.rooms[0].ageGroupIds = [null])],
+        ['an empty name among a special day\'s rooms', (f) => (f.records.specialDays[0].roomIds = [''])],
+        ['a room\'s age group from another list', (f) => (f.records.rooms[0].ageGroupIds = [f.records.teachers[0].ref])],
+        ['skipped dates that aren\'t a list', (f) => (f.records.specialDays[0].skippedDates = '2026-12-25')],
+        ['a message wording\'s fields that aren\'t a list', (f) => (f.records.messageTemplates[0].fields = 'Where')],
+        ['a time that isn\'t HH:MM', (f) => (f.records.covers[0].start = '9am')],
+        ['a time out of the day', (f) => (f.records.overrides[0].end = '25:00')],
+        ['the center\'s time that isn\'t HH:MM', (f) => (f.records.center.openTime = '7:30')],
+        ['a date that isn\'t one', (f) => (f.records.absences[0].date = '2026-02-30')],
+        ['a month that isn\'t one', (f) => (f.records.absences[0].date = '2026-13-01')],
+        ['a day 0', (f) => (f.records.absences[0].date = '2026-12-00')],
+        ['a day past the month', (f) => (f.records.absences[0].date = '2026-01-32')],
+        ['a number that isn\'t one', (f) => (f.records.ageGroups[0].childrenPerTeacher = 'four')],
+        ['a yes or no that isn\'t one', (f) => (f.records.rooms[0].active = 'yes')],
+        ['the center\'s absence reasons that aren\'t a list', (f) => (f.records.center.absenceReasons = 'Sick')],
+        ['the center\'s channels that aren\'t a list of text', (f) => (f.records.center.channels = [1])],
+        ['the center\'s finished setup items that aren\'t a list', (f) => (f.records.center.setupDone = 'center')],
+        ['the center\'s open weekdays that aren\'t weekdays', (f) => (f.records.center.openWeekdays = [1, 'Funday'])],
+        ['the center\'s words that aren\'t text', (f) => (f.records.words = { room: 3 })],
+        ['the center\'s words that aren\'t a list of words', (f) => (f.records.words = ['class'])],
+        ['a sent time that isn\'t one', (f) => (f.records.messages[0].sentAt = 'yesterday')],
+        ['a sent time on a day that isn\'t one', (f) => (f.records.messages[0].sentAt = '2026-02-30T10:00:00Z')],
+        ['a sent time without its seconds and zone', (f) => (f.records.messages[0].sentAt = '2026-12-07T10:00')],
+        ['a sent time with an offset no place has', (f) => (f.records.messages[0].sentAt = '2026-12-07T10:00:00.000+1500')],
+        // Salesforce's own limits (docs/data.md, "Field limits"), which it would refuse part way.
+        ['a role that isn\'t one', (f) => (f.records.teachers[0].role = 'cook')],
+        ['a name of 81 characters', (f) => (f.records.teachers[0].name = 'N'.repeat(81))],
+        ['a note of 256 characters', (f) => (f.records.overrides[0].note = 'N'.repeat(256))],
+        ['a mobile number of 41 characters', (f) => (f.records.teachers[0].mobile = '5'.repeat(41))],
+        ['children per teacher of 4 digits', (f) => (f.records.ageGroups[0].childrenPerTeacher = 1000)],
+        ['a part of a number', (f) => (f.records.programs[0].staffNeeded = 1.5)],
+        ['a message channel a message can\'t have', (f) => (f.records.messages[0].channel = 'outlook')],
+        ['a channel that isn\'t one', (f) => (f.records.center.channels = ['fax'])],
+        ['an email address that isn\'t one', (f) => (f.records.teachers[0].email = 'ana at example')],
+        ['finished setup items longer than 255 characters together', (f) => (f.records.center.setupDone = Array(30).fill('rooms-done'))],
+        ['a file id that isn\'t text', (f) => (f.id = 12345678)],
+        ['a name used in two lists', (f) => (f.records.messageTemplates[0].ref = f.records.teachers[0].ref)],
+        ['a name like one every object has', (f) => (f.records.messageTemplates[0].ref = 'constructor')],
+        ['a name the center goes by', (f) => (f.records.messageTemplates[0].ref = 'center')],
+        ['a name with a colon, as links are named', (f) => (f.records.messageTemplates[0].ref = 'rooms-1:ageGroups-1')]
+    ])('FILE-4 %s is refused whole', async (name, change) => {
+        expect(await broken(change)).toThrow(DAMAGED);
+    });
+
+    test('FILE-4 a damaged file is refused before the location is made: nothing is saved, and the admin is told in plain words', async () => {
+        const file = copy((await saved()).file);
+        file.records.teachers[0].name = 42;
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const said = [];
+        // As the file panel does: the file read first, then opened only if it reads.
+        try {
+            await fileWork(adapterOf(door), { do: 'open', file: readFile(JSON.stringify(file)), name: 'New Example' }, { location: null, savedAt: AT.savedAt }, (w) => said.push(w), (e) => `Said: ${e.message}`);
+        } catch (e) {
+            said.push({ refused: e.message });
+        }
+        expect(said).toEqual([{ refused: DAMAGED }]);
+        expect(door.records.centers ?? []).toEqual([]);
+    });
+
+    test('FILE-4 the field limits are Salesforce\'s own: each length, number size and choice list as its object holds it', () => {
+        const fs = require('fs');
+        const path = require('path');
+        const objects = path.join(__dirname, '../../../../../salesforce/force-app/main/default/objects');
+        const KIND = { center: 'center', ageGroups: 'ageGroup', rooms: 'room', teachers: 'teacher', requests: 'request', usualBlocks: 'usualBlock', absences: 'absence', programs: 'program', programDays: 'programDay', covers: 'cover', specialDays: 'specialDay', overrides: 'override', messages: 'message', messageTemplates: 'messageTemplate', calendarEvents: 'calendarEvent' };
+        const checked = [];
+        for (const [list, limits] of Object.entries(FIELD_LIMITS)) {
+            for (const [field, limit] of Object.entries(limits)) {
+                // A message's sent time is written on its own (Sent_At__c, a date and time: no length or choice).
+                if (limit.kind === 'none' || field === 'sentAt') continue;
+                const { apiName, fields } = toRecordFields(KIND[list], { [field]: null });
+                const [name] = Object.keys(fields);
+                checked.push(`${apiName}.${name}`);
+                const xml = name === 'Name' ? fs.readFileSync(path.join(objects, apiName, `${apiName}.object-meta.xml`), 'utf8').match(/<nameField>[\s\S]*?<\/nameField>/)[0] : fs.readFileSync(path.join(objects, apiName, 'fields', `${name}.field-meta.xml`), 'utf8');
+                const tag = (t) => xml.match(new RegExp(`<${t}>([^<]*)</${t}>`))?.[1];
+                const type = tag('type');
+                const where = `${list}.${field} (${apiName}.${name}, ${type})`;
+                if (limit.kind === 'text') expect([where, limit.max]).toEqual([where, name === 'Name' ? 80 : type === 'Phone' ? 40 : Number(tag('length'))]);
+                if (limit.kind === 'email') expect([where, type, limit.max]).toEqual([where, 'Email', 80]);
+                if (limit.kind === 'texts' || limit.kind === 'dates') expect([where, limit.max]).toEqual([where, Number(tag('length'))]);
+                if (limit.kind === 'number') expect([where, limit.digits, tag('scale')]).toEqual([where, Number(tag('precision')), '0']);
+                if (limit.kind === 'choice' || limit.kind === 'choices') {
+                    const values = [...xml.matchAll(/<fullName>([^<]+)<\/fullName>\s*<default>/g)].map((m) => m[1]);
+                    const written = limit.of.map((v) => toRecordFields(KIND[list], { [field]: limit.kind === 'choices' ? [v] : v }).fields[name]);
+                    expect([where, tag('restricted'), [...written].sort()]).toEqual([where, 'true', [...values].sort()]);
+                }
+            }
+        }
+        // Every restricted choice, text length and number size on the objects a file brings in is in the table.
+        const written = new Set(checked);
+        const NOT_WRITTEN = ['Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c', 'Kvell_Center__c.Kvell_Email__c', 'Kvell_Center__c.Words__c'];
+        for (const apiName of new Set(Object.keys(KIND).map((l) => toRecordFields(KIND[l], {}).apiName))) {
+            for (const file of fs.readdirSync(path.join(objects, apiName, 'fields'))) {
+                const xml = fs.readFileSync(path.join(objects, apiName, 'fields', file), 'utf8');
+                const name = `${apiName}.${file.replace('.field-meta.xml', '')}`;
+                const limited = /<length>|<precision>|<restricted>true/.test(xml) || /<type>(Email|Phone)<\/type>/.test(xml);
+                if (limited && !NOT_WRITTEN.some((n) => name.startsWith(n))) expect([name, written.has(name)]).toEqual([name, true]);
+            }
+        }
+    });
+
+    test('FILE-4 dates edited straight in Salesforce that can\'t be read are left out, not the file: the open says so in plain words', async () => {
+        const file = copy((await saved()).file);
+        file.records.specialDays[0].skippedDates = ['2026-12-18', '12/25'];
+        const block = file.records.usualBlocks[0];
+        Object.assign(block, { repeats: 'dates', dates: ['2026-12-08', 'next week', '2026-12-15', 'soon'] });
+        const read = readFile(JSON.stringify(file));
+        expect([read.records.specialDays[0].skippedDates, read.records.usualBlocks[0].dates]).toEqual([['2026-12-18'], ['2026-12-08', '2026-12-15']]);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), read, { name: 'New Example' });
+        // At the source the block never applied (DATA-46); here its good dates do, and the line says so.
+        expect(answer.report.problems).toEqual(["1 skipped date couldn't be read and was left out.", "2 chosen dates of usual schedule blocks couldn't be read and were left out; the rest of those blocks' dates now apply."]);
+        expect(door.records.specialDays[0].Skipped_Dates__c).toBe('2026-12-18');
+    });
+
+    test('FILE-4 a block on chosen dates none of which can be read is left out whole, named, never half saved; one unreadable date is said once', async () => {
+        const file = copy((await saved()).file);
+        const [one, none] = file.records.usualBlocks;
+        Object.assign(one, { repeats: 'dates', dates: ['2026-12-08', '8 Dec'] });
+        Object.assign(none, { repeats: 'dates', dates: ['soon', 'later'] });
+        const teacher = file.records.teachers.find((t) => t.ref === none.teacherId).name;
+        const room = file.records.rooms.find((r) => r.ref === none.roomId)?.name;
+        const read = readFile(JSON.stringify(file));
+        expect(read.records.usualBlocks.map((b) => b.ref)).not.toContain(none.ref);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), read, { name: 'New Example' });
+        expect(answer.ok).toBe(true);
+        expect(answer.report.problems).toEqual([
+            "1 chosen date of a usual schedule block couldn't be read and was left out; the rest of that block's dates now apply.",
+            `A usual schedule block for ${teacher}${room ? ` in ${room}` : ''} was left out, as none of its chosen dates could be read.`
+        ]);
+        expect([door.records.usualBlocks.length, answer.report.counts.usualBlocks]).toEqual([file.counts.usualBlocks - 1, file.counts.usualBlocks - 1]);
+    });
+
+    test('FILE-4 a weekly or every-2-weeks block\'s leftover dates that can\'t be read are cleared without a word: only a block on chosen dates is said', async () => {
+        const file = copy((await saved()).file);
+        const [weekly, every2] = file.records.usualBlocks;
+        Object.assign(weekly, { repeats: 'weekly', dates: ['12/25'] });
+        Object.assign(every2, { repeats: 'every2', dates: ['soon', '2026-12-08'] });
+        const read = readFile(JSON.stringify(file));
+        expect(read.leftOut).toBeUndefined();
+        expect(read.records.usualBlocks.slice(0, 2).map((b) => b.dates)).toEqual([[], ['2026-12-08']]);
+        const answer = await openFile(adapterOf(memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } })), read, { name: 'New Example' });
+        expect(answer.report.problems).toEqual([]);
+    });
+
+    test('FILE-4 a sent time as Salesforce sends one reads, its offset up to 14 hours either way', async () => {
+        const file = copy((await saved()).file);
+        for (const sentAt of ['2026-12-07T10:00:00.000+0000', '2026-12-07T10:00:00.000+14:00', '2026-12-07T10:00:00-1200']) {
+            file.records.messages[0].sentAt = sentAt;
+            expect(readFile(JSON.stringify(file)).records.messages[0].sentAt).toBe(sentAt);
+        }
+    });
+
+    test('FILE-1 FILE-4 a file made by hand with the center\'s id and Kvell\'s email address opens without them', async () => {
+        const file = copy((await saved()).file);
+        Object.assign(file.records.center, { id: 'a0Bxx0000000001', kvellEmail: 'kvell@example.invalid' });
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        expect(door.records.centers[0].Id).not.toBe('a0Bxx0000000001');
+        expect(door.records.centers[0].Kvell_Email__c).toBeUndefined();
     });
 
     test('a whole one reads as it was saved', async () => {
