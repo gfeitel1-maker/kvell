@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * One editing screen's editor session (SHOW-134): the open editor (kvellAutosave), the saves of
  * editors closed while they waited, and the screen's status line, kept together so every screen
@@ -77,19 +78,39 @@
  *                                   in the screen's words(old) when given
  *
  * Plain JavaScript with no Salesforce import.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ key: string, editing: Editor | null }} Slot one more editor open at once, in a named slot
+ * @typedef {{ key: string, status: string }} Failed a closed editor's failure, not yet dealt with
+ * @typedef {string | ((key: string) => boolean)} Mine the screen's own keys (`arrive`): a start, or a test
+ * @typedef {{ key: string, editing: Editor | null, away: Saves, status: string, slots?: Record<string, Slot>,
+ *   said?: string, shownAs?: string, done?: string, quiet?: boolean, failed?: Failed[], actions?: Saves,
+ *   mine?: Mine, inSlot?: boolean }} Session
+ *   with the fields the status line keeps (said, shownAs, done, failed, actions), and those a screen sets (quiet)
+ * @typedef {{ key: string, ed: Edited }} Adopted the record a kept new draft made: what opens instead
+ * @typedef {{ session: Session, kept: Kept | null, waiting: boolean, adopted: Adopted | null }} Opened
+ * @typedef {(Settled & Sent) | null} Heard the save an answer was to, as it was sent
  */
+/** @import { Editor, Kept, Sent, FinishOptions } from 'c/kvellAutosave' */
+/** @import { Values, Edited } from 'c/kvellDraft' */
+/** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
 import { SAVING, SAVED, start, resume, keptOf, typed, finish, answer, answerAway, merge, follow as followEditor, cancel as cancelEditor, isWaiting, notSaved, heldReason, handOff, takeOrphans, undid } from 'c/kvellAutosave';
 import { keep, kept as keptDraft, letGo } from 'c/kvellDraft';
 import { NO_SAVES, forget, waiting, waitingFor } from 'c/kvellSaveTracker';
 
+/** @type {Readonly<Session>} */
 export const NO_SESSION = Object.freeze({ key: '', editing: null, away: NO_SAVES, status: '' });
 
+/** @type {(s: Session) => boolean} */
 const slotted = (s) => Object.keys(s.slots ?? {}).length > 0;
 
 /**
  * The status line with slots. Words the screen has just said about what happened (a refusal, "Moving
  * …", "Still saving…") stand; but "Saved." (or nothing) never stands while a save waits ("Saving…"),
  * the screen's own sends included, or an editor's failure isn't dealt with (its words).
+ * @param {Session} s
+ * @param {string} said
+ * @returns {string}
  */
 function line(s, said) {
     if (!slotted(s)) return said;
@@ -97,13 +118,15 @@ function line(s, said) {
     const done = said === SAVED || (Boolean(said) && said === s.done);
     if (said && said !== SAVING && !done) return said;
     // A quiet session's editors show their own status: with nothing said, its line is only a closed
-    // editor's failure.
-    if (!said && s.quiet) return s.failed?.length ? s.failed.at(-1).status : said;
-    const editors = [s.editing, ...Object.values(s.slots).map((x) => x.editing)].filter(Boolean);
+    // editor's failure. Its length was just checked, so there is a last one (the cast).
+    if (!said && s.quiet) return s.failed?.length ? /** @type {Failed} */ (s.failed.at(-1)).status : said;
+    // slotted(s) was checked at the top, so it has slots (the cast).
+    const editors = [s.editing, ...Object.values(/** @type {Record<string, Slot>} */ (s.slots)).map((x) => x.editing)].filter(Boolean);
     if (waiting(s.away) || waiting(s.actions ?? NO_SAVES) || editors.some(isWaiting)) return SAVING;
     const failed = editors.find((e) => heldReason(e) === 'refused');
     if (failed) return failed.status;
-    if (s.failed?.length) return s.failed.at(-1).status;
+    // Its length was just checked, so there is a last one (the cast).
+    if (s.failed?.length) return /** @type {Failed} */ (s.failed.at(-1)).status;
     return said;
 }
 /**
@@ -111,20 +134,29 @@ function line(s, said) {
  * the line last shown is new words; the same is the line carried forward, which says nothing new, so
  * a failure's words never outlive it. A closed editor's failure is dealt with once an editor is open
  * on its record again (its words go too).
+ * @param {Session} s
+ * @returns {Session}
  */
 function shown(s) {
     if (!slotted(s)) return s;
     let said = s.status !== s.shownAs ? s.status : s.said ?? s.status;
     // "Saved." after the screen's own words for a save done says nothing more: those words stay.
     if (said === SAVED && s.done && s.said === s.done) said = s.done;
-    const open = new Set([s.key, ...Object.values(s.slots).map((x) => x.key)].filter(Boolean));
+    // slotted(s) was checked at the top, so it has slots (the cast).
+    const open = new Set([s.key, ...Object.values(/** @type {Record<string, Slot>} */ (s.slots)).map((x) => x.key)].filter(Boolean));
     const dealt = (s.failed ?? []).filter((f) => open.has(f.key));
     if (dealt.some((f) => f.status === said)) said = '';
-    const now = dealt.length ? { ...s, failed: s.failed.filter((f) => !open.has(f.key)) } : s;
+    // Some were dealt with, so s.failed is there: they came from it (the cast).
+    const now = dealt.length ? { ...s, failed: /** @type {Failed[]} */ (s.failed).filter((f) => !open.has(f.key)) } : s;
     const status = line(now, said);
     return { ...now, said, status, shownAs: status };
 }
 
+/**
+ * @param {Session} s
+ * @param {string} status
+ * @returns {Session}
+ */
 export function say(s, status) {
     return shown({ ...s, status });
 }
@@ -133,22 +165,40 @@ export function say(s, status) {
  * With slots: the screen's own words for a save done ("Saved: Ana Example, Mon, Dec 7."), which the
  * line treats as "Saved.": "Saving…" or a failure stands in their place while something isn't saved,
  * and they come back once nothing waits or failed.
+ * @param {Session} s
+ * @param {string} words
+ * @returns {Session}
  */
 export function sayDone(s, words) {
     return shown({ ...s, status: words, done: words });
 }
 
-/** With slots: a closed editor's failure under `key` is over (what wasn't saved has been sent or found saved). */
+/**
+ * With slots: a closed editor's failure under `key` is over (what wasn't saved has been sent or found saved).
+ * @param {Session} s
+ * @param {string} key
+ * @returns {Session}
+ */
 export function forgetFailed(s, key) {
     return shown({ ...s, failed: (s.failed ?? []).filter((f) => f.key !== key) });
 }
 
-/** With slots: the saves of editors closed while they waited, set by a screen that handles them itself; the line counts them. */
+/**
+ * With slots: the saves of editors closed while they waited, set by a screen that handles them itself; the line counts them.
+ * @param {Session} s
+ * @param {Saves} saves
+ * @returns {Session}
+ */
 export function withAway(s, saves) {
     return shown({ ...s, away: saves });
 }
 
-/** With slots: the screen's own sends (a Move, a Remove) not yet answered; the line counts them as waiting. */
+/**
+ * With slots: the screen's own sends (a Move, a Remove) not yet answered; the line counts them as waiting.
+ * @param {Session} s
+ * @param {Saves} saves
+ * @returns {Session}
+ */
 export function withActions(s, saves) {
     return shown({ ...s, actions: saves });
 }
@@ -156,11 +206,16 @@ export function withActions(s, saves) {
 /**
  * The editor open under `key`, refused, closed (its draft kept by the screen): not saved for the line,
  * in `words`, until its record is opened again.
+ * @param {Session} s
+ * @param {string} key
+ * @param {string} words
+ * @returns {Session}
  */
 export function failedAway(s, key, words) {
     // A save of it still waiting is handed away, so its answer is still heard.
     const editor = s.key === key ? s.editing : Object.values(s.slots ?? {}).find((x) => x.key === key)?.editing;
-    const away = isWaiting(editor) ? merge(s.away, editor.saves) : s.away;
+    // An editor that waits is there (the cast: isWaiting doesn't tell the checker so).
+    const away = isWaiting(editor) ? merge(s.away, /** @type {Editor} */ (editor).saves) : s.away;
     const slots = Object.fromEntries(Object.entries(s.slots ?? {}).map(([n, x]) => [n, x.key === key ? { key: '', editing: null } : x]));
     const closed = s.key === key ? { ...s, key: '', editing: null, slots } : { ...s, slots };
     return shown({ ...closed, away, failed: [...(s.failed ?? []).filter((f) => f.key !== key), { key, status: words }] });
@@ -169,26 +224,50 @@ export function failedAway(s, key, words) {
 /**
  * A closed editor's record made under a new key (a new one that arrived): its failure moves with it;
  * `words(old)`, when given, gives the screen's own words for it.
+ * @param {Session} s
+ * @param {string} from
+ * @param {string} to
+ * @param {(old: string) => string} [words]
+ * @returns {Session}
  */
 export function moved(s, from, to, words = (w) => w) {
     const was = (s.failed ?? []).find((f) => f.key === from);
     if (!was) return s;
-    const now = { ...s, failed: s.failed.map((f) => (f === was ? { ...f, key: to, status: words(f.status) } : f)) };
+    // `was` was found in s.failed, so it is there (the cast).
+    const now = { ...s, failed: /** @type {Failed[]} */ (s.failed).map((f) => (f === was ? { ...f, key: to, status: words(f.status) } : f)) };
     return shown(s.said === was.status ? { ...now, status: words(was.status) } : now);
 }
 
+/**
+ * @param {Session} s
+ * @param {Mine} mine
+ * @returns {Session}
+ */
 export function arrive(s, mine) {
+    /** @type {(key: string) => boolean} */
     const matches = typeof mine === 'function' ? mine : (key) => key.startsWith(mine);
     return { ...s, away: merge(s.away, takeOrphans(matches)), mine };
 }
 
+/**
+ * @param {Session} s
+ * @returns {Session}
+ */
 export function leave(s) {
     const editors = [s, ...Object.values(s.slots ?? {})];
-    for (const e of editors) if (notSaved(e.editing)) keep(e.key, keptOf(e.editing));
+    // An editor with something not saved is there (the cast: notSaved doesn't tell the checker so).
+    for (const e of editors) if (notSaved(e.editing)) keep(e.key, keptOf(/** @type {Editor} */ (e.editing)));
     handOff(editors.reduce((away, e) => merge(away, e.editing?.saves), s.away));
     return { ...s, away: NO_SAVES };
 }
 
+/**
+ * @param {Session} s
+ * @param {string} key
+ * @param {Values} draft
+ * @param {(kept: Kept) => Adopted | null} [made]
+ * @returns {Opened}
+ */
 export function open(s, key, draft, made) {
     const { mine } = s;
     if (s.inSlot && mine && !(typeof mine === 'function' ? mine(key) : key.startsWith(mine))) {
@@ -198,16 +277,27 @@ export function open(s, key, draft, made) {
     return { ...out, session: shown(out.session) };
 }
 
+/**
+ * @param {Session} s
+ * @param {string} key
+ * @param {Values} draft
+ * @param {(kept: Kept) => Adopted | null} [made]
+ * @returns {Opened}
+ */
 function openEditor(s, key, draft, made) {
-    const kept = keptDraft(key);
+    // What is kept under an editor's key is its draft (keep, here and in kvellAutosave), never
+    // something a screen holds (the cast).
+    const kept = /** @type {Kept | null} */ (keptDraft(key));
     // The editor open before, if the screen didn't put it away: its saves waiting are still answered.
     const away = merge(s.away, s.editing?.saves);
     // Its save still waiting (from before it was closed): the editor takes it back, so it is
     // answered here and nothing is sent twice; a change kept after it goes once it is answered.
-    const mine = forget(away, (about) => about.key !== key);
+    // Every editor's save is sent by finish with the screen's `key` in its about, as Sent says (the cast).
+    const mine = forget(away, (about) => /** @type {Sent} */ (about).key !== key);
     if (waiting(mine)) {
         letGo(key);
-        const last = waitingFor(mine).at(-1);
+        // One waits (just checked), and finish sent it, so it carries what Sent says (the cast).
+        const last = /** @type {Sent} */ (waitingFor(mine).at(-1));
         const ed = { draft: kept?.draft ?? last.draft, baseline: last.draft };
         const editing = { ...start(draft), ed, saves: mine, again: true, status: SAVING };
         return { session: { ...s, key, editing, away: forget(away, { key }), status: SAVING }, kept: null, waiting: true, adopted: null };
@@ -221,6 +311,10 @@ function openEditor(s, key, draft, made) {
     return { session: { ...s, key, editing: kept ? resume(kept) : start(draft), away, status: '' }, kept: kept ?? null, waiting: false, adopted: null };
 }
 
+/**
+ * @param {Session} s
+ * @returns {{ session: Session, kept: boolean }}
+ */
 export function putAway(s) {
     if (!s.editing) return { session: s, kept: false };
     if (notSaved(s.editing)) keep(s.key, keptOf(s.editing));
@@ -231,24 +325,52 @@ export function putAway(s) {
     return { session: s, kept: notSaved(s.editing) };
 }
 
+/**
+ * @param {Session} s
+ * @returns {Session}
+ */
 export function close(s) {
-    const away = isWaiting(s.editing) ? merge(s.away, s.editing.saves) : s.away;
+    // An editor that waits is there (the cast: isWaiting doesn't tell the checker so).
+    const away = isWaiting(s.editing) ? merge(s.away, /** @type {Editor} */ (s.editing).saves) : s.away;
     return shown({ ...s, key: '', editing: null, away });
 }
 
+/**
+ * @param {Session} s
+ * @returns {Session}
+ */
 export function discard(s) {
     return shown({ ...s, key: '', editing: null });
 }
 
+/**
+ * @param {Session} s
+ * @param {string} key
+ * @param {Editor | null} editing
+ * @param {{ keepDraft?: boolean }} [options]
+ * @returns {Session}
+ */
 export function rekey(s, key, editing, { keepDraft = false } = {}) {
     if (!keepDraft) letGo(s.key);
     return shown({ ...s, key, editing });
 }
 
+/**
+ * @param {Session & { editing: Editor }} s a session with an editor open
+ * @param {string} field
+ * @param {unknown} value
+ * @param {string[][]} [groups]
+ * @returns {Session}
+ */
 export function type(s, field, value, groups) {
     return shown({ ...s, editing: typed(s.editing, field, value, groups) });
 }
 
+/**
+ * @param {Session} s
+ * @param {FinishOptions} options
+ * @returns {{ session: Session, change: (object & { token: string }) | null }}
+ */
 export function save(s, options) {
     if (!s.editing) return { session: s, change: null };
     const { st, change } = finish(s.editing, options);
@@ -261,23 +383,36 @@ export function save(s, options) {
  * The answer to a save handed away (its editor closed while it waited), for a screen that keeps that
  * draft itself: { session, settled, change, kept, status } as answerAway's, `status` being what this
  * answer says and the session's line what it shows; `settled` null when the answer isn't to one of them.
+ * @param {Session} s
+ * @param {Answer | null | undefined} saved
+ * @returns {{ session: Session, settled: Heard, change: (object & { token: string }) | null, kept: Kept | null, status: string | null }}
  */
 export function hearAway(s, saved) {
     const gone = answerAway(s.away, saved);
     if (!gone.settled) return { session: s, settled: null, change: null, kept: null, status: null };
-    const failed = (s.failed ?? []).filter((f) => f.key !== gone.settled.key);
+    // Every save handed away is an editor's, sent with the screen's `key` in its about (the casts, both
+    // lines); settled was checked just above, which the checker doesn't carry into the filter's function.
+    const failed = (s.failed ?? []).filter((f) => f.key !== /** @type {{ key: string }} */ (gone.settled).key);
     // Refused, or saved with a later change kept and not sent: not saved, for the line.
-    if (gone.status !== SAVED && gone.status !== SAVING) failed.push({ key: gone.settled.key, status: gone.status });
+    if (gone.status !== SAVED && gone.status !== SAVING) failed.push({ key: /** @type {string} */ (gone.settled.key), status: gone.status });
     return { session: shown({ ...s, away: gone.saves, status: gone.status, failed }), settled: gone.settled, change: gone.change, kept: gone.kept, status: gone.status };
 }
 
+/**
+ * @param {Session} s
+ * @param {Answer | null | undefined} saved
+ * @param {Values | null | ((key: string) => Values | null | undefined)} [stored]
+ * @returns {{ session: Session, settled: Heard, away: boolean, change: (object & { token: string }) | null, slot: string | null }}
+ */
 export function hear(s, saved, stored) {
     // An Undo makes "Saved." stale: it no longer describes the records.
     const now = undid(saved) && s.status === SAVED ? { ...s, status: '' } : s;
+    /** @type {(key: string) => Values | null | undefined} */
     const record = (key) => (typeof stored === 'function' ? stored(key) : stored);
     const gone = hearAway(now, saved);
     if (gone.settled) {
-        if (gone.kept) keep(gone.settled.key, gone.kept);
+        // Every save handed away is an editor's, sent with the screen's `key` in its about (the cast).
+        if (gone.kept) keep(/** @type {string} */ (gone.settled.key), gone.kept);
         return { session: gone.session, settled: gone.settled, away: true, change: gone.change, slot: null };
     }
     if (now.editing) {
@@ -292,28 +427,53 @@ export function hear(s, saved, stored) {
     return { session: now, settled: null, away: false, change: null, slot: null };
 }
 
+/**
+ * @param {Session} s
+ * @param {Values | null | undefined} stored
+ * @param {string} who
+ * @returns {Session}
+ */
 export function follow(s, stored, who) {
     if (!s.editing || !stored) return s;
     const editing = followEditor(s.editing, stored, who);
     return editing === s.editing ? s : shown({ ...s, editing, status: editing.status });
 }
 
+/**
+ * @param {Session & { editing: Editor }} s a session with an editor open
+ * @returns {Session}
+ */
 export function cancel(s) {
     letGo(s.key);
     return shown({ ...s, editing: cancelEditor(s.editing), status: '' });
 }
 
+/**
+ * @param {Session} s
+ * @param {string} name
+ * @returns {Session}
+ */
 export function slot(s, name) {
     const own = s.slots?.[name];
     return { ...s, key: own?.key ?? '', editing: own?.editing ?? null };
 }
 
+/**
+ * @template {Session | { session: Session }} R
+ * @param {Session} s
+ * @param {string} name
+ * @param {(view: Session) => R} call
+ * @returns {R}
+ */
 export function inSlot(s, name, call) {
     const own = s.slots?.[name];
     const { slots, ...shared } = s;
     const out = call({ ...shared, key: own?.key ?? '', editing: own?.editing ?? null, inSlot: true });
     const isSession = out && 'editing' in out && 'away' in out;
-    const { inSlot: ignore, key, editing, ...after } = isSession ? out : out.session; // eslint-disable-line no-unused-vars
+    // R is a session or an answer that carries one (open's, save's, hear's…); `isSession` tells which,
+    // which the checker can't follow through R (both casts on this line).
+    const { inSlot: ignore, key, editing, ...after } = /** @type {Session} */ (isSession ? out : /** @type {{ session: Session }} */ (out).session); // eslint-disable-line no-unused-vars
     const whole = shown({ ...after, key: s.key, editing: s.editing, slots: { ...slots, [name]: { key, editing } } });
-    return isSession ? whole : { ...out, session: whole };
+    // What the call gave, its session the whole one: still R, which the checker can't follow (the cast).
+    return /** @type {R} */ (isSession ? whole : { ...out, session: whole });
 }

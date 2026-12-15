@@ -269,6 +269,7 @@
         "core/screens/lwc/kvellDateField/kvellDateField.js",
         "core/screens/lwc/kvellChangeWords/kvellChangeWords.js",
         "core/screens/lwc/kvellAutosave/kvellAutosave.js",
+        "core/screens/lwc/kvellEditorSession/kvellEditorSession.js",
         "core/screens/lwc/kvellTimeField/kvellTimeField.js",
         "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js",
         "core/screens/lwc/kvellLogo/kvellLogo.js",
