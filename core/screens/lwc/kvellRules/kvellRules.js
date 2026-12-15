@@ -541,7 +541,8 @@ export function dayStatus(plan) {
     return /** @type {DayStatus} */ (statusKept.get(plan));
 }
 
-/** @type {(options: readonly (CoverOption | Frozen<CoverOption>)[], order: readonly Id[]) => Grouped<CoverOption>[]} */
+// R14: with no order the rules use the usual one (cover.rs, order_or), as Assign cover and a teacher's week ask.
+/** @type {(options: readonly (CoverOption | Frozen<CoverOption>)[], order?: readonly Id[]) => Grouped<CoverOption>[]} */
 export const groupCoverOptions = (options, order) => ask('groupCoverOptions', options, order);
 /** @type {(options: readonly (StandInOption | Frozen<StandInOption>)[]) => Grouped<StandInOption>[]} */
 export const groupStandInOptions = (options) => ask('groupStandInOptions', options);
