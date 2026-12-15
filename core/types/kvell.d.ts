@@ -57,6 +57,8 @@ export interface Center {
     specialDays?: SpecialDay[];
     /** Turns on the lead check (R13a); off by default (D74). */
     leadRequired?: boolean;
+    /** The center's own absence reasons, for Record absence (screens only; the rules don't read them). */
+    absenceReasons?: unknown[];
 }
 
 export interface AgeGroup {
@@ -233,7 +235,8 @@ export interface Override extends Stretch {
 /** A room or a special program on the day planned. */
 export interface PlannedPlace {
     kind: string;
-    roomId?: Id;
+    /** The room's id, or a special program's own (R27): the rules always write it. */
+    roomId: Id;
     programId?: Id;
     programDayId?: Id;
     name?: string;

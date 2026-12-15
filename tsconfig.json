@@ -250,6 +250,12 @@
         "core/screens/lwc/kvellSummary/kvellSummary.js",
         "core/screens/lwc/kvellFieldErrors/kvellFieldErrors.js",
         "core/screens/lwc/kvellTypedField/kvellTypedField.js",
-        "core/screens/lwc/coverageHeld/coverageHeld.js"
+        "core/screens/lwc/coverageHeld/coverageHeld.js",
+        "core/screens/lwc/kvellRelated/kvellRelated.js",
+        "core/screens/lwc/coveragePlaces/coveragePlaces.js",
+        "core/screens/lwc/kvellSaveTracker/kvellSaveTracker.js",
+        "core/screens/lwc/kvellLeave/leaveShared.js",
+        "core/screens/lwc/kvellTimeField/kvellTimeField.js",
+        "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js"
     ]
 }
