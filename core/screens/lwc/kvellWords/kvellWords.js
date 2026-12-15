@@ -81,7 +81,7 @@ export function singularKey(key) {
  * @returns {string | null}
  */
 function own(key, centerWords) {
-    // A key that is missing names no word: the lookup answers undefined, as before.
+    // A missing key reads the field named "undefined", which no center sets, so it names no word.
     const custom = centerWords?.[/** @type {string} */ (key)];
     return typeof custom === 'string' && custom.trim() ? custom.trim() : null;
 }
@@ -115,7 +115,7 @@ export function word(key, centerWords) {
     if (custom) return custom;
     const singular = own(SINGULAR_KEYS[key], centerWords);
     if (singular) return pluralOf(singular);
-    // Looked up by any key: one that isn't Kvell's gives undefined, so the key itself.
+    // Every key comes from Kvell's own code; one that isn't a word of Kvell's falls back to the key itself.
     return /** @type {Readonly<Record<string, string | undefined>>} */ (DEFAULT_WORDS)[key] ?? key;
 }
 
