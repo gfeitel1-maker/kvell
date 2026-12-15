@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { Records } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
+/** @import { Counts, KvellFile, MadeFile, Report, Work } from 'c/kvellFile' */
 import { LightningElement, api } from 'lwc';
 import { word, count } from 'c/kvellWords';
 import { readFile, FileError } from 'c/kvellFile';
@@ -32,15 +33,7 @@ const LARGEST = 50000000; // bytes: a center of a hundred teachers, years on, is
  * Event: `kvellfile` with { do: 'save', id }, { do: 'open', file, name } or { do: 'go', location }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * The file's own shapes are kvellFile's (not typed yet), as its comments give them, and a file read
- * only as far as readFile checks it:
- * @typedef {Partial<Record<string, number>>} Counts how many records each list holds
- * @typedef {{ kvellFile: number, id: string, savedAt?: string, location?: unknown, counts: Counts, records: { words?: CenterWords }, history?: unknown[] }} KvellFile
- *   a file read: readFile checks neither `savedAt` nor `location` (a file that isn't Kvell's may hold anything there)
- * @typedef {KvellFile & { savedAt: string, location: string }} MadeFile a file this Kvell just made (kvellFile.saveFile)
- * @typedef {{ counts: Counts, problems: string[], unread: number }} Report what an opened file came to
- * @typedef {{ doing?: 'save' | 'open', done?: number, total?: number, did?: 'save' | 'open', file?: MadeFile, location?: string, name?: string, report?: Report, error?: string }} Work
- *   what fileWork last showed: how it goes while it does, then what it did
+ * The file's own shapes (KvellFile, MadeFile, Counts, Report, Work) are kvellFile's.
  */
 export default class KvellFilePanel extends LightningElement {
     /** @type {Records | undefined} */
@@ -189,8 +182,9 @@ export default class KvellFilePanel extends LightningElement {
     }
 
     get chosenCounts() {
-        // Drawn only while a file is chosen (showChosen); both casts on this line.
-        return this.said(/** @type {KvellFile} */ (this.chosen).counts, /** @type {KvellFile} */ (this.chosen).records.words).join(' · ');
+        // Drawn only while a file is chosen (showChosen), the first two casts. A file's words aren't checked
+        // (readFile): a word is taken only where it is text (kvellWords), so others name no word (the last cast).
+        return this.said(/** @type {KvellFile} */ (this.chosen).counts, /** @type {CenterWords} */ (/** @type {KvellFile} */ (this.chosen).records.words)).join(' · ');
     }
 
     /**
@@ -322,9 +316,10 @@ function localDay(iso) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** @param {string | undefined} iso a file's savedAt, which readFile doesn't check: not a date says so */
+/** @param {unknown} iso a file's savedAt, which readFile doesn't check: not a date says so */
 function dayWords(iso) {
-    // A missing one makes an Invalid Date, said below as no day.
+    // new Date reads anything: one missing, or text that isn't a date, makes an Invalid Date, said below as
+    // no day; a number reads as a time (the cast).
     const d = new Date(/** @type {string} */ (iso));
     return Number.isNaN(d.getTime()) ? 'on a day it doesn\'t say' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }

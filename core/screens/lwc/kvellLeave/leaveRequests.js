@@ -1,5 +1,6 @@
 // @ts-check
 /** @import { Records, Teacher, LeaveRequest, Id, DateText } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
 /** @import { RequestDraft } from 'c/kvellAcceptPlan' */
 /** @import { Editor } from 'c/kvellAutosave' */
 import { openWeekdays, activeOn } from 'c/kvellRules';
@@ -21,7 +22,7 @@ import { STATUSES, sourceLabel, statusLabel, errorsOf, teacherName, errorView, h
  * `ctx` is what most of them read: { teachers, words, reasonNames, requests, timeZone }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ teachers: readonly Teacher[], words: Records['words'], reasonNames: readonly string[], requests: LeaveRequest[], timeZone?: string }} Ctx
+ * @typedef {{ teachers: readonly Teacher[], words: CenterWords, reasonNames: readonly string[], requests: LeaveRequest[], timeZone?: string }} Ctx
  * @typedef {'new' | 'setAside' | 'done'} Tab a tab of the list
  * @typedef {{ record: { id: Id, [field: string]: unknown }, about: { saying: string, refusal: string } }} Decision
  *   a change the admin's choice sends, with what is said once it is answered (or refused)
@@ -78,7 +79,7 @@ export function reasonNamesOf(reasons) {
  * A request's reason in a row's tag or a panel's kind line: "No reason yet" when there is none.
  * @param {LeaveRequest} request
  * @param {readonly string[]} reasonNames
- * @param {Records['words']} words
+ * @param {CenterWords} words
  * @returns {string}
  */
 export function reasonTag(request, reasonNames, words) {
@@ -94,6 +95,7 @@ export function reasonTag(request, reasonNames, words) {
  * @param {DateText} day
  * @param {Records | null | undefined} data
  * @param {readonly string[]} reasonNames
+ * @returns {Omit<ReturnType<typeof readRequest>, 'scattered'>}
  */
 export function readFrom(text, day, data, reasonNames) {
     const teachers = data?.teachers ?? [];
@@ -152,7 +154,7 @@ export function readingDay(r, today, timeZone) {
 /**
  * @param {LeaveRequest} request
  * @param {readonly Teacher[]} teachers
- * @param {Records['words']} words
+ * @param {CenterWords} words
  * @returns {string}
  */
 export function whoOf(request, teachers, words) {
@@ -217,8 +219,9 @@ export function requestsEmpty(statusFilter) {
  * The request as its form has it, or the problems; its status is left as it is (only Accept and Set aside change it).
  * @param {RequestDraft} draft
  * @param {Id | null} id
- * @param {Records['words']} words
+ * @param {CenterWords} words
  * @param {string | null | undefined} [draftSearch]
+ * @returns {{ errors: Record<string, string>, record: Omit<ReturnType<typeof draftRecord>, 'status'> | null }}
  */
 export function requestCheck(draft, id, words, draftSearch) {
     const list = checkDraft(draft, { forAccept: false, words });
@@ -338,7 +341,7 @@ export function relatedAnswer(action, id, earlierId) {
  * @param {LeaveRequest} r
  * @param {Pick<RequestDraft, 'reason'>} d
  * @param {readonly string[]} reasonNames
- * @param {Records['words']} words
+ * @param {CenterWords} words
  */
 function reasonView(r, d, reasonNames, words) {
     const shown = requestReason(r, reasonNames);
