@@ -201,7 +201,8 @@ export function confirmSpecial(about, value, data) {
 /**
  * SETUP-7, SETUP-93: the new special days sent and not yet in the records, from any of a screen's
  * saves still waiting (an editor's, one since closed, or a file's days being added: `about.newDays`),
- * each with a stand-in id, so the checks count them and the same day is never sent twice.
+ * each with a stand-in id, so the checks count them and the same day is never sent twice. Only
+ * special days' saves count: the Calendar's new programs and placings wait among them too.
  * @param {readonly (Saves | null | undefined)[]} saveLists
  * @param {Records | null | undefined} data
  * @returns {SpecialDay[]}
@@ -211,12 +212,11 @@ export function sentDays(saveLists, data) {
     const out = [];
     let n = 0;
     for (const saves of saveLists) {
-        // Read as an editor's save (SpecialSent) or a file's days being added (newDays). Not so on the
-        // Calendar: a new program's or placing's save handed to its screen also has isNew and a draft,
-        // read here as a special day's (wiki follow-up 7) (the cast).
+        // Read as an editor's save (SpecialSent, marked specialDay) or a file's days being added (newDays);
+        // any other save, such as a new program's or placing's on the Calendar, has neither (the cast).
         for (const about of /** @type {Partial<SpecialSent & { newDays: SpecialDayRecord[] }>[]} */ (waitingFor(saves))) {
             n++;
-            const records = about?.newDays ?? (about?.isNew && about.draft ? [specialDayRecord(about.draft)] : []);
+            const records = about?.newDays ?? (about?.specialDay && about.isNew && about.draft ? [specialDayRecord(about.draft)] : []);
             records.forEach((record, i) => {
                 if (!holds(data, { known: about.known ?? new Set(), record })) out.push({ ...record, id: `sent:${n}:${i}` });
             });

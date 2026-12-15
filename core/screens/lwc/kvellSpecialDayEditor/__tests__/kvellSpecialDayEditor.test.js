@@ -184,6 +184,21 @@ describe('SETUP-93 SHOW-134 the host\'s side, the same on both screens', () => {
         expect(third.change.record).toMatchObject({ id: 's-new', roomIds: ['r-pre'] });
     });
 
+    test('SETUP-93 only special days count as sent: a new program or placing waiting on the Calendar is not one', () => {
+        const data = center();
+        const snow = finishSpecial(typed(openSpecial(null, '2026-12-08', '2026-12-08'), 'label', 'Snow'), { data, sent: [], byHand: true });
+        // The Calendar's own saves, as its program and placing editors leave them when closed while
+        // the save still waits: new, with a draft, and no label.
+        const calendar = {
+            waiting: [
+                { token: 'p-1', about: { key: 'calendar:program:new', isNew: true, known: new Set(), name: 'Art club', draft: { id: null, name: 'Art club', active: true } } },
+                { token: 'd-1', about: { key: 'calendar:placing:new', isNew: true, known: new Set(), name: 'Art club', draft: { id: null, programId: 'p-art', date: '2026-12-08' } } }
+            ]
+        };
+        expect(sentDays([calendar], data)).toEqual([]);
+        expect(sentDays([calendar, snow.st.saves], data)).toEqual([expect.objectContaining({ label: 'Snow', date: '2026-12-08' })]);
+    });
+
     test('SETUP-7 a yes the records don\'t hold is not saved; a refusal keeps what was typed and a day made in part is still the one changed', () => {
         const data = center();
         const st = typed(openSpecial(null, ''), 'date', '2026-12-08');
