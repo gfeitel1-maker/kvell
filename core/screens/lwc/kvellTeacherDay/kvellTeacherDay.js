@@ -1,3 +1,7 @@
+// @ts-check
+/** @import { DayPlan, Teacher, Segment, Hours, Id, DateText, TimeText } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
+/** @import { Place } from 'c/coveragePlaces' */
 import { LightningElement, api } from 'lwc';
 import { dayStatus, activeOn } from 'c/kvellRules';
 import { sortPlaces, compareNames } from 'c/coveragePlaces';
@@ -26,8 +30,13 @@ const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hove
  * `now` ("10:20", the center's clock, only when the day shown is today), `closedText`, `nextOpenDay`.
  * Events: `openteacher` { teacherId } when a teacher's name is chosen; `opennextday` when "Next open
  * day" is chosen on a closed day.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ plan: DayPlan | undefined, teachers: readonly Teacher[], rooms: readonly Place[], words: CenterWords, now: TimeText | null, width: number }} Input
+ * @typedef {{ key: string, className: string, style: string, hidden?: boolean, label: string, title?: string, said?: string }} Drawn a stretch drawn in a teacher's column
  */
 export default class KvellTeacherDay extends LightningElement {
+    /** @type {Input} */
     input = { plan: undefined, teachers: [], rooms: [], words: undefined, now: null, width: 0 };
     layout = layOut(this.input);
     moreRight = false; // more teachers lie to the right, out of view
@@ -37,6 +46,7 @@ export default class KvellTeacherDay extends LightningElement {
     get plan() {
         return this.input.plan;
     }
+    /** @param {DayPlan | undefined} value */
     set plan(value) {
         this.change('plan', value);
     }
@@ -45,6 +55,7 @@ export default class KvellTeacherDay extends LightningElement {
     get teachers() {
         return this.input.teachers;
     }
+    /** @param {readonly Teacher[]} value */
     set teachers(value) {
         this.change('teachers', value);
     }
@@ -53,6 +64,7 @@ export default class KvellTeacherDay extends LightningElement {
     get rooms() {
         return this.input.rooms;
     }
+    /** @param {readonly Place[]} value the places, rooms and special programs (placesById) */
     set rooms(value) {
         this.change('rooms', value);
     }
@@ -61,6 +73,7 @@ export default class KvellTeacherDay extends LightningElement {
     get words() {
         return this.input.words;
     }
+    /** @param {CenterWords} value */
     set words(value) {
         this.change('words', value);
     }
@@ -69,16 +82,28 @@ export default class KvellTeacherDay extends LightningElement {
     get now() {
         return this.input.now;
     }
+    /** @param {TimeText | null | undefined} value */
     set now(value) {
         this.change('now', value ?? null);
     }
 
-    /** D104: the closed day in one sentence, from the frame. */
+    /**
+     * D104: the closed day in one sentence, from the frame.
+     * @type {string | undefined}
+     */
     @api closedText;
 
-    /** The next day the center opens (a date), offered as a link on a closed day (D104). */
+    /**
+     * The next day the center opens (a date), offered as a link on a closed day (D104).
+     * @type {DateText | undefined}
+     */
     @api nextOpenDay;
 
+    /**
+     * @template {keyof Input} K
+     * @param {K} key
+     * @param {Input[K]} value
+     */
     change(key, value) {
         this.input = { ...this.input, [key]: value };
         this.layout = layOut(this.input);
@@ -98,7 +123,8 @@ export default class KvellTeacherDay extends LightningElement {
 
     /** The grid's width (columns share it as whole columns), and whether more teachers lie to the right. */
     measure() {
-        const scroller = this.template.querySelector('.scroller');
+        // The view uses shadow DOM, so its template is there; the scroller may not be drawn.
+        const scroller = /** @type {ShadowRoot} */ (this.template).querySelector('.scroller');
         if (!scroller) return;
         if (scroller.clientWidth !== this.input.width) {
             this.change('width', scroller.clientWidth);
@@ -117,18 +143,21 @@ export default class KvellTeacherDay extends LightningElement {
     }
 
     get isClosed() {
-        return dayStatus(this.input.plan) !== 'open';
+        // Drawn only with a plan (hasPlan).
+        return dayStatus(/** @type {DayPlan} */ (this.input.plan)) !== 'open';
     }
 
     /** TEACH-54: the teachers' columns, on an open day and on a closed day with a special program running (R30, R34). */
     get gridShown() {
-        return dayStatus(this.input.plan) !== 'closed';
+        // Drawn only with a plan (hasPlan).
+        return dayStatus(/** @type {DayPlan} */ (this.input.plan)) !== 'closed';
     }
 
     /** D104, D152: "Not open today. …" from the frame; on its own, the date in the same sentence. */
     get closedSentence() {
         const { plan, words } = this.input;
-        const when = longDate(plan.date);
+        // Drawn only on a closed day, so with a plan (hasPlan).
+        const when = longDate(/** @type {DayPlan} */ (plan).date);
         return this.closedText || closedDaySentence(when, words);
     }
 
@@ -142,55 +171,74 @@ export default class KvellTeacherDay extends LightningElement {
         this.dispatchEvent(new CustomEvent('opennextday', { detail: { date: this.nextOpenDay } }));
     }
 
-    /** A teacher's name chosen: their week. */
+    /**
+     * A teacher's name chosen: their week.
+     * @param {{ currentTarget: { dataset: { teacherId: Id } } }} event a teacher's name (data-teacher-id)
+     */
     openTeacher(event) {
         this.dispatchEvent(new CustomEvent('openteacher', { detail: { teacherId: event.currentTarget.dataset.teacherId } }));
     }
 }
 
-const px = (n) => `${n}px`;
+const px = (/** @type {number} */ n) => `${n}px`;
 
-/** Where a teacher is for one stretch, shown and said in the center's words, as every screen says it (kvellWhere). */
+/**
+ * Where a teacher is for one stretch, shown and said in the center's words, as every screen says it (kvellWhere).
+ * @param {Segment} seg
+ * @param {CenterWords} words
+ * @param {(id: Id | null | undefined) => string} roomName
+ * @param {(id: Id | null | undefined) => boolean} isProgram
+ */
 function placeOf(seg, words, roomName, isProgram) {
     return whereWords(seg, words, { name: roomName, isProgram });
 }
 
-/** Everything the template draws, from the inputs. */
+/**
+ * Everything the template draws, from the inputs.
+ * @param {Input} input
+ */
 function layOut({ plan, teachers, rooms, words, now, width }) {
     const empty = { columns: [], groups: [], hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', nowLine: null };
     if (!plan || dayStatus(plan) === 'closed') return empty;
     const roomsById = new Map((rooms ?? []).map((r) => [r.id, r]));
-    const isProgram = (id) => roomsById.get(id)?.kind === 'program';
-    const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
+    // A missing id finds no place, as before.
+    const isProgram = (/** @type {Id | null | undefined} */ id) => roomsById.get(/** @type {Id} */ (id))?.kind === 'program';
+    const roomName = (/** @type {Id | null | undefined} */ id) => roomsById.get(/** @type {Id} */ (id))?.name?.trim() || NO_NAME;
     const recordsById = new Map((teachers ?? []).map((t) => [t.id, t]));
     // The rooms in the center's order (display order, then name, R35), as the Rooms view shows them.
     const roomOrder = sortPlaces([...roomsById.values()]).map((r) => r.id);
-    const rank = (roomId) => (roomId && roomOrder.includes(roomId) ? roomOrder.indexOf(roomId) : roomOrder.length);
+    const rank = (/** @type {Id | null} */ roomId) => (roomId && roomOrder.includes(roomId) ? roomOrder.indexOf(roomId) : roomOrder.length);
     const working = plan.teachers
         // R5: active on the day shown (one inactive from a later day still worked it, D153).
-        .filter((t) => activeOn(recordsById.get(t.teacherId) ?? {}, plan.date) && t.segments.length > 0)
-        .map((t) => ({ ...t, name: recordsById.get(t.teacherId)?.name?.trim() || NO_NAME, home: roomOrder.includes(t.homeRoomId) ? t.homeRoomId : null }))
+        // A teacher with no record is an empty one, which counts as active (it has no inactiveFrom).
+        .filter((t) => activeOn(recordsById.get(t.teacherId) ?? /** @type {Teacher} */ ({}), plan.date) && t.segments.length > 0)
+        // No usual room (null) isn't in the list, so it reads as none.
+        .map((t) => ({ ...t, name: recordsById.get(t.teacherId)?.name?.trim() || NO_NAME, home: roomOrder.includes(/** @type {Id} */ (t.homeRoomId)) ? t.homeRoomId : null }))
         .sort((a, b) => rank(a.home) - rank(b.home) || compareNames(a.name, b.name));
     if (!working.length) return empty;
 
     const range = timeRange(plan);
     const height = (range.end - range.start) * PX_PER_MINUTE;
-    const at = (from, to) => `top:${px((from - range.start) * PX_PER_MINUTE)};height:${px((to - from) * PX_PER_MINUTE)}`;
+    const at = (/** @type {number} */ from, /** @type {number} */ to) => `top:${px((from - range.start) * PX_PER_MINUTE)};height:${px((to - from) * PX_PER_MINUTE)}`;
     const columnPx = fillColumns(width, working.length);
-    const open = Math.max(toMinutes(plan.hours.open), range.start);
-    const close = Math.min(toMinutes(plan.hours.close), range.end);
+    // Hours are null only on a day closed all day, which returned above.
+    const open = Math.max(toMinutes(/** @type {Hours} */ (plan.hours).open), range.start);
+    const close = Math.min(toMinutes(/** @type {Hours} */ (plan.hours).close), range.end);
 
+    /** @type {{ key: string, name: string, from: number, to: number }[]} */
     const groups = [];
     const columns = working.map((t, i) => {
         const first = i === 0 || working[i - 1].home !== t.home;
         // On a closed day only special programs run, so nobody has a usual room: they are grouped under the programs (TEACH-54).
         const none = dayStatus(plan) === 'programsOnly' ? Word('programs', words) : `No usual ${word('room', words)}`;
         if (first) groups.push({ key: `g-${t.home ?? 'none'}`, name: t.home ? roomName(t.home) : none, from: i + 2, to: i + 2 });
-        groups.at(-1).to = i + 3;
+        // The first column pushed a group, so there is a last one.
+        /** @type {{ to: number }} */ (groups.at(-1)).to = i + 3;
+        /** @type {Drawn[]} */
         const segments = [];
         // Before opening and after closing: the grey of closed time alone, no word in it, as on the
         // rooms grid (D103), left out for a screen reader.
-        const band = (key, from, to) => ({ key: `${t.teacherId}-${key}`, className: 'seg kv-mark-closed', style: at(from, to), hidden: true, label: '' });
+        const band = (/** @type {string} */ key, /** @type {number} */ from, /** @type {number} */ to) => ({ key: `${t.teacherId}-${key}`, className: 'seg kv-mark-closed', style: at(from, to), hidden: true, label: '' });
         if (open > range.start) segments.push(band('before', range.start, open));
         if (close < range.end) segments.push(band('after', close, range.end));
         for (const s of t.segments) {
@@ -231,7 +279,8 @@ function layOut({ plan, teachers, rooms, words, now, width }) {
         columns,
         groups: groups.map((g) => ({ key: g.key, name: g.name, style: `grid-column:${g.from} / ${g.to}` })),
         // An hour label the now pill would sit on is left out, so the two never overlap.
-        hourLabels: marks.labels.map((h) => ({ ...h, className: nowLine && Math.abs(parseFloat(h.style.slice(4)) + 9 - nowAt) < 14 ? 'hour kv-label hour_hidden' : 'hour kv-label' })),
+        // There is a now line only with nowAt.
+        hourLabels: marks.labels.map((/** @type {{ style: string }} */ h) => ({ ...h, className: nowLine && Math.abs(parseFloat(h.style.slice(4)) + 9 - /** @type {number} */ (nowAt)) < 14 ? 'hour kv-label hour_hidden' : 'hour kv-label' })),
         hourLines: marks.lines,
         gridStyle,
         bodyStyle: `${gridStyle};height:${px(height)}`,

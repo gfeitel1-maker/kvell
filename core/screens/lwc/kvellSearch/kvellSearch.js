@@ -1,10 +1,17 @@
+// @ts-check
+/** @import { Id } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
 import { Word, word } from 'c/kvellWords';
 import { compareNames } from 'c/coveragePlaces';
 
 const SHOWN = 8; // at most this many of each kind in the list; typing more narrows it
 
-/** A name as it is matched: no accents, any case, spaces at the ends dropped. */
+/**
+ * A name as it is matched: no accents, any case, spaces at the ends dropped.
+ * @param {unknown} text
+ * @returns {string}
+ */
 export function plain(text) {
     return String(text ?? '')
         .normalize('NFD')
@@ -18,14 +25,17 @@ export function plain(text) {
  * (any part of the name, any case, accents ignored). Rooms come first, then teachers; in each, names
  * that start with what was typed come first, then the rest, each alphabetically; at most `shown` of
  * each kind, with how many more there are. Plain JavaScript, so the Windows version can reuse it.
+ * @param {{ teachers?: readonly Named[] | null, rooms?: readonly Named[] | null, query: unknown, shown?: number }} asked
+ * @returns {{ matches: Match[], more: { rooms: number, teachers: number } }}
  */
 export function findByName({ teachers = [], rooms = [], query, shown = SHOWN }) {
     const q = plain(query);
     if (!q) return { matches: [], more: { rooms: 0, teachers: 0 } };
-    const pick = (list, kind) => {
+    const pick = (/** @type {readonly Named[] | null | undefined} */ list, /** @type {Match['kind']} */ kind) => {
         const found = (list ?? [])
             .filter((x) => x && x.active !== false && typeof x.name === 'string' && x.name.trim() && plain(x.name).includes(q))
-            .map((x) => ({ kind, id: x.id, name: x.name.trim(), starts: plain(x.name).startsWith(q) }))
+            // The filter kept only names that are text.
+            .map((x) => ({ kind, id: x.id, name: /** @type {string} */ (x.name).trim(), starts: plain(x.name).startsWith(q) }))
             .sort((a, b) => Number(b.starts) - Number(a.starts) || compareNames(a.name, b.name));
         return { list: found.slice(0, shown), more: Math.max(0, found.length - shown) };
     };
@@ -49,15 +59,28 @@ export function findByName({ teachers = [], rooms = [], query, shown = SHOWN }) 
  * closes; `query` { text }: what the box holds, each time it changes (typed, emptied by Escape or by a
  * choice), so Rooms and Teachers can narrow their lists to it (D155, ROOMS-15, TEACH-3).
  * Methods: `focusInput()` puts focus in the box; `clear()` empties it.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ id: Id, name?: unknown, active?: boolean }} Named a teacher or room record, as searched
+ * @typedef {{ kind: 'room' | 'teacher', id: Id, name: string, starts: boolean }} Match
+ * @typedef {{ kind: string, id: Id, action?: string }} Chosen
  */
 export default class KvellSearch extends LightningElement {
+    /** @type {readonly Named[]} */
     @api teachers = [];
+    /** @type {readonly Named[]} */
     @api rooms = [];
+    /** @type {CenterWords} */
     @api words;
+    /** @type {boolean} */
     @api labelShown = false;
+    /** @type {boolean} */
     @api shortcut = false;
+    /** @type {boolean} */
     @api card = false; // in a heading card: its words a step smaller below 1180px, where the card narrows (SHOW-175)
+    /** @type {boolean} */
     @api narrow = false; // in a column narrow at every width (Coverage's): its words a step smaller (SHOW-175)
+    /** @type {string} */
     @api absence = ''; // on Today, "Record absence": each teacher found is offered with it, first (SHOW-90)
 
     query = '';
@@ -66,7 +89,8 @@ export default class KvellSearch extends LightningElement {
 
     @api
     focusInput() {
-        this.template.querySelector('input').focus();
+        // The search uses shadow DOM, and its box is always drawn.
+        /** @type {HTMLInputElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('input')).focus();
     }
 
     /** Empties the box (another screen shown), saying nothing. */
@@ -75,7 +99,8 @@ export default class KvellSearch extends LightningElement {
         this.query = '';
         this.open = false;
         this.active = 0;
-        const input = this.template.querySelector('input');
+        // The search uses shadow DOM, so its template is there.
+        const input = /** @type {ShadowRoot} */ (this.template).querySelector('input');
         if (input) input.value = '';
     }
 
@@ -117,6 +142,7 @@ export default class KvellSearch extends LightningElement {
         // room and week, so typing a name and pressing Enter always records an absence (SHOW-90).
         const found = this.found.matches;
         const offers = this.absence ? found.filter((m) => m.kind === 'teacher').map((m) => ({ ...m, action: 'absence' })) : [];
+        /** @type {(Match & { action?: string })[]} */
         const matches = [...offers, ...found];
         const at = Math.min(this.active, matches.length - 1);
         return matches.map((m, i) => ({
@@ -147,7 +173,8 @@ export default class KvellSearch extends LightningElement {
 
     get activeDescendant() {
         if (this.listHidden) return null;
-        return this.options.find((o) => o.selected === 'true').domId;
+        // A list shown has a match, and the one on is clamped to the list, so one is selected.
+        return /** @type {{ domId: string }} */ (this.options.find((o) => o.selected === 'true')).domId;
     }
 
     get noMatches() {
@@ -180,6 +207,7 @@ export default class KvellSearch extends LightningElement {
         return this.boxLabel;
     }
 
+    /** @param {{ target: { value: string } }} event the box's input */
     type(event) {
         this.query = event.target.value;
         this.open = true;
@@ -195,7 +223,10 @@ export default class KvellSearch extends LightningElement {
         this.open = false;
     }
 
-    /** Down and Up move through the matches (opening the list), Enter chooses, Escape closes, then empties. */
+    /**
+     * Down and Up move through the matches (opening the list), Enter chooses, Escape closes, then empties.
+     * @param {KeyboardEvent & { target: HTMLInputElement }} event a key in the box
+     */
     key(event) {
         const n = this.options.length;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -227,21 +258,27 @@ export default class KvellSearch extends LightningElement {
         }
     }
 
-    /** A pointer press on a match keeps focus in the box, so the list doesn't close before the click lands. */
+    /**
+     * A pointer press on a match keeps focus in the box, so the list doesn't close before the click lands.
+     * @param {Event} event
+     */
     holdFocus(event) {
         event.preventDefault();
     }
 
+    /** @param {{ currentTarget: { dataset: Chosen } }} event a match (data-kind, data-id, data-action) */
     pick(event) {
         const { kind, id, action } = event.currentTarget.dataset;
         this.choose({ kind, id, action });
     }
 
+    /** @param {Chosen} chosen */
     choose({ kind, id, action }) {
         this.query = '';
         this.open = false;
         this.active = 0;
-        const input = this.template.querySelector('input');
+        // The search uses shadow DOM, and its box is always drawn.
+        const input = /** @type {HTMLInputElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('input'));
         input.value = '';
         this.tell();
         this.dispatchEvent(new CustomEvent('choose', { detail: action ? { kind, id, action } : { kind, id } }));
