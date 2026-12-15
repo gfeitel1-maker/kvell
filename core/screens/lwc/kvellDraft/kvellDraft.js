@@ -49,7 +49,7 @@ function norm(value) {
     if (typeof value === 'string') return value.trim();
     if (Array.isArray(value)) return JSON.stringify(value.map(norm).sort());
     if (typeof value === 'object') {
-        // typeof gives 'object' here only for a record (blank took null), so its fields can be read.
+        // A draft's values are form text or records (blank took null), so an object here is a record whose fields can be read.
         return JSON.stringify(Object.keys(/** @type {Record<string, unknown>} */ (value)).sort().filter((k) => !blank(/** @type {Record<string, unknown>} */ (value)[k])).map((k) => [k, norm(/** @type {Record<string, unknown>} */ (value)[k])]));
     }
     return String(value);
