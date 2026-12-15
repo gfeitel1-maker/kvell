@@ -4,7 +4,8 @@ import KvellRoomWeek from 'c/kvellRoomWeek';
 import KvellPrintPlan from 'c/kvellPrintPlan';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import { roundUp } from 'c/kvellRoundUp';
-import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { summarySheet, planText } from 'c/kvellPrintDay';
+import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 import { clearPage } from 'kvell-test/testSupport';
 
 // Every name here is invented (core/preview/testCenters). The center's opening time can't be read as a
@@ -36,6 +37,15 @@ describe('ACT-2 a held day the rules can not plan says so on every screen, never
         const print = mount('c-kvell-print-plan', KvellPrintPlan, { data: broken(), today: MONDAY });
         await flush();
         expect(print.shadowRoot.querySelector('.note').textContent).toBe(`Today can't be planned yet. Check the center's opening hours in Setup.`);
+    });
+
+    test("ACT-2 SETUP-76 the printed day summary says it, today or another day, on paper and as text, never \"still loading\"", async () => {
+        const why = "can't be planned yet. Check the center's opening hours in Setup.";
+        const print = mount('c-kvell-print-plan', KvellPrintPlan, { data: broken(), today: MONDAY, which: 'summary' });
+        await flush();
+        expect(print.shadowRoot.querySelector('.note').textContent).toBe(`Today ${why}`);
+        expect(summarySheet(broken(), TUESDAY, MONDAY).note).toBe(`This day ${why}`);
+        expect(planText(broken(), MONDAY, 'summary').text).toBe(`Day summary · Mon, Dec 7\nMon, Dec 7, 2026\n\nToday ${why}`);
     });
 
     test("ACT-2 Coverage's day view says it, today or another day, never \"Loading…\"", async () => {

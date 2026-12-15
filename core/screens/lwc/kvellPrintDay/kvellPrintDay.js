@@ -15,7 +15,7 @@
  * @typedef {{ date: string, center: string, title: string, heading: string, rooms: PlanRoom[], note: string, dayNote: string }} DailyPlan
  * @typedef {{ date: string, center: string, title: string, note: string }} SheetHead
  * @typedef {SheetHead & { dayNote: string, outHead: string, dayHead: string, out: string, coversHead: string, covers: Line[], noCovers: string, underHead: string, under: Line[], noUnder: string, roomsHead: string, roomHead: string, caption: string, rooms: SheetRoom[] }} Summary
- * @typedef {SheetHead & { [K in Exclude<keyof Summary, keyof SheetHead>]?: undefined }} SummaryNote a summary that is only its note (loading or closed): none of the parts
+ * @typedef {SheetHead & { [K in Exclude<keyof Summary, keyof SheetHead>]?: undefined }} SummaryNote a summary that is only its note (loading, closed or not plannable): none of the parts
  * @typedef {Frozen<DayPlan>} Plan
  */
 
@@ -233,7 +233,7 @@ function stretches(planned, inRoom, w, teacherName, leadCheck) {
 /**
  * SETUP-76: the day on one page as it is laid out: titled "Day summary · Monday, December 7" with the
  * center and date, then who is absent, the covers, the rooms under and every room in a line, each
- * headed in the center's words; a closed day or a day not loaded is a `note`.
+ * headed in the center's words; a closed day, a day not loaded or one the rules can't plan (ACT-2) is a `note`.
  * SETUP-96: `today` is the day printed; `now`, when given, is the real today. Another day's sheet
  * (printed from Coverage) says its own date where today's says "today".
  * @param {Records | null | undefined} data
@@ -249,6 +249,9 @@ export function summarySheet(data, today, now = today) {
     const date = fullDate(today);
     const center = data.center?.name?.trim() || '';
     const base = { date, center, title: `Day summary · ${longDate(today)}`, note: '' };
+    // ACT-2: a held day the rules can't plan says so, as Today and Coverage say it, never that it is loading.
+    const held = heldDay(data, today);
+    if (held.status === 'unworkable') return { ...base, note: unworkableText(isToday ? 'Today' : 'This day', held) };
     const day = daySheet(data, today, now);
     if (!day) return { ...base, note: isToday ? 'Today is still loading.' : `${longDate(today)} is still loading.` };
     if (day.closed) return { ...base, note: closedDayText(data, today, now) };
