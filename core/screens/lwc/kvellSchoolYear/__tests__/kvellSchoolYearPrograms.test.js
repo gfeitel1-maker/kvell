@@ -295,6 +295,61 @@ describe('SHOW-134 a refused program or placing, opened again, waits for the adm
     });
 });
 
+describe('SETUP-93 a new program or placing still saving is not a special day', () => {
+    /** The special-day editor's own box, inside it (D109). */
+    const special = (el, s) => el.shadowRoot.querySelector('c-kvell-special-day-editor').shadowRoot.querySelector(s);
+    /**
+     * A special day added on a day while the earlier save still waits: sent. The frame answers in
+     * order, so the earlier save is answered first (made: `made` is the records holding it), then the day.
+     */
+    async function addSnow(el, sent, before, made) {
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type(special(el, '[data-special="label"]'), 'Snow');
+        await click(el, '[data-save="special"]');
+        expect(sent()).toHaveLength(before + 1);
+        expect(sent().at(-1)).toMatchObject({ type: 'saveRecord', kind: 'specialDay', record: { date: '2026-12-08', label: 'Snow' } });
+        el.data = made;
+        el.saved = { token: tokensOf.get(el)[before - 1], ok: true, error: null };
+        await flush();
+        const snow = { id: 's-snow', date: '2026-12-08', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: [], repeatUntil: null, skippedDates: [] };
+        await answer(el, { ...made, center: { ...made.center, specialDays: [...made.center.specialDays, snow] } });
+        expect(text(el, '.kv-status')).toBe('Saved Snow.');
+    }
+
+    test('SETUP-93 a new program\'s editor closed while its save waits: Add special day on a day still checks and saves the day', async () => {
+        const el = render();
+        const sent = tokenedSaves(el);
+        await click(el, '[data-action="add-program"]');
+        await type($(el, '[data-program="name"]'), 'Story Hour');
+        await choose($(el, 'input[name="program-where"][value="place"]'), 'place');
+        await type($(el, '[data-program="place"]'), 'Library');
+        await type($(el, 'c-kvell-time-field[data-program="start"]'), '10');
+        await type($(el, 'c-kvell-time-field[data-program="end"]'), '11');
+        await choose($(el, 'input[name="program-who"][value="staff"]'), 'staff');
+        await type($(el, '[data-program="staffNeeded"]'), '1');
+        await click(el, '[data-save="program"]');
+        expect(sent()).toEqual([expect.objectContaining({ kind: 'program' })]);
+        await click(el, '[data-action="close"]');
+        expect($(el, '.program-form')).toBeNull();
+        const made = center({ programs: [GYM, CLUB, { id: 'p-new', name: 'Story Hour', active: true, roomId: null, place: 'Library', start: '10:00', end: '11:00', ageGroupId: null, childCount: null, staffNeeded: 1 }] });
+        await addSnow(el, sent, 1, made);
+    });
+
+    test('SETUP-93 a new placing closed while its save waits: Add special day on a day still checks and saves the day', async () => {
+        const el = render();
+        const sent = tokenedSaves(el);
+        await click(el, '.day[data-date="2026-12-16"]');
+        await click(el, '[data-action="place-program"]');
+        await choose($(el, '[data-place="programId"]'), 'p-gym');
+        await click(el, '[data-action="place-it"]');
+        expect(sent()).toEqual([expect.objectContaining({ kind: 'programDay' })]);
+        await click(el, '[data-action="close-placing"]');
+        const made = center({ programDays: [GYM_DAYS, CLUB_DAY, { id: 'pd-new', programId: 'p-gym', date: '2026-12-16', repeatUntil: null, skippedDates: [], start: null, end: null }] });
+        await addSnow(el, sent, 1, made);
+    });
+});
+
 describe('SETUP-85 a program\'s days and removing it', () => {
     test('SETUP-85 its panel lists the days it is placed on; Remove asks first, saying how many days go with it', async () => {
         const { el, host } = hosted();
