@@ -148,7 +148,7 @@ export interface Message {
     body?: string;
     kvellText?: string;
     before?: string;
-    status?: string;
+    status?: string | null;
     channel?: string | null;
     kind?: string;
     edited?: boolean;
