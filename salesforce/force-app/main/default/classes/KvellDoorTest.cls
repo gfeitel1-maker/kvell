@@ -263,7 +263,6 @@ private class KvellDoorTest {
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 
-    // HIST-4
     // HIST-4, R39: KvellDoor's cover check leaves out an absence with only one of its times because
     // Salesforce never saves one (Times_Both_Or_Neither); this holds it to that.
     @IsTest
@@ -284,6 +283,7 @@ private class KvellDoorTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Absence__c]);
     }
 
+    // HIST-4
     @IsTest
     static void aCoverIsRefusedWhenTheRoomWasCoveredSinceOrTheTeacherRecordedOutOrMovedSince() {
         User dana = admin('Dana');
