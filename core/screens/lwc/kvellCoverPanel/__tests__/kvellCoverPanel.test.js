@@ -172,16 +172,18 @@ describe('assign cover panel focus', () => {
         expect(covers.shadowRoot.activeElement).toBe(covers.shadowRoot.querySelector('[data-close]'));
     });
 
-    // Opened in place, the panel first renders before the grid has drawn its slot, where nothing can
-    // take focus (by mouse or by keyboard, the stretch's button is then drawn anew): its first try fails.
+    // Opened in place, the panel can first render before the grid has drawn its slot, where nothing can
+    // take focus: its first try fails (by mouse or by keyboard, the stretch's button is then drawn anew).
     // Where focus is, in words (an element in a failed expect can't be reported between Jest's workers).
     const focusIn = (el) => {
         const a = el.shadowRoot.activeElement;
         return a ? (a.hasAttribute('data-find') ? 'Find' : a.hasAttribute('data-close') ? 'Collapse' : a.tagName) : 'nothing in the panel';
     };
     const page = (away) => (document.activeElement === document.body ? 'the page itself' : document.activeElement === away ? 'elsewhere' : document.activeElement?.tagName);
+    const tick = () => Promise.resolve();
 
-    function openedBeforeItsPlace(prepare = () => {}) {
+    /** A panel whose first `fail` tries to take focus can't land; `laidOut()` is the grid giving its list a size. */
+    function openedBeforeItsPlace(fail = 1) {
         const watched = [];
         global.ResizeObserver = class {
             constructor(callback) {
@@ -190,48 +192,79 @@ describe('assign cover panel focus', () => {
             observe() {
                 watched.push(this.callback);
             }
+            unobserve() {}
             disconnect() {}
         };
         const real = HTMLElement.prototype.focus;
-        let tries = 0;
+        let failing = fail;
         const focus = jest.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (...args) {
-            tries += 1;
-            if (tries > 1) real.apply(this, args);
+            if (this.hasAttribute('data-find') && failing > 0) {
+                failing -= 1;
+                return;
+            }
+            real.apply(this, args);
         });
-        prepare();
         const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00' });
-        return { el, watched, focus };
+        return { el, laidOut: () => watched.at(-1)(), focus, failNext: () => (failing = 1) };
     }
-
-    test('SHOW-32 when its first try can\'t land, Find takes focus once the grid lays the panel out, by mouse or by keyboard', () => {
-        const { el, watched, focus } = openedBeforeItsPlace();
-        try {
-            expect([focusIn(el), page()]).toEqual(['nothing in the panel', 'the page itself']);
-            watched[0]();
-            expect(focusIn(el)).toBe('Find');
-            // Once it has landed, never again: moved elsewhere, it stays there.
-            el.shadowRoot.querySelector('[data-close]').focus();
-            watched[0]();
-            expect(focusIn(el)).toBe('Collapse');
-        } finally {
-            focus.mockRestore();
-            delete global.ResizeObserver;
-        }
+    afterEach(() => {
+        jest.restoreAllMocks();
+        delete global.ResizeObserver;
     });
 
-    test('SHOW-32 a later try never takes focus from where the admin has moved to', () => {
+    test('SHOW-32 when the opening\'s try can\'t land, Find takes focus once the grid lays the panel out', () => {
+        const { el, laidOut } = openedBeforeItsPlace();
+        expect([focusIn(el), page()]).toEqual(['nothing in the panel', 'the page itself']);
+        laidOut();
+        expect(focusIn(el)).toBe('Find');
+        // Once it has landed, never again: moved elsewhere, it stays there.
+        el.shadowRoot.querySelector('[data-close]').focus();
+        laidOut();
+        expect(focusIn(el)).toBe('Collapse');
+    });
+
+    test('SHOW-32 only the one try once laid out: focus elsewhere then (the screen\'s title, say) stays, and a later click on blank space, render or size never pulls it into Find', async () => {
         const away = document.createElement('button');
-        const { el, watched, focus } = openedBeforeItsPlace(() => document.body.appendChild(away));
+        document.body.appendChild(away);
         try {
+            const { el, laidOut } = openedBeforeItsPlace();
             away.focus();
-            watched[0]();
+            laidOut();
             expect([page(away), focusIn(el)]).toEqual(['elsewhere', 'nothing in the panel']);
+            // A click on blank space: focus on the page itself. Then the panel draws again (a reload) and is resized.
+            away.blur();
+            el.words = { ...(el.words ?? {}) };
+            await tick();
+            laidOut();
+            expect([page(away), focusIn(el)]).toEqual(['the page itself', 'nothing in the panel']);
         } finally {
-            focus.mockRestore();
-            delete global.ResizeObserver;
             away.remove();
         }
     });
+
+    test('SHOW-32 the one try once laid out is over, landed or not: a later size never takes focus', async () => {
+        const { el, laidOut } = openedBeforeItsPlace(2);
+        laidOut();
+        expect([focusIn(el), page()]).toEqual(['nothing in the panel', 'the page itself']);
+        el.words = { ...(el.words ?? {}) };
+        await tick();
+        laidOut();
+        expect(focusIn(el)).toBe('nothing in the panel');
+    });
+
+    test('SHOW-32 another stretch chosen while it is open is a new opening: Find takes focus for it', async () => {
+        const { el, laidOut, failNext } = openedBeforeItsPlace(0);
+        expect(focusIn(el)).toBe('Find');
+        el.shadowRoot.activeElement.blur();
+        // The same panel, kept; the new stretch's try can't land at once either, so the grid's new layout is heard.
+        failNext();
+        el.request = { roomId: 'r-pre', start: '10:00', end: '11:00' };
+        await tick();
+        expect(focusIn(el)).toBe('nothing in the panel');
+        laidOut();
+        expect(focusIn(el)).toBe('Find');
+    });
+
 });
 
 describe('ACT-18 who is covering, and removing a cover', () => {

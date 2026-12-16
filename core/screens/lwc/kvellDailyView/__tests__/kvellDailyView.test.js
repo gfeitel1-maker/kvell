@@ -380,7 +380,7 @@ describe('SHOW-29 the grid for a screen reader, and with more rooms than fit', (
     });
 
     test('SHOW-87 the day opens where it is when the first room under is in view already, and not when a room or stretch was chosen to open on', async () => {
-        const open = async (input, setUp) => {
+        const open = async (input, setUp, tall = 2000) => {
             const el = render(input);
             setUp?.(el);
             const scroller = el.shadowRoot.querySelector('.scroller');
@@ -388,7 +388,7 @@ describe('SHOW-29 the grid for a screen reader, and with more rooms than fit', (
             Object.defineProperty(scroller, 'scrollLeft', { set: moved, get: () => 0, configurable: true });
             Object.defineProperty(scroller, 'scrollTop', { set: moved, get: () => 0, configurable: true });
             Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 2000 });
-            Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 2000 });
+            Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: tall });
             window.dispatchEvent(new Event('resize'));
             await flush();
             document.body.removeChild(el);
@@ -397,7 +397,10 @@ describe('SHOW-29 the grid for a screen reader, and with more rooms than fit', (
         // Toddlers is first and under at 9:00 AM; a 2000px grid shows all of it.
         expect(await open(data({ absences: [absent('t-ben', '09:00', '11:00')] }))).toBe(0);
         expect(await open(data({ absences: [absent('t-dov', '15:00', '16:00')] }), (el) => { el.focusRoom = 'r-tod'; })).toBe(1);
-        expect(await open(data({ absences: [absent('t-dov', '15:00', '16:00')] }), (el) => { el.chosen = { roomId: 'r-tod', start: '09:00', end: '10:00' }; })).toBeGreaterThan(0);
+        // A 500px grid: Pre-K under at 3:00 PM (720px) is out of view, so the day would open there; a stretch
+        // chosen at 9:00 AM (180px) is in view, so with it chosen nothing moves.
+        expect(await open(data({ absences: [absent('t-dov', '15:00', '16:00')] }), null, 500)).toBeGreaterThan(0);
+        expect(await open(data({ absences: [absent('t-dov', '15:00', '16:00')] }), (el) => { el.chosen = { roomId: 'r-tod', start: '09:00', end: '10:00' }; }, 500)).toBe(0);
         window.dispatchEvent(new Event('resize'));
     });
 
@@ -498,6 +501,36 @@ describe('SHOW-32 choosing a stretch widens its room in place, beside the chosen
         el.words = { room: 'class' };
         await flush();
         expect([left, top].map((f) => f.mock.calls.length)).toEqual([1, 1]);
+    });
+
+    test('SHOW-32 U2 arriving with a stretch already chosen (from another screen), it is brought into view once the grid is drawn at its width', async () => {
+        const wide = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
+        const left = jest.fn();
+        const seen = [];
+        // The grid has its width from the start, as on a real screen; it is measured after the first render.
+        Object.defineProperty(Element.prototype, 'clientWidth', {
+            configurable: true,
+            get() {
+                if (!this.classList.contains('scroller')) return 0;
+                if (!seen.includes(this)) {
+                    seen.push(this);
+                    Object.defineProperty(this, 'scrollLeft', { set: left, get: () => 0, configurable: true });
+                }
+                return 64 + 104 + 20;
+            }
+        });
+        try {
+            mount('c-kvell-daily-view', KvellDailyView, {
+                plan: planDay(data({ absences: [absent('t-dov', '15:00', '16:00')] }), MONDAY),
+                rooms: data().rooms,
+                chosen: { roomId: 'r-pre', start: '15:00', end: '16:00' }
+            });
+            await flush();
+            // One 124px column fills the width; Pre-K is the second. Drawn at 0px first, it would stay at 0.
+            expect(left.mock.calls.map((c) => c[0])).toEqual([124]);
+        } finally {
+            Object.defineProperty(Element.prototype, 'clientWidth', wide);
+        }
     });
 
     test('choosing the chosen stretch again, or Escape on the grid, asks to collapse; Escape with nothing open does nothing', async () => {

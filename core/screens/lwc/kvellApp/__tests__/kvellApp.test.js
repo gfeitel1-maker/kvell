@@ -359,6 +359,15 @@ describe('Kvell app shell, home', () => {
         expect([view(el).plan.date, view(el).focusRoom, el.shadowRoot.querySelector('c-kvell-cover-panel')]).toEqual([TUESDAY, null, null]);
     });
 
+    test('SHOW-32 arriving from another screen to open Assign cover, focus goes to Find there, not to the title', async () => {
+        const el = render();
+        el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await flush();
+        const panel = el.shadowRoot.querySelector('c-kvell-cover-panel');
+        const title = el.shadowRoot.querySelector('.title');
+        expect([el.shadowRoot.activeElement === title, el.shadowRoot.activeElement === panel, panel.shadowRoot.activeElement?.hasAttribute('data-find')]).toEqual([false, true, true]);
+    });
+
     test('SHOW-16 SHOW-22 coming back to the home returns to today and asks for its records only when they aren\'t held', async () => {
         const el = await renderDay({ ...smallCenter(), range: TODAYS });
         const needed = jest.fn();

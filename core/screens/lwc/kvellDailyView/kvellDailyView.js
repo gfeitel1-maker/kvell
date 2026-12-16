@@ -182,11 +182,13 @@ export default class KvellDailyView extends LightningElement {
 
     renderedCallback() {
         this.scrollToRoom();
-        this.scrollToChosen();
         const drawn = this.input;
         this.measure();
-        // Only once the grid is drawn at the width just measured, so the columns are where they will be.
-        if (this.input === drawn) this.openOnFirstUnder();
+        // Only once the grid is drawn at the width just measured, so the columns are where they will be:
+        // arriving with a stretch chosen (SHOW-32), the first render's columns aren't yet.
+        if (this.input !== drawn) return;
+        this.scrollToChosen();
+        this.openOnFirstUnder();
     }
 
     /**

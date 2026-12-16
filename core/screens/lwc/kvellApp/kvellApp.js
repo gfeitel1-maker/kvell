@@ -1062,7 +1062,8 @@ export default class KvellApp extends LightningElement {
             return;
         }
         this.update({ screen: 'day', view: 'rooms', focusRoom: roomId ?? null });
-        this.focusNext = 'title';
+        // SHOW-32: arriving to open Assign cover (a stretch chosen), focus goes there, not to the title.
+        this.focusNext = start ? null : 'title';
         this.goTo(date);
         if (start) this.update({ request: { roomId, start, end } });
     }
