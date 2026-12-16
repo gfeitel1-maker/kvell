@@ -504,6 +504,8 @@ describe('one teacher\'s week', () => {
         const el = render(data, 't-ana');
         const problems = (date) => [...$(el, `.day-problems[data-date="${date}"]`).querySelectorAll('.problem')].map((p) => p.textContent);
         expect(problems(MONDAY)).toEqual(['Their absence has only a start time, so Kvell counts their whole shift, 7:00 AM to 12:00 PM. Confirm or fix its times in Time off.']);
+        // The morning shift shows absent; the afternoon shift stays in the room.
+        expect(shown(el, MONDAY)).toEqual(['Absent', 'Toddlers']);
         expect(problems(TUESDAY)).toEqual([]);
     });
 

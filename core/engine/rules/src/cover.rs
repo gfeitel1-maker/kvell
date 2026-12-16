@@ -4,7 +4,10 @@
 
 use crate::dates::{SLOT_MINUTES, SLOTS, check_times, to_minutes, to_time};
 use crate::order::{TextOrder, compare_names};
-use crate::plan::{Kind, Work, analyse, available_blocks, slot_range, stretches, without_absences};
+use crate::plan::{
+    Counted, Kind, Work, absence_counted, analyse, available_blocks, slot_range, stretches,
+    without_absences,
+};
 use crate::records::{absent_all_day, field, items};
 use crate::sort::{by_key, sort_by};
 use crate::value::{KeyMap, KeySet, Value, compare_text, list, record, text};
@@ -398,16 +401,18 @@ fn stand_in_options_from(
                 &Value::from(to_time(p.end)),
             )?);
         }
+        // R39: an absence with only one of its times as it counts.
         let mut out_times: Vec<Value> = ctx
             .absences
             .iter()
-            .filter(|a| {
-                a.get("teacherId").same(&teacher.id)
-                    && a.get("start").truthy()
-                    && a.get("end").truthy()
-                    && check_times(&a.get("start"), &a.get("end")).is_none()
+            .filter(|a| a.get("teacherId").same(&teacher.id))
+            .filter_map(|a| match absence_counted(ctx, a) {
+                Counted::Times(from, to) | Counted::OneTime { from, to, .. } => Some(record(vec![
+                    ("start", Value::from(to_time(from))),
+                    ("end", Value::from(to_time(to))),
+                ])),
+                _ => None,
             })
-            .map(|a| record(vec![("start", a.get("start")), ("end", a.get("end"))]))
             .collect();
         sort_by(&mut out_times, |a, b| {
             by_key(&a.get("start"), &b.get("start"))

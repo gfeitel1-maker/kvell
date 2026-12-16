@@ -162,14 +162,16 @@ export function asCounted(data, a) {
 /**
  * R39 (D174): what Kvell says of an absence with only one of its two times, as it counts it: the whole
  * shift that time falls in, or, with no shift that way, to the day's end or from its start. `subject`
- * names it ("This absence", "Their absence"), in the center's words.
+ * names it ("This absence", "Their absence"), in the center's words. Without `times`, a shift's times are
+ * left out, for a row that already shows them (Today's).
  * @param {Pick<AbsenceTimes, 'start' | 'end'> & { oneTime: NonNullable<AbsenceTimes['oneTime']> }} counted
  * @param {string} subject
+ * @param {{ times?: boolean }} [options]
  * @returns {string}
  */
-export function oneTimeWords({ start, end, oneTime }, subject) {
+export function oneTimeWords({ start, end, oneTime }, subject, { times = true } = {}) {
     const startGiven = oneTime.given === 'start';
-    if (oneTime.shift) return `${subject} has only ${startGiven ? 'a start' : 'an end'} time, so Kvell counts their whole shift, ${spoken(start, end)}.`;
+    if (oneTime.shift) return `${subject} has only ${startGiven ? 'a start' : 'an end'} time, so Kvell counts their whole shift${times ? `, ${spoken(start, end)}` : ''}.`;
     return startGiven
         ? `${subject} has only a start time, ${clock(start)}, and no shift of theirs is then or after, so Kvell counts from then to the end of the day.`
         : `${subject} has only an end time, ${clock(end)}, and no shift of theirs is then or before, so Kvell counts from the start of the day until then.`;
@@ -179,12 +181,13 @@ export function oneTimeWords({ start, end, oneTime }, subject) {
  * R39: the same, from the rules' `oneTimeAbsence` problem, for the day it counts on.
  * @param {Problem} p
  * @param {CenterWords} words
+ * @param {{ times?: boolean }} [options]
  * @returns {string}
  */
-export function oneTimeAbsenceText(p, words) {
+export function oneTimeAbsenceText(p, words, options) {
     /** @type {AbsenceTimes} */
     const counted = { start: /** @type {TimeText} */ (p['start']), end: /** @type {TimeText} */ (p['end']), oneTime: { given: p['given'] === 'end' ? 'end' : 'start', shift: p['shift'] === true } };
-    return oneTimeWords({ ...counted, oneTime: /** @type {NonNullable<AbsenceTimes['oneTime']>} */ (counted.oneTime) }, `Their ${word('absence', words)}`);
+    return oneTimeWords({ ...counted, oneTime: /** @type {NonNullable<AbsenceTimes['oneTime']>} */ (counted.oneTime) }, `Their ${word('absence', words)}`, options);
 }
 
 /**
@@ -349,7 +352,7 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
     const held = (/** @type {DateText} */ date) => isHeld(data?.range, date);
     /** @type {DateText[]} */
     const days = [];
-    /** @type {{ date: DateText, held: Absence }[]} */
+    /** @type {{ date: DateText, held: Absence, counted: Absence }[]} */
     const partly = [];
     /** @type {DateText[]} */
     const unheld = [];
@@ -403,7 +406,7 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
             else if (teacher && !activeOn(teacher, date)) inactiveDays++;
             else if (!held(date)) unheld.push(date);
             else if (covers(clashes.map((a) => asCounted(data, a)), record)) already++;
-            else if (clashes.length) partly.push({ date, held: clashes[0] });
+            else if (clashes.length) partly.push({ date, held: clashes[0], counted: asCounted(data, clashes[0]) });
             else days.push(date);
         }
         // With no day unheld these go unused; a day unheld has set them (the request's own days, or the earlier one's).
@@ -413,7 +416,7 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
         // Names the row it clashes with, as the absence records list it, where Change and Remove are (U9).
         for (const p of partly) {
             general(
-                `${shortDate(p.date)}: ${nameOf(data, p.held.teacherId)} already has ${aWord('absence', words)} recorded (${timesPhrase(p.held.start, p.held.end)}). Please change that one, or the times here.`
+                `${shortDate(p.date)}: ${nameOf(data, p.held.teacherId)} already has ${aWord('absence', words)} recorded (${timesPhrase(p.counted.start, p.counted.end)}${p.counted === p.held ? '' : ', as Kvell counts its one time'}). Please change that one, or the times here.`
             );
         }
         // Every open day already recorded (an Accept whose request alone failed, say): only the request is marked accepted.

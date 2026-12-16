@@ -291,7 +291,18 @@ describe('home', () => {
         ];
         const el = render(data);
         expect(rowsOf(el, 'out').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
-            ['Ben Sample', '7:00 AM to 12:00 PM. Their absence has only an end time, so Kvell counts their whole shift, 7:00 AM to 12:00 PM. Confirm or fix its times in Time off.']
+            ['Ben Sample', '7:00 AM to 12:00 PM. Their absence has only an end time, so Kvell counts their whole shift. Confirm or fix its times in Time off.']
+        ]);
+    });
+
+    test('SHOW-176 R39 one counted wholly outside the day\'s hours shows no times backwards or cut away, only how Kvell counts it', async () => {
+        // Open 7:00 to 18:00. From 18:30 with no shift after, or until 6:30 with none before.
+        const row = (a) => rowsOf(render(smallCenter({ absences: [a] })), 'out').map((r) => r.querySelector('.kv-row-what span').textContent);
+        expect(row(absent('t-ben', '18:30', null))).toEqual([
+            'Their absence has only a start time, 6:30 PM, and no shift of theirs is then or after, so Kvell counts from then to the end of the day. Confirm or fix its times in Time off.'
+        ]);
+        expect(row(absent('t-ben', null, '06:30'))).toEqual([
+            'Their absence has only an end time, 6:30 AM, and no shift of theirs is then or before, so Kvell counts from the start of the day until then. Confirm or fix its times in Time off.'
         ]);
     });
 

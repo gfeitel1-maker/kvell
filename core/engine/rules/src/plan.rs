@@ -100,6 +100,8 @@ pub struct Ctx {
     programs_by_id: KeyMap<Value>,
     pub running: Vec<Entry>,
     pub running_by_id: KeyMap<usize>,
+    /// R39: each teacher's shifts that day, in minutes, as the day placed them before any absence.
+    shifts: KeyMap<Vec<(i32, i32)>>,
 }
 
 /// Where a teacher is in one slot.
@@ -521,6 +523,7 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         programs_by_id: KeyMap::new(),
         running: Vec::new(),
         running_by_id: KeyMap::new(),
+        shifts: KeyMap::new(),
     };
     // R37: availability places nobody, so the blocks that place someone are kept apart.
     for (i, b) in ctx.all_blocks.iter().enumerate() {
@@ -1227,38 +1230,29 @@ pub enum Counted {
     Unusable(&'static str),
 }
 
-/// R39 (D174): a teacher's shifts that day, in minutes: their usual blocks that place them (every kind
-/// but availability, R37) applying that day with usable times, joined where they overlap or meet, so
-/// each shift is a working stretch with time off on either side. None on a closed day, and none for a
-/// teacher inactive that day, whose blocks count for nothing (R5).
+/// R39 (D174): a teacher's shifts that day, in minutes: each stretch the day places them anywhere (a
+/// room, a special program, a break, planning or on shift, by their usual blocks or their covers), before
+/// any absence, joined where they meet, so a shift has time off on either side. So shifts already leave
+/// out what the plan leaves out: blocks cut to a special day's hours (R2a), a room inactive or closed
+/// that day (R12), a closed day but for a special program's covers (R2, R30), an inactive teacher (R5).
 pub fn shifts(ctx: &Ctx, teacher_id: &Value) -> Vec<(i32, i32)> {
-    let active = ctx
-        .teachers
-        .iter()
-        .any(|t| t.id.same(teacher_id) && t.active);
-    if ctx.closed || !active {
-        return Vec::new();
-    }
-    let mut times: Vec<(i32, i32)> = applying_blocks(ctx, teacher_id)
-        .into_iter()
-        .map(|b| &ctx.all_blocks[b].rec)
-        .filter(|rec| check_times(&rec.get("start"), &rec.get("end")).is_none())
-        .map(|rec| {
-            (
-                to_minutes(&rec.get("start")).unwrap_or(0),
-                to_minutes(&rec.get("end")).unwrap_or(0),
-            )
-        })
-        .collect();
-    sort_by(&mut times, |a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
-    let mut joined: Vec<(i32, i32)> = Vec::new();
-    for (from, to) in times {
-        match joined.last_mut() {
-            Some(last) if from <= last.1 => last.1 = last.1.max(to),
-            _ => joined.push((from, to)),
+    ctx.shifts.get(teacher_id).cloned().unwrap_or_default()
+}
+
+/// The stretches of a teacher's day where they are placed, in minutes.
+fn placed_stretches(slots: &[Place]) -> Vec<(i32, i32)> {
+    let mut out: Vec<(i32, i32)> = Vec::new();
+    for (i, place) in slots.iter().enumerate() {
+        if place.kind == Kind::None {
+            continue;
+        }
+        let (from, to) = (i as i32 * SLOT_MINUTES, (i as i32 + 1) * SLOT_MINUTES);
+        match out.last_mut() {
+            Some(last) if last.1 == from => last.1 = to,
+            _ => out.push((from, to)),
         }
     }
-    joined
+    out
 }
 
 /// R3, R11, R39: how an absence counts that day. One with only a start takes the shift that start falls
@@ -1289,8 +1283,9 @@ pub fn absence_counted(ctx: &Ctx, absence: &Value) -> Counted {
     }
     let day = 24 * 60;
     if (start_given && at >= day) || (!start_given && at <= 0) {
-        // From midnight at the day's end, or until midnight at its start: no time at all.
-        return Counted::Unusable("endNotAfterStart");
+        // A start at midnight at the day's end, or an end at midnight at its start, is no time to
+        // begin or end an absence that day.
+        return Counted::Unusable("notATime");
     }
     let shifts = shifts(ctx, &absence.get("teacherId"));
     let found = if start_given {
@@ -1621,6 +1616,8 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
         let usual_here = slots[i].clone();
         slots[i] = place_from_covers(ctx, &teacher_id, here, i, usual_here);
     }
+    // R39: the teacher's shifts, as the day places them before any absence.
+    ctx.shifts.set(teacher_id.clone(), placed_stretches(&slots));
     // R3: an absence removes the teacher from everything for its time.
     let absences: Vec<Value> = ctx
         .absences
@@ -1648,6 +1645,10 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
                 start_given,
             } => {
                 // R39 (D174): said, so the admin confirms or fixes the times; never settled silently.
+                // Not for an inactive teacher, placed nowhere (R5): their absences count for nothing.
+                if !active {
+                    continue;
+                }
                 ctx.problem(vec![
                     ("rule", s("R39")),
                     ("kind", s("oneTimeAbsence")),

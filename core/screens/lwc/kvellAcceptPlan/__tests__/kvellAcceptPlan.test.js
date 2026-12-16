@@ -302,4 +302,11 @@ describe('LEAVE-79 a clash with an absence held with one time is judged by the s
         const afternoon = acceptPlan(twoShifts(), { id: 'rq-1' }, { ...DRAFT, startDate: '2026-12-07', ...times('15:00', '16:00') });
         expect(recordedDays(afternoon)).toEqual(['2026-12-07']);
     });
+
+    test('LEAVE-79 a partial clash names the times it counts, never "9:00 AM to ?"', () => {
+        const partly = acceptPlan(twoShifts(), { id: 'rq-1' }, { ...DRAFT, startDate: '2026-12-07', ...times('11:00', '13:00') });
+        expect(partly.errors.map((e) => e.text)).toContainEqual(
+            'Mon, Dec 7: Ana Example already has an absence recorded (7:00 AM to 12:00 PM, as Kvell counts its one time). Please change that one, or the times here.'
+        );
+    });
 });
