@@ -11,7 +11,9 @@ import { checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 
 /** @type {WeakSet<KvellCoverPanel>} */
-const focused = new WeakSet(); // panels that have taken focus once (not a field, so no re-render)
+const focused = new WeakSet(); // panels whose first focus has landed (not a field, so no re-render)
+/** @type {WeakSet<KvellCoverPanel>} */
+const tried = new WeakSet(); // panels that have rendered once and so tried it (likewise)
 // ACT-66: the teachers ticked "Asked, waiting", kept for as long as this window is open (every
 // Assign cover shares it) and never saved, so it is the admin's own note of who they have called.
 /** @type {Set<Id>} */
@@ -483,7 +485,10 @@ export default class KvellCoverPanel extends LightningElement {
         // The template is this component's shadow root, and .body is the list's box (the casts).
         const body = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.body'));
         if (!this.watching && body && typeof ResizeObserver === 'function') {
-            this.watching = new ResizeObserver(() => this.measure());
+            this.watching = new ResizeObserver(() => {
+                this.measure();
+                this.takeFirstFocus(false);
+            });
             this.watching.observe(body);
         }
         if (this.focusNext) {
@@ -492,10 +497,29 @@ export default class KvellCoverPanel extends LightningElement {
             this.focusNext = null;
             target?.focus();
         }
+        this.takeFirstFocus(!tried.has(this));
+        tried.add(this);
+    }
+
+    /**
+     * SHOW-32: the panel opens with focus on Find, else on Collapse, by mouse or by keyboard. Opened in
+     * place, it first renders before the grid has drawn the place it goes (its slot, beside the chosen
+     * stretch), where nothing can take focus; and the stretch's own button, which held focus, is then
+     * drawn anew. So focus is tried at the first render, then at later renders and when the grid lays
+     * the panel out (its list's box changes size) until it lands; after the first try only while
+     * focus is nowhere (on the page itself), so it never takes focus from anything the admin moved to.
+     * @param {boolean} first whether this is the first render's try
+     */
+    takeFirstFocus(first) {
         if (focused.has(this)) return;
-        focused.add(this);
         // The template is this component's shadow root, and Find and Collapse/Close are a box and a button (the casts, all three).
-        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-find]') ?? /** @type {ShadowRoot} */ (this.template).querySelector('[data-close]'))?.focus({ preventScroll: true });
+        const root = /** @type {ShadowRoot} */ (this.template);
+        const target = /** @type {HTMLElement | null} */ (root.querySelector('[data-find]') ?? root.querySelector('[data-close]'));
+        if (!target) return;
+        const nowhere = !document.activeElement || document.activeElement === document.body;
+        if (!first && !nowhere) return;
+        target.focus({ preventScroll: true });
+        if (root.activeElement === target) focused.add(this);
     }
 
     /** @param {{ currentTarget: { dataset: { coverId: Id } } }} event a cover's Remove: it asks first, in the cover's row */

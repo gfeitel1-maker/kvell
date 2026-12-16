@@ -171,6 +171,67 @@ describe('assign cover panel focus', () => {
         document.body.appendChild(covers);
         expect(covers.shadowRoot.activeElement).toBe(covers.shadowRoot.querySelector('[data-close]'));
     });
+
+    // Opened in place, the panel first renders before the grid has drawn its slot, where nothing can
+    // take focus (by mouse or by keyboard, the stretch's button is then drawn anew): its first try fails.
+    // Where focus is, in words (an element in a failed expect can't be reported between Jest's workers).
+    const focusIn = (el) => {
+        const a = el.shadowRoot.activeElement;
+        return a ? (a.hasAttribute('data-find') ? 'Find' : a.hasAttribute('data-close') ? 'Collapse' : a.tagName) : 'nothing in the panel';
+    };
+    const page = (away) => (document.activeElement === document.body ? 'the page itself' : document.activeElement === away ? 'elsewhere' : document.activeElement?.tagName);
+
+    function openedBeforeItsPlace(prepare = () => {}) {
+        const watched = [];
+        global.ResizeObserver = class {
+            constructor(callback) {
+                this.callback = callback;
+            }
+            observe() {
+                watched.push(this.callback);
+            }
+            disconnect() {}
+        };
+        const real = HTMLElement.prototype.focus;
+        let tries = 0;
+        const focus = jest.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (...args) {
+            tries += 1;
+            if (tries > 1) real.apply(this, args);
+        });
+        prepare();
+        const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00' });
+        return { el, watched, focus };
+    }
+
+    test('SHOW-32 when its first try can\'t land, Find takes focus once the grid lays the panel out, by mouse or by keyboard', () => {
+        const { el, watched, focus } = openedBeforeItsPlace();
+        try {
+            expect([focusIn(el), page()]).toEqual(['nothing in the panel', 'the page itself']);
+            watched[0]();
+            expect(focusIn(el)).toBe('Find');
+            // Once it has landed, never again: moved elsewhere, it stays there.
+            el.shadowRoot.querySelector('[data-close]').focus();
+            watched[0]();
+            expect(focusIn(el)).toBe('Collapse');
+        } finally {
+            focus.mockRestore();
+            delete global.ResizeObserver;
+        }
+    });
+
+    test('SHOW-32 a later try never takes focus from where the admin has moved to', () => {
+        const away = document.createElement('button');
+        const { el, watched, focus } = openedBeforeItsPlace(() => document.body.appendChild(away));
+        try {
+            away.focus();
+            watched[0]();
+            expect([page(away), focusIn(el)]).toEqual(['elsewhere', 'nothing in the panel']);
+        } finally {
+            focus.mockRestore();
+            delete global.ResizeObserver;
+            away.remove();
+        }
+    });
 });
 
 describe('ACT-18 who is covering, and removing a cover', () => {
