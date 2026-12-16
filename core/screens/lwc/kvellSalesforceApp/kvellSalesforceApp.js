@@ -25,6 +25,8 @@ const READ_ALL_EVERY = 120000; // how long after All locations was read it is re
 const READ_ONE_WITHIN = 30000; // one that takes longer can't be read, so the rest are
 // ACCESS-47, as KvellLocations.NONE_TO_OPEN.
 const NONE_TO_OPEN = "You don't have access to Kvell. Please ask whoever manages it at your center.";
+/** SETUP-101: said, beside "Saved.", when the list can't be read again after a change saved. */
+const AFTER_SAVE_UNREAD = "Who can open it couldn't be read again. Open this section again to see it.";
 const LAST_LOCATION = 'kvell.location'; // where this browser remembers the location last shown (SHOW-138)
 
 /**
@@ -593,21 +595,27 @@ export default class KvellSalesforceApp extends LightningElement {
         if (!this.isStale(event)) this.readAccess();
     }
 
-    /** Asked, and answered by the newest asking: an older answer landing late changes nothing. */
-    async readAccess() {
-        let last = this.askAccess();
+    /**
+     * Asked, and answered by the newest asking: an older answer landing late changes nothing. `saved`:
+     * read again after a change saved, so the list held is from before it.
+     * @param {boolean} [saved]
+     */
+    async readAccess(saved = false) {
+        let last = this.askAccess(saved);
         this.accessRead = last;
         for (await last; last !== this.accessRead; await last) last = this.accessRead;
     }
 
-    async askAccess() {
+    /** @param {boolean} saved */
+    async askAccess(saved) {
         const { here } = this;
         const ticket = ++this.accessTicket;
         let access;
         try {
             access = await whoCanOpen({ locationId: here.id });
         } catch (e) {
-            access = { ...this.access, error: messageOf(e) };
+            // SETUP-101: after a change saved, the list held is from before it, so it isn't shown beside "Saved.".
+            access = saved ? { error: AFTER_SAVE_UNREAD } : { ...this.access, error: messageOf(e) };
         }
         if (here === this.here && ticket === this.accessTicket) this.access = access;
     }
@@ -663,7 +671,7 @@ export default class KvellSalesforceApp extends LightningElement {
         this.queue = this.saver.save(change, { begin, seen: this.seen }).then(
             async (result) => {
                 // Read again before the answer, so the screen goes from one to the other (SETUP-101).
-                if (change.type === 'whoOpens' && here === this.here) await this.readAccess();
+                if (change.type === 'whoOpens' && here === this.here) await this.readAccess(Boolean(result?.ok));
                 said(result);
             },
             // Whatever went wrong is said and answered, and the tab goes on looking for changes.

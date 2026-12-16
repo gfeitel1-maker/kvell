@@ -928,6 +928,28 @@ describe('who can open this location', () => {
         expect(door.history.at(-1).label).toBe('Stopped letting Casey Example open Birch Example');
     });
 
+    // Rust-plan follow-up 13: a change saved and the list then not read again kept the list as it was
+    // before, so "Saved." stood beside a box showing the change undone.
+    test('SETUP-101 a change saved whose list can\'t be read again says so, never "Saved." beside the list as it was before', async () => {
+        door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Casey Example' } });
+        const el = await opened();
+        await start(el);
+        await pick(el, who(el).querySelector('[value="chosen"]'), true);
+        whoCanOpen.mockRejectedValueOnce(new Error('The connection dropped.'));
+        await pick(el, who(el).querySelector('[data-id="u3"]'), true);
+        expect(door.history.at(-1).label).toBe('Let Casey Example open Birch Example');
+        const boxes = people(el).filter(([id]) => id === 'u3');
+        expect([who(el).querySelector('[role="status"]').textContent, boxes.map(([, checked]) => checked)]).not.toEqual(['Saved.', [false]]);
+        expect(who(el).querySelector('[role="alert"]').textContent).toBe("Who can open it couldn't be read again. Open this section again to see it.");
+        expect([who(el).querySelector('[role="status"]').textContent, people(el)]).toEqual(['Saved.', []]);
+        // Opened again, the list is read, the change in it.
+        setup(el).querySelector('[data-section="words"]').click();
+        await settle(4);
+        await start(el);
+        expect(people(el).find(([id]) => id === 'u3')).toEqual(['u3', true, false]);
+        expect(who(el).querySelector('[role="alert"]')).toBe(null);
+    });
+
     test('SETUP-101 of two answers about who can open it, the one asked for last stands, whichever lands last', async () => {
         const el = await opened();
         const answers = [];
