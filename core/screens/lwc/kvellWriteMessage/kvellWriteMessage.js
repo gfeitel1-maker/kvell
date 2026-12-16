@@ -9,7 +9,7 @@ import {
     FIELDS, ownMessages, fieldsIn, isField, formFields, checkWriting, checkWritten, writeMessages, teachersInRoom, fill, fillLine, standardValues
 } from 'c/kvellMessages';
 import { readyMade } from 'c/kvellChangeWords';
-import { sortPlaces } from 'c/coveragePlaces';
+import { sortPlaces, NO_NAME } from 'c/coveragePlaces';
 import { keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, failedWords } from 'c/kvellSaveTracker';
 import { hasErrors, summaryWords } from 'c/kvellFieldErrors';
@@ -165,7 +165,7 @@ export default class KvellWriteMessage extends LightningElement {
         const chosen = /** @type {Form} */ (this.form).templateId;
         return [
             { value: BLANK, label: `A blank ${word('message', this.words)}`, selected: chosen === BLANK },
-            ...ownMessages(this.records).map((/** @type {Template} */ t) => ({ value: t.id, label: String(t.name ?? '').trim() || '(no name)', selected: chosen === t.id }))
+            ...ownMessages(this.records).map((/** @type {Template} */ t) => ({ value: t.id, label: String(t.name ?? '').trim() || NO_NAME, selected: chosen === t.id }))
         ];
     }
 
@@ -180,7 +180,7 @@ export default class KvellWriteMessage extends LightningElement {
     get teacherRows() {
         // Drawn only with a form (hasData) (the cast).
         const on = new Set(/** @type {Form} */ (this.form).teacherIds);
-        return this.teachers.map((t) => ({ id: t.id, name: String(t.name ?? '').trim() || '(no name)', checked: on.has(t.id) }));
+        return this.teachers.map((t) => ({ id: t.id, name: String(t.name ?? '').trim() || NO_NAME, checked: on.has(t.id) }));
     }
 
     get chosenLine() {
@@ -195,7 +195,7 @@ export default class KvellWriteMessage extends LightningElement {
 
     get roomChoices() {
         const rooms = sortPlaces((this.records?.rooms ?? []).filter((r) => r.active !== false));
-        return [{ value: '', label: `Add a ${word('room', this.words)}'s ${word('teachers', this.words)}…` }, ...rooms.map((r) => ({ value: r.id, label: String(r.name ?? '').trim() || '(no name)' }))];
+        return [{ value: '', label: `Add a ${word('room', this.words)}'s ${word('teachers', this.words)}…` }, ...rooms.map((r) => ({ value: r.id, label: String(r.name ?? '').trim() || NO_NAME }))];
     }
 
     get roomLabel() {
@@ -271,8 +271,8 @@ export default class KvellWriteMessage extends LightningElement {
         const first = this.teachers.find((t) => f.teacherIds.includes(t.id));
         const teacher = first ?? { name: 'Ana Example' };
         const values = { ...f.values, ...standardValues(this.records, teacher, f.date) };
-        // A teacher with no name is "(no name)", as in the list of teachers.
-        return { who: first ? String(first.name ?? '').trim() || '(no name)' : '', subject: fillLine(f.subject, values), body: fill(f.body, values) };
+        // SHOW-8: a teacher with no name is "(no name)", as in the list of teachers.
+        return { who: first ? String(first.name ?? '').trim() || NO_NAME : '', subject: fillLine(f.subject, values), body: fill(f.body, values) };
     }
 
     get previewLabel() {
@@ -344,7 +344,7 @@ export default class KvellWriteMessage extends LightningElement {
         // Fired only from the panel, drawn with a form (hasData) (the casts in this method).
         const day = this.usesDay && /** @type {Form} */ (this.form).date ? /** @type {Form} */ (this.form).date : null;
         const ids = teachersInRoom(this.records, roomId, { day, today: this.today });
-        const room = String((this.records?.rooms ?? []).find((r) => r.id === roomId)?.name ?? '').trim() || '(no name)';
+        const room = String((this.records?.rooms ?? []).find((r) => r.id === roomId)?.name ?? '').trim() || NO_NAME;
         const added = ids.filter((/** @type {Id} */ id) => !/** @type {Form} */ (this.form).teacherIds.includes(id));
         this.set({ teacherIds: [.../** @type {Form} */ (this.form).teacherIds, ...added] });
         const when = day ? ` on ${longDate(day)}` : '';
