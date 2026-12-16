@@ -22,8 +22,9 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    - A change to what is saved: `KvellDoor` (Apex) and `core/door/memoryDoor.js` together. A change to
      one is a change to both. Both answer every case in `core/door/cases/staticresources/KvellDoorCases.json`
      (`KvellDoorCasesTest` in Apex, `scripts/memoryDoor.test.js` in Jest): a new behaviour of the door is a new case there.
-     Each case also needs its own method in `KvellDoorCasesTest` (`caseNN` playing case NN - 1) and the count it
-     asserts raised; `salesforce/doorCases.test.js` fails until both match.
+     Each case also needs its own `@IsTest` method in `KvellDoorCasesTest` (`caseNN` playing case NN - 1), and the
+     count it asserts is kept equal to the number of cases, when a case is added or removed;
+     `salesforce/doorCases.test.js` fails until both match.
    - A new kind of record or field: `salesforce/force-app/main/default/objects/`, the Kvell Admin
      permission set, and the Kvell file (FILE statements), so a move between parts keeps it.
    - Anything a part can't do yet: write it in that part's sheet ("What doesn't work here") and in
