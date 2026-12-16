@@ -392,6 +392,26 @@ describe('ACT-18 who is covering, and removing a cover', () => {
                 expect(closed).toHaveBeenCalledTimes(1);
             });
     });
+
+    // Rust-plan follow-up 16: the question held focus, and a reload took its cover away.
+    test('SHOW-24 a Remove question holding focus, taken away by a reload, leaves focus in Assign cover, so Escape still works', async () => {
+        const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' });
+        el.covers = covers;
+        const closed = jest.fn();
+        el.addEventListener('close', closed);
+        const q = (s) => el.shadowRoot.querySelector(s);
+        await flush();
+        q('[data-action="ask-remove"][data-cover-id="c1"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement === q('[data-action="remove"][data-cover-id="c1"]')).toBe(true);
+        el.covers = covers.filter((c) => c.id !== 'c1'); // removed in another window, then read again
+        await flush();
+        await flush();
+        const on = el.shadowRoot.activeElement;
+        expect([on === null, on === q('[data-find]') || on === q('[data-close]')]).toEqual([false, true]);
+        on.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe('SHOW-32 Assign cover as in the approved Option B (D80, U2)', () => {

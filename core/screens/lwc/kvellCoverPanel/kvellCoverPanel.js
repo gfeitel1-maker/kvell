@@ -117,6 +117,8 @@ export default class KvellCoverPanel extends LightningElement {
     confirming = null; // the cover whose Remove is being asked about
     /** @type {string | null} */
     focusNext = null; // where focus goes after the next render
+    /** @type {HTMLElement | null} */
+    lastFocused = null; // what last had focus here, to keep focus here when a redraw takes it away (SHOW-24)
     marking = false; // "It's fine: fewer children" is open, asking for which times
     fineDraft = { start: '', end: '', note: '' }; // what is typed there
     fineError = ''; // why those times can't be used
@@ -522,6 +524,7 @@ export default class KvellCoverPanel extends LightningElement {
             });
             this.watching.observe(body);
         }
+        this.keepFocusIn();
         if (this.focusNext) {
             // The template is this component's shadow root, and focusNext names a field or a button (the casts).
             const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusNext));
@@ -594,6 +597,25 @@ export default class KvellCoverPanel extends LightningElement {
         const id = event.currentTarget.dataset.coverId;
         this.confirming = id;
         this.focusNext = `[data-action="remove"][data-cover-id="${id}"]`;
+    }
+
+    /** @param {FocusEvent} event focus arriving anywhere in the panel */
+    handleFocusIn(event) {
+        this.lastFocused = /** @type {HTMLElement} */ (event.target);
+    }
+
+    /**
+     * SHOW-24: what held focus here taken away by a redraw (a Remove question about a cover or a mark
+     * gone since, after a reload) leaves focus on Find, else Collapse, never on the page, so Escape
+     * still works. Only when focus is on the page itself: anywhere else, it was moved on purpose.
+     */
+    keepFocusIn() {
+        const was = this.lastFocused;
+        if (!was || was.isConnected || this.focusNext || focusedNow()) return;
+        this.lastFocused = null;
+        // The template is this component's shadow root, and Find and Collapse/Close are a box and a button (the casts, all three).
+        const root = /** @type {ShadowRoot} */ (this.template);
+        /** @type {HTMLElement | null} */ (root.querySelector('[data-find]') ?? root.querySelector('[data-close]'))?.focus({ preventScroll: true });
     }
 
     /** Keep sends nothing and puts focus back on that cover's Remove. */
