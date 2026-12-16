@@ -1,6 +1,6 @@
 // The Kvell file (docs/protocol/file.md): saved from one Kvell, read, opened in another, and checked.
 // Salesforce is the in-memory door over invented centers.
-import { saveFile, readFile, openFile, fileWork, FIELD_LIMITS, SALESFORCE_RULES } from 'c/kvellFile';
+import { saveFile, readFile, openFile, fileWork, FIELD_LIMITS, SALESFORCE_RULES, LISTS } from 'c/kvellFile';
 import { toRecordFields } from 'c/kvellRecords';
 import { memoryDoor } from 'kvell-door/memoryDoor';
 import { recordsOf } from 'kvell-test/asRecords';
@@ -251,7 +251,10 @@ describe('FILE-4 reading a Kvell file', () => {
         ['a message with no status', (f) => delete f.records.messages[0].status],
         ['a message with no teacher', (f) => delete f.records.messages[0].teacherId],
         ['the center closing when it opens', (f) => Object.assign(f.records.center, { openTime: '09:00', closeTime: '09:00' })],
-        ['the center\'s hours not on five minutes', (f) => Object.assign(f.records.center, { openTime: '07:02', closeTime: '18:00' })]
+        ['the center\'s hours not on five minutes', (f) => Object.assign(f.records.center, { openTime: '07:02', closeTime: '18:00' })],
+        // Salesforce trims a text's spaces, tabs and line breaks as it saves (tried on the org): text of nothing else is blank.
+        ['a special program\'s place of spaces only, and no room', (f) => Object.assign(f.records.programs[0], { roomId: null, place: ' \t\n ' })],
+        ['the center\'s time zone of spaces only', (f) => (f.records.center.timeZone = '   ')]
     ])('FILE-4 %s, which Salesforce refuses, is refused whole', async (name, change) => {
         expect(await broken(change)).toThrow(DAMAGED);
     });
@@ -305,6 +308,19 @@ describe('FILE-4 reading a Kvell file', () => {
         }
     );
 
+    test('FILE-4 a special program with a room and a place of spaces only reads: Salesforce saves that place as none', async () => {
+        const file = copy((await saved()).file);
+        Object.assign(file.records.programs[0], { roomId: file.records.rooms[0].ref, place: '   ' });
+        expect(readFile(JSON.stringify(file)).records.programs[0].place).toBe('   ');
+    });
+
+    test('FILE-4 two absence reasons too long are counted together in one line', async () => {
+        const file = copy((await saved()).file);
+        file.records.center.absenceReasons = ['Sick', 'R'.repeat(81), 'S'.repeat(90)];
+        const read = readFile(JSON.stringify(file));
+        expect([read.records.center.absenceReasons, read.leftOut]).toEqual([['Sick'], ['2 absence reasons were longer than an absence holds (80 characters) and were left out.']]);
+    });
+
     test('FILE-4 an absence reason longer than an absence holds is left out of the center\'s list, and the open says so; the rest stay', async () => {
         const smile = String.fromCodePoint(0x1f600);
         const file = copy((await saved()).file);
@@ -336,7 +352,8 @@ describe('FILE-4 reading a Kvell file', () => {
         const fs = require('fs');
         const path = require('path');
         const objects = path.join(__dirname, '../../../../../salesforce/force-app/main/default/objects');
-        const KIND = { center: 'center', ageGroups: 'ageGroup', rooms: 'room', teachers: 'teacher', requests: 'request', usualBlocks: 'usualBlock', absences: 'absence', programs: 'program', programDays: 'programDay', covers: 'cover', specialDays: 'specialDay', overrides: 'override', messages: 'message', messageTemplates: 'messageTemplate', calendarEvents: 'calendarEvent' };
+        // Every kind of record a file holds, as the reader lists them, so a new one is held to its object too.
+        const KIND = { center: 'center', ...Object.fromEntries(LISTS.map(({ list, kind }) => [list, kind])) };
         const checked = [];
         for (const [list, limits] of Object.entries(FIELD_LIMITS)) {
             for (const [field, limit] of Object.entries(limits)) {

@@ -90,7 +90,7 @@ const READ = [
  * always there first: its kind (kvellRecords), and which of its fields name a record of which list.
  * @type {ListDef[]}
  */
-const LISTS = [
+export const LISTS = [
     { list: 'ageGroups', kind: 'ageGroup', refs: {}, named: 'An age group' },
     { list: 'rooms', kind: 'room', refs: {}, many: { ageGroupIds: 'ageGroups' }, named: 'A room' },
     { list: 'teachers', kind: 'teacher', refs: {}, named: 'A teacher' },
@@ -238,12 +238,19 @@ function undated(record, key) {
     return list.length - dates.length;
 }
 
+/**
+ * Blank as Salesforce saves it: it trims a text's spaces, tabs and line breaks at both ends (tried on the
+ * org: a program's place of spaces is saved as none), so text of nothing else is blank. Other characters
+ * below the space count the same, as Java's trim treats them (not tried).
+ * @type {(v: unknown) => boolean}
+ */
+const emptyAsSaved = (v) => isBlank(v) || (typeof v === 'string' && [...v].every((c) => c.charCodeAt(0) <= 32));
 /** @type {(v: unknown) => boolean} a time not on five minutes, as Salesforce's On_Five_Minutes rules: a blank one is on */
-const offFive = (v) => !isBlank(v) && Number(String(v).slice(3)) % 5 !== 0;
+const offFive = (v) => !emptyAsSaved(v) && Number(String(v).slice(3)) % 5 !== 0;
 /** @type {(start: unknown, end: unknown) => boolean} both times there and the end not after the start */
-const notAfter = (start, end) => !isBlank(start) && !isBlank(end) && String(end) <= String(start);
+const notAfter = (start, end) => !emptyAsSaved(start) && !emptyAsSaved(end) && String(end) <= String(start);
 /** @type {(a: unknown, b: unknown) => boolean} one there and not the other */
-const oneOf = (a, b) => isBlank(a) !== isBlank(b);
+const oneOf = (a, b) => emptyAsSaved(a) !== emptyAsSaved(b);
 
 /**
  * FILE-4 (rust-plan follow-up 11): what Salesforce itself asks of a record the open writes, list by
@@ -261,7 +268,7 @@ export const SALESFORCE_RULES = {
     },
     ageGroups: {
         needs: ['childrenPerTeacher'],
-        rules: { Ratio_At_Least_One: (r) => Number(r.childrenPerTeacher) < 1 || (!isBlank(r.napChildrenPerTeacher) && Number(r.napChildrenPerTeacher) < 1) }
+        rules: { Ratio_At_Least_One: (r) => Number(r.childrenPerTeacher) < 1 || (!emptyAsSaved(r.napChildrenPerTeacher) && Number(r.napChildrenPerTeacher) < 1) }
     },
     rooms: {
         needs: ['childCount'],
@@ -280,13 +287,13 @@ export const SALESFORCE_RULES = {
         needs: ['teacherId', 'kind', 'start', 'end'],
         rules: {
             // A block with no repeat is weekly, Salesforce's default.
-            Dates_Needed: (r) => r.repeats === 'dates' && isBlank(r.dates),
+            Dates_Needed: (r) => r.repeats === 'dates' && emptyAsSaved(r.dates),
             End_After_Start: (r) => notAfter(r.start, r.end),
             On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end),
-            Room_Needed: (r) => r.kind === 'room' && isBlank(r.roomId),
-            Room_Only_For_Room: (r) => r.kind !== 'room' && !isBlank(r.roomId),
-            Until_After_From: (r) => !isBlank(r.effectiveFrom) && !isBlank(r.effectiveUntil) && String(r.effectiveUntil) < String(r.effectiveFrom),
-            Weekday_Needed: (r) => r.repeats !== 'dates' && isBlank(r.weekday)
+            Room_Needed: (r) => r.kind === 'room' && emptyAsSaved(r.roomId),
+            Room_Only_For_Room: (r) => r.kind !== 'room' && !emptyAsSaved(r.roomId),
+            Until_After_From: (r) => !emptyAsSaved(r.effectiveFrom) && !emptyAsSaved(r.effectiveUntil) && String(r.effectiveUntil) < String(r.effectiveFrom),
+            Weekday_Needed: (r) => r.repeats !== 'dates' && emptyAsSaved(r.weekday)
         }
     },
     absences: {
@@ -301,7 +308,7 @@ export const SALESFORCE_RULES = {
         needs: ['start', 'end'],
         rules: {
             End_After_Start: (r) => notAfter(r.start, r.end),
-            Need_One_Way: (r) => !isBlank(r.ageGroupId) && (!isBlank(r.staffNeeded) || isBlank(r.childCount) || Number(r.childCount) < 1),
+            Need_One_Way: (r) => !emptyAsSaved(r.ageGroupId) && (!emptyAsSaved(r.staffNeeded) || emptyAsSaved(r.childCount) || Number(r.childCount) < 1),
             On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end),
             Room_Or_Place: (r) => !oneOf(r.roomId, r.place)
         }
@@ -311,7 +318,7 @@ export const SALESFORCE_RULES = {
         rules: {
             End_After_Start: (r) => notAfter(r.start, r.end),
             On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end),
-            Repeat_After_Date: (r) => !isBlank(r.repeatUntil) && String(r.repeatUntil) <= String(r.date)
+            Repeat_After_Date: (r) => !emptyAsSaved(r.repeatUntil) && String(r.repeatUntil) <= String(r.date)
         }
     },
     covers: {
@@ -326,10 +333,10 @@ export const SALESFORCE_RULES = {
         needs: ['date'],
         rules: {
             Close_After_Open: (r) => notAfter(r.openTime, r.closeTime),
-            Closed_Or_Times: (r) => r.closed === true && (!isBlank(r.openTime) || !isBlank(r.closeTime)),
+            Closed_Or_Times: (r) => r.closed === true && (!emptyAsSaved(r.openTime) || !emptyAsSaved(r.closeTime)),
             On_Five_Minutes: (r) => offFive(r.openTime) || offFive(r.closeTime),
-            Repeat_After_Date: (r) => !isBlank(r.repeatUntil) && String(r.repeatUntil) <= String(r.date),
-            Something_To_Change: (r) => r.closed !== true && isBlank(r.openTime) && isBlank(r.closeTime)
+            Repeat_After_Date: (r) => !emptyAsSaved(r.repeatUntil) && String(r.repeatUntil) <= String(r.date),
+            Something_To_Change: (r) => r.closed !== true && emptyAsSaved(r.openTime) && emptyAsSaved(r.closeTime)
         }
     },
     overrides: {
@@ -342,7 +349,7 @@ export const SALESFORCE_RULES = {
 /** @type {(list: 'center' | ListName, record: Fields) => boolean} */
 function breaksSalesforce(list, record) {
     const { needs = [], rules = {} } = SALESFORCE_RULES[list] ?? {};
-    return needs.some((field) => isBlank(record[field])) || Object.values(rules).some((breaks) => breaks(record));
+    return needs.some((field) => emptyAsSaved(record[field])) || Object.values(rules).some((breaks) => breaks(record));
 }
 
 /**
