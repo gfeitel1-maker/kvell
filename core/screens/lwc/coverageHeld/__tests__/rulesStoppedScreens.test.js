@@ -3,7 +3,9 @@ import KvellApp from 'c/kvellApp';
 import KvellRoomWeek from 'c/kvellRoomWeek';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import KvellCalendar from 'c/kvellCalendar';
-import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import KvellPrintPlan from 'c/kvellPrintPlan';
+import { summarySheet, planText } from 'c/kvellPrintDay';
+import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 import { clearPage } from 'kvell-test/testSupport';
 
 // Every name here is invented (core/preview/testCenters). While `mockStopped` is set, every plan asked
@@ -46,6 +48,15 @@ afterEach(() => {
 });
 
 describe('ACT-2 the rules stopping is said as such, and the screens are drawn again once they are back', () => {
+    test('ACT-2 SETUP-76 the Daily summary drawn while the rules have stopped says to reload, never that it is loading or to check the hours', async () => {
+        mockStopped = true;
+        const print = mount('c-kvell-print-plan', KvellPrintPlan, { data: data(), today: MONDAY, which: 'summary' });
+        await flush();
+        expect(print.shadowRoot.querySelector('.note').textContent).toBe(STOPPED);
+        expect(summarySheet(data(), TUESDAY, MONDAY).note).toBe(STOPPED);
+        expect(planText(data(), MONDAY, 'summary').text).toBe(`Day summary · Mon, Dec 7\nMon, Dec 7, 2026\n\n${STOPPED}`);
+    });
+
     test('ACT-2 Coverage, a room\'s week, a teacher\'s week and the week say to reload, then show the day once the rules are back', async () => {
         mockStopped = true;
         const app = mount('c-kvell-app', KvellApp, { data: data(), today: MONDAY });

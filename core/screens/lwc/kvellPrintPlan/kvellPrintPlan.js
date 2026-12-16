@@ -43,7 +43,7 @@ export default class KvellPrintPlan extends LightningElement {
         if (!this.isSummary) return null;
         const s = summarySheet(this.data, this.date || this.today, this.today);
         if (!s || s.note) return s;
-        // A day with its sheet: one still loading or closed always says why in its note (never empty).
+        // A day with its sheet: one still loading, closed or not plannable always says why in its note (never empty).
         const full = /** @type {Extract<typeof s, { covers: unknown }>} */ (s);
         return {
             ...full,
