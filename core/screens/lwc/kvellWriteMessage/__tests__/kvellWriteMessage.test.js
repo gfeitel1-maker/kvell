@@ -73,6 +73,36 @@ describe('MSG-48 Write a message: a ready-made message or a blank one, teachers,
     });
 });
 
+describe('SHOW-8 MSG-48 Write a message says a teacher or a room with no name as "(no name)", as its lists do', () => {
+    const nameless = () => {
+        const data = center();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ana' ? { ...t, name: undefined } : t.id === 't-ben' ? { ...t, name: '  ' } : t));
+        data.rooms = [...data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, name: '' } : r)), { id: 'r-empty', name: '   ', displayOrder: 3, active: true, childCount: 4, ageGroupIds: ['pre'] }];
+        return data;
+    };
+
+    test('the lists, By room\'s words for a room with teachers and for one with none', async () => {
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        testHost(el, nameless());
+        await flush();
+        expect($$(el, '.who label').map((l) => l.textContent).filter((n) => n === '(no name)')).toHaveLength(2);
+        expect($$(el, 'select[data-action="by-room"] option').map((o) => o.textContent).filter((n) => n === '(no name)')).toHaveLength(2);
+        await setValue(el, '[data-action="by-room"]', 'r-tod', 'change');
+        expect(text(el, '.kv-status')).toBe('Added 2 teachers from (no name).');
+        await setValue(el, '[data-action="by-room"]', 'r-empty', 'change');
+        expect(text(el, '.kv-status')).toBe('No teachers are usually in (no name).');
+    });
+
+    test.each([['t-ana', 'no name at all'], ['t-ben', 'a name of only spaces']])('the preview for %s (%s) is "Preview for (no name)"', async (id) => {
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        testHost(el, nameless());
+        await flush();
+        $(el, `.who input[data-id="${id}"]`).click();
+        await flush();
+        expect(text(el, '.preview .kv-label')).toBe('Preview for (no name)');
+    });
+});
+
 describe('MSG-49 Create makes one draft per teacher, through the door; nothing is sent', () => {
     test('with nothing chosen and no text, nothing is made and each is said', async () => {
         const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
