@@ -4119,6 +4119,144 @@
    ],
    "covers": []
   },
+  "b78318aea4": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "a1",
+     "teacherId": "t-ben",
+     "date": "2026-12-07",
+     "start": "nine",
+     "end": null
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": "09:03"
+    }
+   ],
+   "covers": []
+  },
   "d824dc10b7": {
    "center": {
     "openTime": "07:00",
@@ -19161,14 +19299,212 @@
    }
   },
   {
-   "name": "who is where R3 an absence with only one of its times is refused",
+   "name": "who is where R3 R39 an absence with only one of its times counts as the whole shift it falls in, and is said (D174)",
    "rules": [
-    "R3"
+    "R3",
+    "R39"
    ],
    "ask": "planDay",
    "with": [
     {
      "$center": "c43c53e14e"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 1,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 1,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 1,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "short": 1,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "absent",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     }
+    ],
+    "problems": [
+     {
+      "rule": "R39",
+      "kind": "oneTimeAbsence",
+      "teacherId": "t-ben",
+      "recordId": "a1",
+      "given": "start",
+      "shift": true,
+      "start": "07:00",
+      "end": "18:00"
+     }
+    ]
+   }
+  },
+  {
+   "name": "who is where R11 R39 an absence whose one time isn't a time is still refused and counts for nothing",
+   "rules": [
+    "R11",
+    "R39"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "b78318aea4"
     },
     "2026-12-07"
    ],
@@ -19338,6 +19674,12 @@
       "kind": "notATime",
       "recordKind": "absence",
       "recordId": "a1"
+     },
+     {
+      "rule": "R11",
+      "kind": "notOnFiveMinutes",
+      "recordKind": "absence",
+      "recordId": "a2"
      }
     ]
    }

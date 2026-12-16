@@ -1,12 +1,12 @@
 // @ts-check
-/** @import { Records, Absence, LeaveRequest, Teacher, Id, DateText, TimeText } from 'kvell/types' */
+/** @import { Records, Absence, AbsenceTimes, LeaveRequest, Problem, Teacher, Id, DateText, TimeText } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
-import { isOpenOn, activeOn } from 'c/kvellRules';
+import { isOpenOn, activeOn, planDay } from 'c/kvellRules';
 import { isHeld } from 'c/coverageHeld';
 import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word, aWord } from 'c/kvellWords';
 import { requestReason } from 'c/kvellDates';
-import { isDate, shortDate as dateShown, timeWords, addDays, checkTimes, checkKeptTimes } from 'c/kvellDateTime';
+import { isDate, shortDate as dateShown, timeWords, addDays, checkTimes, checkKeptTimes, clock } from 'c/kvellDateTime';
 
 /**
  * Accepting a time-off request, worked out in plain JavaScript (no Salesforce imports), so the
@@ -87,9 +87,8 @@ export function overlaps(a, b) {
     if ((!a.start && !a.end) || (!b.start && !b.end)) return true;
     // Past the whole-day check, both times are there for what Kvell saves (timeErrors refuses one alone,
     // as Salesforce's Times_Both_Or_Neither does). One alone can still come from the door on one computer
-    // or Cloudflare (memoryDoor doesn't model validation rules) or from before that rule: it compares false
-    // either way, so it misses a part-day overlap (9:00 to blank, then 10:00 to 12:00, is accepted), though
-    // it still clashes with a whole day. The checker can't see this, hence the casts.
+    // or Cloudflare or from before that rule: callers comparing absences read it as it counts first
+    // (asCounted, R39). One whose time can't be read compares false. The checker can't see this, hence the casts.
     return /** @type {TimeText} */ (a.start) < /** @type {TimeText} */ (b.end) && /** @type {TimeText} */ (b.start) < /** @type {TimeText} */ (a.end);
 }
 
@@ -112,14 +111,93 @@ export function covers(held, wanted) {
 }
 
 /**
- * An absence held for that teacher on that day at an overlapping time (never `exceptId`, the one being changed): LEAVE-16.
+ * One time and not the other (R39): an absence Kvell's own screens never save, counted as a shift.
+ * @param {Pick<Absence, 'start' | 'end'>} absence
+ * @returns {boolean}
+ */
+export function hasOneTime(absence) {
+    return Boolean(absence.start) !== Boolean(absence.end);
+}
+
+/**
+ * R39 (D174): how an absence with only one of its two times counts on its day, as the day's plan says it
+ * (its `oneTimeAbsence` problem): the whole shift its time falls in, or, with no shift that way, to the
+ * day's end ("24:00") or from its start ("00:00"). Null for any other absence, and for one the plan
+ * counts for nothing or can't say: a time that can't be read (R11), a closed day, a teacher not on the
+ * list, or the rules not ready.
+ * @param {Records | null | undefined} data
+ * @param {Absence} a
+ * @returns {AbsenceTimes | null}
+ */
+export function countedTimes(data, a) {
+    if (!data || !hasOneTime(a) || !isDate(a.date)) return null;
+    let problem;
+    try {
+        problem = planDay(data, /** @type {DateText} */ (a.date)).problems.find((p) => p.kind === 'oneTimeAbsence' && p['recordId'] === a.id);
+    } catch {
+        return null;
+    }
+    if (!problem) return null;
+    return {
+        start: /** @type {TimeText} */ (problem['start']),
+        end: /** @type {TimeText} */ (problem['end']),
+        oneTime: { given: problem['given'] === 'end' ? 'end' : 'start', shift: problem['shift'] === true }
+    };
+}
+
+/**
+ * R39 (D174): an absence's times as they count, for comparing it: one with only one of its two times as
+ * the whole shift that time falls in (countedTimes); any other as it is, and so is one the plan counts
+ * for nothing.
+ * @template {Absence} A
+ * @param {Records | null | undefined} data
+ * @param {A} a
+ * @returns {A}
+ */
+export function asCounted(data, a) {
+    const counted = countedTimes(data, a);
+    return counted ? { ...a, start: counted.start, end: counted.end } : a;
+}
+
+/**
+ * R39 (D174): what Kvell says of an absence with only one of its two times, as it counts it: the whole
+ * shift that time falls in, or, with no shift that way, to the day's end or from its start. `subject`
+ * names it ("This absence", "Their absence"), in the center's words.
+ * @param {Pick<AbsenceTimes, 'start' | 'end'> & { oneTime: NonNullable<AbsenceTimes['oneTime']> }} counted
+ * @param {string} subject
+ * @returns {string}
+ */
+export function oneTimeWords({ start, end, oneTime }, subject) {
+    const startGiven = oneTime.given === 'start';
+    if (oneTime.shift) return `${subject} has only ${startGiven ? 'a start' : 'an end'} time, so Kvell counts their whole shift, ${spoken(start, end)}.`;
+    return startGiven
+        ? `${subject} has only a start time, ${clock(start)}, and no shift of theirs is then or after, so Kvell counts from then to the end of the day.`
+        : `${subject} has only an end time, ${clock(end)}, and no shift of theirs is then or before, so Kvell counts from the start of the day until then.`;
+}
+
+/**
+ * R39: the same, from the rules' `oneTimeAbsence` problem, for the day it counts on.
+ * @param {Problem} p
+ * @param {CenterWords} words
+ * @returns {string}
+ */
+export function oneTimeAbsenceText(p, words) {
+    /** @type {AbsenceTimes} */
+    const counted = { start: /** @type {TimeText} */ (p['start']), end: /** @type {TimeText} */ (p['end']), oneTime: { given: p['given'] === 'end' ? 'end' : 'start', shift: p['shift'] === true } };
+    return oneTimeWords({ ...counted, oneTime: /** @type {NonNullable<AbsenceTimes['oneTime']>} */ (counted.oneTime) }, `Their ${word('absence', words)}`);
+}
+
+/**
+ * An absence held for that teacher on that day at an overlapping time (never `exceptId`, the one being
+ * changed): LEAVE-16. One held with only one of its two times counts as its shift (R39), from `data`.
  * @param {readonly Absence[] | null | undefined} absences
  * @param {Times & { teacherId: Id | null, date: DateText | null }} record
  * @param {Id | null} [exceptId]
+ * @param {Records | null} [data]
  * @returns {boolean}
  */
-export function alreadyAbsent(absences, record, exceptId = null) {
-    return (absences ?? []).some((a) => (exceptId == null || a.id !== exceptId) && a.teacherId === record.teacherId && a.date === record.date && overlaps(a, record));
+export function alreadyAbsent(absences, record, exceptId = null, data = null) {
+    return (absences ?? []).some((a) => (exceptId == null || a.id !== exceptId) && a.teacherId === record.teacherId && a.date === record.date && overlaps(asCounted(data, a), record));
 }
 
 /** @type {readonly (string | null | undefined)[]} A request with no status (missing or null) is none of them, so new. */
@@ -319,11 +397,12 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
         const theirs = (data?.absences ?? []).filter((a) => a.teacherId === record.teacherId && !gone.has(a.id));
         // Only an Accept loops (a cancel starts at null), and checkDraft has made it give a first day, so a last one.
         for (let date = cancel ? null : record.startDate; date && date <= /** @type {DateText} */ (last); date = addDays(date, 1)) {
-            const clashes = theirs.filter((a) => a.date === date && overlaps(a, record));
+            // R39: one held with only one of its two times clashes as the shift it counts as.
+            const clashes = theirs.filter((a) => a.date === date && overlaps(asCounted(data, a), record));
             if (!isOpenOn(data?.center, date)) closed++; // R34, counted as closed first
             else if (teacher && !activeOn(teacher, date)) inactiveDays++;
             else if (!held(date)) unheld.push(date);
-            else if (covers(clashes, record)) already++;
+            else if (covers(clashes.map((a) => asCounted(data, a)), record)) already++;
             else if (clashes.length) partly.push({ date, held: clashes[0] });
             else days.push(date);
         }

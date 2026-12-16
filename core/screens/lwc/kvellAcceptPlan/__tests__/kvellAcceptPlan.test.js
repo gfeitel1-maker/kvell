@@ -273,3 +273,33 @@ describe('LEAVE-16 an absence clashes with one held for that teacher, that day, 
         expect(alreadyAbsent(held, { teacherId: 't-ana', date: '2026-12-09', ...fields }, exceptId)).toBe(clash);
     });
 });
+
+describe('LEAVE-79 a clash with an absence held with one time is judged by the shift it counts as (R39)', () => {
+    // Ana works 7:00 to 12:00 and 15:00 to 18:00 on Mondays; her absence on Monday, Dec 7 has only a start, 9:00.
+    const twoShifts = () =>
+        data({
+            center: { openWeekdays: [1, 2, 3, 4, 5], openTime: '07:00', closeTime: '18:00', specialDays: [], absenceReasons: ['Sick'] },
+            rooms: [{ id: 'r', name: 'Room', active: true, childCount: 4, ageGroupIds: [] }],
+            usualBlocks: [
+                { id: 'am', teacherId: 't-ana', kind: 'room', roomId: 'r', weekday: 1, start: '07:00', end: '12:00' },
+                { id: 'pm', teacherId: 't-ana', kind: 'room', roomId: 'r', weekday: 1, start: '15:00', end: '18:00' }
+            ],
+            absences: [{ id: 'one', teacherId: 't-ana', date: '2026-12-07', start: '09:00', end: null }]
+        });
+    test.each([
+        ['inside the shift it counts as', '10:00', '11:00', true],
+        ['its own time', '09:00', '09:30', true],
+        ['in the other shift', '15:00', '16:00', false]
+    ])('LEAVE-79 alreadyAbsent: %s', (_, start, end, clash) => {
+        const d = twoShifts();
+        expect(alreadyAbsent(d.absences, { teacherId: 't-ana', date: '2026-12-07', start, end }, null, d)).toBe(clash);
+    });
+
+    test('LEAVE-79 Accept counts a day already recorded when the shift counted takes in the times asked, and records the other shift', () => {
+        const morning = acceptPlan(twoShifts(), { id: 'rq-1' }, { ...DRAFT, startDate: '2026-12-07', ...times('10:00', '11:00') });
+        expect([recordedDays(morning), morning.errors]).toEqual([[], []]);
+        expect(morning.done).toMatch(/1 day already recorded/);
+        const afternoon = acceptPlan(twoShifts(), { id: 'rq-1' }, { ...DRAFT, startDate: '2026-12-07', ...times('15:00', '16:00') });
+        expect(recordedDays(afternoon)).toEqual(['2026-12-07']);
+    });
+});

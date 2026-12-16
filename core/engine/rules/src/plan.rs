@@ -1194,17 +1194,11 @@ pub fn without_absences(
         .iter()
         .filter(|a| a.get("teacherId").same(teacher_id))
     {
-        let (start, end) = (a.get("start"), a.get("end"));
-        if !start.truthy() && !end.truthy() {
-            return Vec::new();
-        }
-        if check_times(&start, &end).is_some() {
-            continue;
-        }
-        let (out, back) = (
-            to_minutes(&start).unwrap_or(0),
-            to_minutes(&end).unwrap_or(0),
-        );
+        let (out, back) = match absence_counted(ctx, a) {
+            Counted::WholeDay => return Vec::new(),
+            Counted::Times(from, to) | Counted::OneTime { from, to, .. } => (from, to),
+            Counted::Unusable(_) => continue,
+        };
         left = left
             .into_iter()
             .flat_map(|(from, to)| [(from, to.min(out)), (from.max(back), to)])
@@ -1212,6 +1206,109 @@ pub fn without_absences(
             .collect();
     }
     left
+}
+
+/// How an absence counts that day (R3, R11, R39), in minutes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Counted {
+    /// No times: the whole day (R3).
+    WholeDay,
+    /// Both times, usable.
+    Times(i32, i32),
+    /// Only one of its two times (R39, D174): the whole shift its time falls in (`shift`), or, with no
+    /// shift that way, from the time to the day's end (a start) or from the day's start to it (an end).
+    OneTime {
+        from: i32,
+        to: i32,
+        shift: bool,
+        start_given: bool,
+    },
+    /// Times that can't be used (R11): the absence counts for nothing, and why.
+    Unusable(&'static str),
+}
+
+/// R39 (D174): a teacher's shifts that day, in minutes: their usual blocks that place them (every kind
+/// but availability, R37) applying that day with usable times, joined where they overlap or meet, so
+/// each shift is a working stretch with time off on either side. None on a closed day, and none for a
+/// teacher inactive that day, whose blocks count for nothing (R5).
+pub fn shifts(ctx: &Ctx, teacher_id: &Value) -> Vec<(i32, i32)> {
+    let active = ctx
+        .teachers
+        .iter()
+        .any(|t| t.id.same(teacher_id) && t.active);
+    if ctx.closed || !active {
+        return Vec::new();
+    }
+    let mut times: Vec<(i32, i32)> = applying_blocks(ctx, teacher_id)
+        .into_iter()
+        .map(|b| &ctx.all_blocks[b].rec)
+        .filter(|rec| check_times(&rec.get("start"), &rec.get("end")).is_none())
+        .map(|rec| {
+            (
+                to_minutes(&rec.get("start")).unwrap_or(0),
+                to_minutes(&rec.get("end")).unwrap_or(0),
+            )
+        })
+        .collect();
+    sort_by(&mut times, |a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut joined: Vec<(i32, i32)> = Vec::new();
+    for (from, to) in times {
+        match joined.last_mut() {
+            Some(last) if from <= last.1 => last.1 = last.1.max(to),
+            _ => joined.push((from, to)),
+        }
+    }
+    joined
+}
+
+/// R3, R11, R39: how an absence counts that day. One with only a start takes the shift that start falls
+/// in (from its start up to, not at, its end), else the next one; one with only an end takes the shift
+/// that end falls in (after its start, up to and at its end), else the one before. Never more than one
+/// shift, so never the teacher's other shift. With no shift that way, it runs from the start to the
+/// day's end, or from the day's start to the end. Its one time must be a time on a 5-minute mark (R11).
+pub fn absence_counted(ctx: &Ctx, absence: &Value) -> Counted {
+    let (start, end) = (absence.get("start"), absence.get("end"));
+    let start_given = start.truthy();
+    if !start_given && !end.truthy() {
+        return Counted::WholeDay;
+    }
+    if start_given && end.truthy() {
+        return match check_times(&start, &end) {
+            Some(refused) => Counted::Unusable(refused),
+            None => Counted::Times(
+                to_minutes(&start).unwrap_or(0),
+                to_minutes(&end).unwrap_or(0),
+            ),
+        };
+    }
+    let Ok(at) = to_minutes(if start_given { &start } else { &end }) else {
+        return Counted::Unusable("notATime");
+    };
+    if at % SLOT_MINUTES != 0 {
+        return Counted::Unusable("notOnFiveMinutes");
+    }
+    let day = 24 * 60;
+    if (start_given && at >= day) || (!start_given && at <= 0) {
+        // From midnight at the day's end, or until midnight at its start: no time at all.
+        return Counted::Unusable("endNotAfterStart");
+    }
+    let shifts = shifts(ctx, &absence.get("teacherId"));
+    let found = if start_given {
+        shifts.iter().find(|(_, to)| at < *to)
+    } else {
+        shifts.iter().rev().find(|(from, _)| *from < at)
+    };
+    let (from, to, shift) = match found {
+        Some(&(from, to)) => (from, to, true),
+        None if start_given => (at, day, false),
+        None => (0, at, false),
+    };
+    Counted::OneTime {
+        from,
+        to,
+        shift,
+        start_given,
+    }
 }
 
 fn applying_blocks(ctx: &Ctx, teacher_id: &Value) -> Vec<usize> {
@@ -1532,9 +1629,9 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
         .cloned()
         .collect();
     for absence in absences {
-        let (mut from, mut to) = (0, SLOTS);
-        if absence.get("start").truthy() || absence.get("end").truthy() {
-            if let Some(refused) = check_times(&absence.get("start"), &absence.get("end")) {
+        let (from, to) = match absence_counted(ctx, &absence) {
+            Counted::WholeDay => (0, SLOTS),
+            Counted::Unusable(refused) => {
                 ctx.problem(vec![
                     ("rule", s("R11")),
                     ("kind", s(refused)),
@@ -1543,8 +1640,27 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
                 ]);
                 continue;
             }
-            (from, to) = slot_range(&absence.get("start"), &absence.get("end"))?;
-        }
+            Counted::Times(..) => slot_range(&absence.get("start"), &absence.get("end"))?,
+            Counted::OneTime {
+                from,
+                to,
+                shift,
+                start_given,
+            } => {
+                // R39 (D174): said, so the admin confirms or fixes the times; never settled silently.
+                ctx.problem(vec![
+                    ("rule", s("R39")),
+                    ("kind", s("oneTimeAbsence")),
+                    ("teacherId", teacher_id.clone()),
+                    ("recordId", absence.get("id")),
+                    ("given", s(if start_given { "start" } else { "end" })),
+                    ("shift", Value::Bool(shift)),
+                    ("start", text(&to_time(from))),
+                    ("end", text(&to_time(to))),
+                ]);
+                ((from / SLOT_MINUTES) as usize, (to / SLOT_MINUTES) as usize)
+            }
+        };
         for slot in &mut slots[from..to.min(SLOTS)] {
             for cover_id in slot.cover_ids.clone().unwrap_or_default() {
                 ctx.problem(vec![

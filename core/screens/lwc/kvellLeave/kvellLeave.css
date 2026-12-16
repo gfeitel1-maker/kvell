@@ -142,6 +142,16 @@
     color: var(--kv-blue);
 }
 
+/* R39 (LEAVE-78): an absence with only one of its two times says, under its times, how Kvell counts it.
+   The note wraps at a set width, so the other columns keep their words whole (a narrow screen scrolls
+   the table sideways, .table-wrap). */
+.times .guess {
+    width: 14rem;
+    align-items: flex-start;
+    margin: var(--kv-space-1) 0 0;
+    font-weight: 400;
+}
+
 .guess-mark {
     display: inline-grid;
     place-items: center;

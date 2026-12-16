@@ -390,6 +390,17 @@ export interface StandInOption extends CoverOption {
     misses: StandInMiss[];
 }
 
+/**
+ * R39 (D174): an absence's times as they count that day: both null for a whole day; `oneTime` when it
+ * had only one of its two times (`given`), counted as the whole shift it falls in (`shift`) or, with no
+ * shift that way, to the day's end ("24:00") or from its start ("00:00").
+ */
+export interface AbsenceTimes {
+    start: TimeText | null;
+    end: TimeText | null;
+    oneTime: { given: 'start' | 'end'; shift: boolean } | null;
+}
+
 /** R38 (D163): one person in an absent teacher's place; its last three worked out when first read. */
 export interface StandInAnswer {
     allDay: boolean;

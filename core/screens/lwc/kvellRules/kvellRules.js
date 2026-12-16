@@ -36,7 +36,7 @@
  * again once the rules are back, whether they started again at once or the waiting way (`onRulesBack`).
  *
  * The large calls, given the records:
- * - planDay(data, date): a day planned (R1 to R38);
+ * - planDay(data, date): a day planned (R1 to R39);
  * - coverFor(data, date, placeId, start, end): cover for a stretch, { refused, options } (R14, R11);
  * - standInFor(data, date, teacherId): one person in an absent teacher's place, { allDay, covers,
  *   pieces, blockIds, options } (R38), its last three worked out only when read;
@@ -333,7 +333,7 @@ function frozen(x) {
 }
 
 /**
- * R1 to R38: a day planned. Kept per data set and date, shared and frozen all through.
+ * R1 to R39: a day planned. Kept per data set and date, shared and frozen all through.
  * @param {Records} data
  * @param {DateText} date
  * @returns {Frozen<DayPlan>}

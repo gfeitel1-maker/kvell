@@ -5,7 +5,7 @@ import { word, Word, aWord, count, plural, Plural } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
-import { datesText, isNew, timesText } from 'c/kvellAcceptPlan';
+import { datesText, isNew, timesText, oneTimeAbsenceText, hasOneTime, countedTimes } from 'c/kvellAcceptPlan';
 
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -193,12 +193,18 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // chosen, their week or the day in Coverage. SHOW-161 (D163): someone out the whole day can have one
     // person put in their place (`standIn`), said on their row once someone is.
     const out = (open ? plan.teachers : []).filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent'));
+    // R39 (SHOW-176): an absence with only one of its two times is said on its row, to confirm or fix in Time off.
+    const oneTime = (id) =>
+        plan.problems
+            .filter((p) => p.kind === 'oneTimeAbsence' && p.teacherId === id)
+            .map((p) => `${oneTimeAbsenceText(p, words)} Confirm or fix its times in ${Word('timeOff', words)}.`)
+            .join(' ');
     const outRows = out
         .map((t) => ({
             id: `out-${t.teacherId}`,
             mark: '',
             title: teacherName(t.teacherId),
-            detail: [t.segments.filter((s) => s.place === 'absent').map((s) => clip(s)).join(' and '), standInSaid(t.teacherId)].filter(Boolean).join('; '),
+            detail: [[t.segments.filter((s) => s.place === 'absent').map((s) => clip(s)).join(' and '), standInSaid(t.teacherId)].filter(Boolean).join('; '), oneTime(t.teacherId)].filter(Boolean).join('. '),
             ...(standInFor(data, today, t.teacherId).allDay ? { standIn: { teacherId: t.teacherId, date: today } } : {}),
             actions: [
                 { key: 'teacher', label: 'Open their week', screen: 'teacher', teacherId: t.teacherId },
@@ -373,10 +379,13 @@ export function comingUp(data, today) {
         if (!day?.scheduled.includes(a.teacherId)) continue;
         const open = toMinutes(day.hours.open);
         const close = toMinutes(day.hours.close);
-        const whole = !a.start && !a.end;
+        // R39: one with only one of its two times as it counts, the whole shift that time falls in.
+        const counted = hasOneTime(a) ? countedTimes(data, a) : a;
+        if (!counted) continue; // a time that can't be read: the rules count it for nothing (R11)
+        const whole = !counted.start && !counted.end;
         // Times that can't be read count for nothing, as the rules ignore such an absence (R11).
-        const from = whole ? open : Math.max(open, readTime(a.start, open));
-        const to = whole ? close : Math.min(close, readTime(a.end, close));
+        const from = whole ? open : Math.max(open, readTime(counted.start, NaN));
+        const to = whole ? close : Math.min(close, readTime(counted.end, NaN));
         if (!(to > from)) continue;
         const key = `${a.date}|${a.teacherId}`;
         if (!byDay.has(key)) byDay.set(key, { id: `soon-${key}`, date: a.date, teacherId: a.teacherId, times: [] });

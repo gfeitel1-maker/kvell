@@ -281,6 +281,20 @@ describe('home', () => {
         expect(render(smallCenter(), '2026-12-12').shadowRoot.querySelector('[data-note="all-clear"]')).toBeNull();
     });
 
+    test('SHOW-176 R39 someone out by an absence with only one of its two times: the shift it counts, said on the row, to confirm or fix in Time off', async () => {
+        // Every name is invented. Ben works two shifts on Mondays here, 7:00 to 12:00 and 15:00 to 18:00.
+        const data = smallCenter({ absences: [absent('t-ben', null, '10:00')] });
+        data.usualBlocks = [
+            ...data.usualBlocks.filter((b) => b.teacherId !== 't-ben'),
+            { id: 'am', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '12:00' },
+            { id: 'pm', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '15:00', end: '18:00' }
+        ];
+        const el = render(data);
+        expect(rowsOf(el, 'out').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
+            ['Ben Sample', '7:00 AM to 12:00 PM. Their absence has only an end time, so Kvell counts their whole shift, 7:00 AM to 12:00 PM. Confirm or fix its times in Time off.']
+        ]);
+    });
+
     test('SHOW-18 SHOW-145 ACCESS-7 who is absent today is a group of its own, one row each; updates say who is covering; never the reason (D25)', async () => {
         const data = smallCenter({
             absences: [absent('t-ben', null, null, { reason: 'PRIVATE-REASON' }), absent('t-gone', null, null), absent('t-ana', '13:00', '14:00')],
@@ -1070,9 +1084,10 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         // No open day in the month held.
         const never = render({ ...smallCenter(), center: { ...smallCenter().center, openWeekdays: [] } });
         expect([never.shadowRoot.querySelector('[data-panel="coming-up"] h3').textContent, never.shadowRoot.querySelector('[data-soon="tomorrow"]').textContent]).toEqual(['Next open day', 'Not in the next month.']);
-        // An absence whose times can't be read counts for nothing, as in the rules.
+        // An absence whose times can't be read counts for nothing, as in the rules; one with only an end
+        // counts as the whole shift it falls in, Dov's 7:00 to 18:00 (R39, D174).
         const odd = render(everyDay({ absences: [absent('t-ben', 'soon', '10:00', { date: TUESDAY }), absent('t-dov', null, '10:00', { date: TUESDAY })] }));
-        expect(texts('tomorrow', panel(odd, 'coming-up'))).toEqual([['Dov Test, 7:00 AM to 10:00 AM', TUESDAY]]);
+        expect(texts('tomorrow', panel(odd, 'coming-up'))).toEqual([['Dov Test, 7:00 AM to 6:00 PM', TUESDAY]]);
         // More than five later: the rest on Time off.
         const busy = everyDay({ absences: ['t-ben', 't-cara', 't-dov'].flatMap((id) => [WED, '2026-12-10', '2026-12-11'].map((date) => absent(id, null, null, { date }))) });
         const many = render(busy);
