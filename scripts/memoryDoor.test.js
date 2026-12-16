@@ -109,6 +109,24 @@ describe('HIST-3 HIST-6 MSG-12 ACT-75 ACT-78 ACT-79 the in-memory door, beyond t
         expect(door.records.covers.filter((c) => c.Stands_In_For__c === 't1')).toHaveLength(2);
     });
 
+    test('ACT-81 HIST-2 one person in for each shift: each is its own change, taken out or undone without the other', () => {
+        const records = clone(table.records);
+        records.absences.push({ Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-07' });
+        const door = memoryDoor(records, { me: 'u1', users: table.users });
+        const put = (teacherId, start, end, label) => door.apply({ seen: door.now(), label, area: 'Covers', action: 'Added', steps: [{ op: 'cover', ref: 'cover0', teacherId, roomId: 'r1', date: '2026-12-07', start, end, standsInFor: 't1' }] });
+        const cara = put('t2', '07:30', '12:00', 'Put Cara Float in for Ana Example on Mon, Dec 7, 7:30 AM to 12:00 PM');
+        const lee = put('t3', '15:00', '17:30', 'Put Lee Example in for Ana Example on Mon, Dec 7, 3:00 PM to 5:30 PM');
+        expect([cara.ok, lee.ok]).toEqual([true, true]);
+        const standIns = () => door.records.covers.filter((c) => c.Stands_In_For__c === 't1').map((c) => c.Teacher__c);
+        expect(standIns()).toEqual(['t2', 't3']);
+        expect(door.history.at(-1).label).toBe('Put Lee Example in for Ana Example on Mon, Dec 7, 3:00 PM to 5:30 PM');
+        expect(door.apply({ undo: lee.entryId })).toMatchObject({ ok: true });
+        expect(standIns()).toEqual(['t2']);
+        const caraCover = door.records.covers.find((c) => c.Teacher__c === 't2' && c.Stands_In_For__c === 't1');
+        expect(door.apply({ seen: door.now(), label: 'Took Cara Float out of Ana Example\'s place on Mon, Dec 7', steps: [{ op: 'delete', o: 'Kvell_Cover__c', id: caraCover.Id }] })).toMatchObject({ ok: true });
+        expect(standIns()).toEqual([]);
+    });
+
     test('ACT-78 a stand-in is refused when the absent teacher\'s usual schedule for that day changed since the screen read it', () => {
         const records = clone(table.records);
         records.absences.push({ Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-07' });

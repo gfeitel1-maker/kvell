@@ -49,8 +49,14 @@ function capital(text) {
  * With someone in their place: who, and the times; "Take out" asks first (D108) and removes the
  * stand-in's covers as one change.
  *
- * Inputs: `data` (the rules input), `date`, `teacherId` (the absent teacher), `saved` (the frame's
- * answer to a change sent with a token). Events: `save` { change } with its token.
+ * R40 (D175): a teacher whose day is two shifts or more lists only those who can take the whole day.
+ * When nobody can, each shift is offered on its own (SHOW-177): kvellStandInDay then shows one of these
+ * for each shift (`shift`, the shift's start), with who is in for that shift, or who could take it and
+ * Put in, as above for that shift alone.
+ *
+ * Inputs: `data` (the rules input), `date`, `teacherId` (the absent teacher), `shift` (R40: one shift,
+ * by its start; none for the whole day), `saved` (the frame's answer to a change sent with a token).
+ * Events: `save` { change } with its token.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ placeId: Id | null | undefined, start: TimeText, end: TimeText }} PlacePiece a place, by its id, and the times there
@@ -64,6 +70,8 @@ export default class KvellStandIn extends LightningElement {
     @api date;
     /** @type {Id | undefined} */
     @api teacherId;
+    /** @type {TimeText | undefined} R40: one shift of the day, by its start */
+    @api shift;
     search = '';
     /** @type {Saves} */
     saves = NO_SAVES;
@@ -91,14 +99,17 @@ export default class KvellStandIn extends LightningElement {
         if (!settled) return;
         this.saves = saves;
         const what = settled.removing ? `${settled.name} wasn't taken out` : `${settled.name} wasn't put in`;
-        this.status = settled.ok ? (settled.removing ? `Took ${settled.name} out of ${this.absentName}'s place.` : `Put ${settled.name} in for ${this.absentName}.`) : failedWords(what, settled.why);
+        // R40: put in for one shift, said with its times.
+        const part = this.part;
+        const shift = part ? `, ${spoken(part.start, part.end)}` : '';
+        this.status = settled.ok ? (settled.removing ? `Took ${settled.name} out of ${this.absentName}'s place.` : `Put ${settled.name} in for ${this.absentName}${shift}.`) : failedWords(what, settled.why);
     }
 
     get words() {
         return this.data?.words;
     }
 
-    /** @param {Id | undefined} id */
+    /** @param {Id | null | undefined} id */
     nameOf(id) {
         return (this.data?.teachers ?? []).find((t) => t.id === id)?.name?.trim() || NO_NAME;
     }
@@ -117,10 +128,25 @@ export default class KvellStandIn extends LightningElement {
         return waiting(this.saves);
     }
 
-    /** The covers putting someone in their place that day, as the records hold them. */
-    get current() {
-        return this.data && this.date && this.teacherId ? standInFor(this.data, this.date, this.teacherId).covers : [];
+    /** The rules' answer about this teacher's place that day, or null without the records, the day or the teacher. */
+    get answer() {
+        return this.data && this.date && this.teacherId ? standInFor(this.data, this.date, this.teacherId) : null;
     }
+
+    /** R40: the shift this panel is for, as the rules give it; null for the whole day. */
+    get part() {
+        return this.shift ? (this.answer?.shifts.find((s) => s.start === this.shift) ?? null) : null;
+    }
+
+    /** The covers putting someone in their place that day (R40: in this shift), as the records hold them. */
+    get current() {
+        const covers = this.answer?.covers ?? [];
+        const part = this.part;
+        if (!part) return covers;
+        const [from, to] = [toMinutes(part.start), toMinutes(part.end)];
+        return covers.filter((c) => toMinutes(c.start) < to && toMinutes(c.end) > from);
+    }
+
 
     get hasStandIn() {
         return this.current.length > 0;
@@ -139,7 +165,8 @@ export default class KvellStandIn extends LightningElement {
         if (!c.length) return '';
         const left = [];
         // Covers are found only with the records, the day and the teacher (current), so each is there (the casts).
-        for (const p of standInFor(/** @type {Records} */ (this.data), /** @type {DateText} */ (this.date), /** @type {Id} */ (this.teacherId)).pieces) {
+        // R40: a shift's panel says what is left of that shift only.
+        for (const p of this.part?.pieces ?? standInFor(/** @type {Records} */ (this.data), /** @type {DateText} */ (this.date), /** @type {Id} */ (this.teacherId)).pieces) {
             const placeId = p.programId || p.roomId;
             let cursor = toMinutes(p.start);
             const end = toMinutes(p.end);
@@ -155,16 +182,18 @@ export default class KvellStandIn extends LightningElement {
     }
 
     get heading() {
-        return `In ${this.absentName}'s place`;
+        const part = this.part;
+        return part ? `In ${this.absentName}'s place, ${spoken(part.start, part.end)}` : `In ${this.absentName}'s place`;
     }
 
     get worked() {
         if (!this.data || !this.date || !this.teacherId || this.hasStandIn) return { pieces: [], options: [] };
-        if (this.cache?.data === this.data && this.cache.date === this.date && this.cache.teacherId === this.teacherId) return this.cache.worked;
-        const { pieces, options } = standInFor(this.data, this.date, this.teacherId);
+        if (this.cache?.data === this.data && this.cache.date === this.date && this.cache.teacherId === this.teacherId && this.cache.shift === this.shift) return this.cache.worked;
+        // R40: one shift's pieces and who could take it, or the whole day's.
+        const { pieces, options } = this.shift ? (this.part ?? { pieces: [], options: [] }) : standInFor(this.data, this.date, this.teacherId);
         const worked = { pieces, options };
-        /** @type {{ data: Records, date: DateText, teacherId: Id, worked: Worked } | undefined} */
-        this.cache = { data: this.data, date: this.date, teacherId: this.teacherId, worked };
+        /** @type {{ data: Records, date: DateText, teacherId: Id, shift: TimeText | undefined, worked: Worked } | undefined} */
+        this.cache = { data: this.data, date: this.date, teacherId: this.teacherId, shift: this.shift, worked };
         return worked;
     }
 
@@ -176,7 +205,10 @@ export default class KvellStandIn extends LightningElement {
     get dayText() {
         const pieces = this.worked.pieces.map((p) => ({ placeId: p.programId || p.roomId, start: p.start, end: p.end }));
         if (!pieces.length) return `${this.absentName} is in no ${word('room', this.words)} on ${shortDate(this.date)}, so there is no day to take.`;
-        return `They'd take ${this.absentName}'s day on ${shortDate(this.date)}: ${this.placesSaid(pieces)}. Their ${word('break', this.words)} and ${word('planning', this.words)} stay as they are.`;
+        // R40: one shift; or a day of two shifts or more, where only those who can take it all are listed.
+        if (this.shift) return `They'd take ${this.absentName}'s shift on ${shortDate(this.date)}: ${this.placesSaid(pieces)}.`;
+        const whole = (this.answer?.shifts.length ?? 0) > 1 ? ' Listed: who can take the whole day.' : '';
+        return `They'd take ${this.absentName}'s day on ${shortDate(this.date)}: ${this.placesSaid(pieces)}. Their ${word('break', this.words)} and ${word('planning', this.words)} stay as they are.${whole}`;
     }
 
     /**
@@ -383,7 +415,8 @@ export default class KvellStandIn extends LightningElement {
             else reasons.push(availableText(o.available) || 'Not available that day');
         }
         const why = reasons.join('; ');
-        if (!o.takes.length) return `${why}, so they can't take any of ${this.absentName}'s day.`;
+        // R40: in one shift's list, none of that shift.
+        if (!o.takes.length) return `${why}, so they can't take any of ${this.absentName}'s ${this.shift ? 'shift' : 'day'}.`;
         // Each place once, its stretches joined where one runs on into the next.
         const order = [];
         /** @type {Map<Id | null | undefined, Stretch[]>} */
@@ -415,7 +448,12 @@ export default class KvellStandIn extends LightningElement {
         if (!takes.length) return;
         // At the click, the guard above holds them: worked gives a teacher something to take only with the
         // records, the day and the teacher, so past `if (!takes.length) return` all three are there (the casts).
-        const standIn = { teacherId, standsInFor: this.teacherId, date: this.date, pieces: takes, blockIds: standInFor(/** @type {Records} */ (this.data), /** @type {DateText} */ (this.date), /** @type {Id} */ (this.teacherId)).blockIds };
+        const part = this.part;
+        // R40: a shift's stand-in says which shift, for its history.
+        const standIn = {
+            teacherId, standsInFor: this.teacherId, date: this.date, pieces: takes, blockIds: standInFor(/** @type {Records} */ (this.data), /** @type {DateText} */ (this.date), /** @type {Id} */ (this.teacherId)).blockIds,
+            ...(part ? { shift: { start: part.start, end: part.end } } : {})
+        };
         const sent = track(this.saves, { type: 'standIn', standIn }, { name, removing: false }, 'stand-in');
         this.saves = sent.saves;
         this.status = 'Saving…';

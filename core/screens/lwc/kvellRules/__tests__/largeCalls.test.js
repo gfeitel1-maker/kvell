@@ -54,15 +54,18 @@ describe('R38 a stand-in for an absent teacher, in one call: whether they are ou
         [smallCenter({ absences: [OUT] }), MONDAY, 't-nobody']
     ];
 
-    test.each(asks)('R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (%#)', (data, date, teacherId) => {
+    test.each(asks)('R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (%#)', (data, date, teacherId) => {
         const answer = standInFor(data, date, teacherId);
-        const { pieces, options } = standInOptions(data, date, teacherId);
+        // R40: a day of one shift has no shifts.
+        const { pieces, options, shifts = [], byShift = false } = standInOptions(data, date, teacherId);
         expect({ ...answer }).toEqual({
             allDay: absentAllDay(data, date, teacherId),
             covers: standInCovers(data, date, teacherId),
             pieces: standInPieces(data, date, teacherId),
             blockIds: standInBlockIds(data, date, teacherId),
-            options
+            options,
+            shifts,
+            byShift
         });
         expect(answer.pieces).toEqual(pieces);
     });

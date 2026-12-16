@@ -257,10 +257,12 @@ export function describeChange(change, data) {
         return { label: `Added ${aWord('cover', words)}, ${nameOf(data?.teachers, c.teacherId)} in ${placeOf(c, data)}${onDay(c.date)}${atTimes(c.start, c.end)}`, area: 'Covers', action: 'Added' };
     }
     if (change?.type === 'standIn') {
-        // ACT-76 (D163): "Put Sam Example in for Ana Example on Mon, Dec 7".
+        // ACT-76 (D163): "Put Sam Example in for Ana Example on Mon, Dec 7"; ACT-80 (D175): for one shift,
+        // with its times: "…on Mon, Dec 7, 7:00 AM to 12:00 PM".
         // A standIn always carries its stand-in.
         const c = /** @type {Fields} */ (change.standIn);
-        return { label: `Put ${nameOf(data?.teachers, c.teacherId)} in for ${nameOf(data?.teachers, c.standsInFor)}${onDay(c.date)}`, area: 'Covers', action: 'Added' };
+        const shift = /** @type {Fields | undefined} */ (c['shift']);
+        return { label: `Put ${nameOf(data?.teachers, c.teacherId)} in for ${nameOf(data?.teachers, c.standsInFor)}${onDay(c.date)}${atTimes(shift?.start, shift?.end)}`, area: 'Covers', action: 'Added' };
     }
     if (change?.how === 'standInRemoved') {
         // ACT-77 (D163): the stand-in's covers removed as one: "Took Sam Example out of Ana Example's place on Mon, Dec 7".

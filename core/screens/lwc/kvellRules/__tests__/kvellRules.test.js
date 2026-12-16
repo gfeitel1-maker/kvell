@@ -78,16 +78,17 @@ describe('what the doorway keeps, and how it starts the rules', () => {
         expect(doorway.teachersAsOf(null, MONDAY)).toBeNull();
     });
 
-    test('R38 a stand-in\'s answer is kept, and its pieces, block ids and options are worked out only when read', () => {
+    test('R38 R40 a stand-in\'s answer is kept, and its pieces, block ids, options and shifts are worked out only when read', () => {
         const data = away();
         const answer = doorway.standInFor(data, MONDAY, 't-ana');
         expect(doorway.standInFor(data, MONDAY, 't-ana')).toBe(answer);
-        for (const later of ['pieces', 'blockIds', 'options']) expect(typeof Object.getOwnPropertyDescriptor(answer, later).get).toBe('function');
+        for (const later of ['pieces', 'blockIds', 'options', 'shifts', 'byShift']) expect(typeof Object.getOwnPropertyDescriptor(answer, later).get).toBe('function');
         expect(answer.allDay).toBe(true);
         expect(answer.pieces).toEqual([{ roomId: 'r-tod', start: '07:00', end: '18:00' }]);
         expect(answer.pieces).toBe(answer.pieces);
         expect(answer.blockIds).toEqual(['b1']);
         expect(answer.options.map((o) => o.teacherId)).toEqual(['t-ben', 't-cara', 't-dov']);
+        expect([answer.shifts, answer.byShift]).toEqual([[], false]);
     });
 
     test('R14 R11 coverFor answers as coverRefusal and coverOptions, asking one question; kept per data set, date and stretch', () => {

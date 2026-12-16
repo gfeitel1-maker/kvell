@@ -1,0 +1,16 @@
+@import 'c/kvellStyles';
+
+/* A stand-in shift by shift (D175): the day's heading and note in the stand-in's place, each shift's
+   own stand-in under it, with the stand-in's own line above each (kvellStandIn.css). */
+.stand-in-day {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin-top: var(--kv-space-3);
+    padding-top: var(--kv-space-3);
+    border-top: 1px solid var(--kv-line);
+    min-width: 0;
+}
+
+.head {
+    margin: 0;
+}

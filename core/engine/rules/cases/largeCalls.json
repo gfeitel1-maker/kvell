@@ -1427,9 +1427,10 @@
    "answer": "noSuchRoom"
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInOptions",
    "with": [
@@ -1533,9 +1534,10 @@
    }
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "absentAllDay",
    "with": [
@@ -1548,9 +1550,10 @@
    "answer": true
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInCovers",
    "with": [
@@ -1563,9 +1566,10 @@
    "answer": []
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInPieces",
    "with": [
@@ -1584,9 +1588,10 @@
    ]
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (0)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInBlockIds",
    "with": [
@@ -1601,9 +1606,10 @@
    ]
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInOptions",
    "with": [
@@ -1713,9 +1719,10 @@
    }
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "absentAllDay",
    "with": [
@@ -1728,9 +1735,10 @@
    "answer": true
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInCovers",
    "with": [
@@ -1753,9 +1761,10 @@
    ]
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInPieces",
    "with": [
@@ -1774,9 +1783,10 @@
    ]
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (1)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInBlockIds",
    "with": [
@@ -1791,9 +1801,10 @@
    ]
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInOptions",
    "with": [
@@ -1897,9 +1908,10 @@
    }
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "absentAllDay",
    "with": [
@@ -1912,9 +1924,10 @@
    "answer": false
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInCovers",
    "with": [
@@ -1927,9 +1940,10 @@
    "answer": []
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInPieces",
    "with": [
@@ -1948,9 +1962,10 @@
    ]
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (2)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInBlockIds",
    "with": [
@@ -1965,9 +1980,10 @@
    ]
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInOptions",
    "with": [
@@ -2071,9 +2087,10 @@
    }
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "absentAllDay",
    "with": [
@@ -2086,9 +2103,10 @@
    "answer": false
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInCovers",
    "with": [
@@ -2101,9 +2119,10 @@
    "answer": []
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInPieces",
    "with": [
@@ -2122,9 +2141,10 @@
    ]
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (3)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInBlockIds",
    "with": [
@@ -2139,9 +2159,10 @@
    ]
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInOptions",
    "with": [
@@ -2157,9 +2178,10 @@
    }
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "absentAllDay",
    "with": [
@@ -2172,9 +2194,10 @@
    "answer": false
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInCovers",
    "with": [
@@ -2187,9 +2210,10 @@
    "answer": []
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInPieces",
    "with": [
@@ -2202,9 +2226,10 @@
    "answer": []
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (4)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInBlockIds",
    "with": [
@@ -2217,9 +2242,10 @@
    "answer": []
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInOptions",
    "with": [
@@ -2235,9 +2261,10 @@
    }
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "absentAllDay",
    "with": [
@@ -2250,9 +2277,10 @@
    "answer": false
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInCovers",
    "with": [
@@ -2265,9 +2293,10 @@
    "answer": []
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInPieces",
    "with": [
@@ -2280,9 +2309,10 @@
    "answer": []
   },
   {
-   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
+   "name": "R38 a stand-in for an absent teacher, in one call: whether they are out all day, who is in their place, the day to take, and who could take it R38 R40 standInFor answers as absentAllDay, standInCovers, standInPieces, standInBlockIds and standInOptions (5)",
    "rules": [
-    "R38"
+    "R38",
+    "R40"
    ],
    "ask": "standInBlockIds",
    "with": [

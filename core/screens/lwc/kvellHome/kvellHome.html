@@ -36,7 +36,7 @@
                                 </template>
                             </div>
                             <!-- SHOW-161 (D163): on a phone, "Put someone in" opens the stand-in under the row. -->
-                            <c-kvell-stand-in lwc:if={row.standInOpen} data={data} date={row.standIn.date} teacher-id={row.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in>
+                            <c-kvell-stand-in-day lwc:if={row.standInOpen} data={data} date={row.standIn.date} teacher-id={row.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in-day>
                         </div>
                     </template>
                     <button lwc:if={block.write} class="kv-link kv-link_forward kv-focus write-link" data-action="write-message" onclick={writeMessage}>{block.write}</button>
@@ -81,7 +81,7 @@
                             </div>
                             <!-- SHOW-161: wider than a phone, who could be put in their place opens right under the chosen row, using the middle's width (D79: opened in place). -->
                             <div lwc:if={row.standInShown} key={row.standInKey} class="stand-in-place" data-panel="stand-in">
-                                <c-kvell-stand-in data={data} date={row.standIn.date} teacher-id={row.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in>
+                                <c-kvell-stand-in-day data={data} date={row.standIn.date} teacher-id={row.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in-day>
                             </div>
                         </template>
                     </template>

@@ -1,7 +1,9 @@
 <template>
     <!-- R38, SHOW-161 (D163): one person in an absent teacher's place for the whole day. -->
     <section class="stand-in" aria-label={heading} onkeydown={handleKey}>
-        <h3 class="kv-title head" tabindex="-1" data-focus="heading">{heading}</h3>
+        <!-- R40: a shift's panel sits under the day's heading. -->
+        <h4 lwc:if={shift} class="kv-title head" tabindex="-1" data-focus="heading">{heading}</h4>
+        <h3 lwc:else class="kv-title head" tabindex="-1" data-focus="heading">{heading}</h3>
         <template lwc:if={hasStandIn}>
             <p class="kv-label" data-note="stand-in">{standInText}</p>
             <p lwc:if={uncoveredText} class="kv-label kv-warning" data-note="uncovered">{uncoveredText}</p>
