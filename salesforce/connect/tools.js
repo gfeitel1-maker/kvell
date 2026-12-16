@@ -355,7 +355,7 @@ async function recordAbsence(session, args, ctx) {
         if (!reason) throw new Refusal(`"${String(args.reason).trim()}" isn't one of the center's ${word('reasons', words)}. ${reasons.length ? `They are: ${reasons.join(', ')}.` : `The center has none set up; leave it out.`}`);
     }
     const record = { teacherId: teacher.id, date, start, end, reason };
-    if (alreadyAbsent(data.absences, record)) {
+    if (alreadyAbsent(data.absences, record, null, data)) {
         throw new Refusal(`${teacher.name.trim()} is already ${word('absent', words)} at that time on ${shortDate(date)}.`);
     }
     const result = await session.save({ type: 'saveRecord', kind: 'absence', record }, ctx);

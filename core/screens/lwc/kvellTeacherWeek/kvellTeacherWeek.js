@@ -7,6 +7,7 @@ import { placesById, placeName, coverPlaceId, coverPlaceFields, inPlaceOrder } f
 import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
 import { whereWords, factLines, effectText, lostTimes, absentText } from 'c/kvellWhere';
+import { oneTimeAbsenceText } from 'c/kvellAcceptPlan';
 import { weekLabel, longDate, shortDate, timeWords, addDays, weekdayOf, toMinutes, toTime, checkTimes, todayIn, isDate } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, waiting, failedWords, notSavedWords } from 'c/kvellSaveTracker';
 import { ask, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
@@ -773,6 +774,8 @@ function usualBlockOf(seg, data, teacherId, date) {
 /** A problem the coverage rules found for this teacher, in the center's words; null for any other kind. */
 function problemText(p, data, words, roomsById) {
     const schedule = word('usualSchedule', words);
+    // R39 (TEACH-64): an absence with only one of its two times, said on the day it counts.
+    if (p.kind === 'oneTimeAbsence') return `${oneTimeAbsenceText(p, words)} Confirm or fix its times in ${Word('timeOff', words)}.`;
     if (p.kind === 'inactiveTeacher') return p.coverId ? `Inactive, so their ${word('cover', words)} doesn't count.` : `Inactive, so their ${schedule} doesn't count.`;
     // SHOW-130: a cover naming a special program on a day it doesn't run, or naming a room too, staffs nothing.
     if (p.kind === 'programNotRunning' || p.kind === 'twoPlaces') {

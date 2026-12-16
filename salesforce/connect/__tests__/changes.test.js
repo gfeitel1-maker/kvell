@@ -96,6 +96,16 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         expect(changes(org)).toEqual([]);
     });
 
+    test('LEAVE-79 R39 an absence with only one of its times clashes as the shift it counts, as on the screen', async () => {
+        const { org, call } = setup();
+        // Dov works 7:00 AM to 6:00 PM; an older record holds only a start, 9:00, so it counts as that shift.
+        org.records.absences.push({ Id: 'a-8', Teacher__c: 't-dov', Date__c: '2026-12-07', Start_Time__c: '09:00:00.000Z', End_Time__c: null });
+        expect((await call('record_absence', { teacher: 'Dov Test', date: 'today', start: '14:00', end: '15:00' })).text).toBe('Dov Test is already absent at that time on Mon, Dec 7. Nothing was saved.');
+        // Before its one time too: the whole shift counts.
+        expect((await call('record_absence', { teacher: 'Dov Test', date: 'today', start: '07:00', end: '08:00' })).text).toBe('Dov Test is already absent at that time on Mon, Dec 7. Nothing was saved.');
+        expect(changes(org)).toEqual([]);
+    });
+
     test('a cover only for a teacher Assign cover lists; a removal only of a cover there is, by its start when there are two', async () => {
         const { org, call } = setup();
         expect((await call('assign_cover', { teacher: 'Eve Gone', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).text).toBe('Eve Gone isn\'t one of the teachers Assign cover lists (only active teachers can cover). Nothing was saved.');

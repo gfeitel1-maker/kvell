@@ -8,7 +8,7 @@ import { NO_NAME, daySummary } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { isDate, addDays } from 'c/kvellDateTime';
-import { alreadyAbsent, shortDate, timesText, timesPhrase, timeErrors } from 'c/kvellAcceptPlan';
+import { alreadyAbsent, shortDate, timesText, timesPhrase, timeErrors, oneTimeWords, countedTimes } from 'c/kvellAcceptPlan';
 import { errorsOf, teacherName, activeTeachers, errorView, heldView } from './leaveShared';
 
 /**
@@ -126,7 +126,7 @@ export function recordCheck(f, editing, { data, words, isHeld, need }) {
         need(f.date);
         add(null, `Checking ${shortDate(f.date)} before saving…`);
     }
-    if (!errors.length && alreadyAbsent(data?.absences, record, editing)) {
+    if (!errors.length && alreadyAbsent(data?.absences, record, editing, data)) {
         add('date', `${teacherName(teachers, f.teacherId)} is already ${word('absent', words)} at that time on ${shortDate(f.date)}.`);
     }
     return errors.length ? { errors: errorsOf(errors), record: null } : { errors: {}, record };
@@ -167,12 +167,13 @@ export function teacherFilterOptions(absences, teachers, teacherFilter) {
 }
 
 /**
- * Absences held, newest first, with their reason (the only place it shows, D25).
+ * Absences held, newest first, with their reason (the only place it shows, D25). One with only one of
+ * its two times says how Kvell counts it and asks for the times (R39, LEAVE-78), from `data`.
  * @param {readonly Absence[]} absences
  * @param {readonly Teacher[]} teachers
- * @param {{ teacherFilter: Id | null | undefined, editingId: Id | null | undefined, words: CenterWords }} options
+ * @param {{ teacherFilter: Id | null | undefined, editingId: Id | null | undefined, words: CenterWords, data?: Records | null }} options
  */
-export function absenceRows(absences, teachers, { teacherFilter, editingId, words }) {
+export function absenceRows(absences, teachers, { teacherFilter, editingId, words, data = null }) {
     // R5: "(inactive)" as of the absence's own day (D153).
     const inactiveOn = (/** @type {Id} */ id, /** @type {DateText} */ date) => teachers.some((t) => t.id === id && !activeOn(t, date));
     return absences
@@ -181,11 +182,15 @@ export function absenceRows(absences, teachers, { teacherFilter, editingId, word
         .sort((x, y) => String(y.a.date ?? '').localeCompare(String(x.a.date ?? '')) || compareNames(x.name, y.name) || String(x.a.start ?? '').localeCompare(String(y.a.start ?? '')))
         .map(({ a, name }) => {
             const when = shortDate(a.date);
+            const counted = countedTimes(data, a);
+            const check = counted?.oneTime ? `${oneTimeWords({ ...counted, oneTime: counted.oneTime }, `This ${word('absence', words)}`)} Choose it to confirm or fix the times: enter both and save.` : '';
             return {
                 id: a.id,
                 date: when,
                 teacher: inactiveOn(a.teacherId, a.date) ? `${name} (inactive)` : name,
                 times: timesText(a.start, a.end),
+                check,
+                timesClass: check ? 'times' : 'kv-nowrap',
                 reason: a.reason?.trim() || '—',
                 changeLabel: `Change ${name}'s ${word('absence', words)} on ${when}`,
                 editing: String(editingId === a.id),

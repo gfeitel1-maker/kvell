@@ -1,4 +1,4 @@
-import { acceptPlan, alreadyAbsent, draftOf } from 'c/kvellAcceptPlan';
+import { acceptPlan, alreadyAbsent, draftOf, oneTimeWords } from 'c/kvellAcceptPlan';
 
 // Every name here is invented. 2026-12-07 is a Monday.
 const TEACHERS = [
@@ -271,5 +271,51 @@ describe('LEAVE-16 an absence clashes with one held for that teacher, that day, 
         ['the absence being changed, never with itself', { start: '10:00', end: '12:00' }, 'a', false]
     ])('%s', (_, fields, exceptId, clash) => {
         expect(alreadyAbsent(held, { teacherId: 't-ana', date: '2026-12-09', ...fields }, exceptId)).toBe(clash);
+    });
+});
+
+describe('LEAVE-79 a clash with an absence held with one time is judged by the shift it counts as (R39)', () => {
+    // Ana works 7:00 to 12:00 and 15:00 to 18:00 on Mondays; her absence on Monday, Dec 7 has only a start, 9:00.
+    const twoShifts = () =>
+        data({
+            center: { openWeekdays: [1, 2, 3, 4, 5], openTime: '07:00', closeTime: '18:00', specialDays: [], absenceReasons: ['Sick'] },
+            rooms: [{ id: 'r', name: 'Room', active: true, childCount: 4, ageGroupIds: [] }],
+            usualBlocks: [
+                { id: 'am', teacherId: 't-ana', kind: 'room', roomId: 'r', weekday: 1, start: '07:00', end: '12:00' },
+                { id: 'pm', teacherId: 't-ana', kind: 'room', roomId: 'r', weekday: 1, start: '15:00', end: '18:00' }
+            ],
+            absences: [{ id: 'one', teacherId: 't-ana', date: '2026-12-07', start: '09:00', end: null }]
+        });
+    test.each([
+        ['inside the shift it counts as', '10:00', '11:00', true],
+        ['its own time', '09:00', '09:30', true],
+        ['in the other shift', '15:00', '16:00', false]
+    ])('LEAVE-79 alreadyAbsent: %s', (_, start, end, clash) => {
+        const d = twoShifts();
+        expect(alreadyAbsent(d.absences, { teacherId: 't-ana', date: '2026-12-07', start, end }, null, d)).toBe(clash);
+    });
+
+    test('LEAVE-79 Accept counts a day already recorded when the shift counted takes in the times asked, and records the other shift', () => {
+        const morning = acceptPlan(twoShifts(), { id: 'rq-1' }, { ...DRAFT, startDate: '2026-12-07', ...times('10:00', '11:00') });
+        expect([recordedDays(morning), morning.errors]).toEqual([[], []]);
+        expect(morning.done).toMatch(/1 day already recorded/);
+        const afternoon = acceptPlan(twoShifts(), { id: 'rq-1' }, { ...DRAFT, startDate: '2026-12-07', ...times('15:00', '16:00') });
+        expect(recordedDays(afternoon)).toEqual(['2026-12-07']);
+    });
+
+    test('LEAVE-79 a partial clash names the times it counts, never "9:00 AM to ?"', () => {
+        const partly = acceptPlan(twoShifts(), { id: 'rq-1' }, { ...DRAFT, startDate: '2026-12-07', ...times('11:00', '13:00') });
+        expect(partly.errors.map((e) => e.text)).toContainEqual(
+            'Mon, Dec 7: Ana Example already has an absence recorded (7:00 AM to 12:00 PM, as Kvell counts its one time). Please change that one, or the times here.'
+        );
+    });
+});
+
+describe('LEAVE-78 TEACH-64 SHOW-176 R39 the words for an absence with one time', () => {
+    const words = (oneTime, options) => oneTimeWords({ start: '07:30', end: '12:00', oneTime }, 'This absence', options);
+    test('a shift is "their whole shift"; a teacher counted by a cover (no usual block that day) is "their cover", never a shift', () => {
+        expect(words({ given: 'start', shift: true, cover: false })).toBe('This absence has only a start time, so Kvell counts their whole shift, 7:30 AM to 12:00 PM.');
+        expect(words({ given: 'start', shift: true, cover: true })).toBe('This absence has only a start time, so Kvell counts their cover, 7:30 AM to 12:00 PM.');
+        expect(words({ given: 'end', shift: true, cover: true }, { times: false })).toBe('This absence has only an end time, so Kvell counts their cover.');
     });
 });

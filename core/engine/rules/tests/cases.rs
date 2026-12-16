@@ -1,6 +1,6 @@
 //! The coverage rules' cases (core/engine/rules/cases/*.json, README.md there): every case asks the rules
 //! in Rust one question and must get the answer the rules in JavaScript were recorded with, or throw what
-//! they threw. Each case names the coverage rules (R1 … R38) it proves; this runs every one of them.
+//! they threw. Each case names the coverage rules (R1 … R39) it proves; this runs every one of them.
 
 use std::fs;
 use std::path::Path;

@@ -290,9 +290,21 @@ describe('who is where', () => {
         expect(room(plan, 'r-tod').under).toEqual([]);
     });
 
-    test('R3 an absence with only one of its times is refused', () => {
+    test('R3 R39 an absence with only one of its times counts as the whole shift it falls in, and is said (D174)', () => {
         const data = center({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: null }] });
-        expect(planDay(data, MONDAY).problems).toContainEqual({ rule: 'R11', kind: 'notATime', recordKind: 'absence', recordId: 'a1' });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R39', kind: 'oneTimeAbsence', teacherId: 't-ben', recordId: 'a1', given: 'start', shift: true, cover: false, start: '07:00', end: '18:00' });
+        expect(plan.problems.filter((p) => p.recordId === 'a1' && p.rule === 'R11')).toEqual([]);
+        expect(segments(plan, 't-ben')).toEqual([{ place: 'absent', start: '07:00', end: '18:00' }]);
+    });
+
+    test('R11 R39 an absence whose one time isn\'t a time is still refused and counts for nothing', () => {
+        const data = center({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: 'nine', end: null }, { id: 'a2', teacherId: 't-ana', date: MONDAY, start: null, end: '09:03' }] });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'notATime', recordKind: 'absence', recordId: 'a1' });
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'notOnFiveMinutes', recordKind: 'absence', recordId: 'a2' });
+        expect(kinds(plan)).not.toContain('oneTimeAbsence');
+        expect(room(plan, 'r-tod').under).toEqual([]);
     });
 
     test('R3 a double-booked cover during an absence is still flagged', () => {

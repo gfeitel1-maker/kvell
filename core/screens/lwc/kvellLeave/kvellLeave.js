@@ -1142,7 +1142,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get absenceRows() {
-        return absenceRows(this.absences, this.teachers, { teacherFilter: this.teacherFilter, editingId: this.editingId, words: this.words });
+        return absenceRows(this.absences, this.teachers, { teacherFilter: this.teacherFilter, editingId: this.editingId, words: this.words, data: this.data });
     }
 
     get hasAbsenceRows() {

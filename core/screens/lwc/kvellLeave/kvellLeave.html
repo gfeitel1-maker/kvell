@@ -82,7 +82,7 @@
                                 <tr key={row.id} class={row.className} data-id={row.id} onclick={changeAbsence}>
                                     <td class="kv-nowrap">{row.date}</td>
                                     <td class="name"><button class="pick kv-focus" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing}>{row.teacher}</button></td>
-                                    <td class="kv-nowrap">{row.times}</td>
+                                    <td class={row.timesClass}>{row.times}<p lwc:if={row.check} class="guess" data-note="one-time"><span class="guess-mark" aria-hidden="true">?</span>{row.check}</p></td>
                                     <td class="name">{row.reason}</td>
                                 </tr>
                             </template>

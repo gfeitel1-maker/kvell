@@ -491,6 +491,24 @@ describe('one teacher\'s week', () => {
         expect(render(smallCenter(), 't-ana').shadowRoot.querySelector('.day-problems')).toBeNull();
     });
 
+    test('TEACH-64 R39 an absence with only one of its two times: absent for the shift it counts, never the other, and said under its day', () => {
+        // Every name is invented. Ana works two shifts on Mondays here, 7:00 to 12:00 and 15:00 to 18:00.
+        const data = smallCenter({
+            absences: [{ id: 'a-one', teacherId: 't-ana', date: MONDAY, start: '09:00', end: null }]
+        });
+        data.usualBlocks = [
+            ...data.usualBlocks.filter((b) => b.teacherId !== 't-ana'),
+            { id: 'am', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '12:00' },
+            { id: 'pm', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '15:00', end: '18:00' }
+        ];
+        const el = render(data, 't-ana');
+        const problems = (date) => [...$(el, `.day-problems[data-date="${date}"]`).querySelectorAll('.problem')].map((p) => p.textContent);
+        expect(problems(MONDAY)).toEqual(['Their absence has only a start time, so Kvell counts their whole shift, 7:00 AM to 12:00 PM. Confirm or fix its times in Time off.']);
+        // The morning shift shows absent; the afternoon shift stays in the room.
+        expect(shown(el, MONDAY)).toEqual(['Absent', 'Toddlers']);
+        expect(problems(TUESDAY)).toEqual([]);
+    });
+
     test('TEACH-18 every control is a real button with a name, and focus shows', () => {
         const el = render(smallCenter(), 't-ana');
         for (const button of $$(el, 'button')) {

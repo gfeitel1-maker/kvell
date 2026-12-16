@@ -104,7 +104,8 @@ describe('LEAVE-15 the absences list', () => {
         expect($$(el, 'tbody tr').map((tr) => [...tr.querySelectorAll('td')].slice(0, 4).map(text))).toEqual([
             ['not a date', '(no name)', 'Whole day', '—'],
             ['Wed, Dec 2', '(no name) (inactive)', '9am to ?', '—'],
-            ['Wed, Dec 2', 'Ana Example', '? to 10:00', '—'],
+            // R39 (LEAVE-78): one time alone is said as Kvell counts it; Ana has no shift on Wednesdays.
+            ['Wed, Dec 2', 'Ana Example', "? to 10:00?This absence has only an end time, 10:00 AM, and no shift of theirs is then or before, so Kvell counts from the start of the day until then. Choose it to confirm or fix the times: enter both and save.", '—'],
             ['Wed, Dec 2', 'Ana Example', '8:00 AM to 9:00 AM', '—'],
             ['Wed, Dec 2', 'Ana Example', '10:00 AM to 11:00 AM', '—'],
             ['No date', 'Ana Example', 'Whole day', '—'],
@@ -776,5 +777,68 @@ describe('LEAVE-16 the teacher is one type-ahead field (U19)', () => {
         await setField(form, '[data-field="teacherId"]', 'zzz', 'input');
         await key(teacherBox(form), 'Enter');
         expect(chosenTeacher(form)).toBe('');
+    });
+});
+
+// R39 (D174): an absence with only one of its two times, which only the door on one computer or in the
+// cloud, or older records, can hold. Ana works two shifts on Mondays here: 7:00 to 12:00 and 15:00 to 18:00.
+function twoShifts() {
+    const data = center({ range: { from: '2026-12-01', to: '2026-12-31' } });
+    data.usualBlocks = [
+        ...data.usualBlocks.filter((b) => b.teacherId !== 't-ana'),
+        { id: 'b-am', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '12:00' },
+        { id: 'b-pm', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '15:00', end: '18:00' }
+    ];
+    data.absences = [{ id: 'a-one', teacherId: 't-ana', date: MONDAY, start: '09:00', end: null, reason: 'Sick' }];
+    return data;
+}
+
+describe('LEAVE-78 an absence with only one of its two times says how Kvell counts it, asking for the times', () => {
+    test('LEAVE-78 its times as stored, then the whole shift Kvell counts and what to do; nothing changed by Kvell', async () => {
+        const el = render(twoShifts());
+        const sent = saves(el);
+        await showAbsenceList(el);
+        const row = $(el, 'tbody tr[data-id="a-one"]');
+        const note = row.querySelector('[data-note="one-time"]');
+        expect([row.querySelectorAll('td')[2].firstChild.textContent, note.querySelector('[aria-hidden="true"]').textContent, note.lastChild.textContent]).toEqual([
+            '09:00 to ?',
+            '?',
+            'This absence has only a start time, so Kvell counts their whole shift, 7:00 AM to 12:00 PM. Choose it to confirm or fix the times: enter both and save.'
+        ]);
+        expect(sent()).toEqual([]);
+    });
+
+    test('LEAVE-78 both times, a whole day, or a time that can\'t be read: nothing more is said', async () => {
+        const data = twoShifts();
+        data.absences = [
+            { id: 'a-both', teacherId: 't-ana', date: MONDAY, start: '09:00', end: '10:00' },
+            { id: 'a-whole', teacherId: 't-ben', date: MONDAY, start: null, end: null },
+            { id: 'a-odd', teacherId: 't-cara', date: MONDAY, start: 'nine', end: null }
+        ];
+        const el = render(data);
+        await showAbsenceList(el);
+        expect($$(el, 'tbody tr')).toHaveLength(3);
+        expect($$(el, '[data-note="one-time"]')).toHaveLength(0);
+    });
+});
+
+describe('LEAVE-79 a clash with an absence held with one time is judged by the shift it counts as', () => {
+    test('LEAVE-79 Record absence: inside the shift counted is already absent; the other shift is not', async () => {
+        const el = render(twoShifts());
+        const sent = saves(el);
+        await showAbsences(el);
+        const form = panel(el, 'record');
+        await pickTeacher(form, 't-ana');
+        await setField(form, '[data-field="date"]', MONDAY);
+        await setField(form, 'input[data-field="wholeDay"]', false);
+        await setField(form, '[data-field="start"]', '10:00');
+        await setField(form, '[data-field="end"]', '11:00');
+        await click(el, '[data-action="save-absence"]');
+        expect([problems(el, '[data-panel="record"]'), sent()]).toEqual([['Ana Example is already absent at that time on Mon, Dec 7.'], []]);
+        await setField(form, '[data-field="start"]', '15:00');
+        await setField(form, '[data-field="end"]', '16:00');
+        await click(el, '[data-action="save-absence"]');
+        expect(problems(el, '[data-panel="record"]')).toEqual([]);
+        expect(sent()[0]).toMatchObject({ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date: MONDAY, start: '15:00', end: '16:00' } });
     });
 });
