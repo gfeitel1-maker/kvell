@@ -987,17 +987,24 @@ export default class KvellApp extends LightningElement {
      * @param {CustomEvent} event
      */
     coverOpened(event) {
+        // The arrival's restriction (mayTakeFocus) was for that opening only: another stretch chosen
+        // later takes focus as usual.
+        this.fellBack = false;
+        this.titleHeld = false;
         if (!this.awaitingCover) return;
         this.awaitingCover = false;
         if (!event.detail.landed) this.fallBackToTitle();
     }
 
-    /** The title, in Assign cover's place, but only when focus is on the page itself: never taken from anything else. */
+    /**
+     * The title, in Assign cover's place, but only when focus is on the page itself: never taken from
+     * anything else. Says whether it moved focus.
+     * @returns {boolean}
+     */
     fallBackToTitle() {
-        if (!onThePage()) return;
+        if (!onThePage()) return false;
         this.focusTitle();
-        this.fellBack = true;
-        this.titleHeld = true;
+        return true;
     }
 
     get request() {
@@ -1302,7 +1309,11 @@ export default class KvellApp extends LightningElement {
         if (this.focusNext) this.awaitingCover = false;
         else if (this.awaitingCover && !this.template.querySelector('c-kvell-cover-panel.cover')) {
             this.awaitingCover = false;
-            this.fallBackToTitle();
+            // Not drawn yet (the records loading): when it is, its opening takes focus only from the title or the page.
+            if (this.fallBackToTitle()) {
+                this.fellBack = true;
+                this.titleHeld = true;
+            }
         }
         const to = this.focusNext;
         if (!to) return;

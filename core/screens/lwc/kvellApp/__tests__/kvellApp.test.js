@@ -414,6 +414,54 @@ describe('Kvell app shell, home', () => {
         }
     });
 
+    test('SHOW-32 after an arrival fell back to the title, another stretch chosen later still gets Find, once the grid lays it out', async () => {
+        const laidOut = [];
+        global.ResizeObserver = class {
+            constructor(callback) {
+                this.callback = callback;
+            }
+            observe() {
+                laidOut.push(this.callback);
+            }
+            unobserve() {}
+            disconnect() {}
+        };
+        const real = HTMLElement.prototype.focus;
+        let failing = 0;
+        jest.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (...args) {
+            if (this.hasAttribute('data-find') && failing > 0) {
+                failing -= 1;
+                return;
+            }
+            real.apply(this, args);
+        });
+        try {
+            // Arrived while the records load: the title. Then they come, and Find takes focus from the title.
+            const el = render({ ...smallCenter(), range: TODAYS });
+            el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: '2027-03-01', roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+            await flush();
+            expect(el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')).toBe(true);
+            el.data = { ...smallCenter(), range: { from: TODAYS.from, to: '2027-04-01' } };
+            await flush();
+            const panel = el.shadowRoot.querySelector('c-kvell-cover-panel');
+            expect(panel.shadowRoot.activeElement?.hasAttribute('data-find')).toBe(true);
+            // Another stretch clicked: focus on it, Find's first try can't land, the stretch is drawn anew, then the layout.
+            // (A button on the grid stands for the stretch: that made-up day has none short.)
+            const stretch = view(el).shadowRoot.querySelector('button');
+            stretch.focus();
+            failing = 1;
+            view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '10:00', end: '11:00' } }));
+            await flush();
+            expect(panel.shadowRoot.activeElement).toBeNull();
+            stretch.blur();
+            laidOut.forEach((heard) => heard());
+            expect(panel.shadowRoot.activeElement?.hasAttribute('data-find')).toBe(true);
+        } finally {
+            jest.restoreAllMocks();
+            delete global.ResizeObserver;
+        }
+    });
+
     describe('SHOW-24 SHOW-32 arriving with a stretch chosen, focus moved to "Next day" meanwhile stays there', () => {
         // As on a real screen where nothing in Assign cover can take focus at once: the grid lays it out later.
         let laidOut;
