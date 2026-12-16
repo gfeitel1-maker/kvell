@@ -613,8 +613,9 @@ export default class KvellSalesforceApp extends LightningElement {
         let access;
         try {
             access = await whoCanOpen({ locationId: here.id });
-            // Any list read is from after every change saved before it was asked.
-            if (this.accessOutOfDate === here.id) this.accessOutOfDate = null;
+            // Only the newest asking is from after every change saved: one asked before a save, answered
+            // after it, holds the list as it was, and leaves it out of date.
+            if (ticket === this.accessTicket && this.accessOutOfDate === here.id) this.accessOutOfDate = null;
         } catch (e) {
             // SETUP-101: after a change saved, the list held is from before it, so it isn't shown beside
             // "Saved.", whichever read fails (Setup's, the 20-second look, or one after a refusal).
