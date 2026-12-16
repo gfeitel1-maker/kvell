@@ -561,6 +561,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const whole = records.absences.some((a) => a.Teacher__c === absentId && a.Date__c === fields.Date__c && !a.Start_Time__c && !a.End_Time__c);
         if (!whole) throw refused(`${absentName} isn't ${word('absent', 'absent')} the whole day on ${day} any more, so ${name} can't be put back in their place. Nothing was undone.`);
         const held = standInHeld(absentId, fields.Date__c, fields.Start_Time__c, fields.End_Time__c);
+        if (held && held.Teacher__c === fields.Teacher__c) throw refused(`${name} is already back in ${absentName}'s place on ${day}, ${spoken(held.Start_Time__c, held.End_Time__c)}. Nothing was undone.`);
         if (held) throw refused(`${nameOf('Kvell_Teacher__c', held.Teacher__c)} is in ${absentName}'s place on ${day}, ${spoken(held.Start_Time__c, held.End_Time__c)} now, so ${name} can't be put back in for that time. Nothing was undone.`);
     }
 

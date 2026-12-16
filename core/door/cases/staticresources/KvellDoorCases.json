@@ -106,6 +106,18 @@
             "counts": { "covers": 3 }
         },
         {
+            "name": "ACT-81 ACT-82 Undo of a Take out says so plainly when that person is already back in that teacher's place",
+            "earlier": [
+                { "by": "u2", "change": { "label": "Recorded an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "ref": "absence0", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-07" } }] } },
+                { "by": "u1", "change": { "label": "Put Cara Float in for Ana Example on Mon, Dec 7, 7:30 AM to 12:00 PM", "steps": [{ "op": "cover", "ref": "cover0", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" }] } },
+                { "by": "u1", "change": { "label": "Took Cara Float out of Ana Example's place on Mon, Dec 7", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "$made.cover0" }] } },
+                { "by": "u2", "change": { "label": "Put Cara Float in for Ana Example on Mon, Dec 7, 7:30 AM to 12:00 PM", "steps": [{ "op": "cover", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" }] } }
+            ],
+            "change": { "undo": "$3" },
+            "answer": { "ok": false, "kind": "refused", "message": "Cara Float is already back in Ana Example's place on Mon, Dec 7, 7:30 AM to 12:00 PM. Nothing was undone." },
+            "counts": { "covers": 3 }
+        },
+        {
             "name": "ACT-78 ACT-81 Undo puts nobody back in the place of a teacher no longer absent the whole day",
             "earlier": [
                 { "by": "u2", "change": { "label": "Recorded an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "ref": "absence0", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-07" } }] } },

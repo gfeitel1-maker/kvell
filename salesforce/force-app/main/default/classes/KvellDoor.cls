@@ -484,12 +484,16 @@ public with sharing class KvellDoor {
         }
         if (!standInsRead.containsKey(key)) {
             standInsRead.put(key, [
-                SELECT Teacher__r.Name, Stands_In_For__r.Name, Start_Time__c, End_Time__c FROM Kvell_Cover__c
+                SELECT Teacher__c, Teacher__r.Name, Stands_In_For__r.Name, Start_Time__c, End_Time__c FROM Kvell_Cover__c
                 WHERE Stands_In_For__c = :absentId AND Date__c = :c.Date__c WITH USER_MODE
             ]);
         }
         for (Kvell_Cover__c other : standInsRead.get(key)) {
             if (other.Start_Time__c >= c.End_Time__c || other.End_Time__c <= c.Start_Time__c) continue;
+            if (undoing && other.Teacher__c == c.Teacher__c) {
+                throw new RefusalException(other.Teacher__r.Name + ' is already back in ' + other.Stands_In_For__r.Name + '\'s place on ' + dayWords + ', '
+                    + spoken(other.Start_Time__c, other.End_Time__c) + '. Nothing was undone.');
+            }
             if (undoing) {
                 throw new RefusalException(other.Teacher__r.Name + ' is in ' + other.Stands_In_For__r.Name + '\'s place on ' + dayWords + ', '
                     + spoken(other.Start_Time__c, other.End_Time__c) + ' now, so ' + teacherName(c.Teacher__c, name) + ' can\'t be put back in for that time. Nothing was undone.');
@@ -1327,6 +1331,7 @@ public with sharing class KvellDoor {
      * never written over: the undo is refused, naming who and when, with nothing undone.
      */
     private static Map<String, Object> undo(String doneId, String location) {
+        forgetShared(); // what an earlier change in this transaction read or locked is not this undo's
         arrive(location, 'Nothing was undone.');
         List<Kvell_Change__c> found = [
             SELECT Id, Label__c, Area__c, Action__c, Records__c, Group__c, CreatedById, CreatedDate, Undoes__c, Center__c
@@ -1468,7 +1473,10 @@ public with sharing class KvellDoor {
 
     /** ACT-78, ACT-81, ACT-82 (D163, D175): Undo puts a stand-in back only where they can still stand in. */
     private static void standInBack(Kvell_Cover__c c) {
-        standInFree(c, c.Stands_In_For__c, null, true);
+        // The stand-in's own record first, then the absence (in standInFree), the order Put in locks them
+        // in (cover()), so an Undo and a Put in at the same moment never wait on each other for good.
+        Kvell_Teacher__c teacher = lockedTeacher(c.Teacher__c);
+        standInFree(c, c.Stands_In_For__c, teacher.Name, true);
     }
 
     /** The teacher's name: the one known, else read (only when a refusal names them). */
