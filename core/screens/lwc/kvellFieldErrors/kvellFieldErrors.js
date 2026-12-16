@@ -18,6 +18,9 @@
  *   isEmail(text)                      -> shaped as Salesforce's Email field takes an address
  *   emailError(text, limit)            -> '' | the one wording for an address too long for its field
  *                                         (`limit`: that field's Salesforce length) or not shaped as one
+ *   lengthOf(text)                     -> how many characters, counted as Salesforce counts them: an
+ *                                         emoji is one (JavaScript's .length counts it as two)
+ *   clip(text, max)                    -> the first `max` of those characters, never half an emoji
  *
  * Plain JavaScript with no Salesforce import.
  *
@@ -109,7 +112,26 @@ export function isEmail(text) {
  */
 export function emailError(text, limit) {
     const email = String(text ?? '');
-    if (email.length > limit) return `Keep the email address to ${limit} characters.`;
+    if (lengthOf(email) > limit) return `Keep the email address to ${limit} characters.`;
     if (email && !isEmail(email)) return 'Enter an email address like name@example.org.';
     return '';
 }
+
+/**
+ * @param {unknown} text
+ * @returns {number}
+ */
+export function lengthOf(text) {
+    return [...String(text ?? '')].length;
+}
+
+/**
+ * @param {unknown} text
+ * @param {number} max
+ * @returns {string}
+ */
+export function clip(text, max) {
+    const all = [...String(text ?? '')];
+    return all.length <= max ? String(text ?? '') : all.slice(0, max).join('');
+}
+

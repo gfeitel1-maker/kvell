@@ -5,6 +5,7 @@
 import { LightningElement, api } from 'lwc';
 import { word, count } from 'c/kvellWords';
 import { readFile, FileError } from 'c/kvellFile';
+import { lengthOf } from 'c/kvellFieldErrors';
 
 // What a file holds, as the admin is told it: each of its lists, with the center's word where it has one.
 /** @type {[list: string, key: string | null, name?: string][]} */
@@ -243,7 +244,8 @@ export default class KvellFilePanel extends LightningElement {
     open() {
         if (this.busyNow) return;
         const name = this.name.trim();
-        this.nameError = name ? '' : 'Type a name.';
+        // SHOW-178: a location's name holds 80 characters, counted as Salesforce counts.
+        this.nameError = !name ? 'Type a name.' : lengthOf(name) > 80 ? 'Use 80 characters or fewer.' : '';
         if (this.nameError) {
             // The template is this component's shadow root; the name box is an input, when shown.
             /** @type {HTMLInputElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('input.kv-input'))?.focus();

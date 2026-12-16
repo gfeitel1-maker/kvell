@@ -9,6 +9,7 @@ import { factLines, groupHeading, effectText, lostTimes, absentText, availableTe
 import { groupCoverOptions } from 'c/kvellRules';
 import { checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
+import { lengthOf } from 'c/kvellFieldErrors';
 
 /**
  * SHOW-32: each panel's latest opening (not a field, so no re-render): the stretch it opened for
@@ -295,9 +296,15 @@ export default class KvellCoverPanel extends LightningElement {
             this.focusNext = '[data-fine-field="start"]';
             return;
         }
+        const note = (this.fineDraft.note ?? '').trim();
+        // SHOW-178: the mark's note holds 255 characters, counted as Salesforce counts.
+        if (lengthOf(note) > 255) {
+            this.fineError = 'Keep the note to 255 characters.';
+            this.focusNext = '[data-fine-field="note"]';
+            return;
+        }
         this.marking = false;
         this.fineError = '';
-        const note = (this.fineDraft.note ?? '').trim().slice(0, 255);
         // The frame draws the panel only with a request (hasPanel, coverSheet) (the cast).
         this.dispatchEvent(new CustomEvent('markfine', { bubbles: true, detail: { roomId: /** @type {PanelRequest} */ (this.request).roomId, start, end, note } }));
     }

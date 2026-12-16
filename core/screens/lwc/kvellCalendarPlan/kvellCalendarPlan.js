@@ -11,6 +11,7 @@ import { openWeekdays, specialDaysOn, specialDayDates } from 'c/kvellRules';
 import { eventDates, guessEvent, plusDays, timeInText } from 'c/kvellCalendarFile';
 import { LABEL_MAX, minutesOf, timeProblem, usualHours } from 'c/kvellCalendarRules';
 import { clock, shortDate, toMinutes, weekdayOf } from 'c/kvellDateTime';
+import { clip } from 'c/kvellFieldErrors';
 
 /** What an event can mean, as the admin chooses it on its row. */
 export const KINDS = Object.freeze([
@@ -510,5 +511,5 @@ function emptiedFor(items, matched, emptied, inFile, was) {
 
 /** The name a day from this event is saved under: up to 80 characters, trimmed. */
 function labelOf(e) {
-    return String(e.name ?? '').trim().slice(0, LABEL_MAX).trim() || 'From the school calendar';
+    return clip(String(e.name ?? '').trim(), LABEL_MAX).trim() || 'From the school calendar';
 }

@@ -203,7 +203,7 @@
                             <p lwc:if={hasProgramErrors} class="kv-error" role="alert">{programErrorSummary}</p>
                             <div class="kv-field">
                                 <label for="program-name-field">Name (required)</label>
-                                <input id="program-name-field" class="kv-input" data-program="name" aria-required="true" value={program.name} maxlength="80"
+                                <input id="program-name-field" class="kv-input" data-program="name" aria-required="true" value={program.name}
                                     aria-invalid={programInvalid.name} aria-describedby={programDescribed.name} oninput={typeProgram} onchange={editProgram} />
                                 <span lwc:if={programErrors.name} id="program-name-error" class="kv-error">{programErrors.name}</span>
                             </div>
@@ -226,7 +226,7 @@
                                 </div>
                                 <div lwc:if={wherePlace} class="kv-field">
                                     <label for="program-place-field">Place (required)</label>
-                                    <input id="program-place-field" class="kv-input" data-program="place" aria-required="true" value={program.place} maxlength="80"
+                                    <input id="program-place-field" class="kv-input" data-program="place" aria-required="true" value={program.place}
                                         aria-invalid={programInvalid.place} aria-describedby={programDescribed.place} oninput={typeProgram} onchange={editProgram} />
                                     <span lwc:if={programErrors.place} id="program-place-error" class="kv-error">{programErrors.place}</span>
                                 </div>

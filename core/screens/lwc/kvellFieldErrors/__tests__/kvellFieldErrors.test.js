@@ -1,5 +1,5 @@
 // Field errors, the same on every editing screen (ROOMS-13, D108). Every name here is invented.
-import { NO_ERRORS, clearField, fieldAria, hasErrors, summaryWords, firstInError, isEmail, emailError } from 'c/kvellFieldErrors';
+import { NO_ERRORS, clearField, fieldAria, hasErrors, summaryWords, firstInError, isEmail, emailError, lengthOf, clip } from 'c/kvellFieldErrors';
 
 const NAP = ['napStart', 'napEnd'];
 
@@ -77,5 +77,19 @@ describe('TEACH-6 ACCESS-36 one email check, each field its own length', () => {
         expect(emailError(`${'a'.repeat(70)}@example.org`, 80)).toBe('Keep the email address to 80 characters.');
         expect(emailError(`${'a'.repeat(70)}@example.org`, 255)).toBe('');
         expect(emailError(`${'a'.repeat(250)}@example.org`, 255)).toBe('Keep the email address to 255 characters.');
+    });
+});
+
+// Rust-plan follow-up 17: an emoji was counted as two, so a field stopped at half.
+describe('SHOW-178 a field\'s limit is counted as Salesforce counts, an emoji as one', () => {
+    const SEED = '\u{1F331}';
+
+    test('lengthOf and clip count an emoji as one, and clip never cuts one in half', () => {
+        expect([lengthOf(SEED.repeat(3)), lengthOf('abc'), lengthOf(null)]).toEqual([3, 3, 0]);
+        expect([clip(`a${SEED}b`, 2), clip('abc', 5), clip(SEED.repeat(4), 0)]).toEqual([`a${SEED}`, 'abc', '']);
+    });
+
+    test('the email check counts the same way', () => {
+        expect(emailError(`${SEED.repeat(3)}@example.org`, 15)).toBe('Enter an email address like name@example.org.');
     });
 });

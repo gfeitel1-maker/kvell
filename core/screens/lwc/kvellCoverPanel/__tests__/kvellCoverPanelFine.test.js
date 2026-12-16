@@ -35,7 +35,8 @@ describe('ACT-60 marking a room fine from Assign cover', () => {
         expect(q(el, '[data-fine-form] .fine-title').textContent).toBe('Mark Toddlers fine: fewer children');
         expect(q(el, '[data-fine-form] .fine-hint').textContent).toBe('This day only.');
         expect(q(el, '[data-fine-note-hint]').textContent).toBe("For example, a field trip. Please leave out children's names.");
-        expect(q(el, '[data-fine-field="note"]').maxLength).toBe(255);
+        // SHOW-178: checked on save, never stopped as typed.
+        expect(q(el, '[data-fine-field="note"]').hasAttribute('maxlength')).toBe(false);
         expect(q(el, '[data-action="save-fine"]').textContent).toBe('Mark it fine');
     });
 
@@ -100,6 +101,26 @@ describe('ACT-60 marking a room fine from Assign cover', () => {
         expect(q(render({ roomId: 'r-tod', start: '07:00', end: '09:00' }, { have: 2, need: 2 }), '[data-action="mark-fine"]')).toBeNull();
         expect(q(render({ roomId: 'r-tod', start: '09:00', end: '11:00', assign: false }), '[data-action="mark-fine"]')).toBeNull();
         expect(q(render({ roomId: 'r-tod', start: '09:00', end: '11:00' }, null), '[data-action="mark-fine"]')).toBeNull();
+    });
+});
+
+describe('SHOW-178 the mark\'s note is checked on save', () => {
+    test('SHOW-178 ACT-60 a note over 255 characters is refused in words and nothing is sent; 255 emoji are sent', async () => {
+        const el = render({ roomId: 'r-tod', start: '09:00', end: '11:00' });
+        const marked = jest.fn();
+        document.body.addEventListener('markfine', marked);
+        q(el, '[data-action="mark-fine"]').click();
+        await flush();
+        type(q(el, '[data-fine-field="note"]'), '\u{1F331}'.repeat(256));
+        q(el, '[data-action="save-fine"]').click();
+        await flush();
+        expect([q(el, '[data-fine-error]').textContent, marked.mock.calls.length]).toEqual(['Keep the note to 255 characters.', 0]);
+        expect(el.shadowRoot.activeElement).toBe(q(el, '[data-fine-field="note"]'));
+        type(q(el, '[data-fine-field="note"]'), '\u{1F331}'.repeat(255));
+        q(el, '[data-action="save-fine"]').click();
+        await flush();
+        expect(marked.mock.calls.map((c) => c[0].detail.note)).toEqual(['\u{1F331}'.repeat(255)]);
+        document.body.removeEventListener('markfine', marked);
     });
 });
 

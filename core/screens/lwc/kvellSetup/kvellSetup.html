@@ -30,7 +30,7 @@
                 <div class="fields">
                     <div class="kv-field wide">
                         <label for="center-name">Name (required)</label>
-                        <input id="center-name" class="kv-input" data-field="name" aria-required="true" value={centerDraft.name} maxlength="80" aria-invalid={invalid.name} aria-describedby={described.name} oninput={typeCenter} onchange={finishCenter} />
+                        <input id="center-name" class="kv-input" data-field="name" aria-required="true" value={centerDraft.name} aria-invalid={invalid.name} aria-describedby={described.name} oninput={typeCenter} onchange={finishCenter} />
                         <span lwc:if={errors.name} id="name-error" class="kv-error">{errors.name}</span>
                     </div>
                     <c-kvell-time-field data-field="openTime" label="Opens at (required)" required value={centerDraft.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={finishCenter}></c-kvell-time-field>
@@ -62,7 +62,7 @@
                     <div class="kv-field wide">
                         <label for="center-kvellEmail">Kvell's email address</label>
                         <!-- D101: a placeholder until whoever sets up Kvell makes the address (the steps are in salesforce/skills/deploy-to-org, never on this screen). -->
-                        <input id="center-kvellEmail" class="kv-input" type="email" data-field="kvellEmail" value={centerDraft.kvellEmail} maxlength="255" placeholder="Not set up yet." aria-invalid={invalid.kvellEmail} aria-describedby={described.kvellEmail} oninput={typeCenter} onchange={finishCenter} />
+                        <input id="center-kvellEmail" class="kv-input" type="email" data-field="kvellEmail" value={centerDraft.kvellEmail} placeholder="Not set up yet." aria-invalid={invalid.kvellEmail} aria-describedby={described.kvellEmail} oninput={typeCenter} onchange={finishCenter} />
                         <span lwc:if={kvellEmailHint} id="kvellEmail-hint" class="kv-label">{kvellEmailHint}</span>
                         <span lwc:if={errors.kvellEmail} id="kvellEmail-error" class="kv-error">{errors.kvellEmail}</span>
                     </div>
@@ -78,7 +78,7 @@
                     <div lwc:if={addingLocation} class="fields">
                         <div class="kv-field wide">
                             <label for="new-location">{newLocationLabel}</label>
-                            <input id="new-location" class="kv-input new-location" value={newLocation} maxlength="80" aria-required="true" aria-invalid={locationInvalid} aria-describedby={locationDescribed} oninput={typeLocation} onkeydown={locationKey} />
+                            <input id="new-location" class="kv-input new-location" value={newLocation} aria-required="true" aria-invalid={locationInvalid} aria-describedby={locationDescribed} oninput={typeLocation} onkeydown={locationKey} />
                             <span lwc:if={locationError} id="location-error" class="kv-error">{locationError}</span>
                         </div>
                     </div>
@@ -111,7 +111,7 @@
                     <template for:each={wordRows} for:item="row">
                         <div key={row.key} class="kv-field word">
                             <label for={row.inputId}>{row.label}</label>
-                            <input id={row.inputId} class="kv-input" data-key={row.key} value={row.value} maxlength="60" aria-invalid={row.invalid} aria-describedby={row.describedBy} oninput={typeWord} onchange={finishWord} />
+                            <input id={row.inputId} class="kv-input" data-key={row.key} value={row.value} aria-invalid={row.invalid} aria-describedby={row.describedBy} oninput={typeWord} onchange={finishWord} />
                             <span lwc:if={row.hint} id={row.hintId} class="kv-label">{row.hint}</span>
                             <span lwc:if={row.changed} id={row.changedId} class="kv-tag changed">Changed<span class="sr"> from Kvell's word</span></span>
                             <span lwc:if={row.error} id={row.errorId} class="kv-error">{row.error}</span>
@@ -140,7 +140,7 @@
                     <template for:each={reasonRows} for:item="r">
                         <li key={r.key} class="reason">
                             <div class="kv-field reason-field">
-                                <input aria-label={r.label} class="kv-input reason-input" data-key={r.key} value={r.text} maxlength="80" aria-invalid={r.invalid} aria-describedby={r.describedBy} oninput={typeReason} onchange={finishReason} />
+                                <input aria-label={r.label} class="kv-input reason-input" data-key={r.key} value={r.text} aria-invalid={r.invalid} aria-describedby={r.describedBy} oninput={typeReason} onchange={finishReason} />
                                 <span lwc:if={r.error} id={r.errorId} class="kv-error">{r.error}</span>
                             </div>
                             <span class="reason-actions" onkeydown={removeReasonKey}>
@@ -162,7 +162,7 @@
                 <div class="add-row">
                     <div class="kv-field add-field">
                         <label for="new-reason-field">{newReasonLabel}</label>
-                        <input id="new-reason-field" class="kv-input new-reason" value={newReason} maxlength="80" aria-invalid={invalid.newReason} aria-describedby={described.newReason} oninput={editNewReason} onkeydown={newReasonKey} />
+                        <input id="new-reason-field" class="kv-input new-reason" value={newReason} aria-invalid={invalid.newReason} aria-describedby={described.newReason} oninput={editNewReason} onkeydown={newReasonKey} />
                         <span lwc:if={errors.newReason} id="newReason-error" class="kv-error">{errors.newReason}</span>
                     </div>
                     <button class={addReasonClass} data-action="add-reason" onclick={addReason}>{addReasonLabel}</button>

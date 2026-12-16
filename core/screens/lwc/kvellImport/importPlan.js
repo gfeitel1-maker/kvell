@@ -15,7 +15,7 @@
  */
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, readDate, clock, shortDate, splitDates, isDate } from 'c/kvellDateTime';
-import { emailError } from 'c/kvellFieldErrors';
+import { emailError, lengthOf } from 'c/kvellFieldErrors';
 import { openWeekdays, blocksMeet, repeatLanding, activeOn, everyFewWeeks } from 'c/kvellRules';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
@@ -180,7 +180,7 @@ function sheetDefinitions(words) {
                     aliases: ['mobile', 'mobile phone', 'cell', 'cell phone', 'phone', 'text'],
                     width: 16,
                     field: 'mobile',
-                    read: (v) => (cellText(v).length <= 40 ? cellText(v) : null),
+                    read: (v) => (lengthOf(cellText(v)) <= 40 ? cellText(v) : null),
                     note: true,
                     bad: () => 'the mobile number is longer than 40 characters, so it was left out',
                     said: fromTo('mobile')
@@ -626,7 +626,7 @@ function planAgeGroups(ctx, sources) {
         addSaid: ({ name }, g) => `${name}, 1 to ${g.childrenPerTeacher}${g.napChildrenPerTeacher ? `, at ${ctx.w('nap')} 1 to ${g.napChildrenPerTeacher}` : ''}`,
         // FILE-4: no longer than the Age groups screen keeps a name.
         before: ({ r, name }) => {
-            if (name.length <= 80) return true;
+            if (lengthOf(name) <= 80) return true;
             problem(r.section, r.row, `the name is longer than 80 characters.`);
             return false;
         }
@@ -658,7 +658,7 @@ function planRooms(ctx, sources) {
         },
         before: (row) => {
             const { r, name, key } = row;
-            if (name.length > 80) {
+            if (lengthOf(name) > 80) {
                 problem(r.section, r.row, `the name is longer than 80 characters.`);
                 return false;
             }
@@ -784,7 +784,7 @@ function planTeachers(ctx, sources) {
             return false;
         },
         before: ({ r, name }) => {
-            if (name.length <= 80) return true;
+            if (lengthOf(name) <= 80) return true;
             problem(r.section, r.row, `the name is longer than 80 characters.`);
             return false;
         },
@@ -1339,7 +1339,7 @@ function rosterRoom(ctx, r, name) {
         return undefined;
     }
     const room = ctx.w('room');
-    if (name.length > 80) {
+    if (lengthOf(name) > 80) {
         problem(r.section, r.row, `the ${room} name is longer than 80 characters, so it isn't placed.`);
         return undefined;
     }

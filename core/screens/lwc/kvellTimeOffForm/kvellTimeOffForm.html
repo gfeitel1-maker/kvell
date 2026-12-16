@@ -17,7 +17,7 @@
                 <form class="fields" novalidate onsubmit={submit}>
                     <label class="kv-field">
                         <span>Your email (required)</span>
-                        <input class="kv-input" type="email" autocomplete="email" maxlength="254" data-field="email" data-error-for="email"
+                        <input class="kv-input" type="email" autocomplete="email" data-field="email" data-error-for="email"
                             value={form.email} aria-required="true" aria-invalid={emailInvalid} aria-describedby="email-hint email-error" onchange={edit} />
                         <span id="email-hint" class="kv-label">The one your center has on file</span>
                         <span lwc:if={errors.email} id="email-error" data-error="email" class="kv-error">{errors.email}</span>
@@ -58,7 +58,7 @@
 
                     <label class="kv-field">
                         <span>Note for the office</span>
-                        <textarea class="kv-textarea" maxlength="1000" data-field="note" data-error-for="note" aria-invalid={noteInvalid}
+                        <textarea class="kv-textarea" data-field="note" data-error-for="note" aria-invalid={noteInvalid}
                             aria-describedby="note-hint note-error" onchange={edit}>{form.note}</textarea>
                         <span id="note-hint" class="kv-label">Optional</span>
                         <span lwc:if={errors.note} id="note-error" data-error="note" class="kv-error">{errors.note}</span>

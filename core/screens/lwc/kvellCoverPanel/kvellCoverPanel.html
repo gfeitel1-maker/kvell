@@ -46,7 +46,7 @@
                     <span lwc:if={fineErrorShown} id="fine-error" class="kv-error" data-fine-error role="alert">{fineError}</span>
                     <label class="kv-field">
                         <span>Note (optional)</span>
-                        <input class="kv-input" type="text" maxlength="255" data-fine-field="note" value={fineDraft.note} aria-describedby="fine-note-hint" oninput={handleFineInput} />
+                        <input class="kv-input" type="text" data-fine-field="note" value={fineDraft.note} aria-describedby="fine-note-hint" oninput={handleFineInput} />
                         <span id="fine-note-hint" class="kv-label" data-fine-note-hint>For example, a field trip. Please leave out children's names.</span>
                     </label>
                     <div class="fine-actions">

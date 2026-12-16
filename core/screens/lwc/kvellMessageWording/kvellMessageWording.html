@@ -42,7 +42,7 @@
 
             <div lwc:if={isOwn} class="kv-field">
                 <label for="wording-name">Name (required)</label>
-                <input id="wording-name" class="kv-input" type="text" maxlength="80" aria-required="true" data-field="name" value={draft.name}
+                <input id="wording-name" class="kv-input" type="text" aria-required="true" data-field="name" value={draft.name}
                     aria-invalid={nameField.invalid} aria-describedby={nameField.describedBy} oninput={edit} onchange={finishField} />
                 <span lwc:if={nameField.error} id={nameField.errorId} class="kv-error" data-error="name">{nameField.error}</span>
             </div>
@@ -58,7 +58,7 @@
 
             <div lwc:if={hasSubject} class="kv-field">
                 <label for="wording-subject">Subject</label>
-                <input id="wording-subject" class="kv-input" type="text" maxlength="255" data-field="subject" value={draft.subject}
+                <input id="wording-subject" class="kv-input" type="text" data-field="subject" value={draft.subject}
                     aria-invalid={subjectField.invalid} aria-describedby={subjectField.describedBy} oninput={edit} onchange={finishField} onfocusout={noteCaret} />
                 <span lwc:if={subjectField.error} id={subjectField.errorId} class="kv-error" data-error="subject">{subjectField.error}</span>
             </div>

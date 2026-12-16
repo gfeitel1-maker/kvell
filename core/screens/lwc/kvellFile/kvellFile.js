@@ -3,7 +3,7 @@
 /** @import { CenterWords } from 'c/kvellWords' */
 import { aWord } from 'c/kvellWords';
 import { toCenterData, toRecordFields } from 'c/kvellRecords';
-import { isEmail } from 'c/kvellFieldErrors';
+import { isEmail, lengthOf } from 'c/kvellFieldErrors';
 
 /**
  * The Kvell file (D138, docs/protocol/file.md): everything one location holds, in one file that
@@ -199,7 +199,6 @@ const isMoment = (v) => {
  * holds 80 emoji, confirmed on the org), where JavaScript counts an emoji as two.
  * @type {(text: string) => number}
  */
-const lengthOf = (text) => [...text].length;
 /** @type {(list: unknown[]) => number} */
 const joined = (list) => lengthOf(list.join(',')); // as saved: one character between each
 /** @type {(v: unknown, limit: FieldLimit) => boolean} */

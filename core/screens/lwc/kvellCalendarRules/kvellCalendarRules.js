@@ -28,6 +28,7 @@ import { word, Word, aWord } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { spoken } from 'c/kvellGrid';
 import { clock, isDate, shortDateYear, oneTimeWords, toMinutes, weekdayOf } from 'c/kvellDateTime';
+import { lengthOf } from 'c/kvellFieldErrors';
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const LABEL_MAX = 80; // a special day's Name holds 80 characters
@@ -329,7 +330,7 @@ export function specialDayProblems(d, { data, words, others }) {
     const dateProblem = isDate(d.date) ? alreadyClosed(d, data, others, words) : 'Choose a date.';
     if (dateProblem) errors.date = dateProblem;
     if (!label) errors.label = 'Give it a name, such as Staff training.';
-    else if (label.length > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
+    else if (lengthOf(label) > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
     if (!d.closed) Object.assign(errors, specialTimeProblems(d, data));
     // SETUP-70: a repeat needs its last day, after its first.
     if (d.repeats && !isDate(d.repeatUntil)) errors.repeatUntil = 'Choose the last day it repeats.';
@@ -476,7 +477,7 @@ export function programProblems(d, { data, words }) {
     const errors = {};
     const name = (d.name ?? '').trim();
     if (!name) errors.name = 'Give it a name, such as Saturday Family Gym.';
-    else if (name.length > LABEL_MAX) errors.name = `Use ${LABEL_MAX} characters or fewer.`;
+    else if (lengthOf(name) > LABEL_MAX) errors.name = `Use ${LABEL_MAX} characters or fewer.`;
     else if ((data?.programs ?? []).some((p) => p.id !== d.id && nameOf(p).toLowerCase() === name.toLowerCase())) {
         errors.name = `There is already ${aWord('program', words)} called ${name}.`;
     }
@@ -487,7 +488,7 @@ export function programProblems(d, { data, words }) {
     } else if (d.where === 'place') {
         const place = (d.place ?? '').trim();
         if (!place) errors.place = 'Type where it is, such as Gym.';
-        else if (place.length > LABEL_MAX) errors.place = `Use ${LABEL_MAX} characters or fewer.`;
+        else if (lengthOf(place) > LABEL_MAX) errors.place = `Use ${LABEL_MAX} characters or fewer.`;
     } else errors.where = `Choose ${aWord('room', words)} or another place.`;
     // As const, so each field is one of the draft's own (the cast).
     for (const field of /** @type {const} */ (['start', 'end'])) {
