@@ -20,7 +20,7 @@
                 </p>
                 <p lwc:if={fineNote} class="fine-note kv-label">{fineNote}</p>
                 <div class="fine-actions">
-                    <template lwc:if={askingFine}>
+                    <template lwc:if={asksRemoveFine}>
                         <span class="kv-label">Remove the mark?</span>
                         <button class="kv-button kv-button_small kv-focus" data-action="remove-fine" onclick={handleRemoveFine}>Remove the mark</button>
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-fine" onclick={handleKeepFine}>Keep</button>

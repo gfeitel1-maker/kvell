@@ -350,7 +350,7 @@ describe('Kvell app shell, home', () => {
         el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-pre', start: '09:00', end: '10:00' } }));
         await flush();
         expect(view(el).focusRoom).toBe('r-pre');
-        expect(el.shadowRoot.querySelector('c-kvell-cover-panel').request).toEqual({ roomId: 'r-pre', start: '09:00', end: '10:00' });
+        expect(el.shadowRoot.querySelector('c-kvell-cover-panel').request).toEqual({ roomId: 'r-pre', start: '09:00', end: '10:00', fine: null });
         expect(needed.mock.calls[0][0].detail).toEqual({ date: MONDAY });
         go(el, 'home');
         await flush();
@@ -1112,7 +1112,7 @@ describe('ACT-18 removing a cover on the grid', () => {
         expect(view(el).covers.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c5']);
         view(el).dispatchEvent(new CustomEvent('showcovers', { detail: { roomId: 'r-pre', start: '13:00', end: '14:00' } }));
         await flush();
-        expect(panel(el).request).toEqual({ roomId: 'r-pre', start: '13:00', end: '14:00', assign: false });
+        expect(panel(el).request).toEqual({ roomId: 'r-pre', start: '13:00', end: '14:00', assign: false, fine: null });
         expect(panel(el).options).toEqual([]);
         expect(panel(el).covers).toEqual([
             { id: 'c2', name: '(no name)', start: '12:00', end: '13:30' },
@@ -1231,7 +1231,7 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         // Toddlers is still under at 3:00 PM: Next room under opens it in place, as if chosen.
         next.click();
         await flush();
-        expect(q(el, 'c-kvell-cover-panel').request).toEqual({ roomId: 'r-tod', start: '15:00', end: '16:00' });
+        expect(q(el, 'c-kvell-cover-panel').request).toEqual({ roomId: 'r-tod', start: '15:00', end: '16:00', fine: null });
         expect(q(el, '[data-action="next-under"]')).toBeNull();
         toSend.click();
         await flush();
