@@ -83,6 +83,27 @@ describe('ACT-2 the rules stopping is said as such, and the screens are drawn ag
         expect(app.shadowRoot.querySelector('p.loading')).toBeNull();
     });
 
+    // Rust-plan follow-up 12: the plan printed from Today (every room, or the Daily summary) and Coverage's
+    // Print day redrew only when their records changed, so "stopped" stayed on them once the rules were back.
+    test.each([
+        ['the all-rooms plan', { which: 'all' }],
+        ['the Daily summary', { which: 'summary' }],
+        ['Coverage\'s Daily summary for another day', { which: 'summary', date: TUESDAY }]
+    ])('ACT-2 SETUP-76 %s that said the rules stopped is drawn again once they are back', async (name, props) => {
+        mockStopped = true;
+        const before = mockBack.size;
+        const print = mount('c-kvell-print-plan', KvellPrintPlan, { data: data(), today: MONDAY, ...props });
+        await flush();
+        expect([name, said(print).includes(STOPPED)]).toEqual([name, true]);
+        expect([name, mockBack.size]).toEqual([name, before + 1]);
+        mockStopped = false;
+        for (const draw of [...mockBack]) draw();
+        await flush();
+        expect([name, said(print).includes(STOPPED), said(print).includes('Toddlers')]).toEqual([name, false, true]);
+        document.body.removeChild(print);
+        expect([name, mockBack.size]).toEqual([name, before]);
+    });
+
     test('ACT-2 a screen gone is told nothing', async () => {
         const before = mockBack.size;
         const room = mount('c-kvell-room-week', KvellRoomWeek, { data: data(), today: MONDAY, roomId: 'r-tod' });

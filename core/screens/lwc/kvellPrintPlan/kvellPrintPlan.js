@@ -3,6 +3,7 @@
 import { LightningElement, api } from 'lwc';
 import { Word } from 'c/kvellWords';
 import { dailyPlan, summarySheet } from 'c/kvellPrintDay';
+import { onRulesBack } from 'c/kvellRules';
 
 /**
  * Today's plan on paper (D43): the date, then each room in display order on its own page, with what
@@ -22,6 +23,9 @@ import { dailyPlan, summarySheet } from 'c/kvellPrintDay';
  * Inputs: `data` (the rules input with its optional `range`), `today`, `which`, and `date` (the
  * Daily summary's day; today when not given).
  *
+ * ACT-2: one drawn while Kvell's rules had stopped says so, and is drawn again once they are back, not
+ * only when its records change (its parent's redrawing hands it the same records, so draws nothing here).
+ *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  */
 export default class KvellPrintPlan extends LightningElement {
@@ -33,6 +37,18 @@ export default class KvellPrintPlan extends LightningElement {
     @api which = 'all';
     /** @type {DateText | undefined} */
     @api date;
+    /** How many times the rules came back while this was drawn: read by each drawing, so it draws again (ACT-2). */
+    rulesBack = 0;
+
+    connectedCallback() {
+        this.stopRulesBack = onRulesBack(() => {
+            this.rulesBack++;
+        });
+    }
+
+    disconnectedCallback() {
+        this.stopRulesBack?.();
+    }
 
     get isSummary() {
         return this.which === 'summary';
@@ -40,7 +56,8 @@ export default class KvellPrintPlan extends LightningElement {
 
     /** SETUP-76: the day on one page: who is out, the covers, the rooms under, then every room in a line. */
     get sheet() {
-        if (!this.isSummary) return null;
+        // rulesBack is never below 0: it is read so this is drawn again once the rules are back (ACT-2).
+        if (!this.isSummary || this.rulesBack < 0) return null;
         const s = summarySheet(this.data, this.date || this.today, this.today);
         if (!s || s.note) return s;
         // A day with its sheet: one still loading, closed or not plannable always says why in its note (never empty).
@@ -55,7 +72,8 @@ export default class KvellPrintPlan extends LightningElement {
     }
 
     get view() {
-        if (this.isSummary) return null;
+        // rulesBack is never below 0: it is read so this is drawn again once the rules are back (ACT-2).
+        if (this.isSummary || this.rulesBack < 0) return null;
         const p = dailyPlan(this.data, this.today);
         if (!p) return null;
         return {
