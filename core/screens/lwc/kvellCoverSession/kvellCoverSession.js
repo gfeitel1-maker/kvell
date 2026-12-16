@@ -49,7 +49,9 @@ export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '
  * covering there already (`covers`: [{ id, name, start, end }], ACT-18) and where the stretch
  * stands (`staffing`: { have, need }, SHOW-32), and the mark that makes it fine as the plan has it
  * now (`fine`: the override, or null; ACT-60, ACT-61), so a reload or an arrival from another screen
- * shows the mark the records hold. `refused` when the rules refuse the request (its
+ * shows the mark the records hold. A stretch only partly marked now (a mark made elsewhere, then a
+ * reload) is no longer one stretch on the grid, so it is refused like a room gone (SHOW-26).
+ * `refused` when the rules refuse the request (its
  * room made inactive or gone by new records): Assign cover closes (SHOW-26). `dayCovers`: the day's
  * cover records, each with roomId its place's id.
  * @param {{ data: Records, date: DateText, plan: DayPlan | null | undefined, dayCovers?: readonly Cover[], request: CoverRequest | null | undefined }} asked
@@ -59,6 +61,9 @@ export function assignCover({ data, date, plan, dayCovers = [], request }) {
     const room = plan.rooms.find((r) => r.roomId === request.roomId);
     const at = room?.staffing?.find((s) => s.start <= request.start && s.end > request.start);
     const staffing = at && Number.isInteger(at.need) ? { have: at.have, need: at.need } : null;
+    // The marks over the stretch: one (or none) for all of it, or the stretch is split.
+    const marks = new Set((room?.staffing ?? []).filter((s) => s.start < request.end && s.end > request.start).map((s) => s.overrideId ?? ''));
+    if (marks.size > 1) return { options: [], covers: [], staffing, fine: null, refused: true };
     /** @type {Override | null} */
     const fine = (at?.overrideId && room?.overrides?.find((o) => o.overrideId === at.overrideId)) || null;
     const covers = dayCovers

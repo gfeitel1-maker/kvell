@@ -208,6 +208,20 @@ describe('Today\'s Assign cover on a phone', () => {
         await flush();
     }
 
+    test('SHOW-70 ACT-61 the sheet shows the mark as the records have it, and drops it when it is removed elsewhere', async () => {
+        mockWidth(true);
+        const mark = { id: 'o1', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '11:00', by: 'Dana', note: '' };
+        const el = render(busy({ overrides: [mark] }));
+        await flush();
+        await openSheet(el);
+        const sheet = () => q(el, '.cover-sheet c-kvell-cover-panel');
+        const said = () => sheet().shadowRoot.querySelector('.fine-words')?.textContent.trim() ?? (sheet().shadowRoot.querySelector('[data-action="mark-fine"]') ? 'offers It\'s fine' : 'neither');
+        expect(said()).toBe('Marked fine by Dana until 11:00 AM: fewer children.');
+        el.data = busy();
+        await flush();
+        expect(said()).toBe('offers It\'s fine');
+    });
+
     test('SHOW-70 SHOW-88 Assign cover from Today opens a full-screen sheet over Today with the same Assign cover, everything behind out of reach', async () => {
         mockWidth(true);
         const el = render();

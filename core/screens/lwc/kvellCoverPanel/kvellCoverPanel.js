@@ -503,6 +503,12 @@ export default class KvellCoverPanel extends LightningElement {
     // The panel opens with focus in it, so Escape and the keyboard work straight away: on Find when
     // there are teachers to choose from, else on Collapse. Opening never scrolls the grid by itself.
     renderedCallback() {
+        // "It's fine: fewer children" asked for times, and the stretch was marked elsewhere since (or
+        // is no longer under): the form is gone, with what was typed, and Escape closes the panel (ACT-60).
+        if (this.marking && !this.canMarkFine) {
+            this.marking = false;
+            this.fineError = '';
+        }
         this.measure();
         // Opened in place, the panel gets its height only once the grid has laid out the details
         // beside the stretch, after this first render: measured again whenever the list's box
@@ -621,7 +627,7 @@ export default class KvellCoverPanel extends LightningElement {
         // A question about a cover or a mark gone since (removed elsewhere, then a reload) is no longer asked.
         if (this.confirming && this.covers.some((c) => c.id === this.confirming)) this.handleKeep();
         else if (this.asksRemoveFine) this.handleKeepFine();
-        else if (this.marking) this.handleCancelFine();
+        else if (this.marking && this.canMarkFine) this.handleCancelFine();
         else this.handleClose();
     }
 }

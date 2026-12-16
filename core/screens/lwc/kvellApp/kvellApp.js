@@ -1186,13 +1186,13 @@ export default class KvellApp extends LightningElement {
         this.options = panel.options;
         this.panelCovers = panel.covers;
         this.staffing = panel.staffing;
-        // The mark as the plan has it now, never a copy from when the stretch was chosen (ACT-60, ACT-61).
-        const asked = this.state.request;
-        this.panelRequest = asked ? { ...asked, fine: panel.fine } : null;
         if (panel.refused) {
             this.state = { ...this.state, request: null };
             this.focusNext = 'title';
         }
+        // The mark as the plan has it now, never a copy from when the stretch was chosen (ACT-60, ACT-61).
+        const asked = this.state.request;
+        this.panelRequest = asked ? { ...asked, fine: panel.fine } : null;
         // Assign cover gone (another day, Collapse, a teacher chosen, SHOW-26): nothing is left to wait for.
         if (!this.state.request) {
             this.awaitingCover = false;

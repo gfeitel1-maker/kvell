@@ -52,13 +52,13 @@ const PROGRAMS_ONLY_SPAN = 6 * 60; // the least of the day drawn then, in minute
  * { roomId, start, end } (the stretch whose details are open) and `now` ("10:20", the center's clock,
  * only when the day shown is today).
  * A stretch the admin marked fine (D92) is calm with a small drawn mark; choosing it opens Assign
- * cover with the mark (`assigncover` with `fine`, the override), so it can be removed (ACT-61).
+ * cover (`assigncover`), where the frame gives the mark as the records have it, so it can be removed (ACT-61).
  * Marking a room fine or removing a mark in the details beside the grid (the panel's bubbling
  * `markfine` and `removefine`) is saved from here, with the day's date, as one change through Kvell's
  * door (a `save` that bubbles out of the frame, as every screen's save reaches whatever holds the
  * records), and the details collapse (ACT-60, ACT-61).
  *
- * Events: `assigncover` { roomId, start, end, fine? } when an under, no-lead or marked-fine stretch is chosen;
+ * Events: `assigncover` { roomId, start, end } when an under, no-lead or marked-fine stretch is chosen;
  * `openroom` { roomId } when a room's name is chosen (its week, U14);
  * `showcovers` { roomId, start, end } when any other stretch with a cover in it is chosen;
  * `collapse` when the chosen stretch is chosen again or Escape is pressed on the grid;
@@ -381,9 +381,8 @@ export default class KvellDailyView extends LightningElement {
             return;
         }
         if (fine === 'true') {
-            // Marked fine: Assign cover, with the mark to see and remove (ACT-61).
-            const seg = this.layout.columns.find((c) => c.id === roomId).segments.find((s) => s.start === start && s.end === end);
-            this.dispatchEvent(new CustomEvent('assigncover', { detail: { roomId, start, end, fine: { ...seg.fine } } }));
+            // Marked fine: Assign cover, where the frame gives the mark to see and remove (ACT-61).
+            this.dispatchEvent(new CustomEvent('assigncover', { detail: { roomId, start, end } }));
             return;
         }
         this.dispatchEvent(new CustomEvent(assign === 'true' ? 'assigncover' : 'showcovers', { detail: { roomId, start, end } }));
