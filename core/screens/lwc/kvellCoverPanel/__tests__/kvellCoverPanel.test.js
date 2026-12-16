@@ -402,12 +402,35 @@ describe('ACT-18 who is covering, and removing a cover', () => {
         q('[data-action="ask-remove"][data-cover-id="c1"]').click();
         await flush();
         expect(el.shadowRoot.activeElement === q('[data-action="remove"][data-cover-id="c1"]')).toBe(true);
-        q('[data-action="remove"][data-cover-id="c1"]').blur(); // a click on blank page
+        // A click on blank page: focus moves to the page, the window keeping it (jsdom's hasFocus says no).
+        const focusedDoc = jest.spyOn(document, 'hasFocus').mockReturnValue(true);
+        q('[data-action="remove"][data-cover-id="c1"]').blur();
         await new Promise((r) => setTimeout(r, 0));
+        focusedDoc.mockRestore();
         el.covers = covers.filter((c) => c.id !== 'c1'); // then removed elsewhere, and read again
         await flush();
         await flush();
         expect([el.shadowRoot.activeElement === null, document.activeElement === document.body]).toEqual([true, true]);
+    });
+
+    test('SHOW-24 another window or tab chosen keeps what had focus, so a reload that takes it away still leaves focus in Assign cover', async () => {
+        const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' });
+        el.covers = covers;
+        const q = (s) => el.shadowRoot.querySelector(s);
+        await flush();
+        q('[data-action="ask-remove"][data-cover-id="c1"]').click();
+        await flush();
+        const remove = q('[data-action="remove"][data-cover-id="c1"]');
+        // As a browser does when the window loses focus: focusout, the element still focused, the document not.
+        const focusedDoc = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
+        remove.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+        await new Promise((r) => setTimeout(r, 0));
+        focusedDoc.mockRestore();
+        el.covers = covers.filter((c) => c.id !== 'c1'); // removed elsewhere while away, then read again
+        await flush();
+        await flush();
+        const on = el.shadowRoot.activeElement;
+        expect([on === null, on === q('[data-find]') || on === q('[data-close]')]).toEqual([false, true]);
     });
 
     test('SHOW-24 the admin\'s own Remove, whose button is drawn away, leaves focus on Find, else Collapse', async () => {

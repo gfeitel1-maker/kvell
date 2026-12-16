@@ -605,7 +605,8 @@ export default class KvellCoverPanel extends LightningElement {
     }
 
     /**
-     * Focus leaving on purpose (a click on the page, Tab out of the panel) forgets what had it, so a later
+     * Focus leaving on purpose (a click on the page, Tab out of the panel, never only another window or
+     * tab chosen) forgets what had it, so a later
      * redraw never pulls focus back here (on a tablet that would open the keyboard). Checked after the
      * event: what left is still on the page then, and nothing here took focus since; one drawn away by a
      * redraw is not, and is kept for keepFocusIn.
@@ -614,7 +615,11 @@ export default class KvellCoverPanel extends LightningElement {
     handleFocusOut(event) {
         const left = /** @type {HTMLElement} */ (event.target);
         setTimeout(() => {
-            if (this.lastFocused === left && left.isConnected) this.lastFocused = null;
+            // Another window or tab chosen: focusout comes, but the element keeps focus here for when the
+            // admin comes back; only focus that really moved is forgotten.
+            // The template is this component's shadow root (the cast).
+            const still = /** @type {ShadowRoot} */ (this.template).activeElement === left;
+            if (this.lastFocused === left && left.isConnected && document.hasFocus() && !still) this.lastFocused = null;
         }, 0);
     }
 
