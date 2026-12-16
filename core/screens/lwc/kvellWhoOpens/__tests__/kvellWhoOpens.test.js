@@ -69,7 +69,8 @@ describe('SETUP-101 a refusal is said there in Kvell\'s words, the choice put ba
         await pick(el, 'u3');
         el.saved = { token: sent[0].token, ok: false, error: 'Only a Kvell overseer can change who can open this location. Nothing was saved.' };
         await flush();
-        expect(shown(el).status).toBe('Saving…');
+        // Named already, while the other is still saving: "Nothing was saved" is never said of both.
+        expect([shown(el).alert, shown(el).status]).toEqual(['Letting Jordan Example open it: Only a Kvell overseer can change who can open this location. Nothing was saved.', 'Saving…']);
         el.saved = { token: sent[1].token, ok: true };
         await flush();
         expect(shown(el)).toEqual({

@@ -71,14 +71,14 @@ export default class KvellWhoOpens extends LightningElement {
     }
 
     /**
-     * SETUP-101: what happened, said true of each change. One change: its refusal's own words, or with
-     * none "That change wasn't saved."; then "Saved." once it is. Several answered together: each refusal
+     * SETUP-101: what happened, said true of each change. One change alone: its refusal's own words, or
+     * with none "That change wasn't saved."; then "Saved." once it is. Several sent together: each refusal
      * named by what it was ("Letting Jordan Example open it wasn't saved."), its own words after it, and,
      * once none is waiting, what did save named too, so a refusal never reads as true of all of them.
      */
     get refusals() {
         const refused = this.answered.filter((a) => !a.ok);
-        if (this.answered.length === 1 && refused.length) return [refused[0].words || NOT_SAVED];
+        if (this.answered.length === 1 && refused.length && !Object.keys(this.waiting).length) return [refused[0].words || NOT_SAVED];
         return refused.map((a) => (a.words ? `${a.what}: ${a.words}` : `${a.what} wasn't saved.`));
     }
 
