@@ -1,7 +1,7 @@
 /**
  * A split-shift center (D95), open 7:00 to 6:00. Each busy room has an opener (7:00 to 3:00), a
  * closer (10:00 to 6:00) and a teacher on a split shift (7:00 to 11:00, then 2:00 to 6:00, with the
- * middle of the day off). Two of the split-shift teachers work in one room in the morning and
+ * middle of the day off; the Infants one is out all day on the demo day). Two of the split-shift teachers work in one room in the morning and
  * another in the afternoon. Twos and Threes share one mixed-age room (the stricter ratio wins, D40).
  * The Early Room opens at 6:30 and the Late Room stays until 6:30 PM, each on its own hours (R24),
  * so Kvell judges their ratio then like any other open time.
@@ -51,6 +51,7 @@ export function splitExampleCenter(day = DEMO_DATE) {
         const t = person('assistant');
         inRoom(t, n, '07:00', '11:00');
         inRoom(t, n, '14:00', '18:00');
+        named[`split${n}`] = t;
     }
     named.twoRooms = person('assistant');
     inRoom(named.twoRooms, 2, '07:00', '11:00');
@@ -78,8 +79,12 @@ export function splitExampleCenter(day = DEMO_DATE) {
     block(float, 'onShift', '09:00', '17:00');
     block(float, 'break', '12:00', '12:30');
 
-    // The demo day: the Pre-K closer is out all day, and the float covers the afternoon.
-    const absences = [{ id: 'ab-01', teacherId: named.closer4, date: day, start: null, end: null, reason: 'Sick' }];
+    // The demo day: the Pre-K closer is out all day, and the float covers the afternoon. The Infants
+    // split-shift teacher is out all day too, so their stand-in lists the whole-day takers first (R40).
+    const absences = [
+        { id: 'ab-01', teacherId: named.closer4, date: day, start: null, end: null, reason: 'Sick' },
+        { id: 'ab-02', teacherId: named.split1, date: day, start: null, end: null, reason: 'Sick' }
+    ];
     const covers = [{ id: 'cv-01', teacherId: float, roomId: 'room-04', date: day, start: '12:30', end: '17:00' }];
 
     return centerData({

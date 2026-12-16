@@ -133,6 +133,279 @@
    ],
    "covers": []
   },
+  "b6b0e3479d": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sol",
+     "name": "Sol Substitute",
+     "role": "substitute",
+     "active": true
+    },
+    {
+     "id": "t-max",
+     "name": "Max Substitute",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "am",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "av-t-sol",
+     "teacherId": "t-sol",
+     "kind": "available",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "av-t-max",
+     "teacherId": "t-max",
+     "kind": "available",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": [
+    {
+     "id": "own-13:00",
+     "teacherId": "t-ana",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "13:00",
+     "end": "14:00"
+    }
+   ]
+  },
+  "272b58d680": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sol",
+     "name": "Sol Substitute",
+     "role": "substitute",
+     "active": true
+    },
+    {
+     "id": "t-max",
+     "name": "Max Substitute",
+     "role": "substitute",
+     "active": true
+    },
+    {
+     "id": "t-sub",
+     "name": "Sub Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "am",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "pm",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    },
+    {
+     "id": "av-t-sol",
+     "teacherId": "t-sol",
+     "kind": "available",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "av-t-max",
+     "teacherId": "t-max",
+     "kind": "available",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-sub",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": [
+    {
+     "id": "c1",
+     "teacherId": "t-sub",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "07:00",
+     "end": "10:00"
+    },
+    {
+     "id": "c2",
+     "teacherId": "t-sub",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "14:00",
+     "end": "17:00"
+    }
+   ]
+  },
   "9c3e0f03ea": {
    "center": {
     "openTime": "07:00",
@@ -531,7 +804,7 @@
    ],
    "covers": []
   },
-  "06414b46e7": {
+  "d4fe535b71": {
    "center": {
     "openTime": "07:00",
     "closeTime": "18:00",
@@ -656,7 +929,543 @@
    ],
    "covers": [
     {
-     "id": "own",
+     "id": "own-14:00",
+     "teacherId": "t-ana",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "14:00",
+     "end": "16:00"
+    }
+   ]
+  },
+  "00763c0286": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sol",
+     "name": "Sol Substitute",
+     "role": "substitute",
+     "active": true
+    },
+    {
+     "id": "t-max",
+     "name": "Max Substitute",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "am",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "pm",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    },
+    {
+     "id": "av-t-sol",
+     "teacherId": "t-sol",
+     "kind": "available",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "av-t-max",
+     "teacherId": "t-max",
+     "kind": "available",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": [
+    {
+     "id": "own-11:00",
+     "teacherId": "t-ana",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "11:00",
+     "end": "13:00"
+    }
+   ]
+  },
+  "0a6249f3cd": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sol",
+     "name": "Sol Substitute",
+     "role": "substitute",
+     "active": true
+    },
+    {
+     "id": "t-max",
+     "name": "Max Substitute",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "am",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "pm",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    },
+    {
+     "id": "av-t-sol",
+     "teacherId": "t-sol",
+     "kind": "available",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "av-t-max",
+     "teacherId": "t-max",
+     "kind": "available",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": [
+    {
+     "id": "own-12:00",
+     "teacherId": "t-ana",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "12:00",
+     "end": "15:00"
+    }
+   ]
+  },
+  "42d8ac53d3": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sol",
+     "name": "Sol Substitute",
+     "role": "substitute",
+     "active": true
+    },
+    {
+     "id": "t-max",
+     "name": "Max Substitute",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "am",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "pm",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    },
+    {
+     "id": "av-t-sol",
+     "teacherId": "t-sol",
+     "kind": "available",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "av-t-max",
+     "teacherId": "t-max",
+     "kind": "available",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": [
+    {
+     "id": "own-13:30",
+     "teacherId": "t-ana",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "13:30",
+     "end": "14:30"
+    }
+   ]
+  },
+  "786124e843": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sol",
+     "name": "Sol Substitute",
+     "role": "substitute",
+     "active": true
+    },
+    {
+     "id": "t-max",
+     "name": "Max Substitute",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "am",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "pm",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    },
+    {
+     "id": "av-t-sol",
+     "teacherId": "t-sol",
+     "kind": "available",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "12:00"
+    },
+    {
+     "id": "av-t-max",
+     "teacherId": "t-max",
+     "kind": "available",
+     "weekday": 1,
+     "start": "15:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab-ana",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    }
+   ],
+   "covers": [
+    {
+     "id": "own-13:00",
      "teacherId": "t-ana",
      "roomId": "r-pre",
      "date": "2026-12-07",
@@ -668,7 +1477,7 @@
  },
  "cases": [
   {
-   "name": "R40 whole day first, then one person for each shift R40 a day of one shift is listed as R38 lists it: everyone, no shifts",
+   "name": "R40 whole day first, then one person for each usual shift R40 a day of one shift is listed as R38 lists it: everyone, no shifts",
    "rules": [
     "R40",
     "R38"
@@ -775,9 +1584,304 @@
    }
   },
   {
-   "name": "R40 whole day first, then one person for each shift R40 with someone who can take the whole day, only they are listed; the shifts each say who could take them",
+   "name": "R40 whole day first, then one person for each usual shift R40 shifts come from usual blocks only: one usual shift and a cover of their own after it is one day, as R38",
    "rules": [
-    "R40"
+    "R40",
+    "R38"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "b6b0e3479d"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "12:00"
+     },
+     {
+      "roomId": "r-pre",
+      "start": "13:00",
+      "end": "14:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-max",
+      "name": "Max Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "13:00",
+        "end": "14:00",
+        "placeId": "r-pre"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "out": [],
+      "takes": [],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "13:00",
+        "end": "14:00",
+        "why": "notAvailable"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-sol",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "13:00",
+        "end": "14:00",
+        "placeId": "r-pre"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-pre",
+        "start": "13:00",
+        "end": "14:00",
+        "why": "notAvailable"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "R40 whole day first, then one person for each usual shift R40 a substitute, whose shifts are their covers (R39), always has the whole-day stand-in",
+   "rules": [
+    "R40",
+    "R39"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "272b58d680"
+    },
+    "2026-12-07",
+    "t-sub"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-pre",
+      "start": "07:00",
+      "end": "10:00"
+     },
+     {
+      "roomId": "r-pre",
+      "start": "14:00",
+      "end": "17:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-ana",
+      "name": "Ana Example",
+      "role": "lead",
+      "facts": [
+       {
+        "status": "inRoom",
+        "start": "07:00",
+        "end": "10:00",
+        "roomId": "r-tod",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "14:00",
+        "end": "15:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "inRoom",
+        "start": "15:00",
+        "end": "17:00",
+        "roomId": "r-tod",
+        "placeId": "r-pre"
+       }
+      ],
+      "effects": [
+       {
+        "roomId": "r-tod",
+        "kind": "under",
+        "short": 2,
+        "start": "07:00",
+        "end": "10:00"
+       },
+       {
+        "roomId": "r-tod",
+        "kind": "under",
+        "short": 2,
+        "start": "15:00",
+        "end": "17:00"
+       }
+      ],
+      "available": [],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-pre",
+        "start": "07:00",
+        "end": "10:00"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "14:00",
+        "end": "17:00"
+       }
+      ],
+      "misses": []
+     },
+     {
+      "teacherId": "t-max",
+      "name": "Max Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "10:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "14:00",
+        "end": "17:00",
+        "placeId": "r-pre"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-pre",
+        "start": "15:00",
+        "end": "17:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-pre",
+        "start": "07:00",
+        "end": "10:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "14:00",
+        "end": "15:00",
+        "why": "notAvailable"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-sol",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "10:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "14:00",
+        "end": "17:00",
+        "placeId": "r-pre"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-pre",
+        "start": "07:00",
+        "end": "10:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-pre",
+        "start": "14:00",
+        "end": "17:00",
+        "why": "notAvailable"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "R40 whole day first, then one person for each usual shift R40 with someone who can take the whole day, everyone is listed as R38 lists them; each shift says who could take it",
+   "rules": [
+    "R40",
+    "R38"
    ],
    "ask": "standInOptions",
    "with": [
@@ -835,12 +1939,97 @@
        }
       ],
       "misses": []
+     },
+     {
+      "teacherId": "t-max",
+      "name": "Max Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00",
+        "why": "notAvailable"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-sol",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00",
+        "why": "notAvailable"
+       }
+      ]
      }
     ],
     "shifts": [
      {
       "start": "07:00",
       "end": "12:00",
+      "extra": [],
       "pieces": [
        {
         "roomId": "r-tod",
@@ -937,6 +2126,7 @@
      {
       "start": "15:00",
       "end": "18:00",
+      "extra": [],
       "pieces": [
        {
         "roomId": "r-tod",
@@ -1035,7 +2225,7 @@
    }
   },
   {
-   "name": "R40 whole day first, then one person for each shift R40 SHOW-165 nobody can take the whole day: one list for each shift; someone who can take one shift but not the other takes it there, and misses the other",
+   "name": "R40 whole day first, then one person for each usual shift R40 SHOW-165 nobody can take the whole day: one list for each shift, nobody left out; someone who can take one shift takes it there and misses the other",
    "rules": [
     "R40"
    ],
@@ -1060,11 +2250,97 @@
       "end": "18:00"
      }
     ],
-    "options": [],
+    "options": [
+     {
+      "teacherId": "t-max",
+      "name": "Max Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00",
+        "why": "notAvailable"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-sol",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00",
+        "why": "notAvailable"
+       }
+      ]
+     }
+    ],
     "shifts": [
      {
       "start": "07:00",
       "end": "12:00",
+      "extra": [],
       "pieces": [
        {
         "roomId": "r-tod",
@@ -1137,6 +2413,7 @@
      {
       "start": "15:00",
       "end": "18:00",
+      "extra": [],
       "pieces": [
        {
         "roomId": "r-tod",
@@ -1211,7 +2488,7 @@
    }
   },
   {
-   "name": "R40 whole day first, then one person for each shift R40 three shifts or more: one list for each; a piece in no shift (a cover of theirs between shifts) is offered on its own",
+   "name": "R40 whole day first, then one person for each usual shift R40 three shifts or more: one list for each",
    "rules": [
     "R40"
    ],
@@ -1241,11 +2518,120 @@
       "end": "18:00"
      }
     ],
-    "options": [],
+    "options": [
+     {
+      "teacherId": "t-max",
+      "name": "Max Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "09:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "10:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "09:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "10:00",
+        "end": "12:00",
+        "why": "notAvailable"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-sol",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "09:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "10:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "09:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "10:00",
+        "end": "12:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00",
+        "why": "notAvailable"
+       }
+      ]
+     }
+    ],
     "shifts": [
      {
       "start": "07:00",
       "end": "09:00",
+      "extra": [],
       "pieces": [
        {
         "roomId": "r-tod",
@@ -1318,6 +2704,7 @@
      {
       "start": "10:00",
       "end": "12:00",
+      "extra": [],
       "pieces": [
        {
         "roomId": "r-tod",
@@ -1390,6 +2777,7 @@
      {
       "start": "15:00",
       "end": "18:00",
+      "extra": [],
       "pieces": [
        {
         "roomId": "r-tod",
@@ -1464,14 +2852,14 @@
    }
   },
   {
-   "name": "R40 whole day first, then one person for each shift R40 three shifts or more: one list for each; a piece in no shift (a cover of theirs between shifts) is offered on its own",
+   "name": "R40 whole day first, then one person for each usual shift R40 pieces are clipped at the shifts' edges; a part outside every shift goes with the nearest shift, the earlier on a tie",
    "rules": [
     "R40"
    ],
    "ask": "standInOptions",
    "with": [
     {
-     "$center": "06414b46e7"
+     "$center": "d4fe535b71"
     },
     "2026-12-07",
     "t-ana"
@@ -1485,20 +2873,135 @@
      },
      {
       "roomId": "r-pre",
-      "start": "13:00",
-      "end": "14:00"
+      "start": "14:00",
+      "end": "16:00"
      },
      {
       "roomId": "r-tod",
-      "start": "15:00",
+      "start": "16:00",
       "end": "18:00"
      }
     ],
-    "options": [],
+    "options": [
+     {
+      "teacherId": "t-max",
+      "name": "Max Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "14:00",
+        "end": "16:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "16:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-pre",
+        "start": "15:00",
+        "end": "16:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "16:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "14:00",
+        "end": "15:00",
+        "why": "notAvailable"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-sol",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "14:00",
+        "end": "16:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "16:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-pre",
+        "start": "14:00",
+        "end": "16:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "16:00",
+        "end": "18:00",
+        "why": "notAvailable"
+       }
+      ]
+     }
+    ],
     "shifts": [
      {
       "start": "07:00",
       "end": "12:00",
+      "extra": [],
       "pieces": [
        {
         "roomId": "r-tod",
@@ -1569,9 +3072,1270 @@
       ]
      },
      {
-      "start": "13:00",
-      "end": "14:00",
+      "start": "15:00",
+      "end": "18:00",
+      "extra": [
+       {
+        "start": "14:00",
+        "end": "15:00"
+       }
+      ],
       "pieces": [
+       {
+        "roomId": "r-pre",
+        "start": "14:00",
+        "end": "16:00"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "16:00",
+        "end": "18:00"
+       }
+      ],
+      "options": [
+       {
+        "teacherId": "t-max",
+        "name": "Max Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "14:00",
+          "end": "16:00",
+          "placeId": "r-pre"
+         },
+         {
+          "status": "notScheduled",
+          "start": "16:00",
+          "end": "18:00",
+          "placeId": "r-tod"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "15:00",
+          "end": "18:00"
+         }
+        ],
+        "out": [],
+        "takes": [
+         {
+          "roomId": "r-pre",
+          "start": "15:00",
+          "end": "16:00"
+         },
+         {
+          "roomId": "r-tod",
+          "start": "16:00",
+          "end": "18:00"
+         }
+        ],
+        "misses": [
+         {
+          "roomId": "r-pre",
+          "start": "14:00",
+          "end": "15:00",
+          "why": "notAvailable"
+         }
+        ]
+       },
+       {
+        "teacherId": "t-sol",
+        "name": "Sol Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "14:00",
+          "end": "16:00",
+          "placeId": "r-pre"
+         },
+         {
+          "status": "notScheduled",
+          "start": "16:00",
+          "end": "18:00",
+          "placeId": "r-tod"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "07:00",
+          "end": "12:00"
+         }
+        ],
+        "out": [],
+        "takes": [],
+        "misses": [
+         {
+          "roomId": "r-pre",
+          "start": "14:00",
+          "end": "16:00",
+          "why": "notAvailable"
+         },
+         {
+          "roomId": "r-tod",
+          "start": "16:00",
+          "end": "18:00",
+          "why": "notAvailable"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "byShift": true
+   }
+  },
+  {
+   "name": "R40 whole day first, then one person for each usual shift R40 pieces are clipped at the shifts' edges; a part outside every shift goes with the nearest shift, the earlier on a tie",
+   "rules": [
+    "R40"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "00763c0286"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "11:00"
+     },
+     {
+      "roomId": "r-pre",
+      "start": "11:00",
+      "end": "13:00"
+     },
+     {
+      "roomId": "r-tod",
+      "start": "15:00",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-max",
+      "name": "Max Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "11:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "11:00",
+        "end": "13:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "11:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "11:00",
+        "end": "13:00",
+        "why": "notAvailable"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-sol",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "11:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "11:00",
+        "end": "13:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "11:00"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "11:00",
+        "end": "12:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-pre",
+        "start": "12:00",
+        "end": "13:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00",
+        "why": "notAvailable"
+       }
+      ]
+     }
+    ],
+    "shifts": [
+     {
+      "start": "07:00",
+      "end": "12:00",
+      "extra": [
+       {
+        "start": "12:00",
+        "end": "13:00"
+       }
+      ],
+      "pieces": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "11:00"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "11:00",
+        "end": "13:00"
+       }
+      ],
+      "options": [
+       {
+        "teacherId": "t-max",
+        "name": "Max Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "07:00",
+          "end": "11:00",
+          "placeId": "r-tod"
+         },
+         {
+          "status": "notScheduled",
+          "start": "11:00",
+          "end": "13:00",
+          "placeId": "r-pre"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "15:00",
+          "end": "18:00"
+         }
+        ],
+        "out": [],
+        "takes": [],
+        "misses": [
+         {
+          "roomId": "r-tod",
+          "start": "07:00",
+          "end": "11:00",
+          "why": "notAvailable"
+         },
+         {
+          "roomId": "r-pre",
+          "start": "11:00",
+          "end": "13:00",
+          "why": "notAvailable"
+         }
+        ]
+       },
+       {
+        "teacherId": "t-sol",
+        "name": "Sol Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "07:00",
+          "end": "11:00",
+          "placeId": "r-tod"
+         },
+         {
+          "status": "notScheduled",
+          "start": "11:00",
+          "end": "13:00",
+          "placeId": "r-pre"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "07:00",
+          "end": "12:00"
+         }
+        ],
+        "out": [],
+        "takes": [
+         {
+          "roomId": "r-tod",
+          "start": "07:00",
+          "end": "11:00"
+         },
+         {
+          "roomId": "r-pre",
+          "start": "11:00",
+          "end": "12:00"
+         }
+        ],
+        "misses": [
+         {
+          "roomId": "r-pre",
+          "start": "12:00",
+          "end": "13:00",
+          "why": "notAvailable"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "start": "15:00",
+      "end": "18:00",
+      "extra": [],
+      "pieces": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "options": [
+       {
+        "teacherId": "t-max",
+        "name": "Max Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "15:00",
+          "end": "18:00",
+          "placeId": "r-tod"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "15:00",
+          "end": "18:00"
+         }
+        ],
+        "out": [],
+        "takes": [
+         {
+          "roomId": "r-tod",
+          "start": "15:00",
+          "end": "18:00"
+         }
+        ],
+        "misses": []
+       },
+       {
+        "teacherId": "t-sol",
+        "name": "Sol Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "15:00",
+          "end": "18:00",
+          "placeId": "r-tod"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "07:00",
+          "end": "12:00"
+         }
+        ],
+        "out": [],
+        "takes": [],
+        "misses": [
+         {
+          "roomId": "r-tod",
+          "start": "15:00",
+          "end": "18:00",
+          "why": "notAvailable"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "byShift": true
+   }
+  },
+  {
+   "name": "R40 whole day first, then one person for each usual shift R40 pieces are clipped at the shifts' edges; a part outside every shift goes with the nearest shift, the earlier on a tie",
+   "rules": [
+    "R40"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "0a6249f3cd"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "12:00"
+     },
+     {
+      "roomId": "r-pre",
+      "start": "12:00",
+      "end": "15:00"
+     },
+     {
+      "roomId": "r-tod",
+      "start": "15:00",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-max",
+      "name": "Max Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "12:00",
+        "end": "15:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "12:00",
+        "end": "15:00",
+        "why": "notAvailable"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-sol",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "12:00",
+        "end": "15:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-pre",
+        "start": "12:00",
+        "end": "15:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00",
+        "why": "notAvailable"
+       }
+      ]
+     }
+    ],
+    "shifts": [
+     {
+      "start": "07:00",
+      "end": "12:00",
+      "extra": [
+       {
+        "start": "12:00",
+        "end": "15:00"
+       }
+      ],
+      "pieces": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "12:00",
+        "end": "15:00"
+       }
+      ],
+      "options": [
+       {
+        "teacherId": "t-max",
+        "name": "Max Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "07:00",
+          "end": "12:00",
+          "placeId": "r-tod"
+         },
+         {
+          "status": "notScheduled",
+          "start": "12:00",
+          "end": "15:00",
+          "placeId": "r-pre"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "15:00",
+          "end": "18:00"
+         }
+        ],
+        "out": [],
+        "takes": [],
+        "misses": [
+         {
+          "roomId": "r-tod",
+          "start": "07:00",
+          "end": "12:00",
+          "why": "notAvailable"
+         },
+         {
+          "roomId": "r-pre",
+          "start": "12:00",
+          "end": "15:00",
+          "why": "notAvailable"
+         }
+        ]
+       },
+       {
+        "teacherId": "t-sol",
+        "name": "Sol Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "07:00",
+          "end": "12:00",
+          "placeId": "r-tod"
+         },
+         {
+          "status": "notScheduled",
+          "start": "12:00",
+          "end": "15:00",
+          "placeId": "r-pre"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "07:00",
+          "end": "12:00"
+         }
+        ],
+        "out": [],
+        "takes": [
+         {
+          "roomId": "r-tod",
+          "start": "07:00",
+          "end": "12:00"
+         }
+        ],
+        "misses": [
+         {
+          "roomId": "r-pre",
+          "start": "12:00",
+          "end": "15:00",
+          "why": "notAvailable"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "start": "15:00",
+      "end": "18:00",
+      "extra": [],
+      "pieces": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "options": [
+       {
+        "teacherId": "t-max",
+        "name": "Max Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "15:00",
+          "end": "18:00",
+          "placeId": "r-tod"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "15:00",
+          "end": "18:00"
+         }
+        ],
+        "out": [],
+        "takes": [
+         {
+          "roomId": "r-tod",
+          "start": "15:00",
+          "end": "18:00"
+         }
+        ],
+        "misses": []
+       },
+       {
+        "teacherId": "t-sol",
+        "name": "Sol Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "15:00",
+          "end": "18:00",
+          "placeId": "r-tod"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "07:00",
+          "end": "12:00"
+         }
+        ],
+        "out": [],
+        "takes": [],
+        "misses": [
+         {
+          "roomId": "r-tod",
+          "start": "15:00",
+          "end": "18:00",
+          "why": "notAvailable"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "byShift": true
+   }
+  },
+  {
+   "name": "R40 whole day first, then one person for each usual shift R40 pieces are clipped at the shifts' edges; a part outside every shift goes with the nearest shift, the earlier on a tie",
+   "rules": [
+    "R40"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "42d8ac53d3"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "12:00"
+     },
+     {
+      "roomId": "r-pre",
+      "start": "13:30",
+      "end": "14:30"
+     },
+     {
+      "roomId": "r-tod",
+      "start": "15:00",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-max",
+      "name": "Max Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "13:30",
+        "end": "14:30",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "13:30",
+        "end": "14:30",
+        "why": "notAvailable"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-sol",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "13:30",
+        "end": "14:30",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-pre",
+        "start": "13:30",
+        "end": "14:30",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00",
+        "why": "notAvailable"
+       }
+      ]
+     }
+    ],
+    "shifts": [
+     {
+      "start": "07:00",
+      "end": "12:00",
+      "extra": [],
+      "pieces": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "options": [
+       {
+        "teacherId": "t-max",
+        "name": "Max Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "07:00",
+          "end": "12:00",
+          "placeId": "r-tod"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "15:00",
+          "end": "18:00"
+         }
+        ],
+        "out": [],
+        "takes": [],
+        "misses": [
+         {
+          "roomId": "r-tod",
+          "start": "07:00",
+          "end": "12:00",
+          "why": "notAvailable"
+         }
+        ]
+       },
+       {
+        "teacherId": "t-sol",
+        "name": "Sol Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "07:00",
+          "end": "12:00",
+          "placeId": "r-tod"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "07:00",
+          "end": "12:00"
+         }
+        ],
+        "out": [],
+        "takes": [
+         {
+          "roomId": "r-tod",
+          "start": "07:00",
+          "end": "12:00"
+         }
+        ],
+        "misses": []
+       }
+      ]
+     },
+     {
+      "start": "15:00",
+      "end": "18:00",
+      "extra": [
+       {
+        "start": "13:30",
+        "end": "14:30"
+       }
+      ],
+      "pieces": [
+       {
+        "roomId": "r-pre",
+        "start": "13:30",
+        "end": "14:30"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "options": [
+       {
+        "teacherId": "t-max",
+        "name": "Max Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "13:30",
+          "end": "14:30",
+          "placeId": "r-pre"
+         },
+         {
+          "status": "notScheduled",
+          "start": "15:00",
+          "end": "18:00",
+          "placeId": "r-tod"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "15:00",
+          "end": "18:00"
+         }
+        ],
+        "out": [],
+        "takes": [
+         {
+          "roomId": "r-tod",
+          "start": "15:00",
+          "end": "18:00"
+         }
+        ],
+        "misses": [
+         {
+          "roomId": "r-pre",
+          "start": "13:30",
+          "end": "14:30",
+          "why": "notAvailable"
+         }
+        ]
+       },
+       {
+        "teacherId": "t-sol",
+        "name": "Sol Substitute",
+        "role": "substitute",
+        "facts": [
+         {
+          "status": "notScheduled",
+          "start": "13:30",
+          "end": "14:30",
+          "placeId": "r-pre"
+         },
+         {
+          "status": "notScheduled",
+          "start": "15:00",
+          "end": "18:00",
+          "placeId": "r-tod"
+         }
+        ],
+        "effects": [],
+        "available": [
+         {
+          "start": "07:00",
+          "end": "12:00"
+         }
+        ],
+        "out": [],
+        "takes": [],
+        "misses": [
+         {
+          "roomId": "r-pre",
+          "start": "13:30",
+          "end": "14:30",
+          "why": "notAvailable"
+         },
+         {
+          "roomId": "r-tod",
+          "start": "15:00",
+          "end": "18:00",
+          "why": "notAvailable"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "byShift": true
+   }
+  },
+  {
+   "name": "R40 whole day first, then one person for each usual shift R40 pieces are clipped at the shifts' edges; a part outside every shift goes with the nearest shift, the earlier on a tie",
+   "rules": [
+    "R40"
+   ],
+   "ask": "standInOptions",
+   "with": [
+    {
+     "$center": "786124e843"
+    },
+    "2026-12-07",
+    "t-ana"
+   ],
+   "answer": {
+    "pieces": [
+     {
+      "roomId": "r-tod",
+      "start": "07:00",
+      "end": "12:00"
+     },
+     {
+      "roomId": "r-pre",
+      "start": "13:00",
+      "end": "14:00"
+     },
+     {
+      "roomId": "r-tod",
+      "start": "15:00",
+      "end": "18:00"
+     }
+    ],
+    "options": [
+     {
+      "teacherId": "t-max",
+      "name": "Max Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "13:00",
+        "end": "14:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-pre",
+        "start": "13:00",
+        "end": "14:00",
+        "why": "notAvailable"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-sol",
+      "name": "Sol Substitute",
+      "role": "substitute",
+      "facts": [
+       {
+        "status": "notScheduled",
+        "start": "07:00",
+        "end": "12:00",
+        "placeId": "r-tod"
+       },
+       {
+        "status": "notScheduled",
+        "start": "13:00",
+        "end": "14:00",
+        "placeId": "r-pre"
+       },
+       {
+        "status": "notScheduled",
+        "start": "15:00",
+        "end": "18:00",
+        "placeId": "r-tod"
+       }
+      ],
+      "effects": [],
+      "available": [
+       {
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "out": [],
+      "takes": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       }
+      ],
+      "misses": [
+       {
+        "roomId": "r-pre",
+        "start": "13:00",
+        "end": "14:00",
+        "why": "notAvailable"
+       },
+       {
+        "roomId": "r-tod",
+        "start": "15:00",
+        "end": "18:00",
+        "why": "notAvailable"
+       }
+      ]
+     }
+    ],
+    "shifts": [
+     {
+      "start": "07:00",
+      "end": "12:00",
+      "extra": [
+       {
+        "start": "13:00",
+        "end": "14:00"
+       }
+      ],
+      "pieces": [
+       {
+        "roomId": "r-tod",
+        "start": "07:00",
+        "end": "12:00"
+       },
        {
         "roomId": "r-pre",
         "start": "13:00",
@@ -1584,6 +4348,12 @@
         "name": "Max Substitute",
         "role": "substitute",
         "facts": [
+         {
+          "status": "notScheduled",
+          "start": "07:00",
+          "end": "12:00",
+          "placeId": "r-tod"
+         },
          {
           "status": "notScheduled",
           "start": "13:00",
@@ -1602,6 +4372,12 @@
         "takes": [],
         "misses": [
          {
+          "roomId": "r-tod",
+          "start": "07:00",
+          "end": "12:00",
+          "why": "notAvailable"
+         },
+         {
           "roomId": "r-pre",
           "start": "13:00",
           "end": "14:00",
@@ -1614,6 +4390,12 @@
         "name": "Sol Substitute",
         "role": "substitute",
         "facts": [
+         {
+          "status": "notScheduled",
+          "start": "07:00",
+          "end": "12:00",
+          "placeId": "r-tod"
+         },
          {
           "status": "notScheduled",
           "start": "13:00",
@@ -1629,7 +4411,13 @@
          }
         ],
         "out": [],
-        "takes": [],
+        "takes": [
+         {
+          "roomId": "r-tod",
+          "start": "07:00",
+          "end": "12:00"
+         }
+        ],
         "misses": [
          {
           "roomId": "r-pre",
@@ -1644,6 +4432,7 @@
      {
       "start": "15:00",
       "end": "18:00",
+      "extra": [],
       "pieces": [
        {
         "roomId": "r-tod",

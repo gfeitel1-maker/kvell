@@ -479,6 +479,13 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (standsInFor && standsInFor === teacherId) throw refused(`Choose someone other than ${teacher.Name} to put in their place.`);
         if (standsInFor && !find('Kvell_Teacher__c', standsInFor)) throw refused('That teacher is no longer available.');
         if (standsInFor) standInStillAbsent(standsInFor, date, seen, step.standInBlocks);
+        // ACT-82 (D175): nobody is put in their place for a time someone already stands in for them.
+        const held = standsInFor && records.covers.find((c) => c.Stands_In_For__c === standsInFor && c.Date__c === date && minutes(c.Start_Time__c) < minutes(end) && minutes(c.End_Time__c) > minutes(start));
+        if (held) {
+            const [y, m, d] = String(date).split('-').map(Number);
+            const dayWords = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+            throw refused(`${nameOf('Kvell_Teacher__c', held.Teacher__c)} is already in ${nameOf('Kvell_Teacher__c', standsInFor)}'s place on ${dayWords}, ${spoken(held.Start_Time__c, held.End_Time__c)}, so nobody else can be put in for that time. Nothing was saved.`);
+        }
         const o = programId ? 'Kvell_Program__c' : 'Kvell_Room__c';
         const place = find(o, programId ?? roomId);
         if (!place) throw refused(programId ? 'That special program is no longer available.' : 'That room is no longer available.');

@@ -82,6 +82,18 @@
             "counts": { "covers": 3 }
         },
         {
+            "name": "ACT-82 nobody is put in an absent teacher's place for a time someone already stands in for them",
+            "earlier": [
+                { "by": "u2", "change": { "label": "Recorded an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-07" } }] } },
+                { "by": "u1", "change": { "label": "Put Cara Float in for Ana Example on Mon, Dec 7, 7:30 AM to 12:00 PM", "steps": [
+                    { "op": "cover", "ref": "cover0", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" }
+                ] } }
+            ],
+            "change": { "label": "Put Lee Example in for Ana Example on Mon, Dec 7, 7:30 AM to 12:00 PM", "steps": [{ "op": "cover", "teacherId": "t3", "roomId": "r2", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Cara Float is already in Ana Example's place on Mon, Dec 7, 7:30 AM to 12:00 PM, so nobody else can be put in for that time. Nothing was saved." },
+            "counts": { "covers": 3 }
+        },
+        {
             "name": "ACT-78 nobody is put in the place of a teacher who isn't absent the whole day that date",
             "earlier": [{ "by": "u2", "change": { "label": "Recorded an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-07", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" } }] } }],
             "change": { "label": "Put Cara Float in for Ana Example on Mon, Dec 7", "steps": [{ "op": "cover", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" }] },

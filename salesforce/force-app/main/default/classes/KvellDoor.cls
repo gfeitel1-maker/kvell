@@ -299,6 +299,7 @@ public with sharing class KvellDoor {
             if (standsInFor == null || standsInFor.getSObjectType() != Kvell_Teacher__c.SObjectType) throw new RefusalException('That teacher is no longer available.');
             if (standsInFor == c.Teacher__c) throw new RefusalException('Choose someone other than ' + teacher.Name + ' to put in their place.');
             standInStillAbsent(standsInFor, c.Date__c, seen, step.get('standInBlocks'));
+            standInFree(c, standsInFor);
             c.Stands_In_For__c = standsInFor;
         }
         SObject place = lockedPlace(c.Program__c != null ? c.Program__c : c.Room__c);
@@ -395,8 +396,10 @@ public with sharing class KvellDoor {
     private static Map<String, List<Kvell_Usual_Block__c>> blocksRead = new Map<String, List<Kvell_Usual_Block__c>>();
     private static Map<String, List<Kvell_Absence__c>> absencesRead = new Map<String, List<Kvell_Absence__c>>();
     private static Set<String> checkedOnce = new Set<String>();
+    private static Map<String, List<Kvell_Cover__c>> standInsRead = new Map<String, List<Kvell_Cover__c>>();
 
     private static void forgetShared() {
+        standInsRead.clear();
         teachersLocked.clear();
         placesLocked.clear();
         blocksRead.clear();
@@ -461,6 +464,26 @@ public with sharing class KvellDoor {
      * (`blocksUsed`, their ids) is gone, and none there was saved since. Checked once for the change,
      * however many pieces.
      */
+    /**
+     * ACT-82 (D175): nobody is put in an absent teacher's place for a time someone already stands in for
+     * them that day (two admins choosing at once). Their stand-in covers that day are read once for the change.
+     */
+    private static void standInFree(Kvell_Cover__c c, Id absentId) {
+        String key = absentId + ':' + c.Date__c;
+        if (!standInsRead.containsKey(key)) {
+            standInsRead.put(key, [
+                SELECT Teacher__r.Name, Stands_In_For__r.Name, Start_Time__c, End_Time__c FROM Kvell_Cover__c
+                WHERE Stands_In_For__c = :absentId AND Date__c = :c.Date__c WITH USER_MODE
+            ]);
+        }
+        for (Kvell_Cover__c other : standInsRead.get(key)) {
+            if (other.Start_Time__c >= c.End_Time__c || other.End_Time__c <= c.Start_Time__c) continue;
+            String dayWords = Datetime.newInstanceGmt(c.Date__c, Time.newInstance(12, 0, 0, 0)).formatGmt('EEE, MMM d');
+            throw new RefusalException(other.Teacher__r.Name + ' is already in ' + other.Stands_In_For__r.Name + '\'s place on ' + dayWords + ', '
+                + spoken(other.Start_Time__c, other.End_Time__c) + ', so nobody else can be put in for that time. Nothing was saved.');
+        }
+    }
+
     private static void standInStillAbsent(Id absentId, Date day, Datetime seen, Object blocksUsed) {
         if (!checkedOnce.add('standIn:' + absentId + ':' + day)) return;
         List<Kvell_Teacher__c> found = [SELECT Id, Name FROM Kvell_Teacher__c WHERE Id = :absentId WITH USER_MODE];

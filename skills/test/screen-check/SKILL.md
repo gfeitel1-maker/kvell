@@ -13,13 +13,14 @@ line. This check catches that kind of change. Every picture must match its appro
 What it takes is listed in `screens.mjs`:
 
 - Today, and Today with a stand-in list open
+- Today in the split-shift center, with a split-shift teacher's stand-in open (R40)
 - Coverage by room, by week and by teacher
 - Calendar and Rooms
 - Teachers with a person open
 - Time off and To send
 - Setup, and Setup's New school year
 
-All of them are taken with the demo center at three sizes:
+All of them are taken with the demo center (the split-shift one with the split-shift center) at three sizes:
 - 1440 by 900 (a computer);
 - 1280 by 720 (a short laptop);
 - 375 by 812 (a phone).

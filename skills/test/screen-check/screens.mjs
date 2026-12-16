@@ -14,6 +14,9 @@ export const SCREENS = [
     // SHOW-161: the stand-in list, every group open; on a phone its top picture starts at the list.
     { name: 'today-stand-in', wide: `${eden} ${allOfThem}`, phone: `${edenPhone} ${allOfThem}`,
         phoneTop: `return Math.round(sr('c-kvell-stand-in').querySelector('h3').getBoundingClientRect().top + scrollY - 100);` },
+    // R40, SHOW-177: a split-shift teacher out all day, in the split-shift center: whoever can take the whole day first.
+    { name: 'today-shifts', center: 'split', wide: `${eden.replace('Eden Cedarline', 'Ira Sorrelby')}`, phone: `${edenPhone.replace('Eden Cedarline', 'Ira Sorrelby')}`,
+        phoneTop: `return Math.round(sr('c-kvell-stand-in').querySelector('h3').getBoundingClientRect().top + scrollY - 100);` },
     { name: 'coverage-day', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
     { name: 'coverage-week', wide: `nav('Coverage'); await settle(); view('week'); await settle();` },
     { name: 'coverage-teachers', wide: `nav('Coverage'); await settle(); view('teachers'); await settle();` },

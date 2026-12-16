@@ -1,5 +1,5 @@
 <template>
-    <!-- R38, SHOW-161 (D163): one person in an absent teacher's place for the whole day. -->
+    <!-- R38, SHOW-161 (D163): one person in an absent teacher's place for the whole day, or (R40, SHOW-177) for one shift of it. -->
     <section class="stand-in" aria-label={heading} onkeydown={handleKey}>
         <!-- R40: a shift's panel sits under the day's heading. -->
         <h4 lwc:if={shift} class="kv-title head" tabindex="-1" data-focus="heading">{heading}</h4>
@@ -24,8 +24,11 @@
                 <!-- Grouped by the facts for the day's times, alphabetical within each group; nobody ranked or suggested (D23). -->
                 <template for:each={groups} for:item="group">
                     <div key={group.key} class="group" data-group={group.key}>
+                        <p lwc:if={group.lead} class="kv-label section" data-section={group.key}>{group.lead}</p>
                         <div class="group-head">
-                            <h4 class="kv-label" id={group.headingId} aria-label={group.spoken}>{group.title}</h4>
+                            <!-- One level under this stand-in's heading (h4 under a shift's h4 is h5). -->
+                            <h5 lwc:if={shift} class="kv-label" id={group.headingId} aria-label={group.spoken}>{group.title}</h5>
+                            <h4 lwc:else class="kv-label" id={group.headingId} aria-label={group.spoken}>{group.title}</h4>
                             <button lwc:if={group.canToggle} class="kv-button kv-button_text kv-focus" data-action="toggle-group" data-group={group.key}
                                 aria-expanded={group.expanded} aria-controls={group.controls} aria-label={group.toggleLabel} onclick={handleToggleGroup}>{group.toggleText}</button>
                         </div>
@@ -68,6 +71,6 @@
                 <p lwc:if={nobody} class="kv-empty">{nobodyText}</p>
             </template>
         </template>
-        <p class="kv-status kv-label" role="status" data-note="status">{status}</p>
+        <p class="kv-status kv-label" role="status" data-note="status">{statusShown}</p>
     </section>
 </template>

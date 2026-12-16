@@ -72,6 +72,8 @@ export default class KvellStandIn extends LightningElement {
     @api teacherId;
     /** @type {TimeText | undefined} R40: one shift of the day, by its start */
     @api shift;
+    /** @type {string | undefined} SHOW-161: what was just done, said here when this stand-in was drawn anew by it */
+    @api said;
     search = '';
     /** @type {Saves} */
     saves = NO_SAVES;
@@ -95,14 +97,25 @@ export default class KvellStandIn extends LightningElement {
     set saved(value) {
         this.answered = value;
         // Each save sent from here carries who it is about and whether it takes them out (handlePut, handleTakeOut).
-        const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & { name: string, removing: boolean }) | null }} */ (settle(this.saves, value));
+        const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & { name: string, removing: boolean, also: string }) | null }} */ (settle(this.saves, value));
         if (!settled) return;
         this.saves = saves;
         const what = settled.removing ? `${settled.name} wasn't taken out` : `${settled.name} wasn't put in`;
         // R40: put in for one shift, said with its times.
         const part = this.part;
         const shift = part ? `, ${spoken(part.start, part.end)}` : '';
-        this.status = settled.ok ? (settled.removing ? `Took ${settled.name} out of ${this.absentName}'s place.` : `Put ${settled.name} in for ${this.absentName}${shift}.`) : failedWords(what, settled.why);
+        this.status = settled.ok ? (settled.removing ? `Took ${settled.name} out of ${this.absentName}'s place${settled.also}.` : `Put ${settled.name} in for ${this.absentName}${shift}.`) : failedWords(what, settled.why);
+    }
+
+    /** The status line: what was done here, or (SHOW-161) what was done before this stand-in was drawn. */
+    get statusShown() {
+        return this.status || this.said || '';
+    }
+
+    /** SHOW-161: focus to this stand-in's heading, when it was drawn anew by a change sent from another. */
+    @api
+    focusHeading() {
+        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-focus="heading"]'))?.focus();
     }
 
     get words() {
@@ -138,15 +151,26 @@ export default class KvellStandIn extends LightningElement {
         return this.shift ? (this.answer?.shifts.find((s) => s.start === this.shift) ?? null) : null;
     }
 
-    /** The covers putting someone in their place that day (R40: in this shift), as the records hold them. */
+    /** The covers putting someone in their place that day (R40: in this shift's pieces), as the records hold them. */
     get current() {
         const covers = this.answer?.covers ?? [];
         const part = this.part;
         if (!part) return covers;
-        const [from, to] = [toMinutes(part.start), toMinutes(part.end)];
-        return covers.filter((c) => toMinutes(c.start) < to && toMinutes(c.end) > from);
+        return covers.filter((c) => part.pieces.some((p) => toMinutes(c.start) < toMinutes(p.end) && toMinutes(c.end) > toMinutes(p.start)));
     }
 
+    /**
+     * ACT-81: a shift's stand-in who is also in that teacher's place outside this shift comes out of all of
+     * it (ACT-79), so Take out says every time: " (7:00 AM to 12:00 PM and 3:00 PM to 6:00 PM)"; '' otherwise.
+     */
+    get alsoTimes() {
+        const part = this.part;
+        if (!part || !this.hasStandIn) return '';
+        const { teacherId } = this.current[0];
+        const theirs = (this.answer?.covers ?? []).filter((c) => c.teacherId === teacherId).sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+        if (theirs.length === this.current.filter((c) => c.teacherId === teacherId).length) return '';
+        return ` (${listed(theirs.map((c) => spoken(c.start, c.end)))})`;
+    }
 
     get hasStandIn() {
         return this.current.length > 0;
@@ -183,7 +207,10 @@ export default class KvellStandIn extends LightningElement {
 
     get heading() {
         const part = this.part;
-        return part ? `In ${this.absentName}'s place, ${spoken(part.start, part.end)}` : `In ${this.absentName}'s place`;
+        if (!part) return `In ${this.absentName}'s place`;
+        // R40: the usual shift's own times, and any of its pieces outside them.
+        const extra = part.extra.length ? ` (and ${listed(part.extra.map((x) => spoken(x.start, x.end)))})` : '';
+        return `In ${this.absentName}'s place, ${spoken(part.start, part.end)}${extra}`;
     }
 
     get worked() {
@@ -207,7 +234,7 @@ export default class KvellStandIn extends LightningElement {
         if (!pieces.length) return `${this.absentName} is in no ${word('room', this.words)} on ${shortDate(this.date)}, so there is no day to take.`;
         // R40: one shift; or a day of two shifts or more, where only those who can take it all are listed.
         if (this.shift) return `They'd take ${this.absentName}'s shift on ${shortDate(this.date)}: ${this.placesSaid(pieces)}.`;
-        const whole = (this.answer?.shifts.length ?? 0) > 1 ? ' Listed: who can take the whole day.' : '';
+        const whole = this.wholeFirst ? ' Who can take the whole day is listed first.' : '';
         return `They'd take ${this.absentName}'s day on ${shortDate(this.date)}: ${this.placesSaid(pieces)}. Their ${word('break', this.words)} and ${word('planning', this.words)} stay as they are.${whole}`;
     }
 
@@ -245,17 +272,30 @@ export default class KvellStandIn extends LightningElement {
         return this.search.trim() !== '';
     }
 
+    /** R40, SHOW-177: a day of two shifts or more, as one stand-in: whoever can take it whole comes first. */
+    get wholeFirst() {
+        return !this.shift && (this.answer?.shifts.length ?? 0) > 1;
+    }
+
     get groups() {
         const typed = this.search.trim().toLowerCase();
         const shown = this.worked.options.filter((o) => !typed || (o.name?.trim() || NO_NAME).toLowerCase().includes(typed));
-        return groupStandInOptions(shown).map((g) => {
-            const heading = this.groupWords(g.key);
+        // R40 (a recommendation): the whole-day takers' groups, then the others' as R38 lists them; nobody left out.
+        const sections = this.wholeFirst
+            ? [
+                { prefix: '', lead: `Can take the whole day`, options: shown.filter((o) => !o.misses.length) },
+                { prefix: 'part-', lead: `Can take part of it`, options: shown.filter((o) => o.misses.length) }
+            ]
+            : [{ prefix: '', lead: '', options: shown }];
+        return sections.flatMap((section) => groupStandInOptions(section.options).map((g, i) => ({ ...g, key: `${section.prefix}${g.key}`, lead: i === 0 ? section.lead : '' }))).map((g) => {
+            const heading = this.groupWords(g.key.replace(/^part-/, ''));
             const n = g.options.length;
             // SHOW-164: a big group starts closed, with its count; finding someone opens every group.
             const big = n > OPEN_UP_TO;
             const open = !big || this.searching || Boolean(this.opened[g.key]);
             return {
                 key: g.key,
+                lead: g.lead,
                 headingId: `stand-in-${g.key}`,
                 listId: `stand-in-list-${g.key}`,
                 title: `${heading} · ${n}`,
@@ -454,7 +494,7 @@ export default class KvellStandIn extends LightningElement {
             teacherId, standsInFor: this.teacherId, date: this.date, pieces: takes, blockIds: standInFor(/** @type {Records} */ (this.data), /** @type {DateText} */ (this.date), /** @type {Id} */ (this.teacherId)).blockIds,
             ...(part ? { shift: { start: part.start, end: part.end } } : {})
         };
-        const sent = track(this.saves, { type: 'standIn', standIn }, { name, removing: false }, 'stand-in');
+        const sent = track(this.saves, { type: 'standIn', standIn }, { name, removing: false, also: '' }, 'stand-in');
         this.saves = sent.saves;
         this.status = 'Saving…';
         // SHOW-161: the button pressed goes away with the change, so focus moves to the heading, the status beneath it.
@@ -463,7 +503,7 @@ export default class KvellStandIn extends LightningElement {
     }
 
     get takeOutLabel() {
-        return this.hasStandIn ? `Take ${this.nameOf(this.current[0].teacherId)} out of ${this.absentName}'s place` : '';
+        return this.hasStandIn ? `Take ${this.nameOf(this.current[0].teacherId)} out of ${this.absentName}'s place${this.alsoTimes}` : '';
     }
 
     get confirming() {
@@ -471,7 +511,7 @@ export default class KvellStandIn extends LightningElement {
     }
 
     get question() {
-        return this.hasStandIn ? `Take ${this.nameOf(this.current[0].teacherId)} out of ${this.absentName}'s place?` : '';
+        return this.hasStandIn ? `Take ${this.nameOf(this.current[0].teacherId)} out of ${this.absentName}'s place${this.alsoTimes}?` : '';
     }
 
     handleAskTakeOut() {
@@ -495,7 +535,7 @@ export default class KvellStandIn extends LightningElement {
         // ACT-77: only the named person's covers in this teacher's place that day, never anyone else's.
         const standInId = this.current[0].teacherId;
         const change = takeOutChange(this.data, this.current[0]);
-        const sent = track(this.saves, change, { name: this.nameOf(standInId), removing: true }, 'stand-in');
+        const sent = track(this.saves, change, { name: this.nameOf(standInId), removing: true, also: this.alsoTimes }, 'stand-in');
         this.saves = sent.saves;
         this.status = 'Saving…';
         // SHOW-161: the button pressed goes away with the change, so focus moves to the heading, the status beneath it.

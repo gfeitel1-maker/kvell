@@ -5,8 +5,8 @@
 use crate::dates::{SLOT_MINUTES, SLOTS, check_times, to_minutes, to_time};
 use crate::order::{TextOrder, compare_names};
 use crate::plan::{
-    Counted, Kind, Work, absence_counted, analyse, available_blocks, shifts, slot_range, stretches,
-    without_absences,
+    Counted, Kind, Work, absence_counted, analyse, available_blocks, shifts, shifts_are_covers,
+    slot_range, stretches, without_absences,
 };
 use crate::records::{absent_all_day, field, items};
 use crate::sort::{by_key, sort_by};
@@ -285,7 +285,8 @@ type Shifts = Vec<(i32, i32)>;
 
 /// R38 (D163): an absent teacher's day as Kvell shows it without their absence, as the pieces a
 /// stand-in takes: each stretch they would be in a room or special program, joined where one place
-/// runs on, in time order. With them, R40 (D175): the teacher's shifts that day (R39), in minutes.
+/// runs on, in time order. With them, R40 (D175): the teacher's shifts that day from their usual
+/// blocks (R39), in minutes; none for a teacher whose shifts are their covers (a substitute).
 fn pieces_of(
     data: &Value,
     date: &Value,
@@ -326,23 +327,97 @@ fn pieces_of(
             end,
         })
         .collect();
-    Ok((pieces, shifts(&work.ctx, teacher_id)))
+    let shifts = if shifts_are_covers(&work.ctx, teacher_id) {
+        Vec::new()
+    } else {
+        shifts(&work.ctx, teacher_id)
+    };
+    Ok((pieces, shifts))
 }
 
-/// R40 (D175): the pieces of an absent teacher's day, split by the shift each falls in (R39), in time
-/// order; a piece in no shift (a cover of theirs between shifts) is a part of its own.
-fn parts_of(pieces: &[Piece], shifts: &[(i32, i32)]) -> Vec<Vec<Piece>> {
-    let mut parts: Vec<(Option<usize>, Vec<Piece>)> = Vec::new();
+/// R40 (D175): one shift of an absent teacher's day: the usual shift's times, its pieces, and the
+/// stretches of them outside the shift (`extra`: a cover of theirs between or around shifts).
+struct Part {
+    start: i32,
+    end: i32,
+    pieces: Vec<Piece>,
+    extra: Vec<(i32, i32)>,
+}
+
+/// How far a stretch is from a shift, in minutes (0 when they touch).
+fn distance((from, to): (i32, i32), (start, end): (i32, i32)) -> i32 {
+    if to <= start {
+        start - to
+    } else if from >= end {
+        from - end
+    } else {
+        0
+    }
+}
+
+/// R40 (a recommendation, not Greg's words): the pieces of an absent teacher's day split by their
+/// usual shifts (R39), each piece clipped at the shifts' edges; a piece, or part of one, outside every
+/// shift goes with the nearest shift, the earlier on a tie. A shift with no piece is left out.
+fn parts_of(pieces: &[Piece], shifts: &[(i32, i32)]) -> Vec<Part> {
+    let mut parts: Vec<Part> = shifts
+        .iter()
+        .map(|&(start, end)| Part {
+            start,
+            end,
+            pieces: Vec::new(),
+            extra: Vec::new(),
+        })
+        .collect();
+    if parts.is_empty() {
+        return parts;
+    }
     for p in pieces {
-        let shift = shifts
-            .iter()
-            .position(|&(from, to)| from <= p.start && p.start < to);
-        match parts.last_mut() {
-            Some((key, list)) if shift.is_some() && *key == shift => list.push(p.clone()),
-            _ => parts.push((shift, vec![p.clone()])),
+        // Cut the piece at every shift edge inside it, then give each bit to its shift or the nearest.
+        let mut cuts = vec![p.start, p.end];
+        for &(from, to) in shifts {
+            cuts.extend([from, to].into_iter().filter(|&t| p.start < t && t < p.end));
+        }
+        cuts.sort_unstable();
+        cuts.dedup();
+        for w in cuts.windows(2) {
+            let bit = (w[0], w[1]);
+            let inside = shifts
+                .iter()
+                .position(|&(from, to)| from <= bit.0 && bit.1 <= to);
+            let i = inside.unwrap_or_else(|| {
+                (0..shifts.len())
+                    .min_by_key(|&i| (distance(bit, shifts[i]), i))
+                    .unwrap_or(0)
+            });
+            let part = &mut parts[i];
+            if inside.is_none() {
+                match part.extra.last_mut() {
+                    Some(last) if last.1 == bit.0 => last.1 = bit.1,
+                    _ => part.extra.push(bit),
+                }
+            }
+            part.pieces.push(Piece {
+                program: p.program,
+                place: p.place.clone(),
+                start: bit.0,
+                end: bit.1,
+            });
         }
     }
-    parts.into_iter().map(|(_, list)| list).collect()
+    for part in &mut parts {
+        part.pieces.sort_by_key(|p| p.start);
+        let mut joined: Vec<Piece> = Vec::new();
+        for p in part.pieces.drain(..) {
+            match joined.last_mut() {
+                Some(last) if last.place.same(&p.place) && last.end == p.start => last.end = p.end,
+                _ => joined.push(p),
+            }
+        }
+        part.pieces = joined;
+        part.extra.sort_unstable();
+    }
+    parts.retain(|p| !p.pieces.is_empty());
+    parts
 }
 
 /// R38: the pieces of an absent teacher's day, as [{ roomId or programId, start, end }].
@@ -362,11 +437,10 @@ pub fn stand_in_pieces(
 }
 
 /// R38 (D163), R40 (D175), R14, D23: who could stand in for an absent teacher on a date:
-/// { pieces, options, shifts, byShift }. A teacher whose day is one shift: { pieces, options }, everyone,
-/// as R38 lists them.
-/// A day of two shifts or more: `shifts`, each { start, end, pieces, options } with who could take that
-/// shift; `options` only those who can take the whole day; and when nobody can, `byShift`, so one
-/// person is put in for each shift.
+/// { pieces, options }, everyone, as R38 lists them. For a teacher whose usual blocks give them two
+/// shifts or more with pieces in them, also `shifts`, each { start, end, extra, pieces, options } with
+/// who could take that shift alone, and `byShift`: nobody can take the whole day (every piece, nothing
+/// missed), so one person is put in for each shift.
 pub fn stand_in_options(
     data: &Value,
     date: &Value,
@@ -374,43 +448,56 @@ pub fn stand_in_options(
     order: &dyn TextOrder,
 ) -> Answer<Value> {
     let (pieces, shifts) = pieces_of(data, date, teacher_id, order)?;
-    let mut options = if pieces.is_empty() {
+    let options = if pieces.is_empty() {
         Vec::new()
     } else {
         stand_in_options_from(data, date, teacher_id, &pieces, order)?
     };
     let parts = parts_of(&pieces, &shifts);
-    let mut by_shift = false;
-    let mut shift_values = Vec::new();
+    let mut answer = vec![
+        ("pieces", list(pieces.iter().map(Piece::value).collect())),
+        ("options", list(options.clone())),
+    ];
+    // A day of one shift (or a substitute's, by their covers) answers as R38 always has.
     if parts.len() > 1 {
-        // Who can take the whole day: every piece, with nothing missed.
-        let mut whole = Vec::new();
-        for o in options {
+        let mut by_shift = true;
+        for o in &options {
             if items(&o.get("misses"))?.is_empty() {
-                whole.push(o);
+                by_shift = false;
             }
         }
-        by_shift = whole.is_empty();
-        options = whole;
+        let mut shift_values = Vec::new();
         for part in &parts {
-            let (first, last) = (&part[0], &part[part.len() - 1]);
+            let extra = part
+                .extra
+                .iter()
+                .map(|&(from, to)| {
+                    record(vec![
+                        ("start", Value::from(to_time(from))),
+                        ("end", Value::from(to_time(to))),
+                    ])
+                })
+                .collect();
             shift_values.push(record(vec![
-                ("start", Value::from(to_time(first.start))),
-                ("end", Value::from(to_time(last.end))),
-                ("pieces", list(part.iter().map(Piece::value).collect())),
+                ("start", Value::from(to_time(part.start))),
+                ("end", Value::from(to_time(part.end))),
+                ("extra", list(extra)),
+                (
+                    "pieces",
+                    list(part.pieces.iter().map(Piece::value).collect()),
+                ),
                 (
                     "options",
-                    list(stand_in_options_from(data, date, teacher_id, part, order)?),
+                    list(stand_in_options_from(
+                        data,
+                        date,
+                        teacher_id,
+                        &part.pieces,
+                        order,
+                    )?),
                 ),
             ]));
         }
-    }
-    let mut answer = vec![
-        ("pieces", list(pieces.iter().map(Piece::value).collect())),
-        ("options", list(options)),
-    ];
-    // A day of one shift answers as R38 always has.
-    if !shift_values.is_empty() {
         answer.push(("shifts", list(shift_values)));
         answer.push(("byShift", Value::Bool(by_shift)));
     }

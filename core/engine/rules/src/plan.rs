@@ -1248,7 +1248,7 @@ pub fn shifts(ctx: &Ctx, teacher_id: &Value) -> Vec<(i32, i32)> {
 }
 
 /// R39: whether a teacher's shifts that day are their covers (no usual block places them that day).
-fn shifts_are_covers(ctx: &Ctx, teacher_id: &Value) -> bool {
+pub fn shifts_are_covers(ctx: &Ctx, teacher_id: &Value) -> bool {
     ctx.shifts.get(teacher_id).is_some_and(|(_, c)| *c)
 }
 
