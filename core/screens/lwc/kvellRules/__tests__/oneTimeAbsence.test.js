@@ -126,17 +126,29 @@ describe('R39 an absence with only one of its two times counts as one whole shif
         expect(said(planDay(closed, MONDAY))).toEqual([]);
     });
 
-    test('R39 R4 covers are shifts too: a teacher who works only by cover is out for that cover\'s stretch, not to the day\'s end', () => {
-        // Avery has no usual block on Tuesday and covers Toddlers 7:30 to 12:00; from 9:00 is that stretch.
+    test('R39 R4 a teacher no usual block places that day has their covers as shifts: a substitute covering 7:30 to 12:00 from 9:00 is out 7:30 to 12:00, not to the day\'s end', () => {
         const data = twoShifts([{ start: '09:00', date: TUESDAY }], {
             covers: [{ id: 'c1', teacherId: 't-avery', roomId: 'r-tod', date: TUESDAY, start: '07:30', end: '12:00' }]
         });
         const plan = planDay(data, TUESDAY);
         expect(said(plan)).toEqual([{ rule: 'R39', kind: 'oneTimeAbsence', teacherId: 't-avery', recordId: 'a1', given: 'start', shift: true, start: '07:30', end: '12:00' }]);
         expect(absentTimes(plan)).toEqual([['07:30', '12:00']]);
-        // A cover joins the usual blocks it meets: Monday's morning shift runs on to 13:00 with a cover from 12:00.
-        const joined = twoShifts([{ start: '08:00' }], { covers: [{ id: 'c2', teacherId: 't-avery', roomId: 'r-pre', date: MONDAY, start: '12:00', end: '13:00' }] });
-        expect(said(planDay(joined, MONDAY))[0]).toMatchObject({ shift: true, start: '07:00', end: '13:00' });
+    });
+
+    test('R39 R4 with usual blocks that day, a cover never changes the shifts: one assigned after the absence never grows it or joins the two shifts', () => {
+        const cover = (start, end, extra = {}) => ({ covers: [{ id: 'c1', teacherId: 't-avery', roomId: 'r-pre', date: MONDAY, start, end, ...extra }] });
+        // Avery, out 7:00 to 12:00 from 9:00, is offered for 12:00 to 13:00 and chosen: still out 7:00 to 12:00, in Pre-K 12:00 to 13:00.
+        expect(coverOptions(twoShifts([{ start: '09:00' }]), MONDAY, 'r-pre', '12:00', '13:00').find((o) => o.teacherId === 't-avery').facts.map((f) => f.status)).not.toContain('absent');
+        const after = planDay(twoShifts([{ start: '09:00' }], cover('12:00', '13:00')), MONDAY);
+        expect([said(after)[0], absentTimes(after)]).toEqual([expect.objectContaining({ start: '07:00', end: '12:00' }), [['07:00', '12:00']]]);
+        expect(plan(after)).toContainEqual(expect.objectContaining({ place: 'room', roomId: 'r-pre', start: '12:00', end: '13:00' }));
+        // A cover 12:00 to 15:00 filling the gap never joins the two shifts: from 9:00 is still the morning.
+        const gap = planDay(twoShifts([{ start: '09:00' }], cover('12:00', '15:00')), MONDAY);
+        expect(said(gap)[0]).toMatchObject({ shift: true, start: '07:00', end: '12:00' });
+        expect(plan(gap)).toContainEqual(expect.objectContaining({ place: 'room', roomId: 'r-pre', start: '15:00', end: '18:00' }));
+        // Nor do a stand-in's covers in someone else's place (R38).
+        const standing = twoShifts([{ start: '09:00' }, { teacherId: 't-ben' }], cover('12:00', '15:00', { roomId: 'r-tod', standsInFor: 't-ben' }));
+        expect(absentTimes(planDay(standing, MONDAY))).toEqual([['07:00', '12:00']]);
     });
 
     test('R39 R30 R2 on a closed day a special program\'s cover is the teacher\'s shift; with none, nothing is counted or said', () => {

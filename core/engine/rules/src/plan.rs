@@ -1230,11 +1230,13 @@ pub enum Counted {
     Unusable(&'static str),
 }
 
-/// R39 (D174): a teacher's shifts that day, in minutes: each stretch the day places them anywhere (a
-/// room, a special program, a break, planning or on shift, by their usual blocks or their covers), before
-/// any absence, joined where they meet, so a shift has time off on either side. So shifts already leave
-/// out what the plan leaves out: blocks cut to a special day's hours (R2a), a room inactive or closed
-/// that day (R12), a closed day but for a special program's covers (R2, R30), an inactive teacher (R5).
+/// R39 (D174): a teacher's shifts that day, in minutes: each stretch their usual blocks place them (a
+/// room, a break, planning or on shift), joined where they meet, so a shift has time off on either side.
+/// They leave out what the plan leaves out: blocks cut to a special day's hours (R2a), a room inactive or
+/// closed that day (R12), a closed day (R2), an inactive teacher (R5). Covers never change them, so a
+/// cover assigned after an absence never moves the shift it counts. Only a teacher no usual block places
+/// that day (a substitute, or anyone on a closed day with a special program's cover, R30) has their
+/// covers as shifts.
 pub fn shifts(ctx: &Ctx, teacher_id: &Value) -> Vec<(i32, i32)> {
     ctx.shifts.get(teacher_id).cloned().unwrap_or_default()
 }
@@ -1525,6 +1527,8 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
     for (i, here) in usual.iter().enumerate() {
         slots[i] = usual_place(ctx, &teacher_id, here, i);
     }
+    // R39: the shifts their usual blocks make, before any cover.
+    let usual_shifts = placed_stretches(&slots);
     // R4: a cover moves its teacher. R5: an inactive teacher's covers count for nothing.
     let mut cover_slots: Vec<Vec<usize>> = vec![Vec::new(); SLOTS];
     for &c in &covers {
@@ -1616,8 +1620,13 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
         let usual_here = slots[i].clone();
         slots[i] = place_from_covers(ctx, &teacher_id, here, i, usual_here);
     }
-    // R39: the teacher's shifts, as the day places them before any absence.
-    ctx.shifts.set(teacher_id.clone(), placed_stretches(&slots));
+    // R39: the teacher's shifts: their usual blocks', or, with none that day, their covers'.
+    let shifts = if usual_shifts.is_empty() {
+        placed_stretches(&slots)
+    } else {
+        usual_shifts
+    };
+    ctx.shifts.set(teacher_id.clone(), shifts);
     // R3: an absence removes the teacher from everything for its time.
     let absences: Vec<Value> = ctx
         .absences

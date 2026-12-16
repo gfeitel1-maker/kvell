@@ -295,6 +295,18 @@ describe('home', () => {
         ]);
     });
 
+    test('SHOW-176 R39 out for more than one stretch, the words name the stretch the one-time absence counts', async () => {
+        const data = smallCenter({ absences: [absent('t-ben', null, '10:00'), absent('t-ben', '15:00', '16:00')] });
+        data.usualBlocks = [
+            ...data.usualBlocks.filter((b) => b.teacherId !== 't-ben'),
+            { id: 'am', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '12:00' },
+            { id: 'pm', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '15:00', end: '18:00' }
+        ];
+        expect(rowsOf(render(data), 'out').map((r) => r.querySelector('.kv-row-what span').textContent)).toEqual([
+            '7:00 AM to 12:00 PM and 3:00 PM to 4:00 PM. Their absence has only an end time, so Kvell counts their whole shift, 7:00 AM to 12:00 PM. Confirm or fix its times in Time off.'
+        ]);
+    });
+
     test('SHOW-176 R39 one counted wholly outside the day\'s hours shows no times backwards or cut away, only how Kvell counts it', async () => {
         // Open 7:00 to 18:00. From 18:30 with no shift after, or until 6:30 with none before.
         const row = (a) => rowsOf(render(smallCenter({ absences: [a] })), 'out').map((r) => r.querySelector('.kv-row-what span').textContent);

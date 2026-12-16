@@ -198,18 +198,21 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // person put in their place (`standIn`), said on their row once someone is.
     const out = (open ? plan.teachers : []).filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent'));
     // R39 (SHOW-176): an absence with only one of its two times is said on its row, to confirm or fix in
-    // Time off; the row already shows a shift's times, so they aren't said twice.
-    const oneTime = (id) =>
+    // Time off. A row showing only that shift's times doesn't say them twice; with more than one stretch
+    // out, the words name the one it counts.
+    const oneTime = (id, stretches) =>
         plan.problems
             .filter((p) => p.kind === 'oneTimeAbsence' && p.teacherId === id)
-            .map((p) => `${oneTimeAbsenceText(p, words, { times: false })} Confirm or fix its times in ${Word('timeOff', words)}.`)
+            .map((p) => `${oneTimeAbsenceText(p, words, { times: stretches > 1 })} Confirm or fix its times in ${Word('timeOff', words)}.`)
             .join(' ');
     const outRows = out
         .map((t) => ({
             id: `out-${t.teacherId}`,
             mark: '',
             title: teacherName(t.teacherId),
-            detail: [[t.segments.filter((s) => s.place === 'absent').map((s) => clip(s)).filter(Boolean).join(' and '), standInSaid(t.teacherId)].filter(Boolean).join('; '), oneTime(t.teacherId)].filter(Boolean).join('. '),
+            detail: ((times) => [[times.join(' and '), standInSaid(t.teacherId)].filter(Boolean).join('; '), oneTime(t.teacherId, times.length)].filter(Boolean).join('. '))(
+                t.segments.filter((s) => s.place === 'absent').map((s) => clip(s)).filter(Boolean)
+            ),
             ...(standInFor(data, today, t.teacherId).allDay ? { standIn: { teacherId: t.teacherId, date: today } } : {}),
             actions: [
                 { key: 'teacher', label: 'Open their week', screen: 'teacher', teacherId: t.teacherId },
