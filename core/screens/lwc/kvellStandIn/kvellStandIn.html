@@ -24,10 +24,11 @@
                 <!-- Grouped by the facts for the day's times, alphabetical within each group; nobody ranked or suggested (D23). -->
                 <template for:each={groups} for:item="group">
                     <div key={group.key} class="group" data-group={group.key}>
-                        <p lwc:if={group.lead} class="kv-label section" data-section={group.key}>{group.lead}</p>
+                        <!-- R40 (D175): the whole-day takers' and the others' sections, one level under the day's h3. -->
+                        <h4 lwc:if={group.lead} class="kv-label section" data-section={group.key}>{group.lead}</h4>
                         <div class="group-head">
-                            <!-- One level under this stand-in's heading (h4 under a shift's h4 is h5). -->
-                            <h5 lwc:if={shift} class="kv-label" id={group.headingId} aria-label={group.spoken}>{group.title}</h5>
+                            <!-- One level under this stand-in's heading or section (h5 under a shift's h4 or a section's h4). -->
+                            <h5 lwc:if={groupsLower} class="kv-label" id={group.headingId} aria-label={group.spoken}>{group.title}</h5>
                             <h4 lwc:else class="kv-label" id={group.headingId} aria-label={group.spoken}>{group.title}</h4>
                             <button lwc:if={group.canToggle} class="kv-button kv-button_text kv-focus" data-action="toggle-group" data-group={group.key}
                                 aria-expanded={group.expanded} aria-controls={group.controls} aria-label={group.toggleLabel} onclick={handleToggleGroup}>{group.toggleText}</button>

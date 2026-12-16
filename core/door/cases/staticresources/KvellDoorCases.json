@@ -1,5 +1,5 @@
 {
-    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made, and '$first' the entry the first one made; '$made.<ref>' names the record an earlier change made for that step's ref. Every name is invented.",
+    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made, '$first' the entry the first one made, and '$<n>' the entry the nth one made ('$3' the third); '$made.<ref>' names the record an earlier change made for that step's ref. Every name is invented.",
     "users": { "u1": "Dana", "u2": "Jordan" },
     "records": {
         "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday" }],
@@ -92,6 +92,30 @@
             "change": { "label": "Put Lee Example in for Ana Example on Mon, Dec 7, 7:30 AM to 12:00 PM", "steps": [{ "op": "cover", "teacherId": "t3", "roomId": "r2", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" }] },
             "answer": { "ok": false, "kind": "refused", "message": "Cara Float is already in Ana Example's place on Mon, Dec 7, 7:30 AM to 12:00 PM, so nobody else can be put in for that time. Nothing was saved." },
             "counts": { "covers": 3 }
+        },
+        {
+            "name": "ACT-81 ACT-82 Undo never puts someone back in an absent teacher's place for a time someone else stands in for them since",
+            "earlier": [
+                { "by": "u2", "change": { "label": "Recorded an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "ref": "absence0", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-07" } }] } },
+                { "by": "u1", "change": { "label": "Put Cara Float in for Ana Example on Mon, Dec 7, 7:30 AM to 12:00 PM", "steps": [{ "op": "cover", "ref": "cover0", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" }] } },
+                { "by": "u1", "change": { "label": "Took Cara Float out of Ana Example's place on Mon, Dec 7", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "$made.cover0" }] } },
+                { "by": "u2", "change": { "label": "Put Lee Example in for Ana Example on Mon, Dec 7, 7:30 AM to 12:00 PM", "steps": [{ "op": "cover", "teacherId": "t3", "roomId": "r1", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" }] } }
+            ],
+            "change": { "undo": "$3" },
+            "answer": { "ok": false, "kind": "refused", "message": "Lee Example is in Ana Example's place on Mon, Dec 7, 7:30 AM to 12:00 PM now, so Cara Float can't be put back in for that time. Nothing was undone." },
+            "counts": { "covers": 3 }
+        },
+        {
+            "name": "ACT-78 ACT-81 Undo puts nobody back in the place of a teacher no longer absent the whole day",
+            "earlier": [
+                { "by": "u2", "change": { "label": "Recorded an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "ref": "absence0", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-07" } }] } },
+                { "by": "u1", "change": { "label": "Put Cara Float in for Ana Example on Mon, Dec 7, 7:30 AM to 12:00 PM", "steps": [{ "op": "cover", "ref": "cover0", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "07:30", "end": "12:00", "standsInFor": "t1" }] } },
+                { "by": "u1", "change": { "label": "Took Cara Float out of Ana Example's place on Mon, Dec 7", "steps": [{ "op": "delete", "o": "Kvell_Cover__c", "id": "$made.cover0" }] } },
+                { "by": "u2", "change": { "label": "Changed Ana Example's absence", "steps": [{ "op": "update", "o": "Kvell_Absence__c", "id": "$made.absence0", "fields": { "Start_Time__c": "13:00", "End_Time__c": "17:30" } }] } }
+            ],
+            "change": { "undo": "$3" },
+            "answer": { "ok": false, "kind": "refused", "message": "Ana Example isn't absent the whole day on Mon, Dec 7 any more, so Cara Float can't be put back in their place. Nothing was undone." },
+            "counts": { "covers": 2 }
         },
         {
             "name": "ACT-78 nobody is put in the place of a teacher who isn't absent the whole day that date",

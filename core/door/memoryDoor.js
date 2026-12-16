@@ -480,11 +480,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (standsInFor && !find('Kvell_Teacher__c', standsInFor)) throw refused('That teacher is no longer available.');
         if (standsInFor) standInStillAbsent(standsInFor, date, seen, step.standInBlocks);
         // ACT-82 (D175): nobody is put in their place for a time someone already stands in for them.
-        const held = standsInFor && records.covers.find((c) => c.Stands_In_For__c === standsInFor && c.Date__c === date && minutes(c.Start_Time__c) < minutes(end) && minutes(c.End_Time__c) > minutes(start));
+        const held = standsInFor && standInHeld(standsInFor, date, start, end);
         if (held) {
-            const [y, m, d] = String(date).split('-').map(Number);
-            const dayWords = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
-            throw refused(`${nameOf('Kvell_Teacher__c', held.Teacher__c)} is already in ${nameOf('Kvell_Teacher__c', standsInFor)}'s place on ${dayWords}, ${spoken(held.Start_Time__c, held.End_Time__c)}, so nobody else can be put in for that time. Nothing was saved.`);
+            throw refused(`${nameOf('Kvell_Teacher__c', held.Teacher__c)} is already in ${nameOf('Kvell_Teacher__c', standsInFor)}'s place on ${dayWordsOf(date)}, ${spoken(held.Start_Time__c, held.End_Time__c)}, so nobody else can be put in for that time. Nothing was saved.`);
         }
         const o = programId ? 'Kvell_Program__c' : 'Kvell_Room__c';
         const place = find(o, programId ?? roomId);
@@ -538,6 +536,32 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const absent = nameOf('Kvell_Teacher__c', rest.Stands_In_For__c);
         const name = nameOf('Kvell_Teacher__c', rest.Teacher__c);
         throw refused(`${name} is in ${absent}'s place on ${dayWords}, so their ${word('cover', 'cover')}s that day come off together. To take them out, choose "Take ${name} out of ${absent}'s place" in Coverage or in ${name}'s week. Nothing was saved.`);
+    }
+
+    /** ACT-82 (D175): a cover standing in for the absent teacher that day, overlapping the time given. */
+    function standInHeld(absentId, date, start, end) {
+        return records.covers.find((c) => c.Stands_In_For__c === absentId && c.Date__c === date && minutes(c.Start_Time__c) < minutes(end) && minutes(c.End_Time__c) > minutes(start));
+    }
+
+    function dayWordsOf(date) {
+        const [y, m, d] = String(date).split('-').map(Number);
+        return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+    }
+
+    /**
+     * ACT-78, ACT-82 (D163, D175): Undo puts a stand-in back only while the teacher whose place they
+     * took is still absent the whole day, and only for a time nobody else stands in for them since.
+     */
+    function standInBackOnUndo(fields) {
+        const absentId = fields.Stands_In_For__c;
+        if (!absentId) return;
+        const name = nameOf('Kvell_Teacher__c', fields.Teacher__c);
+        const absentName = nameOf('Kvell_Teacher__c', absentId);
+        const day = dayWordsOf(fields.Date__c);
+        const whole = records.absences.some((a) => a.Teacher__c === absentId && a.Date__c === fields.Date__c && !a.Start_Time__c && !a.End_Time__c);
+        if (!whole) throw refused(`${absentName} isn't ${word('absent', 'absent')} the whole day on ${day} any more, so ${name} can't be put back in their place. Nothing was undone.`);
+        const held = standInHeld(absentId, fields.Date__c, fields.Start_Time__c, fields.End_Time__c);
+        if (held) throw refused(`${nameOf('Kvell_Teacher__c', held.Teacher__c)} is in ${absentName}'s place on ${day}, ${spoken(held.Start_Time__c, held.End_Time__c)} now, so ${name} can't be put back in for that time. Nothing was undone.`);
     }
 
     /**
@@ -834,6 +858,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 for (const [field, value] of Object.entries(r.before ?? {})) fields[field] = remapped(value);
                 if (r.o === 'Kvell_Special_Day_Room__c') fields.Unique_Key__c = `${fields.Special_Day__c}:${fields.Room__c}`;
                 if (r.o === 'Kvell_Room_Age_Group__c') fields.Unique_Key__c = `${fields.Room__c}:${fields.Age_Group__c}`;
+                if (r.o === 'Kvell_Cover__c') standInBackOnUndo(fields);
                 const made = insert(r.o, fields);
                 remade[r.id] = made.Id;
                 touched.push(entry(r.o, made.Id, 'create', r.name, null, fields));

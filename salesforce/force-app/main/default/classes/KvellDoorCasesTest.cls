@@ -226,7 +226,8 @@ private class KvellDoorCasesTest {
         }
         Map<String, Object> change = (Map<String, Object>) translate(c.get('change'), null, null);
         if (change.get('undo') != null) {
-            change.put('undo', change.get('undo') == '$last' ? entries[entries.size() - 1] : entries[0]);
+            String undo = (String) change.get('undo');
+            change.put('undo', undo == '$last' ? entries[entries.size() - 1] : undo == '$first' ? entries[0] : entries[Integer.valueOf(undo.substring(1)) - 1]);
         } else {
             Map<String, Object> sent = new Map<String, Object>{ 'seen' => c.get('seen') == 'start' ? startSeen : stamp(Datetime.now().addMinutes(1)) };
             sent.putAll(change);

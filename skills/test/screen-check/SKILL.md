@@ -13,7 +13,7 @@ line. This check catches that kind of change. Every picture must match its appro
 What it takes is listed in `screens.mjs`:
 
 - Today, and Today with a stand-in list open
-- Today in the split-shift center, with a split-shift teacher's stand-in open (R40)
+- Today in the split-shift center, with a split-shift teacher's stand-in open: nobody can take their whole day, so one list for each shift (R40)
 - Coverage by room, by week and by teacher
 - Calendar and Rooms
 - Teachers with a person open

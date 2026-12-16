@@ -277,6 +277,11 @@ export default class KvellStandIn extends LightningElement {
         return !this.shift && (this.answer?.shifts.length ?? 0) > 1;
     }
 
+    /** The groups' headings sit under a shift's h4 or a section's h4, so are h5; else under the day's h3. */
+    get groupsLower() {
+        return Boolean(this.shift) || this.wholeFirst;
+    }
+
     get groups() {
         const typed = this.search.trim().toLowerCase();
         const shown = this.worked.options.filter((o) => !typed || (o.name?.trim() || NO_NAME).toLowerCase().includes(typed));

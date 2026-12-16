@@ -155,6 +155,10 @@ describe('SHOW-177 ACT-80 ACT-81 the stand-in on Today, one shift at a time', ()
         expect(panels(el)).toEqual([]);
         expect(text(whole(el), '[data-note="day"]')).toBe('They\'d take Ana Example\'s day on Mon, Dec 7: Toddlers, 7:00 AM to 12:00 PM and 3:00 PM to 6:00 PM. Their break and planning time stay as they are. Who can take the whole day is listed first.');
         expect([...whole(el).shadowRoot.querySelectorAll('[data-section]')].map((s) => s.textContent)).toEqual(['Can take the whole day', 'Can take part of it']);
+        // Real headings: the sections one level under the day's h3, their groups one level under them.
+        expect([...whole(el).shadowRoot.querySelectorAll('[data-section]')].map((s) => s.tagName)).toEqual(['H4', 'H4']);
+        expect(whole(el).shadowRoot.querySelectorAll('.group-head h5').length).toBeGreaterThan(1);
+        expect(whole(el).shadowRoot.querySelector('.group-head h4')).toBeNull();
         expect(names(whole(el))).toEqual(['Cara Float', 'Max Substitute', 'Sol Substitute']);
         expect(whole(el).shadowRoot.querySelector('.option[data-teacher-id="t-sol"] [data-action="put-in"]').disabled).toBe(false);
     });

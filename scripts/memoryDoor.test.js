@@ -54,7 +54,7 @@ function play(c) {
         Object.assign(refs, answer.ids);
     }
     let change = resolve(c.change);
-    if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : made[0] };
+    if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : change.undo === '$first' ? made[0] : made[Number(change.undo.slice(1)) - 1] };
     else change = { seen: c.seen === 'start' ? startSeen : door.now(), ...change };
     return { door, answer: door.apply(change) };
 }
@@ -99,6 +99,7 @@ describe('HIST-3 HIST-6 MSG-12 ACT-75 ACT-78 ACT-79 the in-memory door, beyond t
             { Id: 's2', Teacher__c: 't2', Room__c: 'r1', Date__c: '2026-12-12', Start_Time__c: '13:00:00.000Z', End_Time__c: '15:00:00.000Z', Stands_In_For__c: 't1' },
             { Id: 's3', Teacher__c: 't2', Room__c: 'r1', Date__c: '2026-12-11', Start_Time__c: '13:00:00.000Z', End_Time__c: '15:00:00.000Z' }
         );
+        records.absences.push({ Id: 'a12', Teacher__c: 't1', Date__c: '2026-12-12' }); // Ana is out that day (ACT-78)
         const door = memoryDoor(records, { me: 'u1', users: table.users });
         const removed = door.apply({ seen: door.now(), label: 'Removed Saturday Family Gym', area: 'Setup', action: 'Removed', steps: [{ op: 'delete', o: 'Kvell_Program_Day__c', id: 'pd1' }] });
         expect(removed).toMatchObject({ ok: true });

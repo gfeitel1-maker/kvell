@@ -1,7 +1,8 @@
 /**
  * A split-shift center (D95), open 7:00 to 6:00. Each busy room has an opener (7:00 to 3:00), a
  * closer (10:00 to 6:00) and a teacher on a split shift (7:00 to 11:00, then 2:00 to 6:00, with the
- * middle of the day off; the Infants one is out all day on the demo day). Two of the split-shift teachers work in one room in the morning and
+ * middle of the day off; the Infants one is out all day on the demo day, and on Mondays everyone else can
+ * be called in only for some of that day, so nobody can take it whole). Two of the split-shift teachers work in one room in the morning and
  * another in the afternoon. Twos and Threes share one mixed-age room (the stricter ratio wins, D40).
  * The Early Room opens at 6:30 and the Late Room stays until 6:30 PM, each on its own hours (R24),
  * so Kvell judges their ratio then like any other open time.
@@ -59,6 +60,7 @@ export function splitExampleCenter(day = DEMO_DATE) {
     const other = person('assistant');
     inRoom(other, 4, '07:00', '11:00');
     inRoom(other, 2, '14:00', '18:00');
+    named.other = other;
 
     // The Early Room from 6:30 and the Late Room until 6:30 PM.
     const early1 = person('lead');
@@ -79,8 +81,25 @@ export function splitExampleCenter(day = DEMO_DATE) {
     block(float, 'onShift', '09:00', '17:00');
     block(float, 'break', '12:00', '12:30');
 
+    // On Mondays everyone said when they can be called in (R37): their own hours, the split-shift
+    // teachers one half of their day. So nobody can take the Infants split-shift teacher's whole day,
+    // and their stand-in is shift by shift (R40): the morning's, then the afternoon's.
+    const monday = { days: [1] };
+    for (const n of [1, 2, 3, 4]) {
+        block(named[`opener${n}`], 'available', '07:00', '15:00', monday);
+        block(named[`closer${n}`], 'available', '10:00', '18:00', monday);
+    }
+    block(named.split3, 'available', '07:00', '11:00', monday);
+    block(named.twoRooms, 'available', '07:00', '11:00', monday);
+    block(named.other, 'available', '14:00', '18:00', monday);
+    block(early1, 'available', '06:30', '15:00', monday);
+    block(early2, 'available', '10:00', '18:00', monday);
+    block(late1, 'available', '07:00', '15:00', monday);
+    block(late2, 'available', '10:00', '18:30', monday);
+    block(float, 'available', '09:00', '17:00', monday);
+
     // The demo day: the Pre-K closer is out all day, and the float covers the afternoon. The Infants
-    // split-shift teacher is out all day too, so their stand-in lists the whole-day takers first (R40).
+    // split-shift teacher is out all day too; nobody can take their whole day, so it is shift by shift (R40).
     const absences = [
         { id: 'ab-01', teacherId: named.closer4, date: day, start: null, end: null, reason: 'Sick' },
         { id: 'ab-02', teacherId: named.split1, date: day, start: null, end: null, reason: 'Sick' }
