@@ -38,8 +38,8 @@
  * The large calls, given the records:
  * - planDay(data, date): a day planned (R1 to R39);
  * - coverFor(data, date, placeId, start, end): cover for a stretch, { refused, options } (R14, R11);
- * - standInFor(data, date, teacherId): one person in an absent teacher's place, { allDay, covers,
- *   pieces, blockIds, options } (R38), its last three worked out only when read;
+ * - standInFor(data, date, teacherId): someone in an absent teacher's place, { allDay, covers,
+ *   pieces, blockIds, options, shifts, byShift } (R38, R40), all but the first two worked out only when read;
  * - and for screens looking about a day: nextOpenDay, usualDay, usualRoomBlocks, teachersAsOf,
  *   problemSubjects, programWhere.
  * The small calls:
@@ -418,9 +418,9 @@ export function coverFor(data, date, placeId, start, end) {
 }
 
 /**
- * R38 (D163): everything about putting one person in an absent teacher's place on a date, in one call:
- * { allDay (absentAllDay), covers (standInCovers), pieces and options (standInOptions, asked once for
- * both), blockIds (standInBlockIds) }. Asked again for the same data set, date and teacher it is the
+ * R38 (D163), R40 (D175): everything about putting someone in an absent teacher's place on a date, in
+ * one call: { allDay (absentAllDay), covers (standInCovers), pieces, options, shifts and byShift
+ * (standInOptions, asked once for all four), blockIds (standInBlockIds) }. Asked again for the same data set, date and teacher it is the
  * same answer, shared and frozen all through: nobody changes it. The pieces, block ids and options are
  * worked out (and frozen) the first time they are read, so a screen that only asks who is in their place
  * (Today, for every absent teacher) plans nothing more.
@@ -453,13 +453,16 @@ export function standInFor(data, date, teacherId) {
         };
         const answer = { allDay: askAbout('absentAllDay', data, date, teacherId), covers: frozen(askAbout('standInCovers', data, date, teacherId)) };
         // standInOptions answers the pieces with the options: one question, whichever is read first.
-        /** @type {{ pieces: unknown, options: unknown } | null} */
+        /** @type {{ pieces: unknown, options: unknown, shifts: unknown, byShift: unknown } | null} */
         let both = null;
         const withPieces = () => (both ??= askAbout('standInOptions', data, date, teacherId));
         Object.defineProperties(answer, {
             pieces: later(() => withPieces().pieces),
             blockIds: later(() => askAbout('standInBlockIds', data, date, teacherId)),
-            options: later(() => withPieces().options)
+            options: later(() => withPieces().options),
+            // R40: a day of one shift has none (the rules leave both out).
+            shifts: later(() => withPieces().shifts ?? []),
+            byShift: later(() => withPieces().byShift ?? false)
         });
         // Frozen as it is (freezing through would read, and so work out, its last three now).
         return /** @type {Frozen<StandInAnswer>} */ (Object.freeze(answer));

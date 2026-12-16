@@ -1,0 +1,13 @@
+<template>
+    <!-- R40, SHOW-177 (D175): nobody can take the whole day, or each shift has its own person: one stand-in for each shift. -->
+    <section lwc:if={byShift} class="stand-in-day" aria-label={heading}>
+        <h3 class="kv-title head" tabindex="-1" data-focus="heading">{heading}</h3>
+        <p class="kv-label" data-note="shifts">{shiftsNote}</p>
+        <p lwc:if={carried} class="kv-status kv-label" role="status" data-note="status">{carried}</p>
+        <template for:each={shiftPanels} for:item="panel">
+            <c-kvell-stand-in key={panel.key} data-shift={panel.start} data={data} date={date} teacher-id={teacherId} shift={panel.start} saved={saved} onsave={passSave}></c-kvell-stand-in>
+        </template>
+    </section>
+    <!-- R38, SHOW-161: one person for the day. -->
+    <c-kvell-stand-in lwc:else data={data} date={date} teacher-id={teacherId} saved={saved} said={wholeSaid} onsave={passSave}></c-kvell-stand-in>
+</template>

@@ -184,6 +184,9 @@
             "c/kvellStandIn": [
                 "./core/screens/lwc/kvellStandIn/kvellStandIn.js"
             ],
+            "c/kvellStandInDay": [
+                "./core/screens/lwc/kvellStandInDay/kvellStandInDay.js"
+            ],
             "c/kvellSummary": [
                 "./core/screens/lwc/kvellSummary/kvellSummary.js"
             ],
@@ -276,6 +279,7 @@
         "core/screens/lwc/kvellWriteMessage/kvellWriteMessage.js",
         "core/screens/lwc/kvellUsualSchedule/kvellUsualSchedule.js",
         "core/screens/lwc/kvellStandIn/kvellStandIn.js",
+        "core/screens/lwc/kvellStandInDay/kvellStandInDay.js",
         "core/screens/lwc/kvellCalendarRules/kvellCalendarRules.js",
         "core/screens/lwc/kvellSpecialDayEditor/kvellSpecialDayEditor.js",
         "core/screens/lwc/kvellCoverPanel/kvellCoverPanel.js",

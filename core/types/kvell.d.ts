@@ -402,13 +402,28 @@ export interface AbsenceTimes {
     oneTime: { given: 'start' | 'end'; shift: boolean; cover: boolean } | null;
 }
 
-/** R38 (D163): one person in an absent teacher's place; its last three worked out when first read. */
+/**
+ * R40 (D175): one usual shift of an absent teacher's day (its own times), the pieces it gives a
+ * stand-in, the stretches of those outside the shift (`extra`), and who could take it.
+ */
+export interface StandInShift extends Stretch {
+    extra: Stretch[];
+    pieces: StandInPiece[];
+    options: StandInOption[];
+}
+
+/** R38 (D163): one person in an absent teacher's place; its last five worked out when first read. */
 export interface StandInAnswer {
     allDay: boolean;
     covers: Cover[];
     pieces: StandInPiece[];
     blockIds: Id[];
+    /** R38: everyone who could stand in. */
     options: StandInOption[];
+    /** R40: two usual shifts or more, each with who could take it; none for one shift or a substitute. */
+    shifts: StandInShift[];
+    /** R40: nobody can take the whole day, so one person is put in for each shift. */
+    byShift: boolean;
 }
 
 export interface UsualDay {

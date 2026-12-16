@@ -299,6 +299,7 @@ public with sharing class KvellDoor {
             if (standsInFor == null || standsInFor.getSObjectType() != Kvell_Teacher__c.SObjectType) throw new RefusalException('That teacher is no longer available.');
             if (standsInFor == c.Teacher__c) throw new RefusalException('Choose someone other than ' + teacher.Name + ' to put in their place.');
             standInStillAbsent(standsInFor, c.Date__c, seen, step.get('standInBlocks'));
+            standInFree(c, standsInFor, teacher.Name, false);
             c.Stands_In_For__c = standsInFor;
         }
         SObject place = lockedPlace(c.Program__c != null ? c.Program__c : c.Room__c);
@@ -395,8 +396,12 @@ public with sharing class KvellDoor {
     private static Map<String, List<Kvell_Usual_Block__c>> blocksRead = new Map<String, List<Kvell_Usual_Block__c>>();
     private static Map<String, List<Kvell_Absence__c>> absencesRead = new Map<String, List<Kvell_Absence__c>>();
     private static Set<String> checkedOnce = new Set<String>();
+    private static Map<String, List<Kvell_Cover__c>> standInsRead = new Map<String, List<Kvell_Cover__c>>();
+    private static Map<String, Boolean> standInsLocked = new Map<String, Boolean>();
 
     private static void forgetShared() {
+        standInsRead.clear();
+        standInsLocked.clear();
         teachersLocked.clear();
         placesLocked.clear();
         blocksRead.clear();
@@ -452,6 +457,50 @@ public with sharing class KvellDoor {
             ]);
         }
         return absencesRead.get(key);
+    }
+
+    /**
+     * ACT-82 (D175): nobody is put in an absent teacher's place for a time someone already stands in for
+     * them that day (two admins choosing at once, or an Undo putting someone back, ACT-81). The absent
+     * teacher's whole-day absence that day is locked first, so two saves at the same moment, from any
+     * room, wait for each other and the second reads the first's stand-in; then their stand-in covers
+     * that day are read once for the change. With no whole-day absence there any more (ACT-78), refused.
+     */
+    private static void standInFree(Kvell_Cover__c c, Id absentId, String name, Boolean undoing) {
+        String key = absentId + ':' + c.Date__c;
+        String dayWords = Datetime.newInstanceGmt(c.Date__c, Time.newInstance(12, 0, 0, 0)).formatGmt('EEE, MMM d');
+        if (!standInsLocked.containsKey(key)) {
+            standInsLocked.put(key, ![
+                SELECT Id FROM Kvell_Absence__c
+                WHERE Teacher__c = :absentId AND Date__c = :c.Date__c AND Start_Time__c = null AND End_Time__c = null
+                WITH USER_MODE FOR UPDATE
+            ].isEmpty());
+        }
+        if (!standInsLocked.get(key)) {
+            List<Kvell_Teacher__c> absent = [SELECT Name FROM Kvell_Teacher__c WHERE Id = :absentId WITH USER_MODE];
+            String absentName = absent.isEmpty() ? 'That teacher' : absent[0].Name;
+            throw new RefusalException(absentName + ' isn\'t ' + word('absent', 'absent') + ' the whole day on ' + dayWords + ' any more, so '
+                + (undoing ? teacherName(c.Teacher__c, name) + ' can\'t be put back in their place. Nothing was undone.' : 'nobody can be put in their place. Nothing was saved.'));
+        }
+        if (!standInsRead.containsKey(key)) {
+            standInsRead.put(key, [
+                SELECT Teacher__c, Teacher__r.Name, Stands_In_For__r.Name, Start_Time__c, End_Time__c FROM Kvell_Cover__c
+                WHERE Stands_In_For__c = :absentId AND Date__c = :c.Date__c WITH USER_MODE
+            ]);
+        }
+        for (Kvell_Cover__c other : standInsRead.get(key)) {
+            if (other.Start_Time__c >= c.End_Time__c || other.End_Time__c <= c.Start_Time__c) continue;
+            if (undoing && other.Teacher__c == c.Teacher__c) {
+                throw new RefusalException(other.Teacher__r.Name + ' is already back in ' + other.Stands_In_For__r.Name + '\'s place on ' + dayWords + ', '
+                    + spoken(other.Start_Time__c, other.End_Time__c) + '. Nothing was undone.');
+            }
+            if (undoing) {
+                throw new RefusalException(other.Teacher__r.Name + ' is in ' + other.Stands_In_For__r.Name + '\'s place on ' + dayWords + ', '
+                    + spoken(other.Start_Time__c, other.End_Time__c) + ' now, so ' + teacherName(c.Teacher__c, name) + ' can\'t be put back in for that time. Nothing was undone.');
+            }
+            throw new RefusalException(other.Teacher__r.Name + ' is already in ' + other.Stands_In_For__r.Name + '\'s place on ' + dayWords + ', '
+                + spoken(other.Start_Time__c, other.End_Time__c) + ', so nobody else can be put in for that time. Nothing was saved.');
+        }
     }
 
     /**
@@ -1282,6 +1331,7 @@ public with sharing class KvellDoor {
      * never written over: the undo is refused, naming who and when, with nothing undone.
      */
     private static Map<String, Object> undo(String doneId, String location) {
+        forgetShared(); // what an earlier change in this transaction read or locked is not this undo's
         arrive(location, 'Nothing was undone.');
         List<Kvell_Change__c> found = [
             SELECT Id, Label__c, Area__c, Action__c, Records__c, Group__c, CreatedById, CreatedDate, Undoes__c, Center__c
@@ -1408,6 +1458,7 @@ public with sharing class KvellDoor {
                 record.put('Unique_Key__c', record.get(dayRoom ? 'Special_Day__c' : 'Room__c') + ':' + record.get(dayRoom ? 'Room__c' : 'Age_Group__c'));
             }
             if (KvellLocations.ownsField(o)) record.put('Center__c', here);
+            if (o == 'Kvell_Cover__c' && record.get('Stands_In_For__c') != null) standInBack((Kvell_Cover__c) record);
             for (String field : before.keySet()) if (record.isSet(field)) was.put(field, plain(record.get(field)));
             rows.add(record);
             made.add(was);
@@ -1418,6 +1469,21 @@ public with sharing class KvellDoor {
             touched.add(entry(o, rows[i].Id, 'create', (String) records[i].get('name'), null, made[i]));
         }
         return touched;
+    }
+
+    /** ACT-78, ACT-81, ACT-82 (D163, D175): Undo puts a stand-in back only where they can still stand in. */
+    private static void standInBack(Kvell_Cover__c c) {
+        // The stand-in's own record first, then the absence (in standInFree), the order Put in locks them
+        // in (cover()), so an Undo and a Put in at the same moment never wait on each other for good.
+        Kvell_Teacher__c teacher = lockedTeacher(c.Teacher__c);
+        standInFree(c, c.Stands_In_For__c, teacher.Name, true);
+    }
+
+    /** The teacher's name: the one known, else read (only when a refusal names them). */
+    private static String teacherName(Id teacherId, String known) {
+        if (known != null) return known;
+        List<Kvell_Teacher__c> found = [SELECT Name FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE];
+        return found.isEmpty() ? 'That teacher' : found[0].Name;
     }
 
     /** A value naming a record removed earlier in this undo now names the record made again for it. */

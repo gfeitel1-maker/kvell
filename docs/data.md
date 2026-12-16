@@ -13,7 +13,7 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 | `Kvell_Teacher__c` | Role, active, email, mobile, preferred channel | Location |
 | `Kvell_Usual_Block__c` | Kind (room, break, planning, on shift, available), room, weekday, start, end, effective from and until, repeats (every week or on chosen dates; every 2, 3 or 4 weeks kept only as no longer used, D163), dates | Teacher |
 | `Kvell_Absence__c` | Date, start and end (both blank = whole day), reason | Teacher |
-| `Kvell_Cover__c` | Room or special program (exactly one), date, start, end, stands in for (a teacher, for a whole-day stand-in, R38) | Teacher |
+| `Kvell_Cover__c` | Room or special program (exactly one), date, start, end, stands in for (a teacher, for a whole-day stand-in, R38, or one shift of it, R40) | Teacher |
 | `Kvell_Special_Day__c` | Date, closed all day, opens, closes, the school-calendar event it came from (D158) | Location |
 | `Kvell_Special_Day_Room__c` | A room the special day applies to (none = whole center) | Special day |
 | `Kvell_Program__c` | A special program (D106): active, room or place, usual start and end, age group with child count or staff needed | Location |

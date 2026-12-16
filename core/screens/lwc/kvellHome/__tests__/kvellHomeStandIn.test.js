@@ -6,7 +6,7 @@ import { flush, resetPage, mount } from 'kvell-test/testSupport';
 const absent = (teacherId, start, end) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end });
 const group = (el, key) => el.shadowRoot.querySelector(`[data-group="${key}"]`);
 const rowsOf = (el, key) => [...group(el, key).querySelectorAll('.kv-row')];
-const standIn = (el) => el.shadowRoot.querySelector('c-kvell-stand-in');
+const standIn = (el) => el.shadowRoot.querySelector('c-kvell-stand-in-day');
 
 afterEach(() => {
     resetPage();
@@ -21,16 +21,17 @@ describe('SHOW-161 a stand-in on Today', () => {
         // Opened in the middle, right under the chosen row, once; the chosen card points to it.
         const place = group(el, 'out').querySelector('[data-panel="stand-in"]');
         expect(place.previousElementSibling.previousElementSibling.dataset.id).toBe(rowsOf(el, 'out')[1].dataset.id);
-        expect(el.shadowRoot.querySelectorAll('c-kvell-stand-in')).toHaveLength(1);
-        expect(place.querySelector('c-kvell-stand-in')).toBe(standIn(el));
+        expect(el.shadowRoot.querySelectorAll('c-kvell-stand-in-day')).toHaveLength(1);
+        expect(place.querySelector('c-kvell-stand-in-day')).toBe(standIn(el));
         const panel = el.shadowRoot.querySelector('[data-panel="chosen"]');
-        expect(panel.querySelector('c-kvell-stand-in')).toBeNull();
+        expect(panel.querySelector('c-kvell-stand-in-day')).toBeNull();
         expect(panel.querySelector('[data-note="stand-in-below"]').textContent).toBe('Who is in their place, or could be, is under their name in the list.');
         expect([standIn(el).teacherId, standIn(el).date]).toEqual(['t-ben', MONDAY]);
         // Its Put in reaches the frame as any change does.
         const saved = jest.fn();
         el.addEventListener('save', saved);
-        standIn(el).shadowRoot.querySelector('[data-action="put-in"][data-teacher-id="t-cara"]').click();
+        // A day of one shift is one stand-in for the day (R40).
+        standIn(el).shadowRoot.querySelector('c-kvell-stand-in').shadowRoot.querySelector('[data-action="put-in"][data-teacher-id="t-cara"]').click();
         await flush();
         expect(saved.mock.calls[0][0].detail.change).toMatchObject({ type: 'standIn', standIn: { teacherId: 't-cara', standsInFor: 't-ben', date: MONDAY } });
         rowsOf(el, 'out')[0].click();

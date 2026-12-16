@@ -187,10 +187,12 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // Messages (U3, U8): the drafts waiting to be checked in To send (R18), as one row, and each
     // message that failed to send, never hidden (R19, MSG-14), each opening in To send.
     const messages = messageRows(data, teacherName);
-    // SHOW-161 (D163): "Sam Example in their place", when someone stands in for them today.
+    // SHOW-161 (D163): "Sam Example in their place", when someone stands in for them today; R40 (D175):
+    // one for each shift, "Sam Example and Kit Float in their place".
     const standInSaid = (id) => {
-        const c = standInFor(data, today, id).covers[0];
-        return c ? `${teacherName(c.teacherId)} in their place` : '';
+        const covers = [...standInFor(data, today, id).covers].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+        const names = [...new Set(covers.map((c) => c.teacherId))].map(teacherName);
+        return names.length ? `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} in their place` : '';
     };
 
     // SHOW-145: who's out today, one item each, by name with the times they are out, never why (D25);

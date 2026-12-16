@@ -226,7 +226,8 @@ private class KvellDoorCasesTest {
         }
         Map<String, Object> change = (Map<String, Object>) translate(c.get('change'), null, null);
         if (change.get('undo') != null) {
-            change.put('undo', change.get('undo') == '$last' ? entries[entries.size() - 1] : entries[0]);
+            String undo = (String) change.get('undo');
+            change.put('undo', undo == '$last' ? entries[entries.size() - 1] : undo == '$first' ? entries[0] : entries[Integer.valueOf(undo.substring(1)) - 1]);
         } else {
             Map<String, Object> sent = new Map<String, Object>{ 'seen' => c.get('seen') == 'start' ? startSeen : stamp(Datetime.now().addMinutes(1)) };
             sent.putAll(change);
@@ -276,7 +277,7 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(58, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(63, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
     }
 
     @IsTest
@@ -567,5 +568,30 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case58() {
         play(57);
+    }
+
+    @IsTest
+    static void case59() {
+        play(58);
+    }
+
+    @IsTest
+    static void case60() {
+        play(59);
+    }
+
+    @IsTest
+    static void case61() {
+        play(60);
+    }
+
+    @IsTest
+    static void case62() {
+        play(61);
+    }
+
+    @IsTest
+    static void case63() {
+        play(62);
     }
 }

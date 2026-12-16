@@ -191,7 +191,7 @@ describe('DATA-22 the coverage rules run over every day of the week for every ex
         for (const date of WEEK) expect(kindsOn(data, date)).toEqual([]);
     });
 
-    test('split: the early and late rooms are open at their own hours (R24), covered and never outside them; the demo day leaves Pre-K short', () => {
+    test('split: the early and late rooms are open at their own hours (R24), covered and never outside them; the demo day leaves Pre-K and Infants short', () => {
         const data = exampleCenter('split');
         const early = roomByName(data, 'Early Room');
         const late = roomByName(data, 'Late Room');
@@ -205,8 +205,9 @@ describe('DATA-22 the coverage rules run over every day of the week for every ex
             expect(plan.rooms.find((r) => r.roomId === early).staffing[0]).toMatchObject({ need: 1, have: 1, start: '06:30' });
             expect(plan.rooms.find((r) => r.roomId === late).staffing.at(-1)).toMatchObject({ need: 1, have: 1, end: '18:30' });
         }
-        // The Pre-K closer is out; the float covers 12:30 to 5:00, so the room is short either side.
-        expect(underOn(data, MON)).toEqual({ 'Pre-K': ['10:30-12:30 x1', '17:00-18:00 x1'] });
+        // The Pre-K closer is out; the float covers 12:30 to 5:00, so the room is short either side. The
+        // Infants split-shift teacher is out all day (R40's stand-in), so Infants is short in their shifts.
+        expect(underOn(data, MON)).toEqual({ 'Pre-K': ['10:30-12:30 x1', '17:00-18:00 x1'], Infants: ['07:00-10:00 x1', '10:30-11:00 x1', '14:30-18:00 x1'] });
         // A teacher in two rooms on one day is not double-booked.
         expect(kindsOn(data, MON)).not.toContain('doubleBooked');
     });

@@ -283,6 +283,7 @@ private class KvellProgramsTest {
         Kvell_Program_Day__c day = [SELECT Id FROM Kvell_Program_Day__c];
         Kvell_Teacher__c ana = new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Ana Example', Role__c = 'Lead', Active__c = true);
         insert ana;
+        insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = SATURDAY); // Ana is out that day (ACT-78)
         Id avery = [SELECT Id FROM Kvell_Teacher__c WHERE Name = 'Avery Example'].Id;
         Id preK = [SELECT Id FROM Kvell_Room__c].Id;
         // Avery in Ana's place on a Saturday: the gym in the morning, Pre-K 1 after; another day, a cover of their own in Pre-K 1.

@@ -1986,7 +1986,7 @@
     }
    ]
   },
-  "d94db54171": {
+  "0aa089b78a": {
    "center": {
     "timeZone": "America/New_York",
     "absenceReasons": [
@@ -3790,12 +3790,164 @@
      "weekday": 5,
      "start": "12:00",
      "end": "12:30"
+    },
+    {
+     "id": "ub-0171",
+     "teacherId": "t-001",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "ub-0172",
+     "teacherId": "t-002",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "ub-0173",
+     "teacherId": "t-003",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "ub-0174",
+     "teacherId": "t-004",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "ub-0175",
+     "teacherId": "t-005",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "ub-0176",
+     "teacherId": "t-006",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "ub-0177",
+     "teacherId": "t-007",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "ub-0178",
+     "teacherId": "t-008",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "ub-0179",
+     "teacherId": "t-010",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "11:00"
+    },
+    {
+     "id": "ub-0180",
+     "teacherId": "t-011",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "11:00"
+    },
+    {
+     "id": "ub-0181",
+     "teacherId": "t-012",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "14:00",
+     "end": "18:00"
+    },
+    {
+     "id": "ub-0182",
+     "teacherId": "t-013",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "06:30",
+     "end": "15:00"
+    },
+    {
+     "id": "ub-0183",
+     "teacherId": "t-014",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "ub-0184",
+     "teacherId": "t-015",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "ub-0185",
+     "teacherId": "t-016",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:30"
+    },
+    {
+     "id": "ub-0186",
+     "teacherId": "t-017",
+     "kind": "available",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "09:00",
+     "end": "17:00"
     }
    ],
    "absences": [
     {
      "id": "ab-01",
      "teacherId": "t-008",
+     "date": "2026-12-07",
+     "start": null,
+     "end": null,
+     "reason": "Sick"
+    },
+    {
+     "id": "ab-02",
+     "teacherId": "t-009",
      "date": "2026-12-07",
      "start": null,
      "end": null,
@@ -7939,7 +8091,7 @@
    "ask": "planDay",
    "with": [
     {
-     "$center": "d94db54171"
+     "$center": "0aa089b78a"
     },
     "2026-12-08"
    ],

@@ -34,8 +34,15 @@
     margin: var(--kv-space-2) 0 0;
 }
 
-.group-head h4 {
+.group-head h4,
+.group-head h5 {
     margin: 0;
+}
+
+/* R40: "Can take the whole day", then "Can take part of it", above their groups. */
+.section {
+    margin: var(--kv-space-3) 0 0;
+    font-weight: 600;
 }
 
 /* One line for each person, the rest under Details (SHOW-164). */
