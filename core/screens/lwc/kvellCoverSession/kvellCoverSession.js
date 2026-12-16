@@ -1,5 +1,5 @@
 // @ts-check
-/** @import { Records, Cover, DayPlan, Id, DateText, TimeText, Stretch } from 'kvell/types' */
+/** @import { Records, Cover, DayPlan, Id, DateText, TimeText, Stretch, Override } from 'kvell/types' */
 import { coverFor } from 'c/kvellRules';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, takenOutText, alsoCoverTimes } from 'c/kvellGrid';
@@ -47,22 +47,33 @@ export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '
  * What Assign cover is given for `request` ({ roomId, start, end, assign? }): the teachers to choose
  * from (`options`; none when the stretch was opened only for its covers, assign false), who is
  * covering there already (`covers`: [{ id, name, start, end }], ACT-18) and where the stretch
- * stands (`staffing`: { have, need }, SHOW-32). `refused` when the rules refuse the request (its
+ * stands (`staffing`: { have, need }, SHOW-32), and the mark that makes it fine as the plan has it
+ * now (`fine`: the override, or null; ACT-60, ACT-61), so a reload or an arrival from another screen
+ * shows the mark the records hold. A stretch now split between marked and unmarked times (a mark
+ * or a cover made elsewhere, then a reload) is no longer one stretch on the grid, so it is refused
+ * like a room gone (SHOW-26).
+ * `refused` when the rules refuse the request (its
  * room made inactive or gone by new records): Assign cover closes (SHOW-26). `dayCovers`: the day's
  * cover records, each with roomId its place's id.
  * @param {{ data: Records, date: DateText, plan: DayPlan | null | undefined, dayCovers?: readonly Cover[], request: CoverRequest | null | undefined }} asked
  */
 export function assignCover({ data, date, plan, dayCovers = [], request }) {
-    if (!request || !plan) return { options: [], covers: [], staffing: null, refused: false };
-    const at = plan.rooms.find((r) => r.roomId === request.roomId)?.staffing?.find((s) => s.start <= request.start && s.end > request.start);
+    if (!request || !plan) return { options: [], covers: [], staffing: null, fine: null, refused: false };
+    const room = plan.rooms.find((r) => r.roomId === request.roomId);
+    const at = room?.staffing?.find((s) => s.start <= request.start && s.end > request.start);
     const staffing = at && Number.isInteger(at.need) ? { have: at.have, need: at.need } : null;
+    // The marks over the stretch: one (or none) for all of it, or the stretch is split.
+    const marks = new Set((room?.staffing ?? []).filter((s) => s.start < request.end && s.end > request.start).map((s) => s.overrideId ?? ''));
+    if (marks.size > 1) return { options: [], covers: [], staffing, fine: null, refused: true };
+    /** @type {Override | null} */
+    const fine = (at?.overrideId && room?.overrides?.find((o) => o.overrideId === at.overrideId)) || null;
     const covers = dayCovers
         .filter((c) => c.roomId === request.roomId && typeof c.start === 'string' && typeof c.end === 'string' && c.start < request.end && c.end > request.start)
         .map((c) => ({ id: c.id, name: teacherName(data, c.teacherId), start: c.start, end: c.end, ...(c.standsInFor ? { standIn: teacherName(data, c.standsInFor) } : {}) }))
         .sort((a, b) => a.start.localeCompare(b.start) || compareNames(a.name, b.name));
-    if (request.assign === false) return { options: [], covers, staffing, refused: false };
+    if (request.assign === false) return { options: [], covers, staffing, fine, refused: false };
     const { refused, options } = coverFor(data, date, request.roomId, request.start, request.end);
-    return { options, covers, staffing, refused: Boolean(refused) };
+    return { options, covers, staffing, fine, refused: Boolean(refused) };
 }
 
 /**

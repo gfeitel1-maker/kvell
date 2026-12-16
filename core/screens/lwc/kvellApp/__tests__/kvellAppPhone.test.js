@@ -208,6 +208,20 @@ describe('Today\'s Assign cover on a phone', () => {
         await flush();
     }
 
+    test('SHOW-70 ACT-61 the sheet shows the mark as the records have it, and drops it when it is removed elsewhere', async () => {
+        mockWidth(true);
+        const mark = { id: 'o1', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '11:00', by: 'Dana', note: '' };
+        const el = render(busy({ overrides: [mark] }));
+        await flush();
+        await openSheet(el);
+        const sheet = () => q(el, '.cover-sheet c-kvell-cover-panel');
+        const said = () => sheet().shadowRoot.querySelector('.fine-words')?.textContent.trim() ?? (sheet().shadowRoot.querySelector('[data-action="mark-fine"]') ? 'offers It\'s fine' : 'neither');
+        expect(said()).toBe('Marked fine by Dana until 11:00 AM: fewer children.');
+        el.data = busy();
+        await flush();
+        expect(said()).toBe('offers It\'s fine');
+    });
+
     test('SHOW-70 SHOW-88 Assign cover from Today opens a full-screen sheet over Today with the same Assign cover, everything behind out of reach', async () => {
         mockWidth(true);
         const el = render();
@@ -216,7 +230,7 @@ describe('Today\'s Assign cover on a phone', () => {
         const sheet = q(el, '.cover-sheet');
         expect([q(el, '.title').textContent, sheet.getAttribute('role'), sheet.getAttribute('aria-modal'), sheet.getAttribute('aria-label')]).toEqual(['Today', 'dialog', 'true', 'Assign cover, Toddlers']);
         const panel = sheet.querySelector('c-kvell-cover-panel');
-        expect([panel.request, panel.staffing, panel.options.map((o) => o.teacherId)]).toEqual([{ roomId: 'r-tod', start: '09:00', end: '11:00' }, { have: 1, need: 2 }, ['t-ana', 't-ben', 't-cara', 't-dov']]);
+        expect([panel.request, panel.staffing, panel.options.map((o) => o.teacherId)]).toEqual([{ roomId: 'r-tod', start: '09:00', end: '11:00', fine: null }, { have: 1, need: 2 }, ['t-ana', 't-ben', 't-cara', 't-dov']]);
         expect([q(el, '.main').inert, q(el, '.side').inert]).toEqual([true, true]);
         // It fills the screen and closes with Close (SHOW-88), with the teachers' records for how to reach them (SHOW-85).
         expect([panel.sheet, panel.shadowRoot.querySelector('[data-close]').textContent, panel.teachers.length]).toEqual([true, 'Close', 4]);

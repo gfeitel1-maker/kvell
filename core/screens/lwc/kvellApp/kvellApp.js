@@ -91,6 +91,7 @@ export default class KvellApp extends LightningElement {
      * { also: roomId } (after an "Also cover": the next one, or the room once none is left).
      */
     focusNext = null;
+    panelRequest = null; // the request Assign cover is given, with its mark as the plan has it now
     awaitingCover = false; // arrived with a stretch chosen: Assign cover's opening is to take focus (SHOW-32)
     fellBack = false; // that arrival put focus on the title instead (SHOW-24)
     titleHeld = false; // and focus hasn't moved inside Kvell since
@@ -1189,6 +1190,9 @@ export default class KvellApp extends LightningElement {
             this.state = { ...this.state, request: null };
             this.focusNext = 'title';
         }
+        // The mark as the plan has it now, never a copy from when the stretch was chosen (ACT-60, ACT-61).
+        const asked = this.state.request;
+        this.panelRequest = asked ? { ...asked, fine: panel.fine } : null;
         // Assign cover gone (another day, Collapse, a teacher chosen, SHOW-26): nothing is left to wait for.
         if (!this.state.request) {
             this.awaitingCover = false;

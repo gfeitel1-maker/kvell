@@ -120,7 +120,8 @@ export default class KvellCoverPanel extends LightningElement {
     marking = false; // "It's fine: fewer children" is open, asking for which times
     fineDraft = { start: '', end: '', note: '' }; // what is typed there
     fineError = ''; // why those times can't be used
-    askingFine = false; // Remove the mark is being asked about
+    /** @type {Id | null} */
+    askingFine = null; // the mark whose Remove is being asked about
 
     get isAssign() {
         return this.request?.assign !== false;
@@ -206,6 +207,11 @@ export default class KvellCoverPanel extends LightningElement {
     /** The override marking this stretch fine, as the plan lists it, or null. */
     get fine() {
         return this.isAssign ? this.request?.fine ?? null : null;
+    }
+
+    /** Remove the mark is being asked about, for the mark shown now (not one gone since, or another). */
+    get asksRemoveFine() {
+        return this.askingFine !== null && this.fine?.overrideId === this.askingFine;
     }
 
     /** "Marked fine by Dana until 10:15 AM: fewer children." */
@@ -297,17 +303,17 @@ export default class KvellCoverPanel extends LightningElement {
     }
 
     handleAskRemoveFine() {
-        this.askingFine = true;
+        this.askingFine = /** @type {Override} */ (this.fine).overrideId;
         this.focusNext = '[data-action="remove-fine"]';
     }
 
     handleKeepFine() {
-        this.askingFine = false;
+        this.askingFine = null;
         this.focusNext = '[data-action="ask-remove-fine"]';
     }
 
     handleRemoveFine() {
-        this.askingFine = false;
+        this.askingFine = null;
         // Remove the mark is drawn only inside the fine mark's box (lwc:if={fine}) (the cast).
         this.dispatchEvent(new CustomEvent('removefine', { bubbles: true, detail: { overrideId: /** @type {Override} */ (this.fine).overrideId } }));
     }
@@ -497,6 +503,12 @@ export default class KvellCoverPanel extends LightningElement {
     // The panel opens with focus in it, so Escape and the keyboard work straight away: on Find when
     // there are teachers to choose from, else on Collapse. Opening never scrolls the grid by itself.
     renderedCallback() {
+        // "It's fine: fewer children" asked for times, and the stretch was marked elsewhere since (or
+        // is no longer under): the form is gone, with what was typed, and Escape closes the panel (ACT-60).
+        if (this.marking && !this.canMarkFine) {
+            this.marking = false;
+            this.fineError = '';
+        }
         this.measure();
         // Opened in place, the panel gets its height only once the grid has laid out the details
         // beside the stretch, after this first render: measured again whenever the list's box
@@ -612,9 +624,10 @@ export default class KvellCoverPanel extends LightningElement {
      */
     handleKeydown(event) {
         if (event.key !== 'Escape') return;
-        if (this.confirming) this.handleKeep();
-        else if (this.askingFine) this.handleKeepFine();
-        else if (this.marking) this.handleCancelFine();
+        // A question about a cover or a mark gone since (removed elsewhere, then a reload) is no longer asked.
+        if (this.confirming && this.covers.some((c) => c.id === this.confirming)) this.handleKeep();
+        else if (this.asksRemoveFine) this.handleKeepFine();
+        else if (this.marking && this.canMarkFine) this.handleCancelFine();
         else this.handleClose();
     }
 }

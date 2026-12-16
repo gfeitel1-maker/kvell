@@ -46,14 +46,14 @@ describe('SHOW-60 SHOW-61 a stretch marked fine on the grid', () => {
         expect(whole.shadowRoot.querySelector('.kv-strip').getAttribute('aria-label')).toBe('Toddlers, whole day: Marked fine 9:00 AM to 11:00 AM.');
     });
 
-    test('ACT-61 choosing it opens Assign cover with the mark; choosing an under stretch opens it as before', () => {
+    test('ACT-61 choosing it opens Assign cover (the frame gives it the mark, as the records have it now); choosing an under stretch opens it as before', () => {
         const el = render();
         const assign = jest.fn();
         el.addEventListener('assigncover', assign);
         segs(el, 'r-tod').find((s) => s.dataset.start === '09:00').click();
         segs(el, 'r-tod').find((s) => s.dataset.start === '10:15').click();
         expect(assign.mock.calls.map((c) => c[0].detail)).toEqual([
-            { roomId: 'r-tod', start: '09:00', end: '10:15', fine: { overrideId: 'o1', start: '09:00', end: '10:15', until: '10:15', by: 'Dana', note: 'Field trip' } },
+            { roomId: 'r-tod', start: '09:00', end: '10:15' },
             { roomId: 'r-tod', start: '10:15', end: '11:00' }
         ]);
     });

@@ -108,7 +108,7 @@ describe('SHOW-32 SHOW-26 what Assign cover is given', () => {
         const data = center([['09:00', '10:00']]);
         const gone = { ...data, rooms: data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, active: false } : r)) };
         expect(assignCover({ data: gone, date: MONDAY, plan: plan(gone), dayCovers: [], request: request('09:00', '10:00') }).refused).toBe(true);
-        const nothing = { options: [], covers: [], staffing: null, refused: false };
+        const nothing = { options: [], covers: [], staffing: null, fine: null, refused: false };
         expect(assignCover({ data, date: MONDAY, plan: plan(data), request: null })).toEqual(nothing);
         expect(assignCover({ data, date: MONDAY, plan: null, request: request('09:00', '10:00') })).toEqual(nothing);
     });

@@ -279,6 +279,8 @@ export interface NeedAt extends Stretch {
 /** How many it needs and has over a stretch. */
 export interface StaffingAt extends NeedAt {
     have: number;
+    /** R20: the override marking this stretch fine, when one does (its overrideId in `overrides`). */
+    overrideId?: Id;
 }
 
 /** A stretch where a place is short, and by how many. */
