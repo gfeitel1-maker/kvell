@@ -97,8 +97,9 @@ export default class KvellWhoOpens extends LightningElement {
         return !this.access;
     }
 
+    /** What was refused and, beside it, a list that couldn't be read: both said, never one for the other (SETUP-101). */
     get problem() {
-        return this.refusals.join(' ') || this.access?.error || '';
+        return [...this.refusals, this.access?.error].filter(Boolean).join(' ');
     }
 
     get title() {

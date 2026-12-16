@@ -950,6 +950,34 @@ describe('who can open this location', () => {
         expect(who(el).querySelector('[role="alert"]')).toBe(null);
     });
 
+    test('SETUP-101 after a change saved, any later read that fails says the list is out of date, until one is read; opened again, "Loading…" first', async () => {
+        door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Casey Example' } });
+        const el = await opened();
+        await start(el);
+        await pick(el, who(el).querySelector('[value="chosen"]'), true);
+        whoCanOpen.mockRejectedValueOnce(new Error('The connection dropped.'));
+        await pick(el, who(el).querySelector('[data-id="u3"]'), true);
+        const UNREAD = "Who can open it couldn't be read again. Open this section again to see it.";
+        expect(who(el).querySelector('[role="alert"]').textContent).toBe(UNREAD);
+        // Another read (as the 20-second look or a reopening asks), failing too: still out of date, never the plain words.
+        const late = held();
+        whoCanOpen.mockImplementationOnce(() => late.promise);
+        app(el).dispatchEvent(new CustomEvent('needaccess'));
+        await settle(2);
+        expect([who(el).querySelector('[role="alert"]') === null, who(el).textContent.includes('Loading')]).toEqual([true, true]);
+        late.reject(new Error('The connection dropped.'));
+        await settle(4);
+        expect(who(el).querySelector('[role="alert"]').textContent).toBe(UNREAD);
+        // A read that works brings the list, the change in it; a failure after that is said plainly.
+        app(el).dispatchEvent(new CustomEvent('needaccess'));
+        await settle(4);
+        expect(people(el).find(([id]) => id === 'u3')).toEqual(['u3', true, false]);
+        whoCanOpen.mockRejectedValueOnce(new Error('The connection dropped.'));
+        app(el).dispatchEvent(new CustomEvent('needaccess'));
+        await settle(4);
+        expect(who(el).querySelector('[role="alert"]').textContent).not.toBe(UNREAD);
+    });
+
     test('SETUP-101 of two answers about who can open it, the one asked for last stands, whichever lands last', async () => {
         const el = await opened();
         const answers = [];

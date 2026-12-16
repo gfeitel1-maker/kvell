@@ -79,6 +79,8 @@ export default class KvellSalesforceApp extends LightningElement {
     fileWork = null; // the Kvell file being saved or opened, and how it went (kvellFile.fileWork)
     accessRead = null; // the newest asking of who can open it
     accessTicket = 0;
+    /** @type {string | null} */
+    accessOutOfDate = null; // SETUP-101: the location whose list a saved change made out of date, until one is read
     announced = ''; // the location now shown, once its records are there, for screen readers
     unsure = false; // whether a location was added can't be told: the locations are read again before another is
     unsaid = []; // what was refused on the way to another location, said there
@@ -592,30 +594,31 @@ export default class KvellSalesforceApp extends LightningElement {
     // ---------- who can open this location (SETUP-100) ----------
 
     handleNeedAccess(event) {
-        if (!this.isStale(event)) this.readAccess();
+        if (this.isStale(event)) return;
+        // Opened again: a problem held from before isn't shown meanwhile; "Loading…" is, until it's read.
+        if (this.access?.error) this.access = null;
+        this.readAccess();
     }
 
-    /**
-     * Asked, and answered by the newest asking: an older answer landing late changes nothing. `saved`:
-     * read again after a change saved, so the list held is from before it.
-     * @param {boolean} [saved]
-     */
-    async readAccess(saved = false) {
-        let last = this.askAccess(saved);
+    /** Asked, and answered by the newest asking: an older answer landing late changes nothing. */
+    async readAccess() {
+        let last = this.askAccess();
         this.accessRead = last;
         for (await last; last !== this.accessRead; await last) last = this.accessRead;
     }
 
-    /** @param {boolean} saved */
-    async askAccess(saved) {
+    async askAccess() {
         const { here } = this;
         const ticket = ++this.accessTicket;
         let access;
         try {
             access = await whoCanOpen({ locationId: here.id });
+            // Any list read is from after every change saved before it was asked.
+            if (this.accessOutOfDate === here.id) this.accessOutOfDate = null;
         } catch (e) {
-            // SETUP-101: after a change saved, the list held is from before it, so it isn't shown beside "Saved.".
-            access = saved ? { error: AFTER_SAVE_UNREAD } : { ...this.access, error: messageOf(e) };
+            // SETUP-101: after a change saved, the list held is from before it, so it isn't shown beside
+            // "Saved.", whichever read fails (Setup's, the 20-second look, or one after a refusal).
+            access = this.accessOutOfDate === here.id ? { error: AFTER_SAVE_UNREAD } : { ...this.access, error: messageOf(e) };
         }
         if (here === this.here && ticket === this.accessTicket) this.access = access;
     }
@@ -671,7 +674,10 @@ export default class KvellSalesforceApp extends LightningElement {
         this.queue = this.saver.save(change, { begin, seen: this.seen }).then(
             async (result) => {
                 // Read again before the answer, so the screen goes from one to the other (SETUP-101).
-                if (change.type === 'whoOpens' && here === this.here) await this.readAccess(Boolean(result?.ok));
+                if (change.type === 'whoOpens' && here === this.here) {
+                    if (result?.ok) this.accessOutOfDate = here.id;
+                    await this.readAccess();
+                }
                 said(result);
             },
             // Whatever went wrong is said and answered, and the tab goes on looking for changes.
