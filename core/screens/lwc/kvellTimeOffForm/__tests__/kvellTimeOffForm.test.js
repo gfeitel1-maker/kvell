@@ -153,6 +153,36 @@ describe('FORM-4 the page checks each field and shows what to fix', () => {
         expect($(el, '[data-error=kind]')).toBeNull();
     });
 
+    test('FORM-4 sent with no kind chosen, focus lands on the first kind, which the screen reader reads with the error', async () => {
+        const sendRequest = jest.fn();
+        const el = render({ sendRequest });
+        await flush();
+        type(el, 'email', 'pat@example.invalid');
+        type(el, 'firstDay', '2026-12-09');
+        await flush();
+        await send(el);
+        await flush();
+        expect(sendRequest).not.toHaveBeenCalled();
+        const first = $(el, 'input[name="kind"]');
+        expect(first.value).toBe('sick');
+        expect(el.shadowRoot.activeElement === first).toBe(true);
+        // Inside the group whose legend names it and whose error it is described by.
+        const group = first.closest('fieldset');
+        const error = $(el, '[data-error=kind]');
+        expect([group.querySelector('legend').textContent, group.getAttribute('aria-describedby') === error.id, error.textContent, group.getAttribute('aria-invalid')])
+            .toEqual(['What kind (required)', true, 'Choose sick, vacation or other.', 'true']);
+    });
+
+    test('FORM-4 a kind the server refuses, with one chosen, puts focus on the chosen one', async () => {
+        const sendRequest = jest.fn().mockResolvedValue({ outcome: 'check', errors: { kind: 'Choose sick, vacation or other.' } });
+        const el = render({ sendRequest });
+        await fillIn(el, { kind: 'vacation' });
+        now += 5000;
+        await send(el);
+        await flush();
+        expect(el.shadowRoot.activeElement?.value ?? 'nothing').toBe('vacation');
+    });
+
     test('the server\'s own check is shown the same way', async () => {
         const sendRequest = jest.fn().mockResolvedValue({ outcome: 'check', errors: { lastDay: 'Ask for up to 60 days at a time.' } });
         const el = render({ sendRequest });
