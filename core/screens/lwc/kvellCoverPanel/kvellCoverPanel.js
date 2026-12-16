@@ -104,6 +104,12 @@ export default class KvellCoverPanel extends LightningElement {
 
     /** The day, in words ("Thu, Dec 10"), when it isn't today; said in the region's label (SHOW-32). */
     @api day = '';
+
+    /**
+     * Asked before it takes focus as it opens (SHOW-32): the frame may say no (none given: it may).
+     * @type {(() => boolean) | undefined}
+     */
+    @api mayTakeFocus;
     askedIds = [...asked]; // who is ticked "Asked, waiting", read again on each tick so the rows redraw
     search = ''; // what is typed in Find
     more = false; // more of the list lies below what shows
@@ -534,6 +540,10 @@ export default class KvellCoverPanel extends LightningElement {
     takeFirstFocus() {
         const opening = openings.get(this);
         if (!opening || opening.done) return;
+        if (this.mayTakeFocus && !this.mayTakeFocus()) {
+            this.endOpening(false);
+            return;
+        }
         // The template is this component's shadow root, and Find and Collapse/Close are a box and a button (the casts, all three).
         const root = /** @type {ShadowRoot} */ (this.template);
         const target = /** @type {HTMLElement | null} */ (root.querySelector('[data-find]') ?? root.querySelector('[data-close]'));

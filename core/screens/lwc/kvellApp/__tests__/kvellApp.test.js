@@ -414,6 +414,71 @@ describe('Kvell app shell, home', () => {
         }
     });
 
+    describe('SHOW-24 SHOW-32 arriving with a stretch chosen, focus moved to "Next day" meanwhile stays there', () => {
+        // As on a real screen where nothing in Assign cover can take focus at once: the grid lays it out later.
+        let laidOut;
+        beforeEach(() => {
+            laidOut = [];
+            global.ResizeObserver = class {
+                constructor(callback) {
+                    this.callback = callback;
+                }
+                observe() {
+                    laidOut.push(this.callback);
+                }
+                unobserve() {}
+                disconnect() {}
+            };
+            const real = HTMLElement.prototype.focus;
+            jest.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (...args) {
+                if (!this.hasAttribute('data-find') && !this.hasAttribute('data-close')) real.apply(this, args);
+            });
+        });
+        afterEach(() => {
+            jest.restoreAllMocks();
+            delete global.ResizeObserver;
+        });
+        const arrive = async (el, date) => {
+            el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date, roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+            await flush();
+        };
+        const onNext = (el) => el.shadowRoot.activeElement === nav(el, 'next');
+
+        test('focused before the grid lays Assign cover out: its one try and the fallback leave it', async () => {
+            const el = render();
+            await arrive(el, MONDAY);
+            nav(el, 'next').focus();
+            laidOut.forEach((heard) => heard());
+            await flush();
+            expect(onNext(el)).toBe(true);
+        });
+
+        test('the size never comes, and "Next day" is chosen: the day moves on, focus stays', async () => {
+            const el = render();
+            await arrive(el, MONDAY);
+            nav(el, 'next').focus();
+            nav(el, 'next').click();
+            await flush();
+            expect([view(el).plan.date, el.shadowRoot.querySelector('c-kvell-cover-panel'), onNext(el)]).toEqual([TUESDAY, null, true]);
+        });
+
+        test('focused while the records load: when they come, Assign cover opens without taking it; left on the title, Find does take it', async () => {
+            const LATER = '2027-03-01';
+            for (const [move, panelHasFocus] of [[true, false], [false, true]]) {
+                jest.restoreAllMocks();
+                const el = render({ ...smallCenter(), range: TODAYS });
+                await arrive(el, LATER);
+                expect(el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')).toBe(true);
+                if (move) nav(el, 'next').focus();
+                el.data = { ...smallCenter(), range: { from: TODAYS.from, to: '2027-04-01' } };
+                await flush();
+                const panel = el.shadowRoot.querySelector('c-kvell-cover-panel');
+                expect([panel !== null, Boolean(panel?.shadowRoot.activeElement), onNext(el)]).toEqual([true, panelHasFocus, move]);
+                document.body.removeChild(el);
+            }
+        });
+    });
+
     test('SHOW-32 Assign cover\'s region names the day for a screen reader when it isn\'t today', async () => {
         const label = async (date) => {
             const el = render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date, start: '09:00', end: '10:00' }] }));

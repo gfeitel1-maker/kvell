@@ -270,6 +270,19 @@ describe('assign cover panel focus', () => {
         expect(heard).toEqual([false]);
     });
 
+    test('SHOW-32 when the frame says it may not take focus, its opening ends without trying, and says so', () => {
+        const heard = [];
+        const real = EventTarget.prototype.dispatchEvent;
+        jest.spyOn(EventTarget.prototype, 'dispatchEvent').mockImplementation(function (event) {
+            if (event.type === 'opened') heard.push(event.detail.landed);
+            return real.call(this, event);
+        });
+        const el = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
+        Object.assign(el, { request: { roomId: 'r-pre', start: '09:00', end: '10:00' }, mayTakeFocus: () => false });
+        document.body.appendChild(el);
+        expect([focusIn(el), heard]).toEqual(['nothing in the panel', [false]]);
+    });
+
     test('SHOW-32 another stretch chosen while it is open is a new opening: Find takes focus for it', async () => {
         const { el, laidOut, failNext } = openedBeforeItsPlace(0);
         expect(focusIn(el)).toBe('Find');

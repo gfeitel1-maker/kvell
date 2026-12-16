@@ -64,6 +64,11 @@ const NARROW = '(max-width: 900px)';
  * `openday`; the Time off screen, a room's week and a teacher's week also `needdata` { date, to? },
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
  */
+/** Focus is on the page itself: nothing, in Kvell or around it, has it. */
+function onThePage() {
+    return !document.activeElement || document.activeElement === document.body;
+}
+
 export default class KvellApp extends LightningElement {
     // target: the navigation fields the screen shown takes (screens.js), e.g. { roomId, ageGroupId } on Rooms.
     state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, target: {} };
@@ -87,6 +92,14 @@ export default class KvellApp extends LightningElement {
      */
     focusNext = null;
     awaitingCover = false; // arrived with a stretch chosen: Assign cover's opening is to take focus (SHOW-32)
+    fellBack = false; // that arrival put focus on the title instead (SHOW-24)
+    titleHeld = false; // and focus hasn't moved inside Kvell since
+    /**
+     * Whether Assign cover may take focus as it opens (SHOW-32): always, unless its arrival fell back
+     * to the title; then only while focus is still on the title or on the page itself, so it never
+     * takes focus from what the admin moved to while the records loaded ("Next day", say).
+     */
+    mayTakeFocus = () => !this.fellBack || onThePage() || (this.titleHeld && Boolean(this.template.activeElement));
     minute = 0; // the minute now, moved on only while today shows on Coverage, so the now line follows the clock
     clockTimer = null;
     phone = false; // the window is a phone's width (SHOW-68): the menu, and Today's phone view
@@ -131,6 +144,10 @@ export default class KvellApp extends LightningElement {
 
     connectedCallback() {
         if (this.arrived) this.focusNext = 'title';
+        // Anything inside Kvell taking focus after the title did means the admin moved on (mayTakeFocus).
+        this.template.addEventListener('focusin', () => {
+            this.titleHeld = false;
+        });
         this.clockTimer = setInterval(() => {
             const minute = Math.floor(Date.now() / 60000);
             if (minute !== this.minute && this.isDay && this.state.date === this.state.today) this.minute = minute;
@@ -972,7 +989,15 @@ export default class KvellApp extends LightningElement {
     coverOpened(event) {
         if (!this.awaitingCover) return;
         this.awaitingCover = false;
-        if (!event.detail.landed) this.focusTitle();
+        if (!event.detail.landed) this.fallBackToTitle();
+    }
+
+    /** The title, in Assign cover's place, but only when focus is on the page itself: never taken from anything else. */
+    fallBackToTitle() {
+        if (!onThePage()) return;
+        this.focusTitle();
+        this.fellBack = true;
+        this.titleHeld = true;
     }
 
     get request() {
@@ -1083,9 +1108,11 @@ export default class KvellApp extends LightningElement {
         // SHOW-32: arriving to open Assign cover (a stretch chosen), focus goes there, not to the title,
         // unless it isn't drawn or doesn't take it (SHOW-24).
         this.focusNext = start ? null : 'title';
-        this.awaitingCover = Boolean(start);
         this.goTo(date);
-        if (start) this.update({ request: { roomId, start, end } });
+        if (start) {
+            this.update({ request: { roomId, start, end } });
+            this.awaitingCover = true;
+        }
     }
 
     /**
@@ -1154,6 +1181,12 @@ export default class KvellApp extends LightningElement {
         if (panel.refused) {
             this.state = { ...this.state, request: null };
             this.focusNext = 'title';
+        }
+        // Assign cover gone (another day, Collapse, a teacher chosen, SHOW-26): nothing is left to wait for.
+        if (!this.state.request) {
+            this.awaitingCover = false;
+            this.fellBack = false;
+            this.titleHeld = false;
         }
     }
 
@@ -1269,7 +1302,7 @@ export default class KvellApp extends LightningElement {
         if (this.focusNext) this.awaitingCover = false;
         else if (this.awaitingCover && !this.template.querySelector('c-kvell-cover-panel.cover')) {
             this.awaitingCover = false;
-            this.focusTitle();
+            this.fallBackToTitle();
         }
         const to = this.focusNext;
         if (!to) return;
