@@ -137,6 +137,19 @@ describe('ACT-61 SHOW-62 a stretch marked fine shows the mark in Assign cover, t
         expect(q(render({ roomId: 'r-tod', start: '09:00', end: '10:15', fine: { ...fine, note: ' ' } }), '.fine-note')).toBeNull();
     });
 
+    // Rust-plan follow-up 16: the question held focus, and a reload took the mark away.
+    test('SHOW-24 ACT-61 Remove the mark asked, holding focus, then the mark gone after a reload: focus stays in Assign cover', async () => {
+        const el = render({ roomId: 'r-tod', start: '09:00', end: '10:15', fine });
+        q(el, '[data-action="ask-remove-fine"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement === q(el, '[data-action="remove-fine"]')).toBe(true);
+        el.request = { roomId: 'r-tod', start: '09:00', end: '10:15', fine: null };
+        await flush();
+        await flush();
+        const on = el.shadowRoot.activeElement;
+        expect([on === null, on === q(el, '[data-find]') || on === q(el, '[data-close]')]).toEqual([false, true]);
+    });
+
     test('ACT-61 Remove the mark asks first; Keep and Escape send nothing; Remove the mark sends the override', async () => {
         const el = render({ roomId: 'r-tod', start: '09:00', end: '10:15', fine });
         const removed = jest.fn();
