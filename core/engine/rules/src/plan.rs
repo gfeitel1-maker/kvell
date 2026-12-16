@@ -100,8 +100,9 @@ pub struct Ctx {
     programs_by_id: KeyMap<Value>,
     pub running: Vec<Entry>,
     pub running_by_id: KeyMap<usize>,
-    /// R39: each teacher's shifts that day, in minutes, as the day placed them before any absence.
-    shifts: KeyMap<Vec<(i32, i32)>>,
+    /// R39: each teacher's shifts that day, in minutes, and whether they are covers standing in for
+    /// shifts (a teacher no usual block places that day), each cover alone.
+    shifts: KeyMap<(Vec<(i32, i32)>, bool)>,
 }
 
 /// Where a teacher is in one slot.
@@ -1238,7 +1239,15 @@ pub enum Counted {
 /// that day (a substitute, or anyone on a closed day with a special program's cover, R30) has their
 /// covers as shifts.
 pub fn shifts(ctx: &Ctx, teacher_id: &Value) -> Vec<(i32, i32)> {
-    ctx.shifts.get(teacher_id).cloned().unwrap_or_default()
+    ctx.shifts
+        .get(teacher_id)
+        .map(|(s, _)| s.clone())
+        .unwrap_or_default()
+}
+
+/// R39: whether a teacher's shifts that day are their covers (no usual block places them that day).
+fn shifts_are_covers(ctx: &Ctx, teacher_id: &Value) -> bool {
+    ctx.shifts.get(teacher_id).is_some_and(|(_, c)| *c)
 }
 
 /// The stretches of a teacher's day where they are placed, in minutes.
@@ -1289,11 +1298,20 @@ pub fn absence_counted(ctx: &Ctx, absence: &Value) -> Counted {
         // begin or end an absence that day.
         return Counted::Unusable("notATime");
     }
-    let shifts = shifts(ctx, &absence.get("teacherId"));
+    let teacher_id = absence.get("teacherId");
+    let shifts = shifts(ctx, &teacher_id);
+    // Covers standing in for shifts: only the one the time falls in, never the next or the one before,
+    // so a cover assigned later never moves the absence unless it holds the time itself.
+    let only_holding = shifts_are_covers(ctx, &teacher_id);
     let found = if start_given {
-        shifts.iter().find(|(_, to)| at < *to)
+        shifts
+            .iter()
+            .find(|(from, to)| at < *to && (!only_holding || *from <= at))
     } else {
-        shifts.iter().rev().find(|(from, _)| *from < at)
+        shifts
+            .iter()
+            .rev()
+            .find(|(from, to)| *from < at && (!only_holding || at <= *to))
     };
     let (from, to, shift) = match found {
         Some(&(from, to)) => (from, to, true),
@@ -1531,6 +1549,7 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
     let usual_shifts = placed_stretches(&slots);
     // R4: a cover moves its teacher. R5: an inactive teacher's covers count for nothing.
     let mut cover_slots: Vec<Vec<usize>> = vec![Vec::new(); SLOTS];
+    let mut cover_stretches: Vec<(i32, i32)> = Vec::new();
     for &c in &covers {
         let (rec, cid, place_id) = (
             ctx.covers[c].rec.clone(),
@@ -1598,6 +1617,10 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
         let h = ctx.hours_for(&place_id);
         valid_record(ctx, &rec, "cover", (h.open, h.close));
         let (from, to) = slot_range(&rec.get("start"), &rec.get("end"))?;
+        let to = to.min(SLOTS);
+        if to > from {
+            cover_stretches.push((from as i32 * SLOT_MINUTES, to as i32 * SLOT_MINUTES));
+        }
         for slot in &mut cover_slots[from..to.min(SLOTS)] {
             slot.push(c);
         }
@@ -1621,10 +1644,14 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
         slots[i] = place_from_covers(ctx, &teacher_id, here, i, usual_here);
     }
     // R39: the teacher's shifts: their usual blocks', or, with none that day, their covers'.
+    // R39: the teacher's shifts: their usual blocks', or, with none that day, each cover alone, never joined.
     let shifts = if usual_shifts.is_empty() {
-        placed_stretches(&slots)
+        sort_by(&mut cover_stretches, |a, b| {
+            a.0.cmp(&b.0).then(a.1.cmp(&b.1))
+        });
+        (cover_stretches, true)
     } else {
-        usual_shifts
+        (usual_shifts, false)
     };
     ctx.shifts.set(teacher_id.clone(), shifts);
     // R3: an absence removes the teacher from everything for its time.
