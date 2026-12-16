@@ -271,7 +271,8 @@ export default class KvellWriteMessage extends LightningElement {
         const first = this.teachers.find((t) => f.teacherIds.includes(t.id));
         const teacher = first ?? { name: 'Ana Example' };
         const values = { ...f.values, ...standardValues(this.records, teacher, f.date) };
-        return { who: first ? String(first.name).trim() : '', subject: fillLine(f.subject, values), body: fill(f.body, values) };
+        // A teacher with no name is "(no name)", as in the list of teachers.
+        return { who: first ? String(first.name ?? '').trim() || '(no name)' : '', subject: fillLine(f.subject, values), body: fill(f.body, values) };
     }
 
     get previewLabel() {
@@ -343,7 +344,7 @@ export default class KvellWriteMessage extends LightningElement {
         // Fired only from the panel, drawn with a form (hasData) (the casts in this method).
         const day = this.usesDay && /** @type {Form} */ (this.form).date ? /** @type {Form} */ (this.form).date : null;
         const ids = teachersInRoom(this.records, roomId, { day, today: this.today });
-        const room = String((this.records?.rooms ?? []).find((r) => r.id === roomId)?.name ?? '').trim();
+        const room = String((this.records?.rooms ?? []).find((r) => r.id === roomId)?.name ?? '').trim() || '(no name)';
         const added = ids.filter((/** @type {Id} */ id) => !/** @type {Form} */ (this.form).teacherIds.includes(id));
         this.set({ teacherIds: [.../** @type {Form} */ (this.form).teacherIds, ...added] });
         const when = day ? ` on ${longDate(day)}` : '';

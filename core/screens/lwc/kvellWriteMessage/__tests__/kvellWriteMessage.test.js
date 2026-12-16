@@ -73,6 +73,22 @@ describe('MSG-48 Write a message: a ready-made message or a blank one, teachers,
     });
 });
 
+describe('MSG-48 a teacher or a room with no name is "(no name)", as in the lists', () => {
+    test('the preview names a teacher with no name "(no name)", and By room a room with no name', async () => {
+        const data = center();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ana' ? { ...t, name: undefined } : t.id === 't-ben' ? { ...t, name: '  ' } : t));
+        data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, name: '' } : r));
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        testHost(el, data);
+        await flush();
+        expect($$(el, '.who label').map((l) => l.textContent).filter((n) => n === '(no name)')).toHaveLength(2);
+        expect($$(el, 'select[data-action="by-room"] option').map((o) => o.textContent)).toContain('(no name)');
+        await setValue(el, '[data-action="by-room"]', 'r-tod', 'change');
+        expect(text(el, '.kv-status')).toBe('Added 2 teachers from (no name).');
+        expect(text(el, '.preview .kv-label')).toBe('Preview for (no name)');
+    });
+});
+
 describe('MSG-49 Create makes one draft per teacher, through the door; nothing is sent', () => {
     test('with nothing chosen and no text, nothing is made and each is said', async () => {
         const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
