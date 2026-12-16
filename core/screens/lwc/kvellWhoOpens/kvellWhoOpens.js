@@ -38,7 +38,7 @@ function whatItDoes(makes) {
  * @typedef {Ready | { error: string, people?: undefined, everyone?: undefined, canChange?: undefined, more?: undefined }} Access
  * @typedef {{ everyone: boolean, id?: undefined, opens?: undefined, name?: undefined } | { id: Id, opens: boolean, name: string, everyone?: undefined }} Makes what a change waiting makes it
  * @typedef {{ token: string, ok: boolean, error?: string }} Saved
- * @typedef {{ what: string, ok: boolean, words: string }} Answered a change answered while others were waiting with it: what it was, in words, and the refusal's own
+ * @typedef {{ what: string, ok: boolean, words: string }} Answered a change answered, alone or with others waiting: what it was, in words, and the refusal's own
  */
 export default class KvellWhoOpens extends LightningElement {
     /** @type {Access | undefined} */
@@ -49,7 +49,7 @@ export default class KvellWhoOpens extends LightningElement {
     answered = []; // the changes answered since the admin last changed it with nothing waiting (SETUP-101)
     asking = false; // opening it to every Kvell admin, chosen and not yet pressed
     /** @type {Record<string, Makes>} */
-    waiting = {}; // what each change sent and not yet answered makes it: { token: { everyone } or { id, opens } }
+    waiting = {}; // what each change sent and not yet answered makes it: { token: { everyone } or { id, opens, name } }
     /** @type {Saved | undefined} */
     _saved;
 

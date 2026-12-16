@@ -71,13 +71,14 @@ describe('SETUP-101 a refusal is said there in Kvell\'s words, the choice put ba
         await flush();
         // Named already, while the other is still saving: "Nothing was saved" is never said of both.
         expect([shown(el).alert, shown(el).status]).toEqual(['Letting Jordan Example open it: Only a Kvell overseer can change who can open this location. Nothing was saved.', 'Saving…']);
+        // As the frame does: the list is read again before the answer is handed over.
+        el.access = { ...ACCESS, people: ACCESS.people.map((p) => (p.id === 'u3' ? { ...p, how: 'chosen' } : p)) };
         el.saved = { token: sent[1].token, ok: true };
         await flush();
         expect(shown(el)).toEqual({
             alert: 'Letting Jordan Example open it: Only a Kvell overseer can change who can open this location. Nothing was saved.',
             status: 'Letting Casey Example open it was saved.',
-            // The boxes follow what is read again after an answer (the frame reads it), not read here.
-            boxes: [false, false]
+            boxes: [false, true]
         });
     });
 
