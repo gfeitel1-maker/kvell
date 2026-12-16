@@ -29,7 +29,7 @@
                             <template for:each={kinds} for:item="k">
                                 <label key={k.key} class="kv-check">
                                     <input type="radio" class="kv-focus" name="kind" value={k.key} checked={k.checked}
-                                        data-error-for="kind" onchange={chooseKind} />
+                                        data-error-for="kind" aria-invalid={kindInvalid} aria-describedby="kind-error" onchange={chooseKind} />
                                     <span>{k.label}</span>
                                 </label>
                             </template>

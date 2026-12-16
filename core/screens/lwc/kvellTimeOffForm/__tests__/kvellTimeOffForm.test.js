@@ -171,6 +171,48 @@ describe('FORM-4 the page checks each field and shows what to fix', () => {
         const error = $(el, '[data-error=kind]');
         expect([group.querySelector('legend').textContent, group.getAttribute('aria-describedby') === error.id, error.textContent, group.getAttribute('aria-invalid')])
             .toEqual(['What kind (required)', true, 'Choose sick, vacation or other.', 'true']);
+        // SETUP-11: every radio of the group marked too, all of them, each described by the error.
+        expect($$(el, 'input[name="kind"]').map((r) => [r.value, r.getAttribute('aria-invalid'), r.getAttribute('aria-describedby') === error.id]))
+            .toEqual([['sick', 'true', true], ['vacation', 'true', true], ['other', 'true', true]]);
+        chooseKind(el, 'other');
+        await flush();
+        expect($$(el, 'input[name="kind"]').map((r) => r.getAttribute('aria-invalid'))).toEqual(['false', 'false', 'false']);
+    });
+
+    const NO_KIND = 'no kind';
+    const NO_KIND_NO_DAY = 'no kind, no first day';
+    // Where focus lands for each single error, in the form's order, and for the kind and first day both missing.
+    test.each([
+        ['the email', (el) => type(el, 'email', ''), 'email'],
+        ['the kind', NO_KIND, 'kind:sick'],
+        ['the first day', (el) => type(el, 'firstDay', ''), 'firstDay'],
+        ['the last day', (el) => type(el, 'lastDay', 'soon'), 'lastDay'],
+        ['the times', async (el) => {
+            type(el, 'wholeDay', false);
+            await flush();
+            type(el, 'start', '13:02');
+            type(el, 'end', '15:00');
+        }, 'start'],
+        ['the note', (el) => type(el, 'note', 'x'.repeat(1001)), 'note'],
+        ['the kind and the first day both', NO_KIND_NO_DAY, 'kind:sick']
+    ])('FORM-4 sent with only %s to fix, focus lands on it', async (_, spoil, landed) => {
+        const sendRequest = jest.fn();
+        const el = render({ sendRequest });
+        if (spoil === NO_KIND || spoil === NO_KIND_NO_DAY) {
+            // No kind is ever unchosen: a form sent without one never had one.
+            type(el, 'email', 'pat@example.invalid');
+            if (spoil === NO_KIND) type(el, 'firstDay', '2026-12-09');
+        } else {
+            await fillIn(el);
+            await spoil(el);
+        }
+        await flush();
+        now += 5000;
+        await send(el);
+        await flush();
+        expect(sendRequest).not.toHaveBeenCalled();
+        const at = el.shadowRoot.activeElement;
+        expect(at ? (at.name === 'kind' ? `kind:${at.value}` : at.dataset.field) : 'nothing').toBe(landed);
     });
 
     test('FORM-4 a kind the server refuses, with one chosen, puts focus on the chosen one', async () => {
