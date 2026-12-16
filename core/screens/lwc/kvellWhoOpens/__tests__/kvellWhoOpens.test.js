@@ -1,0 +1,74 @@
+import { createElement } from 'lwc';
+import KvellWhoOpens from 'c/kvellWhoOpens';
+import { clearPage, flush } from 'kvell-test/testSupport';
+
+// Every name here is invented. The screen's own answers are given as the frame gives them: `saved`
+// { token, ok, error }, the token taken from the change it sent.
+const ACCESS = {
+    everyone: false,
+    canChange: true,
+    people: [
+        { id: 'u1', name: 'Dana Example', how: 'overseer' },
+        { id: 'u2', name: 'Jordan Example', how: null },
+        { id: 'u3', name: 'Casey Example', how: null }
+    ]
+};
+
+function render() {
+    const el = createElement('c-kvell-who-opens', { is: KvellWhoOpens });
+    el.access = ACCESS;
+    /** @type {{ token: string }[]} */
+    const sent = [];
+    el.addEventListener('save', (e) => sent.push(e.detail.change));
+    document.body.appendChild(el);
+    return { el, sent };
+}
+const $ = (el, sel) => el.shadowRoot.querySelector(sel);
+async function pick(el, id) {
+    const box = $(el, `[data-id="${id}"]`);
+    box.checked = true;
+    box.dispatchEvent(new CustomEvent('change'));
+    await flush();
+}
+const shown = (el) => ({ alert: $(el, '[role="alert"]')?.textContent ?? null, status: $(el, '.status').textContent, boxes: ['u2', 'u3'].map((id) => $(el, `[data-id="${id}"]`).checked) });
+
+afterEach(() => {
+    clearPage();
+});
+
+describe('SETUP-101 a refusal is said there in Kvell\'s words, the choice put back', () => {
+    test('SETUP-101 a refusal with no words of its own still says the change wasn\'t saved, the choice put back', async () => {
+        const { el, sent } = render();
+        await flush();
+        await pick(el, 'u2');
+        el.saved = { token: sent[0].token, ok: false };
+        await flush();
+        expect(shown(el)).toEqual({ alert: "That change wasn't saved.", status: '', boxes: [false, false] });
+    });
+
+    test('SETUP-101 a refusal with no words never wipes out an earlier refusal\'s words', async () => {
+        const { el, sent } = render();
+        await flush();
+        await pick(el, 'u2');
+        await pick(el, 'u3');
+        el.saved = { token: sent[0].token, ok: false, error: 'Only a Kvell overseer can change who can open this location. Nothing was saved.' };
+        await flush();
+        el.saved = { token: sent[1].token, ok: false, error: '' };
+        await flush();
+        expect(shown(el)).toEqual({ alert: 'Only a Kvell overseer can change who can open this location. Nothing was saved.', status: '', boxes: [false, false] });
+    });
+
+    test('SETUP-101 a refusal with words says them; a new change clears them, and Saved once it is', async () => {
+        const { el, sent } = render();
+        await flush();
+        await pick(el, 'u2');
+        el.saved = { token: sent[0].token, ok: false, error: 'Salesforce refused it.' };
+        await flush();
+        expect(shown(el).alert).toBe('Salesforce refused it.');
+        await pick(el, 'u3');
+        expect(shown(el)).toEqual({ alert: null, status: 'Saving…', boxes: [false, true] });
+        el.saved = { token: sent[1].token, ok: true };
+        await flush();
+        expect(shown(el).status).toBe('Saved.');
+    });
+});

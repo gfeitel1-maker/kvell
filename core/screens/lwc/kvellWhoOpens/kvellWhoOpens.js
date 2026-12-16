@@ -9,6 +9,8 @@ let tokens = 0;
 const NOTES = { overseer: 'Kvell overseer', owner: 'Owner', other: 'Through Salesforce', gone: 'No longer a Kvell admin' };
 /** @type {readonly (string | null | undefined)[]} */
 const FIXED = ['overseer', 'other']; // who open it whatever is chosen
+/** What a refusal with no words of its own says (as the frame says one it can't name). */
+const NOT_SAVED = "That change wasn't saved.";
 
 /**
  * Setup's "Who can open this location" (SETUP-100, SETUP-101), for the location shown. An overseer
@@ -54,8 +56,9 @@ export default class KvellWhoOpens extends LightningElement {
         if (!value || !(value.token in this.waiting)) return;
         const { [value.token]: answered, ...rest } = this.waiting; // eslint-disable-line no-unused-vars
         this.waiting = rest;
-        // A refusal with no words shows nothing, and clears an earlier refusal's words (a known gap).
-        if (!value.ok) this.refused = value.error ?? '';
+        // SETUP-101: a refusal is always said. One with no words of its own keeps an earlier refusal's
+        // words, or says the change wasn't saved, which is true of every refusal.
+        if (!value.ok) this.refused = value.error || this.refused || NOT_SAVED;
         this.status = Object.keys(rest).length ? 'Saving…' : value.ok && !this.refused ? 'Saved.' : '';
     }
 
