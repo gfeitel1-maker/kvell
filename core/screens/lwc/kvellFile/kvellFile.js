@@ -62,6 +62,8 @@ import { isEmail } from 'c/kvellFieldErrors';
  * @typedef {{ ref: string, record: FileRecord }} Entry
  * @typedef {{ def: ListDef, rows: Entry[], linked?: Link }} Step
  * @typedef {(done: number, total: number) => void} Progress
+ * @typedef {Fields & { start?: unknown, end?: unknown, openTime?: unknown, closeTime?: unknown, napStart?: unknown, napEnd?: unknown, childrenPerTeacher?: unknown, napChildrenPerTeacher?: unknown, childCount?: unknown, repeats?: unknown, dates?: unknown, kind?: unknown, roomId?: unknown, effectiveFrom?: unknown, effectiveUntil?: unknown, weekday?: unknown, ageGroupId?: unknown, staffNeeded?: unknown, place?: unknown, programId?: unknown, repeatUntil?: unknown, date?: unknown, closed?: unknown }} RuleRecord
+ *   a record as Salesforce's rules read it (SALESFORCE_RULES)
  * @typedef {'text' | 'email' | 'choice' | 'choices' | 'time' | 'date' | 'moment' | 'number' | 'yesNo' | 'weekday' | 'weekdays' | 'texts' | 'dates' | 'none'} FieldKind
  *   what a field in a file must be: a moment is a date and time, as Salesforce sends one; `none` is a field no Kvell file holds
  * @typedef {{ kind: FieldKind, max?: number, digits?: number, of?: readonly string[] }} FieldLimit
@@ -72,6 +74,7 @@ import { isEmail } from 'c/kvellFieldErrors';
 export const VERSION = 1;
 const AT_ONCE = 200; // the most records one save brings in, as KvellDoor.FILL_LIMIT
 const CHARACTERS_AT_ONCE = 300000; // and the most text
+const REASON_MAX = 80; // an absence's reason (Reason__c), and so each of the center's absence reasons
 
 /**
  * What Salesforce is asked for, list by list (KvellFile.readPart).
@@ -87,7 +90,7 @@ const READ = [
  * always there first: its kind (kvellRecords), and which of its fields name a record of which list.
  * @type {ListDef[]}
  */
-const LISTS = [
+export const LISTS = [
     { list: 'ageGroups', kind: 'ageGroup', refs: {}, named: 'An age group' },
     { list: 'rooms', kind: 'room', refs: {}, many: { ageGroupIds: 'ageGroups' }, named: 'A room' },
     { list: 'teachers', kind: 'teacher', refs: {}, named: 'A teacher' },
@@ -115,10 +118,10 @@ const NOT_THE_CENTERS = ['id', 'specialDays', 'kvellEmail'];
  * FILE-4: the format and length each field the open writes must have, list by list, so a file is
  * checked against them whole before anything is saved. Kvell's own contract, the same on every part
  * (docs/data.md, "Field limits"), as Salesforce's objects hold it: kvellFile.test.js checks this
- * table against them. Only formats and lengths: which fields a record needs, and Salesforce's own
- * validation rules, aren't checked here, so the open can still stop part way on one of those (rust-plan
- * follow-up 11). A blank passes this check; a field not here isn't written. The screens and the import
- * that write these fields keep the same limits.
+ * table against them. Only formats and lengths, a text's counted as Salesforce counts it (each character
+ * once, an emoji too); which fields a record needs, and Salesforce's own validation rules, are
+ * SALESFORCE_RULES. A blank passes this check; a field not here isn't written. The screens and the
+ * import that write these fields keep the same limits.
  * @type {Record<'center' | ListName, Record<string, FieldLimit>>}
  */
 export const FIELD_LIMITS = (() => {
@@ -151,7 +154,7 @@ export const FIELD_LIMITS = (() => {
             kind: choice(['room', 'break', 'planning', 'onShift', 'available']), weekday: { kind: 'weekday' }, start: TIME, end: TIME,
             effectiveFrom: DATE, effectiveUntil: DATE, repeats: choice(['weekly', 'dates', 'every2', 'every3', 'every4']), dates: { kind: 'dates', max: 32768 }
         },
-        absences: { date: DATE, start: TIME, end: TIME, reason: text(80) },
+        absences: { date: DATE, start: TIME, end: TIME, reason: text(REASON_MAX) },
         programs: { name: NAME, active: YES_NO, place: text(80), start: TIME, end: TIME, childCount: whole(4), staffNeeded: whole(3) },
         programDays: { date: DATE, repeatUntil: DATE, skippedDates: { kind: 'dates', max: 32768 }, start: TIME, end: TIME },
         covers: { date: DATE, start: TIME, end: TIME },
@@ -191,12 +194,18 @@ const isMoment = (v) => {
     const offset = m?.[4] === undefined ? 0 : Number(m[4]) * 60 + Number(m[5]);
     return Boolean(m) && isDate(m?.[1]) && isTime(m?.[2]) && offset <= 14 * 60;
 };
+/**
+ * A text's length as Salesforce counts it: each character once, an emoji too (an 80-character name
+ * holds 80 emoji, confirmed on the org), where JavaScript counts an emoji as two.
+ * @type {(text: string) => number}
+ */
+const lengthOf = (text) => [...text].length;
 /** @type {(list: unknown[]) => number} */
-const joined = (list) => list.join(',').length; // as saved: one character between each
+const joined = (list) => lengthOf(list.join(',')); // as saved: one character between each
 /** @type {(v: unknown, limit: FieldLimit) => boolean} */
 function fitsLimit(v, { kind, max = Infinity, digits = 0, of = [] }) {
-    if (kind === 'text') return typeof v === 'string' && v.length <= max;
-    if (kind === 'email') return typeof v === 'string' && v.length <= max && isEmail(v);
+    if (kind === 'text') return typeof v === 'string' && lengthOf(v) <= max;
+    if (kind === 'email') return typeof v === 'string' && lengthOf(v) <= max && isEmail(v);
     if (kind === 'choice') return typeof v === 'string' && of.includes(v);
     if (kind === 'choices') return Array.isArray(v) && v.every((x) => typeof x === 'string' && of.includes(x));
     if (kind === 'time') return isTime(v);
@@ -227,6 +236,135 @@ function undated(record, key) {
     const dates = list.filter(isDate);
     record[key] = dates;
     return list.length - dates.length;
+}
+
+/**
+ * Blank as Salesforce saves it: it trims a text's spaces, tabs and line breaks at both ends (tried on the
+ * org: a program's place of spaces is saved as none), so text of nothing else is blank. Other characters
+ * below the space count the same, as Java's trim treats them (not tried).
+ * @type {(v: unknown) => boolean}
+ */
+const emptyAsSaved = (v) => isBlank(v) || (typeof v === 'string' && [...v].every((c) => c.charCodeAt(0) <= 32));
+/** @type {(v: unknown) => boolean} a time not on five minutes, as Salesforce's On_Five_Minutes rules: a blank one is on */
+const offFive = (v) => !emptyAsSaved(v) && Number(String(v).slice(3)) % 5 !== 0;
+/** @type {(start: unknown, end: unknown) => boolean} both times there and the end not after the start */
+const notAfter = (start, end) => !emptyAsSaved(start) && !emptyAsSaved(end) && String(end) <= String(start);
+/** @type {(a: unknown, b: unknown) => boolean} one there and not the other */
+const oneOf = (a, b) => emptyAsSaved(a) !== emptyAsSaved(b);
+
+/**
+ * FILE-4 (rust-plan follow-up 11): what Salesforce itself asks of a record the open writes, list by
+ * list, so a file breaking it is refused before anything is saved, the same on every part, rather than
+ * stopping part way on Salesforce (and coming in as it is everywhere else). `needs`: the fields it
+ * requires, the record it hangs off among them; `rules`: each of its validation rules, by the rule's
+ * own name, true when a record breaks it. kvellFile.test.js checks both against Salesforce's objects,
+ * and the cases in docs/data.md ("What Salesforce requires") say them in words.
+ * @type {Partial<Record<'center' | ListName, { needs?: string[], rules?: Record<string, (r: RuleRecord) => boolean> }>>}
+ */
+export const SALESFORCE_RULES = {
+    center: {
+        needs: ['openTime', 'closeTime', 'openWeekdays', 'timeZone'],
+        rules: { Close_After_Open: (r) => notAfter(r.openTime, r.closeTime), Open_On_Five_Minutes: (r) => offFive(r.openTime) || offFive(r.closeTime) }
+    },
+    ageGroups: {
+        needs: ['childrenPerTeacher'],
+        rules: { Ratio_At_Least_One: (r) => Number(r.childrenPerTeacher) < 1 || (!emptyAsSaved(r.napChildrenPerTeacher) && Number(r.napChildrenPerTeacher) < 1) }
+    },
+    rooms: {
+        needs: ['childCount'],
+        rules: {
+            Child_Count_Not_Negative: (r) => Number(r.childCount) < 0,
+            Close_After_Open: (r) => notAfter(r.openTime, r.closeTime),
+            Hours_On_Five_Minutes: (r) => offFive(r.openTime) || offFive(r.closeTime),
+            Nap_Both_Or_Neither: (r) => oneOf(r.napStart, r.napEnd),
+            Nap_End_After_Start: (r) => notAfter(r.napStart, r.napEnd),
+            Nap_On_Five_Minutes: (r) => offFive(r.napStart) || offFive(r.napEnd)
+        }
+    },
+    teachers: { needs: ['role'] },
+    requests: { needs: ['source', 'status'] },
+    usualBlocks: {
+        needs: ['teacherId', 'kind', 'start', 'end'],
+        rules: {
+            // A block with no repeat is weekly, Salesforce's default.
+            Dates_Needed: (r) => r.repeats === 'dates' && emptyAsSaved(r.dates),
+            End_After_Start: (r) => notAfter(r.start, r.end),
+            On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end),
+            Room_Needed: (r) => r.kind === 'room' && emptyAsSaved(r.roomId),
+            Room_Only_For_Room: (r) => r.kind !== 'room' && !emptyAsSaved(r.roomId),
+            Until_After_From: (r) => !emptyAsSaved(r.effectiveFrom) && !emptyAsSaved(r.effectiveUntil) && String(r.effectiveUntil) < String(r.effectiveFrom),
+            Weekday_Needed: (r) => r.repeats !== 'dates' && emptyAsSaved(r.weekday)
+        }
+    },
+    absences: {
+        needs: ['teacherId', 'date'],
+        rules: {
+            End_After_Start: (r) => notAfter(r.start, r.end),
+            On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end),
+            Times_Both_Or_Neither: (r) => oneOf(r.start, r.end)
+        }
+    },
+    programs: {
+        needs: ['start', 'end'],
+        rules: {
+            End_After_Start: (r) => notAfter(r.start, r.end),
+            Need_One_Way: (r) => !emptyAsSaved(r.ageGroupId) && (!emptyAsSaved(r.staffNeeded) || emptyAsSaved(r.childCount) || Number(r.childCount) < 1),
+            On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end),
+            Room_Or_Place: (r) => !oneOf(r.roomId, r.place)
+        }
+    },
+    programDays: {
+        needs: ['programId', 'date'],
+        rules: {
+            End_After_Start: (r) => notAfter(r.start, r.end),
+            On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end),
+            Repeat_After_Date: (r) => !emptyAsSaved(r.repeatUntil) && String(r.repeatUntil) <= String(r.date)
+        }
+    },
+    covers: {
+        needs: ['teacherId', 'date', 'start', 'end'],
+        rules: {
+            End_After_Start: (r) => notAfter(r.start, r.end),
+            On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end),
+            Room_Or_Program: (r) => !oneOf(r.roomId, r.programId)
+        }
+    },
+    specialDays: {
+        needs: ['date'],
+        rules: {
+            Close_After_Open: (r) => notAfter(r.openTime, r.closeTime),
+            Closed_Or_Times: (r) => r.closed === true && (!emptyAsSaved(r.openTime) || !emptyAsSaved(r.closeTime)),
+            On_Five_Minutes: (r) => offFive(r.openTime) || offFive(r.closeTime),
+            Repeat_After_Date: (r) => !emptyAsSaved(r.repeatUntil) && String(r.repeatUntil) <= String(r.date),
+            Something_To_Change: (r) => r.closed !== true && emptyAsSaved(r.openTime) && emptyAsSaved(r.closeTime)
+        }
+    },
+    overrides: {
+        needs: ['roomId', 'date', 'start', 'end'],
+        rules: { End_After_Start: (r) => notAfter(r.start, r.end), On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end) }
+    },
+    messages: { needs: ['teacherId', 'status'] }
+};
+
+/** @type {(list: 'center' | ListName, record: Fields) => boolean} */
+function breaksSalesforce(list, record) {
+    const { needs = [], rules = {} } = SALESFORCE_RULES[list] ?? {};
+    return needs.some((field) => emptyAsSaved(record[field])) || Object.values(rules).some((breaks) => breaks(record));
+}
+
+/**
+ * FILE-4: the center's absence reasons with any longer than an absence's reason holds (80 characters,
+ * as Salesforce counts them) left out, and how many were. The list can be edited straight in Salesforce,
+ * which keeps it whole, but no absence could then be saved with that reason.
+ * @param {FileRecord} center
+ * @returns {number}
+ */
+function overlong(center) {
+    const list = center['absenceReasons'];
+    if (!Array.isArray(list)) return 0;
+    const kept = list.filter((reason) => lengthOf(String(reason)) <= REASON_MAX);
+    center['absenceReasons'] = kept;
+    return list.length - kept.length;
 }
 
 export class FileError extends Error {}
@@ -383,7 +521,8 @@ export function readFile(text) {
     if (file.kvellFile < 1 || typeof file.id !== 'string' || !/^[A-Za-z0-9]{8,32}$/.test(file.id) || !records || typeof records !== 'object') throw damaged();
     const { center } = records;
     if (!center?.name || !center.openTime || !center.closeTime || !center.timeZone || !Array.isArray(center.openWeekdays)) throw damaged();
-    if (!fits(center, FIELD_LIMITS.center)) throw damaged();
+    if (!fits(center, FIELD_LIMITS.center) || breaksSalesforce('center', center)) throw damaged();
+    const reasonsOut = overlong(center);
     // FILE-1, FILE-7: what is the copy's own (its id, Kvell's email address) is never brought in, even from a file made by hand.
     records.center = without(center, NOT_THE_CENTERS);
     // The center's words: each renamed word as text (DATA-27).
@@ -439,6 +578,8 @@ export function readFile(text) {
         return `A usual schedule block${teacher ? ` for ${teacher}` : ''}${room ? ` in ${room}` : ''} was left out, as none of its chosen dates could be read.`;
     });
     records.usualBlocks = records.usualBlocks.filter((/** @type {FileRecord} */ b) => !undatedBlocks.has(b));
+    // What Salesforce requires, and its own rules, once what is left out has been (a block on chosen dates with none).
+    if (LISTS.some(({ list }) => records[list].some((/** @type {FileRecord} */ r) => breaksSalesforce(list, r)))) throw damaged();
     // FILE-11 (D163): a usual block's first date, kept by an older Kvell for a block every 2, 3 or 4 weeks, is
     // kept no longer; the block itself comes in as it was (its repeat too), shown for the admin to change.
     records.usualBlocks = records.usualBlocks.map((/** @type {Fields} */ b) => without(b, ['firstDate']));
@@ -449,7 +590,9 @@ export function readFile(text) {
         ...(skipped ? [said(skipped, 'skipped date', 'skipped dates')] : []),
         ...(chosen === 1 ? ["1 chosen date of a usual schedule block couldn't be read and was left out; the rest of that block's dates now apply."] : []),
         ...(chosen > 1 ? [`${chosen} chosen dates of usual schedule blocks couldn't be read and were left out; the rest of those blocks' dates now apply.`] : []),
-        ...blocksLeftOut
+        ...blocksLeftOut,
+        ...(reasonsOut === 1 ? [`1 absence reason was longer than an absence holds (${REASON_MAX} characters) and was left out.`] : []),
+        ...(reasonsOut > 1 ? [`${reasonsOut} absence reasons were longer than an absence holds (${REASON_MAX} characters) and were left out.`] : [])
     ];
     return { ...file, location: center.name, history: Array.isArray(file.history) ? file.history : [], ...(leftOut.length ? { leftOut } : {}) };
 }
