@@ -605,6 +605,20 @@ export default class KvellCoverPanel extends LightningElement {
     }
 
     /**
+     * Focus leaving on purpose (a click on the page, Tab out of the panel) forgets what had it, so a later
+     * redraw never pulls focus back here (on a tablet that would open the keyboard). Checked after the
+     * event: what left is still on the page then, and nothing here took focus since; one drawn away by a
+     * redraw is not, and is kept for keepFocusIn.
+     * @param {FocusEvent} event
+     */
+    handleFocusOut(event) {
+        const left = /** @type {HTMLElement} */ (event.target);
+        setTimeout(() => {
+            if (this.lastFocused === left && left.isConnected) this.lastFocused = null;
+        }, 0);
+    }
+
+    /**
      * SHOW-24: what held focus here taken away by a redraw (a Remove question about a cover or a mark
      * gone since, after a reload) leaves focus on Find, else Collapse, never on the page, so Escape
      * still works. Only when focus is on the page itself: anywhere else, it was moved on purpose.

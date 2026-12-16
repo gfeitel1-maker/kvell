@@ -394,6 +394,38 @@ describe('ACT-18 who is covering, and removing a cover', () => {
     });
 
     // Rust-plan follow-up 16: the question held focus, and a reload took its cover away.
+    test('SHOW-24 focus moved out of Assign cover on purpose (a click on the page) is never pulled back by a later reload', async () => {
+        const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' });
+        el.covers = covers;
+        const q = (s) => el.shadowRoot.querySelector(s);
+        await flush();
+        q('[data-action="ask-remove"][data-cover-id="c1"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement === q('[data-action="remove"][data-cover-id="c1"]')).toBe(true);
+        q('[data-action="remove"][data-cover-id="c1"]').blur(); // a click on blank page
+        await new Promise((r) => setTimeout(r, 0));
+        el.covers = covers.filter((c) => c.id !== 'c1'); // then removed elsewhere, and read again
+        await flush();
+        await flush();
+        expect([el.shadowRoot.activeElement === null, document.activeElement === document.body]).toEqual([true, true]);
+    });
+
+    test('SHOW-24 the admin\'s own Remove, whose button is drawn away, leaves focus on Find, else Collapse', async () => {
+        const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' });
+        el.covers = covers;
+        const q = (s) => el.shadowRoot.querySelector(s);
+        await flush();
+        q('[data-action="ask-remove"][data-cover-id="c1"]').click();
+        await flush();
+        const remove = q('[data-action="remove"][data-cover-id="c1"]');
+        remove.focus();
+        remove.click();
+        await flush();
+        await flush();
+        const on = el.shadowRoot.activeElement;
+        expect([on === null, on === q('[data-find]') || on === q('[data-close]')]).toEqual([false, true]);
+    });
+
     test('SHOW-24 a Remove question holding focus, taken away by a reload, leaves focus in Assign cover, so Escape still works', async () => {
         const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' });
         el.covers = covers;
