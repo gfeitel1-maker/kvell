@@ -49,8 +49,9 @@ export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '
  * covering there already (`covers`: [{ id, name, start, end }], ACT-18) and where the stretch
  * stands (`staffing`: { have, need }, SHOW-32), and the mark that makes it fine as the plan has it
  * now (`fine`: the override, or null; ACT-60, ACT-61), so a reload or an arrival from another screen
- * shows the mark the records hold. A stretch only partly marked now (a mark made elsewhere, then a
- * reload) is no longer one stretch on the grid, so it is refused like a room gone (SHOW-26).
+ * shows the mark the records hold. A stretch now split between marked and unmarked times (a mark
+ * or a cover made elsewhere, then a reload) is no longer one stretch on the grid, so it is refused
+ * like a room gone (SHOW-26).
  * `refused` when the rules refuse the request (its
  * room made inactive or gone by new records): Assign cover closes (SHOW-26). `dayCovers`: the day's
  * cover records, each with roomId its place's id.

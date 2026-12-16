@@ -101,6 +101,18 @@ describe('ACT-60 SHOW-26 marks made elsewhere while the stretch is open', () => 
     });
 });
 
+describe('SHOW-26 a marked stretch split by a cover made elsewhere', () => {
+    test('SHOW-26 a cover made elsewhere over part of an open marked stretch splits it between marked and unmarked times: Assign cover closes and focus goes to the title', async () => {
+        const el = await onTheGrid(smallCenter({ absences: [benOut], overrides: [whole] }));
+        view(el).shadowRoot.querySelector('button.seg[data-room-id="r-tod"][data-start="09:00"]').click();
+        await flush();
+        expect(markShown(el)).toBe('Marked fine by Dana until 11:00 AM: fewer children.');
+        el.data = smallCenter({ absences: [benOut], overrides: [whole], covers: [{ ...caraIn, start: '10:00' }] });
+        await flush();
+        expect([panel(el) === null, el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')]).toEqual([true, true]);
+    });
+});
+
 describe('ACT-18 ACT-61 a Remove question left open after what it asks about is gone elsewhere', () => {
     test('ACT-18 the cover removed elsewhere: Escape closes Assign cover at once', async () => {
         const el = await onTheGrid(smallCenter({ absences: [benOut], covers: [caraIn] }));
