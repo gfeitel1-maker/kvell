@@ -11,7 +11,7 @@ import { SAVING, SAVED, resume, madeFrom, isWaiting, notSaved, heldReason } from
 import { NO_SESSION, arrive, leave, open as openEditor, putAway, close as closeEditor, discard, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
 import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle } from 'c/kvellSaveTracker';
-import { firstInError, summaryWords, hasErrors } from 'c/kvellFieldErrors';
+import { firstInError, summaryWords, hasErrors, keepLength } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, questionFor, escapeKeeps } from 'c/kvellAskFirst';
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
 const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together too (ROOMS-40)
@@ -52,6 +52,7 @@ const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together 
  * room's week.
  */
 export default class KvellRooms extends LightningElement {
+    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     @api today;
     _saved;
 

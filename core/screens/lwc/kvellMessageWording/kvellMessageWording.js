@@ -9,7 +9,7 @@ import { start, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, leave, open as openEditor, putAway, close, discard, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
 import { letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle, failedWords } from 'c/kvellSaveTracker';
-import { summaryWords, hasErrors } from 'c/kvellFieldErrors';
+import { summaryWords, hasErrors, keepLength } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { activeOn } from 'c/kvellRules';
 
@@ -46,6 +46,7 @@ const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back t
  * { type: 'removeRecord', kind: 'messageTemplate', id, token }.
  */
 export default class KvellMessageWording extends LightningElement {
+    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     @api today;
     records;
     _saved;

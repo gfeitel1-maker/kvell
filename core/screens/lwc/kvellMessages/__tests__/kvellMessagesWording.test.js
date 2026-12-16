@@ -91,6 +91,9 @@ describe('MSG-44 Kvell\'s drafts start from the center\'s wording, its fill-in f
         expect(checkWording({ subject: '{Where they are}', body: 'Hi' }, { kind: 'change' }).subject).toBe('{Where they are} is too long for a subject. Please use it in the text.');
         expect(oneLine('a\n b  c')).toBe('a b c');
         expect(oneLine('x'.repeat(300))).toHaveLength(255);
+        // SHOW-178: counted as Salesforce counts, and never cut through an emoji.
+        expect([...oneLine('\u{1F331}'.repeat(300))]).toHaveLength(255);
+        expect(oneLine('\u{1F331}'.repeat(255))).toBe('\u{1F331}'.repeat(255));
         // Defensive: a wording saved before this check still never makes a draft Salesforce refuses.
         const old = { id: 'mt9', kind: 'change', name: 'A change', subject: '{Where they are}', body: 'Hi' };
         const data = withCover(center([old]));

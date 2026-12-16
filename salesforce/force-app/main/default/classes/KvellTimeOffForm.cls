@@ -88,7 +88,8 @@ public with sharing class KvellTimeOffForm {
         }
 
         String text = note == null ? '' : CONTROL.matcher(note).replaceAll('').trim();
-        if (text.length() > MAX_NOTE) check.errors.put('note', 'Keep the note to ' + MAX_NOTE + ' characters.');
+        // Counted as the page counts, and as Salesforce's fields do: an emoji is one character (length() counts two).
+        if (text.codePointCount(0, text.length()) > MAX_NOTE) check.errors.put('note', 'Keep the note to ' + MAX_NOTE + ' characters.');
         if (!check.errors.isEmpty()) return check;
 
         Guarded guarded = new Guarded();

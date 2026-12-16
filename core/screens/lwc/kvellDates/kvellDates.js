@@ -1,4 +1,5 @@
 import { readTime, addDays, weekdayOf, isDate } from 'c/kvellDateTime';
+import { clip } from 'c/kvellFieldErrors';
 
 /**
  * Reading a time-off request (D65): who sent it, which days and times it is about, and which of the
@@ -513,7 +514,7 @@ export function readRequest(text, today, teachers, closes, openDays, reasons) {
     const addresses = froms.map((f) => ({ ...f, address: EMAIL.exec(f.line)?.[0] ?? null }));
     const chosen = addresses.find((a) => a.address && byEmail(a.address)) ?? addresses.find((a) => a.address) ?? addresses.find((a) => a.line);
     if (chosen) {
-        guess.from = (chosen.address ?? chosen.line).slice(0, 255);
+        guess.from = clip(chosen.address ?? chosen.line, 255);
         guess.teacherId = chosen.address ? byEmail(chosen.address) : null;
     }
 

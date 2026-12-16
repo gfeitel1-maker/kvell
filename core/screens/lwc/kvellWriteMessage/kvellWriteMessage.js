@@ -12,7 +12,7 @@ import { readyMade } from 'c/kvellChangeWords';
 import { sortPlaces, NO_NAME } from 'c/coveragePlaces';
 import { keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, failedWords } from 'c/kvellSaveTracker';
-import { hasErrors, summaryWords } from 'c/kvellFieldErrors';
+import { hasErrors, summaryWords, keepLength } from 'c/kvellFieldErrors';
 import { activeOn } from 'c/kvellRules';
 
 const KEY = 'write:message';
@@ -42,6 +42,7 @@ const BLANK = '';
  * @typedef {{ field: string, start: number, end: number }} Caret where the cursor last was in the subject or the text
  */
 export default class KvellWriteMessage extends LightningElement {
+    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     /** @type {DateText | undefined} */
     _today;
     /** @type {Records | undefined} */

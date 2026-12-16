@@ -80,7 +80,7 @@ describe('FORM-1 the form asks only what a request needs', () => {
             'Your email (required)', 'First day (required)', 'Last day', 'From', 'To', 'Note for the office'
         ]);
         expect($(el, 'legend').textContent).toBe('What kind (required)');
-        expect($(el, '[data-field="note"]').maxLength).toBe(MAX_NOTE);
+        expect($(el, '[data-field="note"]').dataset.max).toBe(String(MAX_NOTE));
     });
 
     test('FORM-21 the kinds stay sick, vacation and other, never the center\'s reason list, and the page takes no center data', async () => {

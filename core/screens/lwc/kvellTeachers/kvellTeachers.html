@@ -71,7 +71,7 @@
                     <div class="fields" onkeydown={fieldKey}>
                         <label class="kv-field">
                             <span>Name (required)</span>
-                            <input class="kv-input" data-field="name" aria-required="true" value={view.editor.draft.name} maxlength={view.editor.limits.name} aria-invalid={view.editor.fields.name.invalid}
+                            <input class="kv-input" data-field="name" aria-required="true" value={view.editor.draft.name} data-max={view.editor.limits.name} onbeforeinput={keepLength} aria-invalid={view.editor.fields.name.invalid}
                                 aria-describedby={view.editor.fields.name.describedBy} oninput={typeField} onchange={editField} />
                             <span id={view.editor.fields.name.errorId} class="kv-error">{view.editor.fields.name.error}</span>
                         </label>
@@ -93,13 +93,13 @@
                         </div>
                         <label class="kv-field wide">
                             <span>Email</span>
-                            <input class="kv-input" type="email" data-field="email" value={view.editor.draft.email} maxlength={view.editor.limits.email} aria-invalid={view.editor.fields.email.invalid}
+                            <input class="kv-input" type="email" data-field="email" value={view.editor.draft.email} data-max={view.editor.limits.email} onbeforeinput={keepLength} aria-invalid={view.editor.fields.email.invalid}
                                 aria-describedby={view.editor.fields.email.describedBy} oninput={typeField} onchange={editField} />
                             <span id={view.editor.fields.email.errorId} class="kv-error">{view.editor.fields.email.error}</span>
                         </label>
                         <label class="kv-field">
                             <span>Mobile</span>
-                            <input class="kv-input" type="tel" data-field="mobile" value={view.editor.draft.mobile} maxlength={view.editor.limits.mobile}
+                            <input class="kv-input" type="tel" data-field="mobile" value={view.editor.draft.mobile} data-max={view.editor.limits.mobile} onbeforeinput={keepLength}
                                 aria-invalid={view.editor.fields.mobile.invalid} aria-describedby={view.editor.fields.mobile.describedBy} oninput={typeField} onchange={editField} />
                             <span id={view.editor.fields.mobile.errorId} class="kv-error">{view.editor.fields.mobile.error}</span>
                         </label>

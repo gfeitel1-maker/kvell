@@ -10,7 +10,7 @@ import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldRea
 import { NO_SESSION, arrive, say, inSlot, withAway, hearAway, failedAway, moved } from 'c/kvellEditorSession';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, merge, aboutFor, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';
-import { NO_ERRORS, hasErrors, summaryWords, emailError } from 'c/kvellFieldErrors';
+import { NO_ERRORS, hasErrors, summaryWords, emailError, keepLength, lengthOf } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
 
@@ -126,6 +126,7 @@ const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
  * or { type: 'removeRecord', kind: 'specialDay', id, token }; each is answered through `saved`.
  */
 export default class KvellSetup extends LightningElement {
+    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     @api today;
     @api from = ''; // SETUP-109: the first day of a new school year being prepared (the frame holds it), or ''
     @api history; // Setup's History section's entries, from whatever holds the records (R16, D151)
@@ -1007,7 +1008,7 @@ export default class KvellSetup extends LightningElement {
         const words = {};
         for (const key of Object.keys(DEFAULT_WORDS)) {
             const value = (this.wordsDraft[key] ?? '').trim();
-            if (value.length > WORD_MAX) errors[key] = `Use ${WORD_MAX} characters or fewer.`;
+            if (lengthOf(value) > WORD_MAX) errors[key] = `Use ${WORD_MAX} characters or fewer.`;
             else if (value && value !== DEFAULT_WORDS[key]) words[key] = value;
         }
         if (hasErrors(errors)) return { errors, record: null };
@@ -1099,7 +1100,7 @@ export default class KvellSetup extends LightningElement {
         const texts = reasonsOf(this.draftOf('reasons'));
         const problem = !text
             ? `Type a ${word('reason', this.words)} to add.`
-            : text.length > REASON_MAX
+            : lengthOf(text) > REASON_MAX
                 ? `Use ${REASON_MAX} characters or fewer.`
                 : texts.some((r) => r.trim().toLowerCase() === text.toLowerCase())
                     ? `"${text}" is already on the list.`
@@ -1172,7 +1173,7 @@ export default class KvellSetup extends LightningElement {
             const text = raw.trim();
             const key = `reason-${i}`;
             if (!text) errors[key] = `Name this ${word('reason', this.words)} or remove it.`;
-            else if (text.length > REASON_MAX) errors[key] = `Use ${REASON_MAX} characters or fewer.`;
+            else if (lengthOf(text) > REASON_MAX) errors[key] = `Use ${REASON_MAX} characters or fewer.`;
             else if (seen.has(text.toLowerCase())) errors[key] = `"${text}" is on the list twice.`;
             seen.add(text.toLowerCase());
         });

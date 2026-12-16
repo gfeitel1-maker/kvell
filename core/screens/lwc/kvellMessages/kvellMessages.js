@@ -5,6 +5,7 @@ import { isHeld } from 'c/coverageHeld';
 import { programPlaceText } from 'c/kvellGrid';
 import { placesById, isProgram } from 'c/coveragePlaces';
 import { clock, longDate, addDays, toMinutes, toTime } from 'c/kvellDateTime';
+import { lengthOf, clip } from 'c/kvellFieldErrors';
 
 /**
  * Messages to teachers (R18, R19, D27, D29, D30; docs/protocol/messages.md): who a saved change
@@ -391,13 +392,13 @@ export function checkWording(draft, { kind, words, others = [] } = {}) {
     if (own) {
         const name = String(draft.name ?? '').trim();
         if (!name) errors.name = `Give the ${message} a name.`;
-        else if (name.length > 80) errors.name = 'Keep the name to 80 characters.';
+        else if (lengthOf(name) > 80) errors.name = 'Keep the name to 80 characters.';
         else if (others.some((o) => keyOf(o) === keyOf(name))) errors.name = `There's already a ${message} called ${name}.`;
         const problem = fieldsProblem(draft.fields);
         if (problem) errors.fields = problem;
     }
     const subject = String(draft.subject ?? '');
-    if (subject.length > 255) errors.subject = 'Keep the subject to 255 characters.';
+    if (lengthOf(subject) > 255) errors.subject = 'Keep the subject to 255 characters.';
     const strange = (text) => fieldsIn(text).filter((f) => !isField(f, allowed));
     // MSG-44: a subject is one line: {What changed} and {Where they are} fill several, so they stay in the text.
     const long = fieldsIn(subject).filter((f) => isField(f, LONG_FIELDS));
@@ -425,7 +426,7 @@ function longWords(list) {
 /** MSG-44: a filled subject on one line, cut to what Salesforce keeps, so one long subject never stops a batch of drafts. */
 export function oneLine(text, max = SUBJECT_MAX) {
     const flat = String(text ?? '').replace(/\s+/g, ' ').trim();
-    return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+    return lengthOf(flat) > max ? `${clip(flat, max - 1).trimEnd()}…` : flat;
 }
 
 function strangeWords(list, own) {
@@ -449,7 +450,7 @@ export function ownFields(text) {
 export function fieldsProblem(text) {
     const list = ownFields(text);
     if (list.length > MAX_OWN_FIELDS) return `Up to ${MAX_OWN_FIELDS} fill-in fields.`;
-    const long = list.find((f) => f.length > FIELD_MAX);
+    const long = list.find((f) => lengthOf(f) > FIELD_MAX);
     if (long) return `Keep each fill-in field to ${FIELD_MAX} characters.`;
     const braces = list.find((f) => /[{}]/.test(f));
     if (braces) return `Write a field's name without { and }: ${braces.replace(/[{}]/g, '')}.`;
@@ -486,7 +487,7 @@ export function checkWriting({ subject, body, teacherIds, date, values = {} }, w
     if (!(teacherIds ?? []).length) errors.teachers = `Choose at least one ${word('teacher', words)}.`;
     // MSG-49: an email needs a subject, and a written message's is never Kvell's "A change to your day".
     if (!String(subject ?? '').trim()) errors.subject = 'Write a subject.';
-    else if (String(subject).length > SUBJECT_MAX) errors.subject = 'Keep the subject to 255 characters.';
+    else if (lengthOf(subject) > SUBJECT_MAX) errors.subject = 'Keep the subject to 255 characters.';
     const used = fieldsIn(`${subject ?? ''}\n${body ?? ''}`);
     // MSG-49: Kvell's own fields for its drafts about a change have nothing to fill in a written message.
     const kvells = used.filter((f) => isField(f, LONG_FIELDS));
@@ -531,7 +532,7 @@ export function writeMessages({ data, subject, body, teacherIds, date, values = 
 export function checkWritten(records, data, words) {
     const errors = {};
     const name = (r) => String((data?.teachers ?? []).find((t) => t.id === r.teacherId)?.name ?? '').trim() || `one ${word('teacher', words)}`;
-    const longSubject = records.find((r) => r.subject.length > SUBJECT_MAX);
+    const longSubject = records.find((r) => lengthOf(r.subject) > SUBJECT_MAX);
     if (longSubject) errors.subject = `The subject is too long for ${name(longSubject)}. Please shorten it.`;
     const longText = records.find((r) => r.body.length > TEXT_MAX);
     if (longText) errors.body = `The ${word('message', words)} is too long for ${name(longText)}. Please shorten it.`;

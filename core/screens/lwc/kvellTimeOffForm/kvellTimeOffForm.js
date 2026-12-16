@@ -3,6 +3,7 @@
 /** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
 import { word } from 'c/kvellWords';
+import { keepLength, lengthOf } from 'c/kvellFieldErrors';
 
 /**
  * The teacher's time-off form (D65, docs/protocol/form.md): a public page with no login. It loads
@@ -93,7 +94,7 @@ export function checkForm(form, today) {
     const errors = {};
     const email = (form.email ?? '').trim();
     if (!email) errors.email = 'Enter your email address.';
-    else if (email.length > MAX_EMAIL || !ADDRESS.test(email)) errors.email = 'Enter an email address like name@example.org.';
+    else if (lengthOf(email) > MAX_EMAIL || !ADDRESS.test(email)) errors.email = 'Enter an email address like name@example.org.';
     if (!KINDS.some((k) => k.key === form.kind)) errors.kind = 'Choose sick, vacation or other.';
     const fromToday = daysBetween(today, form.firstDay);
     if (!form.firstDay || Number.isNaN(fromToday)) errors.firstDay = 'Enter the first day off.';
@@ -110,13 +111,14 @@ export function checkForm(form, today) {
         if (start === null || end === null) errors.times = 'Enter both times, on a 5-minute mark, or choose whole day.';
         else if (end <= start) errors.times = 'The end time must be after the start time.';
     }
-    if ((form.note ?? '').trim().length > MAX_NOTE) errors.note = `Keep the note to ${MAX_NOTE} characters.`;
+    if (lengthOf((form.note ?? '').trim()) > MAX_NOTE) errors.note = `Keep the note to ${MAX_NOTE} characters.`;
     return errors;
 }
 
 const EMPTY = Object.freeze({ email: '', kind: '', firstDay: '', lastDay: '', wholeDay: true, start: '', end: '', note: '', extra: '' });
 
 export default class KvellTimeOffForm extends LightningElement {
+    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     /**
      * (request) => Promise<{ outcome, errors }>: sends one request (KvellTimeOffForm.send).
      * @type {((request: SentRequest) => Promise<SendAnswer | null | undefined>) | undefined}

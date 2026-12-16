@@ -4,6 +4,7 @@
 import { clock, timeWords, checkTimes } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
 import { sortPlaces, nameOf, compareNames } from 'c/coveragePlaces';
+import { lengthOf } from 'c/kvellFieldErrors';
 
 /**
  * A room and its age groups in words, shared by the Rooms screen and one room's week so both say
@@ -152,7 +153,7 @@ export function readWhole(value) {
 function checkName(name, errors) {
     const text = String(name ?? '').trim();
     if (!text) errors.name = 'Enter a name.';
-    else if (text.length > NAME_MAX) errors.name = `A name can be at most ${NAME_MAX} characters.`;
+    else if (lengthOf(text) > NAME_MAX) errors.name = `A name can be at most ${NAME_MAX} characters.`;
 }
 
 /**

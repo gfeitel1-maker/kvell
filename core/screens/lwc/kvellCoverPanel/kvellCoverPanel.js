@@ -9,6 +9,7 @@ import { factLines, groupHeading, effectText, lostTimes, absentText, availableTe
 import { groupCoverOptions } from 'c/kvellRules';
 import { checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
+import { keepLength, clip } from 'c/kvellFieldErrors';
 
 /**
  * SHOW-32: each panel's latest opening (not a field, so no re-render): the stretch it opened for
@@ -85,6 +86,7 @@ const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
  * @typedef {{ have: number, need: number }} Staffing the stretch's teachers present and needed (assignCover gives it only with a need)
  */
 export default class KvellCoverPanel extends LightningElement {
+    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     /** @type {PanelRequest | undefined} */
     @api request;
     /** @type {readonly (CoverOption | Frozen<CoverOption>)[]} */
@@ -297,7 +299,7 @@ export default class KvellCoverPanel extends LightningElement {
         }
         this.marking = false;
         this.fineError = '';
-        const note = (this.fineDraft.note ?? '').trim().slice(0, 255);
+        const note = clip((this.fineDraft.note ?? '').trim(), 255);
         // The frame draws the panel only with a request (hasPanel, coverSheet) (the cast).
         this.dispatchEvent(new CustomEvent('markfine', { bubbles: true, detail: { roomId: /** @type {PanelRequest} */ (this.request).roomId, start, end, note } }));
     }

@@ -35,7 +35,7 @@ describe('ACT-60 marking a room fine from Assign cover', () => {
         expect(q(el, '[data-fine-form] .fine-title').textContent).toBe('Mark Toddlers fine: fewer children');
         expect(q(el, '[data-fine-form] .fine-hint').textContent).toBe('This day only.');
         expect(q(el, '[data-fine-note-hint]').textContent).toBe("For example, a field trip. Please leave out children's names.");
-        expect(q(el, '[data-fine-field="note"]').maxLength).toBe(255);
+        expect([q(el, '[data-fine-field="note"]').dataset.max, q(el, '[data-fine-field="note"]').hasAttribute('maxlength')]).toEqual(['255', false]);
         expect(q(el, '[data-action="save-fine"]').textContent).toBe('Mark it fine');
     });
 

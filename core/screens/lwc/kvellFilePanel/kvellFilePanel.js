@@ -5,6 +5,7 @@
 import { LightningElement, api } from 'lwc';
 import { word, count } from 'c/kvellWords';
 import { readFile, FileError } from 'c/kvellFile';
+import { keepLength } from 'c/kvellFieldErrors';
 
 // What a file holds, as the admin is told it: each of its lists, with the center's word where it has one.
 /** @type {[list: string, key: string | null, name?: string][]} */
@@ -36,6 +37,7 @@ const LARGEST = 50000000; // bytes: a center of a hundred teachers, years on, is
  * The file's own shapes (KvellFile, MadeFile, Counts, Report, Work) are kvellFile's.
  */
 export default class KvellFilePanel extends LightningElement {
+    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     /** @type {Records | undefined} */
     @api data;
     @api openOnly = false;
