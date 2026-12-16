@@ -5,7 +5,7 @@ import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
-import { weekLabel, fullDate, monthYear, addDays, weekdayOf } from 'c/kvellDateTime';
+import { weekLabel, fullDate, monthYear, addDays, weekdayOf, shortDate } from 'c/kvellDateTime';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, chooseTakeOut, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
@@ -86,6 +86,7 @@ export default class KvellApp extends LightningElement {
      * { also: roomId } (after an "Also cover": the next one, or the room once none is left).
      */
     focusNext = null;
+    awaitingCover = false; // arrived with a stretch chosen: Assign cover's opening is to take focus (SHOW-32)
     minute = 0; // the minute now, moved on only while today shows on Coverage, so the now line follows the clock
     clockTimer = null;
     phone = false; // the window is a phone's width (SHOW-68): the menu, and Today's phone view
@@ -957,6 +958,23 @@ export default class KvellApp extends LightningElement {
         return Boolean(this.state.request);
     }
 
+    /** Assign cover's day, said in its label when it isn't today (SHOW-32). */
+    get panelDay() {
+        const { date, today } = this.state;
+        return date && date !== today ? shortDate(date, today) : '';
+    }
+
+    /**
+     * Assign cover's opening ended (SHOW-32). Arriving from another screen, focus was left for it to
+     * take; when it didn't, focus goes to the title, so it never stays on the page (SHOW-24).
+     * @param {CustomEvent} event
+     */
+    coverOpened(event) {
+        if (!this.awaitingCover) return;
+        this.awaitingCover = false;
+        if (!event.detail.landed) this.focusTitle();
+    }
+
     get request() {
         return this.state.request;
     }
@@ -1062,8 +1080,10 @@ export default class KvellApp extends LightningElement {
             return;
         }
         this.update({ screen: 'day', view: 'rooms', focusRoom: roomId ?? null });
-        // SHOW-32: arriving to open Assign cover (a stretch chosen), focus goes there, not to the title.
+        // SHOW-32: arriving to open Assign cover (a stretch chosen), focus goes there, not to the title,
+        // unless it isn't drawn or doesn't take it (SHOW-24).
         this.focusNext = start ? null : 'title';
+        this.awaitingCover = Boolean(start);
         this.goTo(date);
         if (start) this.update({ request: { roomId, start, end } });
     }
@@ -1242,6 +1262,14 @@ export default class KvellApp extends LightningElement {
         if (this.toPrint) {
             this.toPrint = false;
             window.print();
+        }
+        // Arriving with a stretch chosen (SHOW-32): Assign cover takes focus as it opens; when it isn't
+        // drawn (the records still loading, a day that can't be worked out, closed by SHOW-26), the title.
+        // Anything else asked of focus since wins.
+        if (this.focusNext) this.awaitingCover = false;
+        else if (this.awaitingCover && !this.template.querySelector('c-kvell-cover-panel.cover')) {
+            this.awaitingCover = false;
+            this.focusTitle();
         }
         const to = this.focusNext;
         if (!to) return;

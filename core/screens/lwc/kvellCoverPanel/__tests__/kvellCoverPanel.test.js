@@ -252,6 +252,24 @@ describe('assign cover panel focus', () => {
         expect(focusIn(el)).toBe('nothing in the panel');
     });
 
+    test('SHOW-32 its opening ends by telling the frame whether focus landed: at once when it does, after the one try at layout when it doesn\'t', () => {
+        const heard = [];
+        const real = EventTarget.prototype.dispatchEvent;
+        jest.spyOn(EventTarget.prototype, 'dispatchEvent').mockImplementation(function (event) {
+            if (event.type === 'opened') heard.push(event.detail.landed);
+            return real.call(this, event);
+        });
+        const landing = openedBeforeItsPlace(0);
+        expect(heard).toEqual([true]);
+        landing.laidOut();
+        heard.length = 0;
+        const missing = openedBeforeItsPlace(2);
+        expect(heard).toEqual([]);
+        missing.laidOut();
+        missing.laidOut();
+        expect(heard).toEqual([false]);
+    });
+
     test('SHOW-32 another stretch chosen while it is open is a new opening: Find takes focus for it', async () => {
         const { el, laidOut, failNext } = openedBeforeItsPlace(0);
         expect(focusIn(el)).toBe('Find');

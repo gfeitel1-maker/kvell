@@ -101,6 +101,9 @@ export default class KvellCoverPanel extends LightningElement {
     @api teachers = [];
     /** @type {boolean | string} */
     @api sheet = false;
+
+    /** The day, in words ("Thu, Dec 10"), when it isn't today; said in the region's label (SHOW-32). */
+    @api day = '';
     askedIds = [...asked]; // who is ticked "Asked, waiting", read again on each tick so the rows redraw
     search = ''; // what is typed in Find
     more = false; // more of the list lies below what shows
@@ -119,7 +122,7 @@ export default class KvellCoverPanel extends LightningElement {
 
     get heading() {
         const { roomId, start, end } = this.request ?? {};
-        const when = start && end ? spoken(start, end) : '';
+        const when = [this.day, start && end ? spoken(start, end) : ''].filter(Boolean).join(', ');
         return this.isAssign
             ? `Assign ${word('cover', this.words)}: ${this.roomName(roomId)}, ${when}`
             : `Who is ${word('covering', this.words)} ${this.roomName(roomId)}, ${when}`;
@@ -535,7 +538,19 @@ export default class KvellCoverPanel extends LightningElement {
         const root = /** @type {ShadowRoot} */ (this.template);
         const target = /** @type {HTMLElement | null} */ (root.querySelector('[data-find]') ?? root.querySelector('[data-close]'));
         target?.focus({ preventScroll: true });
-        if (target && root.activeElement === target) opening.done = true;
+        if (target && root.activeElement === target) this.endOpening(true);
+    }
+
+    /**
+     * Taking focus for this opening is over: the frame is told whether it landed, so that, arriving
+     * from another screen, it can put focus on the title instead (SHOW-24, SHOW-32).
+     * @param {boolean} landed
+     */
+    endOpening(landed) {
+        const opening = openings.get(this);
+        if (!opening || opening.done) return;
+        opening.done = true;
+        this.dispatchEvent(new CustomEvent('opened', { detail: { landed } }));
     }
 
     /**
@@ -549,7 +564,7 @@ export default class KvellCoverPanel extends LightningElement {
         if (!opening || opening.done) return;
         const now = focusedNow();
         if (!now || now === opening.from) this.takeFirstFocus();
-        opening.done = true;
+        this.endOpening(false);
     }
 
     /** @param {{ currentTarget: { dataset: { coverId: Id } } }} event a cover's Remove: it asks first, in the cover's row */
