@@ -1,4 +1,4 @@
-import { acceptPlan, alreadyAbsent, draftOf } from 'c/kvellAcceptPlan';
+import { acceptPlan, alreadyAbsent, draftOf, oneTimeWords } from 'c/kvellAcceptPlan';
 
 // Every name here is invented. 2026-12-07 is a Monday.
 const TEACHERS = [
@@ -308,5 +308,14 @@ describe('LEAVE-79 a clash with an absence held with one time is judged by the s
         expect(partly.errors.map((e) => e.text)).toContainEqual(
             'Mon, Dec 7: Ana Example already has an absence recorded (7:00 AM to 12:00 PM, as Kvell counts its one time). Please change that one, or the times here.'
         );
+    });
+});
+
+describe('LEAVE-78 TEACH-64 SHOW-176 R39 the words for an absence with one time', () => {
+    const words = (oneTime, options) => oneTimeWords({ start: '07:30', end: '12:00', oneTime }, 'This absence', options);
+    test('a shift is "their whole shift"; a teacher counted by a cover (no usual block that day) is "their cover", never a shift', () => {
+        expect(words({ given: 'start', shift: true, cover: false })).toBe('This absence has only a start time, so Kvell counts their whole shift, 7:30 AM to 12:00 PM.');
+        expect(words({ given: 'start', shift: true, cover: true })).toBe('This absence has only a start time, so Kvell counts their cover, 7:30 AM to 12:00 PM.');
+        expect(words({ given: 'end', shift: true, cover: true }, { times: false })).toBe('This absence has only an end time, so Kvell counts their cover.');
     });
 });

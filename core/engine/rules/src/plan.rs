@@ -1225,6 +1225,8 @@ pub enum Counted {
         from: i32,
         to: i32,
         shift: bool,
+        /// The shift is the teacher's covers holding the time (no usual block that day).
+        cover: bool,
         start_given: bool,
     },
     /// Times that can't be used (R11): the absence counts for nothing, and why.
@@ -1300,21 +1302,32 @@ pub fn absence_counted(ctx: &Ctx, absence: &Value) -> Counted {
     }
     let teacher_id = absence.get("teacherId");
     let shifts = shifts(ctx, &teacher_id);
-    // Covers standing in for shifts: only the one the time falls in, never the next or the one before,
-    // so a cover assigned later never moves the absence unless it holds the time itself.
-    let only_holding = shifts_are_covers(ctx, &teacher_id);
-    let found = if start_given {
+    let cover = shifts_are_covers(ctx, &teacher_id);
+    let found = if cover {
+        // Covers standing in for shifts: every cover holding the time, joined (they all hold it, so they
+        // meet), never the next or the one before, so a cover assigned later never moves or shrinks the
+        // absence unless it holds the time itself, and then only widens it.
+        let holding = |&&(from, to): &&(i32, i32)| {
+            if start_given {
+                from <= at && at < to
+            } else {
+                from < at && at <= to
+            }
+        };
         shifts
             .iter()
-            .find(|(from, to)| at < *to && (!only_holding || *from <= at))
+            .filter(holding)
+            .fold(None, |joined, &(from, to)| match joined {
+                None => Some((from, to)),
+                Some((a, b)) => Some((a.min(from), b.max(to))),
+            })
+    } else if start_given {
+        shifts.iter().find(|(_, to)| at < *to).copied()
     } else {
-        shifts
-            .iter()
-            .rev()
-            .find(|(from, to)| *from < at && (!only_holding || at <= *to))
+        shifts.iter().rev().find(|(from, _)| *from < at).copied()
     };
     let (from, to, shift) = match found {
-        Some(&(from, to)) => (from, to, true),
+        Some((from, to)) => (from, to, true),
         None if start_given => (at, day, false),
         None => (0, at, false),
     };
@@ -1322,6 +1335,7 @@ pub fn absence_counted(ctx: &Ctx, absence: &Value) -> Counted {
         from,
         to,
         shift,
+        cover: cover && shift,
         start_given,
     }
 }
@@ -1643,8 +1657,7 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
         let usual_here = slots[i].clone();
         slots[i] = place_from_covers(ctx, &teacher_id, here, i, usual_here);
     }
-    // R39: the teacher's shifts: their usual blocks', or, with none that day, their covers'.
-    // R39: the teacher's shifts: their usual blocks', or, with none that day, each cover alone, never joined.
+    // R39: the teacher's shifts: their usual blocks', or, with none that day, their covers, each alone.
     let shifts = if usual_shifts.is_empty() {
         sort_by(&mut cover_stretches, |a, b| {
             a.0.cmp(&b.0).then(a.1.cmp(&b.1))
@@ -1678,6 +1691,7 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
                 from,
                 to,
                 shift,
+                cover,
                 start_given,
             } => {
                 // R39 (D174): said, so the admin confirms or fixes the times; never settled silently.
@@ -1692,6 +1706,7 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
                     ("recordId", absence.get("id")),
                     ("given", s(if start_given { "start" } else { "end" })),
                     ("shift", Value::Bool(shift)),
+                    ("cover", Value::Bool(cover)),
                     ("start", text(&to_time(from))),
                     ("end", text(&to_time(to))),
                 ]);

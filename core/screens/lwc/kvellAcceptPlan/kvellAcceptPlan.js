@@ -141,7 +141,7 @@ export function countedTimes(data, a) {
     return {
         start: /** @type {TimeText} */ (problem['start']),
         end: /** @type {TimeText} */ (problem['end']),
-        oneTime: { given: problem['given'] === 'end' ? 'end' : 'start', shift: problem['shift'] === true }
+        oneTime: { given: problem['given'] === 'end' ? 'end' : 'start', shift: problem['shift'] === true, cover: problem['cover'] === true }
     };
 }
 
@@ -161,7 +161,8 @@ export function asCounted(data, a) {
 
 /**
  * R39 (D174): what Kvell says of an absence with only one of its two times, as it counts it: the whole
- * shift that time falls in, or, with no shift that way, to the day's end or from its start. `subject`
+ * shift that time falls in (for a teacher with no usual block that day, their cover holding it), or, with
+ * no shift that way, to the day's end or from its start. `subject`
  * names it ("This absence", "Their absence"), in the center's words. Without `times`, a shift's times are
  * left out, for a row that already shows them (Today's).
  * @param {Pick<AbsenceTimes, 'start' | 'end'> & { oneTime: NonNullable<AbsenceTimes['oneTime']> }} counted
@@ -171,7 +172,8 @@ export function asCounted(data, a) {
  */
 export function oneTimeWords({ start, end, oneTime }, subject, { times = true } = {}) {
     const startGiven = oneTime.given === 'start';
-    if (oneTime.shift) return `${subject} has only ${startGiven ? 'a start' : 'an end'} time, so Kvell counts their whole shift${times ? `, ${spoken(start, end)}` : ''}.`;
+    // A teacher with no usual block that day is counted by their cover holding the time, not a shift.
+    if (oneTime.shift) return `${subject} has only ${startGiven ? 'a start' : 'an end'} time, so Kvell counts ${oneTime.cover ? 'their cover' : 'their whole shift'}${times ? `, ${spoken(start, end)}` : ''}.`;
     return startGiven
         ? `${subject} has only a start time, ${clock(start)}, and no shift of theirs is then or after, so Kvell counts from then to the end of the day.`
         : `${subject} has only an end time, ${clock(end)}, and no shift of theirs is then or before, so Kvell counts from the start of the day until then.`;
@@ -186,7 +188,7 @@ export function oneTimeWords({ start, end, oneTime }, subject, { times = true } 
  */
 export function oneTimeAbsenceText(p, words, options) {
     /** @type {AbsenceTimes} */
-    const counted = { start: /** @type {TimeText} */ (p['start']), end: /** @type {TimeText} */ (p['end']), oneTime: { given: p['given'] === 'end' ? 'end' : 'start', shift: p['shift'] === true } };
+    const counted = { start: /** @type {TimeText} */ (p['start']), end: /** @type {TimeText} */ (p['end']), oneTime: { given: p['given'] === 'end' ? 'end' : 'start', shift: p['shift'] === true, cover: p['cover'] === true } };
     return oneTimeWords({ ...counted, oneTime: /** @type {NonNullable<AbsenceTimes['oneTime']>} */ (counted.oneTime) }, `Their ${word('absence', words)}`, options);
 }
 

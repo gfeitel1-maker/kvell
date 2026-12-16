@@ -398,7 +398,8 @@ export interface StandInOption extends CoverOption {
 export interface AbsenceTimes {
     start: TimeText | null;
     end: TimeText | null;
-    oneTime: { given: 'start' | 'end'; shift: boolean } | null;
+    /** `cover`: the shift counted is the teacher's covers holding the time (no usual block that day). */
+    oneTime: { given: 'start' | 'end'; shift: boolean; cover: boolean } | null;
 }
 
 /** R38 (D163): one person in an absent teacher's place; its last three worked out when first read. */

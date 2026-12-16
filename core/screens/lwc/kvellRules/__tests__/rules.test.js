@@ -293,7 +293,7 @@ describe('who is where', () => {
     test('R3 R39 an absence with only one of its times counts as the whole shift it falls in, and is said (D174)', () => {
         const data = center({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: null }] });
         const plan = planDay(data, MONDAY);
-        expect(plan.problems).toContainEqual({ rule: 'R39', kind: 'oneTimeAbsence', teacherId: 't-ben', recordId: 'a1', given: 'start', shift: true, start: '07:00', end: '18:00' });
+        expect(plan.problems).toContainEqual({ rule: 'R39', kind: 'oneTimeAbsence', teacherId: 't-ben', recordId: 'a1', given: 'start', shift: true, cover: false, start: '07:00', end: '18:00' });
         expect(plan.problems.filter((p) => p.recordId === 'a1' && p.rule === 'R11')).toEqual([]);
         expect(segments(plan, 't-ben')).toEqual([{ place: 'absent', start: '07:00', end: '18:00' }]);
     });
