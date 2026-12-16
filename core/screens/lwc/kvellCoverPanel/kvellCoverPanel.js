@@ -10,8 +10,20 @@ import { groupCoverOptions } from 'c/kvellRules';
 import { checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 
-/** @type {WeakSet<KvellCoverPanel>} */
-const focused = new WeakSet(); // panels that have taken focus once (not a field, so no re-render)
+/**
+ * SHOW-32: each panel's latest opening (not a field, so no re-render): the stretch it opened for
+ * (`key`, its room, start and end), where focus was when it opened (`from`), and whether taking
+ * focus for it is over (`done`).
+ * @type {WeakMap<KvellCoverPanel, { key: string, from: Element | null, done: boolean }>}
+ */
+const openings = new WeakMap();
+
+/** Where focus is, through every shadow root: the element itself, or null for the page itself. */
+function focusedNow() {
+    let at = document.activeElement;
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+    return !at || at === document.body ? null : at;
+}
 // ACT-66: the teachers ticked "Asked, waiting", kept for as long as this window is open (every
 // Assign cover shares it) and never saved, so it is the admin's own note of who they have called.
 /** @type {Set<Id>} */
@@ -89,6 +101,15 @@ export default class KvellCoverPanel extends LightningElement {
     @api teachers = [];
     /** @type {boolean | string} */
     @api sheet = false;
+
+    /** The day, in words ("Thu, Dec 10"), when it isn't today; said in the region's label (SHOW-32). */
+    @api day = '';
+
+    /**
+     * Asked before it takes focus as it opens (SHOW-32): the frame may say no (none given: it may).
+     * @type {(() => boolean) | undefined}
+     */
+    @api mayTakeFocus;
     askedIds = [...asked]; // who is ticked "Asked, waiting", read again on each tick so the rows redraw
     search = ''; // what is typed in Find
     more = false; // more of the list lies below what shows
@@ -107,7 +128,7 @@ export default class KvellCoverPanel extends LightningElement {
 
     get heading() {
         const { roomId, start, end } = this.request ?? {};
-        const when = start && end ? spoken(start, end) : '';
+        const when = [this.day, start && end ? spoken(start, end) : ''].filter(Boolean).join(', ');
         return this.isAssign
             ? `Assign ${word('cover', this.words)}: ${this.roomName(roomId)}, ${when}`
             : `Who is ${word('covering', this.words)} ${this.roomName(roomId)}, ${when}`;
@@ -483,7 +504,10 @@ export default class KvellCoverPanel extends LightningElement {
         // The template is this component's shadow root, and .body is the list's box (the casts).
         const body = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.body'));
         if (!this.watching && body && typeof ResizeObserver === 'function') {
-            this.watching = new ResizeObserver(() => this.measure());
+            this.watching = new ResizeObserver(() => {
+                this.measure();
+                this.focusOnceLaidOut();
+            });
             this.watching.observe(body);
         }
         if (this.focusNext) {
@@ -492,10 +516,65 @@ export default class KvellCoverPanel extends LightningElement {
             this.focusNext = null;
             target?.focus();
         }
-        if (focused.has(this)) return;
-        focused.add(this);
+        // A new opening: the panel's first render, or another stretch chosen while it is open (the same
+        // panel, kept). Watched afresh, so the grid's laying it out for that stretch is heard.
+        const key = `${this.request?.roomId ?? ''}|${this.request?.start ?? ''}|${this.request?.end ?? ''}`;
+        if (openings.get(this)?.key === key) return;
+        const again = openings.has(this);
+        openings.set(this, { key, from: focusedNow(), done: false });
+        if (again && body && this.watching) {
+            this.watching.unobserve(body);
+            this.watching.observe(body);
+        }
+        this.takeFirstFocus();
+    }
+
+    /**
+     * SHOW-32: Assign cover opens with focus on Find, else on Collapse. Opened in place, its first
+     * render can come before the grid has drawn the place it goes (its slot beside the chosen
+     * stretch), where nothing can take focus, and the stretch's own button, which held focus, is
+     * then drawn anew, leaving focus on the page itself. So it tries at the opening and, when that
+     * didn't land, once more when the grid has laid it out (focusOnceLaidOut); after that, never
+     * again for that opening.
+     */
+    takeFirstFocus() {
+        const opening = openings.get(this);
+        if (!opening || opening.done) return;
+        if (this.mayTakeFocus && !this.mayTakeFocus()) {
+            this.endOpening(false);
+            return;
+        }
         // The template is this component's shadow root, and Find and Collapse/Close are a box and a button (the casts, all three).
-        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-find]') ?? /** @type {ShadowRoot} */ (this.template).querySelector('[data-close]'))?.focus({ preventScroll: true });
+        const root = /** @type {ShadowRoot} */ (this.template);
+        const target = /** @type {HTMLElement | null} */ (root.querySelector('[data-find]') ?? root.querySelector('[data-close]'));
+        target?.focus({ preventScroll: true });
+        if (target && root.activeElement === target) this.endOpening(true);
+    }
+
+    /**
+     * Taking focus for this opening is over: the frame is told whether it landed, so that, arriving
+     * from another screen, it can put focus on the title instead (SHOW-24, SHOW-32).
+     * @param {boolean} landed
+     */
+    endOpening(landed) {
+        const opening = openings.get(this);
+        if (!opening || opening.done) return;
+        opening.done = true;
+        this.dispatchEvent(new CustomEvent('opened', { detail: { landed } }));
+    }
+
+    /**
+     * The one try after the opening's, at the first size the grid gives the list's box: only while
+     * focus is on the page itself, or still where it was at the opening (the stretch chosen, about to
+     * be drawn anew), so it never takes focus from anything the admin, or the screen, moved it to.
+     * Landed or not, taking focus for this opening is then over.
+     */
+    focusOnceLaidOut() {
+        const opening = openings.get(this);
+        if (!opening || opening.done) return;
+        const now = focusedNow();
+        if (!now || now === opening.from) this.takeFirstFocus();
+        this.endOpening(false);
     }
 
     /** @param {{ currentTarget: { dataset: { coverId: Id } } }} event a cover's Remove: it asks first, in the cover's row */
