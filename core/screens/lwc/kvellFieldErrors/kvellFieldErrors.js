@@ -21,10 +21,6 @@
  *   lengthOf(text)                     -> how many characters, counted as Salesforce counts them: an
  *                                         emoji is one (JavaScript's .length counts it as two)
  *   clip(text, max)                    -> the first `max` of those characters, never half an emoji
- *   keepLength(event)                  -> a field's beforeinput: typing or pasting stops at its data-max,
- *                                         counted as lengthOf counts (the browser's maxlength counts an
- *                                         emoji as two, so it stopped at half); text being composed
- *                                         with an input method can't be stopped as it is typed
  *
  * Plain JavaScript with no Salesforce import.
  *
@@ -139,26 +135,3 @@ export function clip(text, max) {
     return all.length <= max ? String(text ?? '') : all.slice(0, max).join('');
 }
 
-/**
- * A field's limit, kept as Salesforce counts: what is typed or pasted past its data-max is not taken,
- * and a paste that only partly fits takes the part that fits, as maxlength does. Text being composed
- * with an input method can't be stopped here; where the form checks the length, it says so then.
- * @param {InputEvent} event
- */
-export function keepLength(event) {
-    // The field the handler is on: an input or a textarea (the cast).
-    const field = /** @type {HTMLInputElement} */ (event.target);
-    const max = Number(field.dataset?.['max']);
-    if (!max || !String(event.inputType ?? '').startsWith('insert') || event.isComposing || event.inputType === 'insertCompositionText') return;
-    const text = event.data ?? event.dataTransfer?.getData('text/plain') ?? (event.inputType === 'insertLineBreak' ? '\n' : '');
-    const value = field.value ?? '';
-    const start = field.selectionStart ?? value.length;
-    const end = field.selectionEnd ?? start;
-    const room = max - lengthOf(value.slice(0, start) + value.slice(end));
-    if (lengthOf(text) <= room) return;
-    event.preventDefault();
-    const fit = clip(text, Math.max(0, room));
-    if (!fit) return;
-    field.setRangeText(fit, start, end, 'end');
-    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-}

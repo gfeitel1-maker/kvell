@@ -5,7 +5,7 @@
 import { LightningElement, api } from 'lwc';
 import { word, count } from 'c/kvellWords';
 import { readFile, FileError } from 'c/kvellFile';
-import { keepLength } from 'c/kvellFieldErrors';
+import { lengthOf } from 'c/kvellFieldErrors';
 
 // What a file holds, as the admin is told it: each of its lists, with the center's word where it has one.
 /** @type {[list: string, key: string | null, name?: string][]} */
@@ -37,7 +37,6 @@ const LARGEST = 50000000; // bytes: a center of a hundred teachers, years on, is
  * The file's own shapes (KvellFile, MadeFile, Counts, Report, Work) are kvellFile's.
  */
 export default class KvellFilePanel extends LightningElement {
-    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     /** @type {Records | undefined} */
     @api data;
     @api openOnly = false;
@@ -245,7 +244,8 @@ export default class KvellFilePanel extends LightningElement {
     open() {
         if (this.busyNow) return;
         const name = this.name.trim();
-        this.nameError = name ? '' : 'Type a name.';
+        // SHOW-178: a location's name holds 80 characters, counted as Salesforce counts.
+        this.nameError = !name ? 'Type a name.' : lengthOf(name) > 80 ? 'Use 80 characters or fewer.' : '';
         if (this.nameError) {
             // The template is this component's shadow root; the name box is an input, when shown.
             /** @type {HTMLInputElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('input.kv-input'))?.focus();

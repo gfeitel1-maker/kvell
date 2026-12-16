@@ -120,6 +120,10 @@ describe('FILE-9 opening a Kvell file', () => {
         type('  ');
         await press(el, 'open-file');
         expect([text(el, '.kv-error'), name.getAttribute('aria-invalid'), sent]).toEqual(['Type a name.', 'true', []]);
+        // SHOW-178: a location's name holds 80 characters, an emoji counted as one.
+        type('\u{1F331}'.repeat(81));
+        await press(el, 'open-file');
+        expect([text(el, '.kv-error'), sent]).toEqual(['Use 80 characters or fewer.', []]);
         type(' Moved Example ');
         await press(el, 'open-file');
         expect(sent).toEqual([{ do: 'open', file, name: 'Moved Example' }]);

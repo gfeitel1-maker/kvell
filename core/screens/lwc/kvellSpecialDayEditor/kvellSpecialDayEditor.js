@@ -13,7 +13,7 @@ import { clock, shortDate } from 'c/kvellDateTime';
 import { NOT_SAVED_YET, SAVING, start, resume, finish, answer, follow, isWaiting, madeFrom } from 'c/kvellAutosave';
 import { kept, letGo } from 'c/kvellDraft';
 import { idsOf, madeBy, aboutFor, waitingFor, forget, waiting } from 'c/kvellSaveTracker';
-import { NO_ERRORS, hasErrors, summaryWords, keepLength } from 'c/kvellFieldErrors';
+import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 
 const TIMES = ['openTime', 'closeTime'];
 
@@ -304,7 +304,6 @@ export function clearsFor(field) {
  * @typedef {'date' | 'label' | 'openTime' | 'closeTime' | 'repeatUntil'} TextField a field typed or chosen as text (data-special)
  */
 export default class KvellSpecialDayEditor extends LightningElement {
-    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     /** @type {Records | undefined} */
     @api data;
     /** @type {CenterWords | undefined} */

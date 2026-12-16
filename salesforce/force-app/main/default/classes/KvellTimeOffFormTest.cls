@@ -176,7 +176,7 @@ private class KvellTimeOffFormTest {
         Assert.areEqual('sent', sendAs(u, 'b@example.invalid', 'sick', day(1), '', false, '08:00:00.000', '09:55', '   ', '', HUMAN_MS).outcome);
         Assert.isNull(saved()[1].Text__c, 'an empty note is saved as no note');
         Assert.isNull(saved()[1].End_Date__c, 'an empty last day means the first day only');
-        // FORM-4: counted as the page counts, an emoji as one character (Apex's length() counts two).
+        // SHOW-178 FORM-4: counted as the page counts, an emoji as one character (Apex's length() counts two).
         String seedling = '\uD83C\uDF31';
         Assert.isTrue(sendAs(u, 'c@example.invalid', 'sick', day(1), '', true, null, null, seedling.repeat(1001), '', HUMAN_MS).errors.containsKey('note'), '1001 emoji are too many');
         Assert.areEqual('sent', sendAs(u, 'c@example.invalid', 'sick', day(1), '', true, null, null, seedling.repeat(1000), '', HUMAN_MS).outcome, '1000 emoji are 1000 characters');

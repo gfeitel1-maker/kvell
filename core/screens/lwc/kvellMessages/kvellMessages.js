@@ -416,6 +416,7 @@ const LONG_FIELDS = [FIELDS.changes, FIELDS.where];
 
 /** The longest subject Salesforce keeps (Subject__c), and the longest text (Body__c). */
 export const SUBJECT_MAX = 255;
+const FILL_MAX = 200; // what one fill-in box takes in Write a message (SHOW-178)
 export const TEXT_MAX = 32768;
 
 function longWords(list) {
@@ -496,6 +497,7 @@ export function checkWriting({ subject, body, teacherIds, date, values = {} }, w
     if (isField(FIELDS.day, used) && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) errors.day = 'Choose the day.';
     for (const f of formFields(subject, body)) {
         if (!String(values[f] ?? '').trim()) errors[`field:${f}`] = `Fill in ${f}.`;
+        else if (lengthOf(values[f]) > FILL_MAX) errors[`field:${f}`] = `Keep ${f} to ${FILL_MAX} characters.`;
     }
     return errors;
 }

@@ -54,7 +54,7 @@
 
         <div class="kv-field">
             <label for="write-subject">Subject (required)</label>
-            <input id="write-subject" class="kv-input" type="text" data-max="255" onbeforeinput={keepLength} data-field="subject" value={form.subject} aria-required="true"
+            <input id="write-subject" class="kv-input" type="text" data-field="subject" value={form.subject} aria-required="true"
                 aria-invalid={subjectError.invalid} aria-describedby={subjectError.describedBy} oninput={typeText} onfocusout={noteCaret} />
             <span lwc:if={subjectError.error} id="write-subject-error" class="kv-error">{subjectError.error}</span>
         </div>
@@ -73,7 +73,7 @@
             <template for:each={formBoxes} for:item="box">
                 <div key={box.key} class="kv-field">
                     <label for={box.id}>{box.label}</label>
-                    <input id={box.id} class="kv-input" type="text" data-max="200" onbeforeinput={keepLength} data-fill={box.field} value={box.value} aria-required="true"
+                    <input id={box.id} class="kv-input" type="text" data-fill={box.field} value={box.value} aria-required="true"
                         aria-invalid={box.invalid} aria-describedby={box.describedBy} oninput={typeValue} />
                     <span lwc:if={box.error} id={box.errorId} class="kv-error">{box.error}</span>
                 </div>

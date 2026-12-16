@@ -91,6 +91,9 @@ describe('MSG-44 Kvell\'s drafts start from the center\'s wording, its fill-in f
         expect(checkWording({ subject: '{Where they are}', body: 'Hi' }, { kind: 'change' }).subject).toBe('{Where they are} is too long for a subject. Please use it in the text.');
         expect(oneLine('a\n b  c')).toBe('a b c');
         expect(oneLine('x'.repeat(300))).toHaveLength(255);
+        // SHOW-178: a fill-in box in Write a message takes 200 characters, an emoji counted as one.
+        const writing = (value) => checkWriting({ subject: 'Trip', body: 'Bring {Item}.', teacherIds: ['t1'], date: '', values: { Item: value } })['field:Item'];
+        expect([writing('\u{1F331}'.repeat(200)), writing('\u{1F331}'.repeat(201))]).toEqual([undefined, 'Keep Item to 200 characters.']);
         // SHOW-178: counted as Salesforce counts, and never cut through an emoji.
         expect([...oneLine('\u{1F331}'.repeat(300))]).toHaveLength(255);
         expect(oneLine('\u{1F331}'.repeat(255))).toBe('\u{1F331}'.repeat(255));

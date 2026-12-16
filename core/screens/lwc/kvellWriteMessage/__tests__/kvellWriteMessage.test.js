@@ -212,9 +212,9 @@ describe('MSG-48 MSG-49 HIST-20 MSG-50 the subject, lengths, a room by day, the 
         const host = testHost(el, center());
         await flush();
         $$(el, '.who input')[0].click();
-        await setValue(el, '[data-field="subject"]', 'About {Topic}');
+        await setValue(el, '[data-field="subject"]', `${'y'.repeat(60)} {Topic}`);
         await setValue(el, '[data-field="body"]', 'Hi');
-        await setValue(el, '[data-fill="Topic"]', 'z'.repeat(250));
+        await setValue(el, '[data-fill="Topic"]', 'z'.repeat(200)); // a box takes 200 (SHOW-178); filled, the subject is 261
         $(el, '[data-action="create"]').click();
         await flush();
         expect(host.sent).toEqual([]);

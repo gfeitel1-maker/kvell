@@ -182,4 +182,13 @@ private class KvellRequestEmailTest {
         System.assertEquals(0, [SELECT COUNT() FROM ContentVersion], 'no file kept');
         System.assertEquals(0, [SELECT COUNT() FROM Attachment], 'no attachment kept');
     }
+
+    // SHOW-178: the sender is cut as Salesforce counts, never through an emoji.
+    @IsTest
+    static void aLongSenderIsCutWithoutSplittingAnEmoji() {
+        String seedling = '\uD83C\uDF31';
+        System.assertEquals(seedling.repeat(255), KvellRequestEmail.clip(seedling.repeat(300), 255), '255 emoji are 255 characters');
+        System.assertEquals('x' + seedling.repeat(2), KvellRequestEmail.clip('x' + seedling.repeat(3), 3), 'never half an emoji');
+        System.assertEquals('short', KvellRequestEmail.clip('short', 255));
+    }
 }

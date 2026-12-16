@@ -7,7 +7,7 @@
             <c-kvell-date-field lwc:if={dateField} data-special="date" label="Date (required)" required value={d.date} today={today} error={errors.date} data-invalid={invalid.date} onchange={finishField}></c-kvell-date-field>
             <div class="kv-field">
                 <label for="special-label-field">Name (required)</label>
-                <input id="special-label-field" class="kv-input" data-special="label" aria-required="true" value={d.label} data-max="80" onbeforeinput={keepLength} placeholder="Staff training" aria-invalid={invalid.label} aria-describedby={described.label} oninput={typeField} onchange={finishField} onkeydown={nameKey} />
+                <input id="special-label-field" class="kv-input" data-special="label" aria-required="true" value={d.label} placeholder="Staff training" aria-invalid={invalid.label} aria-describedby={described.label} oninput={typeField} onchange={finishField} onkeydown={nameKey} />
                 <span lwc:if={errors.label} id="special-label-error" class="kv-error">{errors.label}</span>
             </div>
             <fieldset class="kv-fieldset wide" aria-describedby={described.change} onfocusout={leaveChange}>

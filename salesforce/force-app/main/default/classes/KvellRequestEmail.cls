@@ -65,7 +65,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
                     refusal = !theirs.isEmpty() ? WHICH_LOCATION : KvellLocations.any() ? NONE_OPEN : NO_CENTER;
                 } else {
                     Database.insert(new Kvell_Request__c(
-                        Center__c = here, Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = sender.trim().left(255)
+                        Center__c = here, Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = clip(sender.trim(), 255)
                     ), AccessLevel.USER_MODE);
                 }
             } catch (Exception e) {
@@ -153,5 +153,12 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         text = text.unescapeHtml4().replace(' ', ' ');
         text = text.replaceAll('[ ]{2,}', ' ').replaceAll(' *\n *', '\n').replaceAll('\n{2,}', '\n');
         return text.trim();
+    }
+
+    /** The first max characters, counted as Salesforce counts them, never half an emoji (SHOW-178; left() can split one). */
+    @TestVisible
+    private static String clip(String text, Integer max) {
+        if (text.codePointCount(0, text.length()) <= max) return text;
+        return text.substring(0, text.offsetByCodePoints(0, max));
     }
 }

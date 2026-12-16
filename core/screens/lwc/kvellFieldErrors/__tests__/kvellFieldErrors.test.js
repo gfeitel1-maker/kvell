@@ -1,5 +1,5 @@
 // Field errors, the same on every editing screen (ROOMS-13, D108). Every name here is invented.
-import { NO_ERRORS, clearField, fieldAria, hasErrors, summaryWords, firstInError, isEmail, emailError, lengthOf, clip, keepLength } from 'c/kvellFieldErrors';
+import { NO_ERRORS, clearField, fieldAria, hasErrors, summaryWords, firstInError, isEmail, emailError, lengthOf, clip } from 'c/kvellFieldErrors';
 
 const NAP = ['napStart', 'napEnd'];
 
@@ -80,50 +80,13 @@ describe('TEACH-6 ACCESS-36 one email check, each field its own length', () => {
     });
 });
 
-// Rust-plan follow-up 17: the browser's maxlength counts an emoji as two, so a field stopped at half.
+// Rust-plan follow-up 17: an emoji was counted as two, so a field stopped at half.
 describe('SHOW-178 a field\'s limit is counted as Salesforce counts, an emoji as one', () => {
     const SEED = '\u{1F331}';
-    const field = (value, max, tag = 'input') => {
-        const f = document.createElement(tag);
-        f.dataset.max = String(max);
-        f.value = value;
-        f.addEventListener('beforeinput', keepLength);
-        document.body.appendChild(f);
-        f.setSelectionRange(value.length, value.length);
-        return f;
-    };
-    const put = (f, data, inputType = 'insertText', more = {}) => {
-        const e = new InputEvent('beforeinput', { data, inputType, cancelable: true, ...more });
-        f.dispatchEvent(e);
-        return e.defaultPrevented;
-    };
-    afterEach(() => {
-        document.body.innerHTML = '';
-    });
 
     test('lengthOf and clip count an emoji as one, and clip never cuts one in half', () => {
         expect([lengthOf(SEED.repeat(3)), lengthOf('abc'), lengthOf(null)]).toEqual([3, 3, 0]);
         expect([clip(`a${SEED}b`, 2), clip('abc', 5), clip(SEED.repeat(4), 0)]).toEqual([`a${SEED}`, 'abc', '']);
-    });
-
-    test('typing stops at the limit, an emoji taking one place', () => {
-        const f = field(`a${SEED}`, 3);
-        expect(put(f, SEED)).toBe(false);
-        const full = field(`ab${SEED}`, 3);
-        expect([put(full, 'c'), put(full, SEED), full.value]).toEqual([true, true, `ab${SEED}`]);
-        full.setSelectionRange(0, 2);
-        expect(put(full, SEED)).toBe(false);
-        expect([put(full, null, 'deleteContentBackward'), put(full, 'x', 'insertCompositionText')]).toEqual([false, false]);
-    });
-
-    test('a paste that only partly fits keeps the part that fits, as maxlength did, and says so to the screen', () => {
-        const f = field('a', 3);
-        const typed = jest.fn();
-        f.addEventListener('input', typed);
-        expect(put(f, `x${SEED}yz`, 'insertFromPaste')).toBe(true);
-        expect([f.value, typed.mock.calls.length]).toEqual([`ax${SEED}`, 1]);
-        const lines = field('ab', 2, 'textarea');
-        expect([put(lines, null, 'insertLineBreak'), lines.value]).toEqual([true, 'ab']);
     });
 
     test('the email check counts the same way', () => {

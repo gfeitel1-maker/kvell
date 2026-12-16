@@ -58,7 +58,7 @@ public with sharing class KvellTimeOffForm {
         Answer check = new Answer('check');
         String address = email == null ? '' : email.trim().toLowerCase();
         if (address == '') check.errors.put('email', 'Enter your email address.');
-        else if (address.length() > MAX_EMAIL || !ADDRESS_SHAPE.matcher(address).matches()) {
+        else if (address.codePointCount(0, address.length()) > MAX_EMAIL || !ADDRESS_SHAPE.matcher(address).matches()) {
             check.errors.put('email', 'Enter an email address like name@example.org.');
         }
 
@@ -88,7 +88,7 @@ public with sharing class KvellTimeOffForm {
         }
 
         String text = note == null ? '' : CONTROL.matcher(note).replaceAll('').trim();
-        // Counted as the page counts, and as Salesforce's fields do: an emoji is one character (length() counts two).
+        // SHOW-178: counted as the page counts, and as Salesforce's fields do: an emoji is one character (length() counts two).
         if (text.codePointCount(0, text.length()) > MAX_NOTE) check.errors.put('note', 'Keep the note to ' + MAX_NOTE + ' characters.');
         if (!check.errors.isEmpty()) return check;
 

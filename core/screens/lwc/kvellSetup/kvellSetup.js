@@ -10,7 +10,7 @@ import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldRea
 import { NO_SESSION, arrive, say, inSlot, withAway, hearAway, failedAway, moved } from 'c/kvellEditorSession';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, merge, aboutFor, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';
-import { NO_ERRORS, hasErrors, summaryWords, emailError, keepLength, lengthOf } from 'c/kvellFieldErrors';
+import { NO_ERRORS, hasErrors, summaryWords, emailError, lengthOf } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
 
@@ -18,6 +18,7 @@ let locationTokens = 0; // each location added's own token, so only the answer t
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
 const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
+const NAME_MAX = 80; // a location's name, as a Salesforce record name holds (SHOW-178)
 const KVELL_EMAIL_LENGTH = 255; // the center's Kvell_Email__c is Text(255)
 // Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
 // the list of screens, the Time off screen and the home to take them; offered before then, renaming
@@ -126,7 +127,6 @@ const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
  * or { type: 'removeRecord', kind: 'specialDay', id, token }; each is answered through `saved`.
  */
 export default class KvellSetup extends LightningElement {
-    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     @api today;
     @api from = ''; // SETUP-109: the first day of a new school year being prepared (the frame holds it), or ''
     @api history; // Setup's History section's entries, from whatever holds the records (R16, D151)
@@ -833,8 +833,9 @@ export default class KvellSetup extends LightningElement {
         if (this.locationToken) return;
         const name = this.newLocation.trim();
         const taken = this.isLocation(name) || sameName(this.source?.center?.name, name);
-        if (!name || taken) {
-            this.locationError = name ? this.alreadyCalled(name) : `Give the ${word('location', this.words)} a name.`;
+        const long = lengthOf(name) > NAME_MAX;
+        if (!name || taken || long) {
+            this.locationError = !name ? `Give the ${word('location', this.words)} a name.` : long ? `Use ${NAME_MAX} characters or fewer.` : this.alreadyCalled(name);
             this.focusAfter = '.new-location';
             return;
         }
@@ -851,6 +852,7 @@ export default class KvellSetup extends LightningElement {
         const typedZone = d.timeZone.trim();
         const timeZone = canonicalTimeZone(typedZone);
         if (!name) errors.name = 'Give the center a name.';
+        else if (lengthOf(name) > NAME_MAX) errors.name = `Use ${NAME_MAX} characters or fewer.`;
         // Two of one name couldn't be told apart; one named so already never blocks the section.
         else if (!sameName(this.source?.center?.name, name) && this.isLocation(name)) errors.name = this.alreadyCalled(name);
         const openProblem = timeProblem(d.openTime);

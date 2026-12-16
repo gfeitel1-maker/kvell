@@ -13,7 +13,7 @@ import { start, resume, keptOf, madeFrom, typed, finish, answer, cancel, follow,
 import { NO_SESSION, arrive, say, sayDone, inSlot, withAway, hearAway, failedAway, moved } from 'c/kvellEditorSession';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, merge, aboutFor, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
-import { NO_ERRORS, hasErrors, summaryWords, keepLength } from 'c/kvellFieldErrors';
+import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
 import { FILE_KEY } from 'c/kvellCalendarFileDrop';
@@ -77,7 +77,6 @@ function markOf(days) {
  * (the days from a file), each answered through `saved`; `navigate` { screen: 'setup' }.
  */
 export default class KvellSchoolYear extends LightningElement {
-    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     @api today;
     _words;
     source;

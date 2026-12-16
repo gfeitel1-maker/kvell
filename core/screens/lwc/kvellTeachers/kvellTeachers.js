@@ -10,7 +10,7 @@ import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, merge, i
 import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved, failedAway } from 'c/kvellEditorSession';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
-import { summaryWords, firstInError, fieldAria, emailError, keepLength, lengthOf } from 'c/kvellFieldErrors';
+import { summaryWords, firstInError, fieldAria, emailError, lengthOf } from 'c/kvellFieldErrors';
 import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 import { teachersSummary, listed } from 'c/kvellSummary';
 import { plain } from 'c/kvellSearch';
@@ -100,7 +100,6 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  * part way leaves the old schedule standing); `navigate` { screen: 'teacher', teacherId }.
  */
 export default class KvellTeachers extends LightningElement {
-    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     // session (kvellEditorSession): the chosen teacher's editor, the open block form's in its slot
     // `block`, the saves of editors closed while they waited, and the one status line, which says
     // "Saving…" while either editor waits and a failure until it is dealt with (SHOW-134). `teacher`,

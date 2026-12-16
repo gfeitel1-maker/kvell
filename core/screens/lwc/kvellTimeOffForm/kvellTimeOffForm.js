@@ -3,7 +3,7 @@
 /** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
 import { word } from 'c/kvellWords';
-import { keepLength, lengthOf } from 'c/kvellFieldErrors';
+import { lengthOf } from 'c/kvellFieldErrors';
 
 /**
  * The teacher's time-off form (D65, docs/protocol/form.md): a public page with no login. It loads
@@ -118,7 +118,6 @@ export function checkForm(form, today) {
 const EMPTY = Object.freeze({ email: '', kind: '', firstDay: '', lastDay: '', wholeDay: true, start: '', end: '', note: '', extra: '' });
 
 export default class KvellTimeOffForm extends LightningElement {
-    keepLength = keepLength; // each field's limit, counted as Salesforce counts (keepLength)
     /**
      * (request) => Promise<{ outcome, errors }>: sends one request (KvellTimeOffForm.send).
      * @type {((request: SentRequest) => Promise<SendAnswer | null | undefined>) | undefined}

@@ -20,7 +20,7 @@
                 <p class="kv-label">{chosenCounts}</p>
                 <div class="kv-field">
                     <label for="file-name">{nameLabel}</label>
-                    <input id="file-name" class="kv-input" value={name} data-max="80" onbeforeinput={keepLength} disabled={isOpening} aria-required="true" aria-invalid={nameInvalid} aria-describedby={nameDescribed} oninput={typeName} />
+                    <input id="file-name" class="kv-input" value={name} disabled={isOpening} aria-required="true" aria-invalid={nameInvalid} aria-describedby={nameDescribed} oninput={typeName} />
                     <span lwc:if={nameError} id="file-name-error" class="kv-error">{nameError}</span>
                 </div>
                 <div class="kv-actions">

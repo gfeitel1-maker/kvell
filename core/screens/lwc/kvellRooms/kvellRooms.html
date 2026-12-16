@@ -78,7 +78,7 @@
                 <p lwc:if={hasErrors} class="kv-error" aria-live="polite">{errorSummary}</p>
                 <div class="kv-field">
                     <label for="field-name">{fields.name.label}</label>
-                    <input id="field-name" class="kv-input" type="text" aria-required="true" data-max="80" onbeforeinput={keepLength} data-field="name" value={fields.name.value}
+                    <input id="field-name" class="kv-input" type="text" aria-required="true" data-field="name" value={fields.name.value}
                         aria-invalid={fields.name.invalid} aria-describedby={fields.name.describedBy} oninput={edit} onchange={finishField} />
                     <span lwc:if={fields.name.error} class="kv-error" id={fields.name.errorId}>{fields.name.error}</span>
                 </div>

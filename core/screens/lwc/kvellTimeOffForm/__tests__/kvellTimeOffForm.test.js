@@ -1,5 +1,5 @@
 import { createElement } from 'lwc';
-import KvellTimeOffForm, { checkForm, PROBLEMS, MAX_NOTE } from 'c/kvellTimeOffForm';
+import KvellTimeOffForm, { checkForm, PROBLEMS } from 'c/kvellTimeOffForm';
 import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
 import { isKvellField, labelOf, shownError } from 'kvell-test/fieldDriver';
 
@@ -80,7 +80,7 @@ describe('FORM-1 the form asks only what a request needs', () => {
             'Your email (required)', 'First day (required)', 'Last day', 'From', 'To', 'Note for the office'
         ]);
         expect($(el, 'legend').textContent).toBe('What kind (required)');
-        expect($(el, '[data-field="note"]').dataset.max).toBe(String(MAX_NOTE));
+        expect($(el, '[data-field="note"]').hasAttribute('maxlength')).toBe(false); // SHOW-178: checked on save
     });
 
     test('FORM-21 the kinds stay sick, vacation and other, never the center\'s reason list, and the page takes no center data', async () => {

@@ -401,7 +401,7 @@ describe('a teacher\'s details', () => {
         const name = $(el, '[data-field="name"]');
         const email = $(el, '[data-field="email"]');
         const mobile = $(el, '[data-field="mobile"]');
-        expect([name.dataset.max, email.dataset.max, mobile.dataset.max]).toEqual(['80', '80', '40']);
+        expect([name, email, mobile].map((f) => f.hasAttribute('maxlength'))).toEqual([false, false, false]); // SHOW-178: checked on save
         await type(el, '[data-field="name"]', 'N'.repeat(81));
         await type(el, '[data-field="email"]', `${'e'.repeat(70)}@example.org`);
         await type(el, '[data-field="mobile"]', '5'.repeat(41));
