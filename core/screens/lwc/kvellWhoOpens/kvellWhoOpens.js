@@ -13,6 +13,16 @@ const FIXED = ['overseer', 'other']; // who open it whatever is chosen
 const NOT_SAVED = "That change wasn't saved.";
 
 /**
+ * A change, said as what it does: "Letting Jordan Example open it".
+ * @param {Makes} makes
+ * @returns {string}
+ */
+function whatItDoes(makes) {
+    if (makes.id) return makes.opens ? `Letting ${makes.name} open it` : `Stopping ${makes.name} opening it`;
+    return makes.everyone ? 'Opening it to every Kvell admin' : 'Letting only the people chosen open it';
+}
+
+/**
  * Setup's "Who can open this location" (SETUP-100, SETUP-101), for the location shown. An overseer
  * changes it, each change saved at once, but opening it to every Kvell admin, which takes a press of a
  * button saying so (SETUP-102); anyone else only reads it. Salesforce enforces both.
@@ -26,16 +36,17 @@ const NOT_SAVED = "That change wasn't saved.";
  * @typedef {{ id: Id, name: string, opens?: boolean, how?: string | null }} Person a person as whoCanOpen answers: `how` they open it ('overseer', 'owner', 'chosen', 'gone', 'other'), or null
  * @typedef {{ everyone: boolean, canChange: boolean, more?: boolean, people: Person[], error?: undefined }} Ready
  * @typedef {Ready | { error: string, people?: undefined, everyone?: undefined, canChange?: undefined, more?: undefined }} Access
- * @typedef {{ everyone: boolean, id?: undefined, opens?: undefined } | { id: Id, opens: boolean, everyone?: undefined }} Makes what a change waiting makes it
+ * @typedef {{ everyone: boolean, id?: undefined, opens?: undefined, name?: undefined } | { id: Id, opens: boolean, name: string, everyone?: undefined }} Makes what a change waiting makes it
  * @typedef {{ token: string, ok: boolean, error?: string }} Saved
+ * @typedef {{ what: string, ok: boolean, words: string }} Answered a change answered while others were waiting with it: what it was, in words, and the refusal's own
  */
 export default class KvellWhoOpens extends LightningElement {
     /** @type {Access | undefined} */
     @api access;
     /** @type {Record<string, string> | undefined} */
     @api words;
-    status = '';
-    refused = '';
+    /** @type {Answered[]} */
+    answered = []; // the changes answered since the admin last changed it with nothing waiting (SETUP-101)
     asking = false; // opening it to every Kvell admin, chosen and not yet pressed
     /** @type {Record<string, Makes>} */
     waiting = {}; // what each change sent and not yet answered makes it: { token: { everyone } or { id, opens } }
@@ -54,12 +65,28 @@ export default class KvellWhoOpens extends LightningElement {
     set saved(value) {
         this._saved = value;
         if (!value || !(value.token in this.waiting)) return;
-        const { [value.token]: answered, ...rest } = this.waiting; // eslint-disable-line no-unused-vars
+        const { [value.token]: makes, ...rest } = this.waiting;
         this.waiting = rest;
-        // SETUP-101: a refusal is always said. One with no words of its own keeps an earlier refusal's
-        // words, or says the change wasn't saved, which is true of every refusal.
-        if (!value.ok) this.refused = value.error || this.refused || NOT_SAVED;
-        this.status = Object.keys(rest).length ? 'Saving…' : value.ok && !this.refused ? 'Saved.' : '';
+        this.answered = [...this.answered, { what: whatItDoes(makes), ok: value.ok, words: value.ok ? '' : value.error || '' }];
+    }
+
+    /**
+     * SETUP-101: what happened, said true of each change. One change: its refusal's own words, or with
+     * none "That change wasn't saved."; then "Saved." once it is. Several answered together: each refusal
+     * named by what it was ("Letting Jordan Example open it wasn't saved."), its own words after it, and,
+     * once none is waiting, what did save named too, so a refusal never reads as true of all of them.
+     */
+    get refusals() {
+        const refused = this.answered.filter((a) => !a.ok);
+        if (this.answered.length === 1 && refused.length) return [refused[0].words || NOT_SAVED];
+        return refused.map((a) => (a.words ? `${a.what}: ${a.words}` : `${a.what} wasn't saved.`));
+    }
+
+    get status() {
+        if (Object.keys(this.waiting).length) return 'Saving…';
+        const saved = this.answered.filter((a) => a.ok);
+        if (!saved.length) return '';
+        return saved.length === this.answered.length ? 'Saved.' : saved.map((a) => `${a.what} was saved.`).join(' ');
     }
 
     get isReady() {
@@ -71,7 +98,7 @@ export default class KvellWhoOpens extends LightningElement {
     }
 
     get problem() {
-        return this.refused || this.access?.error || '';
+        return this.refusals.join(' ') || this.access?.error || '';
     }
 
     get title() {
@@ -163,7 +190,7 @@ export default class KvellWhoOpens extends LightningElement {
         // Every box is drawn from the people read (inside isReady), so the person is there.
         const { name } = /** @type {Person} */ (/** @type {Ready} */ (this.access).people.find((p) => p.id === id));
         const opens = event.target.checked;
-        this.send(opens ? { add: { id, name } } : { remove: { id, name } }, { id, opens });
+        this.send(opens ? { add: { id, name } } : { remove: { id, name } }, { id, opens, name });
     }
 
     /**
@@ -172,9 +199,9 @@ export default class KvellWhoOpens extends LightningElement {
      */
     send(what, makes) {
         const token = `who-${++tokens}`;
+        // A change made with nothing waiting starts afresh; one made while others wait is said with them.
+        if (!Object.keys(this.waiting).length) this.answered = [];
         this.waiting = { ...this.waiting, [token]: makes };
-        this.refused = '';
-        this.status = 'Saving…';
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'whoOpens', ...what, token } } }));
     }
 }
