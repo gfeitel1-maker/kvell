@@ -740,12 +740,16 @@ describe('a teacher\'s details', () => {
         const saved = listen(el, 'save');
         await choose(el, 't-ana');
         const email = () => $(el, '[data-field="email"]');
-        for (const bad of ['ana,lee@example.org', 'ana(x)@example.org', 'ana@example.org.', 'ana..lee@example.org', '.ana@example.org', 'ana.@example.org', 'ana@-example.org', 'ana@example.o', 'ana@example']) {
+        for (const bad of ['ana,lee@example.org', 'ana(x)@example.org', 'ana@example.org.', '.ana@example.org', 'ana@-example.org', 'ana@exa_mple.org', 'ana@example']) {
             await type(el, '[data-field="email"]', bad);
             expect([bad, email().getAttribute('aria-invalid')]).toEqual([bad, 'true']);
         }
         expect(saved).not.toHaveBeenCalled();
-        await type(el, '[data-field="email"]', "o'brien+tag@mail.example-school.org");
+        // Salesforce takes these (tried on its org, rust-plan follow-up 11), so Kvell does too.
+        for (const good of ["o'brien+tag@mail.example-school.org", 'ana..lee@example.org', 'ana.@example.org', 'ana@example.o']) {
+            await type(el, '[data-field="email"]', good);
+            expect([good, email().getAttribute('aria-invalid')]).toEqual([good, 'false']);
+        }
         expect(changes(saved)[0].record.email).toBe("o'brien+tag@mail.example-school.org");
     });
 

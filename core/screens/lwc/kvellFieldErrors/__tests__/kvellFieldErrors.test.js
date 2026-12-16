@@ -54,11 +54,18 @@ describe('TEACH-6 ACCESS-36 one email check, each field its own length', () => {
         ['kvell_requests@abc123.example.apex.salesforce.com', true],
         ['ana@example', false],
         ['.ana@example.org', false],
-        ['ana..b@example.org', false],
         ['ana@-example.org', false],
-        ['ana@example.o', false],
-        ['ana@example.org1', false],
-        ['ana at example.org', false]
+        ['ana@example-.org', false],
+        ['ana@example..org', false],
+        ['ana@example.org.', false],
+        ['ana@exa_mple.org', false],
+        ['ana at example.org', false],
+        // Salesforce keeps these too (tried on its org, rust-plan follow-up 11): Kvell is never stricter.
+        ['ana..b@example.org', true],
+        ['ana.@example.org', true],
+        ['ana@example.o', true],
+        ['ana@example.org1', true],
+        ['ana@123.45.67.89', true]
     ])('%s is shaped as an address: %s', (text, shaped) => {
         expect(isEmail(text)).toBe(shaped);
     });

@@ -86,12 +86,13 @@ export function firstInError(order, errors) {
     return (order ?? []).find((key) => errors?.[key]) ?? null;
 }
 
-// Close to what Salesforce's Email field takes: letters, digits and the usual symbols before the @,
-// with no leading, trailing or doubled dots; domain labels of letters, digits and inner hyphens; a
-// top-level domain of two or more letters. One rule for every address Kvell keeps (a teacher's, Kvell's own).
-const LOCAL = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
+// What Salesforce's Email field keeps, as tried on its org (rust-plan follow-up 11), so Kvell is never
+// stricter: letters, digits, dots and the usual symbols before the @, not starting with a dot; then two
+// or more labels of letters, digits and inner hyphens, split by single dots (a last one of digits, or of
+// one letter, too). One rule for every address Kvell keeps (a teacher's, Kvell's own).
+const LOCAL = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-][A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]*";
 const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?';
-const EMAIL = new RegExp(`^${LOCAL}(?:\\.${LOCAL})*@(?:${LABEL}\\.)+[A-Za-z]{2,}$`);
+const EMAIL = new RegExp(`^${LOCAL}@${LABEL}(?:\\.${LABEL})+$`);
 
 /**
  * @param {unknown} text

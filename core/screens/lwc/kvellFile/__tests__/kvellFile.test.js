@@ -1,6 +1,6 @@
 // The Kvell file (docs/protocol/file.md): saved from one Kvell, read, opened in another, and checked.
 // Salesforce is the in-memory door over invented centers.
-import { saveFile, readFile, openFile, fileWork, FIELD_LIMITS } from 'c/kvellFile';
+import { saveFile, readFile, openFile, fileWork, FIELD_LIMITS, SALESFORCE_RULES } from 'c/kvellFile';
 import { toRecordFields } from 'c/kvellRecords';
 import { memoryDoor } from 'kvell-door/memoryDoor';
 import { recordsOf } from 'kvell-test/asRecords';
@@ -181,6 +181,140 @@ describe('FILE-4 reading a Kvell file', () => {
         ['a name with a colon, as links are named', (f) => (f.records.messageTemplates[0].ref = 'rooms-1:ageGroups-1')]
     ])('FILE-4 %s is refused whole', async (name, change) => {
         expect(await broken(change)).toThrow(DAMAGED);
+    });
+
+    // FILE-4 (follow-up 11): what Salesforce requires of a record, and its own validation rules, are
+    // checked before anything is saved too. Each case read whole before, and then stopped the open part
+    // way on Salesforce, while this computer's door brought the record in as it was.
+    const room = (f) => f.records.rooms[0].ref;
+    const ageGroup = (f) => f.records.ageGroups[0].ref;
+    test.each([
+        ['an absence with no date', (f) => delete f.records.absences[0].date],
+        ['an absence with no teacher', (f) => delete f.records.absences[0].teacherId],
+        ['an absence with a start and no end', (f) => Object.assign(f.records.absences[0], { start: '09:00', end: null })],
+        ['an absence ending before it starts', (f) => Object.assign(f.records.absences[0], { start: '10:00', end: '09:00' })],
+        ['an absence time not on five minutes', (f) => Object.assign(f.records.absences[0], { start: '09:03', end: '10:00' })],
+        ['a ratio of 0', (f) => (f.records.ageGroups[0].childrenPerTeacher = 0)],
+        ['a nap-time ratio of 0', (f) => (f.records.ageGroups[0].napChildrenPerTeacher = 0)],
+        ['an age group with no ratio', (f) => delete f.records.ageGroups[0].childrenPerTeacher],
+        ['a room with no child count', (f) => delete f.records.rooms[0].childCount],
+        ['a room with fewer than no children', (f) => (f.records.rooms[0].childCount = -1)],
+        ['a room\'s nap with a start and no end', (f) => Object.assign(f.records.rooms[0], { napStart: '12:00', napEnd: null })],
+        ['a room\'s nap ending before it starts', (f) => Object.assign(f.records.rooms[0], { napStart: '13:00', napEnd: '12:00' })],
+        ['a room\'s nap not on five minutes', (f) => Object.assign(f.records.rooms[0], { napStart: '12:01', napEnd: '13:00' })],
+        ['a room\'s hours not on five minutes', (f) => Object.assign(f.records.rooms[0], { openTime: '07:00', closeTime: '17:59' })],
+        ['a room closing before it opens', (f) => Object.assign(f.records.rooms[0], { openTime: '09:00', closeTime: '08:00' })],
+        ['a teacher with no role', (f) => delete f.records.teachers[0].role],
+        ['a request with no source', (f) => delete f.records.requests[0].source],
+        ['a request with no status', (f) => delete f.records.requests[0].status],
+        ['a usual block with no kind', (f) => delete f.records.usualBlocks[0].kind],
+        ['a usual block with no teacher', (f) => delete f.records.usualBlocks[0].teacherId],
+        ['a usual block with no start', (f) => delete f.records.usualBlocks[0].start],
+        ['a usual block ending when it starts', (f) => Object.assign(f.records.usualBlocks[0], { start: '09:00', end: '09:00' })],
+        ['a usual block not on five minutes', (f) => Object.assign(f.records.usualBlocks[0], { start: '09:00', end: '09:58' })],
+        ['a room block with no room', (f) => Object.assign(f.records.usualBlocks[0], { kind: 'room', roomId: null })],
+        ['a break with a room', (f) => Object.assign(f.records.usualBlocks[0], { kind: 'break', roomId: room(f) })],
+        ['a usual block until before it is from', (f) => Object.assign(f.records.usualBlocks[0], { effectiveFrom: '2026-12-10', effectiveUntil: '2026-12-09' })],
+        ['a weekly block with no weekday', (f) => Object.assign(f.records.usualBlocks[0], { repeats: 'weekly', weekday: null })],
+        ['a block with no repeat and no weekday', (f) => Object.assign(f.records.usualBlocks[0], { repeats: null, weekday: null })],
+        ['a block on chosen dates with none', (f) => Object.assign(f.records.usualBlocks[0], { repeats: 'dates', dates: [] })],
+        ['a special program with no start', (f) => delete f.records.programs[0].start],
+        ['a special program ending before it starts', (f) => Object.assign(f.records.programs[0], { start: '12:00', end: '09:00' })],
+        ['a special program not on five minutes', (f) => Object.assign(f.records.programs[0], { start: '09:00', end: '12:02' })],
+        ['a special program with a room and a place', (f) => Object.assign(f.records.programs[0], { roomId: room(f), place: 'Gym' })],
+        ['a special program with neither room nor place', (f) => Object.assign(f.records.programs[0], { roomId: null, place: '' })],
+        ['a special program needing staff and an age group\'s ratio', (f) => Object.assign(f.records.programs[0], { staffNeeded: 2, ageGroupId: ageGroup(f), childCount: 10 })],
+        ['a special program by ratio with no children', (f) => Object.assign(f.records.programs[0], { staffNeeded: null, ageGroupId: ageGroup(f), childCount: 0 })],
+        ['a special program\'s day with no date', (f) => delete f.records.programDays[0].date],
+        ['a special program\'s day with no program', (f) => delete f.records.programDays[0].programId],
+        ['a special program\'s day ending before it starts', (f) => Object.assign(f.records.programDays[0], { start: '12:00', end: '11:00' })],
+        ['a special program\'s day not on five minutes', (f) => Object.assign(f.records.programDays[0], { start: '09:07', end: '11:00' })],
+        ['a special program\'s day repeating until its own date', (f) => (f.records.programDays[0].repeatUntil = f.records.programDays[0].date)],
+        ['a cover with no date', (f) => delete f.records.covers[0].date],
+        ['a cover with no teacher', (f) => delete f.records.covers[0].teacherId],
+        ['a cover with no end', (f) => delete f.records.covers[0].end],
+        ['a cover with neither room nor program', (f) => Object.assign(f.records.covers[0], { roomId: null, programId: null })],
+        ['a cover with a room and a program', (f) => (f.records.covers[0].roomId = room(f))],
+        ['a cover ending before it starts', (f) => Object.assign(f.records.covers[0], { start: '12:00', end: '09:00' })],
+        ['a cover not on five minutes', (f) => Object.assign(f.records.covers[0], { start: '09:00', end: '11:11' })],
+        ['a special day with no date', (f) => delete f.records.specialDays[0].date],
+        ['a closed special day with hours', (f) => Object.assign(f.records.specialDays[0], { closed: true, openTime: '09:00', closeTime: '12:00' })],
+        ['an open special day with no hours', (f) => Object.assign(f.records.specialDays[0], { closed: false, openTime: null, closeTime: null })],
+        ['a special day closing before it opens', (f) => Object.assign(f.records.specialDays[0], { closed: false, openTime: '12:00', closeTime: '09:00' })],
+        ['a special day\'s hours not on five minutes', (f) => Object.assign(f.records.specialDays[0], { closed: false, openTime: '09:00', closeTime: '12:04' })],
+        ['a special day repeating until before its date', (f) => (f.records.specialDays[0].repeatUntil = '2026-12-01')],
+        ['a room marked fine with no date', (f) => delete f.records.overrides[0].date],
+        ['a room marked fine with no room', (f) => delete f.records.overrides[0].roomId],
+        ['a room marked fine with no start', (f) => delete f.records.overrides[0].start],
+        ['a room marked fine ending before it starts', (f) => Object.assign(f.records.overrides[0], { start: '10:00', end: '09:00' })],
+        ['a room marked fine not on five minutes', (f) => Object.assign(f.records.overrides[0], { start: '09:00', end: '09:31' })],
+        ['a message with no status', (f) => delete f.records.messages[0].status],
+        ['a message with no teacher', (f) => delete f.records.messages[0].teacherId],
+        ['the center closing when it opens', (f) => Object.assign(f.records.center, { openTime: '09:00', closeTime: '09:00' })],
+        ['the center\'s hours not on five minutes', (f) => Object.assign(f.records.center, { openTime: '07:02', closeTime: '18:00' })]
+    ])('FILE-4 %s, which Salesforce refuses, is refused whole', async (name, change) => {
+        expect(await broken(change)).toThrow(DAMAGED);
+    });
+
+    test('FILE-4 what Salesforce\'s objects require is the check\'s: each required field and validation rule of a record a file brings in', () => {
+        const fs = require('fs');
+        const path = require('path');
+        const objects = path.join(__dirname, '../../../../../salesforce/force-app/main/default/objects');
+        const KIND = { center: 'center', ageGroups: 'ageGroup', rooms: 'room', teachers: 'teacher', requests: 'request', usualBlocks: 'usualBlock', absences: 'absence', programs: 'program', programDays: 'programDay', covers: 'cover', specialDays: 'specialDay', overrides: 'override', messages: 'message', messageTemplates: 'messageTemplate', calendarEvents: 'calendarEvent' };
+        for (const [list, kind] of Object.entries(KIND)) {
+            const { apiName } = toRecordFields(kind, {});
+            const { needs = [], rules = {} } = SALESFORCE_RULES[list] ?? {};
+            const folder = path.join(objects, apiName, 'validationRules');
+            const named = fs.existsSync(folder) ? fs.readdirSync(folder).map((f) => f.replace('.validationRule-meta.xml', '')) : [];
+            expect([apiName, Object.keys(rules).sort()]).toEqual([apiName, named.sort()]);
+            // A record's location is the door's to set (Center__c), never the file's.
+            const required = fs.readdirSync(path.join(objects, apiName, 'fields'))
+                .filter((file) => /<required>true<\/required>|<type>MasterDetail<\/type>/.test(fs.readFileSync(path.join(objects, apiName, 'fields', file), 'utf8')))
+                .map((file) => file.replace('.field-meta.xml', ''))
+                .filter((name) => name !== 'Center__c');
+            const written = needs.map((field) => Object.keys(toRecordFields(kind, { [field]: null }).fields)[0]);
+            expect([apiName, [...written].sort()]).toEqual([apiName, required.sort()]);
+        }
+    });
+
+    test('FILE-4 a name\'s length is counted as Salesforce counts it: 80 emoji fit, 81 don\'t (confirmed on the org)', async () => {
+        const smile = String.fromCodePoint(0x1f600);
+        expect(await broken((f) => (f.records.teachers[0].name = smile.repeat(81)))).toThrow(DAMAGED);
+        const file = copy((await saved()).file);
+        file.records.teachers[0].name = smile.repeat(80);
+        file.records.absences[0].reason = `${'a'.repeat(79)}${smile}`;
+        const read = readFile(JSON.stringify(file));
+        expect([read.records.teachers[0].name === smile.repeat(80), read.records.absences[0].reason.endsWith(smile)]).toEqual([true, true]);
+    });
+
+    // As the org was found to keep them: Salesforce takes each of these (a dry run, follow-up 11).
+    test.each(['a..b@example.org', 'a.@example.org', '-a@example.org', 'a@b.c', 'a@example.123', 'a@example.c1', 'a@123.45.67.89', 'a@xn--4ca.org', `${'x'.repeat(65)}@example.org`, `a@${'x'.repeat(64)}.org`, 'a@ex--ample.org'])(
+        'FILE-4 a teacher\'s email Salesforce takes reads: %s',
+        async (email) => {
+            const file = copy((await saved()).file);
+            file.records.teachers[0].email = email;
+            expect(readFile(JSON.stringify(file)).records.teachers[0].email).toBe(email);
+        }
+    );
+
+    // And refuses.
+    test.each(['a@localhost', '.a@example.org', 'a@-example.org', 'a@example-.org', 'a@example..org', 'a@example.org.', 'a@exa_mple.org', 'a@[1.2.3.4]', 'a b@example.org', 'a,b@example.org', 'a@@example.org', 'ä@example.org'])(
+        'FILE-4 a teacher\'s email Salesforce refuses is refused whole: %s',
+        async (email) => {
+            expect(await broken((f) => (f.records.teachers[0].email = email))).toThrow(DAMAGED);
+        }
+    );
+
+    test('FILE-4 an absence reason longer than an absence holds is left out of the center\'s list, and the open says so; the rest stay', async () => {
+        const smile = String.fromCodePoint(0x1f600);
+        const file = copy((await saved()).file);
+        file.records.center.absenceReasons = ['Sick', 'R'.repeat(81), smile.repeat(80), 'Family'];
+        const read = readFile(JSON.stringify(file));
+        expect(read.records.center.absenceReasons).toEqual(['Sick', smile.repeat(80), 'Family']);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), read, { name: 'New Example' });
+        expect(answer.report.problems).toEqual(['1 absence reason was longer than an absence holds (80 characters) and was left out.']);
+        expect(door.records.centers[0].Absence_Reasons__c).toBe(['Sick', smile.repeat(80), 'Family'].join('\n'));
     });
 
     test('FILE-4 a damaged file is refused before the location is made: nothing is saved, and the admin is told in plain words', async () => {

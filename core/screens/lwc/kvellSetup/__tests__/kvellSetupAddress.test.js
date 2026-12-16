@@ -71,8 +71,8 @@ describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup
         expect([input.getAttribute('aria-invalid'), described(el, input)[1]]).toEqual([
             'true', "Enter an email address like name@example.org."
         ]);
-        // The same shape a teacher's address must have (TEACH-6): no doubled dots, a top-level domain of letters.
-        for (const shapeless of ['kvell..requests@example.org', 'kvell@requests.example.1']) {
+        // The same shape a teacher's address must have (TEACH-6), as Salesforce takes it: no leading dot, no empty or hyphen-edged part.
+        for (const shapeless of ['.kvell@example.org', 'kvell@requests..example.org', 'kvell@-requests.example.org']) {
             await type(el, shapeless);
             await save(el);
             expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[1]).toBe("Enter an email address like name@example.org.");

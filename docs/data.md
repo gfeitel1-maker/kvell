@@ -32,8 +32,10 @@ log to none.
 The format and length every part keeps for a record's fields, as Salesforce's objects hold them, so a
 Kvell file is checked against one contract and refused the same way everywhere (`FIELD_LIMITS` in
 kvellFile; its test checks the table against the objects here). Only formats and lengths: a blank
-passes this check, and which fields a record needs, and Salesforce's own validation rules, aren't
-checked here. The screens and the import that write these fields keep the same limits.
+passes this check; which fields a record needs, and Salesforce's own validation rules, are the next
+section's. A text's length is counted as Salesforce counts it, each character once, an emoji too (an
+80-character name holds 80 emoji; tried on the org). The screens and the import that write these fields
+keep the same limits.
 
 - **Text:** every record's name, a special day's label, an absence's or request's reason, a request's
   kind and a program's place: 80 characters. A center's time zone: 60. A teacher's mobile: 40. A
@@ -55,6 +57,35 @@ checked here. The screens and the import that write these fields keep the same l
 - **Times** "HH:MM" within the day; **dates** real dates, "YYYY-MM-DD"; a message's sent time a date
   and time as Salesforce sends one ("2026-12-07T10:00:00.000+0000", or ending in Z), its offset at most
   14 hours either way.
+- **Email addresses** as Salesforce's Email field keeps them, tried on the org, so Kvell is never
+  stricter: letters, digits, dots and the usual symbols before the @, not starting with a dot; then two
+  or more parts of letters, digits and inner hyphens, split by single dots (a last part of digits, or of
+  one letter, too). Salesforce keeps a domain with other letters in its ASCII form (xn--), so a file
+  never holds one.
+- **The center's absence reasons:** each no longer than an absence's reason (80); a longer one, edited
+  straight in Salesforce, is left out when a file is read, and the check after opening says so.
+
+## What Salesforce requires (FILE-4)
+
+What Salesforce itself asks of a record a Kvell file brings in, checked with the file before anything
+is saved, the same on every part (`SALESFORCE_RULES` in kvellFile; its test checks it against each
+object's required fields and validation rules here). A file breaking any is refused whole.
+
+- **Required:** the center's open and close times, open weekdays and time zone; an age group's
+  children per teacher; a room's child count; a teacher's role; a request's source and status; a usual
+  block's teacher, kind, start and end; an absence's teacher and date; a special program's start and
+  end; a program day's program and date; a cover's teacher, date, start and end; a special day's date;
+  a room marked fine's room, date, start and end; a message's teacher and status.
+- **Times** on five minutes, and an end after its start, wherever a record has both (the center's and
+  a room's hours, a room's nap, a block, an absence, a special program and its days, a cover, a special
+  day's hours, a room marked fine). An absence's times, and a room's nap, both or neither.
+- **Ratios** at least 1 child per teacher (and at nap time, when set); a room's child count not below 0.
+- **A usual block:** a room block names a room, another kind none; weekly (or with no repeat, Salesforce's
+  default) it has a weekday, on chosen dates it has dates; its until not before its from.
+- **A special program:** a room or a place, not both; by an age group's ratio, a child count of at least
+  1 and no staff needed. Its days, and a special day, repeat until after their date.
+- **A cover:** a room or a special program, not both.
+- **A special day:** closed with no hours, or open with some.
 
 ## Locations (D119, D126, D128)
 
