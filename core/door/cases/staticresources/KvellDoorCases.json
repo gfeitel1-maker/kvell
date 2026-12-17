@@ -649,6 +649,34 @@
             "name": "DATA-47 a field the record doesn't have is refused",
             "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Shoe_Size__c": "9" } }] },
             "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a yes or no sent as the word true saves as yes",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Active__c": "true" } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Active__c": true } } }
+        },
+        {
+            "name": "DATA-47 a yes or no given any other word is refused, not saved as no",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Active__c": "maybe" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a whole number with decimals is refused, not kept or rounded",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": 2.5 } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a link to a record of the wrong kind is refused",
+            "change": { "label": "Added an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "r1", "Date__c": "2026-12-08" } }] },
+            "answer": { "ok": false, "kind": "refused" },
+            "counts": { "absences": 0 }
+        },
+        {
+            "name": "DATA-47 a link to no record at all is refused",
+            "change": { "label": "Added an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "zz", "Date__c": "2026-12-08" } }] },
+            "answer": { "ok": false, "kind": "refused" },
+            "counts": { "absences": 0 }
         }
     ]
 }

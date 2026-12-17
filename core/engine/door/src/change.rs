@@ -130,6 +130,7 @@ impl<H: Host> Door<H> {
             return refused("There was nothing to save.");
         }
         self.here = Value::Null;
+        self.field_fault = None;
         if steps[0].is_nullish() {
             return Err(Stop::Fault(TYPE_ERROR.into()));
         }
@@ -187,6 +188,7 @@ impl<H: Host> Door<H> {
         }
         let touched = list(touched.into_iter().map(obj).collect());
         self.stay(&touched, NOTHING)?; // what the steps took with them, too
+        self.field_refused()?; // DATA-47, once nothing else refuses the change
         let entry_id = self.log(
             label,
             change.get("area"),
@@ -389,7 +391,13 @@ impl<H: Host> Door<H> {
                 continue;
             }
             self.not_who_opens(o, &field, NOTHING)?;
-            fields.set(&field, Self::resolve(&value, made)?);
+            let value = Self::resolve(&value, made)?;
+            let value = if field == "Center__c" {
+                value // set by the keeper, whatever the change says (DATA-47)
+            } else {
+                self.checked(o, &field, &value)
+            };
+            fields.set(&field, value);
         }
         let centers = self.centers().len();
         // ACCESS-44: one added while another exists is kept to the people chosen; its adder owns it.
@@ -460,7 +468,8 @@ impl<H: Host> Door<H> {
             }
             self.not_who_opens(o, &field, NOTHING)?;
             before.set(&field, current.get(&field).or_else(Value::Null));
-            after.set(&field, Self::resolve(&value, made)?);
+            let value = Self::resolve(&value, made)?;
+            after.set(&field, self.checked(o, &field, &value));
         }
         self.write(list, &id, &after)?;
         Ok(entry(o, id, "update", label, obj(before), obj(after)))

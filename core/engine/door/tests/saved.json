@@ -217,7 +217,7 @@
             "name": "Twos 2",
             "fields": {
               "Child_Count__c": 10,
-              "Notes__c": "Moved"
+              "Display_Order__c": 2
             }
           },
           {
@@ -448,7 +448,7 @@
               "Name": "Twos 2",
               "Active__c": true,
               "Child_Count__c": 10,
-              "Notes__c": "Moved"
+              "Display_Order__c": 2
             }
           ],
           "roomAgeGroups": [
@@ -727,7 +727,7 @@
           "Name": "Twos 2",
           "Active__c": true,
           "Child_Count__c": 10,
-          "Notes__c": "Moved"
+          "Display_Order__c": 2
         },
         {
           "Name": "Robins",
@@ -927,11 +927,11 @@
             "name": "Twos 2",
             "before": {
               "Child_Count__c": 12,
-              "Notes__c": null
+              "Display_Order__c": null
             },
             "after": {
               "Child_Count__c": 10,
-              "Notes__c": "Moved"
+              "Display_Order__c": 2
             }
           },
           {
@@ -1308,7 +1308,7 @@
             "Name": "Twos 2",
             "Active__c": true,
             "Child_Count__c": 10,
-            "Notes__c": "Moved"
+            "Display_Order__c": 2
           },
           {
             "Name": "Robins",
@@ -1508,11 +1508,11 @@
               "name": "Twos 2",
               "before": {
                 "Child_Count__c": 12,
-                "Notes__c": null
+                "Display_Order__c": null
               },
               "after": {
                 "Child_Count__c": 10,
-                "Notes__c": "Moved"
+                "Display_Order__c": 2
               }
             },
             {
