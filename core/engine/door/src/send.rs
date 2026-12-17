@@ -8,8 +8,10 @@ use crate::change::answer_no;
 use crate::{Door, Host};
 
 /// How a message goes, for the place Kvell runs: { status, result } for one message and its teacher, or
-/// null to send it Kvell's own way (memoryDoor's `deliver`).
-pub type Deliver<'a> = &'a mut dyn FnMut(&Value, &Value) -> Value;
+/// null to send it Kvell's own way (memoryDoor's `deliver`). Err when that way failed (memoryDoor's
+/// `deliver` throwing): the send stops there and throws it, the messages before it kept as sent, with no
+/// history entry, as memoryDoor leaves them.
+pub type Deliver<'a> = &'a mut dyn FnMut(&Value, &Value) -> Result<Value, String>;
 
 impl<H: Host> Door<H> {
     /// Sends the messages `ids`, from `by`. Err (thrown) when `ids` isn't a list.
@@ -65,7 +67,7 @@ impl<H: Host> Door<H> {
                     .find("teachers", &m.get("Teacher__c"))
                     .unwrap_or_default();
                 let given = match deliver.as_mut() {
-                    Some(d) => d(&m, &teacher),
+                    Some(d) => d(&m, &teacher)?,
                     None => Value::Undefined,
                 };
                 let outcome = if !given.is_nullish() {

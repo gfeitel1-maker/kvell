@@ -87,6 +87,16 @@ jobs:
             echo "::error::core/screens/staticresources/kvellRules.resource is not what core/engine builds. Run npm run rules:build and commit it."
             exit 1
           fi
+      # Kvell on Cloudflare runs its record keeper from the build kept in the repository (core/door/kvellDoor.wasm,
+      # step 4's C), so it must be exactly what this source builds too.
+      - name: The record keeper Cloudflare runs is built from this source
+        run: |
+          cargo build -p kvell-door-wasm --release --target wasm32-unknown-unknown --locked
+          echo "kvell_door_wasm.wasm: $(wc -c < target/wasm32-unknown-unknown/release/kvell_door_wasm.wasm) bytes"
+          if ! cmp -s target/wasm32-unknown-unknown/release/kvell_door_wasm.wasm ../door/kvellDoor.wasm; then
+            echo "::error::core/door/kvellDoor.wasm is not what core/engine builds. Run npm run door:build and commit it."
+            exit 1
+          fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # One Node, so one set of language data (ICU) puts names in order as the recorded answers
@@ -95,6 +105,10 @@ jobs:
       - name: The page's side of the WebAssembly build
         working-directory: .
         run: node --no-warnings --test core/engine/wasm/engine.test.mjs
+      # Every door case through the record keeper as built, from JavaScript, as Cloudflare will run it.
+      - name: The record keeper's JavaScript side
+        working-directory: .
+        run: node --no-warnings --test core/door/rustDoor.test.mjs
       # Every case through the WebAssembly build, then 3,000 random made-up centers, from fixed seeds,
       # each answer held to the one the rules in JavaScript gave before they were removed (recorded.json,
       # compare.mjs says how). Any difference fails, printing how to run it again.

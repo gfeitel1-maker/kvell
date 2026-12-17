@@ -135,14 +135,14 @@ const NAMES = ['Birch', 'Maple', 'Oak', 'Robins', 'Bees', 'Twos 2', 'Ana Example
 const WORDS = [{}, {}, { location: 'site', cover: 'shift', messages: 'notes', message: 'note' }, { location: '  ' }];
 // What a step may make or change, by list. Covers are made only by a cover step (HIST-19), and are
 // changed only to see that refused; special programs, their days and age groups are removed with what
-// hangs off them, which is B3's (wiki/product/step4-plan.md), so B1 and B2's makers never remove them.
+// hangs off them (B3: ACT-68, ACT-75, ROOMS-47), as any record is.
 const PLAIN = {
     Kvell_Teacher__c: 'teachers', Kvell_Room__c: 'rooms', Kvell_Age_Group__c: 'ageGroups', Kvell_Absence__c: 'absences', Kvell_Usual_Block__c: 'usualBlocks',
     Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms', Kvell_Room_Age_Group__c: 'roomAgeGroups', Kvell_Override__c: 'overrides', Kvell_Request__c: 'requests',
     Kvell_Message__c: 'messages', Kvell_Daily_Count__c: 'dailyCounts', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays', Kvell_Message_Template__c: 'messageTemplates',
     Kvell_Calendar_Event__c: 'calendarEvents', Kvell_Center__c: 'centers', Kvell_Cover__c: 'covers'
 };
-const REMOVED_WITH_OTHERS = ['Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c']; // B3
+const REMOVED_WITH_OTHERS = []; // none since B3
 // The text fields an admin edits, by kind of record (their objects' field files), and what they are set to.
 const TEXT = {
     Kvell_Absence__c: ['Reason__c'], Kvell_Override__c: ['Note__c'], Kvell_Program__c: ['Place__c'], Kvell_Request__c: ['Text__c', 'From__c'],
@@ -367,9 +367,101 @@ function opening(c) {
     return { call: 'apply', by, args: [{ seen: c.door.now(), location: from, group, label: 'Opened a Kvell file', steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'center', fields: create }] }], kind: 'center' };
 }
 
+const TIMES = ['07:00', '09:00', '09:30', '10:00', '12:00', '13:00', '15:00', '18:00'];
+const ODD_TIMES = ['9:30', '24:00', '09:60', '09:30:00.000Z', '09:30:01', 930, ''];
+
+/** One cover step (ACT-7): a teacher in a room or a special program for a time, sometimes odd. */
+function coverStep(c, more = {}) {
+    const { r } = c;
+    const [a, b] = [r.pick(TIMES), r.pick(TIMES)];
+    const program = r.chance(0.25);
+    return {
+        op: 'cover',
+        teacherId: r.chance(0.97) ? c.idIn('teachers') : undefined,
+        ...(program ? { programId: c.idIn('programs') } : { roomId: c.idIn('rooms') }),
+        ...(r.chance(0.03) ? { roomId: c.idIn('rooms'), programId: c.idIn('programs') } : {}),
+        date: r.chance(0.97) ? date(r) : r.pick(['', '2026-13-45', '2026-0.5-07']),
+        start: r.chance(0.95) ? (a < b ? a : b) : r.pick(ODD_TIMES),
+        end: r.chance(0.95) ? (a < b ? b : '18:00') : r.pick(ODD_TIMES),
+        ...(r.chance(0.3) ? { ref: `c${r.int(0, 3)}` } : {}),
+        ...(r.chance(0.3) ? { name: r.pick(NAMES) } : {}),
+        ...more
+    };
+}
+
 /**
- * The makers of calls, each with how often it is chosen. B3 (covers, stand-ins, program days) adds its
- * own here when it lands, and lifts REMOVED_WITH_OTHERS.
+ * Someone in an absent teacher's place for a day (ACT-76 to ACT-82): the absence recorded (mostly the
+ * whole day), one or two covers standing in for them, then often another put in over it, some taken off,
+ * all taken off (Take out), and that undone; now and then the absence changes between.
+ */
+function standIn(c) {
+    const { r } = c;
+    const by = r.pick(Object.keys(USERS));
+    const absent = c.idIn('teachers');
+    const day = date(r);
+    const whole = r.chance(0.85);
+    const theirs = (d) => d.door.records.covers.filter((x) => x.Stands_In_For__c === absent && x.Date__c === day).map((x) => x.Id);
+    const inPlace = (d, who, start, end) => ({ call: 'apply', by, args: [change(d, { seen: d.door.now(), steps: [coverStep(d, { teacherId: who, date: day, start, end, standsInFor: d.r.chance(0.95) ? absent : d.idIn('teachers'), standInBlocks: d.r.chance(0.8) ? [] : [d.idIn('usualBlocks')] })] })] });
+    let takeOut = -1;
+    c.queue.push(
+        (d) => {
+            const who = d.idIn('teachers');
+            return { call: 'apply', by, args: [change(d, { seen: d.door.now(), steps: [coverStep(d, { teacherId: who, date: day, start: '07:00', end: '12:00', standsInFor: absent, standInBlocks: [] }), coverStep(d, { teacherId: who, date: day, start: '12:00', end: '18:00', standsInFor: absent, standInBlocks: [] })] })] };
+        },
+        ...(r.chance(0.5) ? [(d) => inPlace(d, d.idIn('teachers'), '09:00', '10:00')] : []),
+        ...(r.chance(0.2) ? [(d) => ({ call: 'apply', by: d.r.pick(Object.keys(USERS)), args: [change(d, { seen: d.door.now(), steps: [{ op: 'update', o: 'Kvell_Absence__c', id: d.door.records.absences.find((a) => a.Teacher__c === absent && a.Date__c === day)?.Id ?? 'a9', fields: { Start_Time__c: '08:00:00.000Z', End_Time__c: '09:00:00.000Z' } }] })] })] : []),
+        ...(r.chance(0.4) ? [(d) => ({ call: 'apply', by, args: [change(d, { seen: d.door.now(), steps: theirs(d).slice(0, 1).map((id) => ({ op: 'delete', o: 'Kvell_Cover__c', id })) })] })] : []),
+        (d) => {
+            takeOut = d.got.length;
+            return { call: 'apply', by, args: [change(d, { seen: d.door.now(), label: 'Took them out', area: 'Coverage', steps: theirs(d).map((id) => ({ op: 'delete', o: 'Kvell_Cover__c', id })) })] };
+        },
+        ...(r.chance(0.4) ? [(d) => inPlace(d, d.idIn('teachers'), '09:00', '10:00')] : []),
+        (d) => ({ call: 'apply', by: d.r.chance(0.9) ? by : d.r.pick(Object.keys(USERS)), args: [{ undo: d.got[takeOut]?.entryId ?? 'e999', location: d.here }] })
+    );
+    return { call: 'apply', by, args: [change(c, { seen: c.door.now(), steps: [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: absent, Date__c: day, ...(whole ? {} : { Start_Time__c: '09:00:00.000Z', End_Time__c: '12:00:00.000Z' }) } }] })] };
+}
+
+/**
+ * A special program's placed days changing under its covers (ACT-75): covers on a placed day's dates, then
+ * the day stops repeating, skips a date, moves, or is removed; sometimes undone, sometimes a step names a
+ * cover it took with it.
+ */
+function placedDays(c) {
+    const { r } = c;
+    const by = r.pick(Object.keys(USERS));
+    const days = c.door.records.programDays;
+    const pd = days.length && r.chance(0.9) ? r.pick(days) : { Id: 'pd9', Program__c: 'p9', Date__c: '2026-12-12' };
+    // Its dates, a week apart from its first (one the random edits made odd counts from Dec 12).
+    const first = Date.parse(`${pd.Date__c}T00:00:00Z`);
+    const on = (n) => new Date((Number.isNaN(first) ? Date.UTC(2026, 11, 12) : first) + n * 7 * DAY).toISOString().slice(0, 10);
+    const covers = Array.from({ length: r.int(1, 3) }, (_, i) => coverStep(c, { programId: pd.Program__c, roomId: undefined, date: on(i), start: '09:00', end: '10:00', ref: `p${i}` }));
+    let changed = -1;
+    const how = r.pick([
+        { op: 'update', fields: { Repeat_Until__c: null } },
+        { op: 'update', fields: { Repeat_Until__c: on(1) } },
+        { op: 'update', fields: { Skipped_Dates__c: on(1) } },
+        { op: 'update', fields: { Date__c: on(1), Repeat_Until__c: on(3) } },
+        { op: 'update', fields: { Program__c: c.idIn('programs') } },
+        { op: 'delete' }
+    ]);
+    c.queue.push(
+        (d) => {
+            changed = d.got.length;
+            const steps = [{ o: 'Kvell_Program_Day__c', id: pd.Id, name: d.r.pick(NAMES), ...how }];
+            // A later step naming a cover taken with it is done already (ACT-75).
+            const taken = d.door.records.covers.filter((x) => x.Program__c === pd.Program__c).map((x) => x.Id);
+            if (taken.length && d.r.chance(0.3)) steps.push({ op: 'delete', o: 'Kvell_Cover__c', id: d.r.pick(taken) });
+            return { call: 'apply', by, args: [change(d, { seen: d.door.now(), area: 'Setup', steps })] };
+        },
+        ...(r.chance(0.5) ? [(d) => ({ call: 'apply', by, args: [{ undo: d.got[changed]?.entryId ?? 'e999', location: d.here }] })] : []),
+        ...(r.chance(0.3) ? [(d) => ({ call: 'apply', by: d.r.pick(Object.keys(USERS)), args: [change(d, { seen: d.r.chance(0.5) ? d.door.now() : new Date(Date.parse(d.door.now()) - 5000).toISOString(), steps: [coverStep(d, { programId: pd.Program__c, roomId: undefined, date: on(0) })] })] })] : [])
+    );
+    return { call: 'apply', by, args: [change(c, { seen: c.door.now(), steps: covers.slice(0, 1).concat(r.chance(0.5) ? covers.slice(1) : []) })] };
+}
+
+/**
+ * The makers of calls, each with how often it is chosen (B3's: covers, stand-ins, Take out and its Undo,
+ * placed days changing, and the removals that take others with them, through `step`).
  */
 const MAKERS = [
     [3, opening],
@@ -445,7 +537,11 @@ const MAKERS = [
     [1, (c) => ({ call: 'fileSoFar', by: c.by(), args: [`file:${c.r.int(1, 2)}`] })],
     [2, (c) => ({ call: 'wait', args: [c.r.pick([1000, 60000, 3 * 3600000, 6 * 3600000, 10 * 3600000, DAY, 2 * DAY])] })],
     [2, (c) => ({ call: 'wait', args: [until(Date.parse(c.door.now()), zoneOf(c), c.r.pick(['18:30', '21:00', '23:30', '08:30']))] })],
-    [3, late]
+    [3, late],
+    [6, (c) => ({ call: 'apply', by: c.by(), args: [change(c, { steps: Array.from({ length: c.r.int(1, 2) }, () => coverStep(c)) })] })],
+    [2, (c) => ({ call: 'apply', by: c.by(), args: [change(c, { steps: [coverStep(c, { standsInFor: c.idIn('teachers'), ...(c.r.chance(0.5) ? { standInBlocks: [] } : {}) })] })] })],
+    [3, standIn],
+    [3, placedDays]
 ];
 const TOTAL = MAKERS.reduce((n, [w]) => n + w, 0);
 

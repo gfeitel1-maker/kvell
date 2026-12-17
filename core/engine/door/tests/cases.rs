@@ -2,9 +2,9 @@
 //! scripts/memoryDoor.test.js and Salesforce's door in KvellDoorCasesTest), played against the keeper in
 //! Rust exactly as scripts/memoryDoor.test.js plays them.
 //!
-//! PENDING names the cases the keeper can't answer yet (step 4's B2 and B3 build the rest). The list may
-//! only shrink: a pending case that passes fails this test until it is taken off the list, one on it may
-//! fail only by the keeper saying it can't do that yet, and every case not on it must pass.
+//! PENDING names the cases the keeper can't answer yet; since step 4's B3 it is empty, and every case must
+//! pass. It may only shrink: a pending case that passes fails this test until it is taken off the list,
+//! one on it may fail only by the keeper saying it can't do that yet.
 
 mod support;
 
@@ -18,80 +18,9 @@ use support::{TestHost, matches, obj, read};
 
 /// How many cases may be pending. A pull request that takes cases off PENDING lowers it to match, so
 /// the list can only shrink: raising it is a change anyone reading the diff sees.
-const MOST_PENDING: usize = 35;
+const MOST_PENDING: usize = 0;
 
-const PENDING: &[&str] = &[
-    // waits for: covers
-    "ACT-76 R38 a stand-in's covers save in one change, each naming the teacher whose place they take",
-    // waits for: covers
-    "ACT-79 removing some of a stand-in's covers, but not all, is refused with where to take them out",
-    // waits for: covers
-    "ACT-77 ACT-79 removing all of a stand-in's covers in one change is taken out as one",
-    // waits for: covers
-    "ACT-81 one person in for each shift: taking one out leaves the other in",
-    // waits for: covers
-    "ACT-82 nobody is put in an absent teacher's place for a time someone already stands in for them",
-    // waits for: covers
-    "ACT-81 ACT-82 Undo never puts someone back in an absent teacher's place for a time someone else stands in for them since",
-    // waits for: covers
-    "ACT-81 ACT-82 Undo of a Take out says so plainly when that person is already back in that teacher's place",
-    // waits for: covers
-    "ACT-78 ACT-81 Undo puts nobody back in the place of a teacher no longer absent the whole day",
-    // waits for: covers
-    "ACT-78 nobody is put in the place of a teacher who isn't absent the whole day that date",
-    // waits for: covers
-    "ACT-78 a stand-in is refused when the absent teacher's absences that day changed since the screen read them",
-    // waits for: covers
-    "ACT-76 a teacher is never put in their own place",
-    // waits for: covers
-    "a cover saves, with its history entry",
-    // waits for: covers
-    "HIST-16 R36 a cover over a usual block added since, on a date it is chosen for, is refused",
-    // waits for: covers
-    "HIST-16 R36 DATA-46 a usual block added since that once repeated every 2 weeks, or on other dates, doesn't stop a cover",
-    // waits for: covers
-    "HIST-16 R37 availability added since never stops a cover: it places nobody",
-    // waits for: covers
-    "ACT-7 a cover for a room and a special program at once is refused",
-    // waits for: covers
-    "ACT-7 a cover for neither is refused",
-    // waits for: covers
-    "ACT-7 a time that isn't one is refused in plain words",
-    // waits for: covers
-    "ACT-7 a teacher removed outside Kvell since the records were read is refused",
-    // waits for: removing a special program (ACT-68)
-    "ACT-68 a special program a cover staffs is never removed",
-    // waits for: removing a special program (ACT-68)
-    "ACT-68 a special program no cover staffs is removed with its days",
-    // waits for: changing the days a special program is placed on
-    "ACT-75 a placed day that stops repeating takes the covers on the dates it no longer runs",
-    // waits for: removing a placed day (ACT-75)
-    "ACT-75 a placed day removed takes its covers, and a step naming one of them again is done",
-    // waits for: removing a special program (ACT-68)
-    "HIST-2 a change stops whole: a refused step takes back the steps before it",
-    // waits for: covers
-    "HIST-4 a cover over another placed since for the same teacher is refused, saying where they are",
-    // waits for: covers
-    "HIST-4 a cover over an absence recorded since is refused, never with its reason",
-    // waits for: covers
-    "HIST-16 a cover for a special program whose days changed since is refused",
-    // waits for: removing an age group (ROOMS-47)
-    "ROOMS-47 an age group removed takes its room links and is cleared from the special programs naming it, in one entry",
-    // waits for: removing an age group (ROOMS-47)
-    "ROOMS-47 Undo brings back the age group with its rooms' links and the programs' age group",
-    // waits for: removing an age group (ROOMS-47)
-    "ROOMS-47 a removal is refused, with nothing saved, when a program naming the age group was changed since",
-    // waits for: removing a special program (ACT-68)
-    "HIST-8 Undo takes a change back",
-    // waits for: removing an age group (ROOMS-47)
-    "ACT-7 HIST-1 a new record pointing at one removed since is refused, with nothing saved",
-    // waits for: removing an age group (ROOMS-47)
-    "ACT-7 HIST-1 a record changed to point at one removed since is refused, with nothing saved",
-    // waits for: removing an age group (ROOMS-47)
-    "ACT-7 HIST-1 HIST-5 a room linked to an age group removed since is refused, with nothing saved",
-    // waits for: removing a placed day (ACT-75)
-    "ACT-7 HIST-8 Undo bringing back a record whose special program was removed since is refused in the same words",
-];
+const PENDING: &[&str] = &[];
 
 /// How the keeper says it can't do something yet.
 const NOT_BUILT: &str = "Kvell's record keeper in Rust can't do this yet";

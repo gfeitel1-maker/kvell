@@ -16,13 +16,16 @@ fn json(v: &Value) -> String {
 }
 
 /// Cloudflare's way to send (cloudflare/place.js, CLOUD-5), as scripts/doorSaved.test.js gives it.
-fn cloud(m: &Value, _teacher: &Value) -> Value {
+fn cloud(m: &Value, _teacher: &Value) -> Result<Value, String> {
     let (status, result) = if m.get("Channel__c").is("Copy") {
         ("Sent", "Copied and sent by the admin.")
     } else {
         ("Failed", "This Kvell can't send email yet.")
     };
-    record(vec![("status", text(status)), ("result", text(result))])
+    Ok(record(vec![
+        ("status", text(status)),
+        ("result", text(result)),
+    ]))
 }
 
 /// One call as scripts/doorSaved.test.js made it; Err is what it threw.
@@ -120,6 +123,15 @@ fn a_call_that_doesnt_say_who_is_asking_is_never_taken_as_anyones() {
 #[test]
 fn undo_who_opens_files_and_sending_answer_and_keep_as_memory_door_does() {
     let saved = read("tests/saved-more.json");
+    let mut door = Door::new(&saved.get("records"), &saved.get("options"), TestHost).unwrap();
+    play(&mut door, &saved.get("calls"), "calls");
+    same_as_kept(&door, &saved.get("after"), "after the calls");
+}
+
+// ACT-7 ACT-68 ACT-75 ACT-76 ACT-78 ACT-79 ACT-82 HIST-4 HIST-16 ROOMS-47 CLOUD-7
+#[test]
+fn covers_stand_ins_and_what_a_removal_takes_answer_and_keep_as_memory_door_does() {
+    let saved = read("tests/saved-covers.json");
     let mut door = Door::new(&saved.get("records"), &saved.get("options"), TestHost).unwrap();
     play(&mut door, &saved.get("calls"), "calls");
     same_as_kept(&door, &saved.get("after"), "after the calls");

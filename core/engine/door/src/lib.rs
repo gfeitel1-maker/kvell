@@ -8,14 +8,16 @@
 //! or nothing: a refusal puts everything back as it was (HIST-2). What it can't know by itself, the
 //! place it runs supplies (`Host`): the clock, a center's time zone's words, and the order names read in.
 //!
-//! Built so far (B1 and B2 of wiki/product/step4-plan.md): the locations (HIST-21, HIST-22, ACCESS-44),
-//! create, update, delete, links (HIST-5) and `load`; Undo (HIST-8), who can open a location (ACCESS-42
-//! to ACCESS-48), removing one, opening a Kvell file (FILE-5, FILE-10) and its reads, and `send` (MSG-12).
-//! What isn't built yet is never done half way: such a call fails whole, saying so, and the case runner
-//! (tests/cases.rs) keeps it on its pending list.
+//! Built in B1 to B3 of wiki/product/step4-plan.md: the locations (HIST-21, HIST-22, ACCESS-44), create,
+//! update, delete, links (HIST-5) and `load`; Undo (HIST-8), who can open a location (ACCESS-42 to
+//! ACCESS-48), removing one, opening a Kvell file (FILE-5, FILE-10) and its reads, and `send` (MSG-12);
+//! covers and stand-ins (ACT-7, ACT-76 to ACT-82, HIST-4, HIST-16) and what a removal or change takes
+//! with it (ACT-68, ACT-75, ROOMS-47). The case runner (tests/cases.rs) holds it to every door case.
 
 mod access;
+mod cascade;
 mod change;
+mod cover;
 mod fields;
 mod file;
 mod kept;
@@ -72,17 +74,12 @@ pub(crate) fn changed<T>(message: impl Into<String>) -> Step<T> {
     Err(Stop::Changed(message.into()))
 }
 
-/// What isn't built yet in Rust: the call fails whole, saying so, never done half way.
-pub(crate) fn not_built<T>(what: &str) -> Step<T> {
-    Err(Stop::Fault(format!(
-        "Kvell's record keeper in Rust can't do this yet: {what}."
-    )))
-}
-
 /// memoryDoor's first time when none is given: 2026-12-07 14:00 UTC.
 pub const START: f64 = 1_796_652_000_000.0;
 
-/// The keeper of one center (all its locations).
+/// The keeper of one center (all its locations). A copy is cheap (records and history are shared until
+/// changed), so a place can keep one to go back to.
+#[derive(Clone)]
 pub struct Door<H: Host> {
     host: H,
     kept: Kept,
@@ -197,6 +194,15 @@ impl<H: Host> Door<H> {
     /// An admin known from now on (or by a new name), as a door's `users` are added to.
     pub fn know(&mut self, id: &str, name: Value) {
         self.users.set(id, name);
+    }
+
+    /// What the last call set for the calls after it (the center's words, who asked, the location), taken
+    /// from `from`: a place that puts a door back as it was before a failed call keeps these as the failed
+    /// call set them, as memoryDoor keeps them when a call throws.
+    pub fn keep_call_from(&mut self, from: &Door<H>) {
+        self.words = from.words.clone();
+        self.actor = from.actor.clone();
+        self.here = from.here.clone();
     }
 
     /// An admin who opens every location from now on, as a door's `overseers` are added to.

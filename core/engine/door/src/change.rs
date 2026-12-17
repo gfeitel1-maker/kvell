@@ -7,9 +7,10 @@ use kvell_rules::Value;
 use kvell_rules::json::{parse, stringify};
 use kvell_rules::value::{Object, list, number, record, text};
 
+use crate::cascade::TakenOff;
 use crate::kept::list_of;
 use crate::place::{OWN, names_one};
-use crate::{Door, Host, Step, Stop, changed, not_built, refused};
+use crate::{Door, Host, Step, Stop, changed, refused};
 
 /// ACT-7, D170: as KvellAnswers.REMOVED_SINCE.
 const REMOVED_SINCE: &str = "That was removed by someone else. Nothing was saved.";
@@ -152,6 +153,7 @@ impl<H: Host> Door<H> {
         }
         let mut touched: Vec<Object> = Vec::new();
         let mut made = Object::new();
+        let mut taken_off = TakenOff::default();
         let mut label = change.get("label");
         for step in &steps {
             let already = touched.len();
@@ -159,13 +161,18 @@ impl<H: Host> Door<H> {
                 "create" => touched.push(self.create(step, &mut made)?),
                 "update" => {
                     if step.get("o").is("Kvell_Program_Day__c") {
-                        return not_built("changing the days a special program is placed on");
+                        touched.extend(self.program_day_changed(
+                            step,
+                            seen,
+                            &made,
+                            &mut taken_off,
+                        )?);
                     }
                     touched.push(self.update(step, seen, &made)?);
                 }
-                "delete" => touched.extend(self.delete(step, seen)?),
+                "delete" => touched.extend(self.delete(step, seen, &mut taken_off)?),
                 "links" => touched.extend(self.links(step, seen, &made)?),
-                "cover" => return not_built("covers"),
+                "cover" => touched.push(self.cover(step, seen, &mut made)?),
                 "fill" => touched.extend(self.fill(step, &change.get("group"), &mut made)?),
                 "whoOpens" => {
                     let e = self.who_opens(step, seen)?;
@@ -205,36 +212,10 @@ impl<H: Host> Door<H> {
         ]))
     }
 
-    /// ACT-79 (D163): a change taking off some of a stand-in's covers that day, but not all, is refused;
-    /// not built in Rust yet, so it fails whole.
+    /// ACT-79 (D163): a change taking off some of a stand-in's covers that day, but not all, is refused
+    /// (cover.rs).
     fn stand_ins_whole(&self, steps: &[Value]) -> Step<()> {
-        let going: Vec<Value> = steps
-            .iter()
-            .filter(|s| s.get("op").is("delete") && s.get("o").is("Kvell_Cover__c"))
-            .map(|s| s.get("id"))
-            .collect();
-        let goes = |c: &Value| going.iter().any(|id| id.same_zero(&c.get("Id")));
-        let key = |c: &Value| {
-            format!(
-                "{}:{}:{}",
-                c.get("Teacher__c").to_text(),
-                c.get("Stands_In_For__c").to_text(),
-                c.get("Date__c").to_text()
-            )
-        };
-        let covers = self.kept.records.get("covers");
-        let sets: Vec<String> = covers
-            .iter()
-            .filter(|c| goes(c) && c.get("Stands_In_For__c").truthy())
-            .map(key)
-            .collect();
-        let rest = covers
-            .iter()
-            .any(|c| !goes(c) && c.get("Stands_In_For__c").truthy() && sets.contains(&key(c)));
-        if rest {
-            return not_built("taking some of a stand-in's covers off");
-        }
-        Ok(())
+        self.stand_ins_kept_whole(steps)
     }
 
     /// The object a step names, when it is one of Kvell's.
@@ -475,7 +456,7 @@ impl<H: Host> Door<H> {
         Ok(entry(o, id, "update", label, obj(before), obj(after)))
     }
 
-    fn delete(&mut self, step: &Value, seen: f64) -> Step<Vec<Object>> {
+    fn delete(&mut self, step: &Value, seen: f64, taken_off: &mut TakenOff) -> Step<Vec<Object>> {
         let (o, list) = Self::object_of(step)?;
         if o == "Kvell_Center__c" {
             return refused(format!(
@@ -483,15 +464,21 @@ impl<H: Host> Door<H> {
                 self.word("location", "location")
             ));
         }
-        let label = or(step.get("name"), o);
         let id = step.get("id");
+        // A cover this change already took off with its program day (ACT-75).
+        if taken_off.has(&id) {
+            return Ok(Vec::new());
+        }
+        let label = or(step.get("name"), o);
         let current = self.held(list, &id, &label.to_text(), NOTHING)?;
         self.not_since(&current, &label.to_text(), seen)?;
         let mut out = Vec::new();
         match o {
-            "Kvell_Program__c" => return not_built("removing a special program (ACT-68)"),
-            "Kvell_Program_Day__c" => return not_built("removing a placed day (ACT-75)"),
-            "Kvell_Age_Group__c" => return not_built("removing an age group (ROOMS-47)"),
+            "Kvell_Program__c" => out.extend(self.program_removed(&id, &label)?),
+            "Kvell_Program_Day__c" => {
+                out.extend(self.covers_taken_off(&current, None, seen, &label, taken_off)?)
+            }
+            "Kvell_Age_Group__c" => out.extend(self.age_group_removed(&id, &label, seen)?),
             "Kvell_Special_Day__c" => {
                 // A special day removed takes its rooms.
                 let links: Vec<Value> = self
