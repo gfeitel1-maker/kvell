@@ -548,7 +548,7 @@ export function toDoorSteps(change, data) {
             steps.push({ op: 'delete', o: apiNameOf(part.kind), id: part.id, name, ...from });
             return;
         }
-        // Typed as before: a kind with no links destructures nothing under `undefined` (the cast).
+        // Typed as before: for a kind with no links `{ [linkKey]: wanted }` takes out a field named "undefined", which no record has (the cast).
         const [linkKey, linkKind] = /** @type {[string, string]} */ (own(LINK_KINDS, part.kind) ?? []);
         const { [linkKey]: wanted, ...rest } = part.record ?? {};
         const { apiName, fields } = toRecordFields(part.kind, rest);
