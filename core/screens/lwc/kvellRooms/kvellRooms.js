@@ -820,16 +820,18 @@ export default class KvellRooms extends LightningElement {
         return this.groupList.find((g) => g.id === id);
     }
 
-    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a room's row (data-id) */
+    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a room's row, or a setup-needs link (data-id) */
     chooseRoom(event) {
-        // A row is drawn only for a room in the records (the cast).
+        // A row is drawn only for a room in the records, and a setup-needs link's id comes from a room in
+        // the records too (kvellRoundUp) (the cast).
         const room = /** @type {Room} */ (this.findRoom(event.currentTarget.dataset.id));
         this.open({ kind: 'room', id: room.id }, roomDraft(room), rowOf({ kind: 'room', id: room.id }));
     }
 
-    /** @param {{ currentTarget: { dataset: { id: Id } } }} event an age group's row (data-id) */
+    /** @param {{ currentTarget: { dataset: { id: Id } } }} event an age group's row, or a setup-needs link (data-id) */
     chooseAgeGroup(event) {
-        // A row is drawn only for an age group in the records (the cast).
+        // A row is drawn only for an age group in the records, and a setup-needs link's id comes from an
+        // age group in the records too (kvellRoundUp) (the cast).
         const group = /** @type {AgeGroup} */ (this.findAgeGroup(event.currentTarget.dataset.id));
         this.open({ kind: 'ageGroup', id: group.id }, ageGroupDraft(group), rowOf({ kind: 'ageGroup', id: group.id }));
     }
@@ -937,7 +939,7 @@ export default class KvellRooms extends LightningElement {
 
     /**
      * A key typed: kept in the draft, and that field's error goes (both nap times', or both hours', together). Nothing is sent yet.
-     * @param {{ target: { dataset: { field: string }, type: string, checked: boolean, value: string } }} event a field of the editor (data-field)
+     * @param {{ target: { dataset: { field: string }, type?: string, checked?: boolean, value: string } }} event a field of the editor (data-field), or a time field's `change`
      */
     edit(event) {
         const { field } = event.target.dataset;
@@ -948,7 +950,7 @@ export default class KvellRooms extends LightningElement {
 
     /**
      * A field finished (left, ticked, or a time chosen): kept, and the change saves if it can (SHOW-134).
-     * @param {{ target: { dataset: { field: string }, type: string, checked: boolean, value: string } }} event a field of the editor (data-field)
+     * @param {{ target: { dataset: { field: string }, type?: string, checked?: boolean, value: string } }} event a field of the editor (data-field), or a time field's `change`
      */
     finishField(event) {
         this.edit(event);
