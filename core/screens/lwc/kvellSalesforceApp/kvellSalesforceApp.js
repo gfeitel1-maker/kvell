@@ -475,7 +475,7 @@ export default class KvellSalesforceApp extends LightningElement {
         try {
             // DATA-43: with a new school year being prepared, its first month's covers come too. The rules
             // are made ready alongside, so they answer before any screen draws from these records.
-            // // Apex answers `unknown`; this method's answer is a CenterAnswer (docs/data.md).
+            // Apex answers `unknown`; this method's answer is a CenterAnswer (docs/data.md).
             const [answer] = /** @type {[CenterAnswer | null | undefined, unknown]} */ (await Promise.all([loadCenter({ fromDate: from, toDate: to, locationId: here.id, firstDay: this.newYearFrom || undefined }), rulesReady()]));
             this.rulesUp = true; // ready now, if only after Try again
             if (ticket !== this.latest) return;
@@ -659,7 +659,7 @@ export default class KvellSalesforceApp extends LightningElement {
         /** @type {(date: DateText) => Promise<Records>} */
         const read = async (date) => {
             const { from, to } = windowAround(date);
-            // // Apex answers `unknown`; this method's answer is a CenterAnswer (docs/data.md).
+            // Apex answers `unknown`; this method's answer is a CenterAnswer (docs/data.md).
             const answer = /** @type {CenterAnswer | null | undefined} */ (await loadCenter({ fromDate: from, toDate: to, locationId: id }));
             follow(answer?.locations);
             if (answer?.location !== id) throw new Error('another location answered');

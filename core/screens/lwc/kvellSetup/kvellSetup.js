@@ -1,3 +1,12 @@
+// @ts-check
+/** @import { Records, Id, DateText, Room, SpecialDay, Center } from 'kvell/types' */
+/** @import { Editor, Checked, Kept, Answered } from 'c/kvellAutosave' */
+/** @import { Saves, Answer, About } from 'c/kvellSaveTracker' */
+/** @import { Session } from 'c/kvellEditorSession' */
+/** @import { Asking } from 'c/kvellAskFirst' */
+/** @import { SpecialEditor, SpecialSent } from 'c/kvellSpecialDayEditor' */
+/** @import { SpecialDayDraft } from 'c/kvellCalendarRules' */
+/** @import { FieldErrors } from 'c/kvellFieldErrors' */
 import { LightningElement, api } from 'lwc';
 import { setupDoneOf } from 'c/kvellSetupItems';
 import { specialDayDates, openWeekdays as openWeekdaysOf } from 'c/kvellRules';
@@ -25,9 +34,12 @@ const KVELL_EMAIL_LENGTH = 255; // the center's Kvell_Email__c is Text(255)
 // one would change nothing.
 const UNUSED_WORDS = ['timeOff', 'request', 'requests'];
 const LOCATION_WORDS = ['location', 'locations'];
-const SHOWN_WORDS = Object.keys(DEFAULT_WORDS).filter((k) => !UNUSED_WORDS.includes(k));
+// Object.keys gives DEFAULT_WORDS's own keys, each a word of Kvell's (the cast).
+const SHOWN_WORDS = /** @type {WordKey[]} */ (Object.keys(DEFAULT_WORDS)).filter((k) => !UNUSED_WORDS.includes(k));
 
 // What some of Kvell's words mean, so the admin knows what they are renaming.
+// Looked up only by a key of DEFAULT_WORDS (SHOWN_WORDS), never by a name every object has.
+/** @type {Readonly<Record<string, string>>} */
 const WORD_HINTS = {
     rooms: 'more than one',
     teachers: 'more than one',
@@ -52,6 +64,8 @@ const WORD_HINTS = {
 /**
  * The time zone's full name as the browser (and so Kvell's "today") knows it, such as
  * "America/New_York" for "america/new_york"; null when it isn't one.
+ * @param {string} timeZone
+ * @returns {string | null}
  */
 function canonicalTimeZone(timeZone) {
     try {
@@ -62,6 +76,7 @@ function canonicalTimeZone(timeZone) {
 }
 
 // The time zones a center is most likely in, by plain names; each stores its full name (SETUP-2).
+/** @type {[string, string][]} */
 const PLAIN_TIME_ZONES = [
     ['America/New_York', 'Eastern (New York)'],
     ['America/Chicago', 'Central (Chicago)'],
@@ -74,7 +89,10 @@ const PLAIN_TIME_ZONES = [
     ['UTC', 'UTC (no daylight saving)']
 ];
 
-/** Every other time zone the browser knows, by its full name; none when the browser can't list them. */
+/**
+ * Every other time zone the browser knows, by its full name; none when the browser can't list them.
+ * @returns {string[]}
+ */
 function otherTimeZones() {
     const plain = new Set(PLAIN_TIME_ZONES.map(([value]) => value));
     const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
@@ -83,8 +101,14 @@ function otherTimeZones() {
 
 const WEEKDAYS_DEFAULT = [1, 2, 3, 4, 5];
 
-/** What each section's draft is, from the records. A reasons list keeps its order, so it is held as one text. */
+/**
+ * What each section's draft is, from the records. A reasons list keeps its order, so it is held as one text.
+ * @param {SectionKey} section
+ * @param {Records | null | undefined} data
+ * @returns {CenterValues | WordsValues | ReasonsValues | ChannelsValues}
+ */
 function storedOf(section, data) {
+    /** @type {Center} */
     const center = data?.center ?? {};
     if (section === 'center') {
         return {
@@ -101,15 +125,21 @@ function storedOf(section, data) {
     return { channels: [...(center.channels ?? [])], defaultChannel: center.defaultChannel ?? '' };
 }
 
+/** @type {(a: unknown, b: unknown) => boolean} */
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** @type {SectionKey[]} */
 const SECTIONS = ['center', 'words', 'reasons', 'channels'];
 const FOCUS_ERROR = '[aria-invalid="true"], [data-invalid="true"], .focus-error';
 // Fields judged together: a change to one clears the others' errors too.
+// Looked up only by a section's key (typeIn), never by a name every object has.
+/** @type {Readonly<Partial<Record<SectionKey, string[][]>>>} */
 const GROUPS = {
     center: [['openTime', 'closeTime']],
     channels: [['channels', 'defaultChannel']]
 };
-const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
+/** @type {(draft: { reasons?: unknown } | null | undefined) => string[]} */
+// A reasons draft holds the list as one text (storedOf, setReasons) (the cast).
+const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ?? '[]'));
 
 /**
  * The Setup screen (spec section 5.8): the center's details, its own words (D3, D48), absence
@@ -125,29 +155,67 @@ const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
  * answer to a change sent with a token.
  * Events: `save` { change } with { type: 'saveRecord', kind: 'center' | 'specialDay', record, token }
  * or { type: 'removeRecord', kind: 'specialDay', id, token }; each is answered through `saved`.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {'center' | 'words' | 'reasons' | 'channels'} SectionKey a section whose draft this screen holds
+ * @typedef {SectionKey | 'special' | 'whoOpens' | 'import' | 'newYear' | 'file' | 'firstSetup' | 'history'} Section
+ *   a section in the list
+ * @typedef {{ name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string,
+ *   kvellEmail: string }} CenterValues the center's draft (storedOf)
+ * @typedef {Record<string, string>} WordsValues the words' draft: each of Kvell's words (DEFAULT_WORDS) and the center's
+ *   own, or '' (storedOf)
+ * @typedef {{ reasons: string }} ReasonsValues the reasons' draft: the list as one text, so it keeps its order (storedOf)
+ * @typedef {{ channels: string[], defaultChannel: string }} ChannelsValues the channels' draft (storedOf)
+ * @typedef {Checked & { errors: FieldErrors, matches?: (data: Records) => boolean }} Made a section's check:
+ *   its errors, the record it sends, and how the records show it saved
+ * @typedef {{ id: Id, name?: string, limited?: boolean }} Location a location the admin can open
+ * @typedef {Partial<Record<SectionKey, Editor>>} Edits each section's editor
+ * @typedef {keyof typeof DEFAULT_WORDS} WordKey one of Kvell's words
+ * @typedef {Record<string, string> & { name?: string, openTime?: string, closeTime?: string, openWeekdays?: string,
+ *   timeZone?: string, kvellEmail?: string }} CenterErrors the center's errors, as its check finds them
+ * @typedef {FieldErrors & { openWeekdays?: string }} Errors the open section's errors, the weekdays' named (one error
+ *   for the group)
+ * @typedef {Answered & { key: string, draft: SpecialDayDraft, isNew?: boolean, known?: Set<Id> | null }} MadeAway a
+ *   special day's save answered after its editor closed (SpecialSent's)
  */
 export default class KvellSetup extends LightningElement {
+    /** @type {DateText | undefined} */
     @api today;
+    /** @type {DateText | ''} */
     @api from = ''; // SETUP-109: the first day of a new school year being prepared (the frame holds it), or ''
+    /** @type {unknown} */
     @api history; // Setup's History section's entries, from whatever holds the records (R16, D151)
+    /** @type {Location[]} */
     @api locations = []; // every location the admin can open: [{ id, name, limited (kept to the people chosen) }]
+    /** @type {unknown} */
     @api fileWork; // the Kvell file being saved or opened (kvellFilePanel)
+    /** @type {unknown} */
     @api access; // who can open this one (kvellWhoOpens)
+    /** @type {string | null} */
     newLocation = null; // Add a location: the name being typed, or null while it isn't open
     locationError = '';
+    /** @type {string | null} */
     locationToken = null; // the one sent, waiting for its answer
     locationSent = ''; // ... and its name
+    /** @type {Section} */
     section = 'center';
     newReason = '';
     newReasonTaken = false; // the new reason kept from before was taken back
+    /** @type {FieldErrors} */
     addErrors = {}; // the new reason's own error (it isn't part of the list until added)
+    /** @type {Asking | null} */
     removing = NOT_ASKING; // the special day or reason asking "Remove it?" (kvellAskFirst)
     askingDefaults = false; // "Back to Kvell's words" asking before it empties every box
+    /** @type {string | null} */
     focusAfter = null; // a selector to focus once the screen has re-rendered
+    /** @type {'first' | 'error' | null} */
     editorFocus = null; // 'first' or 'error': where focus goes in the special-day editor once drawn
     unknownWeekdays = false; // the records held a weekday Kvell can't read; saving drops it
+    /** @type {SectionKey[]} */
     resumeLater = []; // sections whose kept draft came back, finished once the screen is in the page
+    /** @type {Records | undefined} */
     source;
+    /** @type {Answer | undefined} */
     _saved;
 
     // The editor session (kvellEditorSession): each section's editor and the special day's, each in
@@ -155,23 +223,33 @@ export default class KvellSetup extends LightningElement {
     // status line, which never says "Saved." while a save waits or one isn't saved and isn't dealt
     // with (SHOW-134). The fields below are read from it and set through it; the editors are the
     // screen's, the session's copy drawn from them at every change.
+    /** @type {Session} */
     session = { ...NO_SESSION, slots: { special: { key: '', editing: null } } };
+    /** @type {Edits} */
     _edits = {};
+    /** @type {Editor | null | undefined} */
     _special = null;
 
     /** Each section's editor (kvellAutosave): center, words, reasons, channels. */
     get edits() {
         return this._edits;
     }
+    /** @param {Edits} value */
     set edits(value) {
         this._edits = value;
         this.syncSession();
     }
 
-    /** The special day's editor (kvellAutosave), or null. */
+    /**
+     * The special day's editor (kvellAutosave), or null.
+     * @returns {SpecialEditor | null | undefined}
+     */
     get special() {
-        return this._special;
+        // Every editor set here is on a special day's draft: opened by openSpecial or madeSpecial, taken back
+        // by its special-day key, or given back by finishSpecial, answerSpecial, cancel or typed (the cast).
+        return /** @type {SpecialEditor | null | undefined} */ (this._special);
     }
+    /** @param {Editor | null | undefined} st */
     set special(st) {
         this._special = st;
         this.syncSession();
@@ -181,6 +259,7 @@ export default class KvellSetup extends LightningElement {
     get saves() {
         return this.session.away;
     }
+    /** @param {Saves} value */
     set saves(value) {
         this.session = withAway(this.session, value);
     }
@@ -189,6 +268,7 @@ export default class KvellSetup extends LightningElement {
     get status() {
         return this.session.status;
     }
+    /** @param {string} words */
     set status(words) {
         this.session = say(this.session, words);
         this.holdSaved();
@@ -211,13 +291,16 @@ export default class KvellSetup extends LightningElement {
             s = inSlot(s, `section:${key}`, (v) => ({ ...v, key: st ? `setup:${key}` : '', editing: st ?? null }));
         }
         const sp = this._special;
-        this.session = inSlot(s, 'special', (v) => ({ ...v, key: sp ? specialKey(sp.ed.draft) : '', editing: sp }));
+        // Set only to null or an editor: followSpecial, given an editor wherever this is set from it, gives
+        // one back (the cast).
+        this.session = inSlot(s, 'special', (v) => ({ ...v, key: sp ? specialKey(sp.ed.draft) : '', editing: /** @type {Editor | null} */ (sp) }));
     }
 
     @api
     get data() {
         return this.source;
     }
+    /** @param {Records | undefined} value */
     set data(value) {
         this.source = value;
         this.takeRecords();
@@ -230,6 +313,7 @@ export default class KvellSetup extends LightningElement {
      */
     takeRecords() {
         const value = this.source;
+        /** @type {Center} */
         const center = value?.center ?? {};
         this.unknownWeekdays = openWeekdaysOf(center).length !== (center.openWeekdays ?? WEEKDAYS_DEFAULT).length;
         const edits = { ...this.edits };
@@ -241,7 +325,8 @@ export default class KvellSetup extends LightningElement {
                 edits[key] = st;
                 continue;
             }
-            const back = kept(`setup:${key}`);
+            // What is kept under setup:<section> is that section's editor, kept (keptOf) (the cast).
+            const back = /** @type {Kept | null | undefined} */ (kept(`setup:${key}`));
             if (back) {
                 letGo(`setup:${key}`); // held here now; kept again on leaving, so an older one never comes back
                 edits[key] = follow(resume(back), stored, this.sectionLabel(key));
@@ -255,7 +340,8 @@ export default class KvellSetup extends LightningElement {
         this.sendAdopted();
         if (!this.newReasonTaken) {
             this.newReasonTaken = true;
-            this.newReason = kept('setup:newReason')?.draft?.text ?? '';
+            // What is kept under setup:newReason is the new reason's text (disconnectedCallback) (the cast).
+            this.newReason = /** @type {{ draft?: { text?: string } } | undefined} */ (kept('setup:newReason'))?.draft?.text ?? '';
         }
     }
 
@@ -264,13 +350,19 @@ export default class KvellSetup extends LightningElement {
     get startSection() {
         return this.section;
     }
+    /** @param {Section | null | undefined} value */
     set startSection(value) {
         if (!value || value === this.section || ![...SECTIONS, 'special', 'import', 'newYear', 'file', 'firstSetup', 'history'].includes(value)) return;
         // As choosing a section does: what can be saved in the one open is, the rest kept (SHOW-134).
-        if (SECTIONS.includes(this.section) && heldReason(this.edits[this.section]) !== 'refused') this.finishSection(this.section);
+        // One of SECTIONS, just checked (the casts).
+        if (SECTIONS.includes(/** @type {SectionKey} */ (this.section)) && heldReason(this.edits[/** @type {SectionKey} */ (this.section)]) !== 'refused') this.finishSection(/** @type {SectionKey} */ (this.section));
         this.section = value;
     }
 
+    /**
+     * @param {SectionKey} key
+     * @returns {string}
+     */
     sectionLabel(key) {
         return { center: 'The center', words: 'The list of words', reasons: `The list of ${word('reasons', this.words)}`, channels: `The list of ${word('message', this.words)} settings` }[key];
     }
@@ -285,6 +377,7 @@ export default class KvellSetup extends LightningElement {
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
         if (undid(value) && this.status === SAVED) this.status = ''; // SHOW-134: an Undo makes "Saved." stale
@@ -296,28 +389,34 @@ export default class KvellSetup extends LightningElement {
                 : `${this.locationSent} wasn't added.`;
             return;
         }
+        /** @type {Records} */
         const records = this.source ?? {};
         for (const key of this.keys) {
             const st = this.edits[key];
             const about = aboutFor(st?.saves, value);
             if (!about) continue;
-            const confirmed = value.ok && !about.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+            // A section's save carries its check's matches (finishSection) (the cast).
+            const confirmed = value.ok && !/** @type {{ matches(data: Records): boolean }} */ (about).matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
             const stored = storedOf(key, records);
             // Refused (perhaps over someone else's change): the fields not typed take what the records
             // hold now, so Try again never writes back old values (D93).
-            const out = answer(st, confirmed, stored);
+            // Answered for this section's save (aboutFor found it in its editor's saves), so the editor and
+            // what it settled are there (the casts).
+            const out = /** @type {{ st: Editor, settled: NonNullable<ReturnType<typeof answer>['settled']> }} */ (answer(/** @type {Editor} */ (st), confirmed, stored));
             let next = out.settled.ok ? follow(out.st, stored, this.sectionLabel(key)) : out.st;
             // Saved with nothing typed since: the form shows the records as they now hold it.
             if (out.settled.ok && !hasChanges(next.ed)) next = { ...next, ed: edited(stored) };
             this.edits = { ...this.edits, [key]: next };
             if (out.settled.again) this.finishSection(key);
-            this.status = this.edits[key].status === SAVING ? SAVING : out.st.status;
+            // Set just above (the cast).
+            this.status = /** @type {Editor} */ (this.edits[key]).status === SAVING ? SAVING : out.st.status;
             return;
         }
         if (this.special) {
             const out = answerSpecial(this.special, value, records);
             if (out.settled) {
-                this.special = followSpecial(out.st, records);
+                // answerSpecial gives the special day's editor back (the cast).
+                this.special = followSpecial(/** @type {SpecialEditor} */ (out.st), records);
                 this.status = out.st.status;
                 if (out.settled.again) this.finishSpecialNow(false);
                 return;
@@ -325,18 +424,22 @@ export default class KvellSetup extends LightningElement {
         }
         // A special day's save from an editor since closed is still answered here (SHOW-134): "Saved.",
         // or not saved, its draft kept as typed to open again.
-        const away = aboutFor(this.saves, value);
+        // A special day's save is sent by finishSpecial with what SpecialSent lists (the cast).
+        const away = /** @type {SpecialSent | null} */ (aboutFor(this.saves, value));
         if (away?.specialDay) {
             const out = hearAway(this.session, confirmSpecial(away, value, records));
             this.session = out.session;
             this.holdSaved();
-            if (out.kept) keep(away.key, out.kept);
-            if (out.settled.ok && out.settled.isNew) this.rekeyMade(out.settled, records);
+            // A special day's save carries its key, so what is kept has its draft and baseline (the cast).
+            if (out.kept) keep(away.key, /** @type {Kept} */ (out.kept));
+            // The answer is to this save, found just above, so it is settled, with what it was sent with (the casts).
+            if (/** @type {MadeAway} */ (out.settled).ok && /** @type {MadeAway} */ (out.settled).isNew) this.rekeyMade(/** @type {MadeAway} */ (out.settled), records);
             // A change finished after it, kept when the editor closed, goes now (SHOW-134).
             if (out.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
             return;
         }
-        const { saves, settled } = settle(this.saves, value);
+        // What else waits here is a removal, sent by removeSpecial with the day's id and name (the cast).
+        const { saves, settled } = /** @type {{ saves: Saves, settled: (Answer & { ok: boolean, remove?: Id, name: string }) | null }} */ (settle(this.saves, value));
         if (!settled) return;
         this.saves = saves;
         if (settled.remove) {
@@ -350,9 +453,12 @@ export default class KvellSetup extends LightningElement {
     /**
      * A new special day made after its editor closed, with a change kept after it: that draft now
      * belongs to the day made, so opening the day brings it back (never added twice).
+     * @param {MadeAway} settled
+     * @param {Records} records
      */
     rekeyMade(settled, records) {
-        const later = kept(settled.key);
+        // What is kept under a special day's key is its editor, kept (keepSpecial) (the cast).
+        const later = /** @type {Kept | null | undefined} */ (kept(settled.key));
         if (!later) return;
         const record = specialDayRecordOf(settled.draft);
         const made = madeBy(records.center?.specialDays, settled.known, (x) => x.date === record.date && (x.label ?? '').trim() === record.label);
@@ -376,21 +482,31 @@ export default class KvellSetup extends LightningElement {
         return this.source?.center?.id;
     }
 
-    /** A section's draft (or the records' before its editor exists). */
+    /**
+     * A section's draft (or the records' before its editor exists).
+     * @param {SectionKey} key
+     * @returns {Readonly<Record<string, unknown>>}
+     */
     draftOf(key) {
         return this.edits[key]?.ed?.draft ?? storedOf(key, this.source);
     }
 
+    /** @returns {CenterValues} */
     get centerDraft() {
-        return this.draftOf('center');
+        // The center's editor holds a draft in storedOf's shape (the cast).
+        return /** @type {CenterValues} */ (this.draftOf('center'));
     }
 
+    /** @returns {WordsValues} */
     get wordsDraft() {
-        return this.draftOf('words');
+        // The words' editor holds a draft in storedOf's shape (the cast).
+        return /** @type {WordsValues} */ (this.draftOf('words'));
     }
 
+    /** @returns {ChannelsValues} */
     get channelsDraft() {
-        return this.draftOf('channels');
+        // The channels' editor holds a draft in storedOf's shape (the cast).
+        return /** @type {ChannelsValues} */ (this.draftOf('channels'));
     }
 
     get reasonsDraft() {
@@ -425,7 +541,8 @@ export default class KvellSetup extends LightningElement {
         ].map((s) => {
             const current = s.key === this.section;
             // "Not saved yet" only for changes held unsent: they can't be saved yet, or were refused (SHOW-134).
-            const held = s.key === 'special' ? heldReason(this.special) : heldReason(this.edits[s.key]);
+            // A section with no editor here (Import, History, …) has none held (the cast).
+            const held = s.key === 'special' ? heldReason(this.special) : heldReason(this.edits[/** @type {SectionKey} */ (s.key)]);
             return {
                 ...s,
                 className: `section kv-focus${current ? ' kv-selected' : ''}`,
@@ -456,7 +573,10 @@ export default class KvellSetup extends LightningElement {
         return `form kv-card kv-surface${this.isHistory ? ' form_away' : ''}`;
     }
 
-    /** History needs a day's entries: passed on to the frame as asked (R16). */
+    /**
+     * History needs a day's entries: passed on to the frame as asked (R16).
+     * @param {CustomEvent} event History's `needhistory`
+     */
     passNeedHistory(event) {
         this.dispatchEvent(new CustomEvent('needhistory', { detail: event.detail }));
     }
@@ -520,6 +640,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     /** SETUP-109: the first day chosen, or none: the frame holds it, for the import and Teachers too. */
+    /** @param {CustomEvent} event New school year's `newyear` */
     passNewYear(event) {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('newyear', { detail: event.detail }));
@@ -530,12 +651,16 @@ export default class KvellSetup extends LightningElement {
         this.section = 'import';
     }
 
+    /** @param {CustomEvent} event Back up or move's `kvellfile` */
     passFile(event) {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('kvellfile', { detail: event.detail }));
     }
 
-    /** The import's saves, and the message wording's (MSG-44), go to the frame as every Setup save does; their answers come back through `saved`. */
+    /**
+     * The import's saves, and the message wording's (MSG-44), go to the frame as every Setup save does; their answers come back through `saved`.
+     * @param {CustomEvent<{ change: object }>} event the import's or the message wording's `save`
+     */
     passImportSave(event) {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('save', { detail: { change: event.detail.change } }));
@@ -544,9 +669,11 @@ export default class KvellSetup extends LightningElement {
     /**
      * Another section: what can be saved in this one is (its change finished), the rest kept as it is
      * (SHOW-134). A refused change isn't sent again by moving on: Try again does that.
+     * @param {{ currentTarget: { dataset: { section: Section } } }} event a section in the list (data-section)
      */
     chooseSection(event) {
-        if (SECTIONS.includes(this.section) && heldReason(this.edits[this.section]) !== 'refused') this.finishSection(this.section);
+        // One of SECTIONS, just checked (the casts).
+        if (SECTIONS.includes(/** @type {SectionKey} */ (this.section)) && heldReason(this.edits[/** @type {SectionKey} */ (this.section)]) !== 'refused') this.finishSection(/** @type {SectionKey} */ (this.section));
         this.section = event.currentTarget.dataset.section;
         this.status = '';
         this.addErrors = {};
@@ -556,7 +683,9 @@ export default class KvellSetup extends LightningElement {
     /** Only an import still saving holds the frame (SHOW-35, IMPORT-14): nothing else ever asks before leaving. */
     @api
     isStillSaving() {
-        return Boolean(this.template.querySelector('c-kvell-import')?.isStillSaving());
+        // The template is this component's shadow root, and c-kvell-import is the import, with its own
+        // isStillSaving (the casts).
+        return Boolean(/** @type {{ isStillSaving(): boolean } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-import')))?.isStillSaving());
     }
 
     /**
@@ -567,7 +696,8 @@ export default class KvellSetup extends LightningElement {
         let away = this.saves;
         for (const key of this.keys) {
             const st = this.edits[key];
-            if (notSaved(st)) keep(`setup:${key}`, keptOf(st));
+            // notSaved says there is an editor (the cast).
+            if (notSaved(st)) keep(`setup:${key}`, keptOf(/** @type {Editor} */ (st)));
             else letGo(`setup:${key}`);
             away = merge(away, st?.saves);
         }
@@ -595,7 +725,8 @@ export default class KvellSetup extends LightningElement {
         this.takeSaves();
         for (const key of this.keys) {
             const st = this.edits[key];
-            const back = kept(`setup:${key}`);
+            // What is kept under setup:<section> is that section's editor, kept (keptOf) (the cast).
+            const back = /** @type {Kept | null | undefined} */ (kept(`setup:${key}`));
             if (!st || !back || isWaiting(st) || hasChanges(st.ed)) continue;
             letGo(`setup:${key}`);
             this.edits = { ...this.edits, [key]: follow(resume(back), storedOf(key, this.source), this.sectionLabel(key)) };
@@ -610,7 +741,8 @@ export default class KvellSetup extends LightningElement {
         for (const key of this.keys) {
             const back = takeBack(this.saves, `setup:${key}`, edits[key]?.ed?.baseline ?? storedOf(key, this.source));
             if (!back.st) continue;
-            this.saves = back.saves;
+            // takeBack gives back the saves it was given, less the one taken (the cast).
+            this.saves = /** @type {Saves} */ (back.saves);
             edits[key] = back.st;
             this.resumeLater = this.resumeLater.filter((k) => k !== key);
             taken = true;
@@ -621,7 +753,10 @@ export default class KvellSetup extends LightningElement {
         }
     }
 
-    /** A special day's editor going: a draft not saved is kept, by the day it is about (SHOW-134). */
+    /**
+     * A special day's editor going: a draft not saved is kept, by the day it is about (SHOW-134).
+     * @param {SpecialEditor} st
+     */
     keepSpecial(st) {
         const key = specialKey(st.ed.draft);
         if (notSaved(st)) keep(key, keptOf(st));
@@ -630,11 +765,13 @@ export default class KvellSetup extends LightningElement {
 
     /** Changes held unsent in the open section: "Not saved yet" beside Cancel, and Try again when refused. */
     get sectionUnsaved() {
-        return Boolean(heldReason(this.edits[this.section]));
+        // A section with no editor here has none held (the cast).
+        return Boolean(heldReason(this.edits[/** @type {SectionKey} */ (this.section)]));
     }
 
     get sectionRefused() {
-        return heldReason(this.edits[this.section]) === 'refused';
+        // A section with no editor here has none refused (the cast).
+        return heldReason(this.edits[/** @type {SectionKey} */ (this.section)]) === 'refused';
     }
 
     get notSavedYet() {
@@ -646,8 +783,9 @@ export default class KvellSetup extends LightningElement {
      * nothing is sent. Focus goes to the section's heading.
      */
     cancelSection() {
-        const key = this.section;
-        this.edits = { ...this.edits, [key]: cancel(this.edits[key]) };
+        // Cancel is shown only in a section with an editor, so the section is one of SECTIONS (the casts).
+        const key = /** @type {SectionKey} */ (this.section);
+        this.edits = { ...this.edits, [key]: cancel(/** @type {Editor} */ (this.edits[key])) };
         letGo(`setup:${key}`);
         if (key === 'words') this.askingDefaults = false;
         if (key === 'reasons') this.addErrors = {};
@@ -656,15 +794,23 @@ export default class KvellSetup extends LightningElement {
     }
 
     tryAgain() {
-        this.finishSection(this.section, true);
+        // Try again is shown only in a section with an editor (the cast).
+        this.finishSection(/** @type {SectionKey} */ (this.section), true);
     }
 
     // ---------- autosave ----------
 
-    /** A section's check, run on `draft` in place of what the section holds (a change sent later). */
+    /**
+     * A section's check, run on `draft` in place of what the section holds (a change sent later).
+     * @param {SectionKey} section
+     * @param {Readonly<Record<string, unknown>>} draft
+     * @param {() => Made} check
+     * @returns {Made}
+     */
     checkDraft(section, draft, check) {
         const held = this.edits;
-        const st = held[section];
+        // Asked for only by finishSection, which has the section's editor (the cast).
+        const st = /** @type {Editor} */ (held[section]);
         this.edits = { ...held, [section]: { ...st, ed: { ...st.ed, draft } } };
         try {
             return check();
@@ -673,18 +819,27 @@ export default class KvellSetup extends LightningElement {
         }
     }
 
-    /** One field typed in: kept in the section's draft, its errors (and its group's) gone; nothing sent. */
+    /**
+     * One field typed in: kept in the section's draft, its errors (and its group's) gone; nothing sent.
+     * @param {SectionKey} section
+     * @param {string} field
+     * @param {unknown} value
+     */
     typeIn(section, field, value) {
-        this.edits = { ...this.edits, [section]: typed(this.edits[section], field, value, GROUPS[section] ?? []) };
+        // Its boxes are drawn only once takeRecords has made the section's editor (the cast).
+        this.edits = { ...this.edits, [section]: typed(/** @type {Editor} */ (this.edits[section]), field, value, GROUPS[section] ?? []) };
     }
 
     /**
      * A change finished: sent when the section's draft can be saved, as the one change its Save sent;
      * otherwise its errors show where they are (focus goes to the first only when asked: Enter, Try again).
+     * @param {SectionKey} section
+     * @param {boolean} [focus]
      */
     finishSection(section, focus = false) {
         const st = this.edits[section];
         if (!st) return;
+        /** @type {Record<SectionKey, () => Made>} */
         const checks = { center: () => this.checkCenter(), words: () => this.checkWords(), reasons: () => this.checkReasons(), channels: () => this.checkChannels() };
         const made = checks[section]();
         // Asked for by hand (Enter, Try again) with nothing changed, what is held is still checked, so its problems are said.
@@ -717,18 +872,26 @@ export default class KvellSetup extends LightningElement {
         }
     }
 
-    /** Enter in a box finishes the section's change at once, focus going to anything left to fix. */
+    /**
+     * Enter in a box finishes the section's change at once, focus going to anything left to fix.
+     * @param {KeyboardEvent & { target: HTMLElement | null }} event
+     */
     sectionKey(event) {
         const target = event.target;
         if (target?.classList?.contains('new-location')) return;
-        if (event.key !== 'Enter' || !SECTIONS.includes(this.section) || target?.classList?.contains('new-reason') || target?.tagName === 'BUTTON') return;
+        // One of SECTIONS, checked here (the casts).
+        if (event.key !== 'Enter' || !SECTIONS.includes(/** @type {SectionKey} */ (this.section)) || target?.classList?.contains('new-reason') || target?.tagName === 'BUTTON') return;
         event.preventDefault();
-        this.finishSection(this.section, true);
+        this.finishSection(/** @type {SectionKey} */ (this.section), true);
     }
 
-    /** The open section's errors (and the new reason's, on the reasons). */
+    /**
+     * The open section's errors (and the new reason's, on the reasons).
+     * @returns {Errors}
+     */
     get errors() {
-        const own = SECTIONS.includes(this.section) ? this.edits[this.section]?.errors ?? NO_ERRORS : NO_ERRORS;
+        // One of SECTIONS, checked here (the casts).
+        const own = SECTIONS.includes(/** @type {SectionKey} */ (this.section)) ? this.edits[/** @type {SectionKey} */ (this.section)]?.errors ?? NO_ERRORS : NO_ERRORS;
         return this.isReasons ? { ...own, ...this.addErrors } : own;
     }
 
@@ -747,17 +910,22 @@ export default class KvellSetup extends LightningElement {
         }));
     }
 
+    /** @param {{ target: { dataset: { field: string }, value: string } }} event a box of the center's (data-field) */
     typeCenter(event) {
         this.typeIn('center', event.target.dataset.field, event.target.value);
     }
 
-    /** A box left, a time read or a time zone picked: the center's change is finished. */
+    /**
+     * A box left, a time read or a time zone picked: the center's change is finished.
+     * @param {{ target: { dataset: { field: keyof CenterValues }, value: string } }} event a field of the center's (data-field)
+     */
     finishCenter(event) {
         const { field } = event.target.dataset;
         if (event.target.value !== this.centerDraft[field]) this.typeIn('center', field, event.target.value);
         this.finishSection('center');
     }
 
+    /** @param {{ target: { dataset: { day: string }, checked: boolean } }} event a weekday's tick (data-day) */
     toggleWeekday(event) {
         const day = Number(event.target.dataset.day);
         const days = new Set(this.centerDraft.openWeekdays);
@@ -804,11 +972,13 @@ export default class KvellSetup extends LightningElement {
         this.focusAfter = '[data-action="open-location"]';
     }
 
+    /** @param {{ target: { value: string } }} event the new location's name */
     typeLocation(event) {
         this.newLocation = event.target.value;
         this.locationError = '';
     }
 
+    /** @param {KeyboardEvent} event */
     locationKey(event) {
         if (event.key === 'Enter') {
             event.preventDefault();
@@ -819,11 +989,16 @@ export default class KvellSetup extends LightningElement {
         }
     }
 
-    /** Another location than the one shown has this name already. */
+    /**
+     * Another location than the one shown has this name already.
+     * @param {string} name
+     * @returns {boolean}
+     */
     isLocation(name) {
         return (this.locations ?? []).some((l) => l.id !== this.centerId && sameName(l.name, name));
     }
 
+    /** @param {string} name */
     alreadyCalled(name) {
         return `There is already ${aWord('location', this.words)} called ${name}.`;
     }
@@ -831,7 +1006,8 @@ export default class KvellSetup extends LightningElement {
     /** Added by its name alone: whatever holds the records makes it and shows it. */
     addLocation() {
         if (this.locationToken) return;
-        const name = this.newLocation.trim();
+        // Add is shown only with the new location's box open (the cast).
+        const name = /** @type {string} */ (this.newLocation).trim();
         const taken = this.isLocation(name) || sameName(this.source?.center?.name, name);
         const long = lengthOf(name) > NAME_MAX;
         if (!name || taken || long) {
@@ -845,8 +1021,10 @@ export default class KvellSetup extends LightningElement {
         this.dispatchEvent(new CustomEvent('addlocation', { detail: { name, token: this.locationToken } }));
     }
 
+    /** @returns {Made} */
     checkCenter() {
         const d = this.centerDraft;
+        /** @type {CenterErrors} */
         const errors = {};
         const name = d.name.trim();
         const typedZone = d.timeZone.trim();
@@ -875,11 +1053,14 @@ export default class KvellSetup extends LightningElement {
         if (kvellEmail !== held && emailError(kvellEmail, KVELL_EMAIL_LENGTH)) errors.kvellEmail = emailError(kvellEmail, KVELL_EMAIL_LENGTH);
         if (hasErrors(errors)) return { errors, record: null };
         // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
+        /** @type {{ id?: Id, name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string | null, kvellEmail?: string }} */
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
         // Sent when typed, or to clear one held; a center that never had one sends nothing for it.
         if (kvellEmail || this.source?.center?.kvellEmail) record.kvellEmail = kvellEmail;
         if (this.centerId) record.id = this.centerId;
+        /** @type {(data: Records) => boolean} */
         const matches = (data) => {
+            /** @type {Center} */
             const c = data.center ?? {};
             return (c.name ?? '') === name && c.openTime === d.openTime && c.closeTime === d.closeTime && c.timeZone === timeZone && (c.kvellEmail ?? '') === kvellEmail
                 && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays);
@@ -895,6 +1076,7 @@ export default class KvellSetup extends LightningElement {
     get timeZoneChoices() {
         const held = this.centerDraft.timeZone;
         const at = canonicalTimeZone(held.trim()) ?? held;
+        /** @type {(zone: [string, string]) => { value: string, label: string, selected: boolean }} */
         const choice = ([value, label]) => ({ value, label, selected: value === at });
         const first = PLAIN_TIME_ZONES.map(choice);
         const other = otherTimeZones().map((zone) => choice([zone, zone.replace(/_/g, ' ')]));
@@ -909,6 +1091,9 @@ export default class KvellSetup extends LightningElement {
      * A plural box left blank while its singular is renamed: the screens use a plural made from the
      * center's singular (kvellWords' one plural rule), so the hint says which. Only
      * said, never saved: the box stays blank.
+     * @param {WordKey} key
+     * @param {string} value
+     * @returns {string}
      */
     madePlural(key, value) {
         const one = singularKey(key);
@@ -974,14 +1159,17 @@ export default class KvellSetup extends LightningElement {
     }
 
     /** Escape on the question keeps the words, as "Keep these" does. */
+    /** @param {KeyboardEvent} event */
     defaultsKey(event) {
         if (escapeKeeps(event)) this.keepWords();
     }
 
+    /** @param {{ target: { dataset: { key: WordKey }, value: string } }} event a word's box (data-key) */
     typeWord(event) {
         this.typeIn('words', event.target.dataset.key, event.target.value);
     }
 
+    /** @param {{ target: { dataset: { key: WordKey }, value: string } }} event a word's box (data-key) */
     finishWord(event) {
         const { key } = event.target.dataset;
         if (event.target.value !== (this.wordsDraft[key] ?? '')) this.typeIn('words', key, event.target.value);
@@ -991,31 +1179,41 @@ export default class KvellSetup extends LightningElement {
     /** Every box back to Kvell's word, saved as one change; the frame's Undo puts the center's words back (U22, SHOW-134). */
     defaultWords() {
         this.askingDefaults = false;
-        const st = this.edits.words;
+        // Offered only in the words' section, drawn once takeRecords has made its editor (the cast).
+        const st = /** @type {Editor} */ (this.edits.words);
         const blank = Object.fromEntries(Object.keys(st.ed.draft).map((k) => [k, '']));
         this.edits = { ...this.edits, words: { ...st, ed: { ...st.ed, draft: blank }, errors: NO_ERRORS } };
         this.focusAfter = '[data-heading]';
         this.finishSection('words');
     }
 
-    /** Words are saved on the center, so it must exist first (SETUP-4). */
+    /**
+     * Words are saved on the center, so it must exist first (SETUP-4).
+     * @returns {Made | null}
+     */
     needsCenter() {
         return this.centerId ? null : { errors: { center: "Save the center's details first." }, record: null };
     }
 
+    /** @returns {Made} */
     checkWords() {
         const missing = this.needsCenter();
         if (missing) return missing;
+        /** @type {Record<string, string>} */
         const errors = {};
+        /** @type {Record<string, string>} */
         const words = {};
-        for (const key of Object.keys(DEFAULT_WORDS)) {
+        // Object.keys gives DEFAULT_WORDS's own keys (the cast).
+        for (const key of /** @type {WordKey[]} */ (Object.keys(DEFAULT_WORDS))) {
             const value = (this.wordsDraft[key] ?? '').trim();
             if (lengthOf(value) > WORD_MAX) errors[key] = `Use ${WORD_MAX} characters or fewer.`;
             else if (value && value !== DEFAULT_WORDS[key]) words[key] = value;
         }
         if (hasErrors(errors)) return { errors, record: null };
-        const matches = (data) => Object.keys(DEFAULT_WORDS).every((key) => {
-            const now = typeof data.words?.[key] === 'string' ? data.words[key].trim() : '';
+        /** @type {(data: Records) => boolean} */
+        // Object.keys gives DEFAULT_WORDS's own keys; a word just found a string is one (the casts).
+        const matches = (data) => /** @type {WordKey[]} */ (Object.keys(DEFAULT_WORDS)).every((key) => {
+            const now = typeof data.words?.[key] === 'string' ? /** @type {string} */ (/** @type {Record<string, string>} */ (data.words)[key]).trim() : '';
             return (now === DEFAULT_WORDS[key] ? '' : now) === (words[key] ?? '');
         });
         return { errors: NO_ERRORS, record: { id: this.centerId, words }, matches };
@@ -1063,27 +1261,34 @@ export default class KvellSetup extends LightningElement {
         return `${Plural('absence', this.words)} already recorded won't change.`;
     }
 
-    /** The list changed as a whole (a reason added, moved or removed). */
+    /**
+     * The list changed as a whole (a reason added, moved or removed).
+     * @param {string[]} texts
+     */
     setReasons(texts) {
         this.typeIn('reasons', 'reasons', JSON.stringify(texts));
     }
 
+    /** @param {{ target: { dataset: { key: string }, value: string } }} event a reason's box (data-key, reason-<n>) */
     typeReason(event) {
         const at = Number(event.target.dataset.key.replace('reason-', ''));
         const texts = reasonsOf(this.draftOf('reasons'));
         texts[at] = event.target.value;
-        this.edits = { ...this.edits, reasons: typed(this.edits.reasons, 'reasons', JSON.stringify(texts), [[event.target.dataset.key, 'reasons']]) };
+        // Its boxes are drawn only once takeRecords has made the reasons' editor (the cast).
+        this.edits = { ...this.edits, reasons: typed(/** @type {Editor} */ (this.edits.reasons), 'reasons', JSON.stringify(texts), [[event.target.dataset.key, 'reasons']]) };
     }
 
     finishReason() {
         this.finishSection('reasons');
     }
 
+    /** @param {{ target: { value: string } }} event the new reason's box */
     editNewReason(event) {
         this.newReason = event.target.value;
         if ('newReason' in this.addErrors) this.addErrors = {};
     }
 
+    /** @param {KeyboardEvent} event */
     newReasonKey(event) {
         if (event.key === 'Enter') {
             event.preventDefault();
@@ -1094,7 +1299,8 @@ export default class KvellSetup extends LightningElement {
     /** Add puts the reason on the list and saves the list (SHOW-134). */
     addReason() {
         if (this.needsCenter()) {
-            this.addErrors = this.needsCenter().errors;
+            // Just found (the cast).
+            this.addErrors = /** @type {Made} */ (this.needsCenter()).errors;
             this.focusAfter = FOCUS_ERROR;
             return;
         }
@@ -1116,9 +1322,11 @@ export default class KvellSetup extends LightningElement {
         this.setReasons([...texts, text]);
         this.newReason = '';
         this.finishSection('reasons');
-        if (this.edits.reasons.status !== SAVING) this.status = `Added ${text}, but not saved yet.`;
+        // The reasons' editor exists: the list was just typed into it (the cast).
+        if (/** @type {Editor} */ (this.edits.reasons).status !== SAVING) this.status = `Added ${text}, but not saved yet.`;
     }
 
+    /** @param {{ currentTarget: { dataset: { key: string, by: string } } }} event a reason's Move up or down (data-key, data-by) */
     moveReason(event) {
         const { key, by } = event.currentTarget.dataset;
         const list = reasonsOf(this.draftOf('reasons'));
@@ -1135,6 +1343,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     /** Removing a reason saves the list, so it asks first, on its line (SHOW-135). */
+    /** @param {{ currentTarget: { dataset: { key: string } } }} event a reason's Remove (data-key) */
     askRemoveReason(event) {
         const { key } = event.currentTarget.dataset;
         this.removing = ask(key, 'Remove it?');
@@ -1147,10 +1356,12 @@ export default class KvellSetup extends LightningElement {
         this.focusAfter = `[data-remove-reason="${key}"]`;
     }
 
+    /** @param {KeyboardEvent} event */
     removeReasonKey(event) {
         if (this.removing && escapeKeeps(event)) this.keepReason();
     }
 
+    /** @param {{ currentTarget: { dataset: { key: string } } }} event a reason's Yes, remove (data-key) */
     removeReason(event) {
         const { key } = event.currentTarget.dataset;
         this.removing = NOT_ASKING;
@@ -1162,12 +1373,15 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('reasons');
         const next = texts.length ? `reason-${Math.min(at, texts.length - 1)}` : null;
         this.focusAfter = next ? `.reason-input[data-key="${next}"]` : '.new-reason';
-        if (this.edits.reasons.status !== SAVING) this.status = `Removed ${gone.trim() || word('reason', this.words)}, but not saved yet.`;
+        // The reasons' editor exists: the list was just typed into it (the cast).
+        if (/** @type {Editor} */ (this.edits.reasons).status !== SAVING) this.status = `Removed ${gone.trim() || word('reason', this.words)}, but not saved yet.`;
     }
 
+    /** @returns {Made} */
     checkReasons() {
         const missing = this.needsCenter();
         if (missing) return missing;
+        /** @type {Record<string, string>} */
         const errors = {};
         const seen = new Set();
         const texts = reasonsOf(this.draftOf('reasons'));
@@ -1181,7 +1395,7 @@ export default class KvellSetup extends LightningElement {
         });
         if (hasErrors(errors)) return { errors, record: null };
         const absenceReasons = texts.map((t) => t.trim());
-        return { errors: NO_ERRORS, record: { id: this.centerId, absenceReasons }, matches: (data) => sameList(data.center?.absenceReasons ?? [], absenceReasons) };
+        return { errors: NO_ERRORS, record: { id: this.centerId, absenceReasons }, matches: (/** @type {Records} */ data) => sameList(data.center?.absenceReasons ?? [], absenceReasons) };
     }
 
     // ---------- messages: the center's channels (SETUP-12, R19, D29) ----------
@@ -1209,7 +1423,8 @@ export default class KvellSetup extends LightningElement {
             const built = BUILT_CHANNELS.includes(key);
             return {
                 key,
-                label: CHANNEL_NAMES[key],
+                // Every one of ALL_CHANNELS is named in CHANNEL_NAMES (the cast).
+                label: /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[key],
                 checked: built && on.has(key),
                 disabled: !built,
                 hintId: `channel-${key}-hint`,
@@ -1225,11 +1440,13 @@ export default class KvellSetup extends LightningElement {
     get defaultChannelChoices() {
         const on = BUILT_CHANNELS.filter((c) => this.channelsDraft.channels.includes(c));
         const at = this.channelsDraft.defaultChannel;
-        const choices = on.map((c) => ({ value: c, label: CHANNEL_NAMES[c], selected: c === at }));
+        // Every one of BUILT_CHANNELS is named in CHANNEL_NAMES (the cast).
+        const choices = on.map((c) => ({ value: c, label: /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c], selected: c === at }));
         if (!choices.some((c) => c.selected)) choices.unshift({ value: '', label: on.length ? 'Choose one' : 'Choose a way above first', selected: true });
         return choices;
     }
 
+    /** @param {{ target: { dataset: { channel: string }, checked: boolean } }} event a channel's tick (data-channel) */
     toggleChannel(event) {
         const key = event.target.dataset.channel;
         const on = new Set(this.channelsDraft.channels);
@@ -1244,6 +1461,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     /** The default way picked: kept as the list moves (arrow keys step through it); saved once the list is left. */
+    /** @param {{ target: { value: string } }} event the usual way's list */
     chooseDefaultChannel(event) {
         this.typeIn('channels', 'defaultChannel', event.target.value);
     }
@@ -1257,10 +1475,12 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('center');
     }
 
+    /** @returns {Made} */
     checkChannels() {
         const missing = this.needsCenter();
         if (missing) return missing;
         const { channels, defaultChannel } = this.channelsDraft;
+        /** @type {Record<string, string> & { channels?: string, defaultChannel?: string }} */
         const errors = {};
         if (!channels.length) errors.channels = `Choose at least one way to send ${word('messages', this.words)}.`;
         else if (!channels.includes(defaultChannel)) errors.defaultChannel = 'Choose one of the ways ticked above.';
@@ -1268,24 +1488,31 @@ export default class KvellSetup extends LightningElement {
         return {
             errors: NO_ERRORS,
             record: { id: this.centerId, channels, defaultChannel },
-            matches: (data) => sameList([...(data.center?.channels ?? [])].sort(), [...channels].sort()) && data.center?.defaultChannel === defaultChannel
+            matches: (/** @type {Records} */ data) => sameList([...(data.center?.channels ?? [])].sort(), [...channels].sort()) && data.center?.defaultChannel === defaultChannel
         };
     }
 
     // ---------- special days ----------
 
+    /**
+     * @param {Id} id
+     * @returns {string}
+     */
     roomName(id) {
-        return nameOf((this.source.rooms ?? []).find((r) => r.id === id));
+        // Special days are listed only with the records held (hasData) (the cast).
+        return nameOf((/** @type {Records} */ (this.source).rooms ?? []).find((r) => r.id === id));
     }
 
     get specialRows() {
+        /** @type {(d: SpecialDay) => string} */
         const dateOf = (d) => d.date ?? '';
         const days = [...this.specialDays].sort((a, b) => (dateOf(a) < dateOf(b) ? 1 : dateOf(a) > dateOf(b) ? -1 : 0));
         return days.map((d) => {
             const editing = this.special?.ed?.draft?.id === d.id;
             const label = d.label?.trim() || 'Special day';
             const again = repeats(d);
-            const days = again ? specialDayDates(d, d.date, d.repeatUntil).length : 1;
+            // repeats says both dates are there (the casts).
+            const days = again ? specialDayDates(d, /** @type {DateText} */ (d.date), /** @type {DateText} */ (d.repeatUntil)).length : 1;
             return {
                 id: d.id,
                 date: isDate(d.date) ? shortDate(d.date, this.today) : d.date || 'No date',
@@ -1293,9 +1520,11 @@ export default class KvellSetup extends LightningElement {
                 repeat: again ? repeatWords(d) : '',
                 label,
                 change: specialDayWords(d, this.words),
-                rooms: (d.roomIds ?? []).length ? d.roomIds.map((id) => this.roomName(id)).join(', ') : 'Whole center',
+                // Just found to hold some (the cast).
+                rooms: (d.roomIds ?? []).length ? /** @type {Id[]} */ (d.roomIds).map((id) => this.roomName(id)).join(', ') : 'Whole center',
                 // A repeat still to come isn't past, though its first date is (SETUP-70).
-                past: Boolean(this.today && isDate(d.date) && (again ? d.repeatUntil : d.date) < this.today),
+                // A repeat has its last date (repeats) (the cast).
+                past: Boolean(this.today && isDate(d.date) && /** @type {DateText} */ (again ? d.repeatUntil : d.date) < this.today),
                 className: editing ? 'kv-selected' : '',
                 editLabel: `Change ${label}`,
                 removeLabel: `Remove ${label}`,
@@ -1349,6 +1578,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     /** SETUP-107: First setup's links go where each item is filled in. */
+    /** @param {CustomEvent} event First setup's `navigate` */
     passNavigate(event) {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('navigate', { detail: event.detail }));
@@ -1368,6 +1598,7 @@ export default class KvellSetup extends LightningElement {
         this.openEditor(null);
     }
 
+    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a special day's Change (data-id) */
     editSpecial(event) {
         const id = event.currentTarget.dataset.id;
         if (this.special?.ed?.draft?.id === id) return;
@@ -1377,6 +1608,7 @@ export default class KvellSetup extends LightningElement {
     /**
      * Open the shared special-day editor (D109) on a day (or a new one). One open already gives way
      * without a word: what can be saved in it is, the rest kept for when it is opened again (SHOW-134).
+     * @param {SpecialDay | null | undefined} held
      */
     openEditor(held) {
         this.closeSpecialEditor();
@@ -1386,7 +1618,8 @@ export default class KvellSetup extends LightningElement {
         const fresh = specialDayDraft(held ?? null, '');
         const back = takeBack(this.saves, specialKey(fresh, ''), fresh);
         if (back.st) {
-            this.saves = back.saves;
+            // takeBack gives back the saves it was given, less the one taken (the cast).
+            this.saves = /** @type {Saves} */ (back.saves);
             this.special = back.st;
             this.status = SAVING;
             return;
@@ -1394,15 +1627,18 @@ export default class KvellSetup extends LightningElement {
         // A new day pressed before the admin left: the day made since, never a second Add (SHOW-134).
         const made = held ? { st: null, lost: false } : madeSpecial('', this.source);
         if (made.st) {
-            this.special = followSpecial(made.st, this.source);
+            // madeSpecial's editor is on a special day's draft (the cast).
+            this.special = followSpecial(/** @type {SpecialEditor} */ (made.st), this.source);
             this.status = '';
             this.finishSpecialNow(false);
             return;
         }
-        this.special = followSpecial(openSpecial(held, ''), this.source);
+        // openSpecial's editor is on a special day's draft (the cast).
+        this.special = followSpecial(/** @type {SpecialEditor} */ (openSpecial(held, '')), this.source);
         this.status = made.lost ? "The new special day may not have been added. Please check before adding it again." : '';
         // A draft kept from before is checked again: its errors show, or it is sent.
-        if (hasChanges(this.special.ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
+        // Just set (the cast).
+        if (hasChanges(/** @type {SpecialEditor} */ (this.special).ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
     }
 
     /** The editor goes: its change is finished, a draft that can't be saved is kept, and a save still waiting is still counted (SETUP-7). */
@@ -1420,15 +1656,19 @@ export default class KvellSetup extends LightningElement {
         }
     }
 
+    /** @param {CustomEvent<{ draft: Partial<SpecialDayDraft>, clears: string[] }>} event the special-day editor's `edit` */
     editDraft(event) {
         const { draft, clears } = event.detail;
-        let st = this.special;
+        // The editor sends `edit` only while it is open (the cast).
+        let st = /** @type {SpecialEditor} */ (this.special);
         for (const field of Object.keys(draft)) {
-            if (draft[field] !== st.ed.draft[field]) st = typed(st, field, draft[field], [clearsFor(field)]);
+            // typed keeps the special day's draft, with the field changed (the cast).
+            if (draft[/** @type {keyof SpecialDayDraft} */ (field)] !== st.ed.draft[/** @type {keyof SpecialDayDraft} */ (field)]) st = /** @type {SpecialEditor} */ (typed(st, field, draft[/** @type {keyof SpecialDayDraft} */ (field)], [clearsFor(field)]));
         }
         this.special = { ...st, errors: Object.fromEntries(Object.entries(st.errors).filter(([k]) => !clears.includes(k))) };
     }
 
+    /** @param {CustomEvent<{ focus: boolean, byHand?: boolean }>} event the special-day editor's `finish` */
     finishSpecialEvent(event) {
         this.finishSpecialNow(event.detail.focus, event.detail.byHand);
     }
@@ -1443,10 +1683,16 @@ export default class KvellSetup extends LightningElement {
      */
     sendAdopted() {
         if (!this.special?.adopted) return;
-        this.special = { ...this.special, adopted: false };
+        // `adopted` cleared, the editor otherwise as it is: false where SpecialEditor's type says only true
+        // or none, read only as true or not (the cast).
+        this.special = /** @type {Editor} */ ({ ...this.special, adopted: false });
         this.finishSpecialNow(false);
     }
 
+    /**
+     * @param {boolean} focus
+     * @param {boolean} [byHand]
+     */
     finishSpecialNow(focus, byHand = false) {
         if (!this.special) return;
         if (focus && !hasChanges(this.special.ed)) {
@@ -1472,7 +1718,8 @@ export default class KvellSetup extends LightningElement {
 
     /** Cancel drops what wasn't saved: a day back as saved, a new one never made closes. */
     cancelSpecial() {
-        const st = cancel(this.special);
+        // Cancel is shown only in the open editor; cancel keeps its special day's draft (the casts).
+        const st = /** @type {SpecialEditor} */ (cancel(/** @type {SpecialEditor} */ (this.special)));
         letGo(specialKey(st.ed.draft));
         if (!st.ed.draft.id) {
             this.special = isWaiting(st) ? st : null;
@@ -1490,8 +1737,10 @@ export default class KvellSetup extends LightningElement {
         this.focusAfter = id && this.specialDays.some((x) => x.id === id) ? `[data-edit="${id}"]` : '.add-special';
     }
 
+    /** @returns {SpecialDay[]} */
     get specialDays() {
-        return this.source.center?.specialDays ?? [];
+        // Read only with the records held (hasData) (the cast).
+        return /** @type {Records} */ (this.source).center?.specialDays ?? [];
     }
 
     /**
@@ -1503,13 +1752,17 @@ export default class KvellSetup extends LightningElement {
         return sentDays([this.saves], this.source);
     }
 
+    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a special day's Remove (data-id) */
     askRemove(event) {
         const { id } = event.currentTarget.dataset;
         this.removing = ask(id, 'Remove it?');
         this.focusAfter = `[data-confirm="${id}"]`;
     }
 
-    /** Escape on "Remove it?" keeps the special day, as Keep does. */
+    /**
+     * Escape on "Remove it?" keeps the special day, as Keep does.
+     * @param {KeyboardEvent & { currentTarget: { dataset: { id: Id } } }} event
+     */
     removeKey(event) {
         if (isAsked(this.removing, event.currentTarget.dataset.id) && escapeKeeps(event)) this.keepSpecialDay();
     }
@@ -1520,13 +1773,17 @@ export default class KvellSetup extends LightningElement {
         this.focusAfter = `[data-remove="${id}"]`;
     }
 
-    /** Removed after the yes, with a token of its own (SHOW-135). */
+    /**
+     * Removed after the yes, with a token of its own (SHOW-135).
+     * @param {{ currentTarget: { dataset: { id: Id } } }} event a special day's Yes, remove (data-id)
+     */
     removeSpecial(event) {
         const { id } = event.currentTarget.dataset;
         const label = this.specialDays.find((x) => x.id === id)?.label?.trim() || 'Special day';
         this.removing = NOT_ASKING;
         if (this.special?.ed?.draft?.id === id) {
-            letGo(specialKey(this.special.ed.draft));
+            // Just found open (the cast).
+            letGo(specialKey(/** @type {SpecialEditor} */ (this.special).ed.draft));
             this.special = null;
         }
         this.focusAfter = '.add-special';
@@ -1580,25 +1837,39 @@ export default class KvellSetup extends LightningElement {
             later.forEach((key) => heldReason(this.edits[key]) !== 'refused' && this.finishSection(key));
         }
         // The time zone list shows the value being edited, however the options were drawn.
-        const zone = this.template.querySelector('select[data-field="timeZone"]');
+        // The template is this component's shadow root, and the selector names the time zone's select, which
+        // carries the value being edited (data-value) (the casts).
+        const zone = /** @type {(HTMLSelectElement & { dataset: { value: string } }) | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('select[data-field="timeZone"]'));
         if (zone && zone.value !== zone.dataset.value) zone.value = zone.dataset.value;
         if (this.editorFocus) {
-            this.template.querySelector('c-kvell-special-day-editor')?.focusOn(this.editorFocus);
+            // c-kvell-special-day-editor is the special-day editor, with its own focusOn (the casts).
+            /** @type {{ focusOn(what: 'first' | 'error'): void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-special-day-editor')))?.focusOn(this.editorFocus);
             this.editorFocus = null;
         }
         if (!this.focusAfter) return;
-        const target = this.template.querySelector(this.focusAfter);
+        // The template is this component's shadow root, and focusAfter names a box, a button or a heading,
+        // each focusable (the casts).
+        const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusAfter));
         this.focusAfter = null;
         if (target) target.focus();
     }
 }
 
-/** Two names an admin couldn't tell apart. */
+/**
+ * Two names an admin couldn't tell apart.
+ * @param {string | null | undefined} a
+ * @param {string | null | undefined} b
+ * @returns {boolean}
+ */
 function sameName(a, b) {
     return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 }
 
-/** A special day's draft as the record it sends (label trimmed), for finding the one it made. */
+/**
+ * A special day's draft as the record it sends (label trimmed), for finding the one it made.
+ * @param {SpecialDayDraft} draft
+ * @returns {{ date: DateText | '', label: string }}
+ */
 function specialDayRecordOf(draft) {
     return { date: draft.date, label: (draft.label ?? '').trim() };
 }
