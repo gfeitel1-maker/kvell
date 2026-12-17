@@ -233,8 +233,12 @@ export interface Program {
     start?: TimeText;
     end?: TimeText;
     ageGroupId?: Id | null;
-    childCount?: number;
-    staffNeeded?: number;
+    /**
+     * Blank: null, as Salesforce keeps it and the keeper in Rust on Cloudflare stores it (DATA-47, D177).
+     * Windows' memoryDoor still keeps a blank as '', which the screens read as blank too.
+     */
+    childCount?: number | null;
+    staffNeeded?: number | null;
 }
 
 export interface ProgramDay {
@@ -272,6 +276,147 @@ export interface Records {
     /** Anything else the screens carry with the records not named above). */
     [more: string]: unknown;
 }
+
+// ---------- the records as read (kvellRecords.toCenterData) ----------
+// What toCenterData gives from Salesforce's lists (or a door's), field for field: more than Records says,
+// since an odd value stored by hand passes through as it came, for the rules to flag (DATA-2, R11).
+// Type aliases, not interfaces, so each fits where any fields may be (Records, Fields).
+
+/** A time as read: "HH:MM"; null when blank; an odd value (seconds, a number of milliseconds not on the minute) as it came. */
+export type TimeRead = TimeText | number | null;
+/** A weekday as read: 1 (Monday) to 7; a value Kvell doesn't know as it came. */
+export type WeekdayRead = number | string;
+
+/** Read as the rules' own records; an alias (Omit of nothing) so it fits where any fields may be. */
+export type AgeGroupRead = Omit<AgeGroup, never>;
+export type MessageRead = Omit<Message, never>;
+export type MessageTemplateRead = Omit<MessageTemplate, never>;
+
+export type SpecialDayRead = Omit<SpecialDay, 'openTime' | 'closeTime' | 'skippedDates' | 'roomIds' | 'closed'> & {
+    closed: boolean;
+    openTime: TimeRead;
+    closeTime: TimeRead;
+    repeatUntil: DateText | null;
+    skippedDates: DateText[];
+    fromCalendar: string | null;
+    roomIds: Id[];
+};
+
+export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel'> & {
+    absenceReasons: string[];
+    openTime: TimeRead;
+    closeTime: TimeRead;
+    /** None when the center has none saved. */
+    openWeekdays?: WeekdayRead[];
+    channels: string[];
+    defaultChannel: string | null;
+    setupDone: string[];
+    specialDays: SpecialDayRead[];
+};
+
+export type RoomRead = Omit<Room, 'napStart' | 'napEnd' | 'openTime' | 'closeTime' | 'ageGroupIds'> & {
+    napStart: TimeRead;
+    napEnd: TimeRead;
+    openTime: TimeRead;
+    closeTime: TimeRead;
+    ageGroupIds: Id[];
+};
+
+export type TeacherRead = Omit<Teacher, 'inactiveFrom' | 'qualifiedLead' | 'preferredChannel'> & {
+    inactiveFrom: DateText | null;
+    qualifiedLead: boolean;
+    preferredChannel: string | null;
+};
+
+export type UsualBlockRead = Omit<UsualBlock, 'weekday' | 'start' | 'end' | 'repeats' | 'dates'> & {
+    weekday: WeekdayRead;
+    start: TimeRead;
+    end: TimeRead;
+    repeats: string;
+    dates: DateText[];
+};
+
+export type AbsenceRead = Omit<Absence, 'start' | 'end'> & {
+    start: TimeRead;
+    end: TimeRead;
+};
+
+export type CoverRead = Omit<Cover, 'start' | 'end'> & {
+    start: TimeRead;
+    end: TimeRead;
+};
+
+export type ProgramRead = Omit<Program, 'start' | 'end'> & {
+    roomId: Id | null;
+    place: string;
+    start: TimeRead;
+    end: TimeRead;
+    ageGroupId: Id | null;
+    childCount: number | null;
+    staffNeeded: number | null;
+};
+
+export type ProgramDayRead = Omit<ProgramDay, 'start' | 'end'> & {
+    repeatUntil: DateText | null;
+    skippedDates: DateText[];
+    start: TimeRead;
+    end: TimeRead;
+};
+
+/** A room marked fine for a time (R20), with who marked it and when. */
+export type OverrideRead = {
+    id: Id;
+    roomId: Id;
+    date: DateText;
+    start: TimeRead;
+    end: TimeRead;
+    note: string;
+    by: string;
+    byId: Id | null;
+    at: string | null;
+};
+
+export type LeaveRequestRead = Omit<LeaveRequest, 'start' | 'end'> & {
+    start: TimeRead;
+    end: TimeRead;
+    checked: boolean;
+    separate: boolean;
+};
+
+/** An event of the school calendar a file added days for (SETUP-155, D158). Never shown; not read by the rules. */
+export type CalendarEventRead = {
+    id: Id;
+    name: string;
+    key: string;
+    first: DateText | null;
+    last: DateText | null;
+    eventPrint: string;
+    datesPrint: string;
+};
+
+/** One location's records, every list there (empty when it has none), and the link records' own ids. */
+export type CenterData = {
+    center: CenterRead;
+    /** The center's renamed words, as stored (kvellWords.parseWords). */
+    words: Record<string, unknown>;
+    ageGroups: AgeGroupRead[];
+    rooms: RoomRead[];
+    teachers: TeacherRead[];
+    usualBlocks: UsualBlockRead[];
+    absences: AbsenceRead[];
+    covers: CoverRead[];
+    programs: ProgramRead[];
+    programDays: ProgramDayRead[];
+    overrides: OverrideRead[];
+    requests: LeaveRequestRead[];
+    messages: MessageRead[];
+    messageTemplates: MessageTemplateRead[];
+    calendarEvents: CalendarEventRead[];
+    links: {
+        roomAgeGroups: { id: Id; roomId: Id; ageGroupId: Id }[];
+        specialDayRooms: { id: Id; specialDayId: Id; roomId: Id }[];
+    };
+};
 
 // ---------- the doorway's answers ----------
 // Each holds exactly the fields the rules in Rust give (scripts/types.test.js compares them with real
