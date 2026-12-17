@@ -82,6 +82,20 @@ describe('SETUP-101 a refusal is said there in Kvell\'s words, the choice put ba
         });
     });
 
+    test('SETUP-101 one change refused, another saved whose list can\'t be read again: the refusal and "Open this section again" are both said', async () => {
+        const { el, sent } = render();
+        await flush();
+        await pick(el, 'u2');
+        await pick(el, 'u3');
+        el.saved = { token: sent[0].token, ok: false, error: 'Only a Kvell overseer can change who can open this location. Nothing was saved.' };
+        await flush();
+        // As the frame does when the read after the saved one fails.
+        el.access = { error: "Who can open it couldn't be read again. Open this section again to see it." };
+        el.saved = { token: sent[1].token, ok: true };
+        await flush();
+        expect($(el, '[role="alert"]').textContent).toBe("Letting Jordan Example open it: Only a Kvell overseer can change who can open this location. Nothing was saved. Who can open it couldn't be read again. Open this section again to see it.");
+    });
+
     test('SETUP-101 an unsure answer never stands for a definite refusal that follows: each is said as its own', async () => {
         const { el, sent } = render();
         await flush();

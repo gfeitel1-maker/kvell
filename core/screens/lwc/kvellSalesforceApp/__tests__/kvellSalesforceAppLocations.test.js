@@ -928,6 +928,81 @@ describe('who can open this location', () => {
         expect(door.history.at(-1).label).toBe('Stopped letting Casey Example open Birch Example');
     });
 
+    // Rust-plan follow-up 13: a change saved and the list then not read again kept the list as it was
+    // before, so "Saved." stood beside a box showing the change undone.
+    test('SETUP-101 a change saved whose list can\'t be read again says so, never "Saved." beside the list as it was before', async () => {
+        door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Casey Example' } });
+        const el = await opened();
+        await start(el);
+        await pick(el, who(el).querySelector('[value="chosen"]'), true);
+        whoCanOpen.mockRejectedValueOnce(new Error('The connection dropped.'));
+        await pick(el, who(el).querySelector('[data-id="u3"]'), true);
+        expect(door.history.at(-1).label).toBe('Let Casey Example open Birch Example');
+        const boxes = people(el).filter(([id]) => id === 'u3');
+        expect([who(el).querySelector('[role="status"]').textContent, boxes.map(([, checked]) => checked)]).not.toEqual(['Saved.', [false]]);
+        expect(who(el).querySelector('[role="alert"]').textContent).toBe("Who can open it couldn't be read again. Open this section again to see it.");
+        expect([who(el).querySelector('[role="status"]').textContent, people(el)]).toEqual(['Saved.', []]);
+        // Opened again, the list is read, the change in it.
+        setup(el).querySelector('[data-section="words"]').click();
+        await settle(4);
+        await start(el);
+        expect(people(el).find(([id]) => id === 'u3')).toEqual(['u3', true, false]);
+        expect(who(el).querySelector('[role="alert"]')).toBe(null);
+    });
+
+    test('SETUP-101 after a change saved, any later read that fails says the list is out of date, until one is read; opened again, "Loading…" first', async () => {
+        door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Casey Example' } });
+        const el = await opened();
+        await start(el);
+        await pick(el, who(el).querySelector('[value="chosen"]'), true);
+        whoCanOpen.mockRejectedValueOnce(new Error('The connection dropped.'));
+        await pick(el, who(el).querySelector('[data-id="u3"]'), true);
+        const UNREAD = "Who can open it couldn't be read again. Open this section again to see it.";
+        expect(who(el).querySelector('[role="alert"]').textContent).toBe(UNREAD);
+        // Another read (as the 20-second look or a reopening asks), failing too: still out of date, never the plain words.
+        const late = held();
+        whoCanOpen.mockImplementationOnce(() => late.promise);
+        app(el).dispatchEvent(new CustomEvent('needaccess'));
+        await settle(2);
+        expect([who(el).querySelector('[role="alert"]') === null, who(el).textContent.includes('Loading')]).toEqual([true, true]);
+        late.reject(new Error('The connection dropped.'));
+        await settle(4);
+        expect(who(el).querySelector('[role="alert"]').textContent).toBe(UNREAD);
+        // A read that works brings the list, the change in it; a failure after that is said plainly.
+        app(el).dispatchEvent(new CustomEvent('needaccess'));
+        await settle(4);
+        expect(people(el).find(([id]) => id === 'u3')).toEqual(['u3', true, false]);
+        whoCanOpen.mockRejectedValueOnce(new Error('The connection dropped.'));
+        app(el).dispatchEvent(new CustomEvent('needaccess'));
+        await settle(4);
+        expect(who(el).querySelector('[role="alert"]').textContent).not.toBe(UNREAD);
+    });
+
+    test('SETUP-101 a read asked before a change saved, answered after it, never makes the list current: the save\'s own read failing still says so', async () => {
+        door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Casey Example' } });
+        const el = await opened();
+        await start(el);
+        await pick(el, who(el).querySelector('[value="chosen"]'), true);
+        // A read in flight (the 20-second look), holding the list from before the change.
+        const early = held();
+        const before = { everyone: false, canChange: true, more: false, people: [{ id: 'u3', name: 'Casey Example', opens: false, how: null }] };
+        whoCanOpen.mockImplementationOnce(() => early.promise);
+        app(el).dispatchEvent(new CustomEvent('needaccess'));
+        await settle(2);
+        // The change saves; its own read fails, after the early one lands.
+        const own = held();
+        whoCanOpen.mockImplementationOnce(() => own.promise);
+        const box = who(el).querySelector('[data-id="u3"]');
+        box.checked = true;
+        box.dispatchEvent(new CustomEvent('change'));
+        await settle(4);
+        early.resolve(before);
+        await settle(4);
+        own.reject(new Error('The connection dropped.'));
+        await settle(6);
+        expect(who(el).querySelector('[role="alert"]')?.textContent).toBe("Who can open it couldn't be read again. Open this section again to see it.");
+    });
+
     test('SETUP-101 of two answers about who can open it, the one asked for last stands, whichever lands last', async () => {
         const el = await opened();
         const answers = [];

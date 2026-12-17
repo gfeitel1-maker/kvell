@@ -25,6 +25,8 @@ const READ_ALL_EVERY = 120000; // how long after All locations was read it is re
 const READ_ONE_WITHIN = 30000; // one that takes longer can't be read, so the rest are
 // ACCESS-47, as KvellLocations.NONE_TO_OPEN.
 const NONE_TO_OPEN = "You don't have access to Kvell. Please ask whoever manages it at your center.";
+/** SETUP-101: said, beside "Saved.", when the list can't be read again after a change saved. */
+const AFTER_SAVE_UNREAD = "Who can open it couldn't be read again. Open this section again to see it.";
 const LAST_LOCATION = 'kvell.location'; // where this browser remembers the location last shown (SHOW-138)
 
 /**
@@ -77,6 +79,8 @@ export default class KvellSalesforceApp extends LightningElement {
     fileWork = null; // the Kvell file being saved or opened, and how it went (kvellFile.fileWork)
     accessRead = null; // the newest asking of who can open it
     accessTicket = 0;
+    /** @type {string | null} */
+    accessOutOfDate = null; // SETUP-101: the location whose list a saved change made out of date, until one is read
     announced = ''; // the location now shown, once its records are there, for screen readers
     unsure = false; // whether a location was added can't be told: the locations are read again before another is
     unsaid = []; // what was refused on the way to another location, said there
@@ -590,7 +594,10 @@ export default class KvellSalesforceApp extends LightningElement {
     // ---------- who can open this location (SETUP-100) ----------
 
     handleNeedAccess(event) {
-        if (!this.isStale(event)) this.readAccess();
+        if (this.isStale(event)) return;
+        // Opened again: a problem held from before isn't shown meanwhile; "Loading…" is, until it's read.
+        if (this.access?.error) this.access = null;
+        this.readAccess();
     }
 
     /** Asked, and answered by the newest asking: an older answer landing late changes nothing. */
@@ -606,8 +613,13 @@ export default class KvellSalesforceApp extends LightningElement {
         let access;
         try {
             access = await whoCanOpen({ locationId: here.id });
+            // Only the newest asking is from after every change saved: one asked before a save, answered
+            // after it, holds the list as it was, and leaves it out of date.
+            if (ticket === this.accessTicket && this.accessOutOfDate === here.id) this.accessOutOfDate = null;
         } catch (e) {
-            access = { ...this.access, error: messageOf(e) };
+            // SETUP-101: after a change saved, the list held is from before it, so it isn't shown beside
+            // "Saved.", whichever read fails (Setup's, the 20-second look, or one after a refusal).
+            access = this.accessOutOfDate === here.id ? { error: AFTER_SAVE_UNREAD } : { ...this.access, error: messageOf(e) };
         }
         if (here === this.here && ticket === this.accessTicket) this.access = access;
     }
@@ -663,7 +675,10 @@ export default class KvellSalesforceApp extends LightningElement {
         this.queue = this.saver.save(change, { begin, seen: this.seen }).then(
             async (result) => {
                 // Read again before the answer, so the screen goes from one to the other (SETUP-101).
-                if (change.type === 'whoOpens' && here === this.here) await this.readAccess();
+                if (change.type === 'whoOpens' && here === this.here) {
+                    if (result?.ok) this.accessOutOfDate = here.id;
+                    await this.readAccess();
+                }
                 said(result);
             },
             // Whatever went wrong is said and answered, and the tab goes on looking for changes.
