@@ -19,7 +19,7 @@ const NOT_BUILT = "Kvell's record keeper in Rust can't do this yet";
 
 /** The cases the keeper in Rust can't answer yet: one list, the one its own case runner keeps. */
 const PENDING = new Set(
-    [...fs.readFileSync(here('../engine/door/tests/cases.rs'), 'utf8').match(/const PENDING: &\[&str\] = &\[([\s\S]*?)\n\];/)[1].matchAll(/^\s*"((?:[^"\\]|\\.)*)",?$/gm)]
+    [...fs.readFileSync(here('../engine/door/tests/cases.rs'), 'utf8').match(/const PENDING: &\[&str\] = &\[([\s\S]*?)\];/)[1].matchAll(/^\s*"((?:[^"\\]|\\.)*)",?$/gm)]
         .map((m) => JSON.parse(`"${m[1]}"`))
 );
 
