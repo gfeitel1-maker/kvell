@@ -15,8 +15,9 @@
  * - the order names and text are put in (R35): names as kvellEngine puts them, text by `localeCompare`,
  *   as memoryDoor does.
  *
- * `users` and `overseers` are read as they are at each call, as memoryDoor reads them, so an admin added
- * to them while the door is open (cloudflare/place.js `know`, CLOUD-3) is known from the next call on.
+ * Admins added to `users` or `overseers` while the door is open (cloudflare/place.js `know`, CLOUD-3),
+ * and names changed in `users`, are passed on to the keeper before the next call. Removals are not:
+ * place.js never forgets an admin, so nothing removes anyone from either list.
  *
  * A call the keeper throws on throws here with its words. A call it doesn't take yet throws "Kvell's
  * record keeper in Rust can't do this yet: …", never done half way. Plain JavaScript with no import,
@@ -118,7 +119,8 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
         throw new Error(status === 1 ? text : `Kvell's record keeper in Rust couldn't be asked: ${text}.`);
     }
 
-    // CLOUD-3: the admins the keeper was told of, so one added to `users` or `overseers` since is told too.
+    // CLOUD-3: the admins the keeper was told of, so one added to `users` or `overseers` since (or renamed)
+    // is told too. Removals aren't followed: nothing removes an admin (place.js never forgets one).
     const users = options.users && typeof options.users === 'object' ? options.users : null;
     const overseers = Array.isArray(options.overseers) ? options.overseers : null;
     const told = { ...users };
