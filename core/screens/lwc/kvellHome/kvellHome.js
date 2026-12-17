@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { Records, Id, DateText } from 'kvell/types' */
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView, sickReason } from 'c/kvellRoundUp';
 import { planText } from 'c/kvellPrintDay';
@@ -13,6 +15,7 @@ export const PASTE_LINE = "Paste today's plan here.";
 
 /** Opens the admin's mail or messages app at a link, once the long plan is copied (the tests stand in for it). */
 export const openApp = {
+    /** @param {string} href */
     go(href) {
         window.location.assign(href);
     }
@@ -52,28 +55,49 @@ export const openApp = {
  * (`teacher` with `teacherId`); Record absence opens Time off with `recordAbsence` { date, reason }; more
  * coming up than Coming up lists opens Time off. `save` { change }:
  * the message card's changes (its text, channel, Send, Don't send), passed on as To send sends them.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ data: Records | undefined, today: DateText | undefined, chosen: string | null }} Input
+ * @typedef {ReturnType<typeof homeView>} View the round-up as the home draws it
+ * @typedef {ReturnType<typeof card>} Card
+ * @typedef {{ subject: string, text: string }} PlanWords
+ * @typedef {{ data: Records | undefined, today: DateText | undefined, which: string, words: PlanWords | null }} KeptPlan
+ * @typedef {import('c/kvellRoundUp').Action & { className?: string }} HomeAction
  */
 export default class KvellHome extends LightningElement {
-    view = emptyView();
+    // Before any records the empty view, which has none of the home's own fields (phoneBlocks); the
+    // home is drawn only with records (hasData), when the view is always homeView's (the cast).
+    /** @type {View} */
+    view = /** @type {View} */ (/** @type {unknown} */ (emptyView()));
+    /** @type {Input} */
     input = { data: undefined, today: undefined, chosen: null };
     @api phone = false;
     @api framed = false; // D151: the frame's heading card heads the actions column, holding the day at a glance (SHOW-149)
+    /** @type {unknown} passed on to the message card and Set up Kvell, which read it */
     @api saved;
+    /** @type {unknown[]} */
     @api locations = []; // every location the admin can open; with several, "Set up Kvell" names this one
     planStatus = '';
     fallback = '';
     // D113: To send's cards for messages: the one shown, and any put away while a decision sent from
     // it waits for its answer (kept out of sight so that answer is heard and said). { key, id, shown }
+    /** @type {Card[]} */
     cards = [];
     cardCount = 0;
+    /** @type {string[]} */
     messageOrder = []; // the message rows as listed when one was opened, to focus the next once it is sent
     messageStatus = '';
+    /** @type {string | null} */
     focusHeading = null; // a group's heading to focus once drawn (no message left after one was sent)
     printing = false; // the daily plan is drawn, to print once it has rendered
+    /** @type {string | null} */
     standInRow = null; // on a phone, the row whose stand-in is open (SHOW-161)
+    /** @type {string | null} */
     planChoice = null; // which plan, as chosen (SETUP-94); null is the default: All rooms
+    /** @type {{ last: KeptPlan | null }} */
     planKept = { last: null }; // the plan's text, kept while the records, the day and the choice stay the same
     toPrint = false;
+    /** @type {string | null} */
     focusRow = null; // the row to focus once drawn, after Escape puts its item back (D102)
     afterPrint = () => {
         this.printing = false;
@@ -83,6 +107,7 @@ export default class KvellHome extends LightningElement {
     get data() {
         return this.input.data;
     }
+    /** @param {Records | undefined} value */
     set data(value) {
         this.change({ data: value });
     }
@@ -91,10 +116,12 @@ export default class KvellHome extends LightningElement {
     get today() {
         return this.input.today;
     }
+    /** @param {DateText | undefined} value */
     set today(value) {
         this.change({ today: value });
     }
 
+    /** @param {Partial<Input>} changes */
     change(changes) {
         this.input = { ...this.input, ...changes };
         this.view = homeView(roundUp(this.input));
@@ -110,7 +137,8 @@ export default class KvellHome extends LightningElement {
     }
 
     get chosenShown() {
-        return Boolean(this.view.chosen) && !this.view.chosen.messageId && !this.phone;
+        // Past Boolean(chosen) there is one; a setup need has no messageId (undefined), as a row may not (the cast).
+        return Boolean(this.view.chosen) && !(/** @type {import('c/kvellRoundUp').Item} */ (this.view.chosen).messageId) && !this.phone;
     }
 
     /** On a phone, the blocks with the stand-in open under its row, if one is (SHOW-161). */
@@ -133,19 +161,27 @@ export default class KvellHome extends LightningElement {
         return { ...p, choices, note: choices.find((c) => c.checked)?.note ?? '' };
     }
 
-    /** Which plan: the choice made, while it is still offered, else All rooms. */
+    /**
+     * Which plan: the choice made, while it is still offered, else All rooms.
+     * @returns {string}
+     */
     get chosenPlan() {
         const p = this.view.plan;
-        return p.choices.some((c) => c.value === this.planChoice) ? this.planChoice : p.defaultChoice;
+        // A choice offered is one of the plan's values, never null (the cast).
+        return p.choices.some((c) => c.value === this.planChoice) ? /** @type {string} */ (this.planChoice) : p.defaultChoice;
     }
 
+    /** @param {{ currentTarget: { value: string } }} event a plan's radio button */
     choosePlan(event) {
         this.planChoice = event.currentTarget.value;
         this.planStatus = '';
         this.fallback = '';
     }
 
-    /** The chosen plan as plain text (kvellPrintDay), worked out again only when its records, day or choice change. */
+    /**
+     * The chosen plan as plain text (kvellPrintDay), worked out again only when its records, day or choice change.
+     * @returns {PlanWords | null}
+     */
     get planWords() {
         const { data, today } = this.input;
         const which = this.chosenPlan;
@@ -184,6 +220,7 @@ export default class KvellHome extends LightningElement {
      * Email or Text pressed: a plan that fits opens the app as the link says. Too long for a link, the
      * whole plan is copied first, and only once it is copied does the app open, saying to paste it; when
      * it can't be copied the app doesn't open: the plan is shown to select and copy, and the status says so.
+     * @param {Event & { currentTarget: { dataset: { action: 'email' | 'text' } } }} event Email or Text (data-action)
      */
     async sharePlan(event) {
         const how = event.currentTarget.dataset.action;
@@ -195,9 +232,11 @@ export default class KvellHome extends LightningElement {
             return;
         }
         event.preventDefault();
-        const href = how === 'email' ? share.email : share.text;
+        // A link too long is only so with the plan given (share.on), when both links are there (the cast).
+        const href = /** @type {string} */ (how === 'email' ? share.email : share.text);
         const where = how === 'email' ? 'the email' : 'the message';
-        const text = this.planWords.text;
+        // Too long for a link only with the plan given (share.on) (the cast).
+        const text = /** @type {PlanWords} */ (this.planWords).text;
         try {
             await navigator.clipboard.writeText(text);
         } catch {
@@ -260,20 +299,30 @@ export default class KvellHome extends LightningElement {
         return this.glanceShown && !this.framed;
     }
 
-    /** SHOW-146: a count at a glance moves to its group in the middle, focus on its heading. */
+    /**
+     * SHOW-146: a count at a glance moves to its group in the middle, focus on its heading.
+     * @param {{ currentTarget: { dataset: { to: string } } }} event a glance line's link (data-to)
+     */
     goToGroup(event) {
         this.showGroup(event.currentTarget.dataset.to);
     }
 
-    /** The heading card's glance line chosen (D151): the same move. */
+    /**
+     * The heading card's glance line chosen (D151): the same move.
+     * @param {string} to
+     */
     @api
     showGroup(to) {
-        const heading = this.template.querySelector(`[data-heading="${to}"]`);
+        // The template is this component's shadow root, and a group's heading is an element (the casts).
+        const heading = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-heading="${to}"]`));
         heading?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
         heading?.focus({ preventScroll: true });
     }
 
-    /** SHOW-148: a day coming up opens in Coverage. */
+    /**
+     * SHOW-148: a day coming up opens in Coverage.
+     * @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's link (data-date)
+     */
     openDate(event) {
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date } }));
     }
@@ -291,6 +340,7 @@ export default class KvellHome extends LightningElement {
     /**
      * Set up Kvell's last item was marked done and its card has gone (SETUP-106): said in the actions
      * column's status line, focus on Today's first heading.
+     * @param {CustomEvent<{ text: string }>} event Set up Kvell's `finished`
      */
     setupFinished(event) {
         this.messageStatus = event.detail.text;
@@ -309,10 +359,13 @@ export default class KvellHome extends LightningElement {
     /**
      * Focus on a room's Assign cover (after a phone's Assign cover sheet closes, SHOW-70), or its row;
      * false when the room is no longer listed (covered now).
+     * @param {Id} roomId
+     * @returns {boolean}
      */
     @api
     focusAssign(roomId) {
-        const target = this.template.querySelector(`[data-action="assign"][data-room-id="${roomId}"]`) ?? this.template.querySelector(`.kv-row[data-id="under-${roomId}"]`);
+        // The template is this component's shadow root, and both are elements that take focus (the casts).
+        const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-action="assign"][data-room-id="${roomId}"]`) ?? /** @type {ShadowRoot} */ (this.template).querySelector(`.kv-row[data-id="under-${roomId}"]`));
         target?.focus();
         return Boolean(target);
     }
@@ -329,28 +382,35 @@ export default class KvellHome extends LightningElement {
     /**
      * D102: choosing an item shows its actions; choosing it again puts it back, nothing chosen. A
      * message waiting, chosen, opens its own card to review and send it (D113).
+     * @param {{ currentTarget: { dataset: { id: string } } }} event a row (data-id)
      */
     choose(event) {
         const id = event.currentTarget.dataset.id;
         this.chooseItem(this.view.chosen?.id === id ? null : id);
     }
 
+    /** @param {string | null} id */
     chooseItem(id) {
         this.planStatus = '';
         this.fallback = '';
         this.messageStatus = '';
         this.change({ chosen: id });
-        this.showMessage(this.view.chosen?.messageId ?? null);
+        // A setup need has no messageId (undefined), as a row may not (the cast).
+        this.showMessage(/** @type {import('c/kvellRoundUp').Item | null} */ (this.view.chosen)?.messageId ?? null);
     }
 
-    /** D102: Escape puts the chosen item back, nothing chosen, and focus returns to its row. */
+    /**
+     * D102: Escape puts the chosen item back, nothing chosen, and focus returns to its row.
+     * @param {KeyboardEvent} event
+     */
     homeKey(event) {
         if (event.key !== 'Escape' || !this.view.chosen) return;
         this.putBack();
     }
 
     putBack() {
-        const id = this.view.chosen.id;
+        // Called only with an item chosen: Escape checks, and Back to the day is drawn only beside one.
+        const id = /** @type {NonNullable<View['chosen']>} */ (this.view.chosen).id;
         this.change({ chosen: null });
         this.showMessage(null);
         this.focusRow = id;
@@ -366,6 +426,7 @@ export default class KvellHome extends LightningElement {
      * card saves or keeps its text and says what it has to (a Send that waited for that text doesn't
      * go, "Not sent: …"); while a Send or Don't send from it waits for its answer the card stays, out
      * of sight, and Today says that answer when it comes (`cardAnswered`).
+     * @param {Id | null} id
      */
     showMessage(id) {
         const shown = this.cards.find((c) => c.shown);
@@ -377,14 +438,20 @@ export default class KvellHome extends LightningElement {
         this.cards = [...this.cards, card(`card-${this.cardCount}`, id, true)];
     }
 
+    /** @param {Card} shown */
     putAwayCard(shown) {
-        const el = this.template.querySelector(`[data-card="${shown.key}"]`);
+        // The template is this component's shadow root, and data-card marks To send's card, with its putAway (the casts).
+        const el = /** @type {(HTMLElement & { putAway(): { status: string, waiting: boolean } }) | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-card="${shown.key}"]`));
         const out = el ? el.putAway() : { status: '', waiting: false };
         if (out.status) this.messageStatus = out.status;
         this.keepWhileWaiting(shown.key, out.waiting);
     }
 
-    /** A card is kept, out of sight, only while a decision sent from it waits for its answer. */
+    /**
+     * A card is kept, out of sight, only while a decision sent from it waits for its answer.
+     * @param {string} key
+     * @param {boolean} waiting
+     */
     keepWhileWaiting(key, waiting) {
         this.cards = waiting ? this.cards.map((c) => (c.key === key ? card(c.key, c.id, false) : c)) : this.cards.filter((c) => c.key !== key);
     }
@@ -394,6 +461,7 @@ export default class KvellHome extends LightningElement {
      * records): nothing is chosen and what happened is said in the column's status line. Focus goes
      * back to its row; once it is sent (or not to be sent) to the next message listed, else the
      * Messages heading.
+     * @param {CustomEvent<{ status?: string, reason?: string, waiting?: boolean } | null | undefined> & { currentTarget: { dataset: { card: string } } }} event To send's `close`
      */
     cardClosed(event) {
         const key = event.currentTarget.dataset.card;
@@ -416,7 +484,10 @@ export default class KvellHome extends LightningElement {
         this.focusRow = rowId;
     }
 
-    /** D113: the answer to a decision sent from a card put away: said in Today's status line, and the card goes once nothing waits. */
+    /**
+     * D113: the answer to a decision sent from a card put away: said in Today's status line, and the card goes once nothing waits.
+     * @param {CustomEvent<{ status: string, waiting: boolean }> & { currentTarget: { dataset: { card: string } } }} event To send's answer
+     */
     cardAnswered(event) {
         const c = this.cards.find((x) => x.key === event.currentTarget.dataset.card);
         if (!c || c.shown) return;
@@ -424,11 +495,15 @@ export default class KvellHome extends LightningElement {
         if (!event.detail.waiting) this.keepWhileWaiting(c.key, false);
     }
 
-    /** The message card's changes go to the frame, as To send's do (D113). */
+    /**
+     * The message card's changes go to the frame, as To send's do (D113).
+     * @param {CustomEvent<{ change: unknown }>} event
+     */
     passSave(event) {
         this.dispatchEvent(new CustomEvent('save', { detail: { change: event.detail.change } }));
     }
 
+    /** @param {CustomEvent} event */
     passNavigate(event) {
         this.dispatchEvent(new CustomEvent('navigate', { detail: event.detail }));
     }
@@ -452,6 +527,8 @@ export default class KvellHome extends LightningElement {
      * An action on the chosen item: go to the screen where it is dealt with (a request on the leave
      * screen, a teacher's week), open the day (with Assign cover for a stretch), or,
      * on a phone, open a message waiting to review and send it here (D113).
+     * @param {{ currentTarget: { dataset: { action?: string, screen?: string, requestId?: Id, roomId?: Id, ageGroupId?: Id, messageId?: Id, teacherId?: Id, start?: string, end?: string } } }} event
+     *   an action's button, its data-* (each only when the action has it)
      */
     act(event) {
         const { action, screen, requestId, roomId, ageGroupId, messageId, teacherId, start, end } = event.currentTarget.dataset;
@@ -465,6 +542,7 @@ export default class KvellHome extends LightningElement {
             return;
         }
         if (screen) {
+            /** @type {{ screen: string, requestId?: Id, messageId?: Id, roomId?: Id, ageGroupId?: Id, teacherId?: Id }} */
             const detail = { screen };
             if (requestId) detail.requestId = requestId;
             if (messageId) detail.messageId = messageId;
@@ -474,6 +552,7 @@ export default class KvellHome extends LightningElement {
             this.dispatchEvent(new CustomEvent('navigate', { detail }));
             return;
         }
+        /** @type {{ date: DateText | undefined, roomId?: Id, start?: string, end?: string }} */
         const detail = { date: this.input.today };
         if (roomId) detail.roomId = roomId;
         if (start) Object.assign(detail, { start, end });
@@ -518,7 +597,8 @@ export default class KvellHome extends LightningElement {
             const id = this.focusRow;
             this.focusRow = null;
             // A wide screen's row is a button; a phone's row is still, so its first action takes focus.
-            (this.template.querySelector(`button.kv-row[data-id="${id}"]`) ?? this.template.querySelector(`[data-item="${id}"] .row-actions button`))?.focus();
+            // The template is this component's shadow root, and both are buttons (the casts).
+            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`button.kv-row[data-id="${id}"]`) ?? /** @type {ShadowRoot} */ (this.template).querySelector(`[data-item="${id}"] .row-actions button`))?.focus();
         }
         if (this.focusHeading) {
             const key = this.focusHeading;
@@ -526,7 +606,8 @@ export default class KvellHome extends LightningElement {
             // '*': Today's first heading, once Set up Kvell has gone (SETUP-106); a group no longer drawn
             // (its last message sent, SHOW-157) gives focus to the first heading, or to "Nothing needs you right now."
             const first = '[data-heading], [data-note="all-clear"]';
-            (this.template.querySelector(key === '*' ? first : `[data-heading="${key}"]`) ?? this.template.querySelector(first))?.focus();
+            // The template is this component's shadow root, and each is an element that takes focus (the casts).
+            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(key === '*' ? first : `[data-heading="${key}"]`) ?? /** @type {ShadowRoot} */ (this.template).querySelector(first))?.focus();
         }
         if (!this.toPrint) return;
         this.toPrint = false;
@@ -534,17 +615,31 @@ export default class KvellHome extends LightningElement {
     }
 }
 
-/** D113: a message's card as Today draws it: shown, or kept out of sight while its answer is waited for. */
+/**
+ * D113: a message's card as Today draws it: shown, or kept out of sight while its answer is waited for.
+ * @param {string} key
+ * @param {Id} id
+ * @param {boolean} shown
+ */
 function card(key, id, shown) {
     return { key, id, shown, panel: shown ? 'message' : 'message-settling', className: shown ? 'card-shown' : 'card-settling' };
 }
 
-/** A mailto: link with no address (the admin chooses who it goes to), its subject and body encoded, lines ending CRLF (RFC 6068). */
+/**
+ * A mailto: link with no address (the admin chooses who it goes to), its subject and body encoded, lines ending CRLF (RFC 6068).
+ * @param {string} subject
+ * @param {string} body
+ * @returns {string}
+ */
 export function mailtoLink(subject, body) {
     return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(String(body).replace(/\n/g, '\r\n'))}`;
 }
 
-/** An sms: link with no number (the admin chooses who it goes to) and its body encoded; "?&body=" opens on both iPhone and Android. */
+/**
+ * An sms: link with no number (the admin chooses who it goes to) and its body encoded; "?&body=" opens on both iPhone and Android.
+ * @param {string} body
+ * @returns {string}
+ */
 export function smsLink(body) {
     return `sms:?&body=${encodeURIComponent(body)}`;
 }
@@ -554,8 +649,10 @@ export function smsLink(body) {
  * (D55, D62), never an empty square on a request or setup line; and an action that only goes to
  * another screen or the grid is a link, the main action staying a button (buttons do things, links
  * go places).
+ * @param {ReturnType<typeof roundUp>} view
  */
 function homeView(view) {
+    /** @type {(a: HomeAction) => boolean} */
     const link = (a) => !a.primary && Boolean(a.screen || a.key === 'grid');
     // In a narrow window the chosen item's actions sit under its row; a message's card is in the actions column instead (D113).
     // SHOW-157 (D155): a group with nothing in it isn't drawn.
@@ -586,6 +683,8 @@ function homeView(view) {
  * A row's actions on a phone (SHOW-69), each named with its item: what is done here (Assign cover) a
  * full-width outlined button, so a card of several rooms never holds several solid buttons (D45);
  * anything that goes to another screen (Open in Time off, Open in Coverage) a link.
+ * @param {ReturnType<typeof roundUp>['groups'][number]['rows'][number]} row
+ * @param {(a: HomeAction) => boolean} link
  */
 function phoneActions(row, link) {
     // SHOW-161 (D163): someone out the whole day: their stand-in, opened under the row.
@@ -600,6 +699,9 @@ function phoneActions(row, link) {
 /**
  * The phone's order (SHOW-69): today's coverage, then the messages, then time-off requests, then who
  * is out today (SHOW-145); only the groups with something in them (SHOW-157).
+ * @template {{ key: string }} G
+ * @param {G[]} groups
+ * @returns {G[]}
  */
 function phoneBlocks(groups) {
     const coverage = groups.filter((g) => g.key === 'coverage');

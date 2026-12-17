@@ -298,6 +298,7 @@
         "core/screens/lwc/kvellSchoolYear/programs.js",
         "core/screens/lwc/kvellRoomFacts/kvellRoomFacts.js",
         "core/screens/lwc/kvellHeading/kvellHeading.js",
+        "core/screens/lwc/kvellHome/kvellHome.js",
         "core/screens/lwc/kvellEngine/kvellEngine.js",
         "core/screens/lwc/kvellTeacherPicker/kvellTeacherPicker.js",
         "core/screens/lwc/kvellWhere/kvellWhere.js",
