@@ -351,6 +351,18 @@ describe('a teacher\'s details', () => {
         expect(await hintFor({ channels: ['copy'], defaultChannel: 'copy' }, 'email')).toBe('');
     });
 
+    test('TEACH-25 a saved channel named like something every object has shows as it is, marked not set up (follow-up 42)', async () => {
+        const data = center();
+        data.center = { ...data.center, channels: ['email', 'copy'], defaultChannel: 'email' };
+        data.teachers = data.teachers.map((t) => (t.id === 't-dov' ? { ...t, preferredChannel: 'constructor' } : t.id === 't-ana' ? { ...t, preferredChannel: 'toString' } : t));
+        const el = render(data);
+        const last = () => [...$(el, '[data-field="preferredChannel"]').options].at(-1);
+        await choose(el, 't-dov');
+        expect([last().value, last().textContent, $(el, '[data-field="preferredChannel"]').value]).toEqual(['constructor', 'constructor (not set up)', 'constructor']);
+        await choose(el, 't-ana');
+        expect([last().value, last().textContent]).toEqual(['toString', 'toString (not set up)']);
+    });
+
     test('TEACH-4 moving to another teacher shows that teacher\'s own role, not the one picked before (which saved)', async () => {
         const el = render(center());
         const saved = listen(el, 'save');

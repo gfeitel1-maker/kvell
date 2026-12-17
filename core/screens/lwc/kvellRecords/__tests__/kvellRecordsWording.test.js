@@ -45,6 +45,13 @@ describe('HIST-20 changes to the message wording, and messages written, named in
         expect(recordName({ type: 'saveRecord', kind: 'messageTemplate', record: { id: 'mt1' } }, data)).toBe("Kvell's wording for a change");
     });
 
+    test('a wording whose kind is named like something every object has is named as any kind Kvell doesn\'t know (follow-up 42)', () => {
+        for (const kind of ['constructor', 'toString', '__proto__']) {
+            expect(describeChange({ type: 'saveRecord', kind: 'messageTemplate', record: { kind, body: 'x' } }, data).label).toBe('Changed the wording of messages about a message');
+            expect(recordName({ type: 'saveRecord', kind: 'messageTemplate', record: { kind } }, data)).toBe("Kvell's wording for a message");
+        }
+    });
+
     test('in the center\'s words: "Wrote 2 notes: Staff meeting"', () => {
         const change = { type: 'saveRecords', written: true, name: 'Staff meeting', changes: [{ type: 'saveRecord', kind: 'message', record: { teacherId: 't1' } }, { type: 'saveRecord', kind: 'message', record: { teacherId: 't2' } }] };
         expect(describeChange(change, data)).toEqual({ label: 'Wrote 2 messages: Staff meeting', area: 'Messages', action: 'Added' });
