@@ -18,7 +18,7 @@ use support::{TestHost, matches, obj, read};
 
 /// How many cases may be pending. A pull request that takes cases off PENDING lowers it to match, so
 /// the list can only shrink: raising it is a change anyone reading the diff sees.
-const MOST_PENDING: usize = 38;
+const MOST_PENDING: usize = 35;
 
 const PENDING: &[&str] = &[
     // waits for: covers
