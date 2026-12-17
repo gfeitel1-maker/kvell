@@ -665,6 +665,28 @@ describe('IMPORT-35 a room the roster names that Kvell won\'t have is asked abou
         expect(texts(section(left, 'roster').same)).toEqual(['Row 2: not placed in "Sunflowers", as you chose.', 'Row 3: not placed in "sunflowers", as you chose.']);
     });
 
+    test('IMPORT-35 a typo\'s answer holds for a later row naming that room, even once a room the file adds in between is closer', () => {
+        // The rooms offered for "Toddlerz" are Toddler, Toddlers and Toddlerss; "Toddlerx", added on row 3, is closer
+        // than Toddlerss, so by row 4 it would be offered in its place. Row 4 still goes in Toddlerss, as answered.
+        const held = smallCenter({ usualBlocks: [] });
+        held.rooms = [
+            { id: 'r-1', name: 'Toddler', childCount: 8, ageGroupIds: ['tod'] },
+            { id: 'r-2', name: 'Toddlers', childCount: 8, ageGroupIds: ['tod'] },
+            { id: 'r-3', name: 'Toddlerss', childCount: 8, ageGroupIds: ['tod'] },
+            { id: 'r-4', name: 'Toddles', childCount: 8, ageGroupIds: ['tod'] }
+        ];
+        const roster = { Roster: [ROSTER, ['Eli Newman', 'Lead', 'Toddlerz'], ['Fay Rowe', 'Lead', 'Toddlerx'], ['Gus Hale', 'Lead', 'Toddlerz']] };
+        expect(plan(roster, { data: held }).questions[0].choices.map((c) => c.value)).toEqual(['new', 'is:r-1', 'is:r-2', 'is:r-3', 'skip']);
+        const answers = { 'roster-room:toddlerz': 'is:r-3', 'roster-room:toddlerx': 'new', 'roster-room-children:toddlerx': '5', 'roster-room-group:toddlerx': 'none' };
+        const p = plan(roster, { data: held, answers });
+        expect(p.unanswered).toBe(0);
+        expect(p.steps.blocks.filter((x) => x.block.weekday === 1).map((x) => [x.block.teacher.name, x.block.room])).toEqual([
+            ['Eli Newman', { id: 'r-3' }],
+            ['Fay Rowe', { name: 'Toddlerx' }],
+            ['Gus Hale', { id: 'r-3' }]
+        ]);
+    });
+
     test('IMPORT-35 a new room asks its number of children (typed) and its age group, then is added once and saved before the teachers\' blocks name it', () => {
         const answers = { 'roster-room:sunflowers': 'new' };
         const asked = plan(sheets, { data: data(), answers });
