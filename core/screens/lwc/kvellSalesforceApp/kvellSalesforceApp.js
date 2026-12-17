@@ -705,9 +705,9 @@ export default class KvellSalesforceApp extends LightningElement {
         };
         show({ doing: detail.do, done: 0, total: 0 }); // before anything is waited for, so pressed twice it is asked once
         await this.queue; // what was typed before it is in the file
-        // `detail` is a save or an open past 'go' above. With no location shown the location is null: only an
-        // open can be asked then, and openFile takes null (`from`); fileWork's own type says Id (the casts).
-        await fileWork(this.fileDoor(), /** @type {Parameters<typeof fileWork>[1]} */ (detail), { location: /** @type {Id} */ (this.here.id ?? null), words: this.data?.words ?? {}, savedAt: new Date(Date.now()).toISOString(), others: this.locations.map((l) => l.name) }, show, (e) => (outcomeUnknown(e) ? 'The connection was lost. Please try again.' : messageOf(e)));
+        // `detail` is a save or an open past 'go' above (the cast). With no location shown the location is null:
+        // only an open can be asked then.
+        await fileWork(this.fileDoor(), /** @type {Parameters<typeof fileWork>[1]} */ (detail), { location: this.here.id ?? null, words: this.data?.words ?? {}, savedAt: new Date(Date.now()).toISOString(), others: this.locations.map((l) => l.name) }, show, (e) => (outcomeUnknown(e) ? 'The connection was lost. Please try again.' : messageOf(e)));
         // The new location is in the list of them, wherever the admin is by now.
         if (detail.do === 'open' && !this.gone && !this.leaving && this.data) this.load(this.centeredOn());
     }
