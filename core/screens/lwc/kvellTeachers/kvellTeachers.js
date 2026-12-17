@@ -1783,9 +1783,11 @@ function channelView(draft, center, words) {
     // includes finds only a channel the center has set up, so then it has a default (the casts).
     const fallback = set.includes(/** @type {string} */ (center?.defaultChannel)) ? /** @type {string} */ (/** @type {Center} */ (center).defaultChannel) : 'copy';
     const chosen = draft.preferredChannel ?? '';
-    // Every channel Kvell sends by (BUILT_CHANNELS, so the default too) is named. So is every one a
-    // teacher's own can hold: on Salesforce it is a restricted list (Email, Outlook, Vonage, Teams, Copy,
-    // read by kvellRecords), so `?? chosen` is never used there (the casts).
+    // Every channel Kvell sends by (BUILT_CHANNELS, so the default too) is named. A teacher's own is
+    // named too on Salesforce, where it is a restricted list (Salesforce Email, Outlook, Vonage, Teams,
+    // Copy, read by kvellRecords), so `?? chosen` is never used there. The memory door (Windows,
+    // Cloudflare) stores any value, kept to the list only by Kvell's own paths, so there it can be
+    // (follow-up 42) (the casts).
     const channels = [
         { key: 'default', value: '', label: `The center's default (${/** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[fallback]})`, selected: !chosen },
         ...set.map((c) => ({ key: c, value: c, label: /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c] ?? c, selected: chosen === c }))
