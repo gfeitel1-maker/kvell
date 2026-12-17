@@ -20,7 +20,8 @@
  *
  * The Rust side is the keeper's test driver (core/engine/door/examples/twin.rs), built with
  *   cd core/engine && cargo build -p kvell-door --example twin
- * and found at core/engine/target/debug/examples/twin unless --driver or KVELL_TWIN_DRIVER says where.
+ * and found in $CARGO_TARGET_DIR (else core/engine/target) at debug/examples/twin unless --driver or
+ * KVELL_TWIN_DRIVER says where.
  * Its host knows UTC and the United States' zones, and puts names in plain order, so the centers here
  * keep to those zones and to names in plain letters. Every name is invented.
  */
@@ -85,13 +86,21 @@ async function onJs(door, { call, args, by }) {
 // ---------- what may differ ----------
 
 /**
- * A field the keeper in Rust refuses where memoryDoor saves it (piece D, D177): the only difference
- * allowed. None yet: D says how its refusals read, and this learns them.
+ * How the keeper in Rust words a field it refuses (piece D, D177), each naming the field. None yet: D
+ * adds them.
  */
-function fieldRefusal(rust, js) {
-    void rust;
-    void js;
-    return false;
+const FIELD_REFUSALS = [];
+
+/**
+ * A field the keeper in Rust refuses where memoryDoor saved the change (piece D): the only difference
+ * allowed, and only when Rust refused, JavaScript saved, and Rust's words are a field refusal that names
+ * a field the call sent.
+ */
+function fieldRefusal(rust, js, call) {
+    const message = rust.answer?.ok === false && rust.answer.kind === 'refused' && js.answer?.ok === true ? rust.answer.message : null;
+    if (!message || !FIELD_REFUSALS.some((words) => words.test(message))) return false;
+    const sent = JSON.stringify(call.args);
+    return [...message.matchAll(/\b([A-Za-z_]+__c|Name)\b/g)].some(([, field]) => sent.includes(`"${field}"`));
 }
 
 // ---------- the calls ----------
@@ -117,13 +126,15 @@ const TEXT = {
     Kvell_Message_Template__c: ['Subject__c', 'Body__c'], Kvell_Center__c: ['Words__c', 'Absence_Reasons__c', 'Kvell_Email__c', 'Default_Channel__c'],
     Kvell_Special_Day__c: ['Skipped_Dates__c'], Kvell_Usual_Block__c: ['Kind__c']
 };
-const TEXTS = ['Out sick', 'Field trip', '', ' ', 'Line one\nLine two', 'lead', 'Email', 'Copy', '2026-12-08', 'kim@example.com', '555-0100'];
+for (const o of ['Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Program__c', 'Kvell_Special_Day__c', 'Kvell_Center__c', 'Kvell_Message_Template__c']) TEXT[o] = [...(TEXT[o] ?? []), 'Name', 'Name'];
+TEXT.Kvell_Room__c = TEXT.Kvell_Room__c.concat('Name');
+const TEXTS = ['Out sick', 'Field trip', '', ' ', 'Line one\nLine two', 'lead', 'Email', 'Copy', '2026-12-08', 'kim@example.com', '555-0100', 'Kim ', ' Notes', '  Bees  ', 'Twos\t2', 'Ana Example'];
 const LOOKUPS = { Teacher__c: 'teachers', Room__c: 'rooms', Age_Group__c: 'ageGroups', Special_Day__c: 'specialDays', Program__c: 'programs', Request__c: 'requests' };
 
 const date = (r) => `2026-12-${String(r.int(1, 28)).padStart(2, '0')}`;
 
 /** What a run draws from: the stream, the JavaScript door, and what the run has made and answered. */
-function context(r, door, got) {
+function context(r, door, got, queue, kinds) {
     const ids = (list) => (door.records[list] ?? []).map((x) => x.Id);
     const all = () => Object.values(door.records).flat().map((x) => x.Id);
     const removedIds = () => door.state().removed.map(([id]) => id);
@@ -156,11 +167,11 @@ function context(r, door, got) {
         const roll = r.next();
         if (roll < 0.8) return now;
         if (roll < 0.9) return new Date(Date.parse(now) - r.int(1, 10) * 1000).toISOString();
-        if (roll < 0.97) return new Date(Date.parse(now) - DAY).toISOString();
+        if (roll < 0.97) return new Date(Date.parse(now) - r.pick([1, 1, 3]) * DAY).toISOString();
         return r.pick(['', 'soon', now.slice(0, 10), undefined]);
     };
     const entries = () => got.filter((a) => a?.entryId).map((a) => a.entryId);
-    const c = { r, door, got, ids, idIn, centers, location, by, seen, entries };
+    const c = { r, door, got, ids, idIn, centers, location, by, seen, entries, queue, kinds };
     c.here = location(); // the location the call is at, which the records it names mostly belong to
     return c;
 }
@@ -230,10 +241,44 @@ const change = (c, fields) => ({
 });
 
 /**
+ * A whole file opening, in order (FILE-5, FILE-10): one admin makes a location as group `file:…`, then
+ * fills it two or three times with records that point only inside it (what the earlier fills made), and
+ * reads what is there so far; now and then another call comes between, as another admin may.
+ */
+function opening(c) {
+    const { r } = c;
+    const by = r.pick(Object.keys(USERS));
+    const group = `file:${r.int(1, 1e6)}`;
+    const first = c.got.length; // where the location's answer will be
+    const place = (d) => d.got[first]?.ids?.center ?? 'c9';
+    const made = (d, kind) => Object.values(d.got.find((a, i) => i >= first && d.kinds[i] === kind && a?.ok)?.ids ?? {});
+    const fill = (kind, o, record) => (d) => {
+        const records = Array.from({ length: d.r.int(1, 3) }, (_, i) => ({ ref: `${kind}${i}`, ...(d.r.chance(0.7) ? { name: d.r.pick(NAMES) } : {}), fields: record(d, i) }));
+        return { call: 'apply', by, args: [{ seen: d.door.now(), location: place(d), group, label: 'Opened a Kvell file', ...(d.r.chance(0.5) ? { from: 'center.kvell' } : {}), steps: [{ op: 'fill', o, records, ...(d.r.chance(0.3) ? { from: 'center.kvell' } : {}) }] }], kind };
+    };
+    const rooms = fill('room', 'Kvell_Room__c', (d, i) => ({ Name: `Room ${i + 1}`, Child_Count__c: d.r.int(4, 12), Active__c: true }));
+    const teachers = fill('teacher', 'Kvell_Teacher__c', (d) => ({ Name: d.r.pick(NAMES), Role__c: d.r.pick(['Lead', 'Assistant']), Active__c: true, ...(d.r.chance(0.5) ? { Email__c: 'kim@example.com' } : {}) }));
+    const pick = (d, kind) => {
+        const there = made(d, kind);
+        return there.length ? d.r.pick(there) : null;
+    };
+    const blocks = fill('block', 'Kvell_Usual_Block__c', (d) => ({ Teacher__c: pick(d, 'teacher'), Room__c: pick(d, 'room'), Weekday__c: 'Monday', Start_Time__c: '08:00', End_Time__c: '12:00', Kind__c: 'Room' }));
+    const absences = fill('absence', 'Kvell_Absence__c', (d) => ({ Teacher__c: pick(d, 'teacher'), Date__c: date(d.r) }));
+    const between = () => (r.chance(0.15) ? [null] : []);
+    c.queue.push(...between(), rooms, ...between(), teachers, ...between(), ...(r.chance(0.7) ? [r.pick([blocks, absences])] : []));
+    c.queue.push(...r.pick([[], [() => ({ call: 'fileSoFar', by, args: [group] })], [(d) => ({ call: 'filePart', by, args: [place(d), d.r.pick(['rooms', 'teachers', 'changes'])] })], [(d) => ({ call: 'fileLook', args: [place(d), null] })]]));
+    if (r.chance(0.3)) c.queue.push((d) => ({ call: 'apply', by: d.r.pick(Object.keys(USERS)), args: [{ seen: d.door.now(), location: place(d), steps: [{ op: 'removeLocation', id: place(d), name: 'Maple' }] }] }));
+    const create = { Name: r.pick(NAMES), Time_Zone__c: r.pick(ZONES.slice(0, 5)) };
+    const from = c.centers().includes('c1') ? 'c1' : c.centers()[0]; // a new location is made from one there is
+    return { call: 'apply', by, args: [{ seen: c.door.now(), location: from, group, label: 'Opened a Kvell file', steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'center', fields: create }] }], kind: 'center' };
+}
+
+/**
  * The makers of calls, each with how often it is chosen. B3 (covers, stand-ins, program days) adds its
  * own here when it lands, and lifts REMOVED_WITH_OTHERS.
  */
 const MAKERS = [
+    [3, opening],
     [12, (c) => ({ call: 'apply', by: c.by(), args: [change(c, { steps: [step(c, {})] })] })],
     [5, (c) => {
         const refs = {};
@@ -306,6 +351,11 @@ const MAKERS = [
 const TOTAL = MAKERS.reduce((n, [w]) => n + w, 0);
 
 function makeCall(c) {
+    // A maker that plays several calls in order (opening a file) leaves the rest here; null is any call.
+    while (c.queue.length) {
+        const next = c.queue.shift();
+        if (next) return next(c);
+    }
     let roll = c.r.next() * TOTAL;
     for (const [weight, make] of MAKERS) {
         roll -= weight;
@@ -327,14 +377,17 @@ function start(r) {
     const add = (list, record) => (records[list] = [...(records[list] ?? []), record]);
     add('absences', { Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-09', Reason__c: 'Out sick' });
     add('overrides', { Id: 'o1', Room__c: 'r1', Date__c: '2026-12-09', Child_Count__c: 6, Note__c: 'Field trip' });
-    add('requests', { Id: 'q1', Teacher__c: 't2', Status__c: 'New', Text__c: 'Out on the 10th' });
+    add('requests', { Id: 'q1', Teacher__c: 't2', Status__c: 'New', Text__c: 'Out on the 10th', Center__c: 'c1' });
     add('messages', { Id: 'm1', Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Email', Date__c: '2026-12-09', Subject__c: 'Tomorrow' });
-    add('messageTemplates', { Id: 'mt1', Kind__c: 'Cover', Subject__c: 'Your day', Body__c: 'Hello' });
+    add('messageTemplates', { Id: 'mt1', Kind__c: 'Change', Subject__c: 'Your day', Body__c: 'Hello', Center__c: 'c1' });
     if (shape === 'none') for (const list of Object.keys(records)) records[list] = [];
     const ids = Object.keys(USERS);
     const overseers = ids.filter(() => r.chance(0.4));
-    const left = ids.filter((id) => !overseers.includes(id) && r.chance(0.2));
-    return { records, options: { me: null, users: { ...USERS }, overseers, left } };
+    const left = ids.filter((id) => !overseers.includes(id) && r.chance(0.3));
+    // Who was chosen to open a location (ACCESS-44), kept as the door's state; someone who has left may
+    // still be (whoCanOpen's "gone").
+    const chosen = records.centers.flatMap((x) => ids.filter((id) => !overseers.includes(id) && r.chance(left.includes(id) ? 0.7 : 0.3)).map((id) => `${x.Id} ${id}`));
+    return { records, options: { me: null, users: { ...USERS }, overseers, left, ...(chosen.length ? { saved: { chosen } } : {}) } };
 }
 
 // ---------- a run ----------
@@ -349,16 +402,19 @@ async function run(rust, seed, n, { calls, show }, tally) {
     const opened = await rust.open(records, options);
     if (opened.error) return { at: 0, what: `the keeper in Rust didn't open: ${opened.error}` };
     const got = [];
+    const queue = [];
+    const kinds = []; // what each call of an opening was (its `kind`), by call
     for (let i = 1; i <= calls; i++) {
-        const c = makeCall(context(r, door, got));
+        const c = makeCall(context(r, door, got, queue, kinds));
+        kinds.push(c.kind);
         const js = await onJs(door, c);
         const rs = await rust.call(c.call, clone(c.args), c.by);
         if (show) console.log(i, JSON.stringify(c), '\n  ->', JSON.stringify(js));
         got.push(js.answer);
         const outcome = 'error' in js ? 'thrown' : js.answer?.ok === true ? 'saved' : js.answer?.ok === false ? js.answer.kind : 'answered';
         tally[outcome] = (tally[outcome] ?? 0) + 1;
-        if (fieldRefusal(rs, js)) return { at: i, field: true };
         const agree = 'error' in js ? 'error' in rs && (!js.own || rs.error === js.error) : !('error' in rs) && same(rs.answer, js.answer);
+        if (!agree && fieldRefusal(rs, js, c)) return { at: i, field: true }; // the doors part here, so the run ends
         if (!agree) return { at: i, call: c, js, rust: rs };
         const kept = await rust.kept();
         const ours = clone({ records: door.records, history: door.history, state: door.state() });
@@ -370,7 +426,7 @@ async function run(rust, seed, n, { calls, show }, tally) {
 }
 
 function argsOf(argv) {
-    const out = { seeds: [1, 2, 3], runs: 150, calls: 50, run: null, show: false, driver: process.env.KVELL_TWIN_DRIVER ?? path.join(root, 'core/engine/target/debug/examples/twin') };
+    const out = { seeds: [1, 2, 3], runs: 150, calls: 50, run: null, show: false, driver: process.env.KVELL_TWIN_DRIVER ?? path.join(process.env.CARGO_TARGET_DIR ?? path.join(root, 'core/engine/target'), 'debug/examples/twin'), given: false };
     for (let i = 2; i < argv.length; i++) {
         const [name, value] = [argv[i], argv[i + 1]];
         if (name === '--seeds') out.seeds = value.split(',').map(Number);
@@ -378,7 +434,7 @@ function argsOf(argv) {
         else if (name === '--runs') out.runs = Number(value);
         else if (name === '--calls') out.calls = Number(value);
         else if (name === '--run') out.run = Number(value);
-        else if (name === '--driver') out.driver = value;
+        else if (name === '--driver') Object.assign(out, { driver: value, given: true });
         else if (name === '--show') {
             out.show = true;
             continue;
@@ -416,7 +472,7 @@ async function main() {
                     if (found.call) console.log(`  call:  ${JSON.stringify(found.call)}`);
                     console.log(`  JavaScript: ${JSON.stringify(found.js)?.slice(0, 1500)}`);
                     console.log(`  Rust:       ${JSON.stringify(found.rust)?.slice(0, 1500)}`);
-                    console.log(`  Again: node core/door/compare/twin.mjs --seed ${seed} --run ${n} --calls ${options.calls} --show`);
+                    console.log(`  Again: node core/door/compare/twin.mjs --seed ${seed} --run ${n} --calls ${options.calls}${options.given ? ` --driver ${options.driver}` : ''} --show`);
                 }
             }
         }
