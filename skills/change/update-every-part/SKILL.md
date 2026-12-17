@@ -26,7 +26,8 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      count it asserts is kept equal to the number of cases, when a case is added or removed;
      `salesforce/doorCases.test.js` fails until both match. The table's `fieldCases` (DATA-47) work the same
      way with `fieldNN` methods playing field case NN - 1. While step 4 of the Rust plan builds it (D177),
-     the keeper in Rust (`core/engine/door`) answers the same cases (`core/engine/door/tests/cases.rs`, whose
+     the keeper in Rust (`core/engine/door`, which Kvell on Cloudflare runs from `core/door/kvellDoor.wasm`:
+     rebuild it with `npm run door:build` and commit it) answers the same cases (`core/engine/door/tests/cases.rs`, whose
      pending list only shrinks) and keeps exactly what `memoryDoor` keeps (`core/engine/door/tests/saved*.json`,
      written by `scripts/doorSaved.test.js`), and the twin run (`core/door/compare/twin.mjs`) gives both
      the same random calls from fixed seeds: a change to `memoryDoor` reaches it too.
@@ -51,7 +52,7 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      before they were removed (fresh seeds run every night, "Rules compared nightly", not required, looking
      for a question that breaks the engine), the twin run (`core/door/compare/twin.mjs --seeds 1,2,3`:
      the keeper in Rust and `memoryDoor` given the same random calls, any difference printed with the line
-     that runs it again), and a check that the rules every part ships
+     that runs it again; add `--wasm` to run the built `core/door/kvellDoor.wasm` as Cloudflare runs it), and a check that the rules every part ships
      (`core/screens/staticresources/kvellRules.resource`, the WebAssembly the screens run) are exactly
      what `core/engine` builds. `npm run rules:build` puts a new build where every part takes it; a
      difference prints the line that runs it again.

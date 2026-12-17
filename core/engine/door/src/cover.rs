@@ -604,7 +604,7 @@ impl<H: Host> Door<H> {
                 return changed(said(self.who(d), &self.modified(d)));
             }
         }
-        for e in &self.history {
+        for e in self.history.iter() {
             let at = crate::time::parse(&e.get("at").to_text()).unwrap_or(f64::NAN);
             if at <= seen || !e.get("area").is("Setup") {
                 continue;

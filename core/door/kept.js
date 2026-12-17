@@ -74,6 +74,7 @@ export function keptIn(sql) {
     /** What the door holds now that isn't kept yet, written all at once or not at all. */
     function write(door) {
         const now = new Map();
+        let added = [];
         for (const [list, rows] of Object.entries(door.records)) {
             for (const r of rows) now.set(JSON.stringify([list, r.Id]), JSON.stringify(r));
         }
@@ -88,11 +89,14 @@ export function keptIn(sql) {
                 const [list, id] = JSON.parse(key);
                 sql.run(DROP, list, id);
             }
-            for (let i = changesWritten; i < door.history.length; i++) sql.run(ADD_CHANGE, i + 1, door.history[i].id, stored(`change ${i + 1}`, JSON.stringify(door.history[i])));
+            // Only the entries not kept yet (a door that can give them alone, as the keeper in Rust, isn't
+            // asked for all of them).
+            added = door.historySince ? door.historySince(changesWritten) : door.history.slice(changesWritten);
+            added.forEach((entry, j) => sql.run(ADD_CHANGE, changesWritten + j + 1, entry.id, stored(`change ${changesWritten + j + 1}`, JSON.stringify(entry))));
             remember('state', door.state());
         });
         written = now;
-        changesWritten = door.history.length;
+        changesWritten += added.length;
     }
 
     return { read, write, recall, remember };

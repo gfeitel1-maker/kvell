@@ -76,7 +76,25 @@ impl Object {
             slot.1 = value;
             return;
         }
-        let at = match index_key(key) {
+        self.add(Rc::from(key), value);
+    }
+
+    /// `set`, with a name held elsewhere too (json::parse_shared).
+    pub fn set_shared(&mut self, key: Rc<str>, value: Value) {
+        if let Some(slot) = self.entries.iter_mut().find(|(k, _)| **k == *key) {
+            slot.1 = value;
+            return;
+        }
+        self.add(key, value);
+    }
+
+    /// No more room held than its fields take.
+    pub fn shrink(&mut self) {
+        self.entries.shrink_to_fit();
+    }
+
+    fn add(&mut self, key: Rc<str>, value: Value) {
+        let at = match index_key(&key) {
             Some(n) => self
                 .entries
                 .iter()
@@ -84,7 +102,7 @@ impl Object {
                 .unwrap_or(self.entries.len()),
             None => self.entries.len(),
         };
-        self.entries.insert(at, (Rc::from(key), value));
+        self.entries.insert(at, (key, value));
     }
 
     pub fn remove(&mut self, key: &str) {

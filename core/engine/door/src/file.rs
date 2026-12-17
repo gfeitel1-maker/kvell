@@ -140,7 +140,7 @@ impl<H: Host> Door<H> {
             self.history
                 .iter()
                 .filter(|e| e.get("location").same(location) && e.get("at").gt(since))
-                .cloned()
+                .map(crate::history::Entry::whole)
                 .collect()
         } else {
             Vec::new()
@@ -167,7 +167,7 @@ impl<H: Host> Door<H> {
                             .iter()
                             .any(|c| c.get("Id").same(&e.get("location")))
                 })
-                .cloned()
+                .map(crate::history::Entry::whole)
                 .collect();
             let location = entries
                 .last()

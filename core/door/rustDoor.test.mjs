@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { rustDoor } from './rustDoor.js';
 import { memoryDoor } from './memoryDoor.js';
+import { kvellHost } from './host.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const wasm = new WebAssembly.Module(fs.readFileSync(here('./kvellDoor.wasm')));
@@ -180,7 +181,8 @@ test('the history read through rustDoor stays what the keeper holds, as memoryDo
         assert.deepEqual(clone(rust.history), clone(mem.history), `after change ${i}`);
     }
     assert.ok(mem.history.length > 51, 'nine of the sixty refused, as changed since; each Undo adds an entry');
-    assert.equal(rust.history, held, 'one copy, grown in place');
+    assert.notEqual(rust.history, rust.history, 'never held here: each read asks the keeper (CLOUD-7)');
+    assert.deepEqual(clone(held), clone(mem.history).slice(0, held.length));
     // A door opened again from what it kept reads the same history whole.
     const again = rustDoor(clone(rust.records), { wasm, me: 'u1', users: table.users, saved: { ...rust.state(), history: clone(rust.history) } });
     assert.deepEqual(clone(again.history), clone(mem.history));
@@ -304,6 +306,61 @@ test('a clock that throws fails that call only: the door is as it was before it,
     assert.equal(door.records.rooms.find((r) => r.Id === 'r1').Child_Count__c, 7);
 });
 
+test('CLOUD-7 a door opened with more history than goes in at once holds all of it as kept, gives only new entries when asked, and learns what was removed from it', () => {
+    const mem = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+    const note = 'x'.repeat(2000);
+    for (let n = 0; n < 400; n++) mem.apply({ seen: mem.now(), label: `Change ${n} ${note}`, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: n % 12 } }] });
+    mem.apply({ seen: mem.now(), steps: [{ op: 'delete', o: 'Kvell_Room__c', id: 'r2' }] });
+    assert.ok(JSON.stringify(mem.history).length > 3 * 256 * 1024); // several parts
+    const { removed, ...state } = mem.state();
+    for (const saved of [{ ...state, removed, history: mem.history }, { ...state, history: mem.history }]) {
+        const door = rustDoor(clone(mem.records), { wasm, me: 'u1', users: table.users, saved: clone(saved) });
+        assert.deepEqual(door.history, mem.history);
+        assert.deepEqual(door.state(), mem.state());
+        assert.deepEqual(door.historySince(mem.history.length), []);
+        door.apply({ seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: 3 } }] });
+        assert.deepEqual(door.historySince(mem.history.length).map((e) => e.records[0].after), [{ Child_Count__c: 3 }]);
+    }
+});
+
+test('CLOUD-7 records and state read as only what changed since are what reading all of them gives, through refusals, removals, Undo, failed calls and long runs unread', () => {
+    let broken = false;
+    const clock = () => {
+        if (broken) throw new Error('the clock stopped');
+        return Date.UTC(2026, 11, 7, 14, 0);
+    };
+    const open = (whole) => rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users, clock, whole });
+    const [door, all] = [open(false), open(true)];
+    const both = (f) => [f(door), f(all)];
+    const same = (what) => {
+        assert.deepEqual(door.records, all.records, `records ${what}`);
+        assert.deepEqual(door.state(), all.state(), `state ${what}`);
+    };
+    same('at first');
+    const steps = [
+        [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: 5 } }],
+        [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: 't1', Date__c: '2026-12-08' } }],
+        [{ op: 'delete', o: 'Kvell_Room__c', id: 'r2' }],
+        [{ op: 'update', o: 'Kvell_Room__c', id: 'r2', fields: { Child_Count__c: 1 } }], // refused: removed
+        [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Kim Sample', Role__c: 'Float' } }]
+    ];
+    for (const [i, s] of steps.entries()) {
+        both((d) => d.apply({ seen: d.now(), steps: s }));
+        same(`after step ${i + 1}`);
+    }
+    both((d) => d.apply({ undo: d.history.at(-1).id }));
+    same('after Undo');
+    broken = true;
+    for (const d of [door, all]) assert.throws(() => d.apply({ seen: '2026-12-07T14:00:00.000Z', steps: steps[1] }), /the clock stopped/);
+    broken = false;
+    same('after a failed call');
+    // Many changes with nothing read between: more than the keeper writes down, so read in full.
+    for (let n = 0; n < 1500; n++) both((d) => d.apply({ seen: d.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: n % 12 } }] }));
+    same('after a long run unread');
+    both((d) => d.apply({ seen: d.now(), steps: [{ op: 'delete', o: 'Kvell_Absence__c', id: d.records.absences[0].Id }] }));
+    same('after the last');
+});
+
 test('a call that fails in the place keeps what it set for later calls (the center\'s words), as memoryDoor keeps them', async () => {
     const said = await Promise.all([[memoryDoor, {}], [rustDoor, { wasm }]].map(async ([make, extra]) => {
         let broken = false;
@@ -371,4 +428,122 @@ test('what the keeper throws is thrown in its own words, never done half way', (
     assert.throws(() => door.send('m1', 'Sent', { by: 'u1' }), /without a list of them/);
     assert.throws(() => door.whoCanOpen('c1'), /without saying which admin is asking/);
     assert.equal(JSON.stringify([door.records, door.history]), before);
+});
+
+/** A door whose instance of the keeper is handed to `use` (its exports, which it may change) as it is made. */
+function doorWith(use, records, options) {
+    const Real = WebAssembly.Instance;
+    WebAssembly.Instance = function (module, imports) {
+        const exports = { ...new Real(module, imports).exports };
+        use(exports);
+        return { exports };
+    };
+    try {
+        return rustDoor(records, { wasm, ...options });
+    } finally {
+        WebAssembly.Instance = Real;
+    }
+}
+
+test('CLOUD-7 a removal put back in its place, when a later step of its change is refused, reads as reading all of it gives', () => {
+    const users = { u1: 'Dana', u2: 'Jordan', u3: 'Sam', u4: 'Lee' };
+    const open = (whole) => rustDoor(clone(table.records), { wasm, me: 'u1', users, overseers: ['u1'], whole });
+    const doors = [open(false), open(true), memoryDoor(clone(table.records), { me: 'u1', users, overseers: ['u1'] })];
+    const who = (steps) => ({ location: 'c1', label: 'Who can open', steps: steps.map((how) => ({ op: 'whoOpens', id: 'c1', ...how })) });
+    for (const d of doors) {
+        for (const add of ['u2', 'u3', 'u4']) assert.equal(d.apply({ seen: d.now(), ...who([{ add }]) }).ok, true);
+        d.state(); // held as it is now
+        const refused = d.apply({ seen: d.now(), ...who([{ remove: 'u2' }, { add: 'u9' }]) });
+        assert.equal(refused.ok, false);
+        assert.match(refused.message, /isn't a Kvell admin/);
+    }
+    const [door, all, mem] = doors.map((d) => clone(d.state()));
+    assert.deepEqual(door, all);
+    assert.deepEqual(door, mem);
+    assert.deepEqual(door.chosen, ['c1 u2', 'c1 u3', 'c1 u4']);
+});
+
+test('CLOUD-7 what host.js shows of the history is found by the keeper, never read whole, and is what memoryDoor shows', async () => {
+    let now = Date.UTC(2026, 11, 7, 14);
+    const clock = () => now;
+    const doors = [memoryDoor(twoLocations(), { me: 'u1', users: table.users, clock }), rustDoor(twoLocations(), { wasm, me: 'u1', users: table.users, clock })];
+    for (const d of doors) {
+        now = Date.UTC(2026, 11, 7, 14);
+        const room = (n) => ({ seen: d.now(), location: n % 4 ? 'c1' : 'c2', label: `Change ${n}`, area: n % 3 ? 'Rooms' : 'Teachers', steps: [{ op: 'update', o: 'Kvell_Room__c', id: n % 4 ? 'r1' : 'xr', fields: { Child_Count__c: n % 12 } }] });
+        for (let n = 0; n < 300; n++) {
+            now += 7 * 60000; // across midnights in New York
+            const got = d.apply(room(n));
+            if (n % 50 === 9 && got.ok) {
+                now += 60000;
+                const undone = d.apply({ undo: got.entryId, location: 'c1' });
+                assert.equal(undone.ok, true, JSON.stringify(undone));
+            }
+        }
+    }
+    const rust = doors[1];
+    Object.defineProperty(rust, 'history', { get: () => assert.fail('host.js read the history whole') });
+    const hosts = doors.map((d) => kvellHost(d, { me: 'u1' }));
+    const asks = [
+        ['KvellController.changesSince', { since: '2026-12-07T14:00:00.000Z', locationId: 'c1' }],
+        ['KvellController.changesSince', { since: '2026-12-08T09:30:00.000Z', locationId: 'c1' }],
+        ['KvellController.changesSince', { since: '2026-12-09T09:30:00.000Z', locationId: null }],
+        ...['2026-12-07', '2026-12-08', '2026-12-09'].flatMap((day) => [null, 'Rooms', 'Teachers'].map((area) => ['KvellController.loadHistory', { day, area, locationId: 'c1' }]))
+    ];
+    let shown = 0;
+    for (const [name, params] of asks) {
+        const [a, b] = await Promise.all(hosts.map((h) => h.call(name, clone(params))));
+        assert.deepEqual(clone(b), clone(a), `${name} ${JSON.stringify(params)}`);
+        shown += a.entries.length;
+        if (a.entries.some((e) => e.undone)) shown += 1000;
+    }
+    assert.ok(shown > 1000); // something shown, an undone one among it
+});
+
+test('CLOUD-7 when the keeper itself fails (a trap), its door says so and answers nothing again; a refusal or the place throwing leaves it whole', () => {
+    let trap = false;
+    let fail = false;
+    const door = doorWith(
+        (x) => {
+            const call = x.door_call;
+            x.door_call = (...a) => {
+                if (trap) throw new WebAssembly.RuntimeError('unreachable');
+                return call(...a);
+            };
+        },
+        clone(table.records),
+        { me: 'u1', users: table.users, clock: () => {
+            if (fail) throw new Error('the clock stopped');
+            return Date.UTC(2026, 11, 7, 14);
+        } }
+    );
+    const change = () => ({ seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 4 } }] });
+    assert.equal(door.apply({ seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r9', fields: {} }] }).ok, false);
+    assert.throws(() => door.apply({ seen: door.now(), steps: [] }, { by: null }), /which admin/);
+    fail = true;
+    assert.throws(() => door.apply({ seen: '2026-12-07T14:00:00.000Z', steps: [] }), /the clock stopped/);
+    fail = false;
+    assert.equal(door.broken, false);
+    const seen = change();
+    trap = true;
+    assert.throws(() => door.apply(seen), WebAssembly.RuntimeError);
+    trap = false;
+    assert.equal(door.broken, true);
+    assert.throws(() => door.now(), /failed and can't answer again/);
+});
+
+test('CLOUD-7 names a refused request sends, however long or many, leave the keeper\'s memory as it was', () => {
+    let memory = null;
+    const door = doorWith((x) => (memory = x.memory), clone(table.records), { me: 'u1', users: table.users });
+    const hostile = (n, size) => {
+        const fields = {};
+        for (let i = 0; i < 50; i++) fields[`${n}:${i}:`.padEnd(size, 'x')] = 1;
+        return door.apply({ seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields }] });
+    };
+    for (const size of [100 * 1024, 30]) {
+        // The first few take what room requests that size need; after that, nothing more.
+        for (let n = 0; n < 10; n++) assert.equal(hostile(`first ${n} ${size}`, size).ok, false);
+        const after = memory.buffer.byteLength;
+        for (let n = 0; n < 40; n++) assert.equal(hostile(`${n} ${size}`, size).ok, false);
+        assert.equal(memory.buffer.byteLength, after, `names of ${size} bytes`);
+    }
 });

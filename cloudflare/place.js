@@ -1,11 +1,13 @@
 /**
  * The place (CLOUD-2, CLOUD-3): the one keeper of a center on Cloudflare. Every call from every admin
- * is answered here, one at a time, by the one door (core/door/memoryDoor.js through core/door/host.js), so
+ * is answered here, one at a time, by the one door (the record keeper in Rust, core/door/rustDoor.js over
+ * core/door/kvellDoor.wasm, CLOUD-7, through core/door/host.js), so
  * two admins' changes never overwrite each other, and every change is written to the place's own SQLite
  * storage (core/door/kept.js) before it answers. cloudflare/worker.js runs it as a Durable Object; it takes
- * Cloudflare's `ctx.storage` (sql, transactionSync), so the tests can give it SQLite on this computer.
+ * Cloudflare's `ctx.storage` (sql, transactionSync), so the tests can give it SQLite on this computer, and
+ * the keeper's compiled WebAssembly (`wasm`: Cloudflare imports the file; Node compiles its bytes).
  */
-import { memoryDoor } from '../core/door/memoryDoor.js';
+import { rustDoor } from '../core/door/rustDoor.js';
 import { kvellHost } from '../core/door/host.js';
 import { keptIn } from '../core/door/kept.js';
 
@@ -30,7 +32,8 @@ function overseerTest(env) {
 const answered = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 
 export class Place {
-    constructor(ctx, env, { clock = Date.now } = {}) {
+    constructor(ctx, env, { clock = Date.now, wasm } = {}) {
+        this.wasm = wasm;
         const sql = ctx.storage.sql;
         this.kept = keptIn({
             all: (query, ...values) => sql.exec(query, ...values).toArray(),
@@ -52,7 +55,7 @@ export class Place {
         this.users = Object.fromEntries(Object.entries(this.people).map(([id, p]) => [id, p.name]));
         this.overseers = Object.entries(this.people).filter(([, p]) => this.overseer(p.email)).map(([id]) => id);
         const saved = kept.state ? { ...kept.state, history: kept.history } : { history: kept.history };
-        this.door = memoryDoor(kept.records, { start: Math.floor(this.clock() / 1000) * 1000, clock: this.clock, me: null, users: this.users, overseers: this.overseers, saved });
+        this.door = rustDoor(kept.records, { wasm: this.wasm, start: Math.floor(this.clock() / 1000) * 1000, clock: this.clock, me: null, users: this.users, overseers: this.overseers, saved });
     }
 
     /** CLOUD-3: someone new, or with a new name, is known from now on; never forgotten, so history keeps their name. */
@@ -75,7 +78,16 @@ export class Place {
         // One call at a time, each told to the door as this person's: nothing below waits on anything outside
         // this place, so no other call starts between answering and writing what they changed.
         const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud });
-        const value = await host.call(name, params);
+        let value;
+        try {
+            value = await host.call(name, params);
+        } catch (e) {
+            // A refusal, or something the place answered throwing, leaves the door as it was: it goes on.
+            // Only when the keeper itself failed is it opened again from what is kept before the next call,
+            // so a door left in doubt never answers again (CLOUD-7).
+            if (this.door?.broken) this.door = null;
+            throw e;
+        }
         if (host.changes(name)) {
             try {
                 this.kept.write(this.door);

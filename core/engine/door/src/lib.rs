@@ -20,6 +20,7 @@ mod change;
 mod cover;
 mod fields;
 mod file;
+mod history;
 mod kept;
 mod place;
 mod send;
@@ -31,6 +32,7 @@ use kvell_rules::TextOrder;
 use kvell_rules::Value;
 use kvell_rules::value::{Object, list, number, record, text};
 
+use history::History;
 use kept::{Kept, Lists, Ordered};
 pub use send::Deliver;
 
@@ -79,11 +81,25 @@ pub const START: f64 = 1_796_652_000_000.0;
 
 /// The keeper of one center (all its locations). A copy is cheap (records and history are shared until
 /// changed), so a place can keep one to go back to.
+/// Where a door was before a call (`Door::mark`).
+pub struct DoorMark {
+    kept: kept::KeptMark,
+    history: usize,
+    time: f64,
+    n: f64,
+    me: Value,
+    users: Object,
+    overseers: Vec<Value>,
+    left: Vec<Value>,
+}
+
 #[derive(Clone)]
 pub struct Door<H: Host> {
     host: H,
     kept: Kept,
-    history: Vec<Value>,
+    history: History,
+    /// Whether what was removed is learned from the history as it comes (kept before it was kept).
+    learn_removed: bool,
     time: f64,
     n: f64,
     me: Value,
@@ -96,6 +112,8 @@ pub struct Door<H: Host> {
     here: Value,
     /// The first field the change under way gives a value its field doesn't hold (DATA-47).
     field_fault: Option<String>,
+    /// The records as the JavaScript last read them, for `records_since`.
+    given: Option<Lists>,
 }
 
 impl<H: Host> Door<H> {
@@ -113,20 +131,11 @@ impl<H: Host> Door<H> {
             _ => Err("Kvell's door was given a list that isn't one.".to_string()),
         };
         let history = list_of(saved.get("history"), Vec::new())?;
+        // A door kept before what was removed was kept learns it from its history (`add_history`).
+        let learn_removed = saved.get("removed").is_nullish();
         let removed = match saved.get("removed") {
             v if !v.is_nullish() => Ordered::from_pairs(&v)?,
-            _ => {
-                // A door kept before what was removed was kept learns it from its history.
-                let mut out = Ordered::default();
-                for e in &history {
-                    for r in e.get("records").as_array().unwrap_or(&[]) {
-                        if r.get("op").is("delete") {
-                            out.set(r.get("id"), e.get("location").or_else(Value::Null));
-                        }
-                    }
-                }
-                out
-            }
+            _ => Ordered::default(),
         };
         let or_none = |v: Value| if v.is_nullish() { list(vec![]) } else { v };
         let kept = Kept {
@@ -143,10 +152,11 @@ impl<H: Host> Door<H> {
             Value::Undefined => number(START),
             v => v,
         };
-        Ok(Door {
+        let mut door = Door {
             host,
             kept,
-            history,
+            history: History::default(),
+            learn_removed,
             time: saved.get("time").or_else(start).to_number(),
             n: saved.get("n").or_else(number(0.0)).to_number(),
             overseers: list_of(options.get("overseers"), vec![me.clone()])?,
@@ -157,7 +167,33 @@ impl<H: Host> Door<H> {
             actor: Value::Null,
             here: Value::Null,
             field_fault: None,
-        })
+            given: None,
+        };
+        // A reader holding the state the door was opened with holds what `state()` would give, when that
+        // state was in its own form (each map's pairs of two, no key twice): its changes are written down
+        // from now on (`state_since`).
+        let exact = |v: &Value, size: usize, pairs: bool| {
+            v.as_array().is_some_and(|items| {
+                items.len() == size
+                    && (!pairs
+                        || items
+                            .iter()
+                            .all(|p| p.as_array().is_some_and(|p| p.len() == 2)))
+            })
+        };
+        if !learn_removed
+            && exact(&saved.get("touched"), door.kept.touched.size(), true)
+            && exact(&saved.get("chosen"), door.kept.chosen.size(), false)
+            && exact(&saved.get("removed"), door.kept.removed.size(), true)
+        {
+            door.kept.touched.track();
+            door.kept.chosen.track();
+            door.kept.removed.track();
+        }
+        // What a reader holding the records the door was opened with holds (`records_since`).
+        door.given = Some(door.kept.records.given(records));
+        door.add_history(&list(history));
+        Ok(door)
     }
 
     /// The records, as `door.records` reads them.
@@ -167,7 +203,123 @@ impl<H: Host> Door<H> {
 
     /// The history, oldest first, as `door.history` reads it.
     pub fn history(&self) -> Value {
-        list(self.history.clone())
+        self.history.from(0).unwrap_or_else(|| list(vec![]))
+    }
+
+    /// Entries of the history the door was kept with, added after the oldest (a place gives them a part
+    /// at a time, so the door never holds all their text at once): what a delete among them removed is
+    /// learned when the door was kept before that was kept.
+    pub fn add_history(&mut self, entries: &Value) {
+        for e in entries.as_array().unwrap_or(&[]) {
+            if self.learn_removed {
+                for r in e.get("records").as_array().unwrap_or(&[]) {
+                    if r.get("op").is("delete") {
+                        self.kept
+                            .removed
+                            .set(r.get("id"), e.get("location").or_else(Value::Null));
+                    }
+                }
+            }
+            self.history.push(e);
+        }
+    }
+
+    /// The history from entry `from` on as JSON text, straight from what is kept.
+    /// The history entries a place shows, found without reading the rest (see `History::find`):
+    /// { location, from, to, areas, most } as host.js asks.
+    pub fn history_find(&self, args: &Value) -> Value {
+        let to = args.get("to");
+        let areas = args.get("areas");
+        let most = args.get("most").to_number();
+        self.history.find(
+            &args.get("location"),
+            args.get("from").to_number(),
+            (!to.is_nullish()).then(|| to.to_number()),
+            areas.as_array(),
+            if most >= 0.0 { most as usize } else { 0 },
+        )
+    }
+
+    pub fn history_text_from(&self, from: usize) -> Option<String> {
+        self.history.text_from(from)
+    }
+
+    /// The records for a reader holding them as last read (`since`), as only what changed since
+    /// ({ patch }: see `Lists::since`), or all of them ({ full }) when it holds none or can't be told.
+    pub fn records_since(&mut self, since: bool) -> Value {
+        let now = self.kept.records.clone();
+        let patch = match (&self.given, since) {
+            (Some(given), true) => now.since(given),
+            _ => None,
+        };
+        self.given = Some(now);
+        match patch {
+            Some(p) => record(vec![("patch", p)]),
+            None => record(vec![("full", self.records())]),
+        }
+    }
+
+    /// `state()` for a reader holding it as last read (`since`), as only what changed since ({ patch }:
+    /// time, n, and the steps of `Ordered::edits` for touched, chosen and removed), or all of it ({ full }).
+    pub fn state_since(&mut self, since: bool) -> Value {
+        let edits = [
+            self.kept.touched.edits(),
+            self.kept.chosen.edits(),
+            self.kept.removed.edits(),
+        ];
+        match edits {
+            [Some(t), Some(c), Some(r)] if since => record(vec![(
+                "patch",
+                record(vec![
+                    ("time", number(self.time)),
+                    ("n", number(self.n)),
+                    ("touched", t),
+                    ("chosen", c),
+                    ("removed", r),
+                ]),
+            )]),
+            _ => record(vec![("full", self.state())]),
+        }
+    }
+
+    /// The history from entry `from` on (it only grows), or none when there are fewer entries than that.
+    pub fn history_from(&self, from: usize) -> Option<Value> {
+        self.history.from(from)
+    }
+
+    /// A mark to put the door back to, should the call about to be made fail where the door can't see
+    /// (CLOUD-7): its cost doesn't grow with the records or the history. Give it to `back`, or to
+    /// `release` once the call is done.
+    pub fn mark(&mut self) -> DoorMark {
+        DoorMark {
+            kept: self.kept.mark(),
+            history: self.history.len(),
+            time: self.time,
+            n: self.n,
+            me: self.me.clone(),
+            users: self.users.clone(),
+            overseers: self.overseers.clone(),
+            left: self.left.clone(),
+        }
+    }
+
+    /// The door as it was at `mark`: records, history and state. What the failed call set for the calls
+    /// after it (the center's words, who asked, the location) stays as it set them, as memoryDoor keeps
+    /// them when a call throws.
+    pub fn back(&mut self, mark: DoorMark) {
+        self.kept.back(mark.kept);
+        self.history.truncate(mark.history);
+        self.time = mark.time;
+        self.n = mark.n;
+        self.me = mark.me;
+        self.users = mark.users;
+        self.overseers = mark.overseers;
+        self.left = mark.left;
+    }
+
+    /// `mark` let go: the call it was made for is done.
+    pub fn release(&mut self, mark: DoorMark) {
+        self.kept.release(mark.kept);
     }
 
     /// What the door keeps besides `records` and `history`, as memoryDoor's `state()` gives it.

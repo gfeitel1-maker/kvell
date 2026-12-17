@@ -33,6 +33,17 @@
  * as memoryDoor is.
  */
 
+/**
+ * The state a door was kept with, as its first copy held, or none when it isn't in that form. Out here, so
+ * nothing the door keeps holds on to what it was opened with (its history above all) once it is open.
+ */
+function stateIn(saved) {
+    const maps = ['touched', 'chosen', 'removed'];
+    if (!maps.every((m) => Array.isArray(saved?.[m]))) return null;
+    return { time: saved.time, n: saved.n, touched: saved.touched.slice(), chosen: saved.chosen.slice(), removed: saved.removed.slice() };
+}
+
+const PART = 256 * 1024; // characters of history given to the keeper at once when it opens
 const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 /** R35, as kvellEngine's compareNames: names a person reads, then letter case and accents to break ties. */
 const compareNames = (a, b) => NAMES.compare(a, b) || a.localeCompare(b, 'en');
@@ -57,7 +68,7 @@ function localWords(at, timeZone) {
  * @param {Record<string, unknown[]>} [records]
  * @param {{ wasm: WebAssembly.Module, clock?: (() => number) | null, [option: string]: unknown }} options
  */
-export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) {
+export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...options } = {}) {
     if (!(wasm instanceof WebAssembly.Module)) throw new Error("Kvell's record keeper in Rust was given no WebAssembly module.");
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
@@ -71,11 +82,14 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
     // Nothing the keeper asks throws into it: what an answer throws is kept (the first), the keeper gets
     // `otherwise`, and once its call is over the door is put back as it was before it and that is thrown.
     let failed = null;
+    // The keeper itself failed (CLOUD-7): a call unwound through it (a trap) or it couldn't go back. Its
+    // door is in doubt and answers nothing again; a place opens another from what is kept.
+    let broken = false;
     const guarded = (otherwise, answer) => (...args) => {
         try {
             return answer(...args);
         } catch (e) {
-            failed ??= { error: e };
+            failed ??= { error: e, place: true };
             return otherwise;
         }
     };
@@ -132,27 +146,35 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
     }
     const result = () => read(k.kvell_result_ptr(), k.kvell_result_len());
 
-    const opened = withText([JSON.stringify(records), JSON.stringify(options)], (args) => k.door_open(...args));
+    // The history it was kept with goes in after, a part at a time, so the keeper never holds all of its
+    // text at once (CLOUD-7: its memory, which never shrinks, stays near what it keeps).
+    const kept = Array.isArray(options.saved?.history) ? options.saved.history : null;
+    const first = kept ? { ...options, saved: { ...options.saved, history: [] } } : options;
+    const opened = withText([JSON.stringify(records), JSON.stringify(first)], (args) => k.door_open(...args));
     if (failed) throw failed.error;
     if (opened !== 0) throw new Error(result());
 
-    // `records` is read from the keeper only once after each call that may change it. The history only
-    // grows (a refused change takes back only its own entry), so the copy here takes only the new entries.
+    // `records` is read from the keeper only once after each call that may change it. The history is
+    // never held here (CLOUD-7): each read of it asks the keeper.
     let records_ = null;
-    let history_ = null;
-    let fresh = false;
+    // The records and state as last read, which the keeper sends only what changed since (unless
+    // `whole`, which reads all of them every time, as the tests compare); dropped after a failed call.
+    // The records the door was opened with are the first copy held (the keeper remembers them as given),
+    // so the first read after opening carries only what changed, never all of them at once.
+    let recordsHeld = !whole && records && typeof records === 'object' && !Array.isArray(records) ? { ...records } : null;
+    // Likewise the state it was kept with: the keeper writes down its changes from now on when that state
+    // was in its own form, and otherwise answers the first read whole, which replaces this.
+    let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
-    const BUSY = (name) => `Kvell's door can't be asked (${name}) while it is answering another call.`;
-    const READS = new Set(['records', 'history', 'state', 'now', 'load', 'know', 'oversee']);
+    const BUSY = (name) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
+    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'state', 'state.since', 'now', 'load', 'know', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     function ask(name, args = {}) {
         // Nothing the keeper asks (the place's way to send) may ask the door back while it answers.
         if (busy) throw new Error(BUSY(name));
-        if (!READS.has(name)) {
-            records_ = null;
-            fresh = false;
-        }
+        if (broken) throw new Error("Kvell's record keeper in Rust failed and can't answer again.");
+        if (!READS.has(name)) records_ = null;
         busy = true;
         failed = null;
         let status;
@@ -165,11 +187,20 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
             busy = false;
         }
         if (failed) {
-            const { error } = failed;
+            const { error, place } = failed;
             failed = null;
-            k.door_back();
+            let back = 1;
+            try {
+                back = k.door_back();
+            } catch {
+                // counted below as not gone back
+            }
+            // What the place answered threw: the door is as before it. Anything else unwound through the
+            // keeper, or it couldn't go back: nothing it says can be trusted again.
+            if (!place || back !== 0) broken = true;
             records_ = null;
-            fresh = false;
+            recordsHeld = null;
+            stateHeld = null;
             throw error;
         }
         if (status === 3) throw new Error(BUSY(name));
@@ -201,29 +232,83 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
         return ask(name, args);
     }
 
-    function history() {
-        if (fresh && history_) return history_;
-        const more = history_ ? ask('history', { from: history_.length }) : null;
-        if (more) history_.push(...more);
-        else history_ = ask('history');
-        fresh = true;
-        return history_;
+    for (let at = 0, part = [], size = 0; kept && at <= kept.length; at++) {
+        if (at === kept.length || size > PART) {
+            if (part.length) ask('history.add', { entries: part });
+            [part, size] = [[], 0];
+        }
+        if (at < kept.length) {
+            part.push(kept[at]);
+            size += JSON.stringify(kept[at]).length;
+        }
+    }
+
+    /** The records: those held, with what changed since made again on them (Lists::since in Rust). */
+    function readRecords() {
+        if (whole) return call('records');
+        const got = call('records.since', { since: recordsHeld !== null });
+        if (got.full) return (recordsHeld = got.full);
+        const out = { ...recordsHeld };
+        for (const [list, parts] of Object.entries(got.patch)) {
+            const was = recordsHeld[list];
+            const rows = [];
+            for (const part of parts) {
+                if (part.length === 1) rows.push(part[0]);
+                else for (let i = part[0]; i < part[1]; i++) rows.push(was[i]);
+            }
+            out[list] = rows;
+        }
+        return (recordsHeld = out);
+    }
+
+    /** `state()`: the one held, with each map's changes since made again on it (Ordered::edits in Rust). */
+    function readState() {
+        if (whole) return call('state');
+        const got = call('state.since', { since: stateHeld !== null });
+        if (got.full) stateHeld = got.full;
+        else {
+            const { time, n, touched, chosen, removed } = got.patch;
+            const replay = (items, edits, keysOnly) => {
+                for (const e of edits) {
+                    const item = keysOnly ? e[e[0] === 3 ? 2 : 1] : e[0] === 3 ? [e[2], e[3]] : [e[1], e[2]];
+                    if (e[0] === 0) {
+                        if (!keysOnly) items[e[1]] = [items[e[1]][0], e[2]];
+                    } else if (e[0] === 1) items.push(item);
+                    else if (e[0] === 2) items.splice(e[1], 1);
+                    else items.splice(e[1], 0, item);
+                }
+            };
+            replay(stateHeld.touched, touched, false);
+            replay(stateHeld.chosen, chosen, true);
+            replay(stateHeld.removed, removed, false);
+            Object.assign(stateHeld, { time, n });
+        }
+        const { time, n, touched, chosen, removed } = stateHeld;
+        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed] };
     }
 
     return {
+        /** True once the keeper itself has failed (a trap, or it couldn't go back): open another door. */
+        get broken() {
+            return broken;
+        },
         /** The records, as memoryDoor's `records`: read again after a change, never written through. */
         get records() {
-            records_ ??= call('records');
+            records_ ??= readRecords();
             return records_;
         },
-        /** The history, oldest first, as memoryDoor's `history`. */
+        /** The history, oldest first, as memoryDoor's `history`: read whole from the keeper each time. */
         get history() {
-            return history();
+            return ask('history');
         },
+        /** The entries host.js shows, found by the keeper (see host.js `findHistory`). */
+        historyFind: (query) => call('history.find', query),
+        /** The entries from `from` on, read from the keeper without holding the rest (kept.js asks this). */
+        historySince: (from) => call('history', { from }) ?? [],
         /** Salesforce's time now, as changesSince({ since: null }) gives it. */
         now: () => call('now'),
         /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */
-        state: () => call('state'),
+        state: () => readState(),
         /** Moves the clock on (ms), as time passes between a read and a change. */
         wait(ms) {
             call('wait', { ms });

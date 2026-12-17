@@ -39,8 +39,8 @@ use std::alloc::{Layout, alloc, dealloc};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 
-use kvell_door::{Door, Host, Local};
-use kvell_rules::json::{parse, stringify};
+use kvell_door::{Door, DoorMark, Host, Local};
+use kvell_rules::json::{Shared, parse, parse_shared, stringify};
 use kvell_rules::{TextOrder, Value};
 
 #[link(wasm_import_module = "env")]
@@ -126,18 +126,32 @@ impl Host for PageHost {
     }
 }
 
-#[derive(Default)]
 struct State {
-    door: Option<Door<PageHost>>,
-    /// The door as it was before the last call, kept until the next one, for `door_back` to put back.
-    before: Option<Door<PageHost>>,
-    /// A call is under way (the door is out of `door` while it lasts).
+    /// The door, made by `door_open` and never moved while it lasts: a call reaches it through this
+    /// pointer, with nothing here borrowed, so a call that never comes back (the JavaScript failed, or the
+    /// keeper trapped) leaves it here for `door_back`. Null before `door_open`.
+    door: *mut Door<PageHost>,
+    /// Where the door was before the last call, until the next one, for `door_back` to put it back to.
+    before: Option<DoorMark>,
+    /// A call is under way.
     busy: bool,
     result: Vec<u8>,
 }
 
+impl Default for State {
+    fn default() -> State {
+        State {
+            door: std::ptr::null_mut(),
+            before: None,
+            busy: false,
+            result: Vec::new(),
+        }
+    }
+}
+
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
+    static SHARED: RefCell<Shared> = RefCell::new(Shared::default());
 }
 
 /// Room for `len` bytes of the JavaScript's text.
@@ -170,12 +184,21 @@ unsafe fn read_text(ptr: *const u8, len: usize) -> Option<String> {
     String::from_utf8(bytes.to_vec()).ok()
 }
 
+/// `hold`: whether texts not held yet are held from now on (what a door is opened with, never a call's
+/// request, which may be refused: CLOUD-7).
+///
 /// # Safety
 /// As `read_text`.
-unsafe fn read_json(ptr: *const u8, len: usize) -> Result<Value, String> {
+unsafe fn read_json(ptr: *const u8, len: usize, hold: bool) -> Result<Value, String> {
     // SAFETY: as the caller promises.
-    let text = unsafe { read_text(ptr, len) }.ok_or("not text")?;
-    parse(&text)
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let text = std::str::from_utf8(bytes).map_err(|_| "not text")?;
+    // Field names and short texts held once, across every call (CLOUD-7: memory near what is kept).
+    SHARED.with(|shared| {
+        let mut shared = shared.borrow_mut();
+        shared.only_held(!hold);
+        parse_shared(text, &mut shared)
+    })
 }
 
 fn answer(status: u32, text: String) -> u32 {
@@ -195,16 +218,34 @@ fn json(v: &Value) -> String {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn door_open(r: *const u8, r_len: usize, o: *const u8, o_len: usize) -> u32 {
     // SAFETY: as the caller promises.
-    let read = unsafe { read_json(r, r_len) }.and_then(|records| {
+    let read = unsafe { read_json(r, r_len, true) }.and_then(|records| {
         // SAFETY: as above.
-        unsafe { read_json(o, o_len) }.map(|options| (records, options))
+        unsafe { read_json(o, o_len, true) }.map(|options| (records, options))
     });
     let made = read.and_then(|(records, options)| {
         Door::new(&records, &options, PageHost { order: PageOrder })
     });
     match made {
         Ok(door) => {
-            STATE.with(|s| s.borrow_mut().door = Some(door));
+            let busy = STATE.with(|s| {
+                let mut s = s.borrow_mut();
+                if s.busy {
+                    return true;
+                }
+                let old = std::mem::replace(&mut s.door, Box::into_raw(Box::new(door)));
+                s.before = None;
+                if !old.is_null() {
+                    // SAFETY: made by Box::into_raw below, in an earlier door_open, and no call holds it.
+                    drop(unsafe { Box::from_raw(old) });
+                }
+                false
+            });
+            if busy {
+                return answer(
+                    1,
+                    "Kvell's door can't be opened while it is answering a call.".into(),
+                );
+            }
             answer(0, String::new())
         }
         Err(why) => answer(1, why),
@@ -218,39 +259,62 @@ pub unsafe extern "C" fn door_open(r: *const u8, r_len: usize, o: *const u8, o_l
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn door_call(n: *const u8, n_len: usize, a: *const u8, a_len: usize) -> u32 {
     // SAFETY: as the caller promises.
-    let (Some(name), Ok(args)) = (unsafe { read_text(n, n_len) }, unsafe {
-        read_json(a, a_len)
-    }) else {
+    let Some(name) = (unsafe { read_text(n, n_len) }) else {
         return answer(2, "not text".into());
     };
-    // The door is taken out for the call, with a copy of it as it was, and nothing is held while the
-    // JavaScript is asked: if something there fails, `door_back` puts the copy back. A call while another
-    // is under way is refused, untouched.
+    // SAFETY: as the caller promises. The history a door was kept with is held as opening holds it.
+    let Ok(args) = (unsafe { read_json(a, a_len, name == "history.add") }) else {
+        return answer(2, "not text".into());
+    };
+    // A mark of where the door is, kept until the next call, and nothing borrowed while the JavaScript is
+    // asked: if something there fails, `door_back` puts the door back to the mark. A call while another is
+    // under way is refused, untouched.
     let taken = STATE.with(|s| {
         let mut s = s.borrow_mut();
         if s.busy {
             return Err(());
         }
-        let Some(door) = s.door.take() else {
+        let door = s.door;
+        if door.is_null() {
             return Ok(None);
-        };
-        s.before = Some(door.clone());
+        }
+        // SAFETY: the door door_open made, which no call is using (not busy).
+        let door = unsafe { &mut *door };
+        if let Some(done) = s.before.take() {
+            door.release(done);
+        }
+        s.before = Some(door.mark());
         s.busy = true;
-        Ok(Some(door))
+        Ok(Some(s.door))
     });
-    let mut door = match taken {
+    let door = match taken {
         Err(()) => return 3,
         Ok(None) => return answer(2, "no door".into()),
-        Ok(Some(door)) => door,
+        // SAFETY: as above; while busy, nothing else reaches it (a call is refused, door_open too).
+        Ok(Some(door)) => unsafe { &mut *door },
     };
-    let done = call(&mut door, &name, &args);
-    STATE.with(|s| {
-        let mut s = s.borrow_mut();
-        s.door = Some(door);
-        s.busy = false;
-    });
+    let done = match name.as_str() {
+        // The entries from `from` on (history only grows) as the JSON they are kept as, or null when
+        // there are fewer than that.
+        "history" => {
+            let from = args.get("from");
+            let from = if from.is_nullish() {
+                0.0
+            } else {
+                from.to_number()
+            };
+            Ok(if from >= 0.0 && from.fract() == 0.0 {
+                door.history_text_from(from as usize)
+                    .unwrap_or_else(|| "null".into())
+            } else {
+                "null".into()
+            })
+        }
+        _ => call(door, &name, &args).map(|v| json(&v)),
+    };
+    STATE.with(|s| s.borrow_mut().busy = false);
     match done {
-        Ok(v) => answer(0, json(&v)),
+        Ok(text) => answer(0, text),
         Err(why) => answer(1, why),
     }
 }
@@ -266,14 +330,12 @@ pub extern "C" fn door_back() -> u32 {
         // Records, history and state as they were; what the failed call set for the calls after it (its
         // words, who asked, the location) as it set them, when the call came back to be seen.
         match s.before.take() {
-            Some(mut before) => {
-                if let Some(failed) = s.door.as_ref() {
-                    before.keep_call_from(failed);
-                }
-                s.door = Some(before);
+            Some(mark) if !s.door.is_null() => {
+                // SAFETY: the door door_open made; the call that used it is over.
+                unsafe { &mut *s.door }.back(mark);
                 0
             }
-            None => 1,
+            _ => 1,
         }
     })
 }
@@ -283,20 +345,15 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
     let by = args.get("by");
     match name {
         "records" => Ok(door.records()),
-        // The entries from `from` on (history only grows), or null when there are fewer than that.
-        "history" => {
-            let all = door.history();
-            let from = args.get("from");
-            if from.is_nullish() {
-                return Ok(all);
-            }
-            let entries = all.as_array().unwrap_or(&[]);
-            let from = from.to_number();
-            if !(from >= 0.0 && from <= entries.len() as f64 && from.fract() == 0.0) {
-                return Ok(Value::Null);
-            }
-            Ok(kvell_rules::value::list(entries[from as usize..].to_vec()))
+        // Only what changed since the JavaScript's copy (CLOUD-7: a read's cost stays near flat).
+        "records.since" => Ok(door.records_since(args.get("since").truthy())),
+        "state.since" => Ok(door.state_since(args.get("since").truthy())),
+        // The history the door was kept with, a part at a time after it is opened (CLOUD-7).
+        "history.add" => {
+            door.add_history(&args.get("entries"));
+            Ok(Value::Null)
         }
+        "history.find" => Ok(door.history_find(args)),
         "state" => Ok(door.state()),
         "now" => door.now().map(Value::from),
         "wait" => {

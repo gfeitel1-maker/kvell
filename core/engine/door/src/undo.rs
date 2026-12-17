@@ -29,7 +29,7 @@ impl<H: Host> Door<H> {
             .history
             .iter()
             .find(|e| e.get("id").same(done_id))
-            .cloned()
+            .map(crate::history::Entry::whole)
         else {
             return refused("That change isn't in the history any more, so it can't be undone.");
         };
