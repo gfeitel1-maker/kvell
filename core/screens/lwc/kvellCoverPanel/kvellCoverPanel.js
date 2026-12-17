@@ -219,7 +219,8 @@ export default class KvellCoverPanel extends LightningElement {
 
     /** "Marked fine by Dana until 10:15 AM: fewer children." */
     get fineText() {
-        return `${fineWords(this.fine)}.`;
+        // Drawn only inside the fine mark's box (lwc:if={fine}).
+        return `${fineWords(/** @type {Override} */ (this.fine))}.`;
     }
 
     get fineNote() {

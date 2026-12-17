@@ -583,7 +583,8 @@ export const programDayDates = (programDay, from, to) => ask('programDayDates', 
 export const openWeekdays = (center) => ask('openWeekdays', center);
 /** @type {(center: Center | undefined, date: DateText) => boolean} */
 export const isOpenOn = (center, date) => ask('isOpenOn', center, date);
-/** @type {(center: Center | undefined, date: DateText) => { specialDays: SpecialDay[], weekday: number | null } | null} */
+// The rules give the names of the special days that close the whole center (records.rs, why_closed), not the days.
+/** @type {(center: Center | undefined, date: DateText) => { specialDays: string[], weekday: number | null } | null} */
 export const whyClosed = (center, date) => ask('whyClosed', center, date);
 /** @type {(childrenPerTeacher: unknown) => boolean} */
 export const isUsableRatio = (childrenPerTeacher) => ask('isUsableRatio', childrenPerTeacher);
