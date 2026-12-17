@@ -1,0 +1,321 @@
+//! Kvell's record keeper in Rust (step 4 of the Rust plan, D177): the door as core/door/memoryDoor.js
+//! keeps it, for Kvell on Cloudflare. It takes the same calls and gives the same answers, in the door's own
+//! words and kinds ({ ok: true, entryId, ids } or { ok: false, kind: 'refused' | 'changed', message }),
+//! and it keeps exactly what memoryDoor keeps (`records`, `history`, `state()`), so a center's records
+//! kept by either open unchanged in the other (CLOUD-7).
+//!
+//! Every call says who is asking (CLOUD-3); a door several admins share has no `me`. Every change is all
+//! or nothing: a refusal puts everything back as it was (HIST-2). What it can't know by itself, the
+//! place it runs supplies (`Host`): the clock, a center's time zone's words, and the order names read in.
+//!
+//! Built so far (B1 of wiki/product/step4-plan.md): the locations (HIST-21, HIST-22, ACCESS-44), create,
+//! update, delete, links (HIST-5) and `load`. What isn't built yet is never done half way: such a call
+//! fails whole, saying so, and the case runner (tests/cases.rs) keeps it on its pending list.
+
+mod change;
+mod kept;
+mod place;
+pub mod time;
+
+use kvell_rules::TextOrder;
+use kvell_rules::Value;
+use kvell_rules::value::{Object, list, number, record, text};
+
+use kept::{Kept, Lists, Ordered};
+
+/// An instant on a center's clock, as the host writes it in English (memoryDoor's `when`, through Intl).
+pub struct Local {
+    /// The date there, "YYYY-MM-DD".
+    pub date: String,
+    /// The time there, "9:12 AM".
+    pub time: String,
+    /// The day there, "Tue, Dec 8".
+    pub day: String,
+}
+
+/// What the keeper asks of the place it runs.
+pub trait Host {
+    /// The real clock (ms since 1970), or None for a door whose time moves only with its changes.
+    fn clock(&self) -> Option<f64>;
+    /// `at` (ms since 1970) on the clock of the time zone named, or None when the host doesn't know that
+    /// zone. Every host knows "UTC".
+    fn local(&self, at: f64, zone: &str) -> Option<Local>;
+    /// The order text is put in (`localeCompare`, R35).
+    fn order(&self) -> &dyn TextOrder;
+}
+
+/// Why a change stopped: refused or changed (said to the admin), or a fault (thrown, as memoryDoor throws).
+pub(crate) enum Stop {
+    Refused(String),
+    Changed(String),
+    Fault(String),
+}
+
+pub(crate) type Step<T> = Result<T, Stop>;
+
+pub(crate) fn refused<T>(message: impl Into<String>) -> Step<T> {
+    Err(Stop::Refused(message.into()))
+}
+
+pub(crate) fn changed<T>(message: impl Into<String>) -> Step<T> {
+    Err(Stop::Changed(message.into()))
+}
+
+/// What isn't built yet in Rust: the call fails whole, saying so, never done half way.
+pub(crate) fn not_built<T>(what: &str) -> Step<T> {
+    Err(Stop::Fault(format!(
+        "Kvell's record keeper in Rust can't do this yet: {what}."
+    )))
+}
+
+/// memoryDoor's first time when none is given: 2026-12-07 14:00 UTC.
+pub const START: f64 = 1_796_652_000_000.0;
+
+/// The keeper of one center (all its locations).
+pub struct Door<H: Host> {
+    host: H,
+    kept: Kept,
+    history: Vec<Value>,
+    time: f64,
+    n: f64,
+    me: Value,
+    users: Object,
+    overseers: Vec<Value>,
+    // For the call under way only.
+    words: Value,
+    actor: Value,
+    here: Value,
+}
+
+impl<H: Host> Door<H> {
+    /// A door over `records`, as `memoryDoor(records, options)` makes one. `options` may give `start`,
+    /// `me`, `users`, `overseers` and `saved` (what `state()` gave, with `history`), as there.
+    pub fn new(records: &Value, options: &Value, host: H) -> Result<Door<H>, String> {
+        let saved = options.get("saved");
+        let me = match options.get("me") {
+            Value::Undefined => text("u1"),
+            me => me,
+        };
+        let list_of = |v: Value, or: Vec<Value>| match v {
+            Value::Undefined => Ok(or),
+            Value::Array(a) => Ok(a.to_vec()),
+            _ => Err("Kvell's door was given a list that isn't one.".to_string()),
+        };
+        let history = list_of(saved.get("history"), Vec::new())?;
+        let removed = match saved.get("removed") {
+            v if !v.is_nullish() => Ordered::from_pairs(&v)?,
+            _ => {
+                // A door kept before what was removed was kept learns it from its history.
+                let mut out = Ordered::default();
+                for e in &history {
+                    for r in e.get("records").as_array().unwrap_or(&[]) {
+                        if r.get("op").is("delete") {
+                            out.set(r.get("id"), e.get("location").or_else(Value::Null));
+                        }
+                    }
+                }
+                out
+            }
+        };
+        let or_none = |v: Value| if v.is_nullish() { list(vec![]) } else { v };
+        let kept = Kept {
+            records: Lists::from(records)?,
+            touched: Ordered::from_pairs(&or_none(saved.get("touched")))?,
+            chosen: Ordered::from_keys(&or_none(saved.get("chosen")))?,
+            removed,
+        };
+        let users = match options.get("users") {
+            Value::Object(o) => (*o).clone(),
+            _ => Object::new(),
+        };
+        let start = match options.get("start") {
+            Value::Undefined => number(START),
+            v => v,
+        };
+        Ok(Door {
+            host,
+            kept,
+            history,
+            time: saved.get("time").or_else(start).to_number(),
+            n: saved.get("n").or_else(number(0.0)).to_number(),
+            overseers: list_of(options.get("overseers"), vec![me.clone()])?,
+            me,
+            users,
+            words: Value::Undefined,
+            actor: Value::Null,
+            here: Value::Null,
+        })
+    }
+
+    /// The records, as `door.records` reads them.
+    pub fn records(&self) -> Value {
+        self.kept.records.value()
+    }
+
+    /// The history, oldest first, as `door.history` reads it.
+    pub fn history(&self) -> Value {
+        list(self.history.clone())
+    }
+
+    /// What the door keeps besides `records` and `history`, as memoryDoor's `state()` gives it.
+    pub fn state(&self) -> Value {
+        record(vec![
+            ("time", number(self.time)),
+            ("n", number(self.n)),
+            ("touched", self.kept.touched.pairs()),
+            ("chosen", self.kept.chosen.keys()),
+            ("removed", self.kept.removed.pairs()),
+        ])
+    }
+
+    /// The door's time now, as Salesforce gives it ("2026-12-07T14:00:00.000Z").
+    pub fn now(&self) -> Result<String, String> {
+        time::iso(self.time).ok_or_else(|| "Invalid time value".to_string())
+    }
+
+    /// Moves the clock on (ms), as time passes between a read and a change.
+    pub fn wait(&mut self, ms: f64) {
+        self.time += ms;
+    }
+
+    /// An admin known from now on (or by a new name), as a door's `users` are added to.
+    pub fn know(&mut self, id: &str, name: Value) {
+        self.users.set(id, name);
+    }
+
+    /// An admin who opens every location from now on, as a door's `overseers` are added to.
+    pub fn oversee(&mut self, id: Value) {
+        if !self.overseers.iter().any(|o| o.same(&id)) {
+            self.overseers.push(id);
+        }
+    }
+
+    /// The clock moved on by `step` ms, and never behind the real one when there is one.
+    fn tick(&mut self, step: f64) {
+        self.time = match self.host.clock() {
+            Some(now) => (self.time + step).max((now / 1000.0).floor() * 1000.0),
+            None => self.time + step,
+        };
+    }
+
+    /// Who a call is from (CLOUD-3): a call that doesn't say, to a door with no `me`, is its caller's
+    /// mistake, never taken as anyone's.
+    fn asking(&self, by: Option<&Value>) -> Result<Value, String> {
+        let by = match by {
+            None | Some(Value::Undefined) => self.me.clone(),
+            Some(by) => by.clone(),
+        };
+        if by.is_nullish() {
+            return Err("Kvell's door was asked without saying which admin is asking.".into());
+        }
+        Ok(by)
+    }
+
+    /// One call, from `by`: nothing of who it was is kept after it.
+    fn as_by<T>(&mut self, by: Value, call: impl FnOnce(&mut Self) -> T) -> T {
+        self.actor = by;
+        let out = call(self);
+        self.actor = Value::Null;
+        out
+    }
+
+    /// The center's word for something, or Kvell's.
+    fn word(&self, key: &str, fallback: &str) -> String {
+        match self.words.get(key) {
+            Value::String(s) if !kvell_rules::value::trim(&s).is_empty() => {
+                kvell_rules::value::trim(&s).to_string()
+            }
+            _ => fallback.to_string(),
+        }
+    }
+
+    /// The name an admin goes by (memoryDoor's `users[id]`), when they have one.
+    fn user(&self, id: &Value) -> Value {
+        match id {
+            Value::String(s) => self.users.get(s).cloned().unwrap_or_default(),
+            Value::Undefined | Value::Null => Value::Undefined,
+            other => self
+                .users
+                .get(&other.to_text())
+                .cloned()
+                .unwrap_or_default(),
+        }
+    }
+
+    /// When a record was last saved (ms), 0 when never through the door.
+    fn modified(&self, r: &Value) -> Value {
+        self.kept
+            .touched
+            .get(&r.get("Id"))
+            .map(|t| t.get("at"))
+            .filter(|at| !at.is_nullish())
+            .unwrap_or(number(0.0))
+    }
+
+    /// "You", or the name of the admin who saved the record last, or "Someone".
+    fn who(&self, r: &Value) -> String {
+        let by = self
+            .kept
+            .touched
+            .get(&r.get("Id"))
+            .map(|t| t.get("by"))
+            .unwrap_or_default();
+        if by.same(&self.actor) {
+            return "You".into();
+        }
+        match self.user(&by) {
+            v if v.is_nullish() => "Someone".into(),
+            v => v.to_text(),
+        }
+    }
+
+    /// The time zone of the location the change is at, when the host knows it; else UTC.
+    fn zone(&self) -> String {
+        let center = self
+            .kept
+            .records
+            .get("centers")
+            .iter()
+            .find(|c| c.get("Id").same(&self.here))
+            .cloned()
+            .unwrap_or_default();
+        match center.get("Time_Zone__c") {
+            Value::String(z) if !z.is_empty() && self.host.local(self.time, &z).is_some() => {
+                z.to_string()
+            }
+            _ => "UTC".into(),
+        }
+    }
+
+    /// "at 9:12 AM" today on the center's clock, otherwise "on Tue, Dec 8 at 9:12 AM".
+    fn when(&self, at: &Value) -> String {
+        let zone = self.zone();
+        let local = |ms: f64| {
+            self.host.local(ms, &zone).unwrap_or(Local {
+                date: String::new(),
+                time: "Invalid Date".into(),
+                day: "Invalid Date".into(),
+            })
+        };
+        let then = local(at.to_number());
+        if then.date == local(self.time).date {
+            format!("at {}", then.time)
+        } else {
+            format!("on {} at {}", then.day, then.time)
+        }
+    }
+
+    /// "Jordan changed Infants 3 at 9:12 AM since you opened it. Nothing was saved."
+    fn changed_text(&self, r: &Value, label: &str, nothing: &str) -> String {
+        let since = if nothing == "Nothing was undone." {
+            " after your change. "
+        } else {
+            " since you opened it. "
+        };
+        format!(
+            "{} changed {label} {}{since}{nothing}",
+            self.who(r),
+            self.when(&self.modified(r))
+        )
+    }
+}

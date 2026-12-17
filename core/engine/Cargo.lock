@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "kvell-door"
+version = "0.1.0"
+dependencies = [
+ "kvell-rules",
+]
+
+[[package]]
 name = "kvell-engine-wasm"
 version = "0.1.0"
 dependencies = [
