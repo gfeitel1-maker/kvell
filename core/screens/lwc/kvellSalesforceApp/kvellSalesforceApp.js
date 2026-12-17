@@ -1,3 +1,9 @@
+// @ts-check
+/** @import { Records, Id, DateText, DateRange } from 'kvell/types' */
+/** @import { SalesforceLists } from 'c/kvellRecords' */
+/** @import { Answer, Change } from 'c/kvellSave' */
+/** @import { Work, Adapter } from 'c/kvellFile' */
+/** @import { Entry } from 'c/kvellChangeWords' */
 import { LightningElement } from 'lwc';
 import loadCenter from '@salesforce/apex/KvellController.loadCenter';
 import applyChange from '@salesforce/apex/KvellController.applyChange';
@@ -45,49 +51,98 @@ const LAST_LOCATION = 'kvell.location'; // where this browser remembers the loca
  * It shows one location at a time (D119). `here` is that location, a new one each time another is
  * shown: every load, look and save belongs to the `here` it began with, and an answer to one that
  * isn't `here` any more is dropped, so nothing of one location ever shows at or saves to another.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * Apex answers `unknown` (core/types/salesforce.d.ts); each call's answer is cast to what its method
+ * returns, as docs/data.md and the Apex say.
+ * @typedef {Records & { me?: Id }} Held the records held, with the signed-in admin (`me`, MSG-31)
+ * @typedef {{ id: Id | undefined, name?: string }} Here the location shown (its id undefined until a load says)
+ * @typedef {{ id: Id, name: string }} Place a location the admin can open
+ * @typedef {{ key: number, moved: boolean, said?: boolean }} Visit
+ * @typedef {{ token: unknown, ok: boolean, error: string | null, said: unknown }} Saved
+ * @typedef {{ id: Id, name: string, loading?: boolean, failed?: boolean, counts?: ReturnType<typeof atAGlance> }} Line one of All locations' lines
+ * @typedef {{ ended: number | null }} Reading
+ * @typedef {{ day: string, area: string | null, entries: unknown[], more: boolean, loading: boolean, me?: unknown, error?: string }} History
+ * @typedef {{ error?: string }} Access who can open the location, as whoCanOpen answers it (only the screens read the rest)
+ * @typedef {{ now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, records?: SalesforceLists }} CenterAnswer loadCenter's answer
+ * @typedef {Answer & { ids?: Record<string, Id>, more?: boolean }} DoorAnswer applyChange's answer (`more`: a location removed over several calls, FILE-10)
+ * @typedef {{ now?: string, me?: Id, entries?: (Entry & { id: Id })[] }} ChangesAnswer changesSince's answer
+ * @typedef {{ entries?: unknown[], more?: boolean, me?: unknown }} HistoryAnswer loadHistory's answer
+ * @typedef {{ location: Id, refs?: Record<string, Id>, next?: Id | null }} SoFarPart soFar's answer, a page at a time
+ * @typedef {{ ok?: boolean, asked?: { message?: string }, nothing?: boolean, message?: string, unknown?: boolean, answer?: { unknown?: boolean },
+ *   entryIds?: (Id | null | undefined)[], draftProblem?: string, said?: unknown }} SaveResult
+ *   what the save sequence answers a change with (kvellSave's save), or what is said when it threw
  */
 export default class KvellSalesforceApp extends LightningElement {
+    /** @type {Held | undefined} */
     data;
+    /** @type {DateText | undefined} */
     today;
+    /** @type {string | undefined} */
     error;
     latest = 0; // the newest load; an older one finishing late is ignored
+    /** @type {DateRange | null} */
     loading = null; // the range being loaded, so repeated clicks don't load it again
+    /** @type {Saved | undefined} */
     saved; // the answer to the last change sent with a token: { token, ok, error, said? }
+    /** @type {Promise<unknown>} */
     queue = Promise.resolve(); // the last change handed to the save sequence, answered
+    /** @type {Promise<void> | null} */
     newest = null; // the newest load's promise, so a save can wait for whichever load ends last
+    /** @type {DateRange | null} */
     failed = null; // the dates the newest finished load asked for, when it failed
+    /** @type {string | null} */
     seen = null; // when the records held were read, on Salesforce's clock: sent with every change (D93)
+    /** @type {string | null} */
     since = null; // when this tab last looked for changes made elsewhere
+    /** @type {Set<Id>} */
     known = new Set(); // history entries this tab made or has already been told about
+    /** @type {{ label: string } | null} */
     undoable = null; // what Undo would take back next: { label }, for the frame
+    /** @type {{ text: string } | null} */
     notice = null; // changes made elsewhere that just arrived: { text }
+    /** @type {History | null} */
     history = null; // Setup's History records: { day, area, entries, more, me, loading, error }
     saving = 0; // changes under way; nothing is looked for meanwhile
+    /** @type {number | null} */
     timer = null;
+    /** @type {Here} */
     here = { id: recall() ?? undefined }; // the location shown: { id } (undefined until a load says)
+    /** @type {Id | undefined} */
     location; // its id, for the frame
+    /** @type {Place[]} */
     locations = []; // every location the admin can open: [{ id, name }], by name
     leaving = false; // on the way to another location: the screens have gone, their saves are finishing
+    /** @type {Visit} */
     visit = { key: 1, moved: false }; // one for each location shown, so the frame starts afresh at each
+    /** @type {Here | null} */
     lost = null; // the `here` that can't be opened any more, while its screens go
     shut = ''; // why nothing more can be saved: the last location the admin had can't be opened any more (ACCESS-47)
     nowhere = false; // Kvell opened with nothing the admin can open: no screens, nothing to create
     rulesUp = false; // ACT-1: the rules can answer, so the screens may draw (none before: they ask them as they draw)
+    /** @type {Access | null} */
     access = null; // who can open this location, once Setup asks (SETUP-100)
+    /** @type {Line[] | null} */
     overview = null; // All locations' lines, while it is on screen (SHOW-140)
+    /** @type {Reading | null} */
     reading = null; // the reading of them, for as long as they are on screen: { ended (when) }
+    /** @type {Work | null} */
     fileWork = null; // the Kvell file being saved or opened, and how it went (kvellFile.fileWork)
+    /** @type {Promise<void> | null} */
     accessRead = null; // the newest asking of who can open it
     accessTicket = 0;
     /** @type {string | null} */
     accessOutOfDate = null; // SETUP-101: the location whose list a saved change made out of date, until one is read
     announced = ''; // the location now shown, once its records are there, for screen readers
     unsure = false; // whether a location was added can't be told: the locations are read again before another is
+    /** @type {string[]} */
     unsaid = []; // what was refused on the way to another location, said there
+    /** @type {Promise<unknown>} */
     adding = Promise.resolve(); // the last location asked for, answered
     gone = false; // Kvell was closed: another may be showing now, so this one changes nothing they share
     saver = this.newSaver(this.here);
 
+    /** @param {Here} here */
     newSaver(here) {
         return saveSequence({
             apply: (change) => this.door(change, here),
@@ -96,11 +151,13 @@ export default class KvellSalesforceApp extends LightningElement {
                 const read = here === this.here ? await this.reload(date, again) : null;
                 // Never another location's records as this one's, not even when this one went meanwhile.
                 if (here !== this.here || here === this.lost) throw new Error(`that ${word('location', this.data?.words)} isn't shown any more`);
-                return read;
+                // A save is sent only from screens drawn over records, so records are held after its reload (the cast).
+                return /** @type {Records} */ (read);
             },
             held: () => ({ data: this.data, seen: this.seen }),
             since: (seen) => this.changesSince(seen, here),
-            today: () => this.today
+            // The first load sets today, before any screen (and so any change) can be there (the cast).
+            today: () => /** @type {DateText} */ (this.today)
         });
     }
 
@@ -127,9 +184,10 @@ export default class KvellSalesforceApp extends LightningElement {
     disconnectedCallback() {
         this.gone = true;
         this.reading = null;
-        clearInterval(this.timer);
-        window.removeEventListener('focus', this.onFocus);
-        document.removeEventListener('visibilitychange', this.onFocus);
+        // Disconnected only once connected, which set both (the casts).
+        clearInterval(/** @type {number} */ (this.timer));
+        window.removeEventListener('focus', /** @type {() => void} */ (this.onFocus));
+        document.removeEventListener('visibilitychange', /** @type {() => void} */ (this.onFocus));
     }
 
     /**
@@ -144,8 +202,9 @@ export default class KvellSalesforceApp extends LightningElement {
         // Only when what is held is still this load's (a screen may have asked for other dates meanwhile).
         const held = this.data?.range;
         if (!held || this.centeredOn() !== utc) return;
-        const needed = neededForToday(this.today);
-        if (!holdsAll(held, needed.from, needed.to)) await this.load(this.today);
+        // Records held (this load's) came with today (the casts).
+        const needed = neededForToday(/** @type {DateText} */ (this.today));
+        if (!holdsAll(held, needed.from, needed.to)) await this.load(/** @type {DateText} */ (this.today));
     }
 
     /** Nothing could be loaded as Kvell opened: offered as Try again, since no screen can ask until something is held. */
@@ -168,7 +227,11 @@ export default class KvellSalesforceApp extends LightningElement {
         return !this.rulesUp && !this.error && !this.nowhere;
     }
 
-    /** An event from a frame since replaced (another location is shown now): dropped. */
+    /**
+     * An event from a frame since replaced (another location is shown now): dropped.
+     * @param {{ currentTarget?: { dataset?: { visit?: string } } | null }} event
+     * @returns {boolean}
+     */
     isStale(event) {
         return event.currentTarget?.dataset?.visit !== undefined && Number(event.currentTarget.dataset.visit) !== this.visit.key;
     }
@@ -178,6 +241,7 @@ export default class KvellSalesforceApp extends LightningElement {
      * from now on brings its first month's covers too, and the records are read again for it now.
      */
     newYearFrom = '';
+    /** @param {CustomEvent<{ from?: DateText | null } | null | undefined> & { currentTarget: { dataset?: { visit?: string } } }} event */
     handleNewYear(event) {
         if (this.isStale(event)) return;
         const from = event.detail?.from || '';
@@ -186,6 +250,7 @@ export default class KvellSalesforceApp extends LightningElement {
         if (this.data?.range) this.load(this.centeredOn());
     }
 
+    /** @param {CustomEvent<{ id: Id }> & { currentTarget: { dataset?: { visit?: string } } }} event */
     handleSwitchLocation(event) {
         if (!this.isStale(event)) this.goTo(event.detail.id);
     }
@@ -195,6 +260,8 @@ export default class KvellSalesforceApp extends LightningElement {
      * every change they hold is sent or kept; once every save is answered, the other is shown with
      * nothing carried over. Every save refused on the way is said there, its draft kept for next
      * time; so is `why`, when the admin didn't choose it.
+     * @param {Id | undefined} id
+     * @param {string} [why]
      */
     async goTo(id, why = '') {
         if (!id || this.leaving || this.gone || id === this.here.id) return;
@@ -217,17 +284,29 @@ export default class KvellSalesforceApp extends LightningElement {
         this.open(id, [why, refused && `${from ? `${from}: ` : ''}${refused}`].filter(Boolean).join(' '), name);
     }
 
+    /**
+     * @param {Id | undefined} id
+     * @returns {string | undefined}
+     */
     nameOf(id) {
         return this.locations.find((l) => l.id === id)?.name;
     }
 
-    /** A refusal: shown at once, and on the way to another location said there too, since what shows here is going. */
+    /**
+     * A refusal: shown at once, and on the way to another location said there too, since what shows here is going.
+     * @param {string} words
+     */
     refused(words) {
         this.error = words;
         if (this.leaving) this.unsaid = [...this.unsaid, words];
     }
 
-    /** The location shown from now on, loaded from scratch. */
+    /**
+     * The location shown from now on, loaded from scratch.
+     * @param {Id} id
+     * @param {string} [said]
+     * @param {string} [name]
+     */
     open(id, said = '', name = this.nameOf(id)) {
         this.here = { id, name };
         this.location = id;
@@ -261,7 +340,10 @@ export default class KvellSalesforceApp extends LightningElement {
         return this.openOnToday();
     }
 
-    /** SETUP-98: a location added from Setup, once the changes before it are saved, then shown. */
+    /**
+     * SETUP-98: a location added from Setup, once the changes before it are saved, then shown.
+     * @param {CustomEvent<{ name: string, token: unknown }> & { currentTarget: { dataset?: { visit?: string } } }} event
+     */
     async handleAddLocation(event) {
         if (this.isStale(event) || this.leaving) return;
         const { name, token } = event.detail;
@@ -270,6 +352,7 @@ export default class KvellSalesforceApp extends LightningElement {
             return;
         }
         const { here } = this;
+        /** @type {Id | null | undefined} */
         let made = null;
         this.adding = Promise.all([this.queue, this.adding]).then(async () => {
             if (here !== this.here) return;
@@ -289,6 +372,7 @@ export default class KvellSalesforceApp extends LightningElement {
                 }
                 this.unsure = false;
             }
+            /** @type {DoorAnswer} */
             const answer = await this.door(newLocationChange(name, this.data, this.seen), here);
             if (here !== this.here) return; // another location is shown now: nothing of its is this one's to change
             this.saving--;
@@ -309,7 +393,10 @@ export default class KvellSalesforceApp extends LightningElement {
         if (made && here === this.here) await this.goTo(made);
     }
 
-    /** SETUP-103: the location shown removed, once the changes before it are saved, then another shown. */
+    /**
+     * SETUP-103: the location shown removed, once the changes before it are saved, then another shown.
+     * @param {CustomEvent<{ token: unknown }> & { currentTarget: { dataset?: { visit?: string } } }} event
+     */
     async handleRemoveLocation(event) {
         if (this.isStale(event) || this.leaving) return;
         const { token } = event.detail;
@@ -323,10 +410,12 @@ export default class KvellSalesforceApp extends LightningElement {
         this.adding = Promise.all([this.queue, this.adding]).then(async () => {
             if (here !== this.here) return;
             this.begin();
+            /** @type {DoorAnswer} */
             let answer;
             do {
                 // One opened from a file goes over several calls: there may be a lot in it (FILE-10).
-                answer = await this.door(removeLocationChange(this.data, this.seen), here);
+                // Remove is offered only on Setup, drawn over the records held (the cast).
+                answer = await this.door(removeLocationChange(/** @type {Records} */ (this.data), this.seen), here);
                 if (here !== this.here) return;
             } while (answer?.ok && answer.more);
             this.saving--;
@@ -345,11 +434,19 @@ export default class KvellSalesforceApp extends LightningElement {
         await this.goTo(this.locations[0]?.id, `${name} was removed.`);
     }
 
+    /**
+     * @param {unknown} token
+     * @param {string} words
+     */
     notAdded(token, words) {
         this.refused(words);
         this.saved = { token, ok: false, error: words, said: null };
     }
 
+    /**
+     * @param {DateText} date
+     * @returns {Promise<void>}
+     */
     load(date) {
         this.newest = this.read(date);
         return this.newest;
@@ -367,6 +464,8 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * The loader reads Salesforce's time first, then the records, and answers both, so every record
      * saved after that time is one this tab hasn't seen (D93, HIST-3).
+     * @param {DateText} date
+     * @returns {Promise<void>}
      */
     async read(date) {
         const { from, to } = windowAround(date);
@@ -376,7 +475,8 @@ export default class KvellSalesforceApp extends LightningElement {
         try {
             // DATA-43: with a new school year being prepared, its first month's covers come too. The rules
             // are made ready alongside, so they answer before any screen draws from these records.
-            const [answer] = await Promise.all([loadCenter({ fromDate: from, toDate: to, locationId: here.id, firstDay: this.newYearFrom || undefined }), rulesReady()]);
+            // // Apex answers `unknown`; this method's answer is a CenterAnswer (docs/data.md).
+            const [answer] = /** @type {[CenterAnswer | null | undefined, unknown]} */ (await Promise.all([loadCenter({ fromDate: from, toDate: to, locationId: here.id, firstDay: this.newYearFrom || undefined }), rulesReady()]));
             this.rulesUp = true; // ready now, if only after Try again
             if (ticket !== this.latest) return;
             const arrived = answer?.location ?? undefined;
@@ -389,7 +489,9 @@ export default class KvellSalesforceApp extends LightningElement {
             this.shut = '';
             this.nowhere = false;
             this.locations = answer?.locations ?? [];
-            const data = toCenterData(answer?.records ?? {});
+            // toCenterData passes odd values through as they came, for the rules' checks to name (docs/data.md),
+            // so its own type is wider than Records in places (a time not read is kept); the screens take it as Records (the cast).
+            const data = /** @type {Records & { center: NonNullable<Records['center']> }} */ (toCenterData(answer?.records ?? {}));
             const another = here.id && arrived && arrived !== here.id;
             // Said of one that was shown or chosen; one only remembered from before just isn't opened (SHOW-138).
             const why = another && (this.data || this.visit.moved) ? `${last ?? `That ${word('location', data.words)}`} is no longer available.` : '';
@@ -403,7 +505,8 @@ export default class KvellSalesforceApp extends LightningElement {
             this.location = arrived;
             if (!this.gone) {
                 showLocation(arrived); // its own drafts, before any screen can show them (SHOW-137)
-                if (this.locations.length > 1) remember(arrived);
+                // With several locations the answer always names the one it read (the cast).
+                if (this.locations.length > 1) remember(/** @type {Id} */ (arrived));
             }
             if (this.visit.moved && !this.visit.said) {
                 this.visit = { ...this.visit, said: true };
@@ -433,11 +536,14 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * ACCESS-47: there is a location, but none the admin can open. What is on screen stays as it was
      * and saves nothing more; with nothing on screen, that is all there is. Never "Set up Kvell".
+     * @param {string | undefined} last
+     * @param {DateRange} range
      */
     letOut(last, range) {
         this.locations = [];
         if (this.data) {
-            this.shut = `${last ?? this.data.center.name} is no longer available. Changes can't be saved.`;
+            // Records held always have their center (toCenterData) (the cast).
+            this.shut = `${last ?? /** @type {NonNullable<Records['center']>} */ (this.data.center).name} is no longer available. Changes can't be saved.`;
             this.error = this.shut;
             this.failed = range;
             return;
@@ -446,7 +552,11 @@ export default class KvellSalesforceApp extends LightningElement {
         this.error = [NONE_TO_OPEN, this.notice?.text].filter(Boolean).join(' ');
     }
 
-    /** Today at the center. A time zone Salesforce's browser doesn't know is shown, not hidden. */
+    /**
+     * Today at the center. A time zone Salesforce's browser doesn't know is shown, not hidden.
+     * @param {string | null | undefined} timeZone
+     * @returns {DateText}
+     */
     centerToday(timeZone) {
         try {
             return todayIn(timeZone, Date.now());
@@ -459,6 +569,7 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * Load around `date` unless it (with `from` and `to`, the first and last days that must be held
      * with it) is held or loading.
+     * @param {CustomEvent<{ date: DateText, from?: DateText, to?: DateText }> & { currentTarget: { dataset?: { visit?: string } } }} event
      */
     handleNeedData(event) {
         if (this.isStale(event)) return;
@@ -468,7 +579,10 @@ export default class KvellSalesforceApp extends LightningElement {
         if (!held || from < held.from || to > held.to) this.load(date);
     }
 
-    /** A screen was chosen: today is worked out again. */
+    /**
+     * A screen was chosen: today is worked out again.
+     * @param {CustomEvent<{ screen?: string } | null | undefined> & { currentTarget: { dataset?: { visit?: string } } }} event
+     */
     handleShown(event) {
         if (this.isStale(event)) return;
         this.refreshToday();
@@ -480,16 +594,19 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** Every location's counts today, read one at a time as its own screens read them; nothing read is kept but the counts. */
     async readAll() {
+        /** @type {Reading} */
         const reading = { ended: null };
         this.reading = reading;
         // The lines are the locations the last answer named (one may be added or taken away meanwhile),
         // each as it was until it is read again.
+        /** @type {(locations: Place[] | undefined) => void} */
         const follow = (locations) => {
             if (reading !== this.reading || !locations?.length) return;
             const last = this.overview ?? [];
             this.overview = locations.map(({ id, name }) => ({ ...(last.find((r) => r.id === id) ?? { loading: true }), id, name }));
         };
         follow(this.locations);
+        /** @type {Set<Id>} */
         const read = new Set();
         const next = () => this.overview?.find((r) => !read.has(r.id));
         for (let r = next(); r; r = next()) {
@@ -503,7 +620,8 @@ export default class KvellSalesforceApp extends LightningElement {
                 found = { failed: true };
             }
             if (reading !== this.reading) return; // left, or begun again
-            this.overview = this.overview.map((row) => (row.id === id ? { id, name: row.name, ...found } : row));
+            // Still this reading's, so its lines are there (handleShown clears both together) (the cast).
+            this.overview = /** @type {Line[]} */ (this.overview).map((row) => (row.id === id ? { id, name: row.name, ...found } : row));
         }
         reading.ended = Date.now();
     }
@@ -521,25 +639,39 @@ export default class KvellSalesforceApp extends LightningElement {
         }) ?? null;
     }
 
-    /** The shown location's counts, when what it holds reaches today; null for any other. */
+    /**
+     * The shown location's counts, when what it holds reaches today; null for any other.
+     * @param {Id} id
+     */
     ownCounts(id) {
         const { data, today } = this;
-        return id === this.here.id && data && holdsAll(data.range, today, today) ? atAGlance({ data, today }) : null;
+        // Records held came with today (the casts).
+        return id === this.here.id && data && holdsAll(data.range, /** @type {DateText} */ (today), /** @type {DateText} */ (today)) ? atAGlance(/** @type {{ data: Records, today: DateText }} */ ({ data, today })) : null;
     }
 
     /** One location's records and its today, read over the dates its own screens open with (openOnToday); `follow` is told the locations each answer names. */
+    /**
+     * @param {Id} id
+     * @param {(locations: Place[] | undefined) => void} follow
+     * @returns {Promise<{ data: Records, today: DateText }>}
+     */
     async readOne(id, follow) {
+        /** @type {(date: DateText) => Promise<Records>} */
         const read = async (date) => {
             const { from, to } = windowAround(date);
-            const answer = await loadCenter({ fromDate: from, toDate: to, locationId: id });
+            // // Apex answers `unknown`; this method's answer is a CenterAnswer (docs/data.md).
+            const answer = /** @type {CenterAnswer | null | undefined} */ (await loadCenter({ fromDate: from, toDate: to, locationId: id }));
             follow(answer?.locations);
             if (answer?.location !== id) throw new Error('another location answered');
-            return { ...toCenterData(answer.records), range: { from, to } };
+            // As in read: odd values passed through, taken as Records (the cast).
+            return /** @type {Records} */ ({ ...toCenterData(answer.records), range: { from, to } });
         };
         let data = await read(todayIn(undefined, Date.now()));
+        /** @type {DateText} */
         let today;
         try {
-            today = todayIn(data.center.timeZone, Date.now());
+            // Records always have their center (toCenterData) (the cast).
+            today = todayIn(/** @type {NonNullable<Records['center']>} */ (data.center).timeZone, Date.now());
         } catch {
             today = todayIn(undefined, Date.now());
         }
@@ -550,7 +682,10 @@ export default class KvellSalesforceApp extends LightningElement {
 
     // ---------- the Kvell file (docs/protocol/file.md) ----------
 
-    /** One at a time, and it goes on whatever screen or location is shown meanwhile. */
+    /**
+     * One at a time, and it goes on whatever screen or location is shown meanwhile.
+     * @param {CustomEvent<{ do: 'go', location: Id } | Parameters<typeof fileWork>[1]> & { currentTarget: { dataset?: { visit?: string } } }} event
+     */
     async handleFile(event) {
         if (this.isStale(event)) return;
         const { detail } = event;
@@ -564,35 +699,47 @@ export default class KvellSalesforceApp extends LightningElement {
             this.fileWork = { did: detail.do, error: this.shut };
             return;
         }
+        /** @type {(work: Work) => void} */
         const show = (work) => {
             if (!this.gone) this.fileWork = work;
         };
         show({ doing: detail.do, done: 0, total: 0 }); // before anything is waited for, so pressed twice it is asked once
         await this.queue; // what was typed before it is in the file
-        await fileWork(this.fileDoor(), detail, { location: this.here.id ?? null, words: this.data?.words ?? {}, savedAt: new Date(Date.now()).toISOString(), others: this.locations.map((l) => l.name) }, show, (e) => (outcomeUnknown(e) ? 'The connection was lost. Please try again.' : messageOf(e)));
+        // `detail` is a save or an open past 'go' above. With no location shown the location is null: only an
+        // open can be asked then, and openFile takes null (`from`); fileWork's own type says Id (the casts).
+        await fileWork(this.fileDoor(), /** @type {Parameters<typeof fileWork>[1]} */ (detail), { location: /** @type {Id} */ (this.here.id ?? null), words: this.data?.words ?? {}, savedAt: new Date(Date.now()).toISOString(), others: this.locations.map((l) => l.name) }, show, (e) => (outcomeUnknown(e) ? 'The connection was lost. Please try again.' : messageOf(e)));
         // The new location is in the list of them, wherever the admin is by now.
         if (detail.do === 'open' && !this.gone && !this.leaving && this.data) this.load(this.centeredOn());
     }
 
+    /**
+     * kvellFile's adapter over Kvell's Apex. Apex answers `unknown`; each answer is what its method
+     * returns, as kvellFile's Adapter says (the casts).
+     * @returns {Adapter}
+     */
     fileDoor() {
         return {
-            part: (locationId, kind, afterId) => readPart({ locationId, kind, afterId }),
-            look: async (locationId, since) => changesSince({ since, locationId }),
+            part: (locationId, kind, afterId) => /** @type {ReturnType<Adapter['part']>} */ (readPart({ locationId, kind, afterId })),
+            look: async (locationId, since) => /** @type {ReturnType<Adapter['look']>} */ (changesSince({ since, locationId })),
             soFar: async (group) => {
+                /** @type {{ location: Id, refs: Record<string, Id> } | null} */
                 let found = null;
+                /** @type {SoFarPart | null | undefined} */
                 let part;
                 do {
-                    part = await soFar({ fileGroup: group, afterId: part?.next ?? null }); // in pages: a large file's is too much at once
-                    if (part) found = { location: part.location, refs: { ...found?.refs, ...part.refs } };
+                    part = /** @type {SoFarPart | null | undefined} */ (await soFar({ fileGroup: group, afterId: part?.next ?? null })); // in pages: a large file's is too much at once
+                    // `found` is set only in this loop; the checker reads it as never past null (the cast).
+                    if (part) found = { location: part.location, refs: { .../** @type {{ refs: Record<string, Id> } | null} */ (found)?.refs, ...part.refs } };
                 } while (part?.next);
                 return found;
             },
-            apply: (change) => applyChange({ change: JSON.stringify(change) })
+            apply: (change) => /** @type {ReturnType<Adapter['apply']>} */ (applyChange({ change: JSON.stringify(change) }))
         };
     }
 
     // ---------- who can open this location (SETUP-100) ----------
 
+    /** @param {CustomEvent & { currentTarget: { dataset?: { visit?: string } } }} event */
     handleNeedAccess(event) {
         if (this.isStale(event)) return;
         // Opened again: a problem held from before isn't shown meanwhile; "Loading…" is, until it's read.
@@ -610,9 +757,11 @@ export default class KvellSalesforceApp extends LightningElement {
     async askAccess() {
         const { here } = this;
         const ticket = ++this.accessTicket;
+        /** @type {Access} */
         let access;
         try {
-            access = await whoCanOpen({ locationId: here.id });
+            // Apex answers `unknown`; this method's answer is the list (an Access).
+            access = /** @type {Access} */ (await whoCanOpen({ locationId: here.id }));
             // Only the newest asking is from after every change saved: one asked before a save, answered
             // after it, holds the list as it was, and leaves it out of date.
             if (ticket === this.accessTicket && this.accessOutOfDate === here.id) this.accessOutOfDate = null;
@@ -634,7 +783,8 @@ export default class KvellSalesforceApp extends LightningElement {
         if (!this.data) return;
         let now;
         try {
-            now = todayIn(this.data.center.timeZone, Date.now());
+            // Records always have their center (toCenterData) (the cast).
+            now = todayIn(/** @type {NonNullable<Records['center']>} */ (this.data.center).timeZone, Date.now());
         } catch {
             now = todayIn(undefined, Date.now());
         }
@@ -651,6 +801,8 @@ export default class KvellSalesforceApp extends LightningElement {
      * and its reloads are done. A refusal outlasts the reload, which would otherwise clear it. The
      * change carries when the records it was worked out from were read, taken as it arrives, so a
      * change made elsewhere meanwhile is refused rather than written over (D93).
+     * @param {CustomEvent<{ change: Change & { token?: unknown } }> & { currentTarget: { dataset?: { visit?: string } } }} event
+     * @returns {Promise<unknown> | undefined}
      */
     handleSave(event) {
         if (this.isStale(event)) return undefined;
@@ -669,6 +821,7 @@ export default class KvellSalesforceApp extends LightningElement {
             begun = true;
             if (here === this.here) this.begin();
         };
+        /** @type {(result: SaveResult | null) => void} */
         const said = (result) => {
             if (here === this.here) this.saidAfter(change, result);
         };
@@ -676,7 +829,8 @@ export default class KvellSalesforceApp extends LightningElement {
             async (result) => {
                 // Read again before the answer, so the screen goes from one to the other (SETUP-101).
                 if (change.type === 'whoOpens' && here === this.here) {
-                    if (result?.ok) this.accessOutOfDate = here.id;
+                    // A change saved for `here` was made over its records, so it has its id (the cast).
+                    if (result?.ok) this.accessOutOfDate = /** @type {Id} */ (here.id);
                     await this.readAccess();
                 }
                 said(result);
@@ -693,7 +847,11 @@ export default class KvellSalesforceApp extends LightningElement {
         this.saving++;
     }
 
-    /** The answer to a change, once it and its reloads are done. An undo's answer is said by the frame beside Undo, so it isn't said twice. */
+    /**
+     * The answer to a change, once it and its reloads are done. An undo's answer is said by the frame beside Undo, so it isn't said twice.
+     * @param {Change & { token?: unknown }} change
+     * @param {SaveResult | null} result
+     */
     saidAfter(change, result) {
         // Every change sent with a token is answered, whatever happened, so no screen waits for ever:
         // a change Kvell doesn't know, one asked about first, or one that failed before it began.
@@ -705,10 +863,12 @@ export default class KvellSalesforceApp extends LightningElement {
             return;
         }
         if (result.nothing) {
-            if (change.token) this.saved = { token: change.token, ok: false, error: result.message, said: null };
+            // Nothing to undo always says so (kvellSave's NOTHING_TO_UNDO) (the cast).
+            if (change.token) this.saved = { token: change.token, ok: false, error: /** @type {string} */ (result.message), said: null };
             return;
         }
-        for (const id of result.entryIds) this.known.add(id);
+        // Past asked and nothing, every answer lists its entries, only those there (kvellSave filters them) (the cast).
+        for (const id of /** @type {Id[]} */ (result.entryIds)) this.known.add(id);
         this.undoable = this.saver.undoable();
         // A change whose outcome can't be told says so, in words of its own (SHOW-134, MSG-42).
         const unknown = !result.ok && (result.unknown || result.answer?.unknown);
@@ -728,10 +888,14 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * The Aura adapter for kvellSave: one change through Kvell's door; its answer is { ok, entryId, ids,
      * said?, touched? } or { ok: false, kind, message }. What Salesforce threw is said in its own words.
+     * @param {object} change
+     * @param {Here} here
+     * @returns {Promise<DoorAnswer>}
      */
     async door(change, here) {
         try {
-            return await applyChange({ change: JSON.stringify({ ...change, location: here.id }) });
+            // Apex answers `unknown`; this method's answer is a DoorAnswer.
+            return /** @type {DoorAnswer} */ (await applyChange({ change: JSON.stringify({ ...change, location: here.id }) }));
         } catch (e) {
             // The call itself failed (Salesforce's own time limit, the network): whether it saved
             // can't be told, which is said as such, not as a refusal (SHOW-134).
@@ -742,14 +906,21 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * The history entries saved since `seen` (HIST-11's own ask), for the save sequence to tell
      * whether they were all this tab's; null when there may be more than the 50 it answers with.
+     * @param {string} seen
+     * @param {Here} here
      */
     async changesSince(seen, here) {
-        const answer = await changesSince({ since: seen, locationId: here.id });
+        // Apex answers `unknown`; this method's answer is a ChangesAnswer.
+        const answer = /** @type {ChangesAnswer | null | undefined} */ (await changesSince({ since: seen, locationId: here.id }));
         const entries = answer?.entries ?? [];
         return entries.length >= 50 ? null : entries;
     }
 
-    /** Sending messages keeps its own Apex, which keeps its own history entry (MSG-12, HIST-14). */
+    /**
+     * Sending messages keeps its own Apex, which keeps its own history entry (MSG-12, HIST-14).
+     * @param {Id[] | undefined} ids
+     * @param {string} label
+     */
     async send(ids, label) {
         try {
             await sendMessages({ messageIds: ids, label });
@@ -766,8 +937,11 @@ export default class KvellSalesforceApp extends LightningElement {
      * arrive. Otherwise the change's own date, or the window held. A load asked for meanwhile
      * supersedes this one and is waited for too. When the newest load failed, the sequence asks
      * once more (`again`), for the dates that failed.
+     * @param {DateText | undefined} date
+     * @param {boolean} again
      */
     async reload(date, again) {
+        /** @type {DateText} */
         let around;
         if (again && this.failed) around = centeredOn(this.failed);
         else if (this.loading) around = centeredOn(this.loading);
@@ -797,7 +971,8 @@ export default class KvellSalesforceApp extends LightningElement {
                 if (this.shut) this.error = this.shut; // whatever the load said of itself
                 return;
             }
-            const answer = await changesSince({ since: this.since, locationId: here.id });
+            // Apex answers `unknown`; this method's answer is a ChangesAnswer.
+            const answer = /** @type {ChangesAnswer | null | undefined} */ (await changesSince({ since: this.since, locationId: here.id }));
             if (here !== this.here) return; // another location is shown now
             if (this.saving) return; // a save started meanwhile; its own reload brings the records
             const elsewhere = (answer?.entries ?? []).filter((e) => !this.known.has(e.id));
@@ -807,7 +982,8 @@ export default class KvellSalesforceApp extends LightningElement {
             await this.load(this.centeredOn());
             await this.settled();
             if (here !== this.here || this.shut) return;
-            this.notice = { text: noticeOf(elsewhere, answer.me, this.data?.words) };
+            // Past the entries found, there was an answer (the cast).
+            this.notice = { text: noticeOf(elsewhere, /** @type {ChangesAnswer} */ (answer).me, this.data?.words) };
             if (this.access) this.readAccess();
         } catch {
             // Looked for again in 20 seconds; a screen's own save says any real problem.
@@ -816,42 +992,66 @@ export default class KvellSalesforceApp extends LightningElement {
         }
     }
 
-    /** Setup's History asks for a day's entries, of one area or all (R16). */
+    /**
+     * Setup's History asks for a day's entries, of one area or all (R16).
+     * @param {CustomEvent<{ day: string, area?: string | null }> & { currentTarget: { dataset?: { visit?: string } } }} event
+     */
     async handleNeedHistory(event) {
         if (this.isStale(event)) return;
         const { day, area = null } = event.detail;
         const { here } = this;
         this.history = { day, area, entries: this.history?.day === day && this.history?.area === area ? this.history.entries : [], more: false, loading: true };
         try {
-            const answer = await loadHistory({ day, area, locationId: here.id });
-            if (here !== this.here || this.history.day !== day || this.history.area !== area) return; // another day was asked for meanwhile
+            // Apex answers `unknown`; this method's answer is a HistoryAnswer; one is always given when the call succeeds (the casts).
+            const answer = /** @type {HistoryAnswer} */ (await loadHistory({ day, area, locationId: here.id }));
+            // Set just above and only ever replaced, never cleared, while History waits (the casts).
+            if (here !== this.here || /** @type {History} */ (this.history).day !== day || /** @type {History} */ (this.history).area !== area) return; // another day was asked for meanwhile
             this.history = { day, area, entries: answer.entries ?? [], more: Boolean(answer.more), me: answer.me, loading: false };
         } catch (e) {
-            if (here === this.here && this.history.day === day && this.history.area === area) this.history = { day, area, entries: [], more: false, loading: false, error: messageOf(e) };
+            if (here === this.here && /** @type {History} */ (this.history).day === day && /** @type {History} */ (this.history).area === area) this.history = { day, area, entries: [], more: false, loading: false, error: messageOf(e) };
         }
     }
 
-    /** The date a window of records (the one held, unless another is given) is centred on, so a reload keeps the same window. */
-    centeredOn(range = this.data.range) {
+    /**
+     * The date a window of records (the one held, unless another is given) is centred on, so a reload keeps the same window.
+     * Asked with none given only while records are held, which carry their range (the cast).
+     * @param {DateRange} [range]
+     * @returns {DateText}
+     */
+    centeredOn(range = /** @type {DateRange} */ (/** @type {Held} */ (this.data).range)) {
         return centeredOn(range);
     }
 }
 
-/** What `promise` gives, unless it takes longer than this. */
+/**
+ * What `promise` gives, unless it takes longer than this.
+ * @template T
+ * @param {number} ms
+ * @param {Promise<T>} promise
+ * @returns {Promise<T>}
+ */
 function within(ms, promise) {
+    /** @type {number | undefined} */
     let timer;
+    /** @type {Promise<never>} */
     const late = new Promise((resolve, reject) => {
         timer = setTimeout(() => reject(new Error('too long')), ms);
     });
     return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
-/** Once the screens have been drawn again (and a screen that went has handed its saves over). */
+/**
+ * Once the screens have been drawn again (and a screen that went has handed its saves over).
+ * @returns {Promise<void>}
+ */
 function drawn() {
     return new Promise((resolve) => setTimeout(resolve));
 }
 
-/** SHOW-138: the location this browser last showed. A browser that keeps nothing just opens the first. */
+/**
+ * SHOW-138: the location this browser last showed. A browser that keeps nothing just opens the first.
+ * @returns {Id | null}
+ */
 function recall() {
     try {
         return window.localStorage.getItem(LAST_LOCATION);
@@ -860,6 +1060,7 @@ function recall() {
     }
 }
 
+/** @param {Id} id */
 function remember(id) {
     try {
         window.localStorage.setItem(LAST_LOCATION, id);
@@ -876,9 +1077,12 @@ const REMOVED_SINCE = 'That was removed by someone else. Nothing was saved.';
  * record service puts a generic wrapper in `message` and the rule's own words in `output`, so
  * those come first. A record someone else removed is said in plain words instead (D170), known by
  * its code wherever it is sent, never by Salesforce's English.
+ * @param {unknown} error
+ * @returns {string}
  */
 function messageOf(error) {
-    const body = error?.body;
+    // any: an error's shape varies by where it came from (Apex, the record service, the network); every read here is guarded.
+    const body = /** @type {any} */ (error)?.body;
     const fieldErrors = Object.values(body?.fieldErrors ?? {}).flat();
     const outputFieldErrors = Object.values(body?.output?.fieldErrors ?? {}).flat();
     // An entry may be { message } or the words alone; the record service may send a list as the body.
@@ -895,7 +1099,11 @@ function messageOf(error) {
     return found ?? 'Something went wrong. Please try again.';
 }
 
-/** What is said when Kvell can't tell whether a change went through (a call that failed on its own time limit). */
+/**
+ * What is said when Kvell can't tell whether a change went through (a call that failed on its own time limit).
+ * @param {{ type?: string } | null} [change]
+ * @returns {string}
+ */
 export function unknownWords(change) {
     return change?.type === 'sendMessages'
         ? "That may not have been sent. Please check Sent before sending again."
@@ -906,6 +1114,8 @@ export function unknownWords(change) {
  * A call that failed on its own, not refused by Kvell: Salesforce's time limit, or the network gone.
  * Whether the change went through can't be told then (SHOW-134). A refusal Kvell's Apex gives in its
  * own words is a clear answer, not one of these.
+ * @param {unknown} error
+ * @returns {boolean}
  */
 export function outcomeUnknown(error) {
     if (error === undefined || error === null) return true;

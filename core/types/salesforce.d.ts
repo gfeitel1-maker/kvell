@@ -13,3 +13,9 @@ declare module '@salesforce/apex/*' {
     const call: (params?: object) => Promise<unknown>;
     export default call;
 }
+
+/** The signed-in user's id, as Salesforce gives a screen that imports it. */
+declare module '@salesforce/user/Id' {
+    const id: string;
+    export default id;
+}
