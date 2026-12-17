@@ -51,9 +51,10 @@ Paths here are relative to the kvell repo (or the worktree you are in).
   (D168, `.github/workflows/ci.yml`: lint, the screens' type check (`npm run -s types`, `skills/change/type-a-screen`), the full Jest suite, the Node tests, `npm run build:all`, Rust's
   formatter, checker and tests of `core/engine`, and the screen check on GitHub's Linux machine, `skills/test/screen-check`). A pull request that changes anything
   under `salesforce/force-app/` or `core/screens/` also needs the Salesforce dry run on this Mac
-  (`salesforce/skills/deploy-to-org`, step 2), its result written on the pull request, unless it
-  changes only comments there, shown by `node skills/change/type-a-screen/same-code.mjs` and its output
-  written on the pull request instead (a typing batch; the dry run before any deploy still covers it). Merge only when
+  (`salesforce/skills/deploy-to-org`, step 2), its result written on the pull request, unless it is
+  a typing batch whose `node skills/change/type-a-screen/same-code.mjs` output, run on its latest commit
+  against a freshly fetched main, ends "Comments only." and is written there instead (the dry run
+  before any deploy still covers it). Merge only when
   every GitHub check has passed on the pull request's latest commit and an independent review is done,
   with `--match-head-commit` on that commit.
 - The coverage rules live in `core/engine/rules` (Rust), built as WebAssembly into the static resource

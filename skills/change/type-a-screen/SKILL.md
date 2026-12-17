@@ -38,10 +38,11 @@ the Windows program and Cloudflare would each need a TypeScript build.
    ([add-protocol-statement](../add-protocol-statement/SKILL.md)), in its own pull request.
 5. **Check it:** `npm run -s types`, `npm run lint`, and the file's own tests
    (`npx sfdx-lwc-jest -- --maxWorkers=2 <its folder>`). The screen check must show no change.
-6. **Show it changes only comments:** `node skills/change/type-a-screen/same-code.mjs` compares every
-   file the branch changes under `core/screens/` and `salesforce/force-app/` with main's, as code with
-   comments, layout and brackets dropped, and must end "Comments only." Write its output on the pull
-   request; that stands in for the Salesforce dry run, since Salesforce gets the same code. A batch that
+6. **Show it changes only comments:** fetch main, then on the pull request's latest commit run
+   `node skills/change/type-a-screen/same-code.mjs`. It compares every file the branch changes in a
+   folder Salesforce deploys (`sfdx-project.json`'s package folders) with main's, as code with comments,
+   layout and brackets dropped, and must end "Comments only." Write its output on the pull request;
+   that stands in for the Salesforce dry run, since Salesforce gets the same code. A batch that
    isn't comments only (a fix found on the way belongs in its own pull request) needs the dry run.
 7. **Carry it to every part** ([update-every-part](../update-every-part/SKILL.md)): for the doorway or
    the frame, opening the real screens. Say in the pull request what the checker found and how each
