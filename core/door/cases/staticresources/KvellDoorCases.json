@@ -705,6 +705,22 @@
             "change": { "label": "Added an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-08", "Center__c": "c1" } }] },
             "answer": { "ok": false, "kind": "refused" },
             "counts": { "absences": 0 }
+        },
+        {
+            "name": "DATA-47 a number sent as text whose digits after the point aren't all nought is refused for a whole number, however small",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": "1e-400" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a number sent as text with a tiny part after the point is refused for a whole number",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": "12.0000000000000000001" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a number sent as text in another script's digits saves as the number",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": "\u0661\u0662" } }] },
+            "answer": { "ok": true },
+            "fields": { "rooms": { "r1": { "Child_Count__c": 12 } } }
         }
     ]
 }

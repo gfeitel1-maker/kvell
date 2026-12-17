@@ -103,33 +103,84 @@ fn is_email(s: &str) -> bool {
             .is_some_and(|(a, b)| !a.is_empty() && !b.is_empty() && !b.ends_with('.'))
 }
 
-/// Text as Apex's Decimal.valueOf reads a number (Java's BigDecimal): a sign, digits with at most one
-/// point (a digit on at least one side), and an exponent; nothing around it, so " 12 " is none.
-fn decimal(s: &str) -> Option<f64> {
-    let body = s.strip_prefix(['+', '-']).unwrap_or(s);
-    let (mantissa, exponent) = match body.find(['e', 'E']) {
-        Some(at) => (&body[..at], Some(&body[at + 1..])),
-        None => (body, None),
-    };
-    let (whole, part) = mantissa.split_once('.').unwrap_or((mantissa, ""));
-    let digits = |x: &str| x.bytes().all(|c| c.is_ascii_digit());
-    let fine = digits(whole)
-        && digits(part)
-        && !(whole.is_empty() && part.is_empty())
-        && exponent.is_none_or(|e| {
-            let e = e.strip_prefix(['+', '-']).unwrap_or(e);
-            !e.is_empty() && digits(e)
-        });
-    if !fine {
-        return None;
-    }
-    s.parse::<f64>().ok().filter(|n| n.is_finite())
+/// The zero of each run of ten decimal digits Apex reads (Java's `Character.digit` over UTF-16: every
+/// Unicode decimal digit in the Basic Multilingual Plane, Unicode 15; checked in the org for all 370). A
+/// digit outside it (mathematical bold, Osage) is none, as there, and so are ² and ①.
+const ZEROS: [u32; 37] = [
+    0x0030, 0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6,
+    0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80,
+    0x1A90, 0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0,
+    0xFF10,
+];
+
+/// A decimal digit as Apex reads one, as its ASCII digit.
+fn digit(c: char) -> Option<char> {
+    let c = c as u32;
+    ZEROS
+        .iter()
+        .find(|&&zero| (zero..zero + 10).contains(&c))
+        .and_then(|zero| char::from_digit(c - zero, 10))
 }
 
-/// A number given as a number, or as text that is one (as Apex reads it).
-fn as_number(v: &Value) -> Option<f64> {
+/// Text as Apex's Decimal.valueOf reads a number (Java's BigDecimal): a sign, digits (any of `ZEROS`')
+/// with at most one point and a digit on at least one side, and an exponent; nothing around it, so " 12 "
+/// is none. Its value, and whether it is whole, judged from the text itself: 1e-400 and
+/// 12.0000000000000000001 are not, though the nearest f64 of each is.
+fn decimal(s: &str) -> Option<(f64, bool)> {
+    let mut chars = s.chars().peekable();
+    let negative = match chars.peek() {
+        Some('+') => (chars.next(), false).1,
+        Some('-') => (chars.next(), true).1,
+        _ => false,
+    };
+    let (mut whole, mut part, mut point) = (String::new(), String::new(), false);
+    while let Some(&c) = chars.peek() {
+        match (c, digit(c)) {
+            ('.', _) if !point => point = true,
+            (_, Some(d)) if point => part.push(d),
+            (_, Some(d)) => whole.push(d),
+            _ => break,
+        }
+        chars.next();
+    }
+    if whole.is_empty() && part.is_empty() {
+        return None;
+    }
+    let exponent: i64 = match chars.next() {
+        None => 0,
+        Some('e' | 'E') => {
+            let rest: String = chars.collect();
+            let (sign, digits) = match rest.strip_prefix('-') {
+                Some(d) => (-1, d),
+                None => (1, rest.strip_prefix('+').unwrap_or(&rest)),
+            };
+            let digits: Option<String> = digits.chars().map(digit).collect();
+            let digits = digits.filter(|d| !d.is_empty())?;
+            sign * digits.parse::<i32>().ok()? as i64
+        }
+        Some(_) => return None,
+    };
+    // Whole when every digit after the point, once the exponent has moved it, is a zero.
+    let all: Vec<char> = whole.chars().chain(part.chars()).collect();
+    let at = (whole.len() as i64 + exponent).clamp(0, all.len() as i64) as usize;
+    let is_whole = all[at..].iter().all(|&d| d == '0');
+    let text = format!(
+        "{}{}.{}e{exponent}",
+        if negative { "-" } else { "" },
+        if whole.is_empty() { "0" } else { &whole },
+        if part.is_empty() { "0" } else { &part },
+    );
+    text.parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite())
+        .map(|n| (n, is_whole))
+}
+
+/// A number given as a number, or as text that is one (as Apex reads it), and whether it is whole. A
+/// number given as JSON is whole as its nearest f64 is: JavaScript read it before any keeper (CLOUD-7).
+fn as_number(v: &Value) -> Option<(f64, bool)> {
     match v {
-        Value::Number(n) if n.is_finite() => Some(*n),
+        Value::Number(n) if n.is_finite() => Some((*n, n.fract() == 0.0)),
         Value::String(s) => decimal(s),
         _ => None,
     }
@@ -218,13 +269,13 @@ impl<H: Host> Door<H> {
                 }
             }
             "number" => {
-                let Some(n) = as_number(value) else {
+                let Some((n, is_whole)) = as_number(value) else {
                     return no();
                 };
                 let decimals = f.get("decimals").to_number();
                 let whole = f.get("digits").to_number() - decimals;
                 // A whole-number field takes no decimals (D177: refused, not rounded as Salesforce would).
-                if (decimals == 0.0 && n.fract() != 0.0) || n.abs().trunc() >= 10f64.powf(whole) {
+                if (decimals == 0.0 && !is_whole) || n.abs().trunc() >= 10f64.powf(whole) {
                     return no();
                 }
                 return Ok(number(n));

@@ -65,6 +65,20 @@ fn a_number_sent_as_text_is_read_as_apex_reads_it() {
         (r#"".""#, None),
         (r#"".5""#, None), // a number, but not a whole one
         (r#"true"#, None),
+        // Whole as the text says, not as its nearest f64 (D177: Apex refuses both).
+        (r#""1e-400""#, None),
+        (r#""12.0000000000000000001""#, None),
+        (r#""0e-400""#, Some(0.0)),
+        (r#""1.200e1""#, Some(12.0)),
+        (r#""-3E+0""#, Some(-3.0)),
+        // Any decimal digit Apex reads, in any script of the Basic Multilingual Plane, mixed too.
+        (r#""١٢""#, Some(12.0)),
+        (r#""１２""#, Some(12.0)),
+        (r#""1٢""#, Some(12.0)),
+        (r#""١e٢""#, Some(100.0)),
+        (r#""𝟏𝟐""#, None),
+        (r#""²""#, None),
+        (r#""①""#, None),
     ] {
         let got = room_count(&mut door(), sent);
         match kept {
