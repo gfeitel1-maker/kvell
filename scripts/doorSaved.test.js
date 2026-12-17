@@ -18,7 +18,7 @@ const ago = (door, ms) => new Date(Date.parse(door.now()) - ms).toISOString();
 /** The calls, each played on the door as it is when its turn comes. */
 const CALLS = [
     { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Added Rosa Example', area: 'Teachers', action: 'Added', steps: [{ op: 'create', o: 'Kvell_Teacher__c', ref: 't', name: 'Rosa Example', fields: { Name: 'Rosa Example', Role__c: 'Assistant', Active__c: true } }] }) },
-    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), label: 'Changed Twos 2', area: 'Rooms', action: 'Changed', words: { location: 'site' }, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r2', name: 'Twos 2', fields: { Child_Count__c: 10, Notes__c: 'Moved' } }, { op: 'links', kind: 'roomAgeGroups', parent: 'r2', name: 'Twos 2', wanted: ['g2', 'g1'] }] }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), label: 'Changed Twos 2', area: 'Rooms', action: 'Changed', words: { location: 'site' }, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r2', name: 'Twos 2', fields: { Child_Count__c: 10, Display_Order__c: 2 } }, { op: 'links', kind: 'roomAgeGroups', parent: 'r2', name: 'Twos 2', wanted: ['g2', 'g1'] }] }) },
     // Refused part way, after a record was made: nothing is kept but the clock and the count of ids.
     { call: 'apply', by: 'u1', change: (door) => ({ seen: ago(door, 5000), label: 'Changed Twos 2 again', steps: [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: 't1', Date__c: '2026-12-08' } }, { op: 'update', o: 'Kvell_Room__c', id: 'r2', name: 'Twos 2', fields: { Child_Count__c: 9 } }] }) },
     { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Removed Field trip', area: 'Calendar', action: 'Removed', from: 'calendar.xlsx', steps: [{ op: 'delete', o: 'Kvell_Special_Day__c', id: 's1', name: 'Field trip', from: 'row 3' }] }) },
@@ -132,8 +132,8 @@ const MORE = [
     { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), location: at(door, 'Oak'), label: 'Removed Oak', steps: [{ op: 'removeLocation', id: at(door, 'Oak'), name: 'Oak' }] }) },
     { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), location: 'c1', label: 'Wrote 3 messages', area: 'Messages', action: 'Wrote', steps: [
         { op: 'update', o: 'Kvell_Teacher__c', id: 't2', fields: { Email__c: 'cara@example.com' } },
-        { op: 'create', o: 'Kvell_Message__c', ref: 'm1', fields: { Teacher__c: 't1', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Email' } },
-        { op: 'create', o: 'Kvell_Message__c', ref: 'm2', fields: { Teacher__c: 't2', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Email' } },
+        { op: 'create', o: 'Kvell_Message__c', ref: 'm1', fields: { Teacher__c: 't1', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Salesforce Email' } },
+        { op: 'create', o: 'Kvell_Message__c', ref: 'm2', fields: { Teacher__c: 't2', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Salesforce Email' } },
         { op: 'create', o: 'Kvell_Message__c', ref: 'm3', fields: { Teacher__c: 't3', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Copy' } }
     ] }) },
     { call: 'send', by: 'u1', args: (door, got) => [Object.values(got[35].ids), 'Sent 3 messages'] },

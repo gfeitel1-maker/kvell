@@ -1,14 +1,15 @@
 /**
  * The door's shared cases (core/door/cases/staticresources/KvellDoorCases.json) run in Salesforce one
  * Apex test method each (KvellDoorCasesTest.cls: case01 plays case 0, and so on), and that class
- * asserts how many cases there are. A case added or removed without its method fails only in a
+ * asserts how many cases there are; the field cases likewise (fieldNN plays field case NN - 1). A case added or removed without its method fails only in a
  * Salesforce dry run; this catches it here, in seconds.
  */
 const fs = require('fs');
 const path = require('path');
 
 const repo = path.join(__dirname, '..');
-const cases = JSON.parse(fs.readFileSync(path.join(repo, 'core/door/cases/staticresources/KvellDoorCases.json'), 'utf8')).cases;
+const table = JSON.parse(fs.readFileSync(path.join(repo, 'core/door/cases/staticresources/KvellDoorCases.json'), 'utf8'));
+const { cases, fieldCases } = table;
 const source = fs.readFileSync(path.join(repo, 'salesforce/force-app/main/default/classes/KvellDoorCasesTest.cls'), 'utf8');
 
 /**
@@ -41,5 +42,34 @@ describe('the door\'s shared cases each have their Apex test method', () => {
 
     test('nothing else plays a case: no method without @IsTest, none commented in', () => {
         expect((apex.match(/\bplay\s*\(\s*\d+\s*\)/gi) ?? []).length).toBe(cases.length);
+    });
+});
+
+describe('DATA-47 the field cases each have their Apex test method, and pin only what every keeper answers alike', () => {
+    test('one method for each field case, fieldNN playing field case NN - 1, and the count asserted kept equal', () => {
+        const methods = [...apex.matchAll(/@IsTest\s+static\s+void\s+field(\d+)\s*\(\s*\)\s*\{\s*playField\s*\(\s*(\d+)\s*\)\s*;\s*\}/gi)]
+            .map((m) => [Number(m[1]), Number(m[2])])
+            .sort((a, b) => a[0] - b[0]);
+        expect(methods).toEqual(fieldCases.map((c, i) => [i + 1, i]));
+        expect((apex.match(/\bplayField\s*\(\s*\d+\s*\)/gi) ?? []).length).toBe(fieldCases.length);
+        const asserted = [...apex.matchAll(/Assert\s*\.\s*areEqual\s*\(\s*(\d+)\s*,\s*fieldCases\s*\(\s*\)\s*\.\s*size\s*\(\s*\)/gi)];
+        expect(asserted.map((m) => Number(m[1]))).toEqual([fieldCases.length]);
+    });
+
+    test('a field case answers only ok and kind (each keeper words a refusal its own way), names DATA-47, and changes through the door', () => {
+        expect(fieldCases.length).toBeGreaterThan(0);
+        for (const c of fieldCases) {
+            expect([c.name, Object.keys(c.answer).sort()]).toEqual([c.name, c.answer.ok ? ['ok'] : ['kind', 'ok']]);
+            if (!c.answer.ok) expect([c.name, c.answer.kind]).toEqual([c.name, 'refused']);
+            expect(c.name).toMatch(/^DATA-47 /);
+            expect(Array.isArray(c.change.steps)).toBe(true);
+        }
+        expect(new Set(fieldCases.map((c) => c.name)).size).toBe(fieldCases.length);
+    });
+
+    test('every field a field case writes is in the contract, but for the cases of a field the record doesn\'t have', () => {
+        const contract = JSON.parse(fs.readFileSync(path.join(repo, 'core/door/fields.json'), 'utf8')).objects;
+        const unknown = fieldCases.flatMap((c) => c.change.steps.flatMap((s) => Object.keys(s.fields).filter((f) => !(f in contract[s.o]))));
+        expect(unknown).toEqual(['Shoe_Size__c', 'Center__c']); // a made-up field, and a location on a record with none
     });
 });

@@ -1672,10 +1672,16 @@ public with sharing class KvellDoor {
                     return (Datetime) JSON.deserialize('"' + text + '"', Datetime.class);
                 }
                 when BOOLEAN {
-                    return value instanceof Boolean ? value : Boolean.valueOf(text);
+                    // DATA-47: true or false only; Boolean.valueOf would keep any other word as false.
+                    if (value instanceof Boolean) return value;
+                    if (!text.equals('true') && !text.equals('false')) throw new TypeException('not a yes or no');
+                    return Boolean.valueOf(text);
                 }
                 when DOUBLE, CURRENCY, PERCENT {
-                    return Decimal.valueOf(text);
+                    // DATA-47: a whole-number field takes no decimals, refused rather than kept as Salesforce would.
+                    Decimal d = Decimal.valueOf(text);
+                    if (f.getScale() == 0 && d != d.round(System.RoundingMode.DOWN)) throw new TypeException('not a whole number');
+                    return d;
                 }
                 when INTEGER {
                     return Integer.valueOf(text);

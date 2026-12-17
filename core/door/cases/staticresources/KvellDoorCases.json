@@ -1,5 +1,5 @@
 {
-    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made, '$first' the entry the first one made, and '$<n>' the entry the nth one made ('$3' the third); '$made.<ref>' names the record an earlier change made for that step's ref. Every name is invented.",
+    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made, '$first' the entry the first one made, and '$<n>' the entry the nth one made ('$3' the third); '$made.<ref>' names the record an earlier change made for that step's ref. 'fieldCases' hold every keeper to Kvell's field contract (core/door/fields.json, DATA-47): each is played as a case is, its answer pinned on 'ok' and 'kind' only, since each keeper words a refusal its own way; Salesforce's door and the Rust keeper answer them, the in-memory door doesn't (D177). Every name is invented.",
     "users": { "u1": "Dana", "u2": "Jordan" },
     "records": {
         "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday" }],
@@ -522,6 +522,189 @@
             "change": { "undo": "$first" },
             "answer": { "ok": false, "kind": "refused", "message": "That was removed by someone else. Nothing was saved." },
             "counts": { "programDays": 1 }
+        }
+    ],
+    "fieldCases": [
+        {
+            "name": "DATA-47 a text of its full length saves",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } } }
+        },
+        {
+            "name": "DATA-47 a text one character over its length is refused",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a text's length counts an emoji as two: 40 emoji fill a name of 80",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀" } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀" } } }
+        },
+        {
+            "name": "DATA-47 40 emoji and a letter are one over a name's 80, and refused",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀B" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a longer text field of its full length saves",
+            "change": { "label": "Changed a special program", "steps": [{ "op": "update", "o": "Kvell_Program__c", "id": "p1", "fields": { "Place__c": "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG" } }] },
+            "answer": { "ok": true },
+            "fields": { "programs": { "p1": { "Place__c": "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG" } } }
+        },
+        {
+            "name": "DATA-47 a longer text field over its length is refused",
+            "change": { "label": "Changed a special program", "steps": [{ "op": "update", "o": "Kvell_Program__c", "id": "p1", "fields": { "Place__c": "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a choice among its values saves",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Role__c": "Float" } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Role__c": "Float" } } }
+        },
+        {
+            "name": "DATA-47 a choice not among its values is refused",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Role__c": "Chef" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 choices all among the values save",
+            "change": { "label": "Changed the center", "steps": [{ "op": "update", "o": "Kvell_Center__c", "id": "c1", "fields": { "Open_Weekdays__c": "Monday;Tuesday;Sunday" } }] },
+            "answer": { "ok": true }
+        },
+        {
+            "name": "DATA-47 choices with one not among the values are refused",
+            "change": { "label": "Changed the center", "steps": [{ "op": "update", "o": "Kvell_Center__c", "id": "c1", "fields": { "Open_Weekdays__c": "Monday;Funday" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a whole number of its most digits saves",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": 9999 } }] },
+            "answer": { "ok": true },
+            "fields": { "rooms": { "r1": { "Child_Count__c": 9999 } } }
+        },
+        {
+            "name": "DATA-47 a whole number of more digits than allowed is refused",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": 12345 } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a number that isn't one is refused",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": "many" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a blank number saves as no number",
+            "change": { "label": "Changed an age group", "steps": [{ "op": "update", "o": "Kvell_Age_Group__c", "id": "g1", "fields": { "Nap_Children_Per_Teacher__c": "" } }] },
+            "answer": { "ok": true },
+            "fields": { "ageGroups": { "g1": { "Nap_Children_Per_Teacher__c": null } } }
+        },
+        {
+            "name": "DATA-47 a real date saves",
+            "change": { "label": "Recorded an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-08" } }] },
+            "answer": { "ok": true },
+            "counts": { "absences": 1 }
+        },
+        {
+            "name": "DATA-47 a date that isn't one is refused",
+            "change": { "label": "Recorded an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "t1", "Date__c": "soon" } }] },
+            "answer": { "ok": false, "kind": "refused" },
+            "counts": { "absences": 0 }
+        },
+        {
+            "name": "DATA-47 a time on the 24-hour clock saves",
+            "change": { "label": "Changed a special program", "steps": [{ "op": "update", "o": "Kvell_Program__c", "id": "p1", "fields": { "Start_Time__c": "09:30" } }] },
+            "answer": { "ok": true }
+        },
+        {
+            "name": "DATA-47 a time that isn't one is refused",
+            "change": { "label": "Changed a special program", "steps": [{ "op": "update", "o": "Kvell_Program__c", "id": "p1", "fields": { "Start_Time__c": "9am" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 an email address saves",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Email__c": "ana@example.com" } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Email__c": "ana@example.com" } } }
+        },
+        {
+            "name": "DATA-47 an email address that isn't one is refused",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Email__c": "not an email" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a yes or no saves",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Active__c": false } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Active__c": false } } }
+        },
+        {
+            "name": "DATA-47 a blank yes or no is refused: it is neither",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Active__c": "" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a field the record doesn't have is refused",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Shoe_Size__c": "9" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a yes or no sent as the word true saves as yes",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Active__c": "true" } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Active__c": true } } }
+        },
+        {
+            "name": "DATA-47 a yes or no given any other word is refused, not saved as no",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Active__c": "maybe" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a whole number with decimals is refused, not kept or rounded",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": 2.5 } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a link to a record of the wrong kind is refused",
+            "change": { "label": "Added an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "r1", "Date__c": "2026-12-08" } }] },
+            "answer": { "ok": false, "kind": "refused" },
+            "counts": { "absences": 0 }
+        },
+        {
+            "name": "DATA-47 a link to no record at all is refused",
+            "change": { "label": "Added an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "zz", "Date__c": "2026-12-08" } }] },
+            "answer": { "ok": false, "kind": "refused" },
+            "counts": { "absences": 0 }
+        },
+        {
+            "name": "DATA-47 a number in a text field saves as its text",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Name": 12 } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Name": "12" } } }
+        },
+        {
+            "name": "DATA-47 a time with Z but no seconds is refused",
+            "change": { "label": "Changed a program", "steps": [{ "op": "update", "o": "Kvell_Program__c", "id": "p1", "fields": { "Start_Time__c": "09:30Z" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a number sent as text with spaces around it is refused",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": " 12 " } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a number sent as text with an exponent saves as the number",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": "1e3" } }] },
+            "answer": { "ok": true },
+            "fields": { "rooms": { "r1": { "Child_Count__c": 1000 } } }
+        },
+        {
+            "name": "DATA-47 a location on a record that has no location field is refused",
+            "change": { "label": "Added an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-08", "Center__c": "c1" } }] },
+            "answer": { "ok": false, "kind": "refused" },
+            "counts": { "absences": 0 }
         }
     ]
 }

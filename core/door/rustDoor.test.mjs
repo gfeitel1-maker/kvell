@@ -108,6 +108,21 @@ test('the keeper in Rust, as built, answers every door case as memoryDoor does, 
     assert.deepEqual(failed, [], `${failed.length} cases not answered as memoryDoor answers them`);
 });
 
+test('DATA-47 the keeper in Rust, as built, holds every field to the field contract: every field case, none pending', () => {
+    assert.ok(table.fieldCases.length > 0);
+    const failed = [];
+    for (const c of table.fieldCases) {
+        let wrong;
+        try {
+            wrong = play(c);
+        } catch (e) {
+            wrong = [String(e.message)];
+        }
+        if (wrong.length) failed.push(`${c.name}: ${wrong.join('; ')}`);
+    }
+    assert.deepEqual(failed, [], `${failed.length} field cases not answered as the contract says`);
+});
+
 test('what the keeper in Rust keeps reads as memoryDoor keeps it: records, history and state, after the same changes', () => {
     const c = table.cases.find((x) => !PENDING.has(x.name) && (x.earlier ?? []).length && x.answer?.ok === true);
     const both = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
