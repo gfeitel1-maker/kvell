@@ -33,6 +33,17 @@
  * as memoryDoor is.
  */
 
+/**
+ * The state a door was kept with, as its first copy held, or none when it isn't in that form. Out here, so
+ * nothing the door keeps holds on to what it was opened with (its history above all) once it is open.
+ */
+function stateIn(saved) {
+    const maps = ['touched', 'chosen', 'removed'];
+    if (!maps.every((m) => Array.isArray(saved?.[m]))) return null;
+    return { time: saved.time, n: saved.n, touched: saved.touched.slice(), chosen: saved.chosen.slice(), removed: saved.removed.slice() };
+}
+
+const PART = 256 * 1024; // characters of history given to the keeper at once when it opens
 const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 /** R35, as kvellEngine's compareNames: names a person reads, then letter case and accents to break ties. */
 const compareNames = (a, b) => NAMES.compare(a, b) || a.localeCompare(b, 'en');
@@ -132,7 +143,11 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
     }
     const result = () => read(k.kvell_result_ptr(), k.kvell_result_len());
 
-    const opened = withText([JSON.stringify(records), JSON.stringify(options)], (args) => k.door_open(...args));
+    // The history it was kept with goes in after, a part at a time, so the keeper never holds all of its
+    // text at once (CLOUD-7: its memory, which never shrinks, stays near what it keeps).
+    const kept = Array.isArray(options.saved?.history) ? options.saved.history : null;
+    const first = kept ? { ...options, saved: { ...options.saved, history: [] } } : options;
+    const opened = withText([JSON.stringify(records), JSON.stringify(first)], (args) => k.door_open(...args));
     if (failed) throw failed.error;
     if (opened !== 0) throw new Error(result());
 
@@ -143,8 +158,12 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
     let fresh = false;
     // The records and state as last read, which the keeper sends only what changed since (unless
     // `whole`, which reads all of them every time, as the tests compare); dropped after a failed call.
-    let recordsHeld = null;
-    let stateHeld = null;
+    // The records the door was opened with are the first copy held (the keeper remembers them as given),
+    // so the first read after opening carries only what changed, never all of them at once.
+    let recordsHeld = !whole && records && typeof records === 'object' && !Array.isArray(records) ? { ...records } : null;
+    // Likewise the state it was kept with: the keeper writes down its changes from now on when that state
+    // was in its own form, and otherwise answers the first read whole, which replaces this.
+    let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
     const BUSY = (name) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
     const READS = new Set(['records', 'records.since', 'history', 'state', 'state.since', 'now', 'load', 'know', 'oversee']);
@@ -205,6 +224,17 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
     function call(name, args) {
         tell();
         return ask(name, args);
+    }
+
+    for (let at = 0, part = [], size = 0; kept && at <= kept.length; at++) {
+        if (at === kept.length || size > PART) {
+            if (part.length) ask('history.add', { entries: part });
+            [part, size] = [[], 0];
+        }
+        if (at < kept.length) {
+            part.push(kept[at]);
+            size += JSON.stringify(kept[at]).length;
+        }
     }
 
     /** The records: those held, with what changed since made again on them (Lists::since in Rust). */
@@ -270,6 +300,8 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
         get history() {
             return history();
         },
+        /** The entries from `from` on, read from the keeper without holding the rest (kept.js asks this). */
+        historySince: (from) => call('history', { from }) ?? [],
         /** Salesforce's time now, as changesSince({ since: null }) gives it. */
         now: () => call('now'),
         /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */

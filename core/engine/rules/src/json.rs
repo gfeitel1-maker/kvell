@@ -20,11 +20,45 @@ pub const MAX_DEPTH: usize = 64;
 /// and, beyond JSON.parse, anything nested more than `MAX_DEPTH` deep. A lone half of a UTF-16 pair is read
 /// as U+FFFD (a deliberate difference, core/engine/rules/cases/README.md). Err says where it stopped.
 pub fn parse(src: &str) -> Result<Value, String> {
+    read(src, None)
+}
+
+/// `parse`, with every field name and every short text held once in `shared` and each list and record
+/// no larger than it needs: the same values, in much less memory, for a keeper that holds many records.
+pub fn parse_shared(src: &str, shared: &mut Shared) -> Result<Value, String> {
+    read(src, Some(shared))
+}
+
+/// Text held once, for `parse_shared`: field names and texts up to `SHORT` bytes (a date, an id, a
+/// choice), at most `MOST` of them.
+#[derive(Default)]
+pub struct Shared {
+    held: std::collections::HashSet<Rc<str>>,
+}
+
+const SHORT: usize = 40;
+const MOST: usize = 1 << 18;
+
+impl Shared {
+    fn get(&mut self, s: &str, always: bool) -> Rc<str> {
+        if let Some(one) = self.held.get(s) {
+            return Rc::clone(one);
+        }
+        let one: Rc<str> = Rc::from(s);
+        if (always || s.len() <= SHORT) && self.held.len() < MOST {
+            self.held.insert(Rc::clone(&one));
+        }
+        one
+    }
+}
+
+fn read(src: &str, shared: Option<&mut Shared>) -> Result<Value, String> {
     let mut p = Parser {
         s: src.as_bytes(),
         src,
         i: 0,
         depth: 0,
+        shared,
     };
     p.space();
     let v = p.value()?;
@@ -40,6 +74,7 @@ struct Parser<'a> {
     src: &'a str,
     i: usize,
     depth: usize,
+    shared: Option<&'a mut Shared>,
 }
 
 impl Parser<'_> {
@@ -130,12 +165,18 @@ impl Parser<'_> {
                     }
                     self.space();
                     let v = self.value()?;
-                    o.set(&key, v);
+                    match self.shared.as_deref_mut() {
+                        Some(shared) => o.set_shared(shared.get(&key, true), v),
+                        None => o.set(&key, v),
+                    }
                     self.space();
                     if self.eat(",") {
                         continue;
                     }
                     if self.eat("}") {
+                        if self.shared.is_some() {
+                            o.shrink();
+                        }
                         return Ok(Value::Object(Rc::new(o)));
                     }
                     return self.fail("expected , or }");
@@ -156,12 +197,21 @@ impl Parser<'_> {
                         continue;
                     }
                     if self.eat("]") {
+                        if self.shared.is_some() {
+                            a.shrink_to_fit();
+                        }
                         return Ok(Value::Array(Rc::new(a)));
                     }
                     return self.fail("expected , or ]");
                 }
             }
-            Some(b'"') => Ok(Value::from(self.string()?)),
+            Some(b'"') => {
+                let s = self.string()?;
+                Ok(match self.shared.as_deref_mut() {
+                    Some(shared) => Value::String(shared.get(&s, false)),
+                    None => Value::from(s),
+                })
+            }
             Some(_) => {
                 if self.eat("true") {
                     return Ok(Value::Bool(true));

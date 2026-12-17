@@ -623,7 +623,7 @@ impl<H: Host> Door<H> {
             .and_then(|s| parse(&s).ok())
             .unwrap_or_else(|| list(vec![]));
         let at = self.now().unwrap_or_default();
-        self.history.push(record(vec![
+        self.history.push(&record(vec![
             ("id", text(&id)),
             ("location", self.here.clone()),
             ("label", or(label, "A change")),

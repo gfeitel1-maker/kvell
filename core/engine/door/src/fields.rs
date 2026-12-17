@@ -335,7 +335,8 @@ impl<H: Host> Door<H> {
     /// some other way (HIST-21's `removed`, which keeps only where it was).
     fn removed_kind(&self, id: &Value) -> Option<String> {
         self.history.iter().rev().find_map(|e| {
-            e.get("records")
+            let records = e.get("records");
+            records
                 .as_array()?
                 .iter()
                 .find(|r| r.get("id").same(id))

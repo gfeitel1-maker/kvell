@@ -304,6 +304,23 @@ test('a clock that throws fails that call only: the door is as it was before it,
     assert.equal(door.records.rooms.find((r) => r.Id === 'r1').Child_Count__c, 7);
 });
 
+test('CLOUD-7 a door opened with more history than goes in at once holds all of it as kept, gives only new entries when asked, and learns what was removed from it', () => {
+    const mem = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+    const note = 'x'.repeat(2000);
+    for (let n = 0; n < 400; n++) mem.apply({ seen: mem.now(), label: `Change ${n} ${note}`, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: n % 12 } }] });
+    mem.apply({ seen: mem.now(), steps: [{ op: 'delete', o: 'Kvell_Room__c', id: 'r2' }] });
+    assert.ok(JSON.stringify(mem.history).length > 3 * 256 * 1024); // several parts
+    const { removed, ...state } = mem.state();
+    for (const saved of [{ ...state, removed, history: mem.history }, { ...state, history: mem.history }]) {
+        const door = rustDoor(clone(mem.records), { wasm, me: 'u1', users: table.users, saved: clone(saved) });
+        assert.deepEqual(door.history, mem.history);
+        assert.deepEqual(door.state(), mem.state());
+        assert.deepEqual(door.historySince(mem.history.length), []);
+        door.apply({ seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: 3 } }] });
+        assert.deepEqual(door.historySince(mem.history.length).map((e) => e.records[0].after), [{ Child_Count__c: 3 }]);
+    }
+});
+
 test('CLOUD-7 records and state read as only what changed since are what reading all of them gives, through refusals, removals, Undo, failed calls and long runs unread', () => {
     let broken = false;
     const clock = () => {

@@ -187,6 +187,16 @@ impl Ordered {
         ))
     }
 
+    /// What changes written down from now on, for a reader that holds the map as it is now.
+    pub fn track(&mut self) {
+        self.edits = Some(Vec::new());
+    }
+
+    /// How many keys it holds.
+    pub fn size(&self) -> usize {
+        self.items.len()
+    }
+
     /// A mark let go (and any made after it): the journal with it, once no mark is open.
     fn release(&mut self, depth: usize) {
         self.marks = depth;
@@ -249,6 +259,19 @@ pub struct Lists {
 }
 
 impl Lists {
+    /// The lists `records` gave as lists, shared with `self`: what a reader holding `records` holds.
+    pub fn given(&self, records: &Value) -> Lists {
+        let gave = |name: &str| matches!(records.get(name), Value::Array(_));
+        Lists {
+            lists: self
+                .lists
+                .iter()
+                .filter(|(name, _)| gave(name))
+                .cloned()
+                .collect(),
+        }
+    }
+
     /// The lists of `records` ({ centers: [...], ... }); every one of Kvell's lists there, empty when not given.
     pub fn from(records: &Value) -> Result<Lists, String> {
         let mut out = Lists::default();
@@ -296,14 +319,20 @@ impl Lists {
     /// only the lists that changed, each as runs of `before`'s rows ([from, to]) and new rows ([row]); none
     /// when the lists themselves aren't the same ones.
     pub fn since(&self, before: &Lists) -> Option<Value> {
-        if self.lists.len() != before.lists.len() {
-            return None;
-        }
+        // The lists `before` has come first, in its order, so the reader's copy keeps the order a whole
+        // read gives; one it doesn't have comes whole, as new rows.
+        let none = Rc::default();
+        let mut at = 0;
         let mut o = kvell_rules::value::Object::new();
-        for ((name, rows), (was_name, was)) in self.lists.iter().zip(&before.lists) {
-            if name != was_name {
-                return None;
-            }
+        for (name, rows) in &self.lists {
+            let was = match before.lists.get(at) {
+                Some((was_name, was)) if was_name == name => {
+                    at += 1;
+                    was
+                }
+                _ if before.lists.iter().any(|(n, _)| n == name) => return None,
+                _ => &none,
+            };
             if Rc::ptr_eq(rows, was) {
                 continue;
             }

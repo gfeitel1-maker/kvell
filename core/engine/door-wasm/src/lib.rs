@@ -40,7 +40,7 @@ use std::cell::RefCell;
 use std::cmp::Ordering;
 
 use kvell_door::{Door, DoorMark, Host, Local};
-use kvell_rules::json::{parse, stringify};
+use kvell_rules::json::{Shared, parse, parse_shared, stringify};
 use kvell_rules::{TextOrder, Value};
 
 #[link(wasm_import_module = "env")]
@@ -151,6 +151,7 @@ impl Default for State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
+    static SHARED: RefCell<Shared> = RefCell::new(Shared::default());
 }
 
 /// Room for `len` bytes of the JavaScript's text.
@@ -187,8 +188,10 @@ unsafe fn read_text(ptr: *const u8, len: usize) -> Option<String> {
 /// As `read_text`.
 unsafe fn read_json(ptr: *const u8, len: usize) -> Result<Value, String> {
     // SAFETY: as the caller promises.
-    let text = unsafe { read_text(ptr, len) }.ok_or("not text")?;
-    parse(&text)
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let text = std::str::from_utf8(bytes).map_err(|_| "not text")?;
+    // Field names and short texts held once, across every call (CLOUD-7: memory near what is kept).
+    SHARED.with(|shared| parse_shared(text, &mut shared.borrow_mut()))
 }
 
 fn answer(status: u32, text: String) -> u32 {
@@ -281,10 +284,28 @@ pub unsafe extern "C" fn door_call(n: *const u8, n_len: usize, a: *const u8, a_l
         // SAFETY: as above; while busy, nothing else reaches it (a call is refused, door_open too).
         Ok(Some(door)) => unsafe { &mut *door },
     };
-    let done = call(door, &name, &args);
+    let done = match name.as_str() {
+        // The entries from `from` on (history only grows) as the JSON they are kept as, or null when
+        // there are fewer than that.
+        "history" => {
+            let from = args.get("from");
+            let from = if from.is_nullish() {
+                0.0
+            } else {
+                from.to_number()
+            };
+            Ok(if from >= 0.0 && from.fract() == 0.0 {
+                door.history_text_from(from as usize)
+                    .unwrap_or_else(|| "null".into())
+            } else {
+                "null".into()
+            })
+        }
+        _ => call(door, &name, &args).map(|v| json(&v)),
+    };
     STATE.with(|s| s.borrow_mut().busy = false);
     match done {
-        Ok(v) => answer(0, json(&v)),
+        Ok(text) => answer(0, text),
         Err(why) => answer(1, why),
     }
 }
@@ -318,17 +339,10 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
         // Only what changed since the JavaScript's copy (CLOUD-7: a read's cost stays near flat).
         "records.since" => Ok(door.records_since(args.get("since").truthy())),
         "state.since" => Ok(door.state_since(args.get("since").truthy())),
-        // The entries from `from` on (history only grows), or null when there are fewer than that.
-        "history" => {
-            let from = args.get("from");
-            if from.is_nullish() {
-                return Ok(door.history());
-            }
-            let from = from.to_number();
-            if !(from >= 0.0 && from.fract() == 0.0) {
-                return Ok(Value::Null);
-            }
-            Ok(door.history_from(from as usize).unwrap_or(Value::Null))
+        // The history the door was kept with, a part at a time after it is opened (CLOUD-7).
+        "history.add" => {
+            door.add_history(&args.get("entries"));
+            Ok(Value::Null)
         }
         "state" => Ok(door.state()),
         "now" => door.now().map(Value::from),

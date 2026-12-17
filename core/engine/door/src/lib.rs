@@ -20,6 +20,7 @@ mod change;
 mod cover;
 mod fields;
 mod file;
+mod history;
 mod kept;
 mod place;
 mod send;
@@ -31,6 +32,7 @@ use kvell_rules::TextOrder;
 use kvell_rules::Value;
 use kvell_rules::value::{Object, list, number, record, text};
 
+use history::History;
 use kept::{Kept, Lists, Ordered};
 pub use send::Deliver;
 
@@ -95,7 +97,9 @@ pub struct DoorMark {
 pub struct Door<H: Host> {
     host: H,
     kept: Kept,
-    history: Vec<Value>,
+    history: History,
+    /// Whether what was removed is learned from the history as it comes (kept before it was kept).
+    learn_removed: bool,
     time: f64,
     n: f64,
     me: Value,
@@ -127,20 +131,11 @@ impl<H: Host> Door<H> {
             _ => Err("Kvell's door was given a list that isn't one.".to_string()),
         };
         let history = list_of(saved.get("history"), Vec::new())?;
+        // A door kept before what was removed was kept learns it from its history (`add_history`).
+        let learn_removed = saved.get("removed").is_nullish();
         let removed = match saved.get("removed") {
             v if !v.is_nullish() => Ordered::from_pairs(&v)?,
-            _ => {
-                // A door kept before what was removed was kept learns it from its history.
-                let mut out = Ordered::default();
-                for e in &history {
-                    for r in e.get("records").as_array().unwrap_or(&[]) {
-                        if r.get("op").is("delete") {
-                            out.set(r.get("id"), e.get("location").or_else(Value::Null));
-                        }
-                    }
-                }
-                out
-            }
+            _ => Ordered::default(),
         };
         let or_none = |v: Value| if v.is_nullish() { list(vec![]) } else { v };
         let kept = Kept {
@@ -157,10 +152,11 @@ impl<H: Host> Door<H> {
             Value::Undefined => number(START),
             v => v,
         };
-        Ok(Door {
+        let mut door = Door {
             host,
             kept,
-            history,
+            history: History::default(),
+            learn_removed,
             time: saved.get("time").or_else(start).to_number(),
             n: saved.get("n").or_else(number(0.0)).to_number(),
             overseers: list_of(options.get("overseers"), vec![me.clone()])?,
@@ -172,7 +168,32 @@ impl<H: Host> Door<H> {
             here: Value::Null,
             field_fault: None,
             given: None,
-        })
+        };
+        // A reader holding the state the door was opened with holds what `state()` would give, when that
+        // state was in its own form (each map's pairs of two, no key twice): its changes are written down
+        // from now on (`state_since`).
+        let exact = |v: &Value, size: usize, pairs: bool| {
+            v.as_array().is_some_and(|items| {
+                items.len() == size
+                    && (!pairs
+                        || items
+                            .iter()
+                            .all(|p| p.as_array().is_some_and(|p| p.len() == 2)))
+            })
+        };
+        if !learn_removed
+            && exact(&saved.get("touched"), door.kept.touched.size(), true)
+            && exact(&saved.get("chosen"), door.kept.chosen.size(), false)
+            && exact(&saved.get("removed"), door.kept.removed.size(), true)
+        {
+            door.kept.touched.track();
+            door.kept.chosen.track();
+            door.kept.removed.track();
+        }
+        // What a reader holding the records the door was opened with holds (`records_since`).
+        door.given = Some(door.kept.records.given(records));
+        door.add_history(&list(history));
+        Ok(door)
     }
 
     /// The records, as `door.records` reads them.
@@ -182,7 +203,30 @@ impl<H: Host> Door<H> {
 
     /// The history, oldest first, as `door.history` reads it.
     pub fn history(&self) -> Value {
-        list(self.history.clone())
+        self.history.from(0).unwrap_or_else(|| list(vec![]))
+    }
+
+    /// Entries of the history the door was kept with, added after the oldest (a place gives them a part
+    /// at a time, so the door never holds all their text at once): what a delete among them removed is
+    /// learned when the door was kept before that was kept.
+    pub fn add_history(&mut self, entries: &Value) {
+        for e in entries.as_array().unwrap_or(&[]) {
+            if self.learn_removed {
+                for r in e.get("records").as_array().unwrap_or(&[]) {
+                    if r.get("op").is("delete") {
+                        self.kept
+                            .removed
+                            .set(r.get("id"), e.get("location").or_else(Value::Null));
+                    }
+                }
+            }
+            self.history.push(e);
+        }
+    }
+
+    /// The history from entry `from` on as JSON text, straight from what is kept.
+    pub fn history_text_from(&self, from: usize) -> Option<String> {
+        self.history.text_from(from)
     }
 
     /// The records for a reader holding them as last read (`since`), as only what changed since
@@ -225,7 +269,7 @@ impl<H: Host> Door<H> {
 
     /// The history from entry `from` on (it only grows), or none when there are fewer entries than that.
     pub fn history_from(&self, from: usize) -> Option<Value> {
-        self.history.get(from..).map(|rest| list(rest.to_vec()))
+        self.history.from(from)
     }
 
     /// A mark to put the door back to, should the call about to be made fail where the door can't see

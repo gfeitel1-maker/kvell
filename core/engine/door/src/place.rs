@@ -231,7 +231,10 @@ impl<H: Host> Door<H> {
         OWN.contains(&list) && self.centers().len() > 1
     }
 
-    fn entries_at<'a>(&'a self, location: &'a Value) -> impl Iterator<Item = &'a Value> + 'a {
+    fn entries_at<'a>(
+        &'a self,
+        location: &'a Value,
+    ) -> impl Iterator<Item = &'a crate::history::Entry> + 'a {
         self.history
             .iter()
             .filter(move |e| e.get("location").same(location))
