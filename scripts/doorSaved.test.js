@@ -56,7 +56,11 @@ async function play(door, calls) {
         const got = out.map((x) => x.answer);
         if (c.call === 'apply') {
             const sent = c.change(door, got);
-            out.push({ call: c.call, by: c.by, change: sent, answer: door.apply(sent, { by: c.by }) });
+            try {
+                out.push({ call: c.call, by: c.by, change: sent, answer: door.apply(sent, { by: c.by }) });
+            } catch (e) {
+                out.push({ call: c.call, by: c.by, change: sent, error: e.message });
+            }
             continue;
         }
         const args = c.args(door, got);
@@ -179,6 +183,10 @@ const COVERS = [
     { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Took Lee out of Ana\'s place again', area: 'Coverage', steps: door.records.covers.filter((c) => c.Stands_In_For__c === 't1').map((c) => ({ op: 'delete', o: 'Kvell_Cover__c', id: c.Id })) }) },
     { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), label: 'Put Cara in Ana\'s place', area: 'Coverage', steps: [cover({ teacherId: 't2', roomId: 'r1', start: '09:00', end: '10:00', standsInFor: 't1', standInBlocks: [] })] }) },
     { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[17].entryId }) },
+    // A date the screen would never send, read as JavaScript reads it: past its range, or its parts read oddly.
+    ...['1e300-01-01', '2026-1e300-01', '99999999999-01-01', '-2026-12-07', '0026-12-07', '2026-0x1-07'].map((date) => ({
+        call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Odd date', steps: [cover({ date, teacherId: 't2', roomId: 'r2', start: '09:00', end: '10:00', standsInFor: 't1' })] })
+    })),
     { call: 'load', by: 'u1', args: () => ['2026-12-01', '2026-12-31', 'c1', null] }
 ];
 

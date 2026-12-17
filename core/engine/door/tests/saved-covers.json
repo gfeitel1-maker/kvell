@@ -705,6 +705,138 @@
       }
     },
     {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:20.000Z",
+        "label": "Odd date",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "1e300-01-01",
+            "teacherId": "t2",
+            "roomId": "r2",
+            "start": "09:00",
+            "end": "10:00",
+            "standsInFor": "t1"
+          }
+        ]
+      },
+      "error": "Invalid time value"
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:21.000Z",
+        "label": "Odd date",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "2026-1e300-01",
+            "teacherId": "t2",
+            "roomId": "r2",
+            "start": "09:00",
+            "end": "10:00",
+            "standsInFor": "t1"
+          }
+        ]
+      },
+      "error": "Invalid time value"
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:22.000Z",
+        "label": "Odd date",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "99999999999-01-01",
+            "teacherId": "t2",
+            "roomId": "r2",
+            "start": "09:00",
+            "end": "10:00",
+            "standsInFor": "t1"
+          }
+        ]
+      },
+      "error": "Invalid time value"
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:23.000Z",
+        "label": "Odd date",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "-2026-12-07",
+            "teacherId": "t2",
+            "roomId": "r2",
+            "start": "09:00",
+            "end": "10:00",
+            "standsInFor": "t1"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Ana Example isn't absent the whole day on Fri, Oct 12 any more, so nobody can be put in their place. Nothing was saved."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:24.000Z",
+        "label": "Odd date",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "0026-12-07",
+            "teacherId": "t2",
+            "roomId": "r2",
+            "start": "09:00",
+            "end": "10:00",
+            "standsInFor": "t1"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Ana Example isn't absent the whole day on Tue, Dec 7 any more, so nobody can be put in their place. Nothing was saved."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:25.000Z",
+        "label": "Odd date",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "2026-0x1-07",
+            "teacherId": "t2",
+            "roomId": "r2",
+            "start": "09:00",
+            "end": "10:00",
+            "standsInFor": "t1"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Ana Example isn't absent the whole day on Wed, Jan 7 any more, so nobody can be put in their place. Nothing was saved."
+      }
+    },
+    {
       "call": "load",
       "by": "u1",
       "args": [
@@ -714,7 +846,7 @@
         null
       ],
       "answer": {
-        "now": "2026-12-07T14:00:20.000Z",
+        "now": "2026-12-07T14:00:26.000Z",
         "me": "u1",
         "location": "c1",
         "locations": [
@@ -1558,7 +1690,7 @@
       }
     ],
     "state": {
-      "time": 1796652020000,
+      "time": 1796652026000,
       "n": 22,
       "touched": [
         [

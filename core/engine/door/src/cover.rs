@@ -98,34 +98,49 @@ fn wall_clock(v: &Value) -> Step<String> {
     }
 }
 
-/// The parts of a date as JavaScript's `String(date).split('-').map(Number)` reads them; None for not a number.
+/// The parts of a date as JavaScript's `String(date).split('-').map(Number)` reads them (" 7", "0x1", "1e3"
+/// and "" included); None for a part that isn't there (`undefined`).
 fn date_parts(date: &Value) -> [Option<f64>; 3] {
     let s = date.to_text();
-    let mut parts = s.split('-').map(|p| {
-        let p = p.trim();
-        if p.is_empty() {
-            Some(0.0)
-        } else {
-            p.parse::<f64>().ok().filter(|n| n.is_finite())
-        }
-    });
-    [
-        parts.next().flatten(),
-        parts.next().unwrap_or(None),
-        parts.next().unwrap_or(None),
-    ]
+    let mut parts = s.split('-').map(|p| Value::from(p).to_number());
+    [parts.next(), parts.next(), parts.next()]
+}
+
+/// The furthest an instant may be from 1970, either way, as JavaScript's dates allow (ms).
+const DATE_LIMIT: f64 = 8.64e15;
+const DAY_MS: f64 = 86_400_000.0;
+
+/// Days since 1970 of noon UTC on the date, as `Date.UTC(y, m - 1, d, 12)` works it out: a year from 0 to
+/// 99 is 1900 to 1999, a month or a day past the end runs on; None (JavaScript's "Invalid time value")
+/// for a part that isn't a number or a date past JavaScript's range. Worked in floating point, so no part,
+/// however large, overflows.
+fn utc_day(date: &Value) -> Option<i64> {
+    let [y, m, d] = date_parts(date).map(|p| p.unwrap_or(f64::NAN));
+    if !(y.is_finite() && m.is_finite() && d.is_finite()) {
+        return None;
+    }
+    let (y, month, d) = (y.trunc(), m.trunc() - 1.0, d.trunc());
+    let y = if (0.0..=99.0).contains(&y) {
+        1900.0 + y
+    } else {
+        y
+    };
+    let year = y + (month / 12.0).floor();
+    // Past ±400,000 years the month's first day is far beyond the range already (about ±275,000 years).
+    if year.abs() > 400_000.0 {
+        return None;
+    }
+    let first = days_from_civil(year as i64, month.rem_euclid(12.0) as i64 + 1, 1) as f64;
+    let at = (first + d - 1.0) * DAY_MS + DAY_MS / 2.0;
+    (at.abs() <= DATE_LIMIT).then(|| (at / DAY_MS).floor() as i64)
 }
 
 /// "Tue, Dec 8": a date's day, as Intl writes noon UTC on it; a date that can't be read is a fault, as
 /// JavaScript throws ("Invalid time value").
 pub(crate) fn day_words_of(date: &Value) -> Step<String> {
-    let [Some(y), Some(m), Some(d)] = date_parts(date) else {
+    let Some(days) = utc_day(date) else {
         return Err(Stop::Fault("Invalid time value".into()));
     };
-    let (y, m, d) = (y.trunc() as i64, m.trunc() as i64, d.trunc() as i64);
-    // Date.UTC runs a month past the year's end, and a day past the month's end, on.
-    let (y, m) = (y + (m - 1).div_euclid(12), (m - 1).rem_euclid(12) + 1);
-    let days = days_from_civil(y, m, 1) + d - 1;
     let (_, month, day) = civil_from_days(days);
     Ok(format!(
         "{}, {} {day}",
@@ -136,9 +151,53 @@ pub(crate) fn day_words_of(date: &Value) -> Step<String> {
 
 /// "12/8/2026": a date as `${m}/${d}/${y}` writes it from its parts.
 pub(crate) fn slashed(date: &Value) -> String {
-    let n = |p: Option<f64>| p.map_or("NaN".into(), |x| number(x).to_text());
+    let n = |x: Option<f64>| x.map_or("undefined".into(), |x| number(x).to_text());
     let [y, m, d] = date_parts(date);
     format!("{}/{}/{}", n(m), n(d), n(y))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kvell_rules::value::text;
+
+    fn words(date: &str) -> Result<String, String> {
+        day_words_of(&text(date)).map_err(|e| match e {
+            Stop::Fault(why) => why,
+            _ => "not a fault".into(),
+        })
+    }
+
+    // ACT-82 HIST-4: a date's words as memoryDoor's dayWordsOf gives them, for any date an admin's screen sends.
+    #[test]
+    fn a_dates_words_are_javascripts_and_a_date_past_its_range_is_invalid() {
+        let invalid = Err("Invalid time value".to_string());
+        assert_eq!(words("2026-12-08"), Ok("Tue, Dec 8".into()));
+        assert_eq!(words("2026-13-01"), Ok("Fri, Jan 1".into()));
+        assert_eq!(words("2026-12-32"), Ok("Fri, Jan 1".into()));
+        assert_eq!(words("2026-0x1-07"), Ok("Wed, Jan 7".into()));
+        assert_eq!(words(" 2026 - 12 - 08 "), Ok("Tue, Dec 8".into()));
+        // Date.UTC reads years 0 to 99 as 1900 to 1999: "0026" is 1926, and "-2026-12-07" is year 0 (1900), month 2026.
+        assert_eq!(words("0026-12-07"), Ok("Tue, Dec 7".into()));
+        assert_eq!(words("-2026-12-07"), Ok("Fri, Oct 12".into()));
+        assert_eq!(words("1e300-01-01"), invalid);
+        assert_eq!(words("2026-1e300-01"), invalid);
+        assert_eq!(words("2026-01-1e300"), invalid);
+        // "--" leaves an empty part, which is 0: the day before the first.
+        assert_eq!(words("2026-01--1e300"), Ok("Wed, Dec 31".into()));
+        assert_eq!(words("99999999999-01-01"), invalid);
+        assert_eq!(words("275760-09-14"), invalid);
+        assert_eq!(words("275760-09-13"), invalid);
+        assert_eq!(words("-271821-04-20"), Ok("Sat, Sep 4".into()));
+        assert_eq!(words("-271821-04-19-x"), Ok("Sat, Sep 4".into()));
+        assert_eq!(words("2026-01-1e8"), invalid);
+        assert_eq!(words("275760-09-12"), Ok("Fri, Sep 12".into()));
+        assert_eq!(words("2026-12"), invalid);
+        assert_eq!(words("2026-ab-01"), invalid);
+        assert_eq!(slashed(&text("2026-0x1-07")), "1/7/2026");
+        assert_eq!(slashed(&text("1e300-01-01")), "1/1/1e+300");
+        assert_eq!(slashed(&text("2026-12")), "12/undefined/2026");
+    }
 }
 
 /// A usual block as Salesforce holds it, in the rules' words, as memoryDoor's ruleBlock reads it.
