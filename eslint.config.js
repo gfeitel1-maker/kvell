@@ -34,7 +34,7 @@ module.exports = [
     },
     {
         // The rules' engine: its tests and the comparison run in Node.
-        files: ['core/engine/**/*.mjs'],
+        files: ['core/engine/**/*.mjs', 'core/door/compare/*.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
     },
     {
