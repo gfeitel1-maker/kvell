@@ -29,7 +29,7 @@
  * `options` (a person's yes, for the connector) are handed to apply and send unchanged.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ ok?: boolean, kind?: string, message?: string, said?: unknown, code?: string | null, entryId?: Id | null, touched?: unknown, unknown?: boolean }} Answer the door's answer
+ * @typedef {{ ok?: boolean, kind?: string, message?: string, said?: unknown, code?: string | null, entryId?: Id | null, touched?: Touched[], unknown?: boolean }} Answer the door's answer
  * @typedef {{ type?: string, ids?: Id[], written?: boolean, fromFile?: boolean, cover?: { date?: DateText }, standIn?: { date?: DateText }, [field: string]: unknown }} Change a change, in the screens' words
  * @typedef {object} Door where a change goes (see above)
  * @property {(change: object, options: object) => Promise<Answer | null | undefined>} apply
@@ -42,6 +42,7 @@
  * @typedef {{ drafts: unknown[], problem: string, entryId: Id | null | undefined }} Drafting
  */
 /** @import { Records, Id, DateText } from 'kvell/types' */
+/** @import { Touched } from 'c/kvellRecords' */
 import { toDoorSteps, undoneAsChange } from 'c/kvellRecords';
 import { describeChange, importedFrom } from 'c/kvellChangeWords';
 import { draftsFor } from 'c/kvellMessages';
