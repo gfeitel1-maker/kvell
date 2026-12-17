@@ -38,7 +38,7 @@ const BLANK = '';
  *   what is written: the ready-made message started from (or a blank one), the teachers, the day as the date
  *   field gives it (text as typed while it can't be read), the subject, the text, and each fill-in field's value
  * @typedef {MessageTemplate} Template
- *   one of the center's ready-made messages (docs/data.md, messageTemplates), as ownMessages gives them (kvellMessages isn't typed yet)
+ *   one of the center's ready-made messages (docs/data.md, messageTemplates), as ownMessages gives them
  * @typedef {{ field: string, start: number, end: number }} Caret where the cursor last was in the subject or the text
  */
 export default class KvellWriteMessage extends LightningElement {
