@@ -110,6 +110,14 @@ const PLAIN = {
     Kvell_Calendar_Event__c: 'calendarEvents', Kvell_Center__c: 'centers', Kvell_Cover__c: 'covers'
 };
 const REMOVED_WITH_OTHERS = ['Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c']; // B3
+// The text fields an admin edits, by kind of record (their objects' field files), and what they are set to.
+const TEXT = {
+    Kvell_Absence__c: ['Reason__c'], Kvell_Override__c: ['Note__c'], Kvell_Program__c: ['Place__c'], Kvell_Request__c: ['Text__c', 'From__c'],
+    Kvell_Teacher__c: ['Email__c', 'Mobile__c', 'Role__c', 'Preferred_Channel__c'], Kvell_Message__c: ['Subject__c', 'Body__c'],
+    Kvell_Message_Template__c: ['Subject__c', 'Body__c'], Kvell_Center__c: ['Words__c', 'Absence_Reasons__c', 'Kvell_Email__c', 'Default_Channel__c'],
+    Kvell_Special_Day__c: ['Skipped_Dates__c'], Kvell_Usual_Block__c: ['Kind__c']
+};
+const TEXTS = ['Out sick', 'Field trip', '', ' ', 'Line one\nLine two', 'lead', 'Email', 'Copy', '2026-12-08', 'kim@example.com', '555-0100'];
 const LOOKUPS = { Teacher__c: 'teachers', Room__c: 'rooms', Age_Group__c: 'ageGroups', Special_Day__c: 'specialDays', Program__c: 'programs', Request__c: 'requests' };
 
 const date = (r) => `2026-12-${String(r.int(1, 28)).padStart(2, '0')}`;
@@ -267,6 +275,14 @@ const MAKERS = [
         c.location(),
         c.r.chance(0.2) ? c.r.pick(['2026-12-01', '2027-01-04']) : null
     ] })],
+    [4, (c) => {
+        // The text a center edits on its records (salesforce/force-app/main/default/objects): one or two
+        // fields of one record, mostly at the call's location, to plain, blank or several-line text.
+        const o = c.r.pick(Object.keys(TEXT));
+        const fields = {};
+        for (let i = c.r.int(1, 2); i > 0; i--) fields[c.r.pick(TEXT[o])] = c.r.pick(TEXTS);
+        return { call: 'apply', by: c.by(), args: [change(c, { steps: [{ op: 'update', o, id: c.idIn(PLAIN[o]), ...(c.r.chance(0.6) ? { name: c.r.pick(NAMES) } : {}), fields }] })] };
+    }],
     [2, (c) => {
         // Messages to send: a teacher given an email address, and drafts for teachers here.
         const teacher = c.idIn('teachers');
@@ -307,6 +323,13 @@ function start(r) {
         for (const [list, more] of Object.entries(clone(table.also))) records[list] = [...(records[list] ?? []), ...more];
         if (r.chance(0.5)) records.centers[1].Only_People_Chosen__c = true;
     }
+    // One of each kind of record whose text a center edits and the table has none of, at the first location.
+    const add = (list, record) => (records[list] = [...(records[list] ?? []), record]);
+    add('absences', { Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-09', Reason__c: 'Out sick' });
+    add('overrides', { Id: 'o1', Room__c: 'r1', Date__c: '2026-12-09', Child_Count__c: 6, Note__c: 'Field trip' });
+    add('requests', { Id: 'q1', Teacher__c: 't2', Status__c: 'New', Text__c: 'Out on the 10th' });
+    add('messages', { Id: 'm1', Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Email', Date__c: '2026-12-09', Subject__c: 'Tomorrow' });
+    add('messageTemplates', { Id: 'mt1', Kind__c: 'Cover', Subject__c: 'Your day', Body__c: 'Hello' });
     if (shape === 'none') for (const list of Object.keys(records)) records[list] = [];
     const ids = Object.keys(USERS);
     const overseers = ids.filter(() => r.chance(0.4));
