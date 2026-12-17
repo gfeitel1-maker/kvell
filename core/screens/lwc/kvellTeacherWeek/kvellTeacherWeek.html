@@ -199,6 +199,7 @@
                                             onpointermove={dragBlock}
                                             onpointerup={dropBlock}
                                             onpointercancel={cancelDrag}
+                                            onlostpointercapture={cancelDrag}
                                             onkeydown={blockKey}
                                         >
                                             <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>

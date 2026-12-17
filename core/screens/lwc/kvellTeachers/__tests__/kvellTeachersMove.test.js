@@ -190,6 +190,27 @@ describe('Move… and Copy… on the usual schedule', () => {
         expect(planChange(center(), MONDAY, { action: 'move', blockId: 'm1', to: { weekday: 1, start: '08:00', end: '12:00' } })).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
     });
 
+    test('TEACH-44 a Move… refused once its block is gone from the records closes its form: nothing lingers to be said again', async () => {
+        const el = await render();
+        const saves = listen(el, 'save');
+        await startMove(el, 'm1', 'move-block');
+        await type(el, 'weekday', '4');
+        $(el, '[data-action="save-block"]').click();
+        await flush();
+        // The records reload without the block while its move waits, and then the move is refused.
+        const data = center();
+        el.data = { ...data, usualBlocks: data.usualBlocks.filter((b) => b.id !== 'm1') };
+        await flush();
+        el.saved = { token: changes(saves)[0].token, ok: false, error: 'Locked.' };
+        await flush();
+        expect(status(el)).toBe("Toddlers wasn't moved: Locked.");
+        // Adding a block later says nothing of that move again.
+        day(el, 2).querySelector('[data-action="add-block"]').click();
+        await flush();
+        expect(status(el)).toBe('');
+        expect(changes(saves)).toHaveLength(1);
+    });
+
     test('TEACH-44 an open Move… or Copy… form dropped unsaved is said in words', async () => {
         const el = await render();
         await startMove(el, 'm1', 'move-block');
@@ -317,6 +338,51 @@ describe('dragging a block to another day on the usual schedule', () => {
         await drag(el, 'm1', 60, { drop: false });
         pointer(node, 'pointercancel'); // nothing shown to take away
         expect(saves).not.toHaveBeenCalled();
+    });
+
+    test('TEACH-44 a reload without the dragged block ends the drag: its shading goes, it says so, and that pointer moves and drops nothing more', async () => {
+        const el = await render();
+        const saves = listen(el, 'save');
+        const thrown = [];
+        const caught = (e) => {
+            thrown.push(e.error);
+            e.preventDefault();
+        };
+        window.addEventListener('error', caught);
+        await drag(el, 'm1', 150, { drop: false });
+        expect($$(el, '.drop-note').length).toBe(1);
+        const data = center();
+        el.data = { ...data, usualBlocks: data.usualBlocks.filter((b) => b.id !== 'm1') };
+        await flush();
+        expect($$(el, '.drop-note').length).toBe(0);
+        expect(status(el)).toBe('That block is no longer in the usual schedule. Nothing was moved.');
+        // The same pointer, still held, over another block's row and let go there.
+        pointer(row(el, 'm3'), 'pointermove', { y: 250 });
+        await flush();
+        expect($$(el, '.drop-note').length).toBe(0);
+        pointer(row(el, 'm3'), 'pointerup', { y: 250 });
+        await flush();
+        window.removeEventListener('error', caught);
+        expect(thrown).toEqual([]);
+        expect(status(el)).toBe('That block is no longer in the usual schedule. Nothing was moved.');
+        expect(saves).not.toHaveBeenCalled();
+    });
+
+    test('TEACH-44 a lost pointer capture ends the drag: the shading goes, and that pointer moves and drops nothing more', async () => {
+        const el = await render();
+        const saves = listen(el, 'save');
+        const node = await drag(el, 'm1', 150, { drop: false });
+        expect($$(el, '.drop-note').length).toBe(1);
+        pointer(node, 'lostpointercapture');
+        await flush();
+        expect($$(el, '.drop-note').length).toBe(0);
+        pointer(row(el, 'm3'), 'pointermove', { y: 250 });
+        await flush();
+        expect($$(el, '.drop-note').length).toBe(0);
+        pointer(row(el, 'm3'), 'pointerup', { y: 250 });
+        await flush();
+        expect(saves).not.toHaveBeenCalled();
+        expect(status(el)).toBe('');
     });
 
     test('TEACH-44 SHOW-134 a drop closes an open block form: a change finished there was saved already, one that can\'t be saved is kept and said', async () => {
