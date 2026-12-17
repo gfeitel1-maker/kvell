@@ -1,5 +1,22 @@
+// @ts-check
 import { readTime, addDays, weekdayOf, isDate } from 'c/kvellDateTime';
 import { clip } from 'c/kvellFieldErrors';
+/** @import { Id, DateText, TimeText } from 'kvell/types' */
+
+/**
+ * @typedef {{ md?: string, mdM?: string, mdD?: string, mdY?: string, dm?: string, dmD?: string, dmM?: string, dmY?: string,
+ *   num?: string, numM?: string, numD?: string, numY?: string, wd?: string, wdNext?: string, wdN?: string, wdM?: string,
+ *   wdMD?: string, wdY?: string, wdNM?: string, wdND?: string, wdNY?: string, wdTD?: string, wdOD?: string, rel?: string,
+ *   span?: string, spanAll?: string, ord?: string, ordD?: string }} DateGroups
+ *   DATE's named groups, as a match gives them (a group that didn't take part is undefined)
+ * @typedef {{ month?: number, day?: number, year?: number | null, date?: DateText | null }} Parts
+ *   one date as written: a month, day and year, or its date when it's already known
+ * @typedef {{ index: number, end: number, returning: boolean, until: boolean, backUntil: boolean, scattered: boolean,
+ *   kind: string, startDate: DateText, endDate: DateText | null }} Found a date mentioned, and the end of its range
+ * @typedef {{ from: string | null, teacherId: Id | null, startDate: DateText | null, endDate: DateText | null,
+ *   start: TimeText | null, end: TimeText | null, reason: string | null, scattered: boolean }} Guess a request read from its text
+ * @typedef {{ line: string, sent: string[] }} FromLine a From line, with the Date and Sent lines of the same email
+ */
 
 /**
  * Reading a time-off request (D65): who sent it, which days and times it is about, and which of the
@@ -96,9 +113,16 @@ const FORWARD = /^(?:-+\s*(?:forwarded|original)\s+message\s*-+|begin forwarded 
 const REPLY_START = /^on\s.*\d/i;
 const WROTE = /\bwrote:\s*$/i;
 
+/** @type {(n: number | undefined) => string} */
 const pad = (n) => String(n).padStart(2, '0');
 
-/** A real calendar date as "YYYY-MM-DD", or null ("2026-02-30" is not one). */
+/**
+ * A real calendar date as "YYYY-MM-DD", or null ("2026-02-30" is not one).
+ * @param {number | null | undefined} year
+ * @param {number} month
+ * @param {number | undefined} day
+ * @returns {DateText | null}
+ */
 function realDate(year, month, day) {
     const text = `${year}-${pad(month)}-${pad(day)}`;
     try {
@@ -109,7 +133,13 @@ function realDate(year, month, day) {
     }
 }
 
-/** The first date with this month and day on or after `from` (the same year, or the next). */
+/**
+ * The first date with this month and day on or after `from` (the same year, or the next).
+ * @param {number} month
+ * @param {number | undefined} day
+ * @param {DateText} from
+ * @returns {DateText | null}
+ */
 function nextMonthDay(month, day, from) {
     const year = Number(from.slice(0, 4));
     for (const y of [year, year + 1, year + 2, year + 3, year + 4]) {
@@ -119,7 +149,12 @@ function nextMonthDay(month, day, from) {
     return null; // a day no month has, or 29 February more than four years out
 }
 
-/** The first date with this day of the month on or after `from`. */
+/**
+ * The first date with this day of the month on or after `from`.
+ * @param {number | undefined} day
+ * @param {DateText} from
+ * @returns {DateText | null}
+ */
 function nextDayOfMonth(day, from) {
     let year = Number(from.slice(0, 4));
     let month = Number(from.slice(5, 7));
@@ -132,21 +167,30 @@ function nextDayOfMonth(day, from) {
     return null;
 }
 
+/** @type {(name: string) => number} */
 const monthNumber = (name) => MONTHS.indexOf(name.slice(0, 3)) + 1;
+/** @type {(y: string) => number} */
 const fullYear = (y) => (y.length === 2 ? 2000 + Number(y) : Number(y));
 
-/** One date as written: { month?, day, year?, date? } where `date` is set when it's already known. */
+/**
+ * One date as written: { month?, day, year?, date? } where `date` is set when it's already known.
+ * @param {DateGroups} g
+ * @param {DateText} base
+ * @returns {Parts}
+ */
 function partsOf(g, base) {
     if (g.md || g.dm) {
         const [m, d, y] = g.md ? [g.mdM, g.mdD, g.mdY] : [g.dmM, g.dmD, g.dmY];
-        return { month: monthNumber(m), day: Number(d), year: y ? Number(y) : null };
+        // A date with its month always has its month's name (DATE's md and dm).
+        return { month: monthNumber(/** @type {string} */ (m)), day: Number(d), year: y ? Number(y) : null };
     }
     if (g.num) return { month: Number(g.numM), day: Number(g.numD), year: g.numY ? fullYear(g.numY) : null };
     if (g.wd) {
-        if (g.wdMD) return { month: monthNumber(g.wdM), day: Number(g.wdMD), year: g.wdY ? Number(g.wdY) : null };
+        // A weekday's month day comes with its month's name (DATE's wd).
+        if (g.wdMD) return { month: monthNumber(/** @type {string} */ (g.wdM)), day: Number(g.wdMD), year: g.wdY ? Number(g.wdY) : null };
         if (g.wdNM) return { month: Number(g.wdNM), day: Number(g.wdND), year: g.wdNY ? fullYear(g.wdNY) : null };
         if (g.wdTD || g.wdOD) return { day: Number(g.wdTD ?? g.wdOD) };
-        const target = WEEKDAYS.indexOf(g.wdN.slice(0, 3)) + 1;
+        const target = WEEKDAYS.indexOf(/** @type {string} */ (g.wdN).slice(0, 3)) + 1; // a weekday match always names its day
         // "next Tuesday" is the Tuesday of next week (weeks run Monday to Sunday).
         if (g.wdNext === 'next') return { date: addDays(mondayAfter(base), target - 1) };
         return { date: addDays(base, (target - weekdayOf(base) + 7) % 7) };
@@ -156,27 +200,40 @@ function partsOf(g, base) {
 }
 
 /** The Monday that starts the week after this date's (weeks run Monday to Sunday). */
+/** @type {(date: DateText) => DateText} */
 const mondayAfter = (date) => addDays(date, 8 - weekdayOf(date));
 
 /** A weekday alone ("Monday", "tues"), with no "next" or "this" and no date after it. */
+/** @type {(g: DateGroups) => boolean} */
 const plainWeekday = (g) => Boolean(g.wd && !g.wdNext && !g.wdMD && !g.wdNM && !g.wdTD && !g.wdOD);
 
 /**
  * "next week" (or "all next week"): the open days of next week, first to last; "the rest of the
  * week": the open days left in this week from `base` on, or null when none are left. `open` is the
  * center's open weekdays, Monday (1) to Sunday (7), in order.
+ * @param {DateGroups} g
+ * @param {DateText} base
+ * @param {readonly number[]} open
+ * @returns {[DateText, DateText] | null}
  */
 function weekSpan(g, base, open) {
     const weekday = weekdayOf(base);
-    if (g.span.includes('next')) {
+    // Asked only for a span (g.span), and with open days, never none (readRequest: Monday to Friday when none are given).
+    if (/** @type {string} */ (g.span).includes('next')) {
         const monday = mondayAfter(base);
-        return [addDays(monday, open[0] - 1), addDays(monday, open.at(-1) - 1)];
+        return [addDays(monday, open[0] - 1), addDays(monday, /** @type {number} */ (open.at(-1)) - 1)];
     }
     const left = open.filter((d) => d >= weekday);
-    return left.length ? [addDays(base, left[0] - weekday), addDays(base, left.at(-1) - weekday)] : null;
+    // Past left.length (the cast).
+    return left.length ? [addDays(base, left[0] - weekday), addDays(base, /** @type {number} */ (left.at(-1)) - weekday)] : null;
 }
 
-/** Where the sentence holding `index` starts and ends (at ".", "!", "?" or a new line). */
+/**
+ * Where the sentence holding `index` starts and ends (at ".", "!", "?" or a new line).
+ * @param {string} text
+ * @param {number} index
+ * @returns {[number, number]}
+ */
 function sentenceAround(text, index) {
     const marks = ['.', '!', '?', '\n'];
     const start = Math.max(...marks.map((c) => text.lastIndexOf(c, index - 1))) + 1;
@@ -184,18 +241,31 @@ function sentenceAround(text, index) {
     return [start, ends.length ? Math.min(...ends) : text.length];
 }
 
-/** Whether a weekday alone, read as a day, is between `from` and `to` (not after "except"). */
+/**
+ * Whether a weekday alone, read as a day, is between `from` and `to` (not after "except").
+ * @param {string} text
+ * @param {number} from
+ * @param {number} to
+ * @param {string} original
+ * @returns {boolean}
+ */
 function weekdayBetween(text, from, to, original) {
     const scan = new RegExp(DATE.source, 'g');
     scan.lastIndex = from;
     for (let m = scan.exec(text); m && m.index < to; m = scan.exec(text)) {
         const excepted = EXCEPT.test(text.slice(Math.max(0, m.index - 14), m.index));
-        if (plainWeekday(m.groups) && !excepted && !isDoubtfulWeekday(m.groups, text, m.index, original, false)) return true;
+        // DATE names its groups, so every match has them (the casts here and below).
+        if (plainWeekday(/** @type {DateGroups} */ (m.groups)) && !excepted && !isDoubtfulWeekday(/** @type {DateGroups} */ (m.groups), text, m.index, original, false)) return true;
     }
     return false;
 }
 
-/** The date of some parts, the first one on or after `from` unless a year is given. */
+/**
+ * The date of some parts, the first one on or after `from` unless a year is given.
+ * @param {Parts} parts
+ * @param {DateText} from
+ * @returns {DateText | null}
+ */
 function resolve(parts, from) {
     if (parts.date) return parts.date;
     if (parts.month) {
@@ -210,16 +280,27 @@ function resolve(parts, from) {
  * after "on", "until", "from" or a range joint, not starting a range to another day ("Sat-Sun",
  * "sat to Dec 14"), and not capitalised in the middle of a sentence ("out Sat"). `original` is the
  * text before lowercasing.
+ * @param {DateGroups} g
+ * @param {string} text
+ * @param {number} index
+ * @param {string} original
+ * @param {boolean} startsRange
+ * @returns {boolean}
  */
 function isDoubtfulWeekday(g, text, index, original, startsRange) {
-    if (!g.wd || !WORD_WEEKDAYS.includes(g.wdN) || g.wdNext || g.wdM || g.wdTD || g.wdOD || startsRange) return false;
+    // Past !g.wd, so the weekday's name is there.
+    if (!g.wd || !WORD_WEEKDAYS.includes(/** @type {string} */ (g.wdN)) || g.wdNext || g.wdM || g.wdTD || g.wdOD || startsRange) return false;
     const before = text.slice(Math.max(0, index - 12), index);
     if (WEEKDAY_CUE.test(before)) return false;
     const capital = original.length === text.length && /[A-Z]/.test(original[index]);
     return !capital || SENTENCE_START.test(before);
 }
 
-/** How a date is written, for lists: only dates written the same way are listed together. */
+/**
+ * How a date is written, for lists: only dates written the same way are listed together.
+ * @param {DateGroups} g
+ * @returns {string}
+ */
 function dateKind(g) {
     if (g.span) return 'span';
     if (g.rel) return 'relative';
@@ -230,9 +311,18 @@ function dateKind(g) {
 /**
  * Days listed after a date that starts at `first` ("Dec 9, 10 and 11", "Dec 9 and Dec 11",
  * "Thursday and Friday"): their dates (null for one that isn't real) and where the list ends.
+ * @param {string} text
+ * @param {number} at
+ * @param {DateGroups} g
+ * @param {Parts} start
+ * @param {DateText} first
+ * @param {DateText} base
+ * @param {string} original
+ * @returns {{ listed: (DateText | null)[], at: number }}
  */
 function listedAfter(text, at, g, start, first, base, original) {
     const kind = dateKind(g);
+    /** @type {(DateText | null)[]} */
     const listed = [];
     let previous = first;
     for (;;) {
@@ -242,7 +332,7 @@ function listedAfter(text, at, g, start, first, base, original) {
         const bare = listedDay?.exec(text);
         if (bare) {
             listed.push(resolve({ day: Number(bare[1]), month: start.month, year: start.year }, first));
-            at = listedDay.lastIndex;
+            at = /** @type {RegExp} */ (listedDay).lastIndex; // bare was found by it
             continue;
         }
         LIST_SEP.lastIndex = at;
@@ -253,13 +343,14 @@ function listedAfter(text, at, g, start, first, base, original) {
         DATE.lastIndex = from;
         const next = DATE.exec(text);
         // "tomorrow and Wednesday": a weekday may follow a word like "tomorrow".
-        const fits = next?.index === from && (dateKind(next.groups) === kind || (kind === 'relative' && dateKind(next.groups) === 'weekday'));
-        if (!fits || isDoubtfulWeekday(next.groups, text, from, original, false)) break;
+        const fits = next?.index === from && (dateKind(/** @type {DateGroups} */ (next.groups)) === kind || (kind === 'relative' && dateKind(/** @type {DateGroups} */ (next.groups)) === 'weekday'));
+        // Past fits, so next is a match.
+        if (!fits || isDoubtfulWeekday(/** @type {DateGroups} */ (/** @type {RegExpExecArray} */ (next).groups), text, from, original, false)) break;
         // A weekday alone is the next one after the day before it; "tomorrow" and "next Tuesday" count from the day it was sent.
-        const date = resolve(partsOf(next.groups, plainWeekday(next.groups) ? addDays(previous, 1) : base), first);
+        const date = resolve(partsOf(/** @type {DateGroups} */ (next.groups), plainWeekday(/** @type {DateGroups} */ (next.groups)) ? addDays(previous, 1) : base), first);
         listed.push(date);
         previous = date ?? previous;
-        at = from + next[0].length;
+        at = from + /** @type {RegExpExecArray} */ (next)[0].length;
     }
     return { listed, at };
 }
@@ -267,8 +358,14 @@ function listedAfter(text, at, g, start, first, base, original) {
 /**
  * Every date mentioned, in order, each with the end of its range if it has one; `scattered` when
  * days that aren't in a row are listed after it ("Dec 9 and 11").
+ * @param {string} text
+ * @param {DateText} base
+ * @param {string} original
+ * @param {readonly number[]} open
+ * @returns {Found[]}
  */
 function findDates(text, base, original, open) {
+    /** @type {Found[]} */
     const found = [];
     // "Tuesday next week", "next week I'm out Monday and Tuesday": a weekday alone in a sentence
     // that says "next week" (not "back next week" or "see you next week") is in next week.
@@ -278,11 +375,12 @@ function findDates(text, base, original, open) {
             return !RETURN.test(before) && !SEE_YOU.test(before);
         })
         .map((m) => sentenceAround(text, m.index));
+    /** @type {(i: number) => boolean} */
     const inNextWeek = (i) => nextWeek.some(([from, to]) => i >= from && i < to);
     DATE.lastIndex = 0;
     let match;
     while ((match = DATE.exec(text))) {
-        const g = match.groups;
+        const g = /** @type {DateGroups} */ (match.groups);
         let index = match.index;
         let end = index + match[0].length;
         if (g.span) {
@@ -290,21 +388,24 @@ function findDates(text, base, original, open) {
             const [from, to] = sentenceAround(text, index);
             const span = weekSpan(g, base, open);
             // "next week I'm out Tuesday": the weekday says which day; "all next week" is the whole week.
-            const narrowed = !g.spanAll && g.span.includes('next') && weekdayBetween(text, from, to, original);
+            // Inside if (g.span), so it is there (the cast).
+            const narrowed = !g.spanAll && /** @type {string} */ (g.span).includes('next') && weekdayBetween(text, from, to, original);
             if (span && !narrowed && AWAY.test(text.slice(from, to))) {
                 found.push({ index, end, ...around(text, index, false), scattered: false, kind: 'span', startDate: span[0], endDate: span[1] > span[0] ? span[1] : null });
             }
             continue;
         }
         let start = partsOf(g, plainWeekday(g) && inNextWeek(index) ? mondayAfter(base) : base);
+        /** @type {Parts | null} */
         let last = null;
+        /** @type {DateGroups | null} */
         let lastWeekday = null;
         let scattered = false;
         // "9-11 Dec": the day number before it starts the range, in its month.
         const lead = g.dm ? BARE_BEFORE.exec(text.slice(Math.max(0, index - 16), index)) : null;
         if (lead) {
             last = start;
-            start = { day: Number(lead[1]), month: last.month, year: last.year };
+            start = { day: Number(lead[1]), month: /** @type {Parts} */ (last).month, year: /** @type {Parts} */ (last).year }; // just set
             index -= lead[0].length;
         }
         JOIN.lastIndex = end;
@@ -316,27 +417,27 @@ function findDates(text, base, original, open) {
             DATE.lastIndex = end + join[0].length;
             next = DATE.exec(text);
             // "from Monday to next week" is not a range read.
-            if (next?.index !== end + join[0].length || next.groups.span) next = null;
+            if (next?.index !== end + join[0].length || /** @type {DateGroups} */ (next.groups).span) next = null;
         }
         // "Sat-Sun" starts a range to another day; "sat through today" is not a sign of one.
-        if (isDoubtfulWeekday(g, text, index, original, Boolean(next && !next.groups.rel))) {
+        if (isDoubtfulWeekday(g, text, index, original, Boolean(next && !/** @type {DateGroups} */ (next.groups).rel))) {
             DATE.lastIndex = end;
             continue;
         }
         if (join) {
             const after = end + join[0].length;
             if (next) {
-                last = partsOf(next.groups, base);
+                last = partsOf(/** @type {DateGroups} */ (next.groups), base);
                 // "Friday to Monday" counts on from the Friday; "next Monday to next Wednesday" from today.
-                if (plainWeekday(next.groups)) lastWeekday = next.groups;
+                if (plainWeekday(/** @type {DateGroups} */ (next.groups))) lastWeekday = /** @type {DateGroups} */ (next.groups);
                 end = after + next[0].length;
             } else {
                 BARE_DAY.lastIndex = after;
                 const bare = BARE_DAY.exec(text);
                 if (bare && start.month) {
                     const day = Number(bare[1]);
-                    // "Dec 30-2": a smaller day number is in the next month.
-                    last = day < start.day ? { day } : { day, month: start.month, year: start.year };
+                    // "Dec 30-2": a smaller day number is in the next month. A date with its month has its day (the cast).
+                    last = day < /** @type {number} */ (start.day) ? { day } : { day, month: start.month, year: start.year };
                     end = after + bare[0].length;
                 }
             }
@@ -346,9 +447,10 @@ function findDates(text, base, original, open) {
             // the admin to check.
             const first = resolve(start, base);
             const { listed, at } = first ? listedAfter(text, end, g, start, first, base, original) : { listed: [] };
-            if (listed.length && listed.every((date, i) => date === addDays(first, i + 1))) {
+            // Listed only when listedAfter ran, from a first date (the casts).
+            if (listed.length && listed.every((date, i) => date === addDays(/** @type {DateText} */ (first), i + 1))) {
                 last = { date: listed.at(-1) };
-                end = at;
+                end = /** @type {number} */ (at);
             } else if (listed.length) {
                 scattered = true;
             }
@@ -365,7 +467,13 @@ function findDates(text, base, original, open) {
     return found;
 }
 
-/** What the words just before a date say: a return ("back on"), or a last day ("until") unless it starts a range. */
+/**
+ * What the words just before a date say: a return ("back on"), or a last day ("until") unless it starts a range.
+ * @param {string} text
+ * @param {number} index
+ * @param {boolean} ranged
+ * @returns {{ returning: boolean, until: boolean, backUntil: boolean }}
+ */
 function around(text, index, ranged) {
     const before = text.slice(Math.max(0, index - 30), index);
     const until = !ranged && UNTIL.test(before);
@@ -376,13 +484,20 @@ function around(text, index, ranged) {
  * An hour as written (0 to 23), on the 24-hour clock: with am or pm (its own, or borrowed from the
  * range's other end, so "13:00-5pm" keeps 13), or alone as Kvell reads any time (SETUP-77: 6 to 11
  * the morning, 1 to 5 the afternoon). Never throws.
+ * @param {number} h
+ * @param {string | undefined} meridiem
+ * @returns {number}
  */
 function hour24(h, meridiem) {
     if (meridiem) return (h % 12) + (meridiem === 'p' ? 12 : 0);
-    return Number(readTime(String(h)).slice(0, 2));
+    return Number(/** @type {TimeText} */ (readTime(String(h))).slice(0, 2)); // every hour 0 to 23 reads as a time
 }
 
-/** The first range of times, "1-5pm", "from 9 to 11:30", "9am to 12:15pm"; null when there isn't one. */
+/**
+ * The first range of times, "1-5pm", "from 9 to 11:30", "9am to 12:15pm"; null when there isn't one.
+ * @param {string} text
+ * @returns {{ start: TimeText, end: TimeText } | null}
+ */
 function findTimes(text) {
     TIME.lastIndex = 0;
     let m;
@@ -410,13 +525,17 @@ function findTimes(text) {
     return null;
 }
 
-/** The date an email header gives ("Mon, 7 Dec 2026 08:14 -0500", "Dec 7, 2026 at 8:14 AM"). */
+/**
+ * The date an email header gives ("Mon, 7 Dec 2026 08:14 -0500", "Dec 7, 2026 at 8:14 AM").
+ * @param {string} value
+ * @returns {DateText | null}
+ */
 function headerDate(value) {
     const text = value.toLowerCase();
     DATE.lastIndex = 0;
     let m;
     while ((m = DATE.exec(text))) {
-        const g = m.groups;
+        const g = /** @type {DateGroups} */ (m.groups); // DATE names its groups
         const year = g.mdY ?? g.dmY ?? g.numY ?? g.wdY ?? g.wdNY;
         if (year) return resolve(partsOf(g, '2000-01-01'), '2000-01-01');
     }
@@ -433,6 +552,9 @@ function headerDate(value) {
  * Nothing close is null, left for the admin to choose. The same words and list always give the
  * same answer. Used for a message's words and for a request saved before the center's reasons
  * were used ("Sick", "Vacation", "Other") or with a reason since taken out of the list.
+ * @param {unknown} text
+ * @param {unknown} reasons
+ * @returns {string | null}
  */
 export function closestReason(text, reasons) {
     const list = [...new Set((Array.isArray(reasons) ? reasons : []).filter((r) => typeof r === 'string' && r.trim()).map((r) => r.trim()))];
@@ -451,6 +573,7 @@ export function closestReason(text, reasons) {
 }
 
 // A request's old kinds (before D99), as a request saved then, or the teacher form (FORM-21), still names them.
+/** @type {Record<string, string>} */
 const OLD_KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
 
 /**
@@ -459,10 +582,15 @@ const OLD_KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
  * Other, the teacher form's kind, a reason since taken out of the list) is the closest of the
  * center's reasons by its words, or '' when none is close, with `was` saying what it came as.
  * Reads `reason` (DATA-28), or the old `kind` when a request has only that.
+ * @param {{ reason?: unknown, kind?: unknown } | null | undefined} request
+ * @param {unknown} reasons
+ * @returns {{ reason: string, was: string }}
  */
 export function requestReason(request, reasons) {
     const list = [...new Set((Array.isArray(reasons) ? reasons : []).filter((r) => typeof r === 'string' && r.trim()).map((r) => r.trim()))];
-    const saved = typeof request?.reason === 'string' ? request.reason : OLD_KINDS[request?.kind] ?? (typeof request?.kind === 'string' ? request.kind : '');
+    // Looked up as a plain object: a kind it doesn't name finds none, but a name every object has
+    // (constructor) finds that instead (follow-up 21). Any other kind, or none, is looked up as text.
+    const saved = typeof request?.reason === 'string' ? request.reason : OLD_KINDS[/** @type {string} */ (request?.kind)] ?? (typeof request?.kind === 'string' ? request.kind : '');
     const raw = saved.trim();
     if (!raw) return { reason: '', was: '' };
     const named = list.find((r) => r.toLowerCase() === raw.toLowerCase());
@@ -497,14 +625,23 @@ export function requestReason(request, reasons) {
  *   (1) to Sunday (7); Monday to Friday when not given), and "the rest of the week" from the day to
  *   the last of them this week, read only in a sentence that says someone is away.
  * Anything it can't read is null. `today` is "YYYY-MM-DD"; teachers have { id, email }.
+ * @param {unknown} text
+ * @param {unknown} today
+ * @param {readonly ({ id: Id, email?: unknown } | null | undefined)[] | null | undefined} teachers
+ * @param {unknown} [closes]
+ * @param {unknown} [openDays]
+ * @param {unknown} [reasons]
+ * @returns {Guess}
  */
 export function readRequest(text, today, teachers, closes, openDays, reasons) {
+    /** @type {Guess} */
     const guess = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, reason: null, scattered: false };
     if (typeof text !== 'string' || !text.trim()) return guess;
     const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    /** @type {(address: string) => Id | null} */
     const byEmail = (address) => {
         const matches = (teachers ?? []).filter((t) => typeof t?.email === 'string' && t.email.trim().toLowerCase() === address.toLowerCase());
-        return matches.length === 1 ? matches[0].id : null;
+        return matches.length === 1 ? /** @type {{ id: Id }} */ (matches[0]).id : null; // kept only with an email, so there
     };
 
     // Who: the From lines, and the body without header lines that would read as dates. Header lines
@@ -523,13 +660,16 @@ export function readRequest(text, today, teachers, closes, openDays, reasons) {
     guess.reason = closestReason(words, reasons);
     if (!isDate(today)) return guess;
     // The date sent with the From line chosen (the teacher's own email), else the first one given.
-    const sentOn = (list) => list.map(headerDate).find((d) => d && d <= today);
-    const base = (chosen && sentOn(chosen.sent)) ?? sentOn(sent) ?? today;
+    /** @type {(list: string[]) => DateText | null | undefined} */
+    // Past isDate(today), above (the casts here and below).
+    const sentOn = (list) => list.map(headerDate).find((d) => d && d <= /** @type {DateText} */ (today));
+    const base = (chosen && sentOn(chosen.sent)) ?? sentOn(sent) ?? /** @type {DateText} */ (today);
     const open = Array.isArray(openDays) ? [...new Set(openDays)].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort((a, b) => a - b) : [];
     const all = findDates(words, base, original, open.length ? open : MONDAY_TO_FRIDAY);
     const dates = all.filter((d) => !d.returning);
     // A date written out in the message ("Tuesday Dec 8") beats a word like "tomorrow" or "Monday"
     // in a subject line, which is often written in a hurry (S3).
+    /** @type {(d: Found) => boolean} */
     const inSubject = (d) => subjects.some((i) => {
         const start = body.slice(0, i).join('\n').length + (i > 0 ? 1 : 0);
         return d.index >= start && d.index < start + body[i].length;
@@ -545,23 +685,34 @@ export function readRequest(text, today, teachers, closes, openDays, reasons) {
     return guess;
 }
 
-/** A line read as a date ("Dec 21", "12/21", "Fri Dec 11"), not a name. */
+/**
+ * A line read as a date ("Dec 21", "12/21", "Fri Dec 11"), not a name.
+ * @param {string} value
+ * @returns {boolean}
+ */
 function holdsDate(value) {
     DATE.lastIndex = 0;
     const m = DATE.exec(value.toLowerCase());
-    return Boolean(m && dateKind(m.groups) === 'dated');
+    return Boolean(m && dateKind(/** @type {DateGroups} */ (m.groups)) === 'dated'); // DATE names its groups
 }
 
 /**
  * An email's lines split into its From lines ({ line, sent }: `sent` the Date and Sent lines of
  * the same email) and the body to read, without header lines or a reply's "On ... wrote:" line.
  * `sent` holds every Date and Sent line, in order; `subjects` the body's lines that were subjects.
+ * @param {string[]} lines
+ * @returns {{ froms: FromLine[], body: string[], sent: string[], subjects: number[] }}
  */
 function splitHeaders(lines) {
+    /** @type {FromLine[]} */
     const froms = [];
+    /** @type {string[]} */
     const body = [];
+    /** @type {string[]} */
     const allSent = [];
+    /** @type {number[]} */
     const subjects = []; // which lines of the body are subject lines
+    /** @type {{ sent: string[] }} */
     let block = { sent: [] };
     let headers = true; // in an email's header lines
     let skipping = false;
@@ -614,7 +765,12 @@ function splitHeaders(lines) {
     return { froms, body, sent: allSent, subjects };
 }
 
-/** "from 1 to close": that time to the center's closing time ("HH:MM"), when it is known and later. */
+/**
+ * "from 1 to close": that time to the center's closing time ("HH:MM"), when it is known and later.
+ * @param {string} text
+ * @param {unknown} closes
+ * @returns {{ start: TimeText, end: TimeText } | null}
+ */
 function toClose(text, closes) {
     const m = TO_CLOSE.exec(text);
     if (!m || typeof closes !== 'string' || !/^\d{2}:\d{2}$/.test(closes)) return null;
@@ -627,7 +783,11 @@ function toClose(text, closes) {
 
 // ---------- the readable part of an uploaded email ----------
 
-/** Bytes held one per character, as UTF-8 text; left as they are when they aren't UTF-8. */
+/**
+ * Bytes held one per character, as UTF-8 text; left as they are when they aren't UTF-8.
+ * @param {string} bytes
+ * @returns {string}
+ */
 function utf8(bytes) {
     try {
         return decodeURIComponent(
@@ -638,7 +798,11 @@ function utf8(bytes) {
     }
 }
 
-/** Text as UTF-8 bytes, one per character: characters written as they are, in a quoted-printable body. */
+/**
+ * Text as UTF-8 bytes, one per character: characters written as they are, in a quoted-printable body.
+ * @param {string} text
+ * @returns {string}
+ */
 function bytesOf(text) {
     return text.replace(/[\u0080-\u{10FFFF}]/gu, (c) => {
         try {
@@ -649,9 +813,14 @@ function bytesOf(text) {
     });
 }
 
+/** @type {(text: string) => string} */
 const fromQuotedPrintable = (text) => bytesOf(text).replace(/=([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
 
-/** A header's encoded words ("=?UTF-8?B?T3V0?=", "=?utf-8?q?Out_Dec?="), decoded. */
+/**
+ * A header's encoded words ("=?UTF-8?B?T3V0?=", "=?utf-8?q?Out_Dec?="), decoded.
+ * @param {string} value
+ * @returns {string}
+ */
 function decodeWords(value) {
     const WORD = /=\?([^?\s]+)\?([bq])\?([^?\s]*)\?=/gi;
     return value.replace(/(\?=)\s+(?==\?)/g, '$1').replace(WORD, (word, charset, how, text) => {
@@ -665,6 +834,11 @@ function decodeWords(value) {
     });
 }
 
+/**
+ * @param {string} body
+ * @param {string | undefined} encoding
+ * @returns {string}
+ */
 function decodePart(body, encoding) {
     const how = (encoding ?? '').toLowerCase();
     if (how === 'quoted-printable') return utf8(fromQuotedPrintable(body.replace(/=\n/g, '')));
@@ -678,12 +852,17 @@ function decodePart(body, encoding) {
     return body;
 }
 
-/** Headers ("Name: value", folded lines joined) and the body after the first blank line. */
+/**
+ * Headers ("Name: value", folded lines joined) and the body after the first blank line.
+ * @param {string} text
+ * @returns {{ headers: Record<string, string>, body: string }}
+ */
 function splitMessage(text) {
     // A part that starts with a blank line has no headers.
     const at = text.startsWith('\n') ? 0 : text.search(/\n\s*\n/);
     const head = at < 0 ? text : text.slice(0, at);
     const body = at < 0 ? '' : text.slice(at).replace(/^\n\s*\n/, '');
+    /** @type {Record<string, string>} */
     const headers = {};
     for (const line of head.replace(/\n[ \t]+/g, ' ').split('\n')) {
         const m = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
@@ -692,9 +871,14 @@ function splitMessage(text) {
     return { headers, body };
 }
 
+/** @type {Record<string, string>} */
 const ENTITIES = { nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", amp: '&', ndash: '–', mdash: '—', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', bull: '•', middot: '·', eacute: 'é', egrave: 'è', aacute: 'á', agrave: 'à', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', ccedil: 'ç', uuml: 'ü', ouml: 'ö', auml: 'ä' };
 
-/** HTML without its style and script blocks, in one pass (an unclosed one ends the text). */
+/**
+ * HTML without its style and script blocks, in one pass (an unclosed one ends the text).
+ * @param {string} html
+ * @returns {string}
+ */
 function withoutBlocks(html) {
     const lower = html.toLowerCase();
     const open = /<(style|script)\b/g;
@@ -710,12 +894,18 @@ function withoutBlocks(html) {
     return out + html.slice(at);
 }
 
-/** HTML as plain text: tags taken out in one pass (a stray "<" can't stall it), entities decoded. */
+/**
+ * HTML as plain text: tags taken out in one pass (a stray "<" can't stall it), entities decoded.
+ * @param {string} html
+ * @returns {string}
+ */
 function plainFromHtml(html) {
     return withoutBlocks(html)
         .replace(/<br\s*\/?>|<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
         .replace(/<[^<>]*>/g, '')
         .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, (entity, dec, hex, name) => {
+            // Looked up as a plain object: a name it doesn't hold stays as written, but a name every object
+            // has and these lowercase letters can spell (&constructor;) finds that instead (follow-up 21).
             if (name) return ENTITIES[name.toLowerCase()] ?? entity;
             try {
                 return String.fromCodePoint(dec ? Number(dec) : parseInt(hex, 16));
@@ -725,7 +915,14 @@ function plainFromHtml(html) {
         });
 }
 
-/** The first plain-text and HTML parts of a message, in order, leaving out attached files. */
+/**
+ * The first plain-text and HTML parts of a message, in order, leaving out attached files.
+ * @param {Record<string, string>} headers
+ * @param {string} body
+ * @param {{ plain?: string, html?: string }} found
+ * @param {number} [depth]
+ * @returns {{ plain?: string, html?: string }}
+ */
 function textParts(headers, body, found, depth = 0) {
     const type = (headers['content-type'] ?? 'text/plain').toLowerCase();
     const boundary = /boundary="?([^";]+)"?/i.exec(headers['content-type'] ?? '')?.[1];
@@ -744,12 +941,18 @@ function textParts(headers, body, found, depth = 0) {
     return found;
 }
 
-/** The body of a message as plain text: its first plain-text part, else its first HTML part. */
+/**
+ * The body of a message as plain text: its first plain-text part, else its first HTML part.
+ * @param {Record<string, string>} headers
+ * @param {string} body
+ * @returns {string}
+ */
 function bodyText(headers, body) {
     const found = textParts(headers, body, {});
     return found.plain ?? found.html ?? '';
 }
 
+/** @type {(text: string) => boolean} */
 const isEmail = (text) => {
     const firstLine = text.split('\n').find((l) => l.trim()) ?? '';
     return /^[A-Za-z][\w-]*:\s/.test(firstLine) && /^(?:from|subject|received|return-path|mime-version|date|to|delivered-to|message-id):/im.test(text);
@@ -759,6 +962,8 @@ const isEmail = (text) => {
  * What an admin needs to read from an uploaded file: for an email file (.eml), its From, Date and
  * Subject lines (decoded) and its plain-text body, decoded, never an attached file; any other text
  * as it is. Trimmed. A mailbox's "From " line before the headers (Thunderbird) is left out.
+ * @param {unknown} raw
+ * @returns {string}
  */
 export function readableText(raw) {
     if (typeof raw !== 'string') return '';
