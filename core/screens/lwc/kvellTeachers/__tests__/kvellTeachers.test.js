@@ -418,17 +418,16 @@ describe('a teacher\'s details', () => {
         expect(changes(saved)[0].record).toMatchObject({ name: 'N'.repeat(80), email: `${'e'.repeat(68)}@example.org`, mobile: '5'.repeat(40) });
     });
 
-    // Rust-plan follow-up 17: an emoji was counted as two, so a name stopped at 40 of them.
-    test('SHOW-178 TEACH-6 a name is counted as Salesforce counts: 80 emoji are 80 characters, 81 too many', async () => {
+    test('SHOW-178 TEACH-6 a name is counted as Salesforce counts: 40 emoji fit, 41 are too many', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
         await choose(el, 't-ana');
-        await type(el, '[data-field="name"]', '\u{1F331}'.repeat(81));
+        await type(el, '[data-field="name"]', '\u{1F331}'.repeat(41));
         expect($(el, '[data-field="name"]').getAttribute('aria-invalid')).toBe('true');
         expect(saved).not.toHaveBeenCalled();
-        await type(el, '[data-field="name"]', '\u{1F331}'.repeat(80));
+        await type(el, '[data-field="name"]', '\u{1F331}'.repeat(40));
         await type(el, '[data-field="mobile"]', '555 0100');
-        expect(changes(saved)[0].record).toMatchObject({ name: '\u{1F331}'.repeat(80) });
+        expect(changes(saved)[0].record).toMatchObject({ name: '\u{1F331}'.repeat(40) });
     });
 
     test('TEACH-4 SHOW-134 moving away saves what can be saved and keeps what can\'t, saying so; nothing is asked', async () => {

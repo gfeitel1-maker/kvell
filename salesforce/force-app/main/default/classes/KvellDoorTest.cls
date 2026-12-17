@@ -996,7 +996,7 @@ private class KvellDoorTest {
         }
         Kvell_Change__c kept = [SELECT Records__c FROM Kvell_Change__c ORDER BY CreatedDate DESC, Id DESC LIMIT 1];
         Map<String, Object> record = (Map<String, Object>) ((List<Object>) JSON.deserializeUntyped(kept.Records__c))[0];
-        Assert.areEqual('x' + seed.repeat(196) + '...', record.get('from'), '200 characters, never half an emoji');
+        Assert.areEqual('x' + seed.repeat(98) + '...', record.get('from'), '200 characters, never half an emoji');
     }
 
     // IMPORT-11: the most records an import sends at once (kvellImport's MOST_AT_ONCE), each a room with its age groups, is one save Salesforce takes.

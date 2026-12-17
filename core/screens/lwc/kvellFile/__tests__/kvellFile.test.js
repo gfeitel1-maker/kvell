@@ -280,14 +280,14 @@ describe('FILE-4 reading a Kvell file', () => {
         }
     });
 
-    test('FILE-4 a name\'s length is counted as Salesforce counts it: 80 emoji fit, 81 don\'t (confirmed on the org)', async () => {
+    test('FILE-4 a name\'s length is counted as Salesforce counts it: 40 emoji fit, 41 don\'t (confirmed on the org)', async () => {
         const smile = String.fromCodePoint(0x1f600);
-        expect(await broken((f) => (f.records.teachers[0].name = smile.repeat(81)))).toThrow(DAMAGED);
+        expect(await broken((f) => (f.records.teachers[0].name = smile.repeat(41)))).toThrow(DAMAGED);
         const file = copy((await saved()).file);
-        file.records.teachers[0].name = smile.repeat(80);
-        file.records.absences[0].reason = `${'a'.repeat(79)}${smile}`;
+        file.records.teachers[0].name = smile.repeat(40);
+        file.records.absences[0].reason = `${'a'.repeat(78)}${smile}`;
         const read = readFile(JSON.stringify(file));
-        expect([read.records.teachers[0].name === smile.repeat(80), read.records.absences[0].reason.endsWith(smile)]).toEqual([true, true]);
+        expect([read.records.teachers[0].name === smile.repeat(40), read.records.absences[0].reason.endsWith(smile)]).toEqual([true, true]);
     });
 
     // As the org was found to keep them: Salesforce takes each of these (a dry run, follow-up 11).
@@ -324,13 +324,13 @@ describe('FILE-4 reading a Kvell file', () => {
     test('FILE-4 an absence reason longer than an absence holds is left out of the center\'s list, and the open says so; the rest stay', async () => {
         const smile = String.fromCodePoint(0x1f600);
         const file = copy((await saved()).file);
-        file.records.center.absenceReasons = ['Sick', 'R'.repeat(81), smile.repeat(80), 'Family'];
+        file.records.center.absenceReasons = ['Sick', 'R'.repeat(81), smile.repeat(40), 'Family'];
         const read = readFile(JSON.stringify(file));
-        expect(read.records.center.absenceReasons).toEqual(['Sick', smile.repeat(80), 'Family']);
+        expect(read.records.center.absenceReasons).toEqual(['Sick', smile.repeat(40), 'Family']);
         const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
         const answer = await openFile(adapterOf(door), read, { name: 'New Example' });
         expect(answer.report.problems).toEqual(['1 absence reason was longer than an absence holds (80 characters) and was left out.']);
-        expect(door.records.centers[0].Absence_Reasons__c).toBe(['Sick', smile.repeat(80), 'Family'].join('\n'));
+        expect(door.records.centers[0].Absence_Reasons__c).toBe(['Sick', smile.repeat(40), 'Family'].join('\n'));
     });
 
     test('FILE-4 a damaged file is refused before the location is made: nothing is saved, and the admin is told in plain words', async () => {

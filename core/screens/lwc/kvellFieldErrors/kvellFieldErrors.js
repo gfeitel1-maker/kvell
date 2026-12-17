@@ -19,7 +19,7 @@
  *   emailError(text, limit)            -> '' | the one wording for an address too long for its field
  *                                         (`limit`: that field's Salesforce length) or not shaped as one
  *   lengthOf(text)                     -> how many characters, counted as Salesforce counts them: an
- *                                         emoji is one (JavaScript's .length counts it as two)
+ *                                         emoji is two, as JavaScript's .length counts it
  *   clip(text, max)                    -> the first `max` of those characters, never half an emoji
  *
  * Plain JavaScript with no Salesforce import.
@@ -122,7 +122,7 @@ export function emailError(text, limit) {
  * @returns {number}
  */
 export function lengthOf(text) {
-    return [...String(text ?? '')].length;
+    return String(text ?? '').length;
 }
 
 /**
@@ -131,7 +131,7 @@ export function lengthOf(text) {
  * @returns {string}
  */
 export function clip(text, max) {
-    const all = [...String(text ?? '')];
-    return all.length <= max ? String(text ?? '') : all.slice(0, max).join('');
+    const s = String(text ?? '');
+    return s.length <= max ? s : s.slice(0, /[\uD800-\uDBFF]/.test(s[max - 1]) ? max - 1 : max);
 }
 

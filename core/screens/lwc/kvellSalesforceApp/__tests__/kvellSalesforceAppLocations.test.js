@@ -1059,17 +1059,17 @@ describe('SETUP-98 adding a location', () => {
     };
     const error = (el) => setup(el).querySelector('#location-error, [id^="location-error"]')?.textContent;
 
-    // Rust-plan follow-up 17: checked on save, counted as Salesforce counts (an emoji is one).
-    test('SHOW-178 SETUP-98 a name over 80 characters is refused in words and nothing is added; 80 emoji are taken', async () => {
+    // Rust-plan follow-up 17: checked on save, counted as Salesforce counts (an emoji counts as two).
+    test('SHOW-178 SETUP-98 a name over 80 characters is refused in words and nothing is added; 40 emoji are taken', async () => {
         const el = await opened();
         await choose(el, 'maple');
         await start(el);
         const added = jest.fn();
         app(el).addEventListener('addlocation', added);
-        await add(el, '\u{1F331}'.repeat(81));
+        await add(el, '\u{1F331}'.repeat(41));
         expect([error(el), added.mock.calls.length]).toEqual(['Use 80 characters or fewer.', 0]);
-        await add(el, '\u{1F331}'.repeat(80));
-        expect(added.mock.calls.map((c) => c[0].detail.name)).toEqual(['\u{1F331}'.repeat(80)]);
+        await add(el, '\u{1F331}'.repeat(40));
+        expect(added.mock.calls.map((c) => c[0].detail.name)).toEqual(['\u{1F331}'.repeat(40)]);
     });
 
     test('SETUP-104 its name, then it is shown, Today saying Set up Kvell, with the last one\'s hours and time zone to start from', async () => {

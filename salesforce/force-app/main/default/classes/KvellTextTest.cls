@@ -1,24 +1,23 @@
-// SHOW-178: every cut to fit a field counts as Salesforce does, an emoji as one, and never splits
-// one (Apex's abbreviate cut one in half, saved as a broken character; probed on the org).
+// SHOW-178: every cut to fit a field never splits an emoji (Apex's abbreviate cut one in half, saved
+// as a broken character; probed on the org). Salesforce counts an emoji as two.
 @IsTest
 private class KvellTextTest {
-    static final String SEED = '🌱';
+    static final String SEED = '\uD83C\uDF31';
 
     @IsTest
     static void clipKeepsWholeCharacters() {
-        Assert.areEqual(SEED.repeat(255), KvellText.clip(SEED.repeat(300), 255), '255 emoji are 255 characters');
-        Assert.areEqual('x' + SEED.repeat(2), KvellText.clip('x' + SEED.repeat(3), 3), 'never half an emoji');
+        Assert.areEqual(SEED.repeat(127), KvellText.clip(SEED.repeat(300), 255), 'never half an emoji at the end');
+        Assert.areEqual('x' + SEED, KvellText.clip('x' + SEED.repeat(3), 3), 'a whole emoji is kept');
         Assert.areEqual('short', KvellText.clip('short', 255));
         Assert.isNull(KvellText.clip(null, 5));
-        Assert.areEqual(3, KvellText.lengthOf(SEED.repeat(3)));
+        Assert.areEqual(6, KvellText.lengthOf(SEED.repeat(3)));
     }
 
     @IsTest
-    static void shortenIsAbbreviateCountedAsSalesforceCounts() {
+    static void shortenIsAbbreviateWithoutHalfAnEmoji() {
         String cut = KvellText.shorten('x' + SEED.repeat(300), 255);
-        Assert.areEqual(255, KvellText.lengthOf(cut));
-        Assert.areEqual('x' + SEED.repeat(251) + '...', cut, 'never half an emoji before the dots');
-        Assert.areEqual(SEED.repeat(255), KvellText.shorten(SEED.repeat(255), 255), 'what fits is kept whole');
+        Assert.areEqual('x' + SEED.repeat(125) + '...', cut, 'never half an emoji before the dots');
+        Assert.areEqual(SEED.repeat(127), KvellText.shorten(SEED.repeat(127), 255), 'what fits is kept whole');
         Assert.areEqual('a'.repeat(300).abbreviate(255), KvellText.shorten('a'.repeat(300), 255), 'plain text as abbreviate does');
         Assert.isNull(KvellText.shorten(null, 255));
     }
@@ -30,6 +29,6 @@ private class KvellTextTest {
             Area__c = 'Setup', Action__c = 'Changed', Records__c = '[]');
         insert c;
         String back = [SELECT Label__c FROM Kvell_Change__c WHERE Id = :c.Id].Label__c;
-        Assert.areEqual('x' + SEED.repeat(251) + '...', back, 'saved with no broken character');
+        Assert.areEqual('x' + SEED.repeat(125) + '...', back, 'saved with no broken character');
     }
 }

@@ -33,8 +33,8 @@ The format and length every part keeps for a record's fields, as Salesforce's ob
 Kvell file is checked against one contract and refused the same way everywhere (`FIELD_LIMITS` in
 kvellFile; its test checks the table against the objects here). Only formats and lengths: a blank
 passes this check; which fields a record needs, and Salesforce's own validation rules, are the next
-section's. A text's length is counted as Salesforce counts it, each character once, an emoji too (an
-80-character name holds 80 emoji; tried on the org). The screens and the import that write these fields
+section's. A text's length is counted as Salesforce counts it, an emoji as two (an 80-character name
+holds 40 emoji; tried on the org). The screens and the import that write these fields
 keep the same limits.
 
 - **Text:** every record's name, a special day's label, an absence's or request's reason, a request's
