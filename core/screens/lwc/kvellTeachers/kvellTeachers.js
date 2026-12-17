@@ -198,6 +198,14 @@ export default class KvellTeachers extends LightningElement {
         /** @type {Changes} */
         const changes = { data: value };
         const teachers = value?.teachers ?? [];
+        // A block being dragged that the records no longer hold: the drag ends and its shading goes, said now
+        // rather than on the drop, so that pointer moves and drops nothing more (TEACH-44).
+        const drag = this.rowDrag;
+        if (drag && !(value?.usualBlocks ?? []).some((x) => x.id === drag.id)) {
+            this.rowDrag = null;
+            const { drop } = this.state;
+            if (drop) Object.assign(changes, { drop: null, status: `That block is no longer in the usual schedule. Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
+        }
         // A teacher or block that is no longer in the records can't be edited any more; say so rather than keep a stale form.
         const chosen = this.state.chosenId;
         const record = chosen && teachers.find((t) => t.id === chosen);
@@ -1273,8 +1281,7 @@ export default class KvellTeachers extends LightningElement {
         if (!drag || event.pointerId !== drag.pointerId) return;
         if (!drag.dragging && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_START_PX) return;
         drag.dragging = true;
-        // Not so if the records reloaded without it mid-drag, as dropBlock allows for; here it then fails
-        // reading its weekday (follow-up 41) (the cast).
+        // A drag starts only on a block in the records, and a reload without it ends the drag (set data) (the cast).
         const b = /** @type {UsualBlock} */ (this.blockById(drag.id));
         const copy = event.ctrlKey || event.metaKey;
         // The template is this component's shadow root; each day's section carries its number (the casts).
@@ -1304,12 +1311,8 @@ export default class KvellTeachers extends LightningElement {
         this.rowDrag = null;
         const { drop } = this.state;
         if (!drop) return;
-        const b = this.blockById(drop.id);
-        if (!b) {
-            // The block was removed while it was dragged (the records reloaded meanwhile).
-            this.update({ drop: null, status: `That block is no longer in the usual schedule. Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
-            return;
-        }
+        // A drop is shown only for a block in the records: a reload without it ends the drag (set data) (the cast).
+        const b = /** @type {UsualBlock} */ (this.blockById(drop.id));
         const plan = this.dropPlan(b, drop.day, drop.copy);
         if (!plan.ok) {
             this.update({ drop: null, status: `${plan.why} Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
@@ -1344,7 +1347,7 @@ export default class KvellTeachers extends LightningElement {
         return planChange(this.state.data, /** @type {DateText} */ (this.state.today), { action: copy ? 'copy' : 'move', blockId: b.id, to: { weekday: day, start: b.start, end: b.end } }, /** @type {DateText} */ (this.state.realToday));
     }
 
-    /** Pointer lost, or Escape while dragging: nothing is moved. */
+    /** Pointer lost (cancelled, or its capture lost), or Escape while dragging: nothing is moved. */
     cancelDrag() {
         if (!this.rowDrag) return;
         this.rowDrag = null;

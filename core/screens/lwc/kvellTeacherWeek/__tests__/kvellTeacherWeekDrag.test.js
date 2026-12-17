@@ -183,6 +183,52 @@ describe('dragging a usual block on a teacher\'s week', () => {
         expect(status(el)).toBe('');
     });
 
+    test('TEACH-40 a reload without the dragged block ends the drag: its preview goes, it says so, and that pointer moves and drops nothing more', async () => {
+        const el = render();
+        const saves = listen(el, 'save');
+        const thrown = [];
+        const caught = (e) => {
+            thrown.push(e.error);
+            e.preventDefault();
+        };
+        window.addEventListener('error', caught);
+        await drag(el, 'm1', { dy: 45, drop: false });
+        expect(preview(el)).not.toBeNull();
+        const data = center();
+        el.data = { ...data, usualBlocks: data.usualBlocks.filter((b) => b.id !== 'm1') };
+        await flush();
+        lay(el);
+        expect(preview(el)).toBeNull();
+        expect(status(el)).toBe('That block was changed elsewhere, so nothing was moved.');
+        // The same pointer, still held, over another block and let go there.
+        pointer(block(el, 'm3'), 'pointermove', { x: 230, y: 160 });
+        await flush();
+        expect(preview(el)).toBeNull();
+        pointer(block(el, 'm3'), 'pointerup', { x: 230, y: 160 });
+        await flush();
+        window.removeEventListener('error', caught);
+        expect(thrown).toEqual([]);
+        expect(status(el)).toBe('That block was changed elsewhere, so nothing was moved.');
+        expect(saves).not.toHaveBeenCalled();
+    });
+
+    test('TEACH-40 a lost pointer capture ends the drag: the preview goes, and that pointer moves and drops nothing more', async () => {
+        const el = render();
+        const saves = listen(el, 'save');
+        const node = await drag(el, 'm1', { dy: 45, drop: false });
+        expect(preview(el)).not.toBeNull();
+        pointer(node, 'lostpointercapture');
+        await flush();
+        expect(preview(el)).toBeNull();
+        pointer(node, 'pointermove', { y: 190 });
+        await flush();
+        expect(preview(el)).toBeNull();
+        pointer(node, 'pointerup', { y: 190 });
+        await flush();
+        expect(saves).not.toHaveBeenCalled();
+        expect(status(el)).toBe('');
+    });
+
     test('TEACH-40 a cover or an absence is never dragged; a block that ended before today is not a button', async () => {
         const el = render(awkwardCenter(), 'e');
         const saves = listen(el, 'save');

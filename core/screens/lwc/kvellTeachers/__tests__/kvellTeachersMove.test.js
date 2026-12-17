@@ -319,6 +319,51 @@ describe('dragging a block to another day on the usual schedule', () => {
         expect(saves).not.toHaveBeenCalled();
     });
 
+    test('TEACH-44 a reload without the dragged block ends the drag: its shading goes, it says so, and that pointer moves and drops nothing more', async () => {
+        const el = await render();
+        const saves = listen(el, 'save');
+        const thrown = [];
+        const caught = (e) => {
+            thrown.push(e.error);
+            e.preventDefault();
+        };
+        window.addEventListener('error', caught);
+        await drag(el, 'm1', 150, { drop: false });
+        expect($$(el, '.drop-note').length).toBe(1);
+        const data = center();
+        el.data = { ...data, usualBlocks: data.usualBlocks.filter((b) => b.id !== 'm1') };
+        await flush();
+        expect($$(el, '.drop-note').length).toBe(0);
+        expect(status(el)).toBe('That block is no longer in the usual schedule. Nothing was moved.');
+        // The same pointer, still held, over another block's row and let go there.
+        pointer(row(el, 'm3'), 'pointermove', { y: 250 });
+        await flush();
+        expect($$(el, '.drop-note').length).toBe(0);
+        pointer(row(el, 'm3'), 'pointerup', { y: 250 });
+        await flush();
+        window.removeEventListener('error', caught);
+        expect(thrown).toEqual([]);
+        expect(status(el)).toBe('That block is no longer in the usual schedule. Nothing was moved.');
+        expect(saves).not.toHaveBeenCalled();
+    });
+
+    test('TEACH-44 a lost pointer capture ends the drag: the shading goes, and that pointer moves and drops nothing more', async () => {
+        const el = await render();
+        const saves = listen(el, 'save');
+        const node = await drag(el, 'm1', 150, { drop: false });
+        expect($$(el, '.drop-note').length).toBe(1);
+        pointer(node, 'lostpointercapture');
+        await flush();
+        expect($$(el, '.drop-note').length).toBe(0);
+        pointer(row(el, 'm3'), 'pointermove', { y: 250 });
+        await flush();
+        expect($$(el, '.drop-note').length).toBe(0);
+        pointer(row(el, 'm3'), 'pointerup', { y: 250 });
+        await flush();
+        expect(saves).not.toHaveBeenCalled();
+        expect(status(el)).toBe('');
+    });
+
     test('TEACH-44 SHOW-134 a drop closes an open block form: a change finished there was saved already, one that can\'t be saved is kept and said', async () => {
         const el = await render();
         const saves = listen(el, 'save');

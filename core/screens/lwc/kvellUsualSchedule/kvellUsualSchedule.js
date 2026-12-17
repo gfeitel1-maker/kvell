@@ -71,9 +71,10 @@ export function planChange(data, today, intent, realToday = today) {
             return planSave(data, today, intent.teacherId, intent.block, when);
         case 'move':
         case 'copy':
-            // Teachers draws Move…, Copy… and Remove in the block's own row, and its drag lives on that row. A
-            // teacher's week closes its Move…/Copy… menu when a reload drops the block, and its drag lives on the
-            // block's segment. So one is there (the casts, here and below).
+            // Both screens end a drag when a reload drops its block (TEACH-40, TEACH-44). Teachers draws Move…,
+            // Copy… and Remove in the block's own row and closes its Move…/Copy… form then, unless that form's
+            // own change is still waiting; a teacher's week closes its Move…/Copy… menu then. So one is there,
+            // short of that waiting form (the casts, here and below).
             return planMove(data, today, /** @type {UsualBlock} */ (blockOf(data, intent.blockId)), intent.to, intent.action === 'copy', when);
         case 'remove':
             return planRemove(today, /** @type {UsualBlock} */ (blockOf(data, intent.blockId)), when);

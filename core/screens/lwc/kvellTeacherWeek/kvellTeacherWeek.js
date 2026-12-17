@@ -169,6 +169,12 @@ export default class KvellTeacherWeek extends LightningElement {
             this.menu = null;
             this.status = 'That block was changed elsewhere, so nothing was moved.';
         }
+        // A block being dragged that the records no longer hold: the drag ends and its preview goes, said
+        // now, so that pointer moves and drops nothing more (TEACH-40).
+        if (this.drag && !this.blockById(this.drag.blockId)) {
+            if (this.drag.dragging) this.status = `That block was changed elsewhere, so nothing was ${this.drag.copy ? 'copied' : 'moved'}.`;
+            this.drag = null;
+        }
     }
 
     /**
@@ -373,7 +379,8 @@ export default class KvellTeacherWeek extends LightningElement {
         const drag = this.drag;
         if (!drag || event.pointerId !== drag.pointerId) return;
         if (!drag.dragging && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_START_PX) return;
-        // A drag lives on its block's segment, drawn only while the block is in the records (the cast).
+        // A drag starts on its block's segment, drawn only while the block is in the records, and a reload
+        // without it ends the drag (set data) (the cast).
         const b = /** @type {UsualBlock} */ (this.blockById(drag.blockId));
         const length = toMinutes(b.end) - toMinutes(b.start);
         const moved = Math.round((event.clientY - drag.y) / PX_PER_MINUTE / SNAP_MINUTES) * SNAP_MINUTES;
@@ -438,12 +445,12 @@ export default class KvellTeacherWeek extends LightningElement {
             this.status = `${drag.refused} Nothing was ${verb}.`;
             return;
         }
-        // A drag lives on its block's segment, drawn only while the block is in the records, and once
-        // dragging it has where it goes and whether it copies (the casts).
+        // A reload without its block ends the drag (set data), so the block is in the records; once dragging
+        // it has where it goes and whether it copies (the casts).
         this.save(/** @type {UsualBlock} */ (this.blockById(drag.blockId)), /** @type {To} */ (drag.to), /** @type {boolean} */ (drag.copy), null); // a pointer drop leaves focus where it is
     }
 
-    /** Pointer lost, or Escape while dragging: nothing is moved. */
+    /** Pointer lost (cancelled, or its capture lost), or Escape while dragging: nothing is moved. */
     cancelDrag() {
         this.drag = null;
     }
