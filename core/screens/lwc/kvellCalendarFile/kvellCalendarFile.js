@@ -120,7 +120,9 @@ export function datesBetween(start, end) {
 function knownZone(name) {
     if (!name) return null;
     const cleaned = name.replace(/^\/+/, '').replace(/^"|"$/g, '');
-    const zone = WINDOWS_ZONES[cleaned.toLowerCase()] ?? cleaned;
+    // Only the Windows names listed; a name every object has (constructor) is no Windows name.
+    const windows = cleaned.toLowerCase();
+    const zone = Object.hasOwn(WINDOWS_ZONES, windows) ? WINDOWS_ZONES[windows] : cleaned;
     try {
         return new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone;
     } catch {
@@ -252,8 +254,9 @@ function readRule(value, zone) {
     if (freq === 'DAILY' && !others.length && !byDay.length) return { freq, interval, count, until, byDay: [] };
     if (freq === 'WEEKLY' && !others.length && plainDays) return { freq, interval, count, until, byDay: byDay.map((d) => BYDAY[d]) };
     if (freq === 'YEARLY' && !others.length && !byDay.length) return { freq, interval, count, until, byDay: [] };
-    // A rule with no FREQ looks up "undefined", which names no entry, so it reads "on a pattern".
-    const how = /** @type {Record<string, string>} */ ({ DAILY: 'every day', WEEKLY: 'every week', MONTHLY: 'every month', YEARLY: 'every year' })[/** @type {string} */ (freq)] ?? 'on a pattern';
+    // Only the four named; any other FREQ (none, HOURLY, constructor) reads "on a pattern".
+    const named = { DAILY: 'every day', WEEKLY: 'every week', MONTHLY: 'every month', YEARLY: 'every year' };
+    const how = freq !== undefined && Object.hasOwn(named, freq) ? /** @type {Record<string, string>} */ (named)[freq] : 'on a pattern';
     return { unread: `repeats ${how} in a way Kvell doesn't read` };
 }
 

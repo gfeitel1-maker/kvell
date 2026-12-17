@@ -56,6 +56,14 @@ describe('SETUP-44 reading an iCalendar file', () => {
         expect([a.startTime, b.startTime]).toEqual(['12:00', '12:00']);
     });
 
+    test('SETUP-44 a zone named like something every object has (constructor, __proto__) is a zone Kvell doesn\'t know', () => {
+        const [a, b] = readIcs(ics(
+            vevent('SUMMARY:A', 'DTSTART;TZID=constructor:20261204T120000'),
+            vevent('SUMMARY:B', 'DTSTART;TZID=__proto__:20261204T120000')
+        ), { zone: NY });
+        expect([a.startTime, b.startTime]).toEqual(['12:00', '12:00']);
+    });
+
     test('SETUP-44 the clocks changing is handled: a summer UTC time and a winter one both read as noon', () => {
         const [summer, winter] = readIcs(ics(
             vevent('SUMMARY:S', 'DTSTART:20260910T160000Z'),
@@ -140,6 +148,12 @@ describe('SETUP-44 reading an iCalendar file', () => {
         expect(eventDates(w, ...YEAR).unread).toBe("repeats every week in a way Kvell doesn't read");
         const [p] = readIcs(ics(vevent('SUMMARY:P', 'DTSTART;VALUE=DATE:20260915', 'RRULE:FREQ=HOURLY')));
         expect(p.rule.unread).toBe("repeats on a pattern in a way Kvell doesn't read");
+        // A FREQ named like something every object has is a pattern too, never code text.
+        const [c, t] = readIcs(ics(
+            vevent('SUMMARY:C', 'DTSTART;VALUE=DATE:20260915', 'RRULE:FREQ=constructor'),
+            vevent('SUMMARY:T', 'DTSTART;VALUE=DATE:20260915', 'RRULE:FREQ=toString')
+        ));
+        expect([c.rule.unread, t.rule.unread]).toEqual(["repeats on a pattern in a way Kvell doesn't read", "repeats on a pattern in a way Kvell doesn't read"]);
     });
 
     test('SETUP-44 a changed occurrence (RECURRENCE-ID) replaces that date of its repeating event', () => {
