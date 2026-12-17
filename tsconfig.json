@@ -242,6 +242,7 @@
         "core/types/*.d.ts",
         "core/screens/lwc/kvellRules/kvellRules.js",
         "core/screens/lwc/kvellRemoveLocation/kvellRemoveLocation.js",
+        "core/screens/lwc/kvellSheets/kvellSheets.js",
         "core/screens/lwc/kvellGrid/kvellGrid.js",
         "core/screens/lwc/kvellTimeOffPage/kvellTimeOffPage.js",
         "core/screens/lwc/kvellOverview/kvellOverview.js",

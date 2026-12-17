@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Reading and writing spreadsheets in the browser, with no outside library (spec 7, D24, D44).
  * Plain JavaScript with no Salesforce import, so the Windows version can reuse it.
@@ -15,6 +16,23 @@
  * is rows[n - 1], blank rows included, so a problem can name the row the admin sees. A workbook saved
  * with Excel's 1904 date system gives each sheet `date1904: true`, so a reader taking a plain number
  * as a date (one in a cell with no date format) counts it from 1904 (kvellDateTime's readDate).
+ */
+
+/**
+ * @typedef {string | number | boolean | null} Cell a cell as read: text, a number, a boolean, or null (empty)
+ * @typedef {Cell[]} Row
+ * @typedef {{ name: string, rows: Row[], date1904?: boolean }} Sheet a sheet as read
+ * @typedef {{ fileName: string, sheets: Sheet[] }} Spreadsheet a file as read
+ * @typedef {Map<string, () => Promise<Uint8Array>>} Files a zip's files, by name, each unzipped when asked for
+ * @typedef {{ inflate?: (data: Uint8Array) => Promise<Uint8Array> }} ReadOptions how raw deflate is unzipped
+ * @typedef {{ Id?: string, Target?: string, Type?: string, date1904?: string, name?: string, 'r:id'?: string, r?: string,
+ *   t?: string, s?: string, numFmtId?: string, formatCode?: string, ref?: string, [name: string]: string | undefined }} Attrs
+ *   an XML element's attributes (those a workbook's parts are read by named)
+ * @typedef {{ attrs: Attrs, body: string | null }} XmlElement
+ * @typedef {'date' | 'time' | 'datetime'} FormatKind
+ * @typedef {string | number | { time: string } | null | undefined} WriteCell a cell to write
+ * @typedef {{ name: string, columns: { header: WriteCell, width?: number }[], rows: WriteCell[][] }} WriteSheet a sheet to write
+ * @typedef {{ name: string, data: string | Uint8Array }} ZipFile
  */
 
 /** Something about the file itself, said in words an admin can act on. */
@@ -39,6 +57,9 @@ const TOO_MANY_ROWS = `has more than ${MAX_ROWS} rows. Check that it's the right
 /**
  * One UTF-8 character at `i`: [code point, bytes used], or null when the bytes there aren't UTF-8
  * (a stray continuation byte, a cut-short or overlong sequence, a surrogate, past U+10FFFF).
+ * @param {Uint8Array} bytes
+ * @param {number} i
+ * @returns {[number, number] | null}
  */
 function utf8At(bytes, i) {
     const b = bytes[i];
@@ -62,8 +83,24 @@ function utf8At(bytes, i) {
 /**
  * UTF-8 bytes to text. A byte that isn't part of a UTF-8 character becomes U+FFFD on its own, so the
  * bytes after it (a comma, a line break) are never swallowed. With `strict`, null instead.
+ * @overload
+ * @param {Uint8Array} bytes
+ * @param {{ strict?: false }} [options]
+ * @returns {string}
+ */
+/**
+ * @overload
+ * @param {Uint8Array} bytes
+ * @param {{ strict: boolean }} options
+ * @returns {string | null}
+ */
+/**
+ * @param {Uint8Array} bytes
+ * @param {{ strict?: boolean }} [options]
+ * @returns {string | null}
  */
 export function utf8Decode(bytes, { strict = false } = {}) {
+    /** @type {string[]} */
     const out = [];
     for (let i = 0; i < bytes.length; ) {
         const ch = utf8At(bytes, i);
@@ -81,13 +118,24 @@ const CP1252 = [
     0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178
 ];
 
+/**
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ */
 function cp1252Decode(bytes) {
+    /** @type {string[]} */
     const out = [];
     for (const b of bytes) out.push(String.fromCharCode(b >= 0x80 && b < 0xa0 ? CP1252[b - 0x80] : b));
     return out.join('');
 }
 
+/**
+ * @param {Uint8Array} bytes
+ * @param {boolean} littleEndian
+ * @returns {string}
+ */
 function utf16Decode(bytes, littleEndian) {
+    /** @type {string[]} */
     const out = [];
     for (let i = 0; i + 1 < bytes.length; i += 2) out.push(String.fromCharCode(littleEndian ? bytes[i] | (bytes[i + 1] << 8) : (bytes[i] << 8) | bytes[i + 1]));
     return out.join('');
@@ -98,6 +146,8 @@ function utf16Decode(bytes, littleEndian) {
  * by its byte-order mark, as Notepad's "Unicode" writes it), UTF-8 (with or without a byte-order
  * mark), else Windows-1252 (an older Excel's "CSV" or Notepad's "ANSI"). The byte-order mark is not
  * part of the text.
+ * @param {Uint8Array} bytes
+ * @returns {string}
  */
 export function decodeText(bytes) {
     if (bytes[0] === 0xff && bytes[1] === 0xfe) return utf16Decode(bytes.subarray(2), true);
@@ -106,11 +156,16 @@ export function decodeText(bytes) {
     return utf8Decode(body, { strict: true }) ?? cp1252Decode(body);
 }
 
-/** Text to UTF-8 bytes. */
+/**
+ * Text to UTF-8 bytes.
+ * @param {string} text
+ * @returns {Uint8Array}
+ */
 export function utf8Encode(text) {
+    /** @type {number[]} */
     const out = [];
     for (const ch of text) {
-        const c = ch.codePointAt(0);
+        const c = /** @type {number} */ (ch.codePointAt(0)); // a character always has one
         if (c < 0x80) out.push(c);
         else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
         else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
@@ -119,18 +174,27 @@ export function utf8Encode(text) {
     return Uint8Array.from(out);
 }
 
-/** Bytes as base64, for a download link. */
+/**
+ * Bytes as base64, for a download link.
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ */
 export function toBase64(bytes) {
     let binary = '';
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     return btoa(binary);
 }
 
-/** A chosen or dropped file's bytes (FileReader, which every browser Kvell runs in has). */
+/**
+ * A chosen or dropped file's bytes (FileReader, which every browser Kvell runs in has).
+ * @param {Blob} file
+ * @returns {Promise<Uint8Array>}
+ */
 export function fileBytes(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = () => resolve(new Uint8Array(reader.result ?? new ArrayBuffer(0)));
+        // Read as an ArrayBuffer (readAsArrayBuffer, below).
+        reader.onload = () => resolve(new Uint8Array(/** @type {ArrayBuffer | null} */ (reader.result) ?? new ArrayBuffer(0)));
         reader.onerror = () => reject(reader.error);
         reader.readAsArrayBuffer(file);
     });
@@ -138,14 +202,21 @@ export function fileBytes(file) {
 
 // ---------- zip ----------
 
-/** Unzips raw deflate with the browser's DecompressionStream. */
+/**
+ * Unzips raw deflate with the browser's DecompressionStream.
+ * @param {Uint8Array} data
+ * @returns {Promise<Uint8Array>}
+ */
 export async function inflateRaw(data) {
     if (typeof DecompressionStream === 'undefined') throw new SheetError(NO_UNZIP);
     const stream = new DecompressionStream('deflate-raw');
     const writer = stream.writable.getWriter();
     // A broken part fails the read below, which says so; the writer's own failure adds nothing.
-    Promise.all([writer.write(data), writer.close()]).catch(ignore);
+    // The cast only narrows TypeScript's byte-array types: write() is declared to take bytes over a plain
+    // ArrayBuffer, and Uint8Array's type also allows a shared one.
+    Promise.all([writer.write(/** @type {Uint8Array<ArrayBuffer>} */ (data)), writer.close()]).catch(ignore);
     const reader = stream.readable.getReader();
+    /** @type {Uint8Array[]} */
     const chunks = [];
     let total = 0;
     for (;;) {
@@ -161,6 +232,11 @@ export async function inflateRaw(data) {
 
 function ignore() {}
 
+/**
+ * @param {readonly Uint8Array[]} chunks
+ * @param {number} total
+ * @returns {Uint8Array}
+ */
 function join(chunks, total) {
     const out = new Uint8Array(total);
     let at = 0;
@@ -174,6 +250,9 @@ function join(chunks, total) {
 /**
  * The files in a zip, by name: each a function giving its bytes (unzipped only when asked for).
  * `inflate` unzips raw deflate; the browser's DecompressionStream by default.
+ * @param {Uint8Array} bytes
+ * @param {ReadOptions} [options]
+ * @returns {Files}
  */
 export function readZip(bytes, { inflate = inflateRaw } = {}) {
     const b = bytes;
@@ -188,6 +267,7 @@ export function readZip(bytes, { inflate = inflateRaw } = {}) {
     if (end < 0) throw new SheetError(NOT_READABLE);
     const count = dv.getUint16(end + 10, true);
     let at = dv.getUint32(end + 16, true);
+    /** @type {Files} */
     const files = new Map();
     for (let n = 0; n < count; n++) {
         if (at + 46 > b.length || dv.getUint32(at, true) !== 0x02014b50) throw new SheetError(NOT_READABLE);
@@ -215,23 +295,40 @@ export function readZip(bytes, { inflate = inflateRaw } = {}) {
 
 const ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 
+/**
+ * @param {string} text
+ * @returns {string}
+ */
 function unescapeXml(text) {
     return text
         .replace(/_x([0-9A-Fa-f]{4})_/g, (m, hex) => String.fromCharCode(parseInt(hex, 16)))
         .replace(/&(#[xX][0-9a-fA-F]+|#\d+|\w+);/g, (m, e) => {
-            if (e[0] !== '#') return ENTITIES[e] ?? m;
+            // Looked up as a plain object: a name it doesn't hold stays as written, but a name every object
+            // has (constructor, toString, ...) finds that instead (follow-up 19).
+            if (e[0] !== '#') return /** @type {Record<string, string>} */ (ENTITIES)[e] ?? m;
             return String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
         });
 }
 
+/**
+ * @param {string} tag
+ * @returns {Attrs}
+ */
 function attributes(tag) {
+    /** @type {Attrs} */
     const out = {};
     for (const m of tag.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) out[m[1].replace(/^\w+:/, (p) => (p === 'r:' ? 'r:' : ''))] = unescapeXml(m[2] ?? m[3]);
     return out;
 }
 
-/** Every element named `name` (with any namespace prefix): [{ attrs, body }]; body is null when self-closing. */
+/**
+ * Every element named `name` (with any namespace prefix): [{ attrs, body }]; body is null when self-closing.
+ * @param {string} xml
+ * @param {string} name
+ * @returns {XmlElement[]}
+ */
 function elements(xml, name) {
+    /** @type {XmlElement[]} */
     const out = [];
     const re = new RegExp(`<(?:[\\w.-]+:)?${name}(?=[\\s/>])([^>]*?)(/?)>`, 'g');
     let m;
@@ -250,7 +347,11 @@ function elements(xml, name) {
     return out;
 }
 
-/** The words of a string item or inline string: every <t>, leaving out phonetic guides. */
+/**
+ * The words of a string item or inline string: every <t>, leaving out phonetic guides.
+ * @param {string | null | undefined} body
+ * @returns {string}
+ */
 function textOf(body) {
     const plain = (body ?? '').replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, '');
     return elements(plain, 't').map((t) => unescapeXml(t.body ?? '')).join('');
@@ -261,7 +362,12 @@ function textOf(body) {
 const DATE_FORMATS = new Set([14, 15, 16, 17, 27, 28, 29, 30, 31, 34, 35, 36, 50, 51, 52, 53, 54, 57, 58]);
 const TIME_FORMATS = new Set([18, 19, 20, 21, 45, 46, 47]);
 
-/** 'date', 'time', 'datetime' or null, for a number format's id and code. */
+/**
+ * 'date', 'time', 'datetime' or null, for a number format's id and code.
+ * @param {number} id
+ * @param {string | null | undefined} [code]
+ * @returns {FormatKind | null}
+ */
 export function formatKind(id, code) {
     if (DATE_FORMATS.has(id)) return 'date';
     if (TIME_FORMATS.has(id)) return 'time';
@@ -276,9 +382,16 @@ export function formatKind(id, code) {
     return hasTime ? 'time' : null;
 }
 
+/** @type {(n: number) => string} */
 const pad = (n) => String(n).padStart(2, '0');
 
-/** An Excel serial number as text, by the kind of format the cell has. */
+/**
+ * An Excel serial number as text, by the kind of format the cell has.
+ * @param {number} serial
+ * @param {FormatKind} kind
+ * @param {boolean} [date1904]
+ * @returns {string}
+ */
 export function serialToText(serial, kind, date1904 = false) {
     let days = Math.floor(serial);
     let minutes = Math.round((serial - days) * 1440);
@@ -296,6 +409,10 @@ export function serialToText(serial, kind, date1904 = false) {
 
 // ---------- workbooks ----------
 
+/**
+ * @param {string} ref
+ * @returns {number}
+ */
 function columnIndex(ref) {
     const letters = /^[A-Z]+/i.exec(ref)?.[0].toUpperCase() ?? '';
     let n = 0;
@@ -303,10 +420,19 @@ function columnIndex(ref) {
     return n - 1;
 }
 
+/**
+ * @param {string} ref
+ * @returns {number}
+ */
 function rowIndex(ref) {
     return Number(/\d+$/.exec(ref)?.[0]) - 1;
 }
 
+/**
+ * @param {string} base
+ * @param {string} target
+ * @returns {string}
+ */
 function resolvePath(base, target) {
     if (target.startsWith('/')) return target.slice(1);
     const parts = base.split('/').slice(0, -1);
@@ -317,22 +443,42 @@ function resolvePath(base, target) {
     return parts.join('/');
 }
 
+/**
+ * @param {string} part
+ * @returns {string}
+ */
 function relsPath(part) {
     const i = part.lastIndexOf('/');
     return `${part.slice(0, i + 1)}_rels/${part.slice(i + 1)}.rels`;
 }
 
+/**
+ * @param {Files} files
+ * @param {string} name
+ * @returns {Promise<string | null>}
+ */
 async function text(files, name) {
     const get = files.get(name);
     return get ? utf8Decode(await get()) : null;
 }
 
+/**
+ * @param {Files} files
+ * @param {string} part
+ * @returns {Promise<Record<string, { target: string, type: string }>>}
+ */
 async function relationships(files, part) {
     const xml = (await text(files, relsPath(part))) ?? '';
-    return Object.fromEntries(elements(xml, 'Relationship').map((r) => [r.attrs.Id, { target: resolvePath(part, r.attrs.Target ?? ''), type: r.attrs.Type ?? '' }]));
+    // A relationship without an Id is filed under "undefined", where a sheet without an r:id then finds it (readXlsx).
+    return Object.fromEntries(elements(xml, 'Relationship').map((r) => [/** @type {string} */ (r.attrs.Id), { target: resolvePath(part, r.attrs.Target ?? ''), type: r.attrs.Type ?? '' }]));
 }
 
-/** An .xlsx workbook's sheets: [{ name, rows }], with `date1904: true` when it uses Excel's 1904 date system. */
+/**
+ * An .xlsx workbook's sheets: [{ name, rows }], with `date1904: true` when it uses Excel's 1904 date system.
+ * @param {Uint8Array} bytes
+ * @param {ReadOptions} [options]
+ * @returns {Promise<Sheet[]>}
+ */
 export async function readXlsx(bytes, options = {}) {
     const files = readZip(bytes, options);
     const top = await relationships(files, '');
@@ -341,12 +487,15 @@ export async function readXlsx(bytes, options = {}) {
     if (workbook === null) throw new SheetError(NOT_READABLE);
     const rels = await relationships(files, workbookPath);
     const date1904 = elements(workbook, 'workbookPr').some((p) => /^(1|true)$/.test(p.attrs.date1904 ?? ''));
+    /** @type {(type: string) => string | undefined} */
     const find = (type) => Object.values(rels).find((r) => r.type.endsWith(type))?.target;
     const strings = elements((await text(files, find('/sharedStrings') ?? 'xl/sharedStrings.xml')) ?? '', 'si').map((si) => textOf(si.body));
     const kinds = styleKinds((await text(files, find('/styles') ?? 'xl/styles.xml')) ?? '');
+    /** @type {Sheet[]} */
     const sheets = [];
     for (const sheet of elements(workbook, 'sheet')) {
-        const target = rels[sheet.attrs['r:id']]?.target;
+        // A missing r:id is looked up as "undefined", which finds a relationship without an Id if there is one (relationships).
+        const target = rels[/** @type {string} */ (sheet.attrs['r:id'])]?.target;
          
         const xml = target ? await text(files, target) : null;
         if (xml === null) continue; // a chart sheet or a sheet that isn't there: nothing to read
@@ -355,7 +504,11 @@ export async function readXlsx(bytes, options = {}) {
     return sheets;
 }
 
-/** For each cell style (by index), whether its number format is a date, a time or both. */
+/**
+ * For each cell style (by index), whether its number format is a date, a time or both.
+ * @param {string} xml
+ * @returns {(FormatKind | null)[]}
+ */
 function styleKinds(xml) {
     const codes = Object.fromEntries(elements(xml, 'numFmt').map((f) => [Number(f.attrs.numFmtId), f.attrs.formatCode]));
     const xfs = elements(xml, 'cellXfs')[0]?.body ?? '';
@@ -365,13 +518,22 @@ function styleKinds(xml) {
     });
 }
 
+/**
+ * @param {string} xml
+ * @param {readonly string[]} strings
+ * @param {readonly (FormatKind | null)[]} kinds
+ * @param {boolean} date1904
+ * @returns {Row[]}
+ */
 function readSheet(xml, strings, kinds, date1904) {
+    /** @type {Row[]} */
     const rows = [];
     let next = 0;
     for (const row of elements(xml, 'row')) {
         const r = row.attrs.r ? Number(row.attrs.r) - 1 : next;
         next = r + 1;
         if (r >= MAX_ROWS) throw new SheetError(`A sheet ${TOO_MANY_ROWS}`);
+        /** @type {(Cell | undefined)[]} */
         const cells = [];
         let col = 0;
         for (const c of elements(row.body ?? '', 'c')) {
@@ -386,6 +548,13 @@ function readSheet(xml, strings, kinds, date1904) {
     return rows;
 }
 
+/**
+ * @param {XmlElement} c
+ * @param {readonly string[]} strings
+ * @param {readonly (FormatKind | null)[]} kinds
+ * @param {boolean} date1904
+ * @returns {Cell}
+ */
 function cellValue(c, strings, kinds, date1904) {
     const type = c.attrs.t ?? 'n';
     const body = c.body ?? '';
@@ -404,7 +573,11 @@ function cellValue(c, strings, kinds, date1904) {
     return kind ? serialToText(n, kind, date1904) : n;
 }
 
-/** A date cell written as ISO text ("2026-12-07T07:30:00"), as Kvell writes dates and times. */
+/**
+ * A date cell written as ISO text ("2026-12-07T07:30:00"), as Kvell writes dates and times.
+ * @param {string} raw
+ * @returns {string}
+ */
 function isoText(raw) {
     const m = /^(\d{4}-\d{2}-\d{2})?T?(\d{2}:\d{2})?/.exec(raw);
     const date = m?.[1];
@@ -413,13 +586,21 @@ function isoText(raw) {
     return date ?? time ?? raw;
 }
 
+/**
+ * @param {ArrayLike<Cell | undefined>} cells
+ * @returns {Row}
+ */
 function trimEnd(cells) {
     const out = Array.from(cells, (c) => (c === undefined ? null : c));
     while (out.length && out[out.length - 1] === null) out.pop();
     return out;
 }
 
-/** Every cell a merged range covers takes its first cell's value. */
+/**
+ * Every cell a merged range covers takes its first cell's value.
+ * @param {Row[]} rows
+ * @param {string} ref
+ */
 function fillMerge(rows, ref) {
     const [a, b = a] = ref.split(':');
     const [r1, c1, r2, c2] = [rowIndex(a), columnIndex(a), rowIndex(b), columnIndex(b)];
@@ -439,12 +620,17 @@ function fillMerge(rows, ref) {
  * A .csv file's rows. Commas, semicolons or tabs, whichever the first line with anything on it uses
  * most outside quotes; quotes as Excel writes them. Blank lines stay as empty rows, so row n is
  * rows[n - 1].
+ * @param {string} source
+ * @returns {Row[]}
  */
 export function readCsv(source) {
     const csv = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source; // a byte-order mark, as Excel starts a UTF-8 .csv
     const first = (csv.split(/\r\n|\r|\n/).find((line) => line.trim()) ?? '').replace(/"[^"]*"/g, '');
-    const delimiter = [',', ';', '\t'].map((d) => [d, first.split(d).length]).sort((x, y) => y[1] - x[1])[0][0];
+    // Each a delimiter and its count (the cast).
+    const delimiter = [',', ';', '\t'].map((d) => /** @type {[string, number]} */ ([d, first.split(d).length])).sort((x, y) => y[1] - x[1])[0][0];
+    /** @type {Row[]} */
     const rows = [];
+    /** @type {Cell[]} */
     let row = [];
     let cell = '';
     let quoted = false;
@@ -482,6 +668,10 @@ export function readCsv(source) {
 /**
  * A spreadsheet file the admin chose: { fileName, sheets: [{ name, rows }] }. A .csv (or .tsv)
  * file is one sheet, named after the file. Anything else is refused with what to do instead.
+ * @param {string} fileName
+ * @param {Uint8Array} bytes
+ * @param {ReadOptions} [options]
+ * @returns {Promise<Spreadsheet>}
  */
 export async function readSpreadsheet(fileName, bytes, options = {}) {
     if (bytes.length > MAX_FILE) throw new SheetError("This file is larger than 5 MB. Check that it's the right one.");
@@ -495,7 +685,12 @@ export async function readSpreadsheet(fileName, bytes, options = {}) {
     throw new SheetError(OTHER_APP);
 }
 
-/** Whether a part named `name` (written in UTF-16, as an older Office container names its parts) is in the bytes. */
+/**
+ * Whether a part named `name` (written in UTF-16, as an older Office container names its parts) is in the bytes.
+ * @param {Uint8Array} bytes
+ * @param {string} name
+ * @returns {boolean}
+ */
 function holdsName(bytes, name) {
     const want = Array.from(name).flatMap((ch) => [ch.charCodeAt(0), 0]);
     outer: for (let i = 0; i + want.length <= bytes.length; i++) {
@@ -507,7 +702,12 @@ function holdsName(bytes, name) {
 
 // ---------- writing ----------
 
+/** @type {Uint32Array | undefined} */
 let crcTable;
+/**
+ * @param {Uint8Array} bytes
+ * @returns {number}
+ */
 function crc32(bytes) {
     if (!crcTable) {
         crcTable = new Uint32Array(256);
@@ -522,9 +722,15 @@ function crc32(bytes) {
     return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** A zip of the given files ([{ name, data }], data as text or bytes), stored without compression. */
+/**
+ * A zip of the given files ([{ name, data }], data as text or bytes), stored without compression.
+ * @param {readonly ZipFile[]} files
+ * @returns {Uint8Array}
+ */
 export function writeZip(files) {
+    /** @type {Uint8Array[]} */
     const parts = [];
+    /** @type {Uint8Array[]} */
     const central = [];
     let offset = 0;
     for (const f of files) {
@@ -571,8 +777,13 @@ export function writeZip(files) {
     return join(all, all.reduce((n, p) => n + p.length, 0));
 }
 
+/** @type {(s: unknown) => string} */
 const escapeXml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/**
+ * @param {number} index
+ * @returns {string}
+ */
 function columnName(index) {
     let n = index + 1;
     let out = '';
@@ -587,6 +798,8 @@ function columnName(index) {
 /**
  * A sheet's name as Excel allows: at most 31 characters, none of []:*?/\ . Cut by whole characters,
  * never half an emoji, and within 31 however Excel counts one (SHOW-178).
+ * @param {unknown} name
+ * @returns {string}
  */
 export function sheetName(name) {
     let fit = '';
@@ -601,6 +814,8 @@ export function sheetName(name) {
  * An .xlsx workbook: sheets [{ name, columns: [{ header, width }], rows: [[cell]] }], with the
  * header row in bold and kept in view. A cell is text, a number, or { time: "07:30" } (written as
  * Excel's own time, shown like 7:30 AM).
+ * @param {readonly WriteSheet[]} sheets
+ * @returns {Uint8Array}
  */
 export function writeWorkbook(sheets) {
     const files = [
@@ -635,7 +850,12 @@ export function writeWorkbook(sheets) {
     return writeZip(files);
 }
 
+/**
+ * @param {WriteSheet} sheet
+ * @returns {string}
+ */
 function sheetXml(sheet) {
+    /** @type {(value: WriteCell, r: number, c: number, style: number) => string} */
     const cell = (value, r, c, style) => {
         const ref = `${columnName(c)}${r}`;
         if (value === null || value === undefined || value === '') return '';
