@@ -917,7 +917,7 @@ export default class KvellLeave extends LightningElement {
         if (!this.req?.ed.draft || this.acceptWaiting(this.chosenId)) return;
         // A draft is there only on a request chosen.
         const id = /** @type {Id} */ (this.chosenId);
-        // `leaving` is one finish doesn't read: it holds a change refused and unchanged unless byHand (the cast lets it through).
+        // finish doesn't read `leaving` (the cast lets it through); finish itself holds a change refused and unchanged since, unless byHand.
         const out = finish(this.req, /** @type {import('c/kvellAutosave').FinishOptions} */ ({
             // The request's draft is its form (draft).
             check: (draft) => requestCheck(/** @type {RequestDraft} */ (draft), id, this.words, this.draftSearch),
@@ -925,7 +925,8 @@ export default class KvellLeave extends LightningElement {
             about: { id, prefix: 'request', key: this.requestKey(id) },
             prefix: 'request',
             name: requestName(this.chosenRequest, this.teachers),
-            // A change held (refused, or changed elsewhere too) goes again only by a new edit or Try again (SHOW-134).
+            // Changes nothing: finish doesn't read it. A change held (refused, or changed elsewhere too) goes again only by a new edit or
+            // Try again (SHOW-134), which finish does itself through byHand.
             leaving,
             byHand: submit
         }));
@@ -1841,8 +1842,8 @@ export default class KvellLeave extends LightningElement {
      * Record absence: a new absence is made only when "Record absence" is pressed (`submit`, as Enter
      * does), since it changes the day's coverage and drafts messages (LEAVE-16); a form filled in for
      * the admin counts as filled. Once recorded, a finished change to it saves (SHOW-134), one save at
-     * a time. `submit` (and Try again) moves focus to the first field in error; `leaving` never sends
-     * again a change just refused and unchanged since.
+     * a time. `submit` (and Try again) moves focus to the first field in error. A change just refused and
+     * unchanged since is never sent again unless by hand (finish's byHand); `leaving` is passed on but changes nothing.
      * @param {Finishing} [finishing]
      */
     finishRecord({ submit = false, leaving = false } = {}) {
@@ -1853,7 +1854,7 @@ export default class KvellLeave extends LightningElement {
         const f = /** @type {AbsenceForm} */ (st.ed.draft);
         if (submit && !this.editingId && !hasChanges(st.ed)) st = { ...st, ed: { ...st.ed, baseline: {} } };
         const what = absenceWhat(f, this.teachers);
-        // `leaving` is one finish doesn't read: it holds a change refused and unchanged unless byHand (the cast lets it through).
+        // finish doesn't read `leaving` (the cast lets it through); finish itself holds a change refused and unchanged since, unless byHand.
         const out = finish(st, /** @type {import('c/kvellAutosave').FinishOptions} */ ({
             // Record absence's draft is its form.
             check: (draft) => this.recordCheck(/** @type {AbsenceForm} */ (draft)),
