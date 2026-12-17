@@ -52,6 +52,17 @@ const HELD = {
 const WORDING_NAMES = { change: 'a change', update: 'another change, after one was sent', back: 'a day back to how it was' };
 
 /**
+ * What a kind of Kvell's drafts is about. A missing kind, or one Kvell doesn't know whatever its name
+ * (`constructor`), finds no name, so the fallback is said (follow-up 42).
+ * @param {unknown} kind
+ * @param {CenterWords | undefined} words
+ * @returns {string}
+ */
+function wordingName(kind, words) {
+    return typeof kind === 'string' && Object.hasOwn(WORDING_NAMES, kind) ? WORDING_NAMES[kind] : `a ${word('message', words)}`;
+}
+
+/**
  * HIST-20: what the center's ready-made messages are called, in its words: "ready-made messages".
  * @param {CenterWords | undefined} words
  * @param {boolean} [plural]
@@ -146,8 +157,7 @@ export function recordName(part, data) {
             return "the center's settings";
         case 'messageTemplate':
             if (r.kind === 'own') return r.name?.trim() || `the ${readyMade(words, false)}`;
-            // A missing kind finds no name, so the fallback is said.
-            return `Kvell's wording for ${WORDING_NAMES[/** @type {string} */ (r.kind)] ?? `a ${word('message', words)}`}`;
+            return `Kvell's wording for ${wordingName(r.kind, words)}`;
         default:
             return r.name?.trim() || `the ${word(part.kind, words)}`;
     }
@@ -229,8 +239,7 @@ function partLabel(part, data) {
                 if (verb === 'Added') return `Added a ${readyMade(words, false)}, ${recordName(part, data)}`;
                 return `${verb} the ${readyMade(words, false)} ${recordName(part, data)}`;
             }
-            // A missing kind finds no name, so the fallback is said.
-            const about = WORDING_NAMES[/** @type {string} */ (r.kind)] ?? `a ${word('message', words)}`;
+            const about = wordingName(r.kind, words);
             if (verb === 'Removed') return `Put back Kvell's wording for ${word('messages', words)} about ${about}`;
             return `Changed the wording of ${word('messages', words)} about ${about}`;
         }
@@ -395,10 +404,11 @@ export function noticeOf(entries, me, words) {
     return [...byWho].map(([who, counts]) => {
         const said = [...counts].map(([key, n]) => {
             const [area, action] = key.split('|');
-            const noun = NOTICE_NOUNS[area];
+            // An area or action Kvell doesn't know, whatever its name (`constructor`), finds nothing (follow-up 42).
+            const noun = Object.hasOwn(NOTICE_NOUNS, area) ? NOTICE_NOUNS[area] : undefined;
             const changes = n === 1 ? 'change' : 'changes';
             if (!noun) return area === 'Setup' ? `${n} ${changes} to setup` : `${n} other ${changes}`;
-            const verb = area === 'Absences' && action === 'Added' ? 'recorded' : NOTICE_VERBS[action] ?? 'changed';
+            const verb = area === 'Absences' && action === 'Added' ? 'recorded' : (Object.hasOwn(NOTICE_VERBS, action) ? NOTICE_VERBS[action] : 'changed');
             return `${count(n, noun, words)} ${verb}`;
         });
         return `${who}: ${said.join(', ')}.`;

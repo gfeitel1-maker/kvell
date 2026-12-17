@@ -25,6 +25,18 @@ import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
  * as a problem (a weekday that isn't a day, a time with seconds, two records with one id).
  */
 
+/**
+ * A table's own entry for `key`: a value Kvell doesn't know, whatever its name (`constructor`,
+ * `toString`), finds nothing, never something every object has (DATA-2, follow-up 42).
+ * @template T
+ * @param {Readonly<Record<string, T>>} table
+ * @param {string | number} key
+ * @returns {T | undefined}
+ */
+function own(table, key) {
+    return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
 /** @type {Record<string, number>} */
 const WEEKDAYS = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
 /** @type {Record<string, string>} */
@@ -49,9 +61,8 @@ const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Re
 // Messages to teachers (R18, R19): the channel picklists' values, and a message's status and kind.
 /** @type {Record<string, string>} */
 const CHANNELS = { 'Salesforce Email': 'email', Copy: 'copy', Outlook: 'outlook', Vonage: 'vonage', Teams: 'teams' };
-// A channel is looked up only by the table's own names, so one like `constructor` stays as it is (DATA-9, follow-up 42).
 /** @type {(c: string) => string} */
-const channelKey = (c) => (Object.hasOwn(CHANNELS, c) ? CHANNELS[c] : c);
+const channelKey = (c) => own(CHANNELS, c) ?? c;
 /** @type {Record<string, string>} */
 const MESSAGE_STATUSES = { Draft: 'draft', Sent: 'sent', Failed: 'failed', Discarded: 'discarded' };
 /** @type {Record<string, string>} */
@@ -131,7 +142,7 @@ export function toCenterData(raw = {}) {
         teachers: list('teachers').map((t) => ({
             id: t.Id,
             name: t.Name,
-            role: ROLES[t.Role__c] ?? t.Role__c,
+            role: own(ROLES, t.Role__c) ?? t.Role__c,
             active: t.Active__c,
             // R5, DATA-44 (D153): the first day they count as inactive, for one not returning at a new school year.
             inactiveFrom: t.Inactive_From__c ?? null,
@@ -143,7 +154,7 @@ export function toCenterData(raw = {}) {
         usualBlocks: list('usualBlocks').map((b) => ({
             id: b.Id,
             teacherId: b.Teacher__c,
-            kind: KINDS[b.Kind__c] ?? b.Kind__c,
+            kind: own(KINDS, b.Kind__c) ?? b.Kind__c,
             roomId: b.Room__c,
             weekday: weekdayNumber(b.Weekday__c),
             start: wallClock(b.Start_Time__c),
@@ -151,7 +162,7 @@ export function toCenterData(raw = {}) {
             effectiveFrom: b.Effective_From__c,
             effectiveUntil: b.Effective_Until__c,
             // R36, DATA-42 (D154, D163): how it repeats (blank is every week) and the chosen dates.
-            repeats: REPEATS[b.Repeats__c] ?? RETIRED_REPEATS[b.Repeats__c] ?? b.Repeats__c ?? 'weekly',
+            repeats: own(REPEATS, b.Repeats__c) ?? own(RETIRED_REPEATS, b.Repeats__c) ?? b.Repeats__c ?? 'weekly',
             dates: datesOf(b.Dates__c)
         })),
         // The reason travels only for the absences table; the rules never read it (D25).
@@ -216,12 +227,12 @@ export function toCenterData(raw = {}) {
         requests: list('requests').map((r) => ({
             id: r.Id,
             teacherId: r.Teacher__c,
-            source: SOURCES[r.Source__c] ?? r.Source__c,
-            kind: REQUEST_KINDS[r.Kind__c] ?? r.Kind__c,
+            source: own(SOURCES, r.Source__c) ?? r.Source__c,
+            kind: own(REQUEST_KINDS, r.Kind__c) ?? r.Kind__c,
             // DATA-28 (D99): the center's own reason, held in the Kind field (a text field labelled Reason) as
             // its name, exactly as it is; an old Sick, Vacation or Other comes as it was, for Time off to map.
             reason: r.Kind__c ?? null,
-            status: STATUSES[r.Status__c] ?? r.Status__c,
+            status: own(STATUSES, r.Status__c) ?? r.Status__c,
             text: r.Text__c,
             from: r.From__c,
             startDate: r.Start_Date__c,
@@ -246,9 +257,9 @@ export function toCenterData(raw = {}) {
             body: m.Body__c ?? '',
             kvellText: m.Kvell_Text__c ?? '',
             before: m.Before__c ?? '',
-            status: MESSAGE_STATUSES[m.Status__c] ?? m.Status__c,
+            status: own(MESSAGE_STATUSES, m.Status__c) ?? m.Status__c,
             channel: channelKey(m.Channel__c) ?? null,
-            kind: MESSAGE_KINDS[m.Kind__c] ?? m.Kind__c ?? 'new',
+            kind: own(MESSAGE_KINDS, m.Kind__c) ?? m.Kind__c ?? 'new',
             edited: m.Edited__c === true,
             // Who saved their own text, so To send can name them when two admins work (MSG-31).
             editedBy: m.Edited_By__c,
@@ -263,7 +274,7 @@ export function toCenterData(raw = {}) {
         messageTemplates: list('messageTemplates').map((t) => ({
             id: t.Id,
             name: t.Name ?? '',
-            kind: TEMPLATE_KINDS[t.Kind__c] ?? t.Kind__c,
+            kind: own(TEMPLATE_KINDS, t.Kind__c) ?? t.Kind__c,
             subject: t.Subject__c ?? '',
             body: t.Body__c ?? '',
             fields: (t.Fields__c ?? '').split('\n').map((/** @type {string} */ f) => f.trim()).filter(Boolean)
@@ -293,7 +304,7 @@ export function toCenterData(raw = {}) {
  * @returns {number | string}
  */
 function weekdayNumber(value) {
-    return WEEKDAYS[value] ?? value;
+    return own(WEEKDAYS, value) ?? value;
 }
 
 /**
@@ -364,7 +375,7 @@ const MESSAGE_STATUS_NAMES = invert(MESSAGE_STATUSES);
 const MESSAGE_KIND_NAMES = invert(MESSAGE_KINDS);
 const TEMPLATE_KIND_NAMES = invert(TEMPLATE_KINDS);
 /** @type {(c: string) => string} */
-const channelName = (c) => (Object.hasOwn(CHANNEL_NAMES, c) ? CHANNEL_NAMES[c] : c);
+const channelName = (c) => own(CHANNEL_NAMES, c) ?? c;
 
 /**
  * "HH:MM" as a Salesforce Time value; blank clears it.
@@ -380,7 +391,7 @@ function toTime(value) {
 const FIELDS = {
     center: {
         name: ['Name'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
-        openWeekdays: ['Open_Weekdays__c', (days) => days.map((/** @type {number} */ d) => WEEKDAY_NAMES[d] ?? d).join(';')],
+        openWeekdays: ['Open_Weekdays__c', (days) => days.map((/** @type {number} */ d) => own(WEEKDAY_NAMES, d) ?? d).join(';')],
         timeZone: ['Time_Zone__c'], words: ['Words__c', (w) => JSON.stringify(w)],
         absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null,
         channels: ['Channels__c', (list) => list.map(channelName).join(';')], defaultChannel: ['Default_Channel__c', channelName],
@@ -394,14 +405,14 @@ const FIELDS = {
         openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime]
     },
     teacher: {
-        name: ['Name'], role: ['Role__c', (r) => ROLE_NAMES[r] ?? r], active: ['Active__c'], inactiveFrom: ['Inactive_From__c', (v) => v || null],
+        name: ['Name'], role: ['Role__c', (r) => own(ROLE_NAMES, r) ?? r], active: ['Active__c'], inactiveFrom: ['Inactive_From__c', (v) => v || null],
         qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c'], preferredChannel: ['Preferred_Channel__c', channelName]
     },
     usualBlock: {
-        teacherId: ['Teacher__c'], kind: ['Kind__c', (k) => KIND_NAMES[k] ?? k], roomId: ['Room__c'],
-        weekday: ['Weekday__c', (d) => WEEKDAY_NAMES[d] ?? d], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
+        teacherId: ['Teacher__c'], kind: ['Kind__c', (k) => own(KIND_NAMES, k) ?? k], roomId: ['Room__c'],
+        weekday: ['Weekday__c', (d) => own(WEEKDAY_NAMES, d) ?? d], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         effectiveFrom: ['Effective_From__c'], effectiveUntil: ['Effective_Until__c'],
-        repeats: ['Repeats__c', (r) => REPEAT_NAMES[r] ?? r],
+        repeats: ['Repeats__c', (r) => own(REPEAT_NAMES, r) ?? r],
         dates: ['Dates__c', (list) => (datesOf(Array.isArray(list) ? list.join(',') : list).join(',') || null)]
     },
     absence: {
@@ -428,9 +439,9 @@ const FIELDS = {
         fromCalendar: ['From_Calendar__c']
     },
     request: {
-        teacherId: ['Teacher__c'], source: ['Source__c', (s) => SOURCE_NAMES[s] ?? s], kind: ['Kind__c', (k) => REQUEST_KIND_NAMES[k] ?? k],
+        teacherId: ['Teacher__c'], source: ['Source__c', (s) => own(SOURCE_NAMES, s) ?? s], kind: ['Kind__c', (k) => own(REQUEST_KIND_NAMES, k) ?? k],
         reason: ['Kind__c'],
-        status: ['Status__c', (s) => STATUS_NAMES[s] ?? s], text: ['Text__c'], from: ['From__c'],
+        status: ['Status__c', (s) => own(STATUS_NAMES, s) ?? s], text: ['Text__c'], from: ['From__c'],
         startDate: ['Start_Date__c'], endDate: ['End_Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         checked: ['Checked__c'], replacesId: ['Replaces__c'], separate: ['Separate__c']
     },
@@ -439,12 +450,12 @@ const FIELDS = {
     // Who sent it and when are Salesforce's to record (KvellController.sendMessages), never written here.
     message: {
         teacherId: ['Teacher__c'], date: ['Date__c'], subject: ['Subject__c'], body: ['Body__c'], kvellText: ['Kvell_Text__c'], before: ['Before__c'],
-        status: ['Status__c', (s) => MESSAGE_STATUS_NAMES[s] ?? s], channel: ['Channel__c', channelName], kind: ['Kind__c', (k) => MESSAGE_KIND_NAMES[k] ?? k],
+        status: ['Status__c', (s) => own(MESSAGE_STATUS_NAMES, s) ?? s], channel: ['Channel__c', channelName], kind: ['Kind__c', (k) => own(MESSAGE_KIND_NAMES, k) ?? k],
         edited: ['Edited__c'], editedBy: ['Edited_By__c'], changedSinceEdit: ['Changed_Since_Edit__c'], result: ['Result__c']
     },
     // DATA-38 (D116): a message's wording; its own fill-in fields are kept one per line.
     messageTemplate: {
-        name: ['Name'], kind: ['Kind__c', (k) => TEMPLATE_KIND_NAMES[k] ?? k], subject: ['Subject__c', (v) => v || null], body: ['Body__c'],
+        name: ['Name'], kind: ['Kind__c', (k) => own(TEMPLATE_KIND_NAMES, k) ?? k], subject: ['Subject__c', (v) => v || null], body: ['Body__c'],
         fields: ['Fields__c', (list) => (list.length ? list.join('\n') : null)]
     },
     // SETUP-155 (D158): an event a school-calendar file added days for, in one school year.
@@ -466,17 +477,17 @@ const FIELDS = {
  * @returns {{ apiName: string, fields: Record<string, unknown> }}
  */
 export function toRecordFields(kind, record) {
-    const map = FIELDS[kind];
+    const map = own(FIELDS, kind);
     if (!map) throw new Error(`Not a kind Kvell saves: ${kind}`);
     /** @type {Record<string, unknown>} */
     const fields = record.id ? { Id: record.id } : {};
     for (const [key, value] of Object.entries(record)) {
-        const target = map[key];
+        const target = own(map, key);
         if (!target || value === undefined) continue;
         const [name, write] = target;
         fields[name] = value === null || !write ? value : write(value);
     }
-    return { apiName: API_NAMES[kind], fields };
+    return { apiName: /** @type {string} */ (own(API_NAMES, kind)), fields };
 }
 
 /**
@@ -485,7 +496,7 @@ export function toRecordFields(kind, record) {
  * @returns {string | undefined}
  */
 export function apiNameOf(kind) {
-    return API_NAMES[kind];
+    return own(API_NAMES, kind);
 }
 
 // ---------- Kvell's one door for changes (HIST) ----------
@@ -537,7 +548,8 @@ export function toDoorSteps(change, data) {
             steps.push({ op: 'delete', o: apiNameOf(part.kind), id: part.id, name, ...from });
             return;
         }
-        const [linkKey, linkKind] = LINK_KINDS[part.kind] ?? [];
+        // Typed as before: a kind with no links destructures nothing under `undefined` (the cast).
+        const [linkKey, linkKind] = /** @type {[string, string]} */ (own(LINK_KINDS, part.kind) ?? []);
         const { [linkKey]: wanted, ...rest } = part.record ?? {};
         const { apiName, fields } = toRecordFields(part.kind, rest);
         const { Id: id, ...values } = fields;
@@ -569,7 +581,7 @@ export function undoneAsChange(touched, after) {
             changes.push(t.op === 'delete' ? { type: 'removeRecord', kind: 'specialDay', id: t.id } : { type: 'saveRecord', kind: 'specialDay', record: /** @type {Fields} */ (day ?? { id: t.id }) });
             continue;
         }
-        const back = BACK[t.o];
+        const back = own(BACK, t.o);
         if (!back) continue;
         if (t.op === 'delete') changes.push({ type: 'removeRecord', kind: back[0], id: t.id });
         // back[1] names one of toCenterData's lists, which holds the one record read just here.

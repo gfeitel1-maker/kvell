@@ -126,6 +126,47 @@ describe('Salesforce records to rules input', () => {
         expect(toRecordFields('teacher', { role: 'principal' }).fields.Role__c).toBe('principal');
     });
 
+    // Follow-up 42: every table kvellRecords reads or writes a picklist by looks up only its own names.
+    const ODD = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__'];
+
+    test.each(ODD)('DATA-2 a value named like something every object has (%s) is read as it came, from every picklist', (odd) => {
+        const raw = records();
+        Object.assign(raw.centers[0], { Channels__c: `Copy;${odd}`, Default_Channel__c: odd });
+        Object.assign(raw.teachers[0], { Role__c: odd, Preferred_Channel__c: odd });
+        Object.assign(raw.usualBlocks[0], { Kind__c: odd, Weekday__c: odd, Repeats__c: odd });
+        Object.assign(raw.requests[0], { Source__c: odd, Kind__c: odd, Status__c: odd });
+        raw.messages = [{ Id: 'm1', Teacher__c: 't1', Status__c: odd, Kind__c: odd, Channel__c: odd }];
+        raw.messageTemplates = [{ Id: 'k1', Name: 'Hello', Kind__c: odd }];
+        const data = toCenterData(raw);
+        const read = [
+            data.center.channels[1], data.center.defaultChannel, data.teachers[0].role, data.teachers[0].preferredChannel,
+            data.usualBlocks[0].kind, data.usualBlocks[0].weekday, data.usualBlocks[0].repeats,
+            data.requests[0].source, data.requests[0].kind, data.requests[0].status,
+            data.messages[0].status, data.messages[0].kind, data.messages[0].channel, data.messageTemplates[0].kind
+        ];
+        expect(read).toEqual(read.map(() => odd));
+    });
+
+    test.each(ODD)('DATA-2 a value named like something every object has (%s) is written back as it is, to every picklist', (odd) => {
+        const written = {
+            center: [{ channels: ['copy', odd], defaultChannel: odd, openWeekdays: [1, odd] }, { Channels__c: `Copy;${odd}`, Default_Channel__c: odd, Open_Weekdays__c: `Monday;${odd}` }],
+            teacher: [{ role: odd, preferredChannel: odd }, { Role__c: odd, Preferred_Channel__c: odd }],
+            usualBlock: [{ kind: odd, weekday: odd, repeats: odd }, { Kind__c: odd, Weekday__c: odd, Repeats__c: odd }],
+            request: [{ source: odd, kind: odd, status: odd }, { Source__c: odd, Kind__c: odd, Status__c: odd }],
+            message: [{ status: odd, kind: odd, channel: odd }, { Status__c: odd, Kind__c: odd, Channel__c: odd }],
+            messageTemplate: [{ kind: odd }, { Kind__c: odd }]
+        };
+        for (const [kind, [record, fields]] of Object.entries(written)) expect([kind, toRecordFields(kind, record).fields]).toEqual([kind, fields]);
+    });
+
+    test('DATA-6 a kind or a field named like something every object has is not one Kvell saves (follow-up 42)', () => {
+        for (const odd of ODD) {
+            expect(() => toRecordFields(odd, {})).toThrow(`Not a kind Kvell saves: ${odd}`);
+            expect(apiNameOf(odd)).toBeUndefined();
+        }
+        expect(toRecordFields('teacher', { name: 'Ana', constructor: 'x', toString: 'y', valueOf: 'z' })).toEqual({ apiName: 'Kvell_Teacher__c', fields: { Name: 'Ana' } });
+    });
+
     test('DATA-3 a Salesforce time in any of the forms it arrives in', () => {
         expect(wallClock('07:30:00.000Z')).toBe('07:30');
         expect(wallClock('07:30:00')).toBe('07:30');
@@ -209,7 +250,7 @@ describe('DATA-9 messages to teachers and the center\'s channels are read and wr
         expect(toRecordFields('message', { status: 'held', channel: 'fax' }).fields).toEqual({ Status__c: 'held', Channel__c: 'fax' });
     });
 
-    test('DATA-9 a channel named like something every object has stays as it is, read or written (follow-up 42)', () => {
+    test('DATA-2 a channel named like something every object has stays as it is, read or written (follow-up 42)', () => {
         const raw = records();
         raw.centers[0].Channels__c = 'Copy;constructor;toString';
         raw.centers[0].Default_Channel__c = '__proto__';
