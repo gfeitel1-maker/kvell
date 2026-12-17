@@ -43,6 +43,8 @@ test('a change of one character in the code is caught', () => {
 
 test('brackets around the left side of = are code: they change the name a function gets', () => {
     assert.equal(sameCode('let x; x = function () {};', 'let x; (x) = function () {};'), false);
+    assert.equal(sameCode('let a; [a = function () {}] = [];', 'let a; [(a) = function () {}] = [];'), false);
+    assert.equal(sameCode('let a; ({ b: a = () => 1 } = {});', 'let a; ({ b: (a) = () => 1 } = {});'), false);
     assert.equal(sameCode('let x; x = () => 1;', 'let x; x = /** @type {() => number} */ (() => 1);'), true);
 });
 
@@ -99,6 +101,16 @@ test('run from a folder with a space: comments pass; a rename, an odd file name 
         r = change(() => writeFileSync(join(repo, 'pkg', 'lwc', 'a', 'é.js'), 'export const e = 2;\n'));
         assert.equal(r.status, 1, r.stdout);
         assert.match(r.stdout, /code changed: pkg\/lwc\/a\/é\.js/);
+
+        r = change(() => {
+            writeFileSync(join(repo, 'sfdx-project.json'), JSON.stringify({ packageDirectories: [{ path: './pkg/' }] }));
+            g('add', '-A');
+            g('commit', '-q', '-m', 'a folder written as ./pkg/');
+            g('branch', '-f', 'base');
+            writeFileSync(join(repo, 'pkg', 'lwc', 'a', 'a.js'), 'export const a = 3;\n');
+        });
+        assert.equal(r.status, 1, r.stdout);
+        assert.match(r.stdout, /code changed: pkg\/lwc\/a\/a\.js/);
 
         r = change(() => writeFileSync(join(repo, '.forceignore'), ''));
         assert.equal(r.status, 1, r.stdout);

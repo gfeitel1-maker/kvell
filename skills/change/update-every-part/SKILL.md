@@ -68,10 +68,11 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      request if you can't deploy.
 
    Write what you opened and what you saw on the pull request; a part not opened is said as not opened.
-6. **Check Salesforce itself** when anything under `salesforce/force-app/` or `core/screens/` changed:
+6. **Check Salesforce itself** when anything Salesforce deploys changed (the folders in `sfdx-project.json`, it or a `.forceignore`):
    [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) step 2, the dry run, against the
-   builders' org. It needs that org's sign-in; if it can't be run, say so. A change that is comments
-   only there shows it with [type-a-screen](../type-a-screen/SKILL.md)'s `same-code.mjs` instead.
+   builders' org. It needs that org's sign-in; if it can't be run, say so. A typing batch shows it is
+   comments only with [type-a-screen](../type-a-screen/SKILL.md)'s `same-code.mjs` instead (step 6
+   there: on the latest commit, against a freshly fetched main).
 7. **Report part by part:** for each of the four, "changed and checked", "not affected", or "not
    carried yet, written in its sheet". Say which checks ran and which didn't. A check not run is never
    called a pass.

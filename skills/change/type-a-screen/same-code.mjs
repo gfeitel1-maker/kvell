@@ -15,20 +15,21 @@
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { posix } from 'node:path';
 import process from 'node:process';
 import { log } from 'node:console';
 import { parseSync } from '@babel/core';
 
 const DROPPED = new Set(['start', 'end', 'loc', 'range', 'extra', 'leadingComments', 'trailingComments', 'innerComments', 'comments']);
 
-/** Brackets around the left side of `=` change a function's name (`x = function () {}` names it x), so they are kept. */
+/** Brackets around the left side of `=` (a default in destructuring too) change a function's name (`x = function () {}` names it x), so they are kept. */
 function markAssignedInBrackets(node) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
         node.forEach(markAssignedInBrackets);
         return;
     }
-    if (node.type === 'AssignmentExpression' && node.left?.extra?.parenthesized) node.leftInBrackets = true;
+    if ((node.type === 'AssignmentExpression' || node.type === 'AssignmentPattern') && node.left?.extra?.parenthesized) node.leftInBrackets = true;
     for (const [key, value] of Object.entries(node)) if (!DROPPED.has(key)) markAssignedInBrackets(value);
 }
 
@@ -68,7 +69,10 @@ function shown(ref, file) {
 function deployedFolders(ref) {
     const project = shown(ref, 'sfdx-project.json');
     if (project === null) return [];
-    return JSON.parse(project).packageDirectories.map((d) => `${d.path.replace(/\/+$/, '')}/`);
+    return JSON.parse(project).packageDirectories.map((d) => {
+        const folder = posix.normalize(d.path).replace(/\/+$/, '');
+        return folder === '.' ? '' : `${folder}/`;
+    });
 }
 
 /** Every changed file Salesforce could see, and what it is: 'same code' only for JavaScript with the same code. */
