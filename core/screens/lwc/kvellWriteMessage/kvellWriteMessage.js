@@ -1,5 +1,5 @@
 // @ts-check
-/** @import { Records, Id, DateText } from 'kvell/types' */
+/** @import { Records, Id, DateText, MessageTemplate } from 'kvell/types' */
 /** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
 /** @import { FieldErrors } from 'c/kvellFieldErrors' */
 import { LightningElement, api } from 'lwc';
@@ -37,8 +37,8 @@ const BLANK = '';
  * @typedef {{ templateId: Id | '', teacherIds: Id[], date: string, subject: string, body: string, values: Record<string, string> }} Form
  *   what is written: the ready-made message started from (or a blank one), the teachers, the day as the date
  *   field gives it (text as typed while it can't be read), the subject, the text, and each fill-in field's value
- * @typedef {{ id: Id, name?: string | null, kind: string, subject?: string | null, body?: string | null }} Template
- *   one of the center's ready-made messages (docs/data.md, messageTemplates), as ownMessages gives them (kvellMessages isn't typed yet)
+ * @typedef {MessageTemplate} Template
+ *   one of the center's ready-made messages (docs/data.md, messageTemplates), as ownMessages gives them
  * @typedef {{ field: string, start: number, end: number }} Caret where the cursor last was in the subject or the text
  */
 export default class KvellWriteMessage extends LightningElement {
@@ -343,7 +343,7 @@ export default class KvellWriteMessage extends LightningElement {
         if (!roomId) return;
         // Fired only from the panel, drawn with a form (hasData) (the casts in this method).
         const day = this.usesDay && /** @type {Form} */ (this.form).date ? /** @type {Form} */ (this.form).date : null;
-        const ids = teachersInRoom(this.records, roomId, { day, today: this.today });
+        const ids = teachersInRoom(/** @type {Records} */ (this.records), roomId, { day, today: this.today });
         const room = String((this.records?.rooms ?? []).find((r) => r.id === roomId)?.name ?? '').trim() || NO_NAME;
         const added = ids.filter((/** @type {Id} */ id) => !/** @type {Form} */ (this.form).teacherIds.includes(id));
         this.set({ teacherIds: [.../** @type {Form} */ (this.form).teacherIds, ...added] });

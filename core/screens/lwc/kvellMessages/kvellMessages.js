@@ -1,3 +1,4 @@
+// @ts-check
 import { planDay, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability, activeOn } from 'c/kvellRules';
 import { word, aWord } from 'c/kvellWords';
 import { toTeacher } from 'c/kvellWhere';
@@ -6,6 +7,26 @@ import { programPlaceText } from 'c/kvellGrid';
 import { placesById, isProgram } from 'c/coveragePlaces';
 import { clock, longDate, addDays, toMinutes, toTime } from 'c/kvellDateTime';
 import { lengthOf, clip } from 'c/kvellFieldErrors';
+/** @import { Records, Id, DateText, TimeText, Teacher, Center, UsualBlock, MessageTemplate } from 'kvell/types' */
+/** @import { Change, Fields } from 'c/kvellChangeWords' */
+/** @import { CenterWords } from 'c/kvellWords' */
+
+/**
+ * @typedef {{ place: string, start: TimeText, end: TimeText, roomId?: Id, roomIds?: Id[], covering?: boolean, at?: string }} DayStretch
+ *   a stretch of one teacher's day, as a message compares it (dayOf)
+ * @typedef {{ teacherId: Id | null, date: DateText }} Touched a teacher (null: everyone) and date a change may move
+ * @typedef {{ kind: 'message', record: Record<string, unknown> }} MessageSave a message to save: a new draft, new text, or one discarded
+ * @typedef {{ data: Records, teacher: Teacher, date: DateText }} About whom and which day a message is about
+ * @typedef {{ id?: Id, subject: string, body: string, own: boolean }} Wording a kind's wording, the center's or Kvell's
+ * @typedef {{ start: TimeText, end: TimeText, now: DayStretch | null, was: (DayStretch | null)[] }} Changed where the day changed
+ * @typedef {{ name?: string, subject?: string, body?: string, fields?: string | string[] }} WordingDraft a wording being written
+ * @typedef {{ teachers?: string, day?: string, subject?: string, body?: string, [field: string]: string | undefined }} WritingErrors
+ *   what stops messages being written, by field ('field:<label>' for a fill-in box)
+ * @typedef {{ teacherId: Id, date: DateText | null, status: string, kind: string, channel: string, subject: string, body: string,
+ *   kvellText: string, edited: boolean, changedSinceEdit: boolean }} WrittenDraft a draft Write a message makes
+ * @typedef {{ subject?: string, body?: string, teacherIds?: Id[], date?: DateText | null, values?: Record<string, unknown> }} Writing
+ *   what Write a message's form holds
+ */
 
 /**
  * Messages to teachers (R18, R19, D27, D29, D30; docs/protocol/messages.md): who a saved change
@@ -31,12 +52,18 @@ export const USUAL_DAYS = 7;
 /**
  * One teacher's day on a date: each stretch of where they are, merged when a cover and their usual
  * place are the same room. [{ place, roomId?, roomIds?, covering?, start, end }]. A closed day is [].
+ * @param {Records} data
+ * @param {Id} teacherId
+ * @param {DateText} date
+ * @returns {DayStretch[]}
  */
 export function dayOf(data, teacherId, date) {
     const plan = planDay(data, date);
     const mine = plan.teachers.find((t) => t.teacherId === teacherId);
+    /** @type {DayStretch[]} */
     const out = [];
     for (const s of mine?.segments ?? []) {
+        /** @type {DayStretch} */
         const seg = { place: s.place, start: s.start, end: s.end };
         if (s.roomId) seg.roomId = s.roomId;
         if (s.roomIds) seg.roomIds = [...s.roomIds];
@@ -50,13 +77,23 @@ export function dayOf(data, teacherId, date) {
     return out;
 }
 
+/**
+ * @param {DayStretch} a
+ * @param {DayStretch} b
+ * @returns {boolean}
+ */
 function sameKind(a, b) {
     return a.place === b.place && a.roomId === b.roomId && Boolean(a.covering) === Boolean(b.covering) && (a.roomIds ?? []).join() === (b.roomIds ?? []).join()
         && (a.at ?? null) === (b.at ?? null);
 }
 
 
-/** Two days are the same when every stretch is. */
+/**
+ * Two days are the same when every stretch is.
+ * @param {unknown} a
+ * @param {unknown} b
+ * @returns {boolean}
+ */
 export function sameDay(a, b) {
     return JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
 }
@@ -68,25 +105,32 @@ export function sameDay(a, b) {
  * R37); a special day may move anyone on its date. Every other change (child counts, absences,
  * requests, rooms, teachers' details, the center) moves nobody here.
  * Returns [{ teacherId (null: everyone), date }].
+ * @param {Change | null | undefined} change
+ * @param {Records | null | undefined} before
+ * @param {DateText} today
+ * @returns {Touched[]}
  */
 export function touchedBy(change, before, today) {
     if (!change) return [];
     if (change.type === 'saveRecords') return (change.changes ?? []).flatMap((c) => touchedBy(c, before, today));
-    if (change.type === 'addCover') return [{ teacherId: change.cover.teacherId, date: change.cover.date }];
+    // An addCover or standIn change always carries its cover or stand-in, with its teacher and date (kvellCoverSession, kvellStandIn).
+    if (change.type === 'addCover') return [{ teacherId: /** @type {Touched} */ (change.cover).teacherId, date: /** @type {Touched} */ (change.cover).date }];
     // MSG-54 (D163): a stand-in moves the person put in, on that day.
-    if (change.type === 'standIn') return [{ teacherId: change.standIn.teacherId, date: change.standIn.date }];
+    if (change.type === 'standIn') return [{ teacherId: /** @type {Touched} */ (change.standIn).teacherId, date: /** @type {Touched} */ (change.standIn).date }];
     if (change.type !== 'saveRecord' && change.type !== 'removeRecord') return [];
     const kind = change.kind;
     const id = change.type === 'removeRecord' ? change.id : change.record?.id;
     const now = change.type === 'saveRecord' ? change.record : null;
     if (kind === 'cover') {
         const was = (before?.covers ?? []).find((c) => c.id === id);
-        return [was, now && { ...was, ...now }].filter((c) => c?.teacherId && c.date).map((c) => ({ teacherId: c.teacherId, date: c.date }));
+        // Kept only those with a teacher and a date.
+        return [was, now && { ...was, ...now }].filter((c) => c?.teacherId && c.date).map((c) => ({ teacherId: /** @type {Touched} */ (c).teacherId, date: /** @type {Touched} */ (c).date }));
     }
     if (kind === 'usualBlock') {
         const was = (before?.usualBlocks ?? []).find((b) => b.id === id);
         const out = [];
-        for (const block of [was, now && { ...was, ...now }]) {
+        // A block as held, with the change's fields over it.
+        for (const block of /** @type {(UsualBlock | null | undefined)[]} */ ([was, now && { ...was, ...now }])) {
             if (!block?.teacherId || isAvailability(block)) continue;
             for (let i = 0; i < USUAL_DAYS; i++) {
                 const date = addDays(today, i);
@@ -98,8 +142,11 @@ export function touchedBy(change, before, today) {
     if (kind === 'programDay' || kind === 'program') {
         // MSG-37: a special program's day placed, moved or taken off, or the program itself changed
         // (its hours, made inactive, removed), may move whoever covers it on each of its days in the coming week.
+        /** @type {(list: readonly import('kvell/types').ProgramDay[] | undefined, x: Id | undefined) => import('kvell/types').ProgramDay | undefined} */
         const was = (list, x) => (list ?? []).find((d) => d.id === x);
-        const days = (d) => (d?.date ? [d.date, ...programDayDates(d, today, addDays(today, USUAL_DAYS - 1))] : []);
+        // A day as held, with the change's fields over it; read only once it has a date.
+        /** @type {(d: { date?: DateText | null } | null | undefined) => DateText[]} */
+        const days = (d) => (d?.date ? [d.date, ...programDayDates(/** @type {import('kvell/types').ProgramDay} */ (d), today, addDays(today, USUAL_DAYS - 1))] : []);
         const programDays = kind === 'programDay'
             ? [was(before?.programDays, id), now && { ...was(before?.programDays, id), ...now }]
             : (before?.programDays ?? []).filter((d) => d.programId === id);
@@ -109,7 +156,9 @@ export function touchedBy(change, before, today) {
     if (kind === 'specialDay') {
         const was = (before?.center?.specialDays ?? []).find((d) => d.id === id);
         // R23: a repeat touches each of its days in the coming week, as it was and as it is now.
-        const days = (d) => (d?.date ? [d.date, ...specialDayDates(d, today, addDays(today, USUAL_DAYS - 1))] : []);
+        // A day as held, with the change's fields over it; read only once it has a date.
+        /** @type {(d: { date?: DateText | null } | null | undefined) => DateText[]} */
+        const days = (d) => (d?.date ? [d.date, ...specialDayDates(/** @type {import('kvell/types').SpecialDay} */ (d), today, addDays(today, USUAL_DAYS - 1))] : []);
         return [...new Set([...days(was), ...days(now && { ...was, ...now })])].map((date) => ({ teacherId: null, date }));
     }
     return [];
@@ -119,12 +168,18 @@ export function touchedBy(change, before, today) {
  * MSG-4: the channel a new message goes by: the teacher's own when the center has it set up and
  * Kvell can send by it, otherwise the center's default, otherwise Copy. Email with no address on
  * the teacher is Copy, since it couldn't go (MSG-9).
+ * @param {Teacher | null | undefined} teacher
+ * @param {Center | null | undefined} center
+ * @returns {string}
  */
 export function channelFor(teacher, center) {
     const set = (center?.channels ?? []).filter((c) => BUILT_CHANNELS.includes(c));
-    const usable = (c) => set.includes(c) && (c !== 'email' || Boolean(teacher?.email?.trim()));
-    if (usable(teacher?.preferredChannel)) return teacher.preferredChannel;
-    if (usable(center?.defaultChannel)) return center.defaultChannel;
+    // A missing channel is never among those set up.
+    /** @type {(c: string | null | undefined) => boolean} */
+    const usable = (c) => set.includes(/** @type {string} */ (c)) && (c !== 'email' || Boolean(teacher?.email?.trim()));
+    // Read once usable() has said that channel is set up, so the teacher or center and its channel are there.
+    if (usable(teacher?.preferredChannel)) return /** @type {{ preferredChannel: string }} */ (teacher).preferredChannel;
+    if (usable(center?.defaultChannel)) return /** @type {{ defaultChannel: string }} */ (center).defaultChannel;
     return 'copy';
 }
 
@@ -137,15 +192,19 @@ export function channelFor(teacher, center) {
  * today: the center's today; nothing before it is told.
  * A change made while the center is being set up (the first import, `change.firstSetup`) tells
  * nobody: teachers aren't told about a center being set up (IMPORT-32).
+ * @param {{ before?: Records | null, after?: Records | null, change?: (Change & { firstSetup?: boolean }) | null, today?: DateText | null }} around
+ * @returns {MessageSave[]}
  */
 export function draftsFor({ before, after, change, today }) {
     if (!before || !after || !today || change?.firstSetup) return [];
+    /** @type {Map<string, { teacherId: Id, date: DateText }>} */
     const pairs = new Map();
     for (const t of touchedBy(change, before, today)) {
         if (t.date < today || !isHeld(before.range, t.date) || !isHeld(after.range, t.date)) continue;
         const ids = t.teacherId ? [t.teacherId] : (after.teachers ?? []).map((x) => x.id);
         for (const teacherId of ids) pairs.set(`${teacherId}|${t.date}`, { teacherId, date: t.date });
     }
+    /** @type {MessageSave[]} */
     const out = [];
     // MSG-49: a message the admin wrote is never Kvell's to change, nor counted as one sent about a change.
     const messages = (after.messages ?? []).filter((m) => m.kind !== 'written');
@@ -157,6 +216,7 @@ export function draftsFor({ before, after, change, today }) {
         // An unsent message for the day (a draft, or one that failed): changed rather than added (MSG-5).
         const open = messages.find((m) => m.teacherId === teacherId && m.date === date && (m.status === 'draft' || m.status === 'failed'));
         if (sameDay(was, now)) continue;
+        /** @type {About} */
         const ctx = { data: after, teacher, date };
         if (open) {
             const baseline = parseDay(open.before);
@@ -167,6 +227,7 @@ export function draftsFor({ before, after, change, today }) {
                 continue;
             }
             const { subject, text } = compose(ctx, baseline, now, open.kind);
+            /** @type {{ id: Id, kvellText: string, subject: string, status?: string, result?: null, changedSinceEdit?: boolean, body?: string }} */
             const record = { id: open.id, kvellText: text, subject };
             if (open.status === 'failed') Object.assign(record, { status: 'draft', result: null });
             if (open.edited) record.changedSinceEdit = true;
@@ -185,15 +246,24 @@ export function draftsFor({ before, after, change, today }) {
     return out;
 }
 
+/**
+ * @param {Record<string, unknown>} record
+ * @returns {MessageSave}
+ */
 function message(record) {
     return { kind: 'message', record };
 }
 
-/** A message's kept "before" day, from its stored text; [] when missing or unreadable. */
+/**
+ * A message's kept "before" day, from its stored text; [] when missing or unreadable.
+ * @param {unknown} value
+ * @returns {DayStretch[]}
+ */
 export function parseDay(value) {
     if (Array.isArray(value)) return value;
     try {
-        const parsed = JSON.parse(value ?? '[]');
+        // A day kept as anything but text fails to parse here, and reads as none.
+        const parsed = JSON.parse(/** @type {string} */ (value ?? '[]'));
         return Array.isArray(parsed) ? parsed : [];
     } catch {
         return [];
@@ -204,22 +274,31 @@ export function parseDay(value) {
  * MSG-8: the message, plain and short, in the center's words: a greeting with the first name, the
  * date, what changed, where they are now with times, and the center's name. No absence reason
  * (D25); a teacher absent part of the day is told only that they are marked absent for those times.
+ * @param {About} about
+ * @param {DayStretch[]} was
+ * @param {DayStretch[]} now
+ * @param {string} [kind]
+ * @returns {{ subject: string, text: string }}
  */
 export function compose({ data, teacher, date }, was, now, kind = 'new') {
     const plan = planDay(data, date);
     // MSG-54: time in an absent teacher's place that was free before is said once, by whose place it is.
     const standIns = (data?.covers ?? []).filter((c) => c.teacherId === teacher.id && c.date === date && c.standsInFor);
+    /** @type {(c: Changed) => boolean | undefined} */
     const saidByStandIn = (c) => c.now?.place === 'room' && c.now.covering && c.was.every((w) => !w || w.place === 'onShift')
-        && standIns.some((s) => (s.programId ?? s.roomId) === c.now.roomId && toMinutes(s.start) <= toMinutes(c.start) && toMinutes(c.end) <= toMinutes(s.end));
+        // Past c.now?.place === 'room' just before, so c.now is there.
+        && standIns.some((s) => (s.programId ?? s.roomId) === /** @type {DayStretch} */ (c.now).roomId && toMinutes(s.start) <= toMinutes(c.start) && toMinutes(c.end) <= toMinutes(s.end));
     const changed = changes(was, now).filter((c) => !saidByStandIn(c)).map((c) => {
         // Never "instead of not on the plan": time newly on the plan says so after it.
-        if (c.was.every((w) => !w)) return `${times(c)}: now ${placeText(c.now, data, true)} (you weren't on the plan then)`;
+        // A time that changed while off the plan before is on it now.
+        if (c.was.every((w) => !w)) return `${times(c)}: now ${placeText(/** @type {DayStretch} */ (c.now), data, true)} (you weren't on the plan then)`;
         const after = c.now ? placeText(c.now, data, true) : 'off the plan';
         const before = [...new Set(c.was.map((w) => (w ? placeText(w, data, true) : 'off the plan')))];
         return `${times(c)}: now ${after}, instead of ${listed(before)}`;
     });
     // MSG-36: on a closed day with a special program running, where they are in it is still told.
     const status = dayStatus(plan);
+    /** @type {string} */
     let where;
     if (status === 'closed' || (status === 'programsOnly' && !now.length)) where = `The center is closed that day.`;
     else if (!now.length) where = `You aren't on the plan that day.`;
@@ -242,23 +321,33 @@ export function compose({ data, teacher, date }, was, now, kind = 'new') {
  * sentence per teacher stood in for: "You're in for Ana Example that day: Pre-K 1, 7:30 AM to 12:00 PM
  * and 12:30 PM to 5:30 PM." Each place once, its times in order; the message says the date once, above
  * it. Never why the teacher is away (D25). '' when they stand in for nobody that day.
+ * @param {Records | null | undefined} data
+ * @param {Id} teacherId
+ * @param {DateText} date
+ * @returns {string}
  */
 export function standInWords(data, teacherId, date) {
     const mine = (data?.covers ?? []).filter((c) => c.teacherId === teacherId && c.date === date && c.standsInFor);
     const forWhom = [...new Set(mine.map((c) => c.standsInFor))];
     return forWhom.map((absentId) => {
         const name = String((data?.teachers ?? []).find((t) => t.id === absentId)?.name ?? '').trim() || word('teacher', data?.words);
+        /** @type {Map<Id | null | undefined, string[]>} */
         const places = new Map();
         for (const c of mine.filter((x) => x.standsInFor === absentId).sort((a, b) => String(a.start).localeCompare(String(b.start)))) {
             const placeId = c.programId ?? c.roomId;
             places.set(placeId, [...(places.get(placeId) ?? []), times(c)]);
         }
-        const where = [...places].map(([placeId, list]) => `${roomName(data, placeId)}, ${listed(list)}`).join('; ');
+        // Reached only with covers from the records, so they are there.
+        const where = [...places].map(([placeId, list]) => `${roomName(/** @type {Records} */ (data), placeId)}, ${listed(list)}`).join('; ');
         return `You're in for ${name} that day: ${where}.`;
     }).join('\n');
 }
 
-/** An edited message whose day went back to how it was: what Kvell would now say (MSG-6), in the center's wording (MSG-44). */
+/**
+ * An edited message whose day went back to how it was: what Kvell would now say (MSG-6), in the center's wording (MSG-44).
+ * @param {About} about
+ * @returns {string}
+ */
 function backText({ data, teacher, date }) {
     return fill(wordingFor(data, 'back').body, standardValues(data, teacher, date));
 }
@@ -307,10 +396,16 @@ export const MAX_OWN_FIELDS = 10;
 export const FIELD_MAX = 40;
 
 const TOKEN = /\{([^{}\n]{1,60})\}/g;
+/** @type {(label: unknown) => string} */
 const keyOf = (label) => String(label ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-/** The fill-in fields a text uses, as written and in order, each once: "Hi {First name}" gives ["First name"]. */
+/**
+ * The fill-in fields a text uses, as written and in order, each once: "Hi {First name}" gives ["First name"].
+ * @param {unknown} text
+ * @returns {string[]}
+ */
 export function fieldsIn(text) {
+    /** @type {Map<string, string>} */
     const seen = new Map();
     for (const m of String(text ?? '').matchAll(TOKEN)) {
         const label = m[1].trim().replace(/\s+/g, ' ');
@@ -319,27 +414,48 @@ export function fieldsIn(text) {
     return [...seen.values()];
 }
 
-/** Whether `label` is one of `fields` (case and spacing aside). */
+/**
+ * Whether `label` is one of `fields` (case and spacing aside).
+ * @param {unknown} label
+ * @param {readonly string[] | null | undefined} fields
+ * @returns {boolean}
+ */
 export function isField(label, fields) {
     return (fields ?? []).some((f) => keyOf(f) === keyOf(label));
 }
 
-/** The center's wording for a kind of Kvell's draft, or Kvell's own (MSG-44, MSG-45): { id?, subject, body, own }. The first by id wins. */
+/**
+ * The center's wording for a kind of Kvell's draft, or Kvell's own (MSG-44, MSG-45): { id?, subject, body, own }. The first by id wins.
+ * @param {Records | null | undefined} data
+ * @param {string} kind
+ * @returns {Wording}
+ */
 export function wordingFor(data, kind) {
     const mine = (data?.messageTemplates ?? [])
         .filter((t) => t.kind === kind && String(t.body ?? '').trim())
         .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
-    const kvell = KVELL_WORDING[kind];
+    // Asked only for a kind of Kvell's drafts: change, update or back.
+    const kvell = /** @type {Record<string, { subject: string, body: string }>} */ (KVELL_WORDING)[kind];
     if (!mine) return { subject: kvell.subject, body: kvell.body, own: false };
-    return { id: mine.id, subject: kind === 'back' ? '' : String(mine.subject ?? '').trim() || kvell.subject, body: mine.body, own: true };
+    return { id: mine.id, subject: kind === 'back' ? '' : String(mine.subject ?? '').trim() || kvell.subject, body: /** @type {string} */ (mine.body), own: true }; // kept only with its text, above
 }
 
-/** The center's own ready-made messages (MSG-46), by name. */
+/**
+ * The center's own ready-made messages (MSG-46), by name.
+ * @param {Records | null | undefined} data
+ * @returns {MessageTemplate[]}
+ */
 export function ownMessages(data) {
     return (data?.messageTemplates ?? []).filter((t) => t.kind === 'own').sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')) || String(a.id).localeCompare(String(b.id)));
 }
 
-/** First name, the day and the center: the fields every message knows (MSG-44, MSG-48). The day is blank without a date. */
+/**
+ * First name, the day and the center: the fields every message knows (MSG-44, MSG-48). The day is blank without a date.
+ * @param {Records | null | undefined} data
+ * @param {{ name?: string } | null | undefined} teacher
+ * @param {DateText | null | undefined} date
+ * @returns {Record<string, string>}
+ */
 export function standardValues(data, teacher, date) {
     const first = String(teacher?.name ?? '').trim().split(/\s+/)[0] || word('teacher', data?.words);
     return {
@@ -354,10 +470,14 @@ export function standardValues(data, teacher, date) {
  * field with no value is left as written ("{Mood}"), so the admin sees it before sending (D30); a field
  * alone on its line whose value is blank takes its line out, with one blank line next to it, so an empty
  * "{What changed}" leaves no gap.
+ * @param {unknown} text
+ * @param {Record<string, unknown>} [values]
+ * @returns {string}
  */
 export function fill(text, values = {}) {
     const known = new Map(Object.entries(values).map(([k, v]) => [keyOf(k), v === null || v === undefined ? '' : String(v)]));
     const lines = String(text ?? '').split('\n');
+    /** @type {string[]} */
     const out = [];
     for (let i = 0; i < lines.length; i++) {
         const only = /^\s*\{([^{}\n]{1,60})\}\s*$/.exec(lines[i]);
@@ -371,10 +491,17 @@ export function fill(text, values = {}) {
     return out.join('\n');
 }
 
-/** One line (a subject) filled; a field with no value is left as written. */
+/**
+ * One line (a subject) filled; a field with no value is left as written.
+ * @param {unknown} text
+ * @param {Record<string, unknown>} [values]
+ * @param {Map<string, string>} [known]
+ * @returns {string}
+ */
 export function fillLine(text, values = {}, known) {
     const map = known ?? new Map(Object.entries(values).map(([k, v]) => [keyOf(k), v === null || v === undefined ? '' : String(v)]));
-    return String(text ?? '').replace(TOKEN, (whole, label) => (map.has(keyOf(label)) ? map.get(keyOf(label)) : whole));
+    // Read once has() has said it is there.
+    return String(text ?? '').replace(TOKEN, (whole, label) => (map.has(keyOf(label)) ? /** @type {string} */ (map.get(keyOf(label))) : whole));
 }
 
 /**
@@ -382,12 +509,17 @@ export function fillLine(text, values = {}, known) {
  * { name?, subject?, body?, fields? }. `kind`: a kind of Kvell's draft, or 'own' for a center's
  * message, which needs a name not taken by another (`others`, the other messages' names) and may
  * define its own fill-in fields (`draft.fields`, one per line).
+ * @param {WordingDraft} draft
+ * @param {{ kind?: string, words?: CenterWords, others?: readonly string[] }} [about]
+ * @returns {{ name?: string, subject?: string, body?: string, fields?: string }}
  */
 export function checkWording(draft, { kind, words, others = [] } = {}) {
+    /** @type {{ name?: string, subject?: string, body?: string, fields?: string }} */
     const errors = {};
     const own = kind === 'own';
     const defined = own ? ownFields(draft.fields) : [];
-    const allowed = [...KIND_FIELDS[kind] ?? KIND_FIELDS.own, ...defined];
+    // A kind Kvell doesn't know (or none) finds no fields, and takes a center's own message's.
+    const allowed = [.../** @type {Record<string, readonly string[]>} */ (KIND_FIELDS)[/** @type {string} */ (kind)] ?? KIND_FIELDS.own, ...defined];
     const message = word('message', words);
     if (own) {
         const name = String(draft.name ?? '').trim();
@@ -399,6 +531,7 @@ export function checkWording(draft, { kind, words, others = [] } = {}) {
     }
     const subject = String(draft.subject ?? '');
     if (lengthOf(subject) > 255) errors.subject = 'Keep the subject to 255 characters.';
+    /** @type {(text: string) => string[]} */
     const strange = (text) => fieldsIn(text).filter((f) => !isField(f, allowed));
     // MSG-44: a subject is one line: {What changed} and {Where they are} fill several, so they stay in the text.
     const long = fieldsIn(subject).filter((f) => isField(f, LONG_FIELDS));
@@ -419,17 +552,31 @@ export const SUBJECT_MAX = 255;
 const FILL_MAX = 200; // what one fill-in box takes in Write a message (SHOW-178)
 export const TEXT_MAX = 32768;
 
+/**
+ * @param {string[]} list
+ * @returns {string}
+ */
 function longWords(list) {
     const named = list.map((f) => `{${f}}`).join(' and ');
     return list.length === 1 ? `${named} is too long for a subject. Please use it in the text.` : `${named} are too long for a subject. Please use them in the text.`;
 }
 
-/** MSG-44: a filled subject on one line, cut to what Salesforce keeps, so one long subject never stops a batch of drafts. */
+/**
+ * MSG-44: a filled subject on one line, cut to what Salesforce keeps, so one long subject never stops a batch of drafts.
+ * @param {unknown} text
+ * @param {number} [max]
+ * @returns {string}
+ */
 export function oneLine(text, max = SUBJECT_MAX) {
     const flat = String(text ?? '').replace(/\s+/g, ' ').trim();
     return lengthOf(flat) > max ? `${clip(flat, max - 1).trimEnd()}…` : flat;
 }
 
+/**
+ * @param {string[]} list
+ * @param {boolean} own
+ * @returns {string}
+ */
 function strangeWords(list, own) {
     const named = list.map((f) => `{${f}}`).join(' and ');
     const one = list.length === 1;
@@ -437,8 +584,13 @@ function strangeWords(list, own) {
     return `${named} ${one ? "isn't a fill-in field" : "aren't fill-in fields"}. ${fix}`;
 }
 
-/** A center's own fill-in fields, from their text (one per line), each once, blanks left out. */
+/**
+ * A center's own fill-in fields, from their text (one per line), each once, blanks left out.
+ * @param {unknown} text
+ * @returns {string[]}
+ */
 export function ownFields(text) {
+    /** @type {string[]} */
     const out = [];
     for (const raw of (Array.isArray(text) ? text : String(text ?? '').split('\n'))) {
         const label = String(raw).trim().replace(/\s+/g, ' ');
@@ -447,7 +599,11 @@ export function ownFields(text) {
     return out;
 }
 
-/** What is wrong with a center's own fill-in fields (MSG-46), or ''. */
+/**
+ * What is wrong with a center's own fill-in fields (MSG-46), or ''.
+ * @param {unknown} text
+ * @returns {string}
+ */
 export function fieldsProblem(text) {
     const list = ownFields(text);
     if (list.length > MAX_OWN_FIELDS) return `Up to ${MAX_OWN_FIELDS} fill-in fields.`;
@@ -467,6 +623,10 @@ export function fieldsProblem(text) {
  * MSG-48: the teachers working in a room, active ones only. With a day chosen, those whose usual
  * schedule places them there that day (R1: its weekday and effective dates, as the plan reads it);
  * with none, those with a block in that room in effect on `today`, any weekday.
+ * @param {Records} data
+ * @param {Id} roomId
+ * @param {{ day?: DateText | null, today?: DateText | null }} [when]
+ * @returns {Id[]}
  */
 export function teachersInRoom(data, roomId, { day, today } = {}) {
     const ids = day
@@ -482,8 +642,12 @@ export function teachersInRoom(data, roomId, { day, today } = {}) {
  * MSG-48, MSG-49: what stops messages being written, by field: { teachers?, day?, subject?, body?,
  * ['field:<label>']? }. Every fill-in field the text uses beyond first name, the day and the center
  * is a box in the form and must be filled; the day must be chosen when the text uses it.
+ * @param {Writing} writing
+ * @param {CenterWords} [words]
+ * @returns {Record<string, string>}
  */
 export function checkWriting({ subject, body, teacherIds, date, values = {} }, words) {
+    /** @type {WritingErrors} */
     const errors = {};
     if (!(teacherIds ?? []).length) errors.teachers = `Choose at least one ${word('teacher', words)}.`;
     // MSG-49: an email needs a subject, and a written message's is never Kvell's "A change to your day".
@@ -499,10 +663,16 @@ export function checkWriting({ subject, body, teacherIds, date, values = {} }, w
         if (!String(values[f] ?? '').trim()) errors[`field:${f}`] = `Fill in ${f}.`;
         else if (lengthOf(values[f]) > FILL_MAX) errors[`field:${f}`] = `Keep ${f} to ${FILL_MAX} characters.`;
     }
-    return errors;
+    // Only the fields set are there, each with its words.
+    return /** @type {Record<string, string>} */ (errors);
 }
 
-/** The boxes Write a message's form shows: every fill-in field the text uses beyond first name, the day and the center (MSG-48). */
+/**
+ * The boxes Write a message's form shows: every fill-in field the text uses beyond first name, the day and the center (MSG-48).
+ * @param {unknown} subject
+ * @param {unknown} body
+ * @returns {string[]}
+ */
 export function formFields(subject, body) {
     return fieldsIn(`${subject ?? ''}\n${body ?? ''}`).filter((f) => !isField(f, KIND_FIELDS.own) && !isField(f, [FIELDS.changes, FIELDS.where]));
 }
@@ -511,8 +681,11 @@ export function formFields(subject, body) {
  * MSG-49: one draft per teacher chosen, the text filled for each (their first name, the day, the
  * center and the form's values), by the teacher's channel (MSG-4); kind "written", about the day
  * chosen or none. Nothing is sent (D30): they wait in To send as Kvell's drafts do.
+ * @param {Writing & { data: Records | null | undefined }} writing
+ * @returns {WrittenDraft[]}
  */
 export function writeMessages({ data, subject, body, teacherIds, date, values = {} }) {
+    /** @type {WrittenDraft[]} */
     const out = [];
     for (const id of teacherIds ?? []) {
         const teacher = (data?.teachers ?? []).find((t) => t.id === id);
@@ -530,9 +703,15 @@ export function writeMessages({ data, subject, body, teacherIds, date, values = 
 /**
  * MSG-49: what stops the drafts once filled for each teacher (a value can make one longer than
  * Salesforce keeps): { subject?, body? } in words naming the teacher, or {} when every one fits.
+ * @param {readonly { teacherId?: unknown, subject?: unknown, body: string }[]} records
+ * @param {Records | null | undefined} data
+ * @param {CenterWords} [words]
+ * @returns {{ subject?: string, body?: string }}
  */
 export function checkWritten(records, data, words) {
+    /** @type {{ subject?: string, body?: string }} */
     const errors = {};
+    /** @type {(r: { teacherId?: unknown }) => string} */
     const name = (r) => String((data?.teachers ?? []).find((t) => t.id === r.teacherId)?.name ?? '').trim() || `one ${word('teacher', words)}`;
     const longSubject = records.find((r) => lengthOf(r.subject) > SUBJECT_MAX);
     if (longSubject) errors.subject = `The subject is too long for ${name(longSubject)}. Please shorten it.`;
@@ -547,14 +726,20 @@ const STEP = 5;
  * The times where the day changed, minute by minute (in 5-minute steps): each stretch where the
  * teacher is now somewhere else, grouped by where they are now, with where they were.
  * [{ start, end, now (a stretch or null: not on the plan), was: [stretch or null] }]
+ * @param {DayStretch[]} was
+ * @param {DayStretch[]} now
+ * @returns {Changed[]}
  */
 function changes(was, now) {
     const all = [...was, ...now];
     if (!all.length) return [];
     const from = Math.min(...all.map((s) => toMinutes(s.start)));
     const to = Math.max(...all.map((s) => toMinutes(s.end)));
+    /** @type {(day: DayStretch[], m: number) => DayStretch | null} */
     const at = (day, m) => day.find((s) => toMinutes(s.start) <= m && m < toMinutes(s.end)) ?? null;
+    /** @type {(a: DayStretch | null, b: DayStretch | null) => boolean} */
     const same = (a, b) => (a && b ? sameKind(a, b) : a === b);
+    /** @type {{ startMinute: number, endMinute: number, now: DayStretch | null, was: (DayStretch | null)[] }[]} */
     const out = [];
     for (let m = from; m < to; m += STEP) {
         const before = at(was, m);
@@ -569,15 +754,26 @@ function changes(was, now) {
     return out.map((c) => ({ start: toTime(c.startMinute), end: toTime(c.endMinute), now: c.now, was: c.was }));
 }
 
-/** "a", "a and b", "a, b and c". */
+/**
+ * "a", "a and b", "a, b and c".
+ * @param {string[]} items
+ * @returns {string}
+ */
 function listed(items) {
     return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
+/**
+ * @param {Records} data
+ * @param {Id | null | undefined} roomId
+ * @param {unknown} [at]
+ * @returns {string}
+ */
 function roomName(data, roomId, at) {
     // A special program's id stands where a room's does (R27, R29): its name is said, then where it is
     // (MSG-36): "Saturday Family Gym in the Gym".
-    const place = placesById(data).get(roomId);
+    // A missing id finds no place.
+    const place = placesById(data).get(/** @type {Id} */ (roomId));
     if (place?.kind === 'room') return place.name?.trim() || `${aWord('room', data.words)} no longer listed`;
     const program = place?.kind === 'program' ? (data.programs ?? []).find((p) => p.id === roomId) : null;
     if (!program) return `${aWord('room', data.words)} no longer listed`;
@@ -586,11 +782,21 @@ function roomName(data, roomId, at) {
     return `${program.name?.trim() || `${aWord('program', data.words)} no longer listed`}${where ? ` ${where}` : ''}`;
 }
 
-/** Where a stretch puts the teacher, in the center's words as said to a teacher (kvellWhere): "in Infants 1", "covering Twos 2", "on break". */
+/**
+ * Where a stretch puts the teacher, in the center's words as said to a teacher (kvellWhere): "in Infants 1", "covering Twos 2", "on break".
+ * @param {DayStretch} s
+ * @param {Records} data
+ * @param {boolean} sentence
+ * @returns {string}
+ */
 function placeText(s, data, sentence) {
     return toTeacher(s, data.words, { name: (id) => roomName(data, id, id === s.roomId ? s.at : undefined) }, sentence);
 }
 
+/**
+ * @param {{ start: unknown, end: unknown }} s
+ * @returns {string}
+ */
 function times(s) {
     return `${clock(s.start)} to ${clock(s.end)}`;
 }
@@ -599,6 +805,11 @@ function times(s) {
  * MSG-9: whether a message can go by email: its channel is Email, the center has Email set up and
  * the teacher has an address. Otherwise it says why, in words the admin can act on; the message
  * can still be copied.
+ * @param {{ channel?: string | null }} msg
+ * @param {Teacher | null | undefined} teacher
+ * @param {Center | null | undefined} center
+ * @param {CenterWords} [words]
+ * @returns {string}
  */
 export function emailProblem(msg, teacher, center, words) {
     if (msg.channel !== 'email') return '';
