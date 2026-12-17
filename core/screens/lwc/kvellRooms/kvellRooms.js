@@ -1,3 +1,14 @@
+// @ts-check
+/** @import { Records, Id, DateText, Room, AgeGroup } from 'kvell/types' */
+/** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
+/** @import { Session } from 'c/kvellEditorSession' */
+/** @import { Editor, Answered, Kept } from 'c/kvellAutosave' */
+/** @import { Asking } from 'c/kvellAskFirst' */
+/** @import { Values } from 'c/kvellDraft' */
+/** @import { Adopted } from 'c/kvellEditorSession' */
+/** @import { Making, Checked, FinishOptions } from 'c/kvellAutosave' */
+/** @import { CenterWords } from 'c/kvellWords' */
+/** @import { RoomDraft, AgeGroupDraft } from 'c/kvellRoomFacts' */
 import { LightningElement, api } from 'lwc';
 import { roomsSummary } from 'c/kvellSummary';
 import { plain } from 'c/kvellSearch';
@@ -50,20 +61,50 @@ const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together 
  * ageGroupIds set its links; no id creates it), or { type: 'removeRecord', kind: 'ageGroup', id, token };
  * `navigate` { screen: 'room', roomId } to open a
  * room's week.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {'room' | 'ageGroup'} Kind
+ * @typedef {{ kind: Kind, id: Id | null }} Chosen the room or age group open: id null for a new one
+ * @typedef {{ kind: Kind, id: Id }} Wanted a room or age group asked for by roomId or ageGroupId
+ * @typedef {{ id: Id | null, name: string, displayOrder: string, childCount: string, napStart: string, napEnd: string,
+ *   openTime: string, closeTime: string, active: boolean, ageGroupIds: Id[] }} RoomValues a room in the editor's shape (roomDraft)
+ * @typedef {{ id: Id | null, name: string, childrenPerTeacher: string, napChildrenPerTeacher: string }} AgeGroupValues
+ *   an age group in the editor's shape (ageGroupDraft)
+ * @typedef {Partial<RoomValues & AgeGroupValues>} Draft the open editor's draft: a room's or an age group's
+ * @typedef {{ id: Id, name: string, className: string, pressed: string, group: string, facts: string, inactive: boolean,
+ *   notSaved: boolean }} RoomRow a room in the list
+ * @typedef {{ key: string, label: string, value: unknown, hint: string, hintId: string | null, error: string, errorId: string,
+ *   invalid: string, describedBy: string | null, placeholder?: string }} Field a field of the editor, tied to its hint and error
+ * @typedef {Answered & { kind: Kind, again?: boolean }} SavedRoom an editor's save answered, sent by autosave with its kind
  */
 export default class KvellRooms extends LightningElement {
+    /** @type {DateText | undefined} */
     @api today;
+    /** @type {Answer | undefined} */
     _saved;
 
+    /** @type {Records | undefined} */
     records;
+    /** @type {Chosen | null} */
     chosen = null; // { kind: 'room' | 'ageGroup', id } (id null = new)
+    /** @type {Session} */
     session = NO_SESSION; // the open editor, saves of editors closed while they waited, and the status line (kvellEditorSession)
+    /** @type {string | null} */
     opener = null; // the selector of the button that opened the editor
+    /** @type {string | null} */
     focusNext = null; // what to focus once the screen has drawn
+    /** @type {Wanted | null} */
     wanted = null; // { kind, id }: a room or age group asked for by roomId or ageGroupId, chosen once it is in the records
     @api query = ''; // what is typed in the screen's one search: the rooms list keeps the rooms it names (ROOMS-15, D155)
+    /** @type {Asking | null} */
     asking = NOT_ASKING; // the age group asking "Remove it?" (kvellAskFirst, ROOMS-46)
+    /** @type {Saves} */
     removals = NO_SAVES; // age group removals sent and not yet answered (ROOMS-46)
+    /**
+     * Looked up only by the id of an age group the open room's draft names, a record's id, never a name
+     * every object has.
+     * @type {Readonly<Record<Id, string>>}
+     */
     removedNames = {}; // id -> name of the age groups removed here, to name them once they are gone (ROOMS-48)
 
     get editing() {
@@ -73,6 +114,7 @@ export default class KvellRooms extends LightningElement {
     get status() {
         return this.session.status;
     }
+    /** @param {string} value */
     set status(value) {
         this.session = say(this.session, value);
     }
@@ -82,6 +124,7 @@ export default class KvellRooms extends LightningElement {
     get data() {
         return this.records;
     }
+    /** @param {Records | undefined} value */
     set data(value) {
         this.records = value;
         this.adoptMade();
@@ -115,6 +158,7 @@ export default class KvellRooms extends LightningElement {
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
         if (this.answerRemoval(value)) return;
@@ -122,7 +166,8 @@ export default class KvellRooms extends LightningElement {
         // the refusal, with what was typed kept so opening it again brings it back (SHOW-134).
         const heard = hear(this.session, value, () => this.storedDraft());
         this.session = heard.session;
-        const { settled } = heard;
+        // Every save in this session is an editor's, sent by autosave with its kind (the cast).
+        const { settled } = /** @type {{ settled: SavedRoom | null }} */ (heard);
         if (!settled) return;
         if (heard.away) {
             // A change finished after it, kept when its editor went, goes now (SHOW-134).
@@ -130,7 +175,8 @@ export default class KvellRooms extends LightningElement {
             if (settled.isNew && settled.ok) this.rekeyMade(settled);
             return;
         }
-        const st = this.editing;
+        // Answered by the open editor (one away returned above), so it is open (the cast).
+        const st = /** @type {Editor} */ (this.editing);
         if (settled.isNew) {
             // A new room can be made and then have its age-group links refused: it is in the
             // records either way, so the editor changes it rather than add it twice.
@@ -139,7 +185,8 @@ export default class KvellRooms extends LightningElement {
             if (!made && settled.ok) {
                 // Saved, but not found by the name sent: the editor closes rather than invite a second add.
                 const note = sameValues(st.ed.draft, settled.draft) ? '' : ' Your later changes weren\'t saved.';
-                letGo(keyOf(this.chosen));
+                // Asked only with the open editor's answer, so one is chosen (the cast).
+                letGo(keyOf(/** @type {Chosen} */ (this.chosen)));
                 this.close();
                 this.status = `Saved ${settled.name}.${note}`;
                 return;
@@ -153,9 +200,12 @@ export default class KvellRooms extends LightningElement {
      * ROOMS-46: the answer to an age group's removal. Removed once the answer says yes and the
      * records no longer hold it: its editor (if still open) closes and focus goes to Add age group;
      * otherwise it stays, and the status says why. Returns whether the answer was this one.
+     * @param {Answer | undefined} value
+     * @returns {boolean}
      */
     answerRemoval(value) {
-        const { saves, settled } = settle(this.removals, value);
+        // Every removal is sent by removeAgeGroup with its id and name (the cast).
+        const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & { id: Id, name: string }) | null }} */ (settle(this.removals, value));
         if (!settled) return false;
         this.removals = saves;
         // The answer decides, never the records: a removal that went, whose reload then failed, is
@@ -182,8 +232,10 @@ export default class KvellRooms extends LightningElement {
     adoptMade() {
         const st = this.editing;
         if (!st?.making || this.chosen?.id || isWaiting(st)) return;
-        const kind = this.chosen.kind;
-        const made = madeFrom(st, kind === 'room' ? this.roomList : this.groupList, (r) => nameOf(r) === st.making.name);
+        // An editor is open only with one chosen (the cast).
+        const kind = /** @type {Chosen} */ (this.chosen).kind;
+        // making was checked at the top, which the checker doesn't carry into the function (the cast).
+        const made = madeFrom(st, kind === 'room' ? this.roomList : this.groupList, (r) => nameOf(r) === /** @type {Making} */ (st.making).name);
         if (!made) return;
         this.chosen = { kind, id: made.id };
         const stored = kind === 'room' ? roomDraft(made) : ageGroupDraft(made);
@@ -192,7 +244,10 @@ export default class KvellRooms extends LightningElement {
         this.autosave();
     }
 
-    /** The open room or age group as the records hold it now, in the editor's shape (null for a new one). */
+    /**
+     * The open room or age group as the records hold it now, in the editor's shape (null for a new one).
+     * @returns {RoomValues | AgeGroupValues | undefined}
+     */
     storedDraft() {
         if (!this.chosen?.id) return undefined;
         const room = this.chosen.kind === 'room';
@@ -201,10 +256,14 @@ export default class KvellRooms extends LightningElement {
         return room ? roomDraft(record) : ageGroupDraft(record);
     }
 
-    /** A new one made after its editor went: a change kept after it moves to the one made, to send from there. */
+    /**
+     * A new one made after its editor went: a change kept after it moves to the one made, to send from there.
+     * @param {SavedRoom} settled
+     */
     rekeyMade(settled) {
         const from = keyOf({ kind: settled.kind, id: null });
-        const later = kept(from);
+        // Only this screen keeps drafts under its keys, each an edited draft (the cast).
+        const later = /** @type {Kept | null | undefined} */ (kept(from));
         const list = settled.kind === 'room' ? this.roomList : this.groupList;
         const made = madeBy(list, settled.known, (r) => nameOf(r) === settled.name);
         if (!later || !made) return;
@@ -213,13 +272,18 @@ export default class KvellRooms extends LightningElement {
         keep(keyOf({ kind: settled.kind, id: made.id }), { draft: { ...later.draft, id: made.id }, baseline: stored });
     }
 
-    /** The new one that arrived: its editor now changes it, keeping what was typed since. */
+    /**
+     * The new one that arrived: its editor now changes it, keeping what was typed since.
+     * @param {SavedRoom} settled
+     * @param {Room | AgeGroup} made
+     */
     becomeMade(settled, made) {
         const stored = settled.kind === 'room' ? roomDraft(made) : ageGroupDraft(made);
         const typedSince = !sameValues(this.draft, settled.draft);
         const draft = settled.ok && !typedSince ? stored : { ...this.draft, id: made.id };
         this.chosen = { kind: settled.kind, id: made.id };
-        this.session = rekey(this.session, keyOf(this.chosen), { ...this.editing, ed: { ...edited(stored), draft } });
+        // Asked only with the open editor's answer (the cast).
+        this.session = rekey(this.session, keyOf(this.chosen), { .../** @type {Editor} */ (this.editing), ed: { ...edited(stored), draft } });
         // Focus stays where the admin is working (SHOW-134); Close then returns it to the new row.
         this.opener = rowOf(this.chosen);
     }
@@ -229,6 +293,7 @@ export default class KvellRooms extends LightningElement {
     get roomId() {
         return this.idOf('room');
     }
+    /** @param {Id | null | undefined} value */
     set roomId(value) {
         this.want('room', value);
     }
@@ -238,15 +303,24 @@ export default class KvellRooms extends LightningElement {
     get ageGroupId() {
         return this.idOf('ageGroup');
     }
+    /** @param {Id | null | undefined} value */
     set ageGroupId(value) {
         this.want('ageGroup', value);
     }
 
+    /**
+     * @param {Kind} kind
+     * @returns {Id | null}
+     */
     idOf(kind) {
         const at = this.wanted ?? this.chosen;
         return at?.kind === kind ? at.id : null;
     }
 
+    /**
+     * @param {Kind} kind
+     * @param {Id | null | undefined} id
+     */
     want(kind, id) {
         if (!id) {
             if (this.wanted?.kind === kind) this.wanted = null;
@@ -263,7 +337,8 @@ export default class KvellRooms extends LightningElement {
         const record = wanted && (room ? this.findRoom(wanted.id) : this.findAgeGroup(wanted.id));
         if (!record) return;
         this.wanted = null;
-        this.open(wanted, room ? roomDraft(record) : ageGroupDraft(record), rowOf(wanted));
+        // A record was found for it, so it was wanted (the casts).
+        this.open(/** @type {Wanted} */ (wanted), room ? roomDraft(record) : ageGroupDraft(record), rowOf(/** @type {Wanted} */ (wanted)));
         this.focusNext = null;
     }
 
@@ -282,7 +357,9 @@ export default class KvellRooms extends LightningElement {
 
     renderedCallback() {
         if (!this.focusNext) return;
-        const target = this.template.querySelector(this.focusNext);
+        // The template is this component's shadow root, and focusNext names a title, a field, a row or a
+        // button, each focusable (the casts).
+        const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusNext));
         this.focusNext = null;
         if (target) target.focus();
     }
@@ -339,6 +416,7 @@ export default class KvellRooms extends LightningElement {
         return `Add ${word('ageGroup', this.words)}`;
     }
 
+    /** @returns {RoomRow[]} */
     get rooms() {
         const w = this.words;
         const groups = this.youngestFirst;
@@ -361,7 +439,11 @@ export default class KvellRooms extends LightningElement {
         });
     }
 
-    /** A room's own hours, said only when it has them: "6:30 AM to 6:00 PM" (ROOMS-41). */
+    /**
+     * A room's own hours, said only when it has them: "6:30 AM to 6:00 PM" (ROOMS-41).
+     * @param {Room} room
+     * @returns {string}
+     */
     ownHoursText(room) {
         if (!TIME.test(room.openTime ?? '') && !TIME.test(room.closeTime ?? '')) return '';
         const center = this.data?.center ?? {};
@@ -377,10 +459,12 @@ export default class KvellRooms extends LightningElement {
      * inside them. A room with several age groups is under all of them together ("Toddlers, Twos").
      */
     get roomGroups() {
+        /** @type {Map<string, RoomRow[]>} */
         const groups = new Map();
         for (const room of this.rooms) {
             if (!groups.has(room.group)) groups.set(room.group, []);
-            groups.get(room.group).push(room);
+            // Set just above when it wasn't there (the cast).
+            /** @type {RoomRow[]} */ (groups.get(room.group)).push(room);
         }
         return [...groups].map(([name, rooms], i) => ({
             key: name,
@@ -408,7 +492,8 @@ export default class KvellRooms extends LightningElement {
             const chosen = this.isChosen('ageGroup', group.id);
             const using = rooms.filter((r) => (r.ageGroupIds ?? []).includes(group.id)).length;
             const nap = group.napChildrenPerTeacher;
-            const napRatio = nap === null || nap === undefined || nap === '' ? 'same' : ratioOf(nap);
+            // The records give a number or none; a blank kept as text reads as none too (the cast).
+            const napRatio = nap === null || nap === undefined || /** @type {unknown} */ (nap) === '' ? 'same' : ratioOf(nap);
             return {
                 id: group.id,
                 name: nameOf(group),
@@ -450,6 +535,11 @@ export default class KvellRooms extends LightningElement {
         return new Set(keptKeys('rooms:'));
     }
 
+    /**
+     * @param {Kind} kind
+     * @param {Id | null | undefined} id
+     * @returns {boolean}
+     */
     isChosen(kind, id) {
         return Boolean(this.chosen && this.chosen.kind === kind && this.chosen.id === id);
     }
@@ -460,8 +550,11 @@ export default class KvellRooms extends LightningElement {
         return Boolean(this.editing);
     }
 
+    /** @returns {Draft | null} */
     get draft() {
-        return this.editing?.ed.draft ?? null;
+        // Every draft opened here is a room's or an age group's in the editor's shape (roomDraft,
+        // ageGroupDraft), and typing puts a box's text or a tick in its field (the cast).
+        return /** @type {Draft | null} */ (this.editing?.ed.draft ?? null);
     }
 
     get errors() {
@@ -475,13 +568,16 @@ export default class KvellRooms extends LightningElement {
     /** The panel's title names the chosen thing (D68: one panel header); a new one is "New room". */
     get editorTitle() {
         const w = this.words;
-        if (!this.chosen.id) return `New ${word(this.isRoomEditor ? 'room' : 'ageGroup', w)}`;
-        return nameOf(this.isRoomEditor ? this.findRoom(this.chosen.id) : this.findAgeGroup(this.chosen.id));
+        // The editor (and its title) is shown only with one chosen (the cast).
+        if (!/** @type {Chosen} */ (this.chosen).id) return `New ${word(this.isRoomEditor ? 'room' : 'ageGroup', w)}`;
+        // A saved one, so it has its id (the casts).
+        return nameOf(this.isRoomEditor ? this.findRoom(/** @type {Id} */ (/** @type {Chosen} */ (this.chosen).id)) : this.findAgeGroup(/** @type {Id} */ (/** @type {Chosen} */ (this.chosen).id)));
     }
 
     /** The muted kind line under a saved one's name ("Room", "Age group"); a new one's title says it. */
     get editorKind() {
-        if (!this.chosen.id) return '';
+        // Shown only in the editor, with one chosen (the cast).
+        if (!/** @type {Chosen} */ (this.chosen).id) return '';
         return Word(this.isRoomEditor ? 'room' : 'ageGroup', this.words);
     }
 
@@ -510,11 +606,13 @@ export default class KvellRooms extends LightningElement {
 
     /** A saved room's editor offers its week; a new one has no week yet, and an age group none. */
     get weekRoomId() {
-        return this.isRoomEditor ? this.chosen.id : null;
+        // isRoomEditor is true only with one chosen (the cast).
+        return this.isRoomEditor ? /** @type {Chosen} */ (this.chosen).id : null;
     }
 
     get openWeekLabel() {
-        return `Open its week: ${nameOf(this.findRoom(this.chosen.id))}`;
+        // Shown only for a saved room (weekRoomId), so one is chosen, with its id (the casts).
+        return `Open its week: ${nameOf(this.findRoom(/** @type {Id} */ (/** @type {Chosen} */ (this.chosen).id)))}`;
     }
 
     /** SHOW-150 (D155): what is fixed here, with nothing chosen, only when there is any. */
@@ -523,13 +621,16 @@ export default class KvellRooms extends LightningElement {
     }
 
     get summary() {
-        return roomsSummary(this.data, this.today);
+        // With no today it finds nothing (needsOn), so a missing one is safe (the cast).
+        return roomsSummary(this.data, /** @type {DateText} */ (this.today));
     }
 
     /** Each field's label, value, error and the ids that tie them together for screen readers. */
     get fields() {
         const w = this.words;
-        const d = this.draft;
+        // Read only by the editor, shown only with a draft (the cast).
+        const d = /** @type {Draft} */ (this.draft);
+        /** @type {(key: keyof Draft, label: string, hint?: string, required?: boolean) => Field} */
         const field = (key, label, hint = '', required = false) => ({
             key,
             // A field that must be filled says so in its label, before a save is refused (U23).
@@ -543,6 +644,7 @@ export default class KvellRooms extends LightningElement {
             describedBy: [this.errors[key] ? `error-${key}` : '', hint ? `hint-${key}` : ''].filter(Boolean).join(' ') || null
         });
         const noNap = d.napStart || d.napEnd ? '' : `No ${word('nap', w)}`;
+        /** @type {(f: Field, placeholder: string) => Field} */
         const blankAs = (f, placeholder) => ({ ...f, placeholder });
         if (this.isRoomEditor) {
             return {
@@ -565,21 +667,27 @@ export default class KvellRooms extends LightningElement {
         };
     }
 
-    /** The center's time a blank one stands for (ROOMS-40). */
+    /**
+     * The center's time a blank one stands for (ROOMS-40).
+     * @param {'openTime' | 'closeTime'} key
+     * @returns {string}
+     */
     centerTime(key) {
         const time = this.data?.center?.[key];
         return TIME.test(time ?? '') ? clock(time) : '';
     }
 
     get draftActive() {
-        return this.draft.active;
+        // Shown only in a room's editor, which holds a room's draft (the cast).
+        return /** @type {RoomValues} */ (this.draft).active;
     }
 
     get ageGroupChoices() {
         return this.youngestFirst.map((g) => ({
             id: g.id,
             label: `${nameOf(g)} (${ratioOf(g.childrenPerTeacher)})`,
-            checked: this.draft.ageGroupIds.includes(g.id)
+            // Shown only in a room's editor, which holds a room's draft (the cast).
+            checked: /** @type {RoomValues} */ (this.draft).ageGroupIds.includes(g.id)
         }));
     }
 
@@ -589,12 +697,14 @@ export default class KvellRooms extends LightningElement {
 
     get noAgeGroupNote() {
         if (!this.hasAgeGroups) return this.noAgeGroupsText;
-        if (this.draft.ageGroupIds.length === 0) return `Needs its ${word('ageGroup', this.words)} before it can be planned.`;
+        // Shown only in a room's editor, which holds a room's draft (the cast).
+        if (/** @type {RoomValues} */ (this.draft).ageGroupIds.length === 0) return `Needs its ${word('ageGroup', this.words)} before it can be planned.`;
         return '';
     }
 
     get mixedNote() {
-        return this.draft.ageGroupIds.length > 1 ? `The strictest ${word('ratio', this.words)} applies.` : '';
+        // Shown only in a room's editor, which holds a room's draft (the cast).
+        return /** @type {RoomValues} */ (this.draft).ageGroupIds.length > 1 ? `The strictest ${word('ratio', this.words)} applies.` : '';
     }
 
     /**
@@ -608,9 +718,11 @@ export default class KvellRooms extends LightningElement {
         const stored = (this.chosen.id && this.findRoom(this.chosen.id)?.ageGroupIds) || [];
         const gone = ids.filter((id) => !this.findAgeGroup(id) && !stored.includes(id));
         if (!gone.length) return '';
-        this.session = type(this.session, 'ageGroupIds', ids.filter((id) => !gone.includes(id)));
+        // A room's editor is open (checked at the top) (the cast).
+        this.session = type(/** @type {Session & { editing: Editor }} */ (this.session), 'ageGroupIds', ids.filter((id) => !gone.includes(id)));
         const w = this.words;
-        const room = String(this.draft.name ?? '').trim() || this.editorTitle;
+        // A room's editor is open (checked at the top), so there is a draft (the cast).
+        const room = String(/** @type {Draft} */ (this.draft).name ?? '').trim() || this.editorTitle;
         const names = gone.map((id) => this.removedNames[id]).filter(Boolean);
         const one = gone.length === 1;
         const what = names.length === gone.length ? names.join(' and ') : one ? `One ${word('ageGroup', w)}` : `${gone.length} ${word('ageGroups', w)}`;
@@ -626,11 +738,14 @@ export default class KvellRooms extends LightningElement {
     }
 
     get isAskingRemove() {
-        return isAsked(this.asking, this.chosen?.id);
+        // With nothing chosen, or a new one, there is no id: no question is asked about one (each is asked
+        // by an id), so isAsked says false (the cast).
+        return isAsked(this.asking, /** @type {Id} */ (this.chosen?.id));
     }
 
     get removeAsk() {
-        return questionFor(this.asking, this.chosen?.id);
+        // As isAskingRemove: no id asks nothing, so it gives '' (the cast).
+        return questionFor(this.asking, /** @type {Id} */ (this.chosen?.id));
     }
 
     get removeAgeGroupLabel() {
@@ -640,6 +755,8 @@ export default class KvellRooms extends LightningElement {
     /**
      * "Remove Pre-K? 7 rooms and 1 special program will be left without it."; "Remove Pre-K?" when
      * nothing uses it.
+     * @param {Id} id
+     * @returns {string}
      */
     removeQuestion(id) {
         const w = this.words;
@@ -654,7 +771,8 @@ export default class KvellRooms extends LightningElement {
     askRemove() {
         // What can be saved goes first, as on leaving; the removal then takes the age group as saved.
         this.autosave({ leaving: true });
-        this.asking = ask(this.chosen.id, this.removeQuestion(this.chosen.id));
+        // Remove is offered only for a saved age group (canRemoveAgeGroup), with its id (the casts).
+        this.asking = ask(/** @type {Id} */ (/** @type {Chosen} */ (this.chosen).id), this.removeQuestion(/** @type {Id} */ (/** @type {Chosen} */ (this.chosen).id)));
         this.focusNext = '[data-confirm-remove]';
     }
 
@@ -663,13 +781,15 @@ export default class KvellRooms extends LightningElement {
         this.focusNext = '[data-action="remove-age-group"]';
     }
 
+    /** @param {KeyboardEvent} event */
     removeKey(event) {
         if (escapeKeeps(event)) this.keepAgeGroup();
     }
 
     /** Remove: the one removal, with its own token; the door takes the links and clears programs (ROOMS-47). */
     removeAgeGroup() {
-        const id = this.chosen.id;
+        // Asked only about a saved age group (askRemove), with its id (the cast).
+        const id = /** @type {Id} */ (/** @type {Chosen} */ (this.chosen).id);
         this.asking = NOT_ASKING;
         const name = nameOf(this.findAgeGroup(id));
         this.removedNames = { ...this.removedNames, [id]: name };
@@ -684,26 +804,39 @@ export default class KvellRooms extends LightningElement {
         return Object.keys(this.errors).length > 0;
     }
 
+    /**
+     * @param {Id | null | undefined} id
+     * @returns {Room | undefined}
+     */
     findRoom(id) {
         return this.roomList.find((r) => r.id === id);
     }
 
+    /**
+     * @param {Id | null | undefined} id
+     * @returns {AgeGroup | undefined}
+     */
     findAgeGroup(id) {
         return this.groupList.find((g) => g.id === id);
     }
 
+    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a room's row (data-id) */
     chooseRoom(event) {
-        const room = this.findRoom(event.currentTarget.dataset.id);
+        // A row is drawn only for a room in the records (the cast).
+        const room = /** @type {Room} */ (this.findRoom(event.currentTarget.dataset.id));
         this.open({ kind: 'room', id: room.id }, roomDraft(room), rowOf({ kind: 'room', id: room.id }));
     }
 
+    /** @param {{ currentTarget: { dataset: { id: Id } } }} event an age group's row (data-id) */
     chooseAgeGroup(event) {
-        const group = this.findAgeGroup(event.currentTarget.dataset.id);
+        // A row is drawn only for an age group in the records (the cast).
+        const group = /** @type {AgeGroup} */ (this.findAgeGroup(event.currentTarget.dataset.id));
         this.open({ kind: 'ageGroup', id: group.id }, ageGroupDraft(group), rowOf({ kind: 'ageGroup', id: group.id }));
     }
 
     addRoom() {
-        const orders = this.roomList.map((r) => r.displayOrder).filter(Number.isInteger);
+        // Number.isInteger keeps only whole numbers (the cast).
+        const orders = /** @type {number[]} */ (this.roomList.map((r) => r.displayOrder).filter(Number.isInteger));
         // One after the last, but never past the highest display order Salesforce takes (ROOMS-5).
         const next = orders.length ? Math.min(Math.max(...orders) + 1, 9999) : 1;
         this.open({ kind: 'room', id: null }, roomDraft({ displayOrder: next, active: true }), '[data-action="add-room"]');
@@ -717,6 +850,9 @@ export default class KvellRooms extends LightningElement {
      * Open an editor. The one open before is finished first (what can be saved is sent) and its
      * draft kept if it isn't saved; a draft kept for this one comes back, checked again at once:
      * its errors show, or it is sent now (SHOW-134).
+     * @param {Chosen} chosen
+     * @param {RoomValues | AgeGroupValues} draft
+     * @param {string | null} opener
      */
     open(chosen, draft, opener) {
         this.putAway();
@@ -727,8 +863,10 @@ export default class KvellRooms extends LightningElement {
         // A new one being made when the admin left, made since: it comes back as that room (or age
         // group), never as a second Add, and what was typed after the press goes to it.
         const list = chosen.kind === 'room' ? this.roomList : this.groupList;
+        /** @param {Kept} keptEd */
         const found = (keptEd) => {
-            const made = !chosen.id && madeFrom(keptEd, list, (r) => nameOf(r) === keptEd.making.name);
+            // madeFrom asks only of a draft being made, which has its making (the cast).
+            const made = !chosen.id && madeFrom(keptEd, list, (r) => nameOf(r) === /** @type {Making} */ (keptEd.making).name);
             if (!made) return null;
             const stored = chosen.kind === 'room' ? roomDraft(made) : ageGroupDraft(made);
             return { key: keyOf({ kind: chosen.kind, id: made.id }), id: made.id, ed: { draft: { ...keptEd.draft, id: made.id }, baseline: stored } };
@@ -738,7 +876,8 @@ export default class KvellRooms extends LightningElement {
         // Its save still waiting (from before it was closed): answered here, nothing sent twice.
         if (opened.waiting) return;
         if (opened.adopted) {
-            this.chosen = { kind: chosen.kind, id: opened.adopted.id };
+            // found gives the id of the one made with what it adopts (the cast).
+            this.chosen = { kind: chosen.kind, id: /** @type {Adopted & { id: Id }} */ (opened.adopted).id };
             this.opener = rowOf(this.chosen);
             this.autosave({ leaving: true });
             return;
@@ -758,7 +897,8 @@ export default class KvellRooms extends LightningElement {
             this.status = `The new ${what} may not have been added. Please check before adding it again.`;
         } else if (heldReason(this.editing) === 'refused') {
             // Refused before: nothing is sent again until the admin edits it or presses Try again.
-            this.status = `${String(this.draft.name ?? '').trim() || this.editorTitle} wasn't saved.`;
+            // The editor just opened, so there is a draft (the cast).
+            this.status = `${String(/** @type {Draft} */ (this.draft).name ?? '').trim() || this.editorTitle} wasn't saved.`;
         } else if (notSaved(this.editing) && hasErrors(this.errors) && !this.status) {
             this.status = "Not saved yet. Please check what's marked.";
         }
@@ -778,7 +918,8 @@ export default class KvellRooms extends LightningElement {
 
     get keptNote() {
         const what = word(this.isRoomEditor ? 'room' : 'ageGroup', this.words);
-        if (!this.chosen.id) return `The new ${what} isn't added yet.`;
+        // Said only as the open editor goes, so one is chosen (the cast).
+        if (!/** @type {Chosen} */ (this.chosen).id) return `The new ${what} isn't added yet.`;
         return `Your changes to ${this.editorTitle} aren't saved yet.`;
     }
 
@@ -794,23 +935,32 @@ export default class KvellRooms extends LightningElement {
         this.focusNext = hidden ? '[data-action="add-room"]' : this.opener;
     }
 
-    /** A key typed: kept in the draft, and that field's error goes (both nap times', or both hours', together). Nothing is sent yet. */
+    /**
+     * A key typed: kept in the draft, and that field's error goes (both nap times', or both hours', together). Nothing is sent yet.
+     * @param {{ target: { dataset: { field: string }, type: string, checked: boolean, value: string } }} event a field of the editor (data-field)
+     */
     edit(event) {
         const { field } = event.target.dataset;
         const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
-        this.session = type(this.session, field, value, [NAP_TIMES, HOURS]);
+        // The fields are shown only with an editor open (the cast).
+        this.session = type(/** @type {Session & { editing: Editor }} */ (this.session), field, value, [NAP_TIMES, HOURS]);
     }
 
-    /** A field finished (left, ticked, or a time chosen): kept, and the change saves if it can (SHOW-134). */
+    /**
+     * A field finished (left, ticked, or a time chosen): kept, and the change saves if it can (SHOW-134).
+     * @param {{ target: { dataset: { field: string }, type: string, checked: boolean, value: string } }} event a field of the editor (data-field)
+     */
     finishField(event) {
         this.edit(event);
         this.autosave();
     }
 
+    /** @param {{ target: { dataset: { id: Id }, checked: boolean } }} event an age group's tick in a room's editor (data-id) */
     toggleAgeGroup(event) {
         const { id } = event.target.dataset;
-        const ids = this.draft.ageGroupIds.filter((x) => x !== id);
-        this.session = type(this.session, 'ageGroupIds', event.target.checked ? [...ids, id] : ids);
+        // The ticks are shown only in a room's editor, which holds a room's draft (the casts).
+        const ids = /** @type {RoomValues} */ (this.draft).ageGroupIds.filter((x) => x !== id);
+        this.session = type(/** @type {Session & { editing: Editor }} */ (this.session), 'ageGroupIds', event.target.checked ? [...ids, id] : ids);
         this.autosave();
     }
 
@@ -821,24 +971,29 @@ export default class KvellRooms extends LightningElement {
      */
     autosave({ byHand = false, leaving = false } = {}) {
         if (!this.editing) return;
-        const kind = this.chosen.kind;
+        // An editor is open only with one chosen (the cast, here and below).
+        const kind = /** @type {Chosen} */ (this.chosen).kind;
         const list = kind === 'room' ? this.roomList : this.groupList;
         // ROOMS-48: a room's save never names an age group that is gone.
         const dropped = this.dropGone();
-        const { session, change } = saveEditor(this.session, {
-            check: (d) => (kind === 'room' ? checkRoom(d, this.words, this.data?.center ?? {}) : checkAgeGroup(d, this.words)),
+        // `leaving` is not one of finish's options: it is read here, through touchedOnly; sent along, it
+        // is ignored (the cast).
+        const { session, change } = saveEditor(this.session, /** @type {FinishOptions} */ ({
+            // A room's editor holds a room's draft and an age group's an age group's (roomDraft,
+            // ageGroupDraft); a field's error is there only when it says something (the casts).
+            check: (d) => /** @type {Checked} */ (kind === 'room' ? checkRoom(/** @type {RoomDraft} */ (d), this.words, this.data?.center ?? {}) : checkAgeGroup(/** @type {AgeGroupDraft} */ (d), this.words)),
             change: (record) => ({ type: 'saveRecord', kind, record }),
-            about: { kind, isNew: !this.chosen.id, known: idsOf(list), key: keyOf(this.chosen) },
-            name: String(this.draft.name ?? '').trim(),
+            about: { kind, isNew: !/** @type {Chosen} */ (this.chosen).id, known: idsOf(list), key: keyOf(/** @type {Chosen} */ (this.chosen)) },
+            name: String(/** @type {Draft} */ (this.draft).name ?? '').trim(),
             prefix: 'rooms',
             leaving,
             byHand,
             // A new one is made only by its press (Add room, Add age group); its edits after that save themselves.
-            explicit: !this.chosen.id,
+            explicit: !/** @type {Chosen} */ (this.chosen).id,
             // As the admin works, only the fields they changed show errors; Enter, Try again and
             // a kept draft coming back show every one.
             touchedOnly: !byHand && !leaving
-        });
+        }));
         this.session = session;
         if (dropped) this.status = `${dropped}${change ? ` ${session.status}` : ''}`;
         if (change) {
@@ -850,15 +1005,19 @@ export default class KvellRooms extends LightningElement {
 
     /** The first field in error in the form's own order, so focus never skips one. */
     focusFirstError() {
-        const inputs = [...this.template.querySelectorAll('form [data-field]')];
+        // The template is this component's shadow root, and the selector names the form's fields, each
+        // with its data-field (the casts).
+        const inputs = [.../** @type {NodeListOf<HTMLElement & { dataset: { field: string } }>} */ (/** @type {ShadowRoot} */ (this.template).querySelectorAll('form [data-field]'))];
         const first = firstInError(inputs.map((input) => input.dataset.field), this.errors);
         inputs.find((input) => input.dataset.field === first)?.focus();
     }
 
     /** Enter in a field: the change saves now, or focus goes to what needs fixing; a new one is made only by its own press. */
+    /** @param {Event} event */
     save(event) {
         event.preventDefault();
-        if (!this.chosen.id) {
+        // Enter is in the editor's fields, shown only with one chosen (the cast).
+        if (!/** @type {Chosen} */ (this.chosen).id) {
             this.autosave();
             this.focusFirstError();
             return;
@@ -877,7 +1036,8 @@ export default class KvellRooms extends LightningElement {
     }
 
     get isNewRecord() {
-        return Boolean(this.chosen) && !this.chosen.id;
+        // Boolean(this.chosen) checked there is one (it doesn't narrow) (the cast).
+        return Boolean(this.chosen) && !/** @type {Chosen} */ (this.chosen).id;
     }
 
     get showActions() {
@@ -899,12 +1059,14 @@ export default class KvellRooms extends LightningElement {
      * to go back to, so its panel closes. Focus stays in the form (or returns to Add).
      */
     cancel() {
-        if (!this.chosen.id) {
-            letGo(keyOf(this.chosen));
+        // Cancel is shown only in the editor, with one chosen (the casts).
+        if (!/** @type {Chosen} */ (this.chosen).id) {
+            letGo(keyOf(/** @type {Chosen} */ (this.chosen)));
             this.close();
             return;
         }
-        this.session = cancelEditor(this.session);
+        // Cancel is shown only with an editor open (the cast).
+        this.session = cancelEditor(/** @type {Session & { editing: Editor }} */ (this.session));
         this.focusNext = '[data-editor-title]';
     }
 
@@ -915,11 +1077,13 @@ export default class KvellRooms extends LightningElement {
         if (note) this.status = note;
     }
 
+    /** @param {KeyboardEvent} event */
     handleKey(event) {
         if (event.key === 'Escape') this.closePanel();
     }
 
     /** Its week, at once (SHOW-35): what can be saved is sent first, and a draft that can't be is kept. */
+    /** @param {Event & { currentTarget: { dataset: { id: Id } } }} event the open room's "Open its week" (data-id) */
     openWeek(event) {
         event.preventDefault(); // a link to another screen, never to a page address
         const roomId = event.currentTarget.dataset.id;
@@ -928,16 +1092,29 @@ export default class KvellRooms extends LightningElement {
     }
 }
 
-/** Where a room's or age group's draft is kept while the admin is away: "rooms:room:r1", "rooms:ageGroup:new". */
+/**
+ * Where a room's or age group's draft is kept while the admin is away: "rooms:room:r1", "rooms:ageGroup:new".
+ * @type {(chosen: { kind: Kind, id?: Id | null }) => string}
+ */
 const keyOf = ({ kind, id }) => `rooms:${kind}:${id ?? 'new'}`;
 
 /** A list row: a button like the Teachers and Leave rows (D68), shaded with a full outline when chosen (D73). */
-/** The selector of a room's or age group's row button. */
+/**
+ * The selector of a room's or age group's row button.
+ * @type {(chosen: { kind: Kind, id?: Id | null }) => string}
+ */
 const rowOf = ({ kind, id }) => `[data-list="${kind === 'room' ? 'rooms' : 'ageGroups'}"] button.kv-row[data-id="${id}"]`;
 
+/** @type {(chosen: boolean) => string} */
 const rowClass = (chosen) => `kv-row kv-focus${chosen ? ' kv-selected' : ''}`;
 
-/** A room's age group names, youngest first: "Infants", "Toddlers, Twos"; none says so. */
+/**
+ * A room's age group names, youngest first: "Infants", "Toddlers, Twos"; none says so.
+ * @param {Room} room
+ * @param {AgeGroup[]} groups
+ * @param {CenterWords} words
+ * @returns {string}
+ */
 function groupNames(room, groups, words) {
     const ids = room.ageGroupIds ?? [];
     if (ids.length === 0) return `No ${word('ageGroup', words)}`;
@@ -949,18 +1126,29 @@ function groupNames(room, groups, words) {
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** "nap 12:00 to 2:00 PM" (AM or PM said once when both share it), "no nap", or that the times aren't usable. */
+/**
+ * @param {Room} room
+ * @param {CenterWords} words
+ * @returns {string}
+ */
 function napShort(room, words) {
     const { napStart, napEnd } = room;
     const nap = word('nap', words);
     if (!napStart && !napEnd) return `no ${nap}`;
-    if (!TIME.test(napStart ?? '') || !TIME.test(napEnd ?? '') || napEnd <= napStart) return `check ${nap} times`;
+    // Both read as times just before, so both are there (the casts).
+    if (!TIME.test(napStart ?? '') || !TIME.test(napEnd ?? '') || /** @type {string} */ (napEnd) <= /** @type {string} */ (napStart)) return `check ${nap} times`;
     const [start, end] = [clock(napStart), clock(napEnd)];
     const same = start.slice(-2) === end.slice(-2);
     return `${nap} ${same ? start.slice(0, -3) : start} to ${end}`;
 }
 
+/** @type {(v: unknown) => string} */
 const text = (v) => (v === null || v === undefined ? '' : String(v));
 
+/**
+ * @param {Partial<Room>} room
+ * @returns {RoomValues}
+ */
 function roomDraft(room) {
     return {
         id: room.id ?? null,
@@ -976,6 +1164,10 @@ function roomDraft(room) {
     };
 }
 
+/**
+ * @param {Partial<AgeGroup>} group
+ * @returns {AgeGroupValues}
+ */
 function ageGroupDraft(group) {
     return {
         id: group.id ?? null,
