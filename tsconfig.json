@@ -305,6 +305,7 @@
         "core/screens/lwc/kvellEngine/kvellEngine.js",
         "core/screens/lwc/kvellTeacherPicker/kvellTeacherPicker.js",
         "core/screens/lwc/kvellWhere/kvellWhere.js",
+        "core/screens/lwc/kvellSalesforceApp/kvellSalesforceApp.js",
         "core/screens/lwc/kvellSave/kvellSave.js",
         "core/screens/lwc/kvellHistory/kvellHistory.js",
         "core/screens/lwc/kvellImport/importPlan.js",
