@@ -547,3 +547,41 @@ test('CLOUD-7 names a refused request sends, however long or many, leave the kee
         assert.equal(memory.buffer.byteLength, after, `names of ${size} bytes`);
     }
 });
+
+test('CLOUD-7 after a change, the records and state read carry only what changed since, never all of them', () => {
+    const answers = []; // [call, answer] as the keeper wrote them
+    const door = doorWith(
+        (x) => {
+            const call = x.door_call;
+            const text = (ptr, len) => new TextDecoder().decode(new Uint8Array(x.memory.buffer, ptr, len));
+            x.door_call = (n, nLen, a, aLen) => {
+                const name = text(n, nLen);
+                const status = call(n, nLen, a, aLen);
+                if (name.endsWith('.since')) answers.push([name, JSON.parse(text(x.kvell_result_ptr(), x.kvell_result_len()))]);
+                return status;
+            };
+        },
+        clone(table.records),
+        { me: 'u1', users: table.users, saved: { touched: [], chosen: [], removed: [] } }
+    );
+    door.records;
+    door.state();
+    answers.length = 0;
+    assert.equal(door.apply({ seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 3 } }] }).ok, true);
+    assert.equal(door.records.rooms.find((r) => r.Id === 'r1').Child_Count__c, 3);
+    door.state();
+    const [[recordsCall, records], [stateCall, state]] = answers;
+    assert.deepEqual([recordsCall, stateCall], ['records.since', 'state.since']);
+    assert.deepEqual(Object.keys(records), ['patch']);
+    assert.deepEqual(Object.keys(records.patch), ['rooms']); // only the list that changed
+    assert.deepEqual(Object.keys(state), ['patch']);
+    assert.deepEqual(state.patch.touched.length, 1);
+});
+
+test('CLOUD-7 a lone half of a UTF-16 pair is stored as U+FFFD by the keeper in Rust, and kept as it is by memoryDoor', () => {
+    const name = 'Ana \ud800 Example';
+    const [mem, rust] = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
+    for (const d of [mem, rust]) assert.equal(d.apply({ seen: d.now(), steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: name, Role__c: 'Lead' } }] }).ok, true);
+    assert.equal(mem.records.teachers.at(-1).Name, name);
+    assert.equal(rust.records.teachers.at(-1).Name, 'Ana � Example');
+});
