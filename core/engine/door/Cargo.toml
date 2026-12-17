@@ -1,0 +1,11 @@
+[package]
+name = "kvell-door"
+version = "0.1.0"
+description = "Kvell's record keeper in Rust: the door as core/door/memoryDoor.js keeps it, for Cloudflare (step 4 of the Rust plan, D177)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kvell-rules = { path = "../rules" }
