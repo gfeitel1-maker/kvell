@@ -298,6 +298,7 @@
         "core/screens/lwc/kvellHistory/kvellHistory.js",
         "core/screens/lwc/kvellSchoolYear/placing.js",
         "core/screens/lwc/kvellRecords/kvellRecords.js",
-        "core/screens/lwc/kvellCalendarFile/kvellCalendarFile.js"
+        "core/screens/lwc/kvellCalendarFile/kvellCalendarFile.js",
+        "core/screens/lwc/kvellCalendarPlan/kvellCalendarPlan.js"
     ]
 }
