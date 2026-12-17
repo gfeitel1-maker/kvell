@@ -16,6 +16,10 @@ use kvell_rules::json::encode;
 use kvell_rules::value::{Object, list, record, text};
 use support::{TestHost, matches, obj, read};
 
+/// How many cases may be pending. A pull request that takes cases off PENDING lowers it to match, so
+/// the list can only shrink: raising it is a change anyone reading the diff sees.
+const MOST_PENDING: usize = 38;
+
 const PENDING: &[&str] = &[
     // waits for: covers
     "ACT-76 R38 a stand-in's covers save in one change, each naming the teacher whose place they take",
@@ -329,6 +333,12 @@ fn the_keeper_in_rust_answers_the_door_cases_as_memory_door_does_save_those_pend
     let table = read(TABLE);
     let cases = table.get("cases");
     let cases = cases.as_array().unwrap();
+    assert_eq!(
+        PENDING.len(),
+        MOST_PENDING,
+        "PENDING holds {} cases: set MOST_PENDING to that, and never raise it",
+        PENDING.len()
+    );
     let names: BTreeSet<String> = cases.iter().map(|c| c.get("name").to_text()).collect();
     assert_eq!(names.len(), cases.len(), "two cases share a name");
     for p in PENDING {
