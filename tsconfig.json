@@ -291,6 +291,7 @@
         "core/screens/lwc/kvellSpecialDayEditor/kvellSpecialDayEditor.js",
         "core/screens/lwc/kvellCoverPanel/kvellCoverPanel.js",
         "core/screens/lwc/kvellTimeField/kvellTimeField.js",
+        "core/screens/lwc/kvellToSend/kvellToSend.js",
         "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js",
         "core/screens/lwc/kvellLogo/kvellLogo.js",
         "core/screens/lwc/kvellWords/kvellWords.js",
