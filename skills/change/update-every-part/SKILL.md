@@ -24,12 +24,14 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      (`KvellDoorCasesTest` in Apex, `scripts/memoryDoor.test.js` in Jest): a new behaviour of the door is a new case there.
      Each case also needs its own `@IsTest` method in `KvellDoorCasesTest` (`caseNN` playing case NN - 1), and the
      count it asserts is kept equal to the number of cases, when a case is added or removed;
-     `salesforce/doorCases.test.js` fails until both match. While step 4 of the Rust plan builds it (D177),
+     `salesforce/doorCases.test.js` fails until both match. The table's `fieldCases` (DATA-47) work the same
+     way with `fieldNN` methods playing field case NN - 1. While step 4 of the Rust plan builds it (D177),
      the keeper in Rust (`core/engine/door`) answers the same cases (`core/engine/door/tests/cases.rs`, whose
      pending list only shrinks) and keeps exactly what `memoryDoor` keeps (`core/engine/door/tests/saved*.json`,
      written by `scripts/doorSaved.test.js`): a change to `memoryDoor` reaches it too.
    - A new kind of record or field: `salesforce/force-app/main/default/objects/`, the Kvell Admin
-     permission set, and the Kvell file (FILE statements), so a move between parts keeps it.
+     permission set, the field contract `core/door/fields.json` (DATA-47), and the Kvell file (FILE
+     statements), so a move between parts keeps it.
    - Anything a part can't do yet: write it in that part's sheet ("What doesn't work here") and in
      MENU.md section 2 as "Not built yet". A gap is written down, never left silent.
 3. **Build every part:** `npm run build:all` (the preview, the Windows program's page and server,

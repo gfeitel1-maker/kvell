@@ -1,0 +1,181 @@
+{
+    "about": "Kvell's field contract (DATA-47, D177): every field a change may write through Kvell's door, object by object, in the names every door takes (Salesforce's), with its type, its length and the values it allows, so every record keeper refuses the same values. Held by core/door/__tests__/fields.test.js to the Salesforce field files and to kvellFile's FIELD_LIMITS; KvellDoorCases.json's fieldCases are its cases. A field not listed is no field. Types: text (at most length characters, counted as Salesforce counts them: an emoji as two), email (an email address, at most length), choice (one of values), choices (some of values, joined by semicolons), number (at most digits digits, decimals of them after the point), date (YYYY-MM-DD), time (HH:MM, 24-hour), moment (a date and time), yesNo (true or false), lookup (the id of a record of the object to). A blank (empty text or null) clears a field and passes here, except a yesNo, which is always true or false: a blank one is refused. Outside this contract, and still refused by every keeper as Salesforce refuses them: which fields a record needs, a master-detail link that must name its record, a unique key (Unique_Key__c) used twice, and Salesforce's validation rules. Center__c is set by the keeper to the change's location, whatever the change says (HIST-22).",
+    "objects": {
+        "Kvell_Absence__c": {
+            "Date__c": {"type": "date"},
+            "End_Time__c": {"type": "time"},
+            "Reason__c": {"type": "text", "length": 80},
+            "Request__c": {"type": "lookup", "to": "Kvell_Request__c"},
+            "Start_Time__c": {"type": "time"},
+            "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"}
+        },
+        "Kvell_Age_Group__c": {
+            "Name": {"type": "text", "length": 80},
+            "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
+            "Children_Per_Teacher__c": {"type": "number", "digits": 3, "decimals": 0},
+            "Nap_Children_Per_Teacher__c": {"type": "number", "digits": 3, "decimals": 0}
+        },
+        "Kvell_Calendar_Event__c": {
+            "Name": {"type": "text", "length": 80},
+            "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
+            "Dates_Print__c": {"type": "text", "length": 20},
+            "Event_Key__c": {"type": "text", "length": 255},
+            "Event_Print__c": {"type": "text", "length": 20},
+            "First_Day__c": {"type": "date"},
+            "Last_Day__c": {"type": "date"}
+        },
+        "Kvell_Center__c": {
+            "Name": {"type": "text", "length": 80},
+            "Absence_Reasons__c": {"type": "text", "length": 32768},
+            "Channels__c": {"type": "choices", "values": ["Salesforce Email", "Outlook", "Vonage", "Teams", "Copy"]},
+            "Close_Time__c": {"type": "time"},
+            "Default_Channel__c": {"type": "choice", "values": ["Salesforce Email", "Outlook", "Vonage", "Teams", "Copy"]},
+            "Kvell_Email__c": {"type": "text", "length": 255},
+            "Only_People_Chosen__c": {"type": "yesNo"},
+            "Open_Time__c": {"type": "time"},
+            "Open_Weekdays__c": {"type": "choices", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]},
+            "Setup_Done__c": {"type": "text", "length": 255},
+            "Time_Zone__c": {"type": "text", "length": 60},
+            "Words__c": {"type": "text", "length": 32768}
+        },
+        "Kvell_Cover__c": {
+            "Date__c": {"type": "date"},
+            "End_Time__c": {"type": "time"},
+            "Program__c": {"type": "lookup", "to": "Kvell_Program__c"},
+            "Room__c": {"type": "lookup", "to": "Kvell_Room__c"},
+            "Stands_In_For__c": {"type": "lookup", "to": "Kvell_Teacher__c"},
+            "Start_Time__c": {"type": "time"},
+            "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"}
+        },
+        "Kvell_Daily_Count__c": {
+            "Count__c": {"type": "number", "digits": 4, "decimals": 0},
+            "Date__c": {"type": "date"},
+            "Room__c": {"type": "lookup", "to": "Kvell_Room__c"},
+            "Source__c": {"type": "text", "length": 80}
+        },
+        "Kvell_Message_Template__c": {
+            "Name": {"type": "text", "length": 80},
+            "Body__c": {"type": "text", "length": 32768},
+            "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
+            "Fields__c": {"type": "text", "length": 1000},
+            "Kind__c": {"type": "choice", "values": ["Change", "Update", "Back", "Own"]},
+            "Subject__c": {"type": "text", "length": 255}
+        },
+        "Kvell_Message__c": {
+            "Before__c": {"type": "text", "length": 32768},
+            "Body__c": {"type": "text", "length": 32768},
+            "Changed_Since_Edit__c": {"type": "yesNo"},
+            "Channel__c": {"type": "choice", "values": ["Salesforce Email", "Copy"]},
+            "Date__c": {"type": "date"},
+            "Edited_By__c": {"type": "lookup", "to": "User"},
+            "Edited__c": {"type": "yesNo"},
+            "Kind__c": {"type": "choice", "values": ["New", "Update", "Written"]},
+            "Kvell_Text__c": {"type": "text", "length": 32768},
+            "Result__c": {"type": "text", "length": 255},
+            "Sent_At__c": {"type": "moment"},
+            "Sent_By__c": {"type": "lookup", "to": "User"},
+            "Status__c": {"type": "choice", "values": ["Draft", "Sent", "Failed", "Discarded"]},
+            "Subject__c": {"type": "text", "length": 255},
+            "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"}
+        },
+        "Kvell_Override__c": {
+            "Date__c": {"type": "date"},
+            "End_Time__c": {"type": "time"},
+            "Note__c": {"type": "text", "length": 255},
+            "Room__c": {"type": "lookup", "to": "Kvell_Room__c"},
+            "Start_Time__c": {"type": "time"}
+        },
+        "Kvell_Program_Day__c": {
+            "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
+            "Date__c": {"type": "date"},
+            "End_Time__c": {"type": "time"},
+            "Program__c": {"type": "lookup", "to": "Kvell_Program__c"},
+            "Repeat_Until__c": {"type": "date"},
+            "Skipped_Dates__c": {"type": "text", "length": 32768},
+            "Start_Time__c": {"type": "time"}
+        },
+        "Kvell_Program__c": {
+            "Name": {"type": "text", "length": 80},
+            "Active__c": {"type": "yesNo"},
+            "Age_Group__c": {"type": "lookup", "to": "Kvell_Age_Group__c"},
+            "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
+            "Child_Count__c": {"type": "number", "digits": 4, "decimals": 0},
+            "End_Time__c": {"type": "time"},
+            "Place__c": {"type": "text", "length": 80},
+            "Room__c": {"type": "lookup", "to": "Kvell_Room__c"},
+            "Staff_Needed__c": {"type": "number", "digits": 3, "decimals": 0},
+            "Start_Time__c": {"type": "time"}
+        },
+        "Kvell_Request__c": {
+            "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
+            "Checked__c": {"type": "yesNo"},
+            "End_Date__c": {"type": "date"},
+            "End_Time__c": {"type": "time"},
+            "From__c": {"type": "text", "length": 255},
+            "Kind__c": {"type": "text", "length": 80},
+            "Replaces__c": {"type": "lookup", "to": "Kvell_Request__c"},
+            "Separate__c": {"type": "yesNo"},
+            "Source__c": {"type": "choice", "values": ["Email", "Paste", "Upload", "Form"]},
+            "Start_Date__c": {"type": "date"},
+            "Start_Time__c": {"type": "time"},
+            "Status__c": {"type": "choice", "values": ["New", "Accepted", "Set aside", "Replaced"]},
+            "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"},
+            "Text__c": {"type": "text", "length": 32768}
+        },
+        "Kvell_Room_Age_Group__c": {
+            "Age_Group__c": {"type": "lookup", "to": "Kvell_Age_Group__c"},
+            "Room__c": {"type": "lookup", "to": "Kvell_Room__c"},
+            "Unique_Key__c": {"type": "text", "length": 40}
+        },
+        "Kvell_Room__c": {
+            "Name": {"type": "text", "length": 80},
+            "Active__c": {"type": "yesNo"},
+            "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
+            "Child_Count__c": {"type": "number", "digits": 4, "decimals": 0},
+            "Close_Time__c": {"type": "time"},
+            "Display_Order__c": {"type": "number", "digits": 4, "decimals": 0},
+            "Nap_End__c": {"type": "time"},
+            "Nap_Start__c": {"type": "time"},
+            "Open_Time__c": {"type": "time"}
+        },
+        "Kvell_Special_Day_Room__c": {
+            "Room__c": {"type": "lookup", "to": "Kvell_Room__c"},
+            "Special_Day__c": {"type": "lookup", "to": "Kvell_Special_Day__c"},
+            "Unique_Key__c": {"type": "text", "length": 40}
+        },
+        "Kvell_Special_Day__c": {
+            "Name": {"type": "text", "length": 80},
+            "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
+            "Close_Time__c": {"type": "time"},
+            "Closed__c": {"type": "yesNo"},
+            "Date__c": {"type": "date"},
+            "From_Calendar__c": {"type": "text", "length": 255},
+            "Open_Time__c": {"type": "time"},
+            "Repeat_Until__c": {"type": "date"},
+            "Skipped_Dates__c": {"type": "text", "length": 32768}
+        },
+        "Kvell_Teacher__c": {
+            "Name": {"type": "text", "length": 80},
+            "Active__c": {"type": "yesNo"},
+            "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
+            "Email__c": {"type": "email", "length": 80},
+            "Inactive_From__c": {"type": "date"},
+            "Mobile__c": {"type": "text", "length": 40},
+            "Preferred_Channel__c": {"type": "choice", "values": ["Salesforce Email", "Outlook", "Vonage", "Teams", "Copy"]},
+            "Qualified_As_Lead__c": {"type": "yesNo"},
+            "Role__c": {"type": "choice", "values": ["Lead", "Assistant", "Float", "Substitute", "Admin"]}
+        },
+        "Kvell_Usual_Block__c": {
+            "Dates__c": {"type": "text", "length": 32768},
+            "Effective_From__c": {"type": "date"},
+            "Effective_Until__c": {"type": "date"},
+            "End_Time__c": {"type": "time"},
+            "Kind__c": {"type": "choice", "values": ["Room", "Break", "Planning", "On Shift", "Available"]},
+            "Repeats__c": {"type": "choice", "values": ["Every Week", "Every 2 Weeks", "Every 3 Weeks", "Every 4 Weeks", "On Chosen Dates"]},
+            "Room__c": {"type": "lookup", "to": "Kvell_Room__c"},
+            "Start_Time__c": {"type": "time"},
+            "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"},
+            "Weekday__c": {"type": "choice", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
+        }
+    }
+}
