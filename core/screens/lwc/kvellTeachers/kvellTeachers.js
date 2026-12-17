@@ -461,6 +461,10 @@ export default class KvellTeachers extends LightningElement {
                 return;
             }
             if (settled.ok) this.closeBlock(words, this.landedFocus(settled.lands), { justSaved: settled.lands });
+            // Refused once its block is gone from the records: the form, no longer drawn, closes, as a block
+            // form's does (answerBlockSave), so nothing lingers to be said again (TEACH-44).
+            // A Move… or Copy… form (with a key) is opened on a block (the cast).
+            else if (!this.blockById(/** @type {Id} */ (/** @type {BlockEditor} */ (this.state.block).ed.draft.id))) this.closeBlock(words);
             else this.update({ status: words });
             return;
         }

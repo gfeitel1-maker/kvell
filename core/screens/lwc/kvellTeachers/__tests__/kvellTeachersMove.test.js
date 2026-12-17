@@ -190,6 +190,27 @@ describe('Move… and Copy… on the usual schedule', () => {
         expect(planChange(center(), MONDAY, { action: 'move', blockId: 'm1', to: { weekday: 1, start: '08:00', end: '12:00' } })).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
     });
 
+    test('TEACH-44 a Move… refused once its block is gone from the records closes its form: nothing lingers to be said again', async () => {
+        const el = await render();
+        const saves = listen(el, 'save');
+        await startMove(el, 'm1', 'move-block');
+        await type(el, 'weekday', '4');
+        $(el, '[data-action="save-block"]').click();
+        await flush();
+        // The records reload without the block while its move waits, and then the move is refused.
+        const data = center();
+        el.data = { ...data, usualBlocks: data.usualBlocks.filter((b) => b.id !== 'm1') };
+        await flush();
+        el.saved = { token: changes(saves)[0].token, ok: false, error: 'Locked.' };
+        await flush();
+        expect(status(el)).toBe("Toddlers wasn't moved: Locked.");
+        // Adding a block later says nothing of that move again.
+        day(el, 2).querySelector('[data-action="add-block"]').click();
+        await flush();
+        expect(status(el)).toBe('');
+        expect(changes(saves)).toHaveLength(1);
+    });
+
     test('TEACH-44 an open Move… or Copy… form dropped unsaved is said in words', async () => {
         const el = await render();
         await startMove(el, 'm1', 'move-block');
