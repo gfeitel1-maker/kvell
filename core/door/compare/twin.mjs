@@ -603,8 +603,12 @@ const MAKERS = [
     }],
     [4, (c) => {
         const id = c.r.chance(0.9) ? c.location() : 'c9';
-        const how = c.r.pick([{ everyone: c.r.chance(0.5) }, { add: c.r.pick([...Object.keys(USERS), 'u9']) }, { remove: c.r.pick(Object.keys(USERS)) }]);
-        return { call: 'apply', by: c.by(), args: [change(c, { location: id, steps: [{ op: 'whoOpens', id, ...(c.r.chance(0.5) ? { name: 'Maple' } : {}), ...how }] })] };
+        // Sometimes several in one change, so a removal can come before a step refused (u9 is no admin)
+        // and be put back in its place.
+        const several = c.r.chance(0.3);
+        const steps = Array.from({ length: several ? c.r.int(2, 3) : 1 }, () => c.r.pick([{ everyone: c.r.chance(0.5) }, { add: c.r.pick([...Object.keys(USERS), 'u9']) }, { remove: c.r.pick(Object.keys(USERS)) }]));
+        if (several && c.r.chance(0.5)) steps.splice(0, 1, { remove: c.r.pick(Object.keys(USERS)) }, { add: 'u9' });
+        return { call: 'apply', by: c.by(), args: [change(c, { location: id, steps: steps.map((how) => ({ op: 'whoOpens', id, ...(c.r.chance(0.5) ? { name: 'Maple' } : {}), ...how })) })] };
     }],
     [2, (c) => {
         const id = c.location();

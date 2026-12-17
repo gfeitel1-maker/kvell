@@ -346,23 +346,75 @@ test('CLOUD-7 a Kvell kept before, by the door in memory, opens under the keeper
     assert.equal(whole(back), whole(k.place().door));
 });
 
-test('CLOUD-7 after anything goes wrong inside the door, the place opens it again from what is kept', async () => {
+test('CLOUD-7 a refusal, or the place throwing, leaves the door open: the next call reads nothing from storage', async () => {
     let broken = false;
     let now = Date.UTC(2026, 11, 7, 14);
     const clock = () => {
         if (broken) throw new Error('the clock stopped');
         return (now += 1000);
     };
-    const k = kvell({ clock });
+    const store = storage();
+    let rows = 0; // rows read from storage
+    const exec = store.sql.exec;
+    store.sql.exec = (query, ...values) => {
+        const got = exec(query, ...values);
+        if (/^\s*SELECT/i.test(query)) rows += got.toArray().length;
+        return got;
+    };
+    const k = kvell({ store, clock });
     assert.equal((await addCenter(k, DANA)).body.value.ok, true);
-    const first = k.place().door;
-    assert.ok(first);
+    const door = k.place().door;
+    const refused = [
+        ['KvellController.loadCenter', { fromDate: '2026-12-01', toDate: '2027-03-01', locationId: null }, /two months/],
+        ['KvellController.loadHistory', { day: 'soon', area: null, locationId: null }, /Choose a day/],
+        ['KvellController.sendMessages', { messageIds: [], label: 'Sent' }, /Choose a message/],
+        ['KvellController.noSuchThing', {}, /isn't something Kvell does/],
+        ['KvellController.changesSince', { since: '2026-12-07T14:00:00.000Z', locationId: 'c9' }, /isn't available/]
+    ];
+    rows = 0;
+    for (const [name, params, words] of refused) {
+        const got = await k.call(DANA, name, params);
+        assert.match(JSON.stringify(got.body), words, name);
+        assert.equal(k.place().door, door, `${name}: the door goes on`);
+    }
     const when = await seen(k, DANA);
     broken = true;
     const failed = await k.call(DANA, 'KvellController.applyChange', change(when, 'Added Ana Example', 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Ana Example', Role__c: 'Lead' } }]));
+    broken = false;
+    assert.equal(failed.body.ok, false);
+    assert.equal(k.place().door, door); // the door is as it was before that call
+    assert.equal(rows, 0);
+    assert.equal((await addTeacher(k, DANA, 'Ana Example')).body.value.ok, true);
+    assert.deepEqual(k.place().door.records.teachers.map((t) => t.Name), ['Ana Example']);
+});
+
+test('CLOUD-7 when the keeper itself fails, the place opens it again from what is kept before the next call', async () => {
+    let trap = false;
+    const Real = WebAssembly.Instance;
+    WebAssembly.Instance = function (module, imports) {
+        const exports = { ...new Real(module, imports).exports };
+        const call = exports.door_call;
+        exports.door_call = (...a) => {
+            if (trap) throw new WebAssembly.RuntimeError('unreachable');
+            return call(...a);
+        };
+        return { exports };
+    };
+    let k;
+    let first;
+    try {
+        k = kvell();
+        assert.equal((await addCenter(k, DANA)).body.value.ok, true);
+        first = k.place().door;
+    } finally {
+        WebAssembly.Instance = Real;
+    }
+    const when = await seen(k, DANA);
+    trap = true;
+    const failed = await k.call(DANA, 'KvellController.applyChange', change(when, 'Added Ana Example', 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Ana Example', Role__c: 'Lead' } }]));
+    trap = false;
     assert.equal(failed.body.ok, false);
     assert.equal(k.place().door, null); // dropped, never to answer again
-    broken = false;
     assert.equal((await addTeacher(k, DANA, 'Ana Example')).body.value.ok, true);
     assert.notEqual(k.place().door, first);
     assert.deepEqual(k.place().door.records.teachers.map((t) => t.Name), ['Ana Example']);

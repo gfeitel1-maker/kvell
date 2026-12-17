@@ -123,6 +123,11 @@ jobs:
         run: |
           (cd core/engine && cargo build -p kvell-door --example twin --locked)
           node --no-warnings core/door/compare/twin.mjs --seeds 1,2,3
+      # The same twin run with the keeper as Cloudflare runs it: the WebAssembly build through
+      # core/door/rustDoor.js, records and state read as only what changed since (CLOUD-7).
+      - name: The keeper as Cloudflare runs it against memoryDoor (the twin run, --wasm)
+        working-directory: .
+        run: node --no-warnings core/door/compare/twin.mjs --seeds 1,2,3 --wasm
 
   screens:
     # The screen check (D164) on GitHub's Linux machine (its Mac was often not given, so the check never

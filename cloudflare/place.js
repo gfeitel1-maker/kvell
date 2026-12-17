@@ -82,9 +82,10 @@ export class Place {
         try {
             value = await host.call(name, params);
         } catch (e) {
-            // Whatever went wrong inside the door, it is opened again from what is kept before the next
-            // call, so a door left in doubt never answers again (CLOUD-7).
-            this.door = null;
+            // A refusal, or something the place answered throwing, leaves the door as it was: it goes on.
+            // Only when the keeper itself failed is it opened again from what is kept before the next call,
+            // so a door left in doubt never answers again (CLOUD-7).
+            if (this.door?.broken) this.door = null;
             throw e;
         }
         if (host.changes(name)) {

@@ -19,6 +19,7 @@ export function deliverHere(message) {
     return { status: 'Failed', result: NO_EMAIL };
 }
 
+const NO_DAY = '0000-00-00'; // a day no record is on: no real date is before 0001-01-01
 const AREAS = ['Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 'Requests', 'Messages'];
 const CHANGING = new Set(['KvellController.applyChange', 'KvellController.sendMessages']);
 
@@ -62,11 +63,31 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
     const GONE = () => refusal("That location isn't available. Please reload the page.");
     const as = { by: me }; // who each call to the door is from (CLOUD-3)
 
-    /** The location asked for, when there is one by that id; else the first by name (DATA-39). */
+    /**
+     * The location asked for, when there is one by that id; else the first by name (DATA-39). Asked over
+     * a day no record is on, so the answer carries none of the dated records (a center's absences over
+     * years), which this never reads (CLOUD-7).
+     */
     function locationOf(id) {
-        const read = door.load(null, null, id || null, null, as);
+        const read = door.load(NO_DAY, NO_DAY, id || null, null, as);
         if (id && read.location !== id) throw GONE();
         return { id: read.location, center: read.records.centers.find((c) => c.Id === read.location) ?? null };
+    }
+
+    /**
+     * The history entries at `location` from `from` until `to` (ms; none: no end), newest first, of `areas`
+     * (none: any), at most `most`: { entries, more, undone: the ids among them an entry undoes }. A door
+     * that can find them itself (rustDoor's historyFind) is asked, so nothing reads its history whole
+     * (CLOUD-7); otherwise they are found in `door.history`.
+     */
+    function findHistory(query) {
+        if (door.historyFind) return door.historyFind(query);
+        const { location, from, to, areas, most } = query;
+        const all = door.history;
+        const found = all.filter((e) => e.location === location && Date.parse(e.at) >= from && (to === null || Date.parse(e.at) < to) && (!areas || areas.includes(e.area))).reverse();
+        const undoes = new Set(all.map((e) => e.undoes).filter(Boolean));
+        const entries = found.slice(0, most);
+        return { entries, more: found.length > most, undone: entries.map((e) => e.id).filter((id) => undoes.has(id)) };
     }
 
     /** As KvellController.historyEntry. */
@@ -94,7 +115,7 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
             if (Number.isNaN(after)) throw refusal("Kvell couldn't read that time.");
             const here = locationOf(locationId).id;
             const from = Math.floor(after / 1000) * 1000; // whole seconds, as Salesforce keeps them
-            const entries = door.history.filter((e) => e.location === here && Date.parse(e.at) >= from).reverse().slice(0, 50).map((e) => entryOf(e));
+            const entries = findHistory({ location: here, from, to: null, areas: null, most: 50 }).entries.map((e) => entryOf(e));
             return { now, me, entries };
         },
         'KvellController.loadHistory': ({ day, area, locationId }) => {
@@ -105,11 +126,9 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
             const start = midnightIn(zone, day);
             const next = new Date(Date.parse(`${day}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
             const end = midnightIn(zone, next);
-            const found = door.history
-                .filter((e) => e.location === here && Date.parse(e.at) >= start && Date.parse(e.at) < end && (area ? e.area === area : AREAS.includes(e.area)))
-                .reverse();
-            const undone = new Set(door.history.map((e) => e.undoes).filter(Boolean));
-            return { entries: found.slice(0, 200).map((e) => entryOf(e, undone)), more: found.length > 200, me };
+            const found = findHistory({ location: here, from: start, to: end, areas: area ? [area] : AREAS, most: 200 });
+            const undone = new Set(found.undone);
+            return { entries: found.entries.map((e) => entryOf(e, undone)), more: found.more, me };
         },
         'KvellController.sendMessages': ({ messageIds, label }) => {
             if (!Array.isArray(messageIds) || !messageIds.length) throw refusal('Choose a message to send.');

@@ -23,29 +23,42 @@ pub fn parse(src: &str) -> Result<Value, String> {
     read(src, None)
 }
 
-/// `parse`, with every field name and every short text held once in `shared` and each list and record
+/// `parse`, with every short field name and text held once in `shared` and each list and record
 /// no larger than it needs: the same values, in much less memory, for a keeper that holds many records.
 pub fn parse_shared(src: &str, shared: &mut Shared) -> Result<Value, String> {
     read(src, Some(shared))
 }
 
 /// Text held once, for `parse_shared`: field names and texts up to `SHORT` bytes (a date, an id, a
-/// choice), at most `MOST` of them.
+/// choice, Kvell's own field names), in at most about `MOST` bytes; anything longer is never held here, so what
+/// a refused request sends leaves nothing behind (CLOUD-7).
 #[derive(Default)]
 pub struct Shared {
     held: std::collections::HashSet<Rc<str>>,
+    /// About what `held` takes: each text's bytes, plus `EACH` for its count and its place in the set.
+    bytes: usize,
+    /// Only what is held already is shared; nothing new is held (see `only_held`).
+    closed: bool,
 }
 
 const SHORT: usize = 40;
-const MOST: usize = 1 << 18;
+const EACH: usize = 32;
+const MOST: usize = 4 << 20;
 
 impl Shared {
-    fn get(&mut self, s: &str, always: bool) -> Rc<str> {
+    /// From now on (when `yes`), texts already held are shared and nothing new is held: for text a
+    /// keeper reads but needn't hold, such as a request that may be refused, so it leaves nothing behind.
+    pub fn only_held(&mut self, yes: bool) {
+        self.closed = yes;
+    }
+
+    fn get(&mut self, s: &str) -> Rc<str> {
         if let Some(one) = self.held.get(s) {
             return Rc::clone(one);
         }
         let one: Rc<str> = Rc::from(s);
-        if (always || s.len() <= SHORT) && self.held.len() < MOST {
+        if !self.closed && s.len() <= SHORT && self.bytes + s.len() + EACH <= MOST {
+            self.bytes += s.len() + EACH;
             self.held.insert(Rc::clone(&one));
         }
         one
@@ -166,7 +179,7 @@ impl Parser<'_> {
                     self.space();
                     let v = self.value()?;
                     match self.shared.as_deref_mut() {
-                        Some(shared) => o.set_shared(shared.get(&key, true), v),
+                        Some(shared) => o.set_shared(shared.get(&key), v),
                         None => o.set(&key, v),
                     }
                     self.space();
@@ -208,7 +221,7 @@ impl Parser<'_> {
             Some(b'"') => {
                 let s = self.string()?;
                 Ok(match self.shared.as_deref_mut() {
-                    Some(shared) => Value::String(shared.get(&s, false)),
+                    Some(shared) => Value::String(shared.get(&s)),
                     None => Value::from(s),
                 })
             }
@@ -403,6 +416,29 @@ pub fn decode(v: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_text_is_short_within_its_budget_and_never_new_while_only_held() {
+        let mut shared = Shared::default();
+        let long = "n".repeat(SHORT + 1);
+        let src = format!(r#"{{"Name":"a","{long}":"{long}"}}"#);
+        parse_shared(&src, &mut shared).unwrap();
+        assert_eq!(shared.held.len(), 2); // "Name" and "a", never the long name
+        shared.only_held(true);
+        parse_shared(r#"{"Name":"b","Other":"a"}"#, &mut shared).unwrap();
+        assert_eq!(shared.held.len(), 2);
+        shared.only_held(false);
+        for n in 0..MOST {
+            if shared.bytes + 40 + EACH > MOST {
+                break;
+            }
+            shared.get(&format!("{n:040}"));
+        }
+        let most = shared.held.len();
+        shared.get("one more");
+        assert_eq!(shared.held.len(), most);
+        assert!(shared.bytes <= MOST);
+    }
 
     #[test]
     fn json_reads_back_as_it_was_written() {

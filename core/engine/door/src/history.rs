@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use kvell_rules::Value;
 use kvell_rules::json::{parse, stringify};
-use kvell_rules::value::list;
+use kvell_rules::value::{list, record};
 
 /// One entry of the history.
 #[derive(Clone)]
@@ -101,6 +101,60 @@ impl History {
     pub fn from(&self, from: usize) -> Option<Value> {
         let rest = self.entries.get(from..)?;
         Some(list(rest.iter().map(Entry::whole).collect()))
+    }
+
+    /// The entries at `location` from `from` until `to` (ms, as `Date.parse` reads `at`), newest first, of
+    /// the areas given (any when none), at most `most` (CLOUD-7: what host.js's changesSince and
+    /// loadHistory show, found here so nothing holds the history whole):
+    /// { entries, more: whether there were more, undone: the ids of those found that an entry undoes }.
+    pub fn find(
+        &self,
+        location: &Value,
+        from: f64,
+        to: Option<f64>,
+        areas: Option<&[Value]>,
+        most: usize,
+    ) -> Value {
+        let mut found: Vec<Value> = Vec::new();
+        let mut more = false;
+        for e in self.entries.iter().rev() {
+            if !e.location.same(location) {
+                continue;
+            }
+            let Some(at) = e.at.as_str().and_then(crate::time::parse) else {
+                continue;
+            };
+            if !(at >= from && to.is_none_or(|to| at < to)) {
+                continue;
+            }
+            let whole = e.whole();
+            if let Some(areas) = areas {
+                let area = whole.get("area");
+                if !areas.iter().any(|a| a.same(&area)) {
+                    continue;
+                }
+            }
+            if found.len() == most {
+                more = true;
+                break;
+            }
+            found.push(whole);
+        }
+        let undoes: HashSet<&str> = self
+            .entries
+            .iter()
+            .filter_map(|e| e.undoes.as_str())
+            .collect();
+        let undone = found
+            .iter()
+            .map(|e| e.get("id"))
+            .filter(|id| id.as_str().is_some_and(|id| undoes.contains(id)))
+            .collect();
+        record(vec![
+            ("entries", list(found)),
+            ("more", Value::Bool(more)),
+            ("undone", list(undone)),
+        ])
     }
 
     /// The same as JSON text, straight from what is kept (no entry read whole).

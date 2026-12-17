@@ -225,6 +225,21 @@ impl<H: Host> Door<H> {
     }
 
     /// The history from entry `from` on as JSON text, straight from what is kept.
+    /// The history entries a place shows, found without reading the rest (see `History::find`):
+    /// { location, from, to, areas, most } as host.js asks.
+    pub fn history_find(&self, args: &Value) -> Value {
+        let to = args.get("to");
+        let areas = args.get("areas");
+        let most = args.get("most").to_number();
+        self.history.find(
+            &args.get("location"),
+            args.get("from").to_number(),
+            (!to.is_nullish()).then(|| to.to_number()),
+            areas.as_array(),
+            if most >= 0.0 { most as usize } else { 0 },
+        )
+    }
+
     pub fn history_text_from(&self, from: usize) -> Option<String> {
         self.history.text_from(from)
     }

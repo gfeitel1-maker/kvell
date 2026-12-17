@@ -184,14 +184,21 @@ unsafe fn read_text(ptr: *const u8, len: usize) -> Option<String> {
     String::from_utf8(bytes.to_vec()).ok()
 }
 
+/// `hold`: whether texts not held yet are held from now on (what a door is opened with, never a call's
+/// request, which may be refused: CLOUD-7).
+///
 /// # Safety
 /// As `read_text`.
-unsafe fn read_json(ptr: *const u8, len: usize) -> Result<Value, String> {
+unsafe fn read_json(ptr: *const u8, len: usize, hold: bool) -> Result<Value, String> {
     // SAFETY: as the caller promises.
     let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
     let text = std::str::from_utf8(bytes).map_err(|_| "not text")?;
     // Field names and short texts held once, across every call (CLOUD-7: memory near what is kept).
-    SHARED.with(|shared| parse_shared(text, &mut shared.borrow_mut()))
+    SHARED.with(|shared| {
+        let mut shared = shared.borrow_mut();
+        shared.only_held(!hold);
+        parse_shared(text, &mut shared)
+    })
 }
 
 fn answer(status: u32, text: String) -> u32 {
@@ -211,9 +218,9 @@ fn json(v: &Value) -> String {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn door_open(r: *const u8, r_len: usize, o: *const u8, o_len: usize) -> u32 {
     // SAFETY: as the caller promises.
-    let read = unsafe { read_json(r, r_len) }.and_then(|records| {
+    let read = unsafe { read_json(r, r_len, true) }.and_then(|records| {
         // SAFETY: as above.
-        unsafe { read_json(o, o_len) }.map(|options| (records, options))
+        unsafe { read_json(o, o_len, true) }.map(|options| (records, options))
     });
     let made = read.and_then(|(records, options)| {
         Door::new(&records, &options, PageHost { order: PageOrder })
@@ -252,9 +259,11 @@ pub unsafe extern "C" fn door_open(r: *const u8, r_len: usize, o: *const u8, o_l
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn door_call(n: *const u8, n_len: usize, a: *const u8, a_len: usize) -> u32 {
     // SAFETY: as the caller promises.
-    let (Some(name), Ok(args)) = (unsafe { read_text(n, n_len) }, unsafe {
-        read_json(a, a_len)
-    }) else {
+    let Some(name) = (unsafe { read_text(n, n_len) }) else {
+        return answer(2, "not text".into());
+    };
+    // SAFETY: as the caller promises. The history a door was kept with is held as opening holds it.
+    let Ok(args) = (unsafe { read_json(a, a_len, name == "history.add") }) else {
         return answer(2, "not text".into());
     };
     // A mark of where the door is, kept until the next call, and nothing borrowed while the JavaScript is
@@ -344,6 +353,7 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
             door.add_history(&args.get("entries"));
             Ok(Value::Null)
         }
+        "history.find" => Ok(door.history_find(args)),
         "state" => Ok(door.state()),
         "now" => door.now().map(Value::from),
         "wait" => {
