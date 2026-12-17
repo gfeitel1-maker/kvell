@@ -79,12 +79,6 @@ const PENDING: &[&str] = &[
     "ROOMS-47 a removal is refused, with nothing saved, when a program naming the age group was changed since",
     // waits for: removing a special program (ACT-68)
     "HIST-8 Undo takes a change back",
-    // waits for: Undo
-    "HIST-8 only the admin who made a change may undo it",
-    // waits for: Undo
-    "HIST-8 Undo never writes over a newer change",
-    // waits for: Undo
-    "HIST-21 Undo of another location's change is refused",
     // waits for: removing an age group (ROOMS-47)
     "ACT-7 HIST-1 a new record pointing at one removed since is refused, with nothing saved",
     // waits for: removing an age group (ROOMS-47)

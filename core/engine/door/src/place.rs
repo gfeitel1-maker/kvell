@@ -61,7 +61,7 @@ impl<H: Host> Door<H> {
     }
 
     /// ACCESS-43: whether `person` opens a location.
-    fn opens(&self, person: &Value, c: &Value) -> bool {
+    pub(crate) fn opens(&self, person: &Value, c: &Value) -> bool {
         !c.get("Only_People_Chosen__c").truthy()
             || self.overseers.iter().any(|o| o.same_zero(person))
             || c.get("OwnerId").same(person)

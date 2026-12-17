@@ -8,20 +8,28 @@
 //! or nothing: a refusal puts everything back as it was (HIST-2). What it can't know by itself, the
 //! place it runs supplies (`Host`): the clock, a center's time zone's words, and the order names read in.
 //!
-//! Built so far (B1 of wiki/product/step4-plan.md): the locations (HIST-21, HIST-22, ACCESS-44), create,
-//! update, delete, links (HIST-5) and `load`. What isn't built yet is never done half way: such a call
-//! fails whole, saying so, and the case runner (tests/cases.rs) keeps it on its pending list.
+//! Built so far (B1 and B2 of wiki/product/step4-plan.md): the locations (HIST-21, HIST-22, ACCESS-44),
+//! create, update, delete, links (HIST-5) and `load`; Undo (HIST-8), who can open a location (ACCESS-42
+//! to ACCESS-48), removing one, opening a Kvell file (FILE-5, FILE-10) and its reads, and `send` (MSG-12).
+//! What isn't built yet is never done half way: such a call fails whole, saying so, and the case runner
+//! (tests/cases.rs) keeps it on its pending list.
 
+mod access;
 mod change;
+mod file;
 mod kept;
 mod place;
+mod send;
+mod stand_in_undo;
 pub mod time;
+mod undo;
 
 use kvell_rules::TextOrder;
 use kvell_rules::Value;
 use kvell_rules::value::{Object, list, number, record, text};
 
 use kept::{Kept, Lists, Ordered};
+pub use send::Deliver;
 
 /// An instant on a center's clock, as the host writes it in English (memoryDoor's `when`, through Intl).
 pub struct Local {
@@ -81,6 +89,7 @@ pub struct Door<H: Host> {
     me: Value,
     users: Object,
     overseers: Vec<Value>,
+    left: Vec<Value>,
     // For the call under way only.
     words: Value,
     actor: Value,
@@ -89,7 +98,7 @@ pub struct Door<H: Host> {
 
 impl<H: Host> Door<H> {
     /// A door over `records`, as `memoryDoor(records, options)` makes one. `options` may give `start`,
-    /// `me`, `users`, `overseers` and `saved` (what `state()` gave, with `history`), as there.
+    /// `me`, `users`, `overseers`, `left` and `saved` (what `state()` gave, with `history`), as there.
     pub fn new(records: &Value, options: &Value, host: H) -> Result<Door<H>, String> {
         let saved = options.get("saved");
         let me = match options.get("me") {
@@ -139,6 +148,7 @@ impl<H: Host> Door<H> {
             time: saved.get("time").or_else(start).to_number(),
             n: saved.get("n").or_else(number(0.0)).to_number(),
             overseers: list_of(options.get("overseers"), vec![me.clone()])?,
+            left: list_of(options.get("left"), Vec::new())?,
             me,
             users,
             words: Value::Undefined,
