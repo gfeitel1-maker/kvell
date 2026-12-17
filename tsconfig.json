@@ -279,6 +279,7 @@
         "core/screens/lwc/kvellAutosave/kvellAutosave.js",
         "core/screens/lwc/kvellEditorSession/kvellEditorSession.js",
         "core/screens/lwc/kvellLeave/leaveRequests.js",
+        "core/screens/lwc/kvellLeave/kvellLeave.js",
         "core/screens/lwc/kvellFile/kvellFile.js",
         "core/screens/lwc/kvellDateTime/kvellDateTime.js",
         "core/screens/lwc/kvellWriteMessage/kvellWriteMessage.js",
