@@ -7,12 +7,12 @@ use std::collections::HashSet;
 use crate::dates::{
     SLOT_MINUTES, SLOTS, check_times, is_date, to_minutes, to_time, weekday_of, whole_number,
 };
+use crate::early_childhood::{is_lead, is_usable_ratio, ratio_need};
 use crate::json::stringify;
 use crate::order::{TextOrder, compare_names};
 use crate::records::{
-    active_on, cover_place_id, field, is_availability, is_usable_ratio, items, open_weekdays,
-    program_where, repeat_of, repeats_onto, special_day_occurs, special_days_on,
-    usual_block_refusal,
+    active_on, cover_place_id, field, is_availability, items, open_weekdays, program_where,
+    repeat_of, repeats_onto, special_day_occurs, special_days_on, usual_block_refusal,
 };
 use crate::sort::{by_key, sort_by};
 use crate::value::{KeyMap, KeySet, Object, Value, compare_text, list, record, text};
@@ -1909,7 +1909,7 @@ fn tally_places(ctx: &Ctx, whereabouts: &[Vec<Whereabouts>]) -> KeyMap<Tally> {
         );
     }
     for (t, slots) in whereabouts.iter().enumerate() {
-        let lead = ctx.teachers[t].rec.get("role").is("lead");
+        let lead = is_lead(&ctx.teachers[t].rec);
         for (i, place) in slots.iter().enumerate() {
             if place.kind != WhereKind::Room {
                 continue;
@@ -1923,36 +1923,6 @@ fn tally_places(ctx: &Ctx, whereabouts: &[Vec<Whereabouts>]) -> KeyMap<Tally> {
         }
     }
     tally
-}
-
-/// R6, R9: teachers a room needs at a minute, given its usable age groups; None when it has none.
-fn required_teachers(
-    ctx: &Ctx,
-    age_group_ids: &[Value],
-    children: f64,
-    napping: bool,
-) -> Option<f64> {
-    let usable: Vec<&Value> = age_group_ids
-        .iter()
-        .filter_map(|id| ctx.age_groups.get(id))
-        .filter(|g| g.truthy() && is_usable_ratio(&g.get("childrenPerTeacher")))
-        .collect();
-    if usable.is_empty() {
-        return None;
-    }
-    if children == 0.0 || children.is_nan() {
-        return Some(0.0);
-    }
-    Some(usable.iter().fold(f64::NEG_INFINITY, |most, g| {
-        let nap = g.get("napChildrenPerTeacher");
-        let nap_ok = matches!(nap, Value::Number(n) if n.is_finite() && n >= 1.0);
-        let per = if napping && nap_ok {
-            nap.to_number()
-        } else {
-            g.get("childrenPerTeacher").to_number()
-        };
-        most.max((children / per).ceil())
-    }))
 }
 
 fn assess_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<JudgedPlace> {
@@ -2027,9 +1997,8 @@ fn assess_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<JudgedPlace> {
         let is_open = !hours.closed && minute >= hours.open && minute < hours.close;
         let rule = if is_open {
             let napping = nap.is_some_and(|(a, b)| minute >= a && minute < b);
-            required_teachers(
-                ctx,
-                &age_group_ids,
+            ratio_need(
+                age_group_ids.iter().filter_map(|id| ctx.age_groups.get(id)),
                 children.as_number().unwrap_or(0.0),
                 napping,
             )
@@ -2123,9 +2092,8 @@ fn assess_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlace {
             }
             _ if count == Some(None) => unknown(ctx, "badCount", "badCount"),
             _ => {
-                need = required_teachers(
-                    ctx,
-                    &[p.get("ageGroupId")],
+                need = ratio_need(
+                    ctx.age_groups.get(&p.get("ageGroupId")),
                     children.as_number().unwrap_or(0.0),
                     false,
                 )
@@ -2169,7 +2137,7 @@ fn not_needed_covers(
         gone.set(r.id.clone(), (vec![0; SLOTS], vec![0; SLOTS]));
     }
     for (t, slots) in whereabouts.iter().enumerate() {
-        let is_lead = ctx.teachers[t].rec.get("role").is("lead");
+        let lead = is_lead(&ctx.teachers[t].rec);
         let mut marks: KeyMap<Vec<bool>> = KeyMap::new();
         for (i, place) in slots.iter().enumerate() {
             if !place.cover_id.truthy() {
@@ -2191,16 +2159,16 @@ fn not_needed_covers(
             let g = gone
                 .get_mut(&place.place_id)
                 .ok_or_else(|| Thrown::type_error("a cover's place that isn't planned"))?;
-            let others_lead = r.leads[i] - g.1[i] - i32::from(is_lead) > 0;
+            let others_lead = r.leads[i] - g.1[i] - i32::from(lead) > 0;
             // R33: the lead check never applies to a special program.
             let lead_ok =
-                !ctx.lead_required || r.entry.is_some() || need == 0.0 || !is_lead || others_lead;
+                !ctx.lead_required || r.entry.is_some() || need == 0.0 || !lead || others_lead;
             let spare = f64::from(r.present[i] - g.0[i] - 1) >= need && lead_ok;
             if anyway || spare {
                 marks.entry(&place.cover_id, || vec![false; SLOTS])[i] = true;
                 if !anyway {
                     g.0[i] += 1;
-                    if is_lead {
+                    if lead {
                         g.1[i] += 1;
                     }
                 }
