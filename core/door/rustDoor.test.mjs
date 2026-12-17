@@ -1,0 +1,359 @@
+/**
+ * The record keeper in Rust, as built (core/door/kvellDoor.wasm), answers through core/door/rustDoor.js as
+ * the door in memory does: every door case (core/door/cases/staticresources/KvellDoorCases.json) played as
+ * scripts/memoryDoor.test.js plays it, save those core/engine/door/tests/cases.rs still lists as pending,
+ * which may fail only by the keeper saying it can't do that yet. Run with
+ * `node --no-warnings --test core/door/rustDoor.test.mjs`. Every name is invented.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { rustDoor } from './rustDoor.js';
+import { memoryDoor } from './memoryDoor.js';
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const wasm = new WebAssembly.Module(fs.readFileSync(here('./kvellDoor.wasm')));
+const table = JSON.parse(fs.readFileSync(here('./cases/staticresources/KvellDoorCases.json'), 'utf8'));
+const NOT_BUILT = "Kvell's record keeper in Rust can't do this yet";
+
+/** The cases the keeper in Rust can't answer yet: one list, the one its own case runner keeps. */
+const PENDING = new Set(
+    [...fs.readFileSync(here('../engine/door/tests/cases.rs'), 'utf8').match(/const PENDING: &\[&str\] = &\[([\s\S]*?)\];/)[1].matchAll(/^\s*"((?:[^"\\]|\\.)*)",?$/gm)]
+        .map((m) => JSON.parse(`"${m[1]}"`))
+);
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+/** Whether `have` holds what `want` says, as Jest's toMatchObject. */
+function matches(have, want) {
+    if (Array.isArray(want)) return Array.isArray(have) && have.length === want.length && want.every((w, i) => matches(have[i], w));
+    if (want && typeof want === 'object') return Boolean(have) && typeof have === 'object' && Object.entries(want).every(([k, w]) => matches(have[k], w));
+    return Object.is(have, want);
+}
+
+/** The table's records at their own location, with the other location's beside them. */
+function twoLocations() {
+    const records = clone(table.records);
+    for (const list of ['ageGroups', 'rooms', 'teachers', 'programs', 'programDays', 'specialDays']) for (const r of records[list]) r.Center__c = 'c1';
+    for (const [list, more] of Object.entries(clone(table.also))) records[list] = [...(records[list] ?? []), ...more];
+    return records;
+}
+
+/** The case's `gone` records removed outside Kvell, as Salesforce's recycle bin keeps them. */
+function removeGone(records, gone) {
+    const removed = [];
+    for (const id of gone) {
+        const [list, r] = Object.entries(records).flatMap(([l, rs]) => rs.filter((x) => x.Id === id).map((x) => [l, x]))[0] ?? [];
+        if (!r) throw new Error(`'gone' names ${id}, which isn't one of the table's records.`);
+        records[list] = records[list].filter((x) => x !== r);
+        removed.push([id, r.Center__c ?? null]);
+    }
+    return removed;
+}
+
+/** One case played, as scripts/memoryDoor.test.js plays it: what didn't hold. */
+function play(c) {
+    const records = c.also ? twoLocations() : clone(table.records);
+    const removed = removeGone(records, c.gone ?? []);
+    const door = rustDoor(records, { wasm, me: 'u1', users: table.users, ...(removed.length ? { saved: { removed } } : {}) });
+    const startSeen = door.now();
+    const made = [];
+    const refs = {};
+    const resolve = (x) => JSON.parse(JSON.stringify(x), (k, v) => {
+        if (typeof v !== 'string' || !v.startsWith('$made.')) return v;
+        if (!(v.slice(6) in refs)) throw new Error(`no earlier change made ${v}`);
+        return refs[v.slice(6)];
+    });
+    for (const e of c.earlier ?? []) {
+        const answer = door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by });
+        if (answer.ok !== true) return [`an earlier change was answered ${JSON.stringify(answer)}`];
+        made.push(answer.entryId);
+        Object.assign(refs, answer.ids);
+    }
+    let change = resolve(c.change);
+    if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : change.undo === '$first' ? made[0] : made[Number(change.undo.slice(1)) - 1] };
+    else change = { seen: c.seen === 'start' ? startSeen : door.now(), ...change };
+    const answer = door.apply(change);
+    const wrong = [];
+    if (!matches(answer, c.answer)) wrong.push(`answered ${JSON.stringify(answer)}`);
+    const all = door.records;
+    for (const [list, count] of Object.entries(c.counts ?? {})) if ((all[list] ?? []).length !== count) wrong.push(`${list}: ${(all[list] ?? []).length} records, not ${count}`);
+    for (const [list, byId] of Object.entries(c.fields ?? {})) {
+        for (const [id, fields] of Object.entries(byId)) {
+            const rows = all[list] ?? [];
+            const fine = id === '$only' ? rows.length === 1 && matches(rows[0], fields) : matches(rows.find((r) => r.Id === id), fields);
+            if (!fine) wrong.push(`${list} ${id} isn't ${JSON.stringify(fields)}`);
+        }
+    }
+    if (c.madeAt && (door.history.at(-1)?.location !== c.madeAt || all.ageGroups.at(-1)?.Center__c !== c.madeAt)) wrong.push(`not made at ${c.madeAt}`);
+    // A refusal leaves no history entry (HIST-6).
+    if (!answer.ok && door.history.filter((e) => !e.undoes).length !== (c.earlier ?? []).length) wrong.push('a refusal left a history entry');
+    return wrong;
+}
+
+test('the keeper in Rust, as built, answers every door case as memoryDoor does, save those pending', () => {
+    for (const p of PENDING) assert.ok(table.cases.some((c) => c.name === p), `PENDING names ${p}, which isn't a case`);
+    const failed = [];
+    for (const c of table.cases) {
+        let wrong;
+        try {
+            wrong = play(c);
+        } catch (e) {
+            wrong = [String(e.message)];
+        }
+        // Pending only for what isn't built: anything else wrong with it is a failure like any other.
+        if (wrong.length && (!PENDING.has(c.name) || !wrong.some((w) => w.includes(NOT_BUILT)))) failed.push(`${c.name}: ${wrong.join('; ')}`);
+    }
+    assert.deepEqual(failed, [], `${failed.length} cases not answered as memoryDoor answers them`);
+});
+
+test('what the keeper in Rust keeps reads as memoryDoor keeps it: records, history and state, after the same changes', () => {
+    const c = table.cases.find((x) => !PENDING.has(x.name) && (x.earlier ?? []).length && x.answer?.ok === true);
+    const both = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
+    const answers = both.map((door) => {
+        const refs = {};
+        const resolve = (x) => JSON.parse(JSON.stringify(x), (k, v) => (typeof v === 'string' && v.startsWith('$made.') ? refs[v.slice(6)] : v));
+        return [...c.earlier, { change: c.change }].map((e) => {
+            const answer = door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by });
+            Object.assign(refs, answer.ids ?? {});
+            return answer;
+        });
+    });
+    assert.deepEqual(clone(answers[1]), clone(answers[0]));
+    const [mem, rust] = both;
+    assert.deepEqual(clone(rust.records), clone(mem.records));
+    assert.deepEqual(clone(rust.history), clone(mem.history));
+    assert.deepEqual(rust.state(), clone(mem.state()));
+    assert.equal(rust.now(), mem.now());
+});
+
+test('CLOUD-3 an admin added to `users` and `overseers` while the door is open is known from the next call, as memoryDoor knows them', () => {
+    const records = twoLocations();
+    for (const c of records.centers) if (c.Id === 'c2') Object.assign(c, { Only_People_Chosen__c: true, OwnerId: 'u1' });
+    // As cloudflare/place.js opens its door, then adds to the same objects as admins sign in (`know`).
+    const open = (make, extra) => {
+        const users = { u1: 'Dana' };
+        const overseers = ['u1'];
+        return { users, overseers, door: make(clone(records), { ...extra, me: null, users, overseers }) };
+    };
+    const both = [open(memoryDoor, {}), open(rustDoor, { wasm })];
+    const answers = both.map(({ users, overseers, door }) => {
+        const before = door.load(null, null, 'c1', null, { by: 'u1' }).locations;
+        users.u2 = 'Jordan';
+        overseers.push('u2');
+        users.u1 = 'Dana R';
+        const change = door.apply({ seen: door.now(), location: 'c1', label: 'Changed Toddlers 1', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 7 } }] }, { by: 'u2' });
+        return { before, change, by: door.history.at(-1).by, locations: door.load(null, null, 'c2', null, { by: 'u2' }).locations, whoCanOpen: door.whoCanOpen('c2', { by: 'u1' }) };
+    });
+    assert.equal(answers[1].by, 'Jordan');
+    assert.equal(answers[1].locations.length, 2);
+    assert.deepEqual(clone(answers[1]), clone(answers[0]));
+});
+
+test('the history read through rustDoor stays what the keeper holds, as memoryDoor\'s does, through many changes, refusals and Undo', () => {
+    const both = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
+    const [mem, rust] = both;
+    const held = rust.history;
+    for (let i = 0; i < 60; i += 1) {
+        for (const door of both) {
+            const seen = i % 7 === 3 ? new Date(Date.parse(door.now()) - 60000).toISOString() : door.now();
+            const got = door.apply({ seen, label: `Change ${i}`, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: i % 12 } }] }, { by: i % 2 ? 'u2' : 'u1' });
+            if (i % 10 === 5 && got.ok) door.apply({ undo: got.entryId }, { by: i % 2 ? 'u2' : 'u1' });
+            door.wait(1000);
+        }
+        assert.deepEqual(clone(rust.history), clone(mem.history), `after change ${i}`);
+    }
+    assert.ok(mem.history.length > 51, 'nine of the sixty refused, as changed since; each Undo adds an entry');
+    assert.equal(rust.history, held, 'one copy, grown in place');
+    // A door opened again from what it kept reads the same history whole.
+    const again = rustDoor(clone(rust.records), { wasm, me: 'u1', users: table.users, saved: { ...rust.state(), history: clone(rust.history) } });
+    assert.deepEqual(clone(again.history), clone(mem.history));
+});
+
+/** Cloudflare's way to send (cloudflare/place.js, CLOUD-5), as scripts/doorSaved.test.js gives it. */
+const DELIVER = { cloud: (m) => (m.Channel__c === 'Copy' ? { status: 'Sent', result: 'Copied and sent by the admin.' } : { status: 'Failed', result: "This Kvell can't send email yet." }) };
+/** One call as scripts/doorSaved.test.js made it. */
+const SAVED_CALL = {
+    apply: (door, c) => door.apply(c.change, { by: c.by }),
+    load: (door, c) => door.load(...c.args, { by: c.by }),
+    whoCanOpen: (door, c) => door.whoCanOpen(c.args[0], { by: c.by }),
+    send: (door, c) => door.send(c.args[0], c.args[1], { by: c.by, deliver: DELIVER[c.args[2]] }),
+    filePart: (door, c) => door.file.part(c.args[0], c.args[1], null, { by: c.by }),
+    fileLook: (door, c) => door.file.look(c.args[0], c.args[1]),
+    fileSoFar: (door, c) => door.file.soFar(c.args[0], { by: c.by })
+};
+const kept = (door) => JSON.stringify({ records: door.records, history: door.history, state: door.state() });
+async function playSaved(door, calls, part) {
+    for (const [i, c] of calls.entries()) {
+        let got;
+        try {
+            got = { answer: await SAVED_CALL[c.call](door, c) };
+        } catch (e) {
+            got = { error: e.message };
+        }
+        assert.equal(JSON.stringify(got), JSON.stringify('error' in c ? { error: c.error } : { answer: c.answer }), `${part} call ${i + 1} (${c.call})`);
+    }
+}
+
+test('through rustDoor, the keeper answers and keeps what memoryDoor wrote down, byte for byte, sends and Kvell files included', async () => {
+    const files = ['saved.json', 'saved-more.json', 'saved-covers.json'];
+    for (const file of files) {
+        const saved = JSON.parse(fs.readFileSync(here(`../engine/door/tests/${file}`), 'utf8'));
+        const door = rustDoor(clone(saved.records), { wasm, ...saved.options });
+        await playSaved(door, saved.calls, file);
+        assert.equal(kept(door), JSON.stringify(saved.after), `${file}: what it keeps`);
+        if (!saved.again) continue;
+        const again = rustDoor(clone(saved.after.records), { wasm, ...saved.options, saved: { ...saved.after.state, history: clone(saved.after.history) } });
+        await playSaved(again, saved.again.calls, `${file}, opened again`);
+        assert.equal(kept(again), JSON.stringify(saved.again.after), `${file}: what it keeps, opened again`);
+    }
+});
+
+/** Three draft messages, written as the Messages screen writes them. */
+function drafted(make, extra) {
+    const door = make(clone(table.records), { ...extra, me: 'u1', users: table.users });
+    const wrote = door.apply({ seen: door.now(), label: 'Wrote 3 messages', area: 'Messages', steps: ['t1', 't2', 't3'].map((t, i) => ({ op: 'create', o: 'Kvell_Message__c', ref: `m${i + 1}`, fields: { Teacher__c: t, Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Copy' } })) });
+    return { door, ids: Object.values(wrote.ids) };
+}
+
+test('MSG-12 a way to send that throws stops the send there, as memoryDoor stops, and the door goes on', () => {
+    const both = [drafted(memoryDoor, {}), drafted(rustDoor, { wasm })].map(({ door, ids }) => {
+        let n = 0;
+        const deliver = () => {
+            n += 1;
+            if (n === 2) throw new Error('boom');
+            return null;
+        };
+        assert.throws(() => door.send(ids, 'Sent 3 messages', { by: 'u1', deliver }), /^Error: boom$/);
+        const after = clone({ records: door.records, history: door.history, state: door.state() });
+        const again = door.send(ids, 'Sent 3 messages', { by: 'u1' });
+        return { after, again, records: clone(door.records), history: clone(door.history) };
+    });
+    assert.equal(both[1].after.records.messages.filter((m) => m.Status__c === 'Sent').length, 1);
+    assert.deepEqual(both[1], both[0]);
+});
+
+test('MSG-12 a way to send that asks the door back is refused in plain words, and the door goes on', () => {
+    const { door, ids } = drafted(rustDoor, { wasm });
+    assert.throws(() => door.send(ids, 'Sent 3 messages', { by: 'u1', deliver: () => door.state() }), /can't be asked \(state\) while it is answering another call/);
+    assert.equal(door.records.messages.filter((m) => m.Status__c === 'Draft').length, 3);
+    assert.equal(door.send(ids, 'Sent 3 messages', { by: 'u1' }).ok, true);
+    assert.equal(door.records.messages.filter((m) => m.Status__c === 'Sent').length, 3);
+});
+
+test('MSG-12 a way to send whose answer can\'t be written (1n) stops the send there, and the door goes on', () => {
+    const { door, ids } = drafted(rustDoor, { wasm });
+    assert.throws(() => door.send(ids, 'Sent 3 messages', { by: 'u1', deliver: () => ({ status: 1n, result: 'x' }) }), TypeError);
+    const getter = { get status() { throw new Error('no status'); }, result: 'x' };
+    assert.throws(() => door.send(ids, 'Sent 3 messages', { by: 'u1', deliver: () => getter }), /no status/);
+    assert.equal(door.records.messages.filter((m) => m.Status__c === 'Draft').length, 3);
+    assert.equal(door.send(ids, 'Sent 3 messages', { by: 'u1' }).ok, true);
+});
+
+test('MSG-12 a send asked for inside the place\'s way to send is refused, and the outer send keeps its way', () => {
+    const { door, ids } = drafted(rustDoor, { wasm });
+    let refused = null;
+    const sent = door.send(ids, 'Sent 3 messages', {
+        by: 'u1',
+        deliver: () => {
+            try {
+                door.send(ids, 'Inner', { by: 'u1', deliver: () => ({ status: 'Sent', result: 'inner' }) });
+            } catch (e) {
+                refused = e.message;
+            }
+            return { status: 'Sent', result: 'outer' };
+        }
+    });
+    assert.match(refused, /can't be asked \(send\) while it is answering another call/);
+    assert.deepEqual(sent.results.map((r) => r.result), ['outer', 'outer', 'outer']);
+});
+
+test('a clock that throws fails that call only: the door is as it was before it, and goes on once the clock does', () => {
+    let broken = false;
+    const clock = () => {
+        if (broken) throw new Error('the clock stopped');
+        return Date.UTC(2026, 11, 7, 14, 0);
+    };
+    const door = rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users, clock });
+    const change = (n) => ({ seen: door.now(), label: `Change ${n}`, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: n } }] });
+    assert.equal(door.apply(change(5)).ok, true);
+    const before = JSON.stringify([door.records, door.history, door.state()]);
+    const seen = change(6);
+    broken = true;
+    assert.throws(() => door.apply(seen), /the clock stopped/);
+    assert.throws(() => door.apply(seen), /the clock stopped/);
+    broken = false;
+    assert.equal(JSON.stringify([door.records, door.history, door.state()]), before);
+    assert.equal(door.apply(change(7)).ok, true);
+    assert.equal(door.records.rooms.find((r) => r.Id === 'r1').Child_Count__c, 7);
+});
+
+test('a call that fails in the place keeps what it set for later calls (the center\'s words), as memoryDoor keeps them', async () => {
+    const said = await Promise.all([[memoryDoor, {}], [rustDoor, { wasm }]].map(async ([make, extra]) => {
+        let broken = false;
+        const clock = () => {
+            if (broken) throw new Error('the clock stopped');
+            return Date.UTC(2026, 11, 7, 14, 0);
+        };
+        const door = make(clone(table.records), { ...extra, me: 'u1', users: table.users, clock });
+        const before = clone([door.records, door.history]);
+        broken = true;
+        assert.throws(() => door.apply({ seen: door.now(), words: { location: 'site' }, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: 3 } }] }), /the clock stopped/);
+        broken = false;
+        assert.deepEqual(clone([door.records, door.history]), before);
+        return door.file.part('c9', 'rooms').then(() => 'no error', (e) => e.message);
+    }));
+    assert.match(said[0], /site/);
+    assert.equal(said[1], said[0]);
+});
+
+test('the keeper\'s clock: none moves only with changes; a real one is never behind', () => {
+    const still = rustDoor({}, { wasm });
+    assert.equal(still.now(), '2026-12-07T14:00:00.000Z');
+    still.wait(60000);
+    assert.equal(still.now(), '2026-12-07T14:01:00.000Z');
+    const real = rustDoor({}, { wasm, start: Date.UTC(2026, 11, 7, 14), clock: () => Date.UTC(2027, 0, 4, 9, 30, 0, 500) });
+    real.load(null, null, null);
+    assert.equal(real.now(), '2027-01-04T09:30:00.000Z');
+});
+
+test('HIST-3 "changed since you opened it" in the center\'s time zone, as memoryDoor says it; a zone Intl doesn\'t know reads as UTC', () => {
+    for (const zone of ['America/Chicago', 'Not/A_Zone']) {
+        const say = (make) => {
+            const records = clone(table.records);
+            records.centers[0].Time_Zone__c = zone;
+            const door = make(records);
+            const seen = door.now();
+            door.wait(3 * 86400000);
+            const room = records.rooms[0];
+            assert.equal(door.apply({ seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: room.Id, fields: { Name: 'Renamed' }, name: room.Name }] }, { by: 'u2' }).ok, true);
+            return door.apply({ seen, steps: [{ op: 'update', o: 'Kvell_Room__c', id: room.Id, fields: { Name: 'Again' }, name: room.Name }] });
+        };
+        const mem = say((r) => memoryDoor(r, { me: 'u1', users: table.users }));
+        const rust = say((r) => rustDoor(r, { wasm, me: 'u1', users: table.users }));
+        assert.equal(mem.kind, 'changed');
+        assert.deepEqual(rust, mem);
+    }
+});
+
+test('each door keeps its own: two doors from one module share nothing', () => {
+    const a = rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users });
+    const b = rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users });
+    const room = table.records.rooms[0];
+    assert.equal(a.apply({ seen: a.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: room.Id, fields: { Name: 'Only in a' }, name: room.Name }] }).ok, true);
+    assert.equal(a.records.rooms.find((r) => r.Id === room.Id).Name, 'Only in a');
+    assert.equal(b.records.rooms.find((r) => r.Id === room.Id).Name, room.Name);
+    assert.equal(b.history.length, 0);
+});
+
+test('what the keeper throws is thrown in its own words, never done half way', () => {
+    assert.throws(() => rustDoor({}, {}), /given no WebAssembly module/);
+    assert.throws(() => rustDoor({ rooms: 'not a list' }, { wasm }), (e) => e instanceof Error && !/couldn't be asked/.test(e.message));
+    const door = rustDoor(clone(table.records), { wasm, me: null, users: table.users });
+    assert.throws(() => door.apply({ seen: door.now(), steps: [] }), /without saying which admin is asking/);
+    const before = JSON.stringify([door.records, door.history]);
+    assert.throws(() => door.send('m1', 'Sent', { by: 'u1' }), /without a list of them/);
+    assert.throws(() => door.whoCanOpen('c1'), /without saying which admin is asking/);
+    assert.equal(JSON.stringify([door.records, door.history]), before);
+});

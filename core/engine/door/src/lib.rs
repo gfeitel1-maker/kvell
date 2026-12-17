@@ -76,7 +76,9 @@ pub(crate) fn changed<T>(message: impl Into<String>) -> Step<T> {
 /// memoryDoor's first time when none is given: 2026-12-07 14:00 UTC.
 pub const START: f64 = 1_796_652_000_000.0;
 
-/// The keeper of one center (all its locations).
+/// The keeper of one center (all its locations). A copy is cheap (records and history are shared until
+/// changed), so a place can keep one to go back to.
+#[derive(Clone)]
 pub struct Door<H: Host> {
     host: H,
     kept: Kept,
@@ -188,6 +190,15 @@ impl<H: Host> Door<H> {
     /// An admin known from now on (or by a new name), as a door's `users` are added to.
     pub fn know(&mut self, id: &str, name: Value) {
         self.users.set(id, name);
+    }
+
+    /// What the last call set for the calls after it (the center's words, who asked, the location), taken
+    /// from `from`: a place that puts a door back as it was before a failed call keeps these as the failed
+    /// call set them, as memoryDoor keeps them when a call throws.
+    pub fn keep_call_from(&mut self, from: &Door<H>) {
+        self.words = from.words.clone();
+        self.actor = from.actor.clone();
+        self.here = from.here.clone();
     }
 
     /// An admin who opens every location from now on, as a door's `overseers` are added to.

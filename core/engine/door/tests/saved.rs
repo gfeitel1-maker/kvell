@@ -16,13 +16,16 @@ fn json(v: &Value) -> String {
 }
 
 /// Cloudflare's way to send (cloudflare/place.js, CLOUD-5), as scripts/doorSaved.test.js gives it.
-fn cloud(m: &Value, _teacher: &Value) -> Value {
+fn cloud(m: &Value, _teacher: &Value) -> Result<Value, String> {
     let (status, result) = if m.get("Channel__c").is("Copy") {
         ("Sent", "Copied and sent by the admin.")
     } else {
         ("Failed", "This Kvell can't send email yet.")
     };
-    record(vec![("status", text(status)), ("result", text(result))])
+    Ok(record(vec![
+        ("status", text(status)),
+        ("result", text(result)),
+    ]))
 }
 
 /// One call as scripts/doorSaved.test.js made it; Err is what it threw.
