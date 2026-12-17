@@ -2,7 +2,7 @@
 import { parseWords } from 'c/kvellWords';
 import { splitDates } from 'c/kvellDateTime';
 import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
-/** @import { Records, Id } from 'kvell/types' */
+/** @import { Records, Id, CenterData } from 'kvell/types' */
 /** @import { Change, Fields } from 'c/kvellChangeWords' */
 
 /**
@@ -80,6 +80,8 @@ const TEMPLATE_KINDS = { Change: 'change', Update: 'update', Back: 'back', Own: 
  * Daily child counts are never read (R26, D92): Salesforce keeps any there are, unused (DATA-26).
  * The records are one location's (DATA-39), so there is at most one center record.
  * @param {SalesforceLists} [raw]
+ * @returns {CenterData} what it gives, field for field: more than Records says, as an odd value stored by
+ *   hand passes through as it came (a time as "HH:MM", null or that value, TimeRead)
  */
 export function toCenterData(raw = {}) {
     /** @type {(key: string) => SalesforceRecord[]} */
