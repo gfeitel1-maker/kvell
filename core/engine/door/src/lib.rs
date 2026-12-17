@@ -197,6 +197,15 @@ impl<H: Host> Door<H> {
         self.users.set(id, name);
     }
 
+    /// What the last call set for the calls after it (the center's words, who asked, the location), taken
+    /// from `from`: a place that puts a door back as it was before a failed call keeps these as the failed
+    /// call set them, as memoryDoor keeps them when a call throws.
+    pub fn keep_call_from(&mut self, from: &Door<H>) {
+        self.words = from.words.clone();
+        self.actor = from.actor.clone();
+        self.here = from.here.clone();
+    }
+
     /// An admin who opens every location from now on, as a door's `overseers` are added to.
     pub fn oversee(&mut self, id: Value) {
         if !self.overseers.iter().any(|o| o.same(&id)) {

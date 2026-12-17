@@ -291,6 +291,25 @@ test('a clock that throws fails that call only: the door is as it was before it,
     assert.equal(door.records.rooms.find((r) => r.Id === 'r1').Child_Count__c, 7);
 });
 
+test('a call that fails in the place keeps what it set for later calls (the center\'s words), as memoryDoor keeps them', async () => {
+    const said = await Promise.all([[memoryDoor, {}], [rustDoor, { wasm }]].map(async ([make, extra]) => {
+        let broken = false;
+        const clock = () => {
+            if (broken) throw new Error('the clock stopped');
+            return Date.UTC(2026, 11, 7, 14, 0);
+        };
+        const door = make(clone(table.records), { ...extra, me: 'u1', users: table.users, clock });
+        const before = clone([door.records, door.history]);
+        broken = true;
+        assert.throws(() => door.apply({ seen: door.now(), words: { location: 'site' }, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: 3 } }] }), /the clock stopped/);
+        broken = false;
+        assert.deepEqual(clone([door.records, door.history]), before);
+        return door.file.part('c9', 'rooms').then(() => 'no error', (e) => e.message);
+    }));
+    assert.match(said[0], /site/);
+    assert.equal(said[1], said[0]);
+});
+
 test('the keeper\'s clock: none moves only with changes; a real one is never behind', () => {
     const still = rustDoor({}, { wasm });
     assert.equal(still.now(), '2026-12-07T14:00:00.000Z');

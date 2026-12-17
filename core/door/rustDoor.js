@@ -19,6 +19,15 @@
  * and names changed in `users`, are passed on to the keeper before the next call. Removals are not:
  * place.js never forgets an admin, so nothing removes anyone from either list.
  *
+ * When something the keeper asks of this file throws (the clock, a zone's words, the order of names,
+ * the place's way to send while writing its answer), or a call unwinds, the call fails with what was
+ * thrown and the door is as it was before it: records, history and state, while what the call set for
+ * later calls (the center's words, the location) is kept as memoryDoor keeps it. One known difference:
+ * memoryDoor keeps the second its clock moved on before the throw, and this door doesn't (nothing of the
+ * failed call is kept). The twin run (core/door/compare/twin.mjs) can't meet it: its keeper in Rust runs
+ * natively, where nothing it asks throws. A way to send that throws stops the send there (no going back),
+ * as memoryDoor's does.
+ *
  * A call the keeper throws on throws here with its words. A call it doesn't take yet throws "Kvell's
  * record keeper in Rust can't do this yet: …", never done half way. Plain JavaScript with no import,
  * as memoryDoor is.
@@ -30,12 +39,15 @@ const compareNames = (a, b) => NAMES.compare(a, b) || a.localeCompare(b, 'en');
 
 /** `at` (ms) on the clock of `timeZone`, as memoryDoor's `when` writes it; null for a zone Intl doesn't know. */
 function localWords(at, timeZone) {
-    let date;
+    // Only an unknown zone is none (the constructor throws); a time that can't be written throws, and
+    // goes the way any failure of the place does (the call fails, the door as it was before it).
+    let dates;
     try {
-        date = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at));
+        dates = new Intl.DateTimeFormat('en-CA', { timeZone });
     } catch {
         return null;
     }
+    const date = dates.format(new Date(at));
     const time = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(at)).replace(/\s/g, ' ');
     const day = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(at));
     return `${date}\n${time}\n${day}`;

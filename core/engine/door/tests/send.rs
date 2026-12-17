@@ -46,6 +46,7 @@ fn a_way_to_deliver_that_fails_stops_the_send_there_and_says_so() {
             ]))
         }
     };
+    let before = door.now().unwrap();
     let how: Deliver = &mut fails_second;
     assert_eq!(
         door.send(&all, &text("Sent 3 messages"), None, Some(how))
@@ -72,6 +73,9 @@ fn a_way_to_deliver_that_fails_stops_the_send_there_and_says_so() {
         ["Sent", "Draft", "Draft"]
     );
     assert_eq!(door.history().as_array().unwrap().len(), entries);
+    // The clock moved on a second, as memoryDoor's send moves it before it sends.
+    let second = |at: &str| kvell_door::time::parse(at).unwrap();
+    assert_eq!(second(&door.now().unwrap()) - second(&before), 1000.0);
 
     // The door goes on: the rest send Kvell's own way.
     let again = door

@@ -263,8 +263,13 @@ pub extern "C" fn door_back() -> u32 {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         s.busy = false;
+        // Records, history and state as they were; what the failed call set for the calls after it (its
+        // words, who asked, the location) as it set them, when the call came back to be seen.
         match s.before.take() {
-            Some(before) => {
+            Some(mut before) => {
+                if let Some(failed) = s.door.as_ref() {
+                    before.keep_call_from(failed);
+                }
                 s.door = Some(before);
                 0
             }
