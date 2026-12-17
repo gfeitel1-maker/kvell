@@ -14,7 +14,7 @@ use kvell_rules::value::Object;
 use kvell_rules::{PlainOrder, TextOrder, Value};
 
 /// A host with no real clock that knows UTC and the United States' Eastern, Central, Mountain and
-/// Pacific time (today's daylight-saving rule), enough for the tests' centers. In Kvell the host is
+/// Pacific time (today's daylight-saving rule), Honolulu and Tokyo, enough for the tests' centers. In Kvell the host is
 /// JavaScript's Intl, which knows every zone.
 pub struct TestHost;
 
@@ -40,6 +40,9 @@ fn offset(at: i64, zone: &str) -> Option<i64> {
         "America/Chicago" => -6,
         "America/Denver" => -7,
         "America/Los_Angeles" => -8,
+        // Far from UTC, and with no daylight saving.
+        "Pacific/Honolulu" => return Some(-10),
+        "Asia/Tokyo" => return Some(9),
         _ => return None,
     };
     let (year, _, _) = civil_from_days(at.div_euclid(DAY));
