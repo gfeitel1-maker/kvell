@@ -9,7 +9,11 @@ import { Place, deliverCloud, NO_EMAIL } from './place.js';
 import { PIECE, keptIn } from '../core/door/kept.js';
 import fs from 'node:fs';
 import { whoIs, forgetKeys } from './signin.js';
+import { memoryDoor } from '../core/door/memoryDoor.js';
+import { kvellHost } from '../core/door/host.js';
 
+// The record keeper in Rust, as Cloudflare hands it to the place (CLOUD-7).
+const KEEPER = new WebAssembly.Module(fs.readFileSync(new URL('../core/door/kvellDoor.wasm', import.meta.url)));
 const PAGE = '<html><head><!--KVELL--></head><body></body></html>';
 const DANA = 'dana.example@example.org';
 const SAM = 'sam.sample@example.org';
@@ -43,7 +47,7 @@ function storage(db = new DatabaseSync(':memory:')) {
 
 /** A Kvell: the front, one place behind it, and who is signed in for each request. */
 function kvell({ store = storage(), env = { KVELL_OVERSEERS: 'everyone' }, clock } = {}) {
-    let place = new Place({ storage: store }, env, { clock });
+    let place = new Place({ storage: store }, env, { clock, wasm: KEEPER });
     const whole = {
         ...env,
         ASSETS: { fetch: async (r) => new Response({ '/index.html': PAGE, '/kvellRules.wasm': 'rules', '/kvell-mark.svg': 'mark', '/kvell.ico': 'icon' }[new URL(r.url).pathname] ?? 'app();') },
@@ -52,7 +56,7 @@ function kvell({ store = storage(), env = { KVELL_OVERSEERS: 'everyone' }, clock
     return {
         store,
         place: () => place,
-        restart: () => (place = new Place({ storage: store }, env, { clock })),
+        restart: () => (place = new Place({ storage: store }, env, { clock, wasm: KEEPER })),
         request: (path, { as, method = 'GET', body, headers = {} } = {}) =>
             front.fetch(new Request(`https://kvell.example.workers.dev${path}`, { method, body, headers }), whole, {}, { signIn: async () => (as ? { email: as } : null) }),
         async call(as, name, params, headers = { 'X-Kvell': '1', Origin: 'https://kvell.example.workers.dev' }) {
@@ -62,6 +66,7 @@ function kvell({ store = storage(), env = { KVELL_OVERSEERS: 'everyone' }, clock
     };
 }
 
+const change2 = (seen, location) => ({ change: { label: 'Added Cara Float', area: 'Teachers', action: 'Added', seen, location, steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Cara Float', Role__c: 'Float' } }] } });
 const change = (seen, label, area, steps) => ({ change: { label, area, action: 'Added', seen, steps } });
 async function seen(k, as) {
     return (await k.call(as, 'KvellController.changesSince', { since: null })).body.value.now;
@@ -274,6 +279,90 @@ test('CLOUD-3 each call is answered as the admin who made it, whoever called jus
     assert.deepEqual(sent.body.value.map((m) => [m.Status__c, m.Sent_By__r.Name]), [['Sent', 'Sam']]);
     const history = await k.call(DANA, 'KvellController.loadHistory', { day: '2026-12-11', area: 'Messages', locationId: null });
     assert.deepEqual(history.body.value.entries.map((e) => [e.label, e.by]), [['Sent a message', 'Sam'], ['Drafted a message', 'Sam']]);
+});
+
+test('CLOUD-7 a Kvell kept before, by the door in memory, opens under the keeper in Rust as it was, and goes on', async () => {
+    const store = storage();
+    // As the place kept a center before CLOUD-7: memoryDoor, through host.js, written by kept.js.
+    const sql = { all: (q, ...v) => store.sql.exec(q, ...v).toArray(), run: (q, ...v) => void store.sql.exec(q, ...v), transaction: (fn) => store.transactionSync(fn) };
+    const dana = await personOf(DANA);
+    const sam = await personOf(SAM);
+    const before = keptIn(sql);
+    before.remember('people', { [dana.id]: { email: DANA, name: dana.name }, [sam.id]: { email: SAM, name: sam.name } });
+    const old = memoryDoor({}, { start: Date.UTC(2026, 11, 7, 14), me: null, users: { [dana.id]: dana.name, [sam.id]: sam.name }, overseers: [dana.id, sam.id] });
+    const as = (person) => kvellHost(old, { me: person.id, deliver: deliverCloud });
+    const apply = async (person, label, steps) => {
+        const answer = await as(person).call('KvellController.applyChange', { change: { label, area: 'Setup', action: 'Added', seen: old.now(), steps } });
+        assert.equal(answer.ok, true, JSON.stringify(answer));
+        before.write(old);
+        return answer;
+    };
+    const center = await apply(dana, 'Added Birch Example', [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Birch Example', Time_Zone__c: 'America/New_York' } }]);
+    const location = center.ids.center ?? Object.values(center.ids)[0] ?? old.records.centers[0].Id;
+    const at = { location };
+    const go = async (person, label, steps) => {
+        const answer = await as(person).call('KvellController.applyChange', { change: { label, area: 'Teachers', action: 'Added', seen: old.now(), ...at, steps } });
+        assert.equal(answer.ok, true, JSON.stringify(answer));
+        before.write(old);
+        return answer;
+    };
+    const ana = await go(dana, 'Added Ana Example', [{ op: 'create', o: 'Kvell_Teacher__c', ref: 't', fields: { Name: 'Ana Example', Role__c: 'Lead' } }]);
+    await go(sam, 'Added Ben Sample', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Ben Sample', Role__c: 'Float', Email__c: 'ben.sample@example.org' } }]);
+    const renamed = await go(dana, 'Renamed Ana', [{ op: 'update', o: 'Kvell_Teacher__c', id: ana.ids.t, fields: { Name: 'Ana Sample' } }]);
+    await go(dana, 'Ana is out', [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: ana.ids.t, Date__c: '2026-12-08' } }]);
+    const undone = await as(dana).call('KvellController.applyChange', { change: { undo: renamed.entryId, ...at } });
+    assert.equal(undone.ok, true, JSON.stringify(undone));
+    before.write(old);
+    // Lists in Kvell's order, so two doors' records compare whatever order a door was given them in.
+    const whole = (door) => JSON.stringify({ records: Object.fromEntries(Object.entries(door.records).sort(([a], [b]) => a.localeCompare(b))), history: door.history, state: door.state() });
+    const was = whole(old);
+
+    // The same storage, now under the keeper in Rust: what it opens is what was kept, field for field,
+    // and it answers a read as the door in memory answers it, opened the same way.
+    const clock = () => Date.UTC(2026, 11, 8, 15);
+    const k = kvell({ store, clock });
+    const read = await k.call(DANA, 'KvellController.changesSince', { since: null, locationId: location });
+    assert.equal(read.body.ok, true, JSON.stringify(read.body));
+    const kept = keptIn(sql).read();
+    const same = memoryDoor(kept.records, { start: clock(), clock, me: null, users: { [dana.id]: dana.name, [sam.id]: sam.name }, overseers: [dana.id, sam.id], saved: { ...kept.state, history: kept.history } });
+    const expected = await kvellHost(same, { me: dana.id, deliver: deliverCloud }).call('KvellController.changesSince', { since: null, locationId: location });
+    assert.equal(JSON.stringify(read.body.value), JSON.stringify(expected));
+    assert.equal(whole(k.place().door), whole(same));
+    assert.equal(JSON.parse(whole(k.place().door)).history.length, JSON.parse(was).history.length);
+    assert.deepEqual(JSON.parse(whole(k.place().door)).records, JSON.parse(was).records);
+
+    // It goes on from there: a new change is the next in the same history, and kept as before.
+    const added = await k.call(SAM, 'KvellController.applyChange', change2(await seen(k, SAM), location));
+    assert.equal(added.body.value.ok, true, JSON.stringify(added.body));
+    assert.equal(k.place().door.history.length, old.history.length + 1);
+    assert.equal(k.place().door.history.at(-1).by, sam.name);
+
+    // And what the keeper in Rust kept, the door in memory opens unchanged too (either keeper opens the other's).
+    const after = keptIn(sql).read();
+    const back = memoryDoor(after.records, { me: null, users: {}, saved: { ...after.state, history: after.history } });
+    assert.equal(whole(back), whole(k.place().door));
+});
+
+test('CLOUD-7 after anything goes wrong inside the door, the place opens it again from what is kept', async () => {
+    let broken = false;
+    let now = Date.UTC(2026, 11, 7, 14);
+    const clock = () => {
+        if (broken) throw new Error('the clock stopped');
+        return (now += 1000);
+    };
+    const k = kvell({ clock });
+    assert.equal((await addCenter(k, DANA)).body.value.ok, true);
+    const first = k.place().door;
+    assert.ok(first);
+    const when = await seen(k, DANA);
+    broken = true;
+    const failed = await k.call(DANA, 'KvellController.applyChange', change(when, 'Added Ana Example', 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Ana Example', Role__c: 'Lead' } }]));
+    assert.equal(failed.body.ok, false);
+    assert.equal(k.place().door, null); // dropped, never to answer again
+    broken = false;
+    assert.equal((await addTeacher(k, DANA, 'Ana Example')).body.value.ok, true);
+    assert.notEqual(k.place().door, first);
+    assert.deepEqual(k.place().door.records.teachers.map((t) => t.Name), ['Ana Example']);
 });
 
 test('CLOUD-4 the overseers are the admins the center names, or everyone; when it names nobody, nobody', async () => {

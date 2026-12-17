@@ -7,11 +7,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import { front } from './front.js';
 import { Place } from './place.js';
+// The record keeper in Rust, compiled: Wrangler hands a .wasm import over as a WebAssembly.Module (CLOUD-7).
+import kvellDoor from '../core/door/kvellDoor.wasm';
 
 export class KvellPlace extends DurableObject {
     constructor(ctx, env) {
         super(ctx, env);
-        this.place = new Place(ctx, env);
+        this.place = new Place(ctx, env, { wasm: kvellDoor });
     }
 
     fetch(request) {

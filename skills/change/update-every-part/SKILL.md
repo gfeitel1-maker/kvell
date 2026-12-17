@@ -25,7 +25,8 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      Each case also needs its own `@IsTest` method in `KvellDoorCasesTest` (`caseNN` playing case NN - 1), and the
      count it asserts is kept equal to the number of cases, when a case is added or removed;
      `salesforce/doorCases.test.js` fails until both match. While step 4 of the Rust plan builds it (D177),
-     the keeper in Rust (`core/engine/door`) answers the same cases (`core/engine/door/tests/cases.rs`, whose
+     the keeper in Rust (`core/engine/door`, which Kvell on Cloudflare runs from `core/door/kvellDoor.wasm`:
+     rebuild it with `npm run door:build` and commit it) answers the same cases (`core/engine/door/tests/cases.rs`, whose
      pending list only shrinks) and keeps exactly what `memoryDoor` keeps (`core/engine/door/tests/saved*.json`,
      written by `scripts/doorSaved.test.js`), and the twin run (`core/door/compare/twin.mjs`) gives both
      the same random calls from fixed seeds: a change to `memoryDoor` reaches it too.

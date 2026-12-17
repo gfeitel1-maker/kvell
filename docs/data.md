@@ -184,8 +184,9 @@ Three steps, each in one place:
    field `toCenterData` reads is one `loadCenter` queries.
 3. **`planDay(data, date)`**, asked of the rules through `kvellRules`, works out the day.
 
-Kvell on one computer and on Cloudflare hold the same Salesforce-shaped records in the in-memory door
-(`core/door/memoryDoor.js`), and `core/door/host.js` answers step 1 from them, so steps 2 and 3 are the
+Kvell on one computer holds the same Salesforce-shaped records in the in-memory door
+(`core/door/memoryDoor.js`), and Kvell on Cloudflare in the record keeper in Rust (`core/door/rustDoor.js`,
+which keeps them as memoryDoor does, CLOUD-7); `core/door/host.js` answers step 1 from either, so steps 2 and 3 are the
 same code everywhere.
 
 Saving goes the other way through one module, **`kvellSave`** (plain JavaScript, no Salesforce

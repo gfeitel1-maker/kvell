@@ -7,7 +7,7 @@ unchanged, as on one computer (DESK-6 holds here too: the same `core/door/host.j
 Where it lives: `cloudflare/`. `worker.js` hands two parts to Cloudflare: the front (`front.js`), a Worker
 that answers the browser, and the place (`place.js`), one Durable Object that keeps the center in its
 own SQLite storage (`core/door/kept.js`, as on one computer) and answers every call through the one door
-(`core/door/memoryDoor.js`). `signin.js` checks who is asking; `apex.js` and `app.js` build the screens
+(the record keeper in Rust, `core/door/rustDoor.js` over `core/door/kvellDoor.wasm`, CLOUD-7). `signin.js` checks who is asking; `apex.js` and `app.js` build the screens
 with their calls sent here. Build with `npm run cloudflare:build`; run on the Mac with `npm run cloudflare:dev`.
 Its tests run with `node --test cloudflare/cloud.test.mjs`.
 
@@ -19,4 +19,4 @@ Its tests run with `node --test cloudflare/cloud.test.mjs`.
 | CLOUD-4 | The admins who oversee every location MUST be the ones the center names by email, or every admin when it says everyone; when it names nobody, or the setting is lost, nobody MUST oversee. | in force |
 | CLOUD-5 | Kvell on Cloudflare MUST NOT send email yet: an email message MUST be marked failed, saying how to send it instead (choose Copy, send it another way, mark it as sent); a copied one is marked sent. | in force |
 | CLOUD-6 | Kvell MUST be put on a center's own Cloudflare account, with Access in front of it, by following a written skill, with nothing to pay on Cloudflare's free plan. | in force |
-| CLOUD-7 | When Kvell on Cloudflare moves to its record keeper in Rust (`core/engine/door`, D177), everything a center kept before MUST open unchanged, and the new keeper MUST keep them in the same form (the same lists of records, the same history entries, the same fields of its state), so nothing is lost and either keeper can open what the other kept. What it stores MAY differ only where it checks fields (D177): a blank number stored as null, and a field that isn't what it must be refused rather than stored. | planned |
+| CLOUD-7 | When Kvell on Cloudflare moves to its record keeper in Rust (`core/engine/door`, D177), everything a center kept before MUST open unchanged, and the new keeper MUST keep them in the same form (the same lists of records, the same history entries, the same fields of its state), so nothing is lost and either keeper can open what the other kept. What it stores MAY differ only where it checks fields (D177): a blank number stored as null, and a field that isn't what it must be refused rather than stored. | in force |

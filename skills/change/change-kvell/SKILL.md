@@ -53,8 +53,9 @@ How it fits together, in five lines:
 - `kvellRecords` turns the change into steps, `kvellChangeWords` into words for the history, and
   **one door**, `KvellDoor.apply` (Apex), does all of it or none, checks nobody changed it meanwhile,
   and keeps the history that Undo needs.
-- `core/door/memoryDoor.js` is the same door without Salesforce, for tests, the preview, Kvell on one
-  computer and Kvell on Cloudflare. A change to one is a change to both.
+- `core/door/memoryDoor.js` is the same door without Salesforce, for tests, the preview and Kvell on one
+  computer; Kvell on Cloudflare runs the same door in Rust (`core/engine/door`, built into
+  `core/door/kvellDoor.wasm` by `npm run door:build`). A change to one is a change to all three.
 - Kvell on one computer and on Cloudflare answer the screens' calls to Salesforce in `core/door/host.js`. A new or changed
   call is a change there too; a test fails until it is.
 - The rules work out the day: written in Rust (`core/engine/rules`), built as WebAssembly

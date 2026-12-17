@@ -39,7 +39,8 @@ Kvell's list of people.
 
 One Durable Object, `KvellPlace`, on the center's account, with its own SQLite storage, kept as on one
 computer (`core/door/kept.js`). Every call from every admin is answered there, one at a time, through the
-one door (`core/door/memoryDoor.js`), and kept before it answers (CLOUD-2, CLOUD-3). One call takes at most 10 MB (a Kvell file's largest kind of
+one door (the record keeper in Rust, `core/door/rustDoor.js` over `core/door/kvellDoor.wasm`; if anything goes wrong inside
+it, it is opened again from what is kept), and kept before it answers (CLOUD-2, CLOUD-3). One call takes at most 10 MB (a Kvell file's largest kind of
 record comes in one); a history entry or state too large for one Cloudflare value (2 MB) is kept in pieces. Cloudflare can
 reach it, as it can anything on its servers; so can anyone the center lets into its Cloudflare account.
 
