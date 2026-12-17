@@ -1,3 +1,8 @@
+// @ts-check
+/** @import { Records, Id, DateText, Message, Teacher } from 'kvell/types' */
+/** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
+/** @import { Session } from 'c/kvellEditorSession' */
+/** @import { Editor, Answered, Checked } from 'c/kvellAutosave' */
 import { LightningElement, api } from 'lwc';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { emailProblem, TEXT_MAX } from 'c/kvellMessages';
@@ -16,6 +21,7 @@ const NO_DAY = 'No date';
 /** How Apex begins a refusal to send (KvellController.sendMessages), so it isn't said twice. */
 const NOTHING_SENT = 'Nothing was sent';
 /** A failed message's reason that already says it didn't go. */
+/** @type {(why: string | null | undefined) => boolean} */
 const startsItself = (why) => /^(Nothing was sent|This email couldn't be sent)/.test(why ?? '');
 
 /**
@@ -43,34 +49,61 @@ const startsItself = (why) => /^(Nothing was sent|This email couldn't be sent)/.
  * with no tabs, list or drawer, and everything in it as here (the same code: its text saving itself,
  * its channel, Send or Copy the text and Mark as sent, Don't send), with no "open next". When it closes
  * (Close, Escape, sent, not to be sent) it says so with `close` { status }, what happened in words.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {Records & { me?: Id | null }} ToSendData the records, with the signed-in admin's id (`me`, the frame's: none
+ *   in the preview)
+ * @typedef {{ what: 'send', ids: Id[], next: Id | null } | { what: 'save' | 'discard', id?: Id, channel?: string }} Action
+ *   a decision sent: Send (with the next draft to open), a saved choice (a channel, a text, Keep mine), or Don't send
+ * @typedef {{ id: Id, ids: Id[], said: string, next: Id | null }} SendAfter a Send waiting for its message's own text to save
+ * @typedef {Answered & { id: Id, again?: boolean }} TextAnswer a text's save answered, sent by finishText with its message's id
+ * @typedef {Editor & { ed: { draft: { body: string } } }} TextEditor the chosen message's text editor, its draft the text
+ * @typedef {{ line: string, canEmail: boolean, problem: string }} Route how a message goes
  */
 export default class KvellToSend extends LightningElement {
+    /** @type {DateText | undefined} */
     @api today;
+    /** @type {'drafts' | 'history'} */
     section = 'drafts';
 
-    /** The chosen message's text editor (kvellAutosave), or null with none chosen. */
+    /**
+     * The chosen message's text editor (kvellAutosave), or null with none chosen.
+     * @returns {TextEditor | null}
+     */
     get text() {
-        return this.session.editing;
+        // This screen's one editor is the text's, opened with { body } (openText) (the cast).
+        return /** @type {TextEditor | null} */ (this.session.editing);
     }
 
     get status() {
         return this.session.status;
     }
+    /** @param {string} value */
     set status(value) {
         this.session = say(this.session, value);
     }
 
+    /** @type {Id | null} */
     chosenId = null;
+    /** @type {Session} */
     session = NO_SESSION; // the chosen message's text editor, text saves of messages left while they waited, and the status line (kvellEditorSession)
+    /** @type {SendAfter | null} */
     sendAfter = null; // a Send or Mark as sent waiting for this message's own text to save first: { id, ids, said, next }
+    /** @type {string | null} */
     pendingChannel = null; // a channel picked in the radio group, saved once focus leaves the group
+    /** @type {'all' | 'discard' | null} */
     asking = null; // 'all' (Send all?) or 'discard' (Don't send?)
+    /** @type {Saves} */
     actions = NO_SAVES; // the decisions sent and waiting: { what: 'send' | 'save' | 'discard', ids?, next? }
     copied = '';
+    /** @type {string | null} */
     focusAfter = null;
     kvellTextOpen = false; // Kvell's newer text shown in full, not only its first lines (U9)
+    /** @type {ToSendData | undefined} */
     source;
+    /** @type {Answer | undefined} */
     _saved;
+    /** @type {Id | null} */
     wantedMessage = null; // a message asked for (messageId), opened once the records hold it
 
     /** U3: a message asked for by Today (one that failed to send) opens on its tab, chosen. */
@@ -78,6 +111,7 @@ export default class KvellToSend extends LightningElement {
     get messageId() {
         return this.wantedMessage;
     }
+    /** @param {Id | null | undefined} value */
     set messageId(value) {
         this.wantedMessage = value || null;
         this.takeWantedMessage();
@@ -90,10 +124,12 @@ export default class KvellToSend extends LightningElement {
     get write() {
         return this.writing;
     }
+    /** @param {unknown} value */
     set write(value) {
         if (value && !this.onlyId) this.openWrite();
     }
 
+    /** @type {Id | null} */
     onlyId = null;
     onlyClosed = false; // Today's one message was closed here: it never opens again by itself
 
@@ -102,6 +138,7 @@ export default class KvellToSend extends LightningElement {
     get single() {
         return this.onlyId;
     }
+    /** @param {Id | null | undefined} value */
     set single(value) {
         if ((value || null) !== this.onlyId) this.onlyClosed = false;
         this.onlyId = value || null;
@@ -169,6 +206,7 @@ export default class KvellToSend extends LightningElement {
     get data() {
         return this.source;
     }
+    /** @param {ToSendData | undefined} value */
     set data(value) {
         this.source = value;
         this.takeWantedMessage();
@@ -189,6 +227,7 @@ export default class KvellToSend extends LightningElement {
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
         const before = this.actions;
@@ -200,6 +239,7 @@ export default class KvellToSend extends LightningElement {
         }
     }
 
+    /** @param {Answer | undefined} value */
     hear(value) {
         // The text of a message left while it was saving: "Saved.", the change made after it sent
         // now, or the refusal with what was typed kept to open again (SHOW-134).
@@ -211,15 +251,18 @@ export default class KvellToSend extends LightningElement {
             return;
         }
         if (heard.settled) {
-            this.textAnswered(heard.settled);
+            // The text's saves are sent by finishText with their message's id (the cast).
+            this.textAnswered(/** @type {TextAnswer} */ (heard.settled));
             return;
         }
-        const done = settle(this.actions, value);
+        // Every decision is sent by track with an Action (the cast).
+        const done = /** @type {{ saves: Saves, settled: (Settled & Action) | null }} */ (settle(this.actions, value));
         if (!done.settled) return;
         this.actions = done.saves;
         const p = done.settled;
-        if (!value.ok) {
-            const why = (typeof value.error === 'string' ? value.error.trim() : '') || 'Salesforce said no.';
+        // Settled only by an answer to its token, so there is one (the casts).
+        if (!/** @type {Answer} */ (value).ok) {
+            const why = (typeof /** @type {Answer} */ (value).error === 'string' ? /** @type {string} */ (/** @type {Answer} */ (value).error).trim() : '') || 'Salesforce said no.';
             // Whether it went can't be told (the call failed on its own): said in the host's words,
             // never as "Nothing was sent", and nothing is sent again by itself (MSG-42, SHOW-134).
             if (outcomeUnknown(why)) this.status = why;
@@ -235,9 +278,11 @@ export default class KvellToSend extends LightningElement {
             this.close('discarded');
             return;
         }
-        const now = this.messages.filter((m) => p.ids.includes(m.id));
+        // The others returned above: a Send carries its ids (the cast).
+        const now = this.messages.filter((m) => /** @type {Id[]} */ (p.ids).includes(m.id));
         const sent = now.filter((m) => m.status === 'sent').length;
         const failed = now.filter((m) => m.status === 'failed').length;
+        /** @type {string[]} */
         const parts = [];
         if (sent) parts.push(`${sent} sent.`);
         if (failed) parts.push(`${failed} didn't send; see Sent and failed for why.`);
@@ -257,6 +302,8 @@ export default class KvellToSend extends LightningElement {
      * Whose edit a newer change met (MSG-31): "you" for the signed-in admin's own, else the editor's
      * first name, so two admins (D93) can tell; "it was edited" when who edited isn't known. With no
      * signed-in admin at all (the preview, one admin only) every edit is the admin's own.
+     * @param {Message} m
+     * @returns {string}
      */
     editedBy(m) {
         const me = this.source?.me;
@@ -287,15 +334,27 @@ export default class KvellToSend extends LightningElement {
             .sort((a, b) => String(b.sentAt ?? '').localeCompare(String(a.sentAt ?? '')) || a.id.localeCompare(b.id));
     }
 
+    /**
+     * @param {Message} m
+     * @returns {Teacher | undefined}
+     */
     teacherOf(m) {
         return (this.source?.teachers ?? []).find((t) => t.id === m.teacherId);
     }
 
+    /**
+     * @param {Message} m
+     * @returns {string}
+     */
     nameOf(m) {
         return this.teacherOf(m)?.name?.trim() || NO_NAME;
     }
 
-    /** "1 message" or "5 messages", in the center's words. */
+    /**
+     * "1 message" or "5 messages", in the center's words.
+     * @param {number} n
+     * @returns {string}
+     */
     count(n) {
         return count(n, 'message', this.words);
     }
@@ -313,7 +372,10 @@ export default class KvellToSend extends LightningElement {
         return { ...this.tab('history'), label: n ? `Sent and failed · ${n} failed` : 'Sent and failed' };
     }
 
-    /** The shared segmented control's tab (kv-tab, U5): the chosen one is marked by aria-selected. */
+    /**
+     * The shared segmented control's tab (kv-tab, U5): the chosen one is marked by aria-selected.
+     * @param {'drafts' | 'history'} key
+     */
     tab(key) {
         const on = this.section === key;
         return { selected: String(on), tabIndex: on ? '0' : '-1', className: 'kv-tab' };
@@ -331,6 +393,7 @@ export default class KvellToSend extends LightningElement {
         return this.section === 'history';
     }
 
+    /** @param {{ currentTarget: { dataset: { section: 'drafts' | 'history' } } }} event a tab (data-section) */
     showSection(event) {
         this.section = event.currentTarget.dataset.section;
         this.asking = null;
@@ -338,22 +401,31 @@ export default class KvellToSend extends LightningElement {
         this.close();
     }
 
-    /** Arrow keys, Home and End move between the tabs, as on the leave screen. */
+    /**
+     * Arrow keys, Home and End move between the tabs, as on the leave screen.
+     * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
+     */
     moveChoice(event) {
         moveAlong(event);
     }
 
     // ---------- the list ----------
 
-    /** What a message's line says about how it goes, and whether it can go by email. */
+    /**
+     * What a message's line says about how it goes, and whether it can go by email.
+     * @param {Message} m
+     * @returns {Route}
+     */
     route(m) {
         const teacher = this.teacherOf(m);
         const problem = emailProblem(m, teacher, this.source?.center, this.words);
-        if (m.channel === 'email' && !problem) return { line: `By email to ${teacher.email.trim()}`, canEmail: true, problem };
+        // No problem by email means the teacher has an email address (emailProblem) (the cast).
+        if (m.channel === 'email' && !problem) return { line: `By email to ${/** @type {string} */ (/** @type {Teacher} */ (teacher).email).trim()}`, canEmail: true, problem };
         if (m.channel === 'email') return { line: 'Can\'t go by email', canEmail: false, problem };
         return { line: 'Copy it and send it yourself', canEmail: false, problem };
     }
 
+    /** @param {Message} m */
     row(m) {
         const chosen = m.id === this.chosenId;
         const tag = m.changedSinceEdit ? `Changed since ${this.editedBy(m)}` : m.kind === 'update' ? 'Update' : '';
@@ -370,13 +442,17 @@ export default class KvellToSend extends LightningElement {
     }
 
     get groups() {
+        /** @type {Map<string, Message[]>} */
         const byDate = new Map();
         // MSG-50: a message the admin wrote about no day comes after the dated ones, in a group of its own.
+        /** @type {(m: Message) => string} */
         const dateKey = (m) => m.date || '~';
+        /** @type {(m: Message) => number} */
         const dayless = (m) => (m.date ? 0 : 1);
         for (const m of [...this.drafts].sort((a, b) => dayless(a) - dayless(b) || dateKey(a).localeCompare(dateKey(b)) || this.nameOf(a).localeCompare(this.nameOf(b)))) {
             if (!byDate.has(dateKey(m))) byDate.set(dateKey(m), []);
-            byDate.get(dateKey(m)).push(m);
+            // Set just above when it wasn't there (the cast).
+            /** @type {Message[]} */ (byDate.get(dateKey(m))).push(m);
         }
         // The count beside the date, a quiet label ("2"), said in words in the heading's name.
         return [...byDate.entries()].map(([date, list]) => {
@@ -459,7 +535,11 @@ export default class KvellToSend extends LightningElement {
         return 'Please choose which text to send.';
     }
 
-    /** U2: a message changed since it was edited waits for the admin to pick a text; said, and nothing goes. */
+    /**
+     * U2: a message changed since it was edited waits for the admin to pick a text; said, and nothing goes.
+     * @param {Message} m
+     * @returns {boolean}
+     */
     waitsForText(m) {
         if (!m.changedSinceEdit) return false;
         this.status = this.chooseFirstText;
@@ -480,6 +560,7 @@ export default class KvellToSend extends LightningElement {
         if (!this.drafts.length) return '';
         const choosing = this.drafts.filter((m) => m.changedSinceEdit && this.route(m).canEmail).length;
         const copy = this.drafts.filter((m) => !this.route(m).canEmail).length;
+        /** @type {string[]} */
         const parts = [];
         if (!this.ready.length && !choosing) parts.push('None of these can go by email.');
         else if (copy) parts.push(`${copy} to copy yourself.`);
@@ -528,6 +609,7 @@ export default class KvellToSend extends LightningElement {
         this.send(ids, `Sending ${this.count(ids.length)}…`);
     }
 
+    /** @param {KeyboardEvent} event */
     confirmKey(event) {
         if (!escapeKeeps(event)) return;
         if (this.asking === 'all') this.keepAll();
@@ -540,10 +622,12 @@ export default class KvellToSend extends LightningElement {
         return this.messages.find((m) => m.id === this.chosenId) ?? null;
     }
 
+    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a message's row (data-id) */
     choose(event) {
         this.openMessage(event.currentTarget.dataset.id);
     }
 
+    /** @param {Id} id */
     openMessage(id) {
         const note = this.leaveText();
         // Write a message goes from the panel; what was written is kept for when it is opened again.
@@ -560,6 +644,7 @@ export default class KvellToSend extends LightningElement {
     /**
      * `reason` (Today's card, D113): 'closed' (Close or Escape), 'sent', 'discarded' (Don't send),
      * 'gone' (no longer in the records) or 'away' (Today put it away: `putAway`, no event).
+     * @param {'closed' | 'sent' | 'discarded' | 'gone' | 'away'} [reason]
      */
     close(reason = 'closed') {
         const id = this.chosenId;
@@ -599,12 +684,17 @@ export default class KvellToSend extends LightningElement {
         this.close();
     }
 
+    /** @param {KeyboardEvent} event */
     panelKey(event) {
         if (event.key === 'Escape' && this.chosenId && !this.asking) this.close();
     }
 
     // ---------- the text, saved as the admin works (SHOW-134) ----------
 
+    /**
+     * @param {Id} id
+     * @returns {string}
+     */
     textKey(id) {
         return `tosend:${id}`;
     }
@@ -665,7 +755,10 @@ export default class KvellToSend extends LightningElement {
         this.session = arrive(this.session, 'tosend:');
     }
 
-    /** The text finished (left): saved as the admin's own, so Kvell no longer rewrites it (MSG-5). `byHand`: Try again. */
+    /**
+     * The text finished (left): saved as the admin's own, so Kvell no longer rewrites it (MSG-5). `byHand`: Try again.
+     * @param {boolean} [byHand]
+     */
     finishText(byHand = false) {
         const m = this.chosen;
         if (!this.text || !m) return;
@@ -673,6 +766,10 @@ export default class KvellToSend extends LightningElement {
         const by = this.source?.me ? { editedBy: this.source.me } : {};
         const before = this.status;
         const out = saveEditor(this.session, {
+            /**
+             * @param {{ body?: unknown }} draft the text's draft (openText)
+             * @returns {Checked}
+             */
             check: (draft) => {
                 const body = String(draft.body ?? '').trim();
                 // MSG-42
@@ -698,6 +795,7 @@ export default class KvellToSend extends LightningElement {
     /**
      * The text's save answered. A Send waits for its own message's text, tied by the message: it goes
      * only once that text is saved with nothing more to save; refused, it never goes (MSG-42).
+     * @param {TextAnswer} settled
      */
     textAnswered(settled) {
         if (settled.again) this.finishText();
@@ -742,13 +840,19 @@ export default class KvellToSend extends LightningElement {
         this.writing = true;
     }
 
-    /** Its save (the drafts, one per teacher) goes to the frame as every To send change does; the answer comes back through `saved`. */
+    /**
+     * Its save (the drafts, one per teacher) goes to the frame as every To send change does; the answer comes back through `saved`.
+     * @param {CustomEvent<{ change: object }>} event Write a message's `save`
+     */
     passWriteSave(event) {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('save', { detail: { change: event.detail.change } }));
     }
 
-    /** The drafts are made: the panel goes, the list shows them, and what happened is said. */
+    /**
+     * The drafts are made: the panel goes, the list shows them, and what happened is said.
+     * @param {CustomEvent<{ status?: string } | null>} event Write a message's `done`
+     */
     writeDone(event) {
         this.writing = false;
         this.status = event.detail?.status ?? '';
@@ -812,7 +916,8 @@ export default class KvellToSend extends LightningElement {
             kvellTextClass: `kv-box text-block${this.kvellTextOpen ? '' : ' text-block_short'}`,
             kvellTextToggle: this.kvellTextOpen ? 'Show less' : 'Show Kvell\'s text',
             channels: [
-                { key: 'email', label: hasEmail ? `Email to ${teacher.email.trim()}` : 'Email', checked: (this.pendingChannel ?? m.channel) === 'email', disabled: !emailSetUp || !hasEmail },
+                // hasEmail says the teacher has an email address (the cast).
+                { key: 'email', label: hasEmail ? `Email to ${/** @type {string} */ (/** @type {Teacher} */ (teacher).email).trim()}` : 'Email', checked: (this.pendingChannel ?? m.channel) === 'email', disabled: !emailSetUp || !hasEmail },
                 { key: 'copy', label: 'Copy it and send it yourself', checked: (this.pendingChannel ?? m.channel) !== 'email', disabled: false }
             ],
             channelHint: !emailSetUp ? "Email isn't set up yet." : !hasEmail ? `${name} has no email address.` : '',
@@ -842,6 +947,7 @@ export default class KvellToSend extends LightningElement {
         return waiting(this.actions, (about) => !this.isOwnChannelSave(about));
     }
 
+    /** @param {{ what?: unknown, channel?: unknown, id?: unknown } | null | undefined} about a decision waiting */
     isOwnChannelSave(about) {
         return about?.what === 'save' && Boolean(about.channel) && about.id === this.chosenId;
     }
@@ -851,8 +957,12 @@ export default class KvellToSend extends LightningElement {
         return waiting(this.actions) || isWaiting(this.text) || waiting(this.session.away);
     }
 
+    /** @param {{ target: { value: string } }} event the text's box */
     editText(event) {
-        this.session = say(type(this.session, 'body', event.target.value), '');
+        // The cast says the text's editor is open, which is not always so: retry() sets chosenId without
+        // opening the text (no editor, or the message open before's), so typing then fails or saves the
+        // wrong message's text. Follow-up 40; left as it is in this typing change.
+        this.session = say(type(/** @type {Session & { editing: Editor }} */ (this.session), 'body', event.target.value), '');
     }
 
     /** The text left: saved when it can be (SHOW-134). */
@@ -862,7 +972,8 @@ export default class KvellToSend extends LightningElement {
 
     /** Cancel: what can't be saved yet is dropped, and the text is as saved again; nothing is sent. */
     cancelText() {
-        this.session = cancelEditor(this.session);
+        // Cancel is shown only with the text's editor open (the cast).
+        this.session = cancelEditor(/** @type {Session & { editing: Editor }} */ (this.session));
         this.sendAfter = null;
         this.status = 'Changes discarded.';
     }
@@ -873,23 +984,28 @@ export default class KvellToSend extends LightningElement {
 
     /** MSG-5: the day changed since the admin edited; they choose Kvell's new text or keep theirs. */
     useKvellText() {
-        const m = this.chosen;
+        // Offered only in the chosen message's panel (the cast).
+        const m = /** @type {Message} */ (this.chosen);
         this.session = rekey(this.session, this.session.key, start({ body: m.body }), { keepDraft: true });
         this.save({ id: m.id, body: m.kvellText, edited: false, changedSinceEdit: false, editedBy: null }, 'Saving…');
     }
 
     keepMine() {
-        this.save({ id: this.chosen.id, changedSinceEdit: false }, 'Saving…');
+        // Offered only in the chosen message's panel (the cast).
+        this.save({ id: /** @type {Message} */ (this.chosen).id, changedSinceEdit: false }, 'Saving…');
     }
 
     /** A channel picked: held while focus is in the group (arrow keys step through it), saved once it leaves. */
+    /** @param {{ target: { value: string } }} event a channel's radio */
     chooseChannel(event) {
         this.pendingChannel = event.target.value;
     }
 
     /** Focus left the channel group: the channel picked is saved, if it changed. */
+    /** @param {FocusEvent & { currentTarget: HTMLElement }} event focus leaving the channel group */
     channelLeft(event) {
-        if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) return;
+        // Focus moving to another element of the page: a node (the cast).
+        if (event.relatedTarget && event.currentTarget.contains(/** @type {Node} */ (event.relatedTarget))) return;
         this.commitChannel();
     }
 
@@ -901,7 +1017,11 @@ export default class KvellToSend extends LightningElement {
         this.save({ id: m.id, channel }, 'Saving…', 'save', { id: m.id, channel });
     }
 
-    /** The draft listed after this one (by date, then name, as the list shows them), or null. */
+    /**
+     * The draft listed after this one (by date, then name, as the list shows them), or null.
+     * @param {Id} id
+     * @returns {Id | null}
+     */
     nextAfter(id) {
         const order = this.groups.flatMap((g) => g.rows.map((r) => r.id));
         return order[order.indexOf(id) + 1] ?? null;
@@ -914,12 +1034,15 @@ export default class KvellToSend extends LightningElement {
 
     /** MSG-30: send this one, then open the next draft once it has gone. */
     sendAndNext() {
-        if (this.chosen.channel === 'email') this.sendChosen(true);
+        // Offered only in the chosen message's panel (the cast).
+        if (/** @type {Message} */ (this.chosen).channel === 'email') this.sendChosen(true);
         else this.markChosen(true);
     }
 
+    /** @param {boolean} andNext */
     sendChosen(andNext) {
-        const m = this.chosen;
+        // Send is offered only in the chosen message's panel (the cast).
+        const m = /** @type {Message} */ (this.chosen);
         if (this.waitsForText(m)) return;
         this.sendSaved([m.id], `Sending the ${word('message', this.words)} to ${this.nameOf(m)}…`, andNext ? this.nextAfter(m.id) : null);
     }
@@ -927,6 +1050,9 @@ export default class KvellToSend extends LightningElement {
     /**
      * Send (or Mark as sent) what is saved, never a text half-typed: the text is finished first; one
      * still saving goes first and the message after it, once saved; one that can't be saved holds it.
+     * @param {Id[]} ids
+     * @param {string} said
+     * @param {Id | null} next
      */
     sendSaved(ids, said, next) {
         // The way to send it changed just before the click (the group left as Send was pressed): the
@@ -942,16 +1068,19 @@ export default class KvellToSend extends LightningElement {
             return;
         }
         if (isWaiting(this.text)) {
-            this.sendAfter = { id: this.chosenId, ids, said, next };
+            // Sent from the chosen message's panel (the cast).
+            this.sendAfter = { id: /** @type {Id} */ (this.chosenId), ids, said, next };
             this.status = said;
             return;
         }
         this.send(ids, said, next);
     }
 
+    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a failed message's Retry (data-id) */
     retry(event) {
         const id = event.currentTarget.dataset.id;
-        const m = this.messages.find((x) => x.id === id);
+        // A row is drawn only for a message in the records (the cast).
+        const m = /** @type {Message} */ (this.messages.find((x) => x.id === id));
         if ((!this.route(m).canEmail && m.channel === 'email') || m.changedSinceEdit) {
             // It would fail the same way: open it, where it can be copied instead, as choosing it does, so
             // its own text is in the box and the one open before is left as on choosing another (MSG-14).
@@ -964,7 +1093,9 @@ export default class KvellToSend extends LightningElement {
 
     /** MSG-9: copy the text to send it some other way; the admin then marks it sent. */
     async copyText() {
-        const text = this.text?.ed.draft.body ?? this.chosen.body;
+        // Copy is offered only in the chosen message's panel, and a message's text is always text
+        // (kvellRecords reads none as '') (the casts).
+        const text = /** @type {string} */ (this.text?.ed.draft.body ?? /** @type {Message} */ (this.chosen).body);
         try {
             await navigator.clipboard.writeText(text);
             this.copied = 'Copied.';
@@ -977,8 +1108,10 @@ export default class KvellToSend extends LightningElement {
         this.markChosen(false);
     }
 
+    /** @param {boolean} andNext */
     markChosen(andNext) {
-        const m = this.chosen;
+        // Mark as sent is offered only in the chosen message's panel (the cast).
+        const m = /** @type {Message} */ (this.chosen);
         if (this.waitsForText(m)) return;
         this.sendSaved([m.id], 'Marking it as sent…', andNext ? this.nextAfter(m.id) : null);
     }
@@ -996,31 +1129,50 @@ export default class KvellToSend extends LightningElement {
     /** "Don't send": kept in Salesforce as discarded, never deleted (ACCESS-9). */
     discard() {
         this.asking = null;
-        this.save({ id: this.chosen.id, status: 'discarded' }, 'Saving…', 'discard');
+        // Don't send is offered only in the chosen message's panel (the cast).
+        this.save({ id: /** @type {Message} */ (this.chosen).id, status: 'discarded' }, 'Saving…', 'discard');
     }
 
+    /** @param {Event} event */
     addEmailLink(event) {
         event.preventDefault(); // a link to another screen, never to a page address
         this.addEmail();
     }
 
     addEmail() {
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers', teacherId: this.chosen.teacherId } }));
+        // Offered only in the chosen message's panel (the cast).
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers', teacherId: /** @type {Message} */ (this.chosen).teacherId } }));
     }
 
     // ---------- sending changes ----------
 
+    /**
+     * @param {Id[]} ids
+     * @param {string} said
+     * @param {Id | null} [next]
+     */
     send(ids, said, next = null) {
         if (waiting(this.actions)) return;
         this.track({ type: 'sendMessages', ids }, { what: 'send', ids, next }, said);
     }
 
+    /**
+     * @param {Partial<Message> & { id: Id }} record
+     * @param {string} said
+     * @param {'save' | 'discard'} [what]
+     * @param {{ id?: Id, channel?: string }} [more]
+     */
     save(record, said, what = 'save', more = {}) {
         if (waiting(this.actions)) return;
         this.track({ type: 'saveRecord', kind: 'message', record }, { what, ...more }, said);
     }
 
-    /** One decision sent with its own token, settled only by its own answer (SHOW-135). */
+    /**
+     * One decision sent with its own token, settled only by its own answer (SHOW-135).
+     * @param {object} change
+     * @param {Action} about
+     * @param {string} said
+     */
     track(change, about, said) {
         const out = sendTracked(this.actions, change, about, 'message');
         this.actions = out.saves;
@@ -1030,23 +1182,36 @@ export default class KvellToSend extends LightningElement {
 
     renderedCallback() {
         // A textarea's text can't be bound in the template: keep the box showing the draft (Cancel, Undo, a kept draft).
-        const box = this.template.querySelector('textarea[data-field="body"]');
+        // The template is this component's shadow root, and the selector names a textarea (the casts).
+        const box = /** @type {HTMLTextAreaElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('textarea[data-field="body"]'));
         const body = this.text?.ed.draft.body;
         if (box && typeof body === 'string' && box.value !== body) box.value = body;
         if (!this.focusAfter) return;
-        const target = this.template.querySelector(this.focusAfter);
+        // The template is this component's shadow root, and focusAfter names a title, a row or a button,
+        // each focusable (the casts).
+        const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusAfter));
         this.focusAfter = null;
         target?.focus();
     }
 }
 
-/** "Sent Dec 6, 4:05 PM by Robin Admin, by email." */
+/**
+ * "Sent Dec 6, 4:05 PM by Robin Admin, by email."
+ * @param {Message} m
+ * @param {string | undefined} timeZone
+ * @returns {string}
+ */
 function sentLine(m, timeZone) {
     const when = m.sentAt ? sentWhen(m.sentAt, timeZone) : '';
     return `Sent${when ? ` ${when}` : ''}${m.sentBy ? ` by ${m.sentBy}` : ''}${m.channel === 'copy' ? ', copied' : ', by email'}.`;
 }
 
-/** When a message went, in the center's time zone: "Dec 6, 4:05 PM". */
+/**
+ * When a message went, in the center's time zone: "Dec 6, 4:05 PM".
+ * @param {string} iso
+ * @param {string | undefined} timeZone
+ * @returns {string}
+ */
 function sentWhen(iso, timeZone) {
     const at = new Date(iso);
     if (Number.isNaN(at.getTime())) return '';

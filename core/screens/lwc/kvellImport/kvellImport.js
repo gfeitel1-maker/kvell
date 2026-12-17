@@ -1,3 +1,4 @@
+// @ts-check
 import { LightningElement, api } from 'lwc';
 import { readSpreadsheet, fileBytes, writeWorkbook, toBase64, SheetError } from 'c/kvellSheets';
 import { word, Word } from 'c/kvellWords';
@@ -5,8 +6,24 @@ import { hold, kept, letGo } from 'c/kvellDraft';
 import { failedWords, outcomeUnknown } from 'c/kvellSaveTracker';
 import { longDate } from 'c/kvellDateTime';
 import { planImport, templateSheets, phaseChanges, phaseOutcome, partSize, phaseLabel, sortedSections, PHASES } from './importPlan';
+/** @import { Records, DateText } from 'kvell/types' */
+/** @import { Spreadsheet } from 'c/kvellSheets' */
+/** @import { Answer } from 'c/kvellSaveTracker' */
+/** @import { Plan, Phase, Change, Line } from './importPlan' */
 
-/** ["a", "b", "c"] as "a, b and c". */
+/**
+ * @typedef {'choose' | 'reading' | 'review' | 'saving' | 'done'} Stage
+ * @typedef {{ name: Phase, changes: Change[], skipped: number[], gone: number, token: string }} Saving
+ *   the phase being saved (gone: how many of its changes have been sent; token: the part sent last)
+ * @typedef {{ name: Phase, saved: number[], notSaved: number[], skipped: number[], error: string | null }} PhaseResult what a phase saved
+ * @typedef {{ files: Spreadsheet[], answers: Record<string, unknown>, expanded: Record<string, boolean> }} HeldReview
+ *   a review not saved, held while the admin is away
+ */
+
+/**
+ * ["a", "b", "c"] as "a, b and c".
+ * @type {(list: string[]) => string}
+ */
 const andList = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] ?? '');
 
 let tokens = 0; // each save's own token, so only the answer to it settles it
@@ -48,26 +65,40 @@ export function forgetHeldImports() {
  * Events: `save` { change: { type: 'saveRecords', changes, token, firstSetup? } }; `imported` once a save ends.
  */
 export default class KvellImport extends LightningElement {
+    /** @type {DateText | undefined} */
     @api today;
+    /** @type {DateText} */
     _from = '';
     quiet = false; // this import's changes draft no messages: decided when Save is pressed
+    /** @type {Stage} */
     stage = 'choose'; // choose, reading, review, saving, done
+    /** @type {Spreadsheet[]} */
     files = [];
+    /** @type {{ key: string, text: string }[]} */
     fileErrors = [];
+    /** @type {Record<string, unknown>} */
     answers = {};
+    /** @type {Plan | null} */
     plan = null;
     status = '';
+    /** @type {Saving | null} */
     phase = null; // the phase being saved: { name, token, changes, skipped, gone } (gone: how many of its changes have been sent)
+    /** @type {PhaseResult[]} */
     results = []; // what each phase saved: { name, saved, notSaved, skipped, error }
+    /** @type {Record<string, boolean>} */
     expanded = {}; // lists shown whole, by section and kind
+    /** @type {string | null} */
     focusAfter = null;
+    /** @type {Records | undefined} */
     source;
+    /** @type {Answer | undefined} */
     _saved;
 
     @api
     get data() {
         return this.source;
     }
+    /** @param {Records | undefined} value */
     set data(value) {
         this.source = value;
         // What the file would do is worked out against the records as they now are (another admin may have changed them).
@@ -79,6 +110,7 @@ export default class KvellImport extends LightningElement {
     get from() {
         return this._from;
     }
+    /** @param {DateText | null | undefined} value */
     set from(value) {
         this._from = value || '';
         if (this.stage === 'review') this.replan();
@@ -88,12 +120,14 @@ export default class KvellImport extends LightningElement {
     get newYearText() {
         const on = this._from;
         if (!on || !this.today || on <= this.today) return '';
+        /** @type {(k: string) => string} */
         const w = (k) => word(k, this.words);
         return `For the new school year: who is in which ${w('room')}, and when, changes from ${longDate(on, this.today)}. Today's coverage stays as it is. Other details (a ${w('teacher')}'s role, a ${w('room')}'s children) change when you save.`;
     }
 
     connectedCallback() {
-        const held = kept(this.place);
+        // What disconnectedCallback holds there.
+        const held = /** @type {HeldReview | null | undefined} */ (kept(this.place));
         if (!held) return;
         letGo(this.place);
         this.files = held.files;
@@ -119,6 +153,7 @@ export default class KvellImport extends LightningElement {
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | undefined} value */
     set saved(value) {
         this._saved = value;
         if (!this.phase || value?.token !== this.phase.token) return;
@@ -128,7 +163,8 @@ export default class KvellImport extends LightningElement {
             this.sendPart();
             return;
         }
-        const outcome = phaseOutcome(name, this.plan, this.source, changes);
+        // A phase is saved only from a plan (save, then nextPhase).
+        const outcome = phaseOutcome(name, /** @type {Plan} */ (this.plan), this.source, changes);
         this.results = [...this.results, { name, ...outcome, skipped, error }];
         this.phase = null;
         if (error) this.finish();
@@ -183,16 +219,20 @@ export default class KvellImport extends LightningElement {
     // ---------- reading ----------
 
     chooseFile() {
-        this.template.querySelector('input[type="file"]').click();
+        // A screen with its own shadow root, and the choosing step always has its file input.
+        /** @type {HTMLInputElement} */ (/** @type {NonNullable<typeof this.template>} */ (this.template).querySelector('input[type="file"]')).click();
     }
 
+    /** @param {{ target: HTMLInputElement }} event the file input's change */
     async readFiles(event) {
         const chosen = [...(event.target.files ?? [])];
         event.target.value = '';
         if (!chosen.length) return;
         this.stage = 'reading';
         this.status = `Reading ${chosen.map((f) => f.name).join(', ')}…`;
+        /** @type {Spreadsheet[]} */
         const files = [];
+        /** @type {{ key: string, text: string }[]} */
         const fileErrors = [];
         for (const file of chosen) {
             try {
@@ -214,12 +254,14 @@ export default class KvellImport extends LightningElement {
         }
         this.stage = 'review';
         this.replan();
-        this.status = this.plan.sections.length ? `Read ${files.map((f) => f.fileName).join(', ')}. Nothing is saved yet.` : '';
+        // replan has just made it.
+        this.status = /** @type {Plan} */ (this.plan).sections.length ? `Read ${files.map((f) => f.fileName).join(', ')}. Nothing is saved yet.` : '';
         this.focusAfter = '.review-title';
     }
 
     replan() {
-        this.plan = planImport({ files: this.files, data: this.source, today: this.today, from: this._from, words: this.words, answers: this.answers });
+        // The frame gives today.
+        this.plan = planImport({ files: this.files, data: this.source, today: /** @type {DateText} */ (this.today), from: this._from, words: this.words, answers: this.answers });
     }
 
     // ---------- review ----------
@@ -238,6 +280,7 @@ export default class KvellImport extends LightningElement {
 
     /** A one-sheet roster is read too (D153, IMPORT-33), so a center's own list needs no template. */
     get rosterIntro() {
+        /** @type {(k: string) => string} */
         const w = (k) => word(k, this.words);
         return `Or choose a roster: one sheet with each ${w('teacher')}'s name, role and ${w('room')} (days and times if you have them).`;
     }
@@ -293,6 +336,7 @@ export default class KvellImport extends LightningElement {
         return open ? `Questions · ${open} to answer` : 'Questions · all answered';
     }
 
+    /** @param {{ target: { dataset: { question: string }, value: string } }} event a question's answer, chosen or typed */
     answer(event) {
         const { question } = event.target.dataset;
         this.answers = { ...this.answers, [question]: event.target.value };
@@ -302,6 +346,7 @@ export default class KvellImport extends LightningElement {
     get sections() {
         if (!this.plan) return [];
         return sortedSections(this.plan).map((s) => {
+            /** @type {(kind: string, items: Line[], open: boolean) => { key: string, items: { key: string, text: string }[], more: string, has: boolean }} */
             const list = (kind, items, open) => {
                 const key = `${s.key}|${kind}`;
                 const all = this.expanded[key];
@@ -328,6 +373,7 @@ export default class KvellImport extends LightningElement {
         });
     }
 
+    /** @param {{ currentTarget: { dataset: { list: string } } }} event a list's Show all */
     showAll(event) {
         this.expanded = { ...this.expanded, [event.currentTarget.dataset.list]: true };
     }
@@ -351,6 +397,7 @@ export default class KvellImport extends LightningElement {
 
     /** What the import tells teachers, said beside Save and in the report (IMPORT-32). */
     get messagesNote() {
+        /** @type {(k: string) => string} */
         const w = (k) => word(k, this.words);
         const quiet = this.stage === 'review' ? this.settingUp : this.quiet;
         return quiet
@@ -381,16 +428,21 @@ export default class KvellImport extends LightningElement {
         this.nextPhase(0);
     }
 
-    /** The next phase with anything to send, found against the records as they now are; none left: done. */
+    /**
+     * The next phase with anything to send, found against the records as they now are; none left: done.
+     * @param {number} from
+     */
     nextPhase(from) {
         for (let i = from; i < PHASES.length; i++) {
             const name = PHASES[i];
-            const { changes, skipped } = phaseChanges(name, this.plan, this.source);
+            // Saving starts only from a plan (save is offered only once there is one).
+            const { changes, skipped } = phaseChanges(name, /** @type {Plan} */ (this.plan), this.source);
             if (!changes.length) {
                 if (skipped.length) this.results = [...this.results, { name, saved: [], notSaved: [], skipped, error: null }];
                 continue;
             }
-            this.phase = { name, changes, skipped, gone: 0 };
+            // Its token is given by sendPart, just below, before any answer can come.
+            this.phase = /** @type {Saving} */ ({ name, changes, skipped, gone: 0 });
             this.status = `Saving ${phaseLabel(name, this.words).toLowerCase()} (${i + 1} of ${PHASES.length})…`;
             this.sendPart();
             return;
@@ -400,10 +452,12 @@ export default class KvellImport extends LightningElement {
 
     /** The next part of the phase being saved, in its order. */
     sendPart() {
-        const { changes, gone } = this.phase;
+        // Sent only while a phase is being saved (nextPhase, or its answer).
+        const { changes, gone } = /** @type {Saving} */ (this.phase);
         const token = `import-${++tokens}`;
         const part = changes.slice(gone, gone + partSize(changes, gone, MOST_AT_ONCE));
-        this.phase = { ...this.phase, token, gone: gone + part.length };
+        // Sent only while a phase is being saved (nextPhase, or its answer).
+        this.phase = { .../** @type {Saving} */ (this.phase), token, gone: gone + part.length };
         const sending = part.map(({ row, together, ...change }) => change); // eslint-disable-line no-unused-vars
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: sending, token, ...(this.quiet ? { firstSetup: true } : {}) } } }));
     }
@@ -428,6 +482,7 @@ export default class KvellImport extends LightningElement {
     get report() {
         return this.results.map((r) => {
             const label = phaseLabel(r.name, this.words);
+            /** @type {(list: number[]) => string} */
             const rows = (list) => {
                 const unique = [...new Set(list)].sort((a, b) => a - b);
                 return `${unique.length === 1 ? 'row' : 'rows'} ${unique.join(', ')}`;
@@ -449,7 +504,8 @@ export default class KvellImport extends LightningElement {
 
     renderedCallback() {
         if (!this.focusAfter) return;
-        const target = this.template.querySelector(this.focusAfter);
+        // A screen with its own shadow root (not light DOM), so it has a template.
+        const target = /** @type {HTMLElement | null} */ (/** @type {NonNullable<typeof this.template>} */ (this.template).querySelector(this.focusAfter));
         this.focusAfter = null;
         if (target) target.focus();
     }
