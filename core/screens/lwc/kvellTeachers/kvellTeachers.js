@@ -7,7 +7,7 @@
 /** @import { Edited } from 'c/kvellDraft' */
 /** @import { FieldErrors } from 'c/kvellFieldErrors' */
 /** @import { CenterWords } from 'c/kvellWords' */
-/** @import { Plan, Fields, FormBlock, Errors } from 'c/kvellUsualSchedule' */
+/** @import { Plan, Fields, Errors } from 'c/kvellUsualSchedule' */
 /** @import { Settled } from 'c/kvellSaveTracker' */
 import { LightningElement, api } from 'lwc';
 import { openWeekdays, repeatOf, datesOf, everyFewWeeks, activeOn, teachersAsOf } from 'c/kvellRules';
@@ -1090,9 +1090,8 @@ export default class KvellTeachers extends LightningElement {
         /** @type {(draft: BlockForm) => Plan} */
         const planOf = (draft) => {
             const data = records();
-            // A new block's id is null, which planChange reads as none; today's too, with the screen drawn
-            // (the casts).
-            return planChange(data, today, { action: 'save', teacherId, block: /** @type {FormBlock} */ (target(draft, data)) }, /** @type {DateText} */ (this.state.realToday));
+            // Today's too, with the screen drawn (the cast).
+            return planChange(data, today, { action: 'save', teacherId, block: target(draft, data) }, /** @type {DateText} */ (this.state.realToday));
         };
         const plan = planOf(form);
         // A refused plan lands nowhere (the cast).
