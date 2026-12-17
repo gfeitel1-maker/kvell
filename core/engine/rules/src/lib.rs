@@ -17,6 +17,7 @@
 
 mod cover;
 mod dates;
+mod early_childhood;
 pub mod json;
 mod number;
 pub mod order;
@@ -158,7 +159,7 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
         ),
         "isOpenOn" => yes(records::why_closed(&a, &b)?.is_null()),
         "whyClosed" => records::why_closed(&a, &b)?,
-        "isUsableRatio" => yes(records::is_usable_ratio(&a)),
+        "isUsableRatio" => yes(early_childhood::is_usable_ratio(&a)),
         "compareNames" => Value::from(match order::compare_names(order, &a, &b) {
             std::cmp::Ordering::Less => -1,
             std::cmp::Ordering::Equal => 0,

@@ -1,7 +1,7 @@
 //! The rules about one record at a time: who is active (R5), how a usual block repeats (R1, R36, R37),
 //! when a special day or a special program's day falls (R23, R27), which weekdays the center opens and
-//! why it is closed (R34), what an age group's ratio may be (R6, R12), and where a program or a cover
-//! is (R27, R29).
+//! why it is closed (R34), and where a program or a cover is (R27, R29). What an age group's ratio may
+//! be (R6, R12) is early childhood's own (early_childhood.rs).
 
 use crate::dates::{add_days, is_date, weekday_of, whole_between, whole_number};
 use crate::sort::{sort_as_text, sort_values};
@@ -342,11 +342,6 @@ pub fn why_closed(center: &Value, date: &Value) -> Answer<Value> {
             },
         ),
     ]))
-}
-
-/// R6, R12, R28: an age group's children per teacher can be used: a finite number, one or more.
-pub fn is_usable_ratio(v: &Value) -> bool {
-    matches!(v, Value::Number(n) if n.is_finite() && *n >= 1.0)
 }
 
 /// R29: the place a cover staffs: its special program when it names one, else its room.
