@@ -200,7 +200,20 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
     let by = args.get("by");
     match name {
         "records" => Ok(door.records()),
-        "history" => Ok(door.history()),
+        // The entries from `from` on (history only grows), or null when there are fewer than that.
+        "history" => {
+            let all = door.history();
+            let from = args.get("from");
+            if from.is_nullish() {
+                return Ok(all);
+            }
+            let entries = all.as_array().unwrap_or(&[]);
+            let from = from.to_number();
+            if !(from >= 0.0 && from <= entries.len() as f64 && from.fract() == 0.0) {
+                return Ok(Value::Null);
+            }
+            Ok(kvell_rules::value::list(entries[from as usize..].to_vec()))
+        }
         "state" => Ok(door.state()),
         "now" => door.now().map(Value::from),
         "wait" => {

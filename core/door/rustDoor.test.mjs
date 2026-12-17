@@ -128,6 +128,48 @@ test('what the keeper in Rust keeps reads as memoryDoor keeps it: records, histo
     assert.equal(rust.now(), mem.now());
 });
 
+test('CLOUD-3 an admin added to `users` and `overseers` while the door is open is known from the next call, as memoryDoor knows them', () => {
+    const records = twoLocations();
+    for (const c of records.centers) if (c.Id === 'c2') Object.assign(c, { Only_People_Chosen__c: true, OwnerId: 'u1' });
+    // As cloudflare/place.js opens its door, then adds to the same objects as admins sign in (`know`).
+    const open = (make, extra) => {
+        const users = { u1: 'Dana' };
+        const overseers = ['u1'];
+        return { users, overseers, door: make(clone(records), { ...extra, me: null, users, overseers }) };
+    };
+    const both = [open(memoryDoor, {}), open(rustDoor, { wasm })];
+    const answers = both.map(({ users, overseers, door }) => {
+        const before = door.load(null, null, 'c1', null, { by: 'u1' }).locations;
+        users.u2 = 'Jordan';
+        overseers.push('u2');
+        users.u1 = 'Dana R';
+        const change = door.apply({ seen: door.now(), location: 'c1', label: 'Changed Toddlers 1', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 7 } }] }, { by: 'u2' });
+        return { before, change, by: door.history.at(-1).by, locations: door.load(null, null, 'c2', null, { by: 'u2' }).locations };
+    });
+    assert.equal(answers[1].by, 'Jordan');
+    assert.equal(answers[1].locations.length, 2);
+    assert.deepEqual(clone(answers[1]), clone(answers[0]));
+});
+
+test('the history read through rustDoor stays what the keeper holds, as memoryDoor\'s does, through many changes and refusals', () => {
+    const both = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
+    const [mem, rust] = both;
+    const held = rust.history;
+    for (let i = 0; i < 60; i += 1) {
+        for (const door of both) {
+            const seen = i % 7 === 3 ? new Date(Date.parse(door.now()) - 60000).toISOString() : door.now();
+            door.apply({ seen, label: `Change ${i}`, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: i % 12 } }] }, { by: i % 2 ? 'u2' : 'u1' });
+            door.wait(1000);
+        }
+        assert.deepEqual(clone(rust.history), clone(mem.history), `after change ${i}`);
+    }
+    assert.equal(mem.history.length, 51, "nine of the sixty refused, as changed since");
+    assert.equal(rust.history, held, 'one copy, grown in place');
+    // A door opened again from what it kept reads the same history whole.
+    const again = rustDoor(clone(rust.records), { wasm, me: 'u1', users: table.users, saved: { ...rust.state(), history: clone(rust.history) } });
+    assert.deepEqual(clone(again.history), clone(mem.history));
+});
+
 test('the keeper\'s clock: none moves only with changes; a real one is never behind', () => {
     const still = rustDoor({}, { wasm });
     assert.equal(still.now(), '2026-12-07T14:00:00.000Z');

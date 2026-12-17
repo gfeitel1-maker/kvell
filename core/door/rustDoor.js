@@ -15,6 +15,9 @@
  * - the order names and text are put in (R35): names as kvellEngine puts them, text by `localeCompare`,
  *   as memoryDoor does.
  *
+ * `users` and `overseers` are read as they are at each call, as memoryDoor reads them, so an admin added
+ * to them while the door is open (cloudflare/place.js `know`, CLOUD-3) is known from the next call on.
+ *
  * A call the keeper throws on throws here with its words. A call it doesn't take yet throws "Kvell's
  * record keeper in Rust can't do this yet: …", never done half way. Plain JavaScript with no import,
  * as memoryDoor is.
@@ -96,31 +99,65 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
     const opened = withText([JSON.stringify(records), JSON.stringify(options)], (args) => k.door_open(...args));
     if (opened !== 0) throw new Error(result());
 
-    // `records` and `history` are read from the keeper only once after each call that may change them.
-    let seen = null;
-    const READS = new Set(['records', 'history', 'state', 'now', 'load']);
+    // `records` is read from the keeper only once after each call that may change it. The history only
+    // grows (a refused change takes back only its own entry), so the copy here takes only the new entries.
+    let records_ = null;
+    let history_ = null;
+    let fresh = false;
+    const READS = new Set(['records', 'history', 'state', 'now', 'load', 'know', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
-    function call(name, args = {}) {
-        if (!READS.has(name)) seen = null;
+    function ask(name, args = {}) {
+        if (!READS.has(name)) {
+            records_ = null;
+            fresh = false;
+        }
         const status = withText([name, JSON.stringify(args)], (a) => k.door_call(...a));
         const text = result();
         if (status === 0) return JSON.parse(text);
         throw new Error(status === 1 ? text : `Kvell's record keeper in Rust couldn't be asked: ${text}.`);
     }
-    function current() {
-        if (!seen) seen = { records: call('records'), history: call('history') };
-        return seen;
+
+    // CLOUD-3: the admins the keeper was told of, so one added to `users` or `overseers` since is told too.
+    const users = options.users && typeof options.users === 'object' ? options.users : null;
+    const overseers = Array.isArray(options.overseers) ? options.overseers : null;
+    const told = { ...users };
+    let toldOverseers = overseers?.length ?? 0;
+    function tell() {
+        if (users) {
+            for (const [id, name] of Object.entries(users)) {
+                if (Object.hasOwn(told, id) && Object.is(told[id], name)) continue;
+                ask('know', { id, name });
+                told[id] = name;
+            }
+        }
+        if (overseers) {
+            for (; toldOverseers < overseers.length; toldOverseers += 1) ask('oversee', { id: overseers[toldOverseers] });
+        }
+    }
+    function call(name, args) {
+        tell();
+        return ask(name, args);
+    }
+
+    function history() {
+        if (fresh && history_) return history_;
+        const more = history_ ? ask('history', { from: history_.length }) : null;
+        if (more) history_.push(...more);
+        else history_ = ask('history');
+        fresh = true;
+        return history_;
     }
 
     return {
         /** The records, as memoryDoor's `records`: read again after a change, never written through. */
         get records() {
-            return current().records;
+            records_ ??= call('records');
+            return records_;
         },
         /** The history, oldest first, as memoryDoor's `history`. */
         get history() {
-            return current().history;
+            return history();
         },
         /** Salesforce's time now, as changesSince({ since: null }) gives it. */
         now: () => call('now'),
