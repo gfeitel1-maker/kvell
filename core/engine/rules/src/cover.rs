@@ -187,7 +187,7 @@ fn effects_of(
     {
         return Ok(Vec::new());
     }
-    let by_room = work.places_by_id();
+    let by_place = work.places_by_id();
     let lead = is_lead(&teacher.rec);
     let mut worse: KeyMap<Vec<f64>> = KeyMap::new();
     let mut lost: KeyMap<Vec<bool>> = KeyMap::new();
@@ -198,7 +198,7 @@ fn effects_of(
         if place.kind != WhereKind::Room || place.place_id.same(chosen) {
             continue;
         }
-        let r = &work.places[*by_room
+        let r = &work.places[*by_place
             .get(&place.place_id)
             .ok_or_else(|| Thrown::type_error("a place that isn't planned"))?];
         let Some(need) = r.required[i] else { continue };
