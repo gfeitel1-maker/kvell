@@ -188,22 +188,25 @@ test('CLOUD-2 a change is kept before Kvell says it is saved; one not kept is sa
     const big = await k.request('/apex/KvellController.applyChange', { as: DANA, method: 'POST', body: 'x'.repeat(50 * 1024 * 1024 + 1), headers: { 'X-Kvell': '1' } });
     assert.equal(big.status, 413);
     // A change too large for one of Cloudflare's values (2 MB) is kept in pieces, and read back whole,
-    // letters made of two halves included.
-    const long = `x${'🌳'.repeat(PIECE)}`; // two halves each, one letter out of step, so a piece's end falls inside one
+    // letters made of two halves included: message templates each as long as their field holds (DATA-47).
+    const long = `x${'🌳'.repeat(16383)}`; // two halves each, one letter out of step, so a piece's end falls inside one
+    const templates = Array.from({ length: 13 }, (_, i) => ({ op: 'create', o: 'Kvell_Message_Template__c', fields: { Name: `Long ${i + 1}`, Body__c: long } }));
     const at = await seen(k, DANA);
-    const huge = await k.call(DANA, 'KvellController.applyChange', change(at, 'Added a long note', 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Long Example', Role__c: 'Lead', Notes__c: long } }]));
+    const huge = await k.call(DANA, 'KvellController.applyChange', change(at, 'Added long templates', 'Messages', templates));
     assert.equal(huge.body.value.ok, true);
+    assert.ok(JSON.stringify(k.place().door.history.at(-1)).length > PIECE);
     assert.ok(k.store.db.prepare('SELECT COUNT(*) AS n FROM pieces').get().n >= 2);
     assert.ok(k.store.db.prepare('SELECT MAX(LENGTH(CAST(data AS BLOB))) AS n FROM pieces').get().n < 2 * 1024 * 1024);
     k.restart();
-    assert.equal((await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.records.teachers.find((t) => t.Name === 'Long Example').Notes__c, long);
+    await k.call(DANA, 'KvellController.changesSince', { since: null }); // opens it again from what is kept
+    assert.deepEqual(k.place().door.records.messageTemplates.filter((t) => t.Name.startsWith('Long ')).map((t) => t.Body__c), templates.map(() => long));
     assert.equal(k.place().door.history.at(-1).records.length > 0, true);
     // Wherever a piece ends, no letter is split.
     const db = new DatabaseSync(':memory:');
-    const kept = keptIn({ all: (q, ...v) => db.prepare(q).all(...v), run: (q, ...v) => db.prepare(q).run(...v), transaction: (fn) => fn() });
+    const notes = keptIn({ all: (q, ...v) => db.prepare(q).all(...v), run: (q, ...v) => db.prepare(q).run(...v), transaction: (fn) => fn() });
     for (const start of ['', 'x']) {
-        kept.remember('note', `${start}${'🌳'.repeat(PIECE)}`);
-        assert.equal(kept.recall('note'), `${start}${'🌳'.repeat(PIECE)}`);
+        notes.remember('note', `${start}${'🌳'.repeat(PIECE)}`);
+        assert.equal(notes.recall('note'), `${start}${'🌳'.repeat(PIECE)}`);
     }
 });
 
