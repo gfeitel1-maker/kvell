@@ -1800,11 +1800,10 @@ function rosterRoom(ctx, r, name) {
         return { skip: true };
     }
     if (answer !== 'new') {
-        // Meant to be one of the rooms offered, but not always: follow-up 30. The question is asked once, while
-        // `others` is worked out again on each row, so a room the file adds later can push the room chosen out of
-        // the three closest; then find gives undefined, which this cast hides, and refOf throws. Left as it is
-        // here (a typing batch changes no code); fixed in its own pull request.
-        const x = /** @type {Ref} */ (others.find((o) => `is:${o.id ?? nameKey(o.name)}` === answer));
+        // IMPORT-35: the answer holds for every row naming the room, so it is found among every room, not only the
+        // three closest to this row: a room the file adds on a row in between can be closer than the one chosen.
+        // Any room once offered stays among them (a room is never taken out of ctx.rooms), so it is found.
+        const x = /** @type {Ref} */ ([...ctx.rooms.values()].find((o) => `is:${o.id ?? nameKey(o.name)}` === answer));
         ctx.roomAlias.set(key, x);
         return { ref: refOf(x), hours: hoursOf(x) };
     }
