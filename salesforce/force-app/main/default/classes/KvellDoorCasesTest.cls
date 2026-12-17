@@ -292,7 +292,7 @@ private class KvellDoorCasesTest {
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
         Assert.areEqual(63, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
-        Assert.areEqual(16, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
+        Assert.areEqual(23, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
     @IsTest
@@ -704,5 +704,47 @@ private class KvellDoorCasesTest {
     @IsTest
     static void field16() {
         playField(15);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field17() {
+        playField(16);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field18() {
+        playField(17);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field19() {
+        playField(18);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field20() {
+        playField(19);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field21() {
+        playField(20);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field22() {
+        playField(21);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field23() {
+        playField(22);
     }
 }

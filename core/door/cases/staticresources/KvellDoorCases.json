@@ -528,7 +528,8 @@
         {
             "name": "DATA-47 a text of its full length saves",
             "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } }] },
-            "answer": { "ok": true }
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } } }
         },
         {
             "name": "DATA-47 a text one character over its length is refused",
@@ -538,12 +539,19 @@
         {
             "name": "DATA-47 a text's length counts an emoji as two: 40 emoji fill a name of 80",
             "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀" } }] },
-            "answer": { "ok": true }
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀" } } }
         },
         {
             "name": "DATA-47 40 emoji and a letter are one over a name's 80, and refused",
             "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀B" } }] },
             "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a longer text field of its full length saves",
+            "change": { "label": "Changed a special program", "steps": [{ "op": "update", "o": "Kvell_Program__c", "id": "p1", "fields": { "Place__c": "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG" } }] },
+            "answer": { "ok": true },
+            "fields": { "programs": { "p1": { "Place__c": "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG" } } }
         },
         {
             "name": "DATA-47 a longer text field over its length is refused",
@@ -553,12 +561,18 @@
         {
             "name": "DATA-47 a choice among its values saves",
             "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Role__c": "Float" } }] },
-            "answer": { "ok": true }
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Role__c": "Float" } } }
         },
         {
             "name": "DATA-47 a choice not among its values is refused",
             "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Role__c": "Chef" } }] },
             "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 choices all among the values save",
+            "change": { "label": "Changed the center", "steps": [{ "op": "update", "o": "Kvell_Center__c", "id": "c1", "fields": { "Open_Weekdays__c": "Monday;Tuesday;Sunday" } }] },
+            "answer": { "ok": true }
         },
         {
             "name": "DATA-47 choices with one not among the values are refused",
@@ -568,7 +582,8 @@
         {
             "name": "DATA-47 a whole number of its most digits saves",
             "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": 9999 } }] },
-            "answer": { "ok": true }
+            "answer": { "ok": true },
+            "fields": { "rooms": { "r1": { "Child_Count__c": 9999 } } }
         },
         {
             "name": "DATA-47 a whole number of more digits than allowed is refused",
@@ -587,9 +602,21 @@
             "fields": { "ageGroups": { "g1": { "Nap_Children_Per_Teacher__c": null } } }
         },
         {
+            "name": "DATA-47 a real date saves",
+            "change": { "label": "Recorded an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-08" } }] },
+            "answer": { "ok": true },
+            "counts": { "absences": 1 }
+        },
+        {
             "name": "DATA-47 a date that isn't one is refused",
             "change": { "label": "Recorded an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "t1", "Date__c": "soon" } }] },
-            "answer": { "ok": false, "kind": "refused" }
+            "answer": { "ok": false, "kind": "refused" },
+            "counts": { "absences": 0 }
+        },
+        {
+            "name": "DATA-47 a time on the 24-hour clock saves",
+            "change": { "label": "Changed a special program", "steps": [{ "op": "update", "o": "Kvell_Program__c", "id": "p1", "fields": { "Start_Time__c": "09:30" } }] },
+            "answer": { "ok": true }
         },
         {
             "name": "DATA-47 a time that isn't one is refused",
@@ -597,8 +624,25 @@
             "answer": { "ok": false, "kind": "refused" }
         },
         {
+            "name": "DATA-47 an email address saves",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Email__c": "ana@example.com" } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Email__c": "ana@example.com" } } }
+        },
+        {
             "name": "DATA-47 an email address that isn't one is refused",
             "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Email__c": "not an email" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a yes or no saves",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Active__c": false } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Active__c": false } } }
+        },
+        {
+            "name": "DATA-47 a blank yes or no is refused: it is neither",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Active__c": "" } }] },
             "answer": { "ok": false, "kind": "refused" }
         },
         {

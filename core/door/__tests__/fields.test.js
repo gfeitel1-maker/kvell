@@ -26,7 +26,11 @@ function fromSalesforce(o) {
     for (const file of fs.readdirSync(path.join(objects, o, 'fields'))) {
         const xml = fs.readFileSync(path.join(objects, o, 'fields', file), 'utf8');
         const type = tag(xml, 'type');
-        const values = () => [...xml.matchAll(/<fullName>([^<]+)<\/fullName>\s*<default>/g)].map((m) => m[1]);
+        // A choice's values as saved (its XML's &amp; read as &), leaving out any no longer active.
+        const unescape = (v) => v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+        const values = () => [...xml.matchAll(/<value>([\s\S]*?)<\/value>/g)]
+            .filter((m) => !/<isActive>false<\/isActive>/.test(m[1]))
+            .map((m) => unescape(tag(m[1], 'fullName')));
         const where = `${o}.${file}`;
         // Every choice is held to its values: one Salesforce would take beyond them would break the contract.
         if (/Picklist/.test(type)) expect([where, tag(xml, 'restricted')]).toEqual([where, 'true']);
