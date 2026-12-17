@@ -205,7 +205,7 @@ export default class KvellSetup extends LightningElement {
     addErrors = {}; // the new reason's own error (it isn't part of the list until added)
     /** @type {Asking | null} */
     removing = NOT_ASKING; // the special day or reason asking "Remove it?" (kvellAskFirst)
-    askingDefaults = false; // "Back to Kvell's words" asking before it empties every box
+    askingDefaults = false; // "Use Kvell's words" asking before it empties every box
     /** @type {string | null} */
     focusAfter = null; // a selector to focus once the screen has re-rendered
     /** @type {'first' | 'error' | null} */
@@ -1128,7 +1128,7 @@ export default class KvellSetup extends LightningElement {
         });
     }
 
-    /** The words in the boxes that differ from Kvell's own: what "Back to Kvell's words" would empty. */
+    /** The words in the boxes that differ from Kvell's own: what "Use Kvell's words" would empty. */
     get changedWordCount() {
         return this.wordRows.filter((row) => row.changed).length;
     }
@@ -1142,7 +1142,7 @@ export default class KvellSetup extends LightningElement {
         return this.askingDefaults ? 'true' : 'false';
     }
 
-    /** "Back to Kvell's words" asks first, since it empties every box the center filled in; Undo brings them back. */
+    /** "Use Kvell's words" asks first, since it empties every box the center filled in; Undo brings them back. */
     get defaultsQuestion() {
         const n = this.changedWordCount;
         return `Replace your ${n === 1 ? 'word' : `${n} words`} with Kvell's?`;
@@ -1158,7 +1158,7 @@ export default class KvellSetup extends LightningElement {
         this.focusAfter = '[data-action="default-words"]';
     }
 
-    /** Escape on the question keeps the words, as "Keep these" does. */
+    /** Escape on the question keeps the words, as "Keep" does. */
     /** @param {KeyboardEvent} event */
     defaultsKey(event) {
         if (escapeKeeps(event)) this.keepWords();
@@ -1537,11 +1537,12 @@ export default class KvellSetup extends LightningElement {
     }
 
     get addSpecialClass() {
-        return `kv-button${this.hasSpecialDays || this.editing ? ' kv-button_secondary' : ''} kv-focus add-special`; // SHOW-142
+        // SHOW-179: the section's Add is its main button; outlined only while its editor is open, whose own Add is then the one solid button.
+        return `kv-button${this.editing ? ' kv-button_secondary' : ''} kv-focus add-special`;
     }
 
     get addReasonClass() {
-        return `kv-button${this.reasonsDraft.length ? ' kv-button_secondary' : ''} kv-focus`; // SHOW-142
+        return 'kv-button kv-focus'; // SHOW-179: Add stays the main button, whatever the list holds
     }
 
     get hasSpecialDays() {

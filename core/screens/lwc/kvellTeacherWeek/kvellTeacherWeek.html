@@ -33,13 +33,13 @@
             <p lwc:if={newYearNote} class="kv-box kv-box_quiet new-year" role="note" data-new-year>{newYearNote}</p>
             <div lwc:if={asking} class="kv-ask" role="group" aria-label="Make inactive" onkeydown={inactiveKey}>
                 <p>{view.inactiveQuestion}</p>
-                <button class="kv-button kv-focus" data-action="inactive-yes" onclick={makeInactive}>Make inactive</button>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="inactive-no" onclick={cancelInactive}>Cancel</button>
+                <button class="kv-button kv-button_small kv-focus" data-action="inactive-yes" onclick={makeInactive}>Make inactive</button>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="inactive-no" onclick={cancelInactive}>Keep</button>
             </div>
             <div lwc:if={removing} class="kv-ask" role="group" aria-label={removing.label} onkeydown={coverKey}>
                 <p>{removing.question}</p>
-                <button class="kv-button kv-focus" data-action="cover-remove" onclick={removeCover}>{removing.button}</button>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="cover-keep" onclick={keepCover}>Keep</button>
+                <button class="kv-button kv-button_small kv-focus" data-action="cover-remove" onclick={removeCover}>{removing.button}</button>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="cover-keep" onclick={keepCover}>Keep</button>
             </div>
             <!-- A usual block chosen (TEACH-43): what it is, then Move… and Copy…, each opening the same small form. -->
             <div lwc:if={menuView} class="kv-ask block-menu" role="group" aria-label={menuView.label} onkeydown={menuKey}>
@@ -77,7 +77,7 @@
                     <p>{menuView.question}</p>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="block-move" aria-label={menuView.moveLabel} onclick={chooseMode}>Move…</button>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="block-copy" aria-label={menuView.copyLabel} onclick={chooseMode}>Copy…</button>
-                    <button class="kv-button kv-button_text kv-focus" data-action="menu-close" onclick={closeMenu}>Close</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="menu-close" onclick={closeMenu}>Close</button>
                 </template>
             </div>
             <!-- Assign as cover (TEACH-21): the day, the place and the times, with the facts for them; nobody else is named or suggested (D23). -->

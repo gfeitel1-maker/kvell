@@ -104,7 +104,7 @@ export default class KvellWriteMessage extends LightningElement {
         }
         const n = settled.count;
         // Said of the ones just made, never as Waiting's total, which may hold others.
-        const status = `Created ${count(n, 'message', this.words)}, ready to send.`;
+        const status = `Added ${count(n, 'message', this.words)}, ready to send.`;
         letGo(KEY);
         this.form = this.blank();
         this.status = status;
@@ -283,7 +283,7 @@ export default class KvellWriteMessage extends LightningElement {
     get createLabel() {
         // Drawn only with a form (hasData) (the cast).
         const n = /** @type {Form} */ (this.form).teacherIds.length;
-        return n ? `Create ${count(n, 'message', this.words)}` : `Create ${word('messages', this.words)}`;
+        return n ? `Add ${count(n, 'message', this.words)}` : `Add ${word('messages', this.words)}`; // Add makes something new, everywhere (SHOW-182)
     }
 
     get busy() {

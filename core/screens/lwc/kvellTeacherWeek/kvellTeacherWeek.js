@@ -809,7 +809,7 @@ export default class KvellTeacherWeek extends LightningElement {
     }
 
     get assignLabel() {
-        return `Assign as ${word('cover', this.input.data?.words)}`;
+        return `Assign ${word('cover', this.input.data?.words)}`; // One name for the action everywhere (SHOW-182)
     }
 
     /** Assign: refused in words by its field, or sent with its own token; the form closes once it has saved. */

@@ -113,14 +113,14 @@ describe('SHOW-86 a break or planning time choosing a teacher would take', () =>
 });
 
 describe('SHOW-88 on a phone, Assign cover fills the screen and closes with Close', () => {
-    test('SHOW-88 as a sheet it has no height cap and its close says Close, without the collapse icon', () => {
+    test('SHOW-88 as a sheet it has no height cap and its close says Close, as in place (D180)', () => {
         const el = render(smallCenter(), request, { sheet: true });
         const close = el.shadowRoot.querySelector('[data-close]');
         expect([el.shadowRoot.querySelector('section').className, close.textContent, close.querySelector('svg')]).toEqual(['panel kv-card kv-surface panel_sheet', 'Close', null]);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCoverPanel.css'), 'utf8');
         expect(css).toMatch(/\.panel_sheet \{[^}]*max-height: none;/);
-        // Opened in place on the grid it still collapses.
+        // Opened in place on the grid it says Close too.
         const inPlace = render(smallCenter(), request);
-        expect(inPlace.shadowRoot.querySelector('[data-close]').textContent).toBe('Collapse');
+        expect(inPlace.shadowRoot.querySelector('[data-close]').textContent).toBe('Close');
     });
 });

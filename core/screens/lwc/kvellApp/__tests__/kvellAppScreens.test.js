@@ -61,7 +61,7 @@ describe('SHOW-21 every screen in one frame, described once', () => {
 });
 
 describe('TEACH-58 SETUP-109 a new school year\'s first day, held by the frame for this tab', () => {
-    test('TEACH-58 SETUP-109 the day chosen in Setup reaches Setup and Teachers; Back to today on Teachers clears it for both', async () => {
+    test('TEACH-58 SETUP-109 the day chosen in Setup reaches Setup and Teachers; Stop preparing the new year on Teachers clears it for both', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
         el.data = smallCenter();
         el.today = MONDAY;

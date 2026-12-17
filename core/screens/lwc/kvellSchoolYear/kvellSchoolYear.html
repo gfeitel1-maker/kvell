@@ -46,7 +46,6 @@
                 <section class="kv-card kv-surface programs" aria-labelledby="programs-title">
                     <div class="kv-list-head">
                         <h2 id="programs-title" class="kv-title">{programsTitle}</h2>
-                        <button class={addProgramClass} data-action="add-program" onclick={addProgram}>{addProgramLabel}</button>
                     </div>
                     <div lwc:if={hasPrograms} class="program-list">
                         <template for:each={programRows} for:item="p">
@@ -79,8 +78,13 @@
                 </section>
             </div>
 
-            <!-- D151: the right column: the frame's heading card, then the year's special days or the day chosen. -->
+            <!-- D151: the right column: the frame's heading card, the action card, then the year's special days or the day chosen. -->
             <div class="kv-side">
+            <!-- SHOW-179: the screen's main button, blue and as wide as the column, whatever the list holds. A special day is
+                 added on its day, so "Add special day" stays in the day chosen. -->
+            <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
+                <button class="kv-button kv-focus" data-action="add-program" onclick={addProgram}>{addProgramLabel}</button>
+            </div>
             <!-- SHOW-156 (D155): with no day chosen, the setup needs fixed here, only when there are any: shown at every width. -->
             <section lwc:if={needsShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="needs" aria-labelledby="calendar-needs-title">
                 <div class="kv-list-head"><h2 id="calendar-needs-title" class="kv-title">Setup needs · {needs.count}</h2></div>
@@ -311,7 +315,11 @@
 
                     <!-- SETUP-86, SETUP-87: placing a special program on a day (or changing a day it is placed on), in the panel. -->
                     <div lwc:if={placing} class="kv-box editor placing" role="group" aria-label={placingTitle} onkeydown={placingEnter}>
-                        <h3 class="kv-title placing-title" tabindex="-1">{placingTitle}</h3>
+                        <!-- D180: the form closes with the one small Close at its top right, as every panel does. -->
+                        <div class="kv-panel-head">
+                            <h3 class="kv-title placing-title" tabindex="-1">{placingTitle}</h3>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-placing" aria-label={placingCloseLabel} onclick={closePlacingByHand}>Close</button>
+                        </div>
                         <p lwc:if={hasPlaceErrors} class="kv-error" role="alert">{placeErrorSummary}</p>
                         <div lwc:if={showPlacingSelect} class="kv-field">
                             <label for="place-program-field">{placingProgramLabel}</label>
@@ -343,7 +351,6 @@
                                 <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-placing" onclick={cancelPlacing}>Cancel</button>
                                 <span class="kv-label">{notSavedYet}</span>
                             </template>
-                            <button class="kv-button kv-button_secondary kv-focus" data-action="close-placing" onclick={closePlacingByHand}>Close</button>
                         </div>
                     </div>
                 </section>

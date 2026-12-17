@@ -113,13 +113,13 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
 });
 
 describe('LEAVE-13 Add a request: paste it or choose its file', () => {
-    test('LEAVE-13 U20 the panel is "New request", its one button "Read the message", and Close puts it away, with no Cancel', async () => {
+    test('LEAVE-13 U20 the panel is "New request", its one button "Save request", and Close puts it away, with no Cancel', async () => {
         const el = render();
         await click(el, '[data-action="add"]');
         const add = panel(el, 'add');
         expect([text(add.querySelector('h2')), text(add.querySelector('[data-action="save-request"]')), add.querySelector('[data-action="close-panel"]').getAttribute('aria-label'), add.querySelector('[data-action="cancel"]')])
-            .toEqual(['New request', 'Read the message', 'Close New request', null]);
-        expect($$(el, 'button').filter((b) => text(b) === 'Add request').length).toBe(1);
+            .toEqual(['New request', 'Save request', 'Close New request', null]);
+        expect($$(el, 'button').filter((b) => text(b) === 'Save request').length).toBe(1);
     });
 
     test('pasted text is saved as a new request with what was read from it', async () => {

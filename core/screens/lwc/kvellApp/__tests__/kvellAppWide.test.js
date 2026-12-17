@@ -182,13 +182,15 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
     });
 });
 
-describe('SHOW-154 Coverage: the view switch alone in a card, the day\'s links and Print day in the heading card, nothing else in the right column', () => {
+describe('SHOW-154 SHOW-179 Coverage: the view switch alone in a card, the day\'s links and Print day in the action card under the heading card, nothing else in the right column', () => {
     test('no day at a glance under the heading card (D155): the grid and Today say its counts, and the grid takes the width', async () => {
         const el = render();
         await flush();
         go(el, 'day');
         await flush();
-        expect([q(el, '.view-bar').className, Boolean(q(el, '.coverage-head c-kvell-heading [data-nav="next"]')), Boolean(q(el, '.coverage-head [data-action="print-day"]'))]).toEqual(['view-bar view-card kv-card kv-surface', true, true]);
+        expect([q(el, '.view-bar').className, Boolean(q(el, '.coverage-head c-kvell-heading [data-nav="next"]')), Boolean(q(el, '.coverage-actions [data-nav="next"]'))]).toEqual(['view-bar view-card kv-card kv-surface', false, true]);
+        // Print day: the card's one button, outlined and as wide as the column.
+        expect(q(el, '.coverage-head > [data-panel="actions"] > [data-action="print-day"]').className).toBe('kv-button kv-button_secondary kv-focus');
         expect([q(el, '[data-panel="day-glance"]'), q(el, '.coverage-side'), q(el, '[data-glance]')]).toEqual([null, null, null]);
         // Another day: still nothing beside the heading card.
         q(el, '[data-nav="next"]').click();

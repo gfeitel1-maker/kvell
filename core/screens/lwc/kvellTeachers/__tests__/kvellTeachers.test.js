@@ -111,9 +111,9 @@ describe('the teachers list', () => {
         // The list card is headed by what it holds and how many, "Teachers · 5" (U21), with Add as the
         // secondary button at its right; the count is read as ", 5" rather than a dot.
         const head = $(el, '.list .kv-list-head h2');
-        // D151: Add sits in the right column's main buttons card, the secondary button once there are teachers.
+        // D151: Add sits in the right column's main buttons card, the main (blue) one whatever the list holds (SHOW-179).
         expect([head.textContent, head.getAttribute('aria-label'), $(el, '[data-panel="actions"] [data-action="add"]').className])
-            .toEqual(['Teachers · 5', 'Teachers, 5', 'kv-button kv-button_secondary kv-focus']);
+            .toEqual(['Teachers · 5', 'Teachers, 5', 'kv-button kv-focus']);
     });
 
     test('TEACH-1 a teacher in several rooms lists them in the center\'s room order; a missing name shows as (no name)', async () => {
@@ -1708,7 +1708,7 @@ describe('one pattern for every editor', () => {
         expect($(el, '[data-field="email"]').value).toBe('');
     });
 
-    test('TEACH-9 SHOW-135 a block\'s Remove asks "Remove it?" with Remove and Keep; Keep sends nothing and goes back to Remove', async () => {
+    test('TEACH-9 SHOW-135 a block\'s Remove asks "Remove it?" in the shared question box (SHOW-181) with Remove and Keep; Keep sends nothing and goes back to Remove', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
         await choose(el, 't-ana');
@@ -1716,11 +1716,11 @@ describe('one pattern for every editor', () => {
         (await openBlock(el, id)).click();
         await flush();
         expect(saved).not.toHaveBeenCalled();
-        const remove = () => $(el, '[data-form] .block-remove');
-        expect(remove().querySelector('.kv-label').textContent).toBe('Remove it?');
+        const remove = () => $(el, '[data-form] .kv-ask');
+        expect([remove().querySelector('p').textContent, remove().getAttribute('role')]).toEqual(['Remove it?', 'group']);
         expect([...remove().querySelectorAll('button')].map((b) => [b.textContent, b.className])).toEqual([
-            ['Remove', 'kv-button kv-focus kv-button_small'],
-            ['Keep', 'kv-button kv-button_secondary kv-focus kv-button_small']
+            ['Remove', 'kv-button kv-button_small kv-focus'],
+            ['Keep', 'kv-button kv-button_secondary kv-button_small kv-focus']
         ]);
         expect(el.shadowRoot.activeElement.dataset.action).toBe('remove-yes');
         $(el, '[data-action="remove-keep"]').click();
@@ -1828,7 +1828,7 @@ describe('the editor beside the list (round 1 review)', () => {
         expect([...row.querySelector('.block-main').children].map((c) => c.className)).toEqual(['block-what', 'when']);
         // One control per block: about one Tab stop each, never Change, Remove, Move… and Copy… on every row.
         expect([...row.querySelectorAll('button')].map((b) => [b.textContent, b.className, b.getAttribute('aria-expanded')])).toEqual([
-            ['Change', 'kv-button kv-button_text kv-focus block-change', 'false']
+            ['Change', 'kv-button kv-button_secondary kv-button_small kv-focus block-change', 'false']
         ]);
         expect(daySection(el, 1).querySelector('[data-action="add-block"]').className).toBe('kv-button kv-button_text kv-focus add');
     });

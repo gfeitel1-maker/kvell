@@ -885,7 +885,7 @@ describe('who can open this location', () => {
         expect([...who(el).querySelectorAll('li')].map((l) => l.textContent)).toEqual(['Dana', 'JordanKvell overseer']);
     });
 
-    test('SETUP-102 opening a limited one to every Kvell admin takes a press of its button; Cancel, or choosing back, leaves it', async () => {
+    test('SETUP-102 opening a limited one to every Kvell admin takes a press of its button in the shared question box; Keep, or choosing back, leaves it (SHOW-181)', async () => {
         const el = await opened();
         await start(el);
         await pick(el, who(el).querySelector('[value="chosen"]'), true);

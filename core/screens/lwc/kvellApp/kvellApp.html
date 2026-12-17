@@ -56,21 +56,21 @@
                 <c-kvell-home lwc:if={isHome} data={data} today={today} phone={phone} framed={wide} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate}>
                     <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}></c-kvell-heading>
                 </c-kvell-home>
-                <!-- Coverage (D90): its view switch and the chosen view; wider than 900px its day buttons are in the heading card, the grid taking the rest (D151, D155). -->
+                <!-- Coverage (D90): its view switch and the chosen view; wider than 900px its day buttons are in the action card under the heading card, the grid taking the rest (D151, D155, SHOW-179). -->
                 <div lwc:if={isDay} class={coverageClass}>
-                    <!-- D151, SHOW-149: the heading card first in the page (its day links included); the grid sets it atop the right column. -->
+                    <!-- D151, SHOW-149: the heading card and the action card first in the page; the grid sets them atop the right column. -->
                     <div lwc:if={wide} class="coverage-head">
-                        <c-kvell-heading narrow heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}>
-                            <span class="day-end">
-                                <span class="day-nav" role="group" aria-label={navLabel}>
-                                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>{previousLabel}</button>
-                                    <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={backToToday}>Today</button>
-                                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>{nextLabel}</button>
-                                </span>
-                                <!-- SETUP-96: the Daily summary for the day shown, on the day views; unusable until that day is loaded, saying why (as Undo). -->
-                                <button lwc:if={isDayView} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="print-day" aria-disabled={printDayDisabled} aria-label={printDayLabel} title={printDayTitle} onclick={printDay}>Print day</button>
+                        <c-kvell-heading narrow heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}></c-kvell-heading>
+                        <!-- SHOW-179: the narrow column's action card under the heading card (SHOW-154): the day's links, then Print day, outlined and full width. -->
+                        <div class="kv-card kv-surface kv-side-actions coverage-actions" data-panel="actions">
+                            <span class="day-nav" role="group" aria-label={navLabel}>
+                                <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>{previousLabel}</button>
+                                <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={backToToday}>Today</button>
+                                <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>{nextLabel}</button>
                             </span>
-                        </c-kvell-heading>
+                            <!-- SETUP-96: the Daily summary for the day shown, on the day views; unusable until that day is loaded, saying why (as Undo). -->
+                            <button lwc:if={isDayView} class="kv-button kv-button_secondary kv-focus" data-action="print-day" aria-disabled={printDayDisabled} aria-label={printDayLabel} title={printDayTitle} onclick={printDay}>Print day</button>
+                        </div>
                     </div>
                     <div class="coverage-main">
                         <!-- One view switch and one Previous / Today / Next in the view's unit, sharing one date (D90); wide, the switch alone, in a card head. -->

@@ -1,14 +1,12 @@
 <template>
     <section class={panelClass} role="region" aria-label={heading} onkeydown={handleKeydown} onfocusin={handleFocusIn} onfocusout={handleFocusOut}>
-        <!-- The approved Option B head (D80, U2): the room at panel-title size, what this is and when in a muted line, a small Collapse. -->
+        <!-- The approved Option B head (D80, U2): the room at panel-title size, what this is and when in a muted line, a small Close (D180). -->
         <header class="top kv-panel-head">
             <div class="kv-panel-heading">
                 <h2 class="kv-panel-title">{roomTitle}</h2>
                 <p class="kv-panel-kind">{kindLine}</p>
             </div>
-            <button class="collapse kv-button kv-button_secondary kv-button_small kv-focus" data-close onclick={handleClose}>
-                <svg lwc:if={inPlace} class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 4.5L6 8l-3.5 3.5M13.5 4.5L10 8l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>{closeLabel}
-            </button>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-close onclick={handleClose}>Close</button>
         </header>
         <div class="body" onscroll={measure}>
             <p lwc:if={summaryShown} class="summary" data-summary>{summary}</p>
@@ -19,13 +17,14 @@
                     <span>{fineText}</span>
                 </p>
                 <p lwc:if={fineNote} class="fine-note kv-label">{fineNote}</p>
-                <div class="fine-actions">
-                    <template lwc:if={asksRemoveFine}>
-                        <span class="kv-label">Remove the mark?</span>
-                        <button class="kv-button kv-button_small kv-focus" data-action="remove-fine" onclick={handleRemoveFine}>Remove the mark</button>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-fine" onclick={handleKeepFine}>Keep</button>
-                    </template>
-                    <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove-fine" onclick={handleAskRemoveFine}>Remove the mark</button>
+                <!-- SHOW-181: asked in the shared question box. -->
+                <div lwc:if={asksRemoveFine} class="kv-ask" role="group" aria-label="Remove the mark?">
+                    <p>Remove the mark?</p>
+                    <button class="kv-button kv-button_small kv-focus" data-action="remove-fine" onclick={handleRemoveFine}>Remove the mark</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-fine" onclick={handleKeepFine}>Keep</button>
+                </div>
+                <div lwc:else class="fine-actions">
+                    <button class="kv-button kv-button_text kv-focus" data-action="ask-remove-fine" onclick={handleAskRemoveFine}>Remove the mark</button>
                 </div>
             </div>
             <!-- Under here, but the admin knows it isn't (fewer children, D92): mark it fine for a time on this day (ACT-60). -->
@@ -69,11 +68,12 @@
                                 </ul>
                             </div>
                             <div class="option-actions" data-asking={row.asking}>
-                                <template lwc:if={row.confirming}>
-                                    <span class="kv-label question">{row.question}</span>
+                                <!-- SHOW-181: asked in the shared question box, across the row. -->
+                                <div lwc:if={row.confirming} class="kv-ask" role="group" aria-label={row.question}>
+                                    <p>{row.question}</p>
                                     <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleRemove}>{row.button}</button>
                                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={handleKeep}>Keep</button>
-                                </template>
+                                </div>
                                 <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleAskRemove}>{row.button}</button>
                             </div>
                         </li>

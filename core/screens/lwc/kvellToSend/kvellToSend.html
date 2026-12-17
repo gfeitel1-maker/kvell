@@ -17,14 +17,8 @@
                     <section lwc:if={draftsShown} class="kv-card kv-surface list" data-list="drafts" aria-label={listTitle}>
                         <div class="kv-list-head">
                             <h2 class="kv-title">{listTitle}</h2>
-                            <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby={introId} onclick={askAll}>{sendAllLabel}</button>
                         </div>
                         <p lwc:if={introText} id="send-all-hint" class="kv-label intro">{introText}</p>
-                        <div lwc:if={askingAll} class="kv-ask confirm" role="group" aria-label={askAllText} onkeydown={confirmKey}>
-                            <p>{askAllText}</p>
-                            <button class="kv-button kv-focus" data-action="send-all-yes" onclick={sendAll}>{confirmAllLabel}</button>
-                            <button class="kv-button kv-button_secondary kv-focus" data-action="send-all-no" onclick={keepAll}>Not yet</button>
-                        </div>
                         <template lwc:if={hasDrafts}>
                             <template for:each={groups} for:item="group">
                                 <section key={group.key} data-group={group.key} aria-label={group.title}>
@@ -58,7 +52,7 @@
                                         <span class="kv-row-what"><b>{row.name}</b><span>{row.line}</span><span lwc:if={row.failed} class="result">{row.result}</span></span>
                                         <span class={row.tagClass}>{row.tag}</span>
                                     </button>
-                                    <button lwc:if={row.failed} class="kv-button kv-button_secondary kv-button_small kv-focus retry" data-id={row.id} aria-label={row.retryLabel} onclick={retry}>Retry</button>
+                                    <button lwc:if={row.failed} class="kv-button kv-button_secondary kv-button_small kv-focus retry" data-id={row.id} aria-label={row.retryLabel} onclick={retry}>Try again</button>
                                 </div>
                             </template>
                         </template>
@@ -70,7 +64,14 @@
             <div class={sideClass}>
                 <template lwc:if={listShown}>
                     <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
-                        <!-- MSG-48: a message for anything to any teachers, written in the panel; the list's one main button stays Email N. -->
+                        <!-- SHOW-179, MSG-15: the screen's one main button, Email N, first and blue, asking first in the shared question box in its place. -->
+                        <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby={introId} onclick={askAll}>{sendAllLabel}</button>
+                        <div lwc:if={askingAll} class="kv-ask confirm" role="group" aria-label={askAllText} onkeydown={confirmKey}>
+                            <p>{askAllText}</p>
+                            <button class="kv-button kv-button_small kv-focus" data-action="send-all-yes" onclick={sendAll}>{confirmAllLabel}</button>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="send-all-no" onclick={keepAll}>Keep</button>
+                        </div>
+                        <!-- MSG-48: a message for anything to any teachers, written in the panel, outlined under the main button. -->
                         <button class="kv-button kv-button_secondary kv-focus" data-action="write" onclick={openWrite}>{writeLabel}</button>
                     </div>
                 </template>
@@ -126,8 +127,8 @@
                                 </label>
                                 <!-- The text saves itself when left (SHOW-134); only a text held unsent says "Not saved yet", with Cancel, and Try again after a refusal. -->
                                 <div lwc:if={panel.held} class="kv-actions" data-note="held">
-                                    <button lwc:if={panel.refused} class="kv-button kv-button_secondary kv-focus" data-action="try-again" onclick={tryTextAgain}>Try again</button>
-                                    <button class="kv-button kv-button_text kv-focus" data-action="cancel-text" onclick={cancelText}>Cancel</button>
+                                    <button lwc:if={panel.refused} class="kv-button kv-focus" data-action="try-again" onclick={tryTextAgain}>Try again</button>
+                                    <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-text" onclick={cancelText}>Cancel</button>
                                     <span class="kv-label">{panel.heldText}</span>
                                 </div>
 
@@ -150,8 +151,8 @@
                                     <p lwc:if={copied} class="kv-label" role="status">{copied}</p>
                                     <div lwc:if={panel.askingDiscard} class="kv-ask confirm" role="group" aria-label={panel.discardQuestion} onkeydown={confirmKey}>
                                         <p>{panel.discardQuestion}</p>
-                                        <button class="kv-button kv-focus" data-action="discard-yes" onclick={discard}>Don't send it</button>
-                                        <button class="kv-button kv-button_secondary kv-focus" data-action="discard-no" onclick={keepMessage}>Keep</button>
+                                        <button class="kv-button kv-button_small kv-focus" data-action="discard-yes" onclick={discard}>Don't send it</button>
+                                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="discard-no" onclick={keepMessage}>Keep</button>
                                     </div>
                                 </div>
                             </template>

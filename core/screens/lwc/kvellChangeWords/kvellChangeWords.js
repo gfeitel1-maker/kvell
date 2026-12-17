@@ -197,9 +197,9 @@ function partLabel(part, data) {
             const program = nameOf(data?.programs, r.programId);
             const was = data?.programDays?.find((d) => d.id === part.record?.id)?.skippedDates ?? [];
             const taken = verb === 'Changed' ? (part.record?.skippedDates ?? []).filter((d) => !was.includes(d)) : [];
-            if (taken.length === 1) return `Took ${program} off${onDay(taken[0])} only`;
+            if (taken.length === 1) return `Removed ${program}${onDay(taken[0])} only`; // One word for taking a thing away (SHOW-182)
             if (verb === 'Added') return `Placed ${program}${onDay(r.date)}${r.repeatUntil ? `, every week until${onDay(r.repeatUntil).replace(/^ on/, '')}` : ''}`;
-            return verb === 'Removed' ? `Took ${program} off${onDay(r.date)}` : `Changed ${program}${onDay(r.date)}`;
+            return verb === 'Removed' ? `Removed ${program}${onDay(r.date)}` : `Changed ${program}${onDay(r.date)}`;
         }
         case 'absence':
             return `${verb === 'Added' ? 'Recorded' : verb} ${aWord('absence', words)}, ${teacher}${onDay(r.date)}${atTimes(r.start, r.end)}`;

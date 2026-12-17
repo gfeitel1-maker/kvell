@@ -78,7 +78,7 @@ describe('SETUP-109 the first day of a new school year', () => {
         expect($(el, '[data-plain]').textContent).toBe(
             "Changes here are for the new school year, starting Mon, Jan 4, 2027. Today's coverage is unaffected: who is in which room changes on that day."
         );
-        expect($$(el, '.actions button').map((b) => b.textContent)).toEqual(['Import rooms and teachers for it', "Change a teacher's usual schedule", 'Back to today']);
+        expect($$(el, '.actions button').map((b) => b.textContent)).toEqual(['Import rooms and teachers for it', "Change a teacher's usual schedule", 'Stop preparing the new year']);
         const opened = listen(el, 'openimport');
         const went = listen(el, 'navigate');
         const asked = listen(el, 'newyear');
@@ -95,7 +95,7 @@ describe('SETUP-109 the first day of a new school year', () => {
 });
 
 describe('SETUP-110 who isn\'t returning', () => {
-    test('SETUP-110 every active teacher in name order, each with a tick; nothing is sent until the admin confirms a question read as the group\'s name, and Cancel or Escape sends nothing', async () => {
+    test('SETUP-110 every active teacher in name order, each with a tick; nothing is sent until the admin confirms a question read as the group\'s name, and Keep or Escape sends nothing', async () => {
         const data = smallCenter();
         data.teachers = data.teachers.map((t) => (t.id === 't-cara' ? { ...t, active: false } : t));
         const el = render({ data });

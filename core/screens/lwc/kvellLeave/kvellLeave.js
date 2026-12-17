@@ -1181,7 +1181,7 @@ export default class KvellLeave extends LightningElement {
         this.sendPlan(plan);
     }
 
-    /** Keep as it is: nothing is added, removed or marked. */
+    /** Keep: nothing is added, removed or marked. */
     keepPlan() {
         this.plan = null;
         this.say('Nothing was changed.');

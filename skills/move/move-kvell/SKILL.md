@@ -20,7 +20,7 @@ commit one, or ask for one in the chat. To help with a problem, go by what Kvell
 
 ## Back up
 
-In Kvell, **Setup**, **Back up or move**, **Save a Kvell file**. One for each location.
+In Kvell, **Setup**, **Back up or move**, **Download a Kvell file**. One for each location.
 Opened in the same Kvell only to look, it adds a second location: change nothing in it, then remove it
 there (**Setup**, **The center**, **Remove this location**). Once changed, it can't be removed.
 

@@ -435,7 +435,7 @@ describe('IMPORT-39 a new school year, on the import', () => {
         );
         await choose(el, [['week.csv', utf8Encode('Teacher,Days,Room,Starts,Ends\nAna Example,Mon,Pre-K,8:00 AM,5:00 PM\n')]]);
         expect(text(el)).toContain("The file's, starting Mon, Jan 4, 2027");
-        // Back to today: the same file, worked out again from today.
+        // Stop preparing the new year: the same file, worked out again from today.
         el.from = '';
         await settle();
         expect($(el, '.new-year')).toBeNull();

@@ -26,13 +26,6 @@
     background: var(--kv-grey);
 }
 
-.collapse {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--kv-space-1);
-    flex: none;
-}
-
 .icon {
     flex: none;
     width: 12px;
@@ -212,15 +205,14 @@
     gap: var(--kv-space-2);
 }
 
-/* Asking before a cover comes off: the question on a line of its own across the row, its two buttons
-   side by side under it, never split onto two lines (SHOW-166). */
+/* Asking before a cover comes off: the shared question box across the row, the question on a line of
+   its own, its two buttons side by side under it, never split onto two lines (SHOW-166, SHOW-181). */
 .option-actions[data-asking='true'] {
     flex-basis: 100%;
 }
 
-.option-actions[data-asking='true'] .question {
-    flex-basis: 100%;
-    text-align: right;
+.option-actions > .kv-ask {
+    flex: 1 1 100%;
 }
 
 .option-actions .kv-button {

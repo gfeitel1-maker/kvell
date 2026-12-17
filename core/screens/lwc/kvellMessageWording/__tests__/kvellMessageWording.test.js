@@ -115,7 +115,7 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
     });
 });
 
-describe('MSG-45 Back to Kvell\'s wording asks first; Undo brings the center\'s back', () => {
+describe('MSG-45 Use Kvell\'s wording asks first; Undo brings the center\'s back', () => {
     test('Keep and Escape keep it; yes removes the center\'s wording through the door, and Kvell\'s shows again', async () => {
         const mine = { id: 'w-1', kind: 'update', name: 'Another change', subject: 'Again', body: 'Hi {First name}, again.' };
         const { el, host } = setUp([mine]);

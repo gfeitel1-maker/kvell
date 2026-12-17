@@ -33,9 +33,9 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
     test('TEACH-21 opens on today with no room or time chosen, focus on the day; Cancel and Escape send nothing and give focus back', async () => {
         const el = render(smallCenter(), 't-cara', TUESDAY);
         const saved = listen(el, 'save');
-        expect(action(el, 'assign').textContent).toBe('Assign as cover');
+        expect(action(el, 'assign').textContent).toBe('Assign cover');
         await open(el);
-        expect($(el, '.kv-ask').getAttribute('aria-label')).toBe('Assign as cover');
+        expect($(el, '.kv-ask').getAttribute('aria-label')).toBe('Assign cover');
         expect(el.shadowRoot.activeElement).toBe(field(el, 'date'));
         expect(['date', 'placeId', 'start', 'end'].map((f) => field(el, f).value)).toEqual([TUESDAY, '', '', '']);
         expect([...field(el, 'date').options].map((o) => o.textContent)[0]).toBe('Mon, Dec 7');
@@ -157,7 +157,7 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
         const data = smallCenter({ words: { cover: 'fill-in' } });
         data.teachers[3].active = false;
         expect(action(render(data, 't-dov'), 'assign')).toBeNull();
-        expect(action(render(data, 't-ana'), 'assign').textContent).toBe('Assign as fill-in');
+        expect(action(render(data, 't-ana'), 'assign').textContent).toBe('Assign fill-in');
     });
 });
 

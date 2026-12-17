@@ -50,7 +50,7 @@ const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
  * only for its covers (request.assign false) shows just who is covering, with no teachers to choose.
  *
  * As in the approved Option B (D80, U2): headed by the room, with what this is and when in a muted
- * line and a small Collapse; a line saying where the stretch stands and what one more teacher does
+ * line and a small Close (D180); a line saying where the stretch stands and what one more teacher does
  * ("1 of 2 teachers"); a Find field that narrows the teachers by name
  * as the admin types (across every group, keeping their headings, SHOW-102), taking focus when Assign cover opens and
  * saying how many are shown; what choosing a teacher would do as a problem tag with the drawn icon;
@@ -68,8 +68,8 @@ const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
  * and has "Asked, waiting", a tick for the admin alone, kept while this window is open and never
  * saved (ACT-66). Nobody is hidden or ranked (D23, D98).
  *
- * Opened in place on the grid it closes with Collapse; opened as a phone's full-screen sheet
- * (`sheet`) it fills the screen and closes with Close (SHOW-88).
+ * It closes with Close, in place on the grid or as a phone's full-screen sheet (`sheet`), which
+ * fills the screen (SHOW-88, D180).
  *
  * Inputs: `request` { roomId, start, end, assign?, fine? } (fine: the override marking the stretch,
  * as the plan lists it), `options` from the doorway's coverFor, `teachers` (their records, for
@@ -198,11 +198,6 @@ export default class KvellCoverPanel extends LightningElement {
     /** In a phone's full-screen sheet (SHOW-88), not in place on the grid. */
     get isSheet() {
         return this.sheet === true || this.sheet === '' || this.sheet === 'true';
-    }
-
-    /** Opened in place on the grid: its close is Collapse, with the drawn icon. */
-    get inPlace() {
-        return !this.isSheet;
     }
 
     // ---------- marking the room fine (D92, ACT-60, ACT-61) ----------
@@ -372,11 +367,6 @@ export default class KvellCoverPanel extends LightningElement {
         });
     }
 
-    /** In place it widened the room's column, so closing collapses it; a phone's sheet closes (SHOW-88). */
-    get closeLabel() {
-        return this.isSheet ? 'Close' : 'Collapse';
-    }
-
     /** Every teacher shown (Find narrows them), in their groups' order (D98). */
     get rows() {
         return this.groups.flatMap((g) => g.rows);
@@ -511,7 +501,7 @@ export default class KvellCoverPanel extends LightningElement {
     }
 
     // The panel opens with focus in it, so Escape and the keyboard work straight away: on Find when
-    // there are teachers to choose from, else on Collapse. Opening never scrolls the grid by itself.
+    // there are teachers to choose from, else on Close. Opening never scrolls the grid by itself.
     renderedCallback() {
         // "It's fine: fewer children" asked for times, and the stretch was marked elsewhere since (or
         // is no longer under): the form is gone, with what was typed, and Escape closes the panel (ACT-60).
@@ -553,7 +543,7 @@ export default class KvellCoverPanel extends LightningElement {
     }
 
     /**
-     * SHOW-32: Assign cover opens with focus on Find, else on Collapse. Opened in place, its first
+     * SHOW-32: Assign cover opens with focus on Find, else on Close. Opened in place, its first
      * render can come before the grid has drawn the place it goes (its slot beside the chosen
      * stretch), where nothing can take focus, and the stretch's own button, which held focus, is
      * then drawn anew, leaving focus on the page itself. So it tries at the opening and, when that
@@ -567,7 +557,7 @@ export default class KvellCoverPanel extends LightningElement {
             this.endOpening(false);
             return;
         }
-        // The template is this component's shadow root, and Find and Collapse/Close are a box and a button (the casts, all three).
+        // The template is this component's shadow root, and Find and Close are a box and a button (the casts, all three).
         const root = /** @type {ShadowRoot} */ (this.template);
         const target = /** @type {HTMLElement | null} */ (root.querySelector('[data-find]') ?? root.querySelector('[data-close]'));
         target?.focus({ preventScroll: true });
@@ -633,14 +623,14 @@ export default class KvellCoverPanel extends LightningElement {
 
     /**
      * SHOW-24: what held focus here taken away by a redraw (a Remove question about a cover or a mark
-     * gone since, after a reload) leaves focus on Find, else Collapse, never on the page, so Escape
+     * gone since, after a reload) leaves focus on Find, else Close, never on the page, so Escape
      * still works. Only when focus is on the page itself: anywhere else, it was moved on purpose.
      */
     keepFocusIn() {
         const was = this.lastFocused;
         if (!was || was.isConnected || this.focusNext || focusedNow()) return;
         this.lastFocused = null;
-        // The template is this component's shadow root, and Find and Collapse/Close are a box and a button (the casts, all three).
+        // The template is this component's shadow root, and Find and Close are a box and a button (the casts, all three).
         const root = /** @type {ShadowRoot} */ (this.template);
         /** @type {HTMLElement | null} */ (root.querySelector('[data-find]') ?? root.querySelector('[data-close]'))?.focus({ preventScroll: true });
     }

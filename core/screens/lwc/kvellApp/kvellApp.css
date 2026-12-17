@@ -130,15 +130,14 @@
     padding: var(--kv-space-2);
 }
 
-/* The heading card's day buttons: Previous / Today / Next on one line, Print day under them. */
-.coverage-head .day-end {
+/* SHOW-179: the heading card, then the action card under it, a space apart, both kept in view. */
+.coverage-head {
     display: grid;
-    justify-items: start;
-    gap: var(--kv-space-2);
+    gap: var(--kv-space-4);
 }
 
-/* In the heading card the three day links keep to one line in the narrow right column. */
-.coverage-head .day-nav {
+/* In the action card the three day links keep to one line in the narrow right column, Print day under them. */
+.coverage-actions .day-nav {
     gap: var(--kv-space-2);
 }
 

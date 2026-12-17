@@ -93,13 +93,13 @@
                     <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
                     <span class="kv-label">Not saved yet</span>
                 </template>
-                <button lwc:if={canGoBack} class="kv-button kv-button_text kv-focus" data-action="back-to-kvell" onclick={askBack}>Back to Kvell's wording</button>
+                <button lwc:if={canGoBack} class="kv-button kv-button_text kv-focus" data-action="back-to-kvell" onclick={askBack}>Use Kvell's wording</button>
                 <button lwc:if={canRemove} class="kv-button kv-button_text kv-focus" data-action="remove-own" onclick={askRemove}>Remove</button>
             </div>
             <div lwc:if={isAsking} class="kv-ask confirm" role="group" aria-label={askWords} onkeydown={askKey}>
                 <p>{askWords}</p>
                 <button class="kv-button kv-button_small kv-focus" data-action="ask-yes" onclick={confirmAsk}>{askYes}</button>
-                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-keep" onclick={keepIt}>{askKeep}</button>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-keep" onclick={keepIt}>Keep</button>
             </div>
         </div>
     </div>

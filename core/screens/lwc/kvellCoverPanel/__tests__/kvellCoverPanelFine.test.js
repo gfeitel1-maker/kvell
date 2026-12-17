@@ -160,7 +160,7 @@ describe('ACT-61 SHOW-62 a stretch marked fine shows the mark in Assign cover, t
         expect([ask.textContent, ask.className]).toEqual(['Remove the mark', 'kv-button kv-button_text kv-focus']);
         ask.click();
         await flush();
-        expect(q(el, '.fine-actions .kv-label').textContent).toBe('Remove the mark?');
+        expect(q(el, '.kv-ask p').textContent).toBe('Remove the mark?');
         expect(el.shadowRoot.activeElement).toBe(q(el, '[data-action="remove-fine"]'));
         q(el, '[data-action="keep-fine"]').click();
         await flush();

@@ -78,14 +78,14 @@ describe('SETUP-104 SETUP-105 Set up Kvell on Today', () => {
         el.addEventListener('navigate', moves);
         const links = $$(el, '[data-action="go"]');
         expect(links.map((a) => [a.textContent, a.className])).toEqual([
-            ['Go to Setup', 'kv-link kv-link_forward kv-focus'],
-            ['Go to Classrooms', 'kv-link kv-link_forward kv-focus'],
-            ['Go to Classrooms', 'kv-link kv-link_forward kv-focus'],
-            ['Go to Educators', 'kv-link kv-link_forward kv-focus']
+            ['Open in Setup', 'kv-link kv-link_forward kv-focus'],
+            ['Open in Classrooms', 'kv-link kv-link_forward kv-focus'],
+            ['Open in Classrooms', 'kv-link kv-link_forward kv-focus'],
+            ['Open in Educators', 'kv-link kv-link_forward kv-focus']
         ]);
         links.forEach((a) => a.click());
         expect(moves.mock.calls.map((c) => c[0].detail)).toEqual([{ screen: 'setup', startSection: 'center' }, { screen: 'rooms' }, { screen: 'rooms' }, { screen: 'teachers' }]);
-        // Each row's link and Mark done are named by its item, so two "Go to Classrooms" are told apart.
+        // Each row's link and Mark done are named by its item, so two "Open in Classrooms" are told apart.
         expect($$(el, '.row-actions').map((g) => g.getAttribute('aria-label'))).toEqual(['The center', 'Levels', 'Classrooms', 'Educators and their week']);
     });
 

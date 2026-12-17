@@ -1227,7 +1227,7 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM. A message to Cara Float is ready to send.');
         const toSend = q(el, '[data-action="to-send"]');
         const next = q(el, '[data-action="next-under"]');
-        expect([toSend.textContent, toSend.className.includes('kv-link_forward'), next.textContent]).toEqual(['Review and send', true, 'Next room under']);
+        expect([toSend.textContent, toSend.className.includes('kv-link_forward'), next.textContent]).toEqual(['Open in To send', true, 'Next room under']);
         // Toddlers is still under at 3:00 PM: Next room under opens it in place, as if chosen.
         next.click();
         await flush();

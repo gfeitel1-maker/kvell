@@ -1,11 +1,11 @@
 <template>
     <div class="file-panel">
-        <section lwc:if={showSave} class="kv-box file-panel" aria-label="Save a Kvell file">
-            <h3 class="kv-title">Save a Kvell file</h3>
+        <section lwc:if={showSave} class="kv-box file-panel" aria-label="Download a Kvell file">
+            <h3 class="kv-title">Download a Kvell file</h3>
             <p>{saveAbout}</p>
             <p class="kv-label">It includes private details, such as why someone was {absentWord}. Keep it somewhere safe.</p>
             <div class="kv-actions">
-                <button class="kv-button kv-focus" data-action="save-file" aria-disabled={busyNow} onclick={save}>Save a Kvell file</button>
+                <button class="kv-button kv-focus" data-action="save-file" aria-disabled={busyNow} onclick={save}>Download a Kvell file</button>
             </div>
             <p class="kv-status kv-label" data-note="save" role="status">{saveStatus}</p>
             <p lwc:if={saveError} class="kv-warning" role="alert">{saveError}</p>

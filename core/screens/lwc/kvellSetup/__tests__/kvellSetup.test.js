@@ -364,7 +364,7 @@ describe('setup', () => {
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', words: { room: 'classroom', rooms: 'classrooms', teacher: 'educator', message: 'note' } } }]);
     });
 
-    test('SETUP-3 SHOW-134 Back to Kvell\'s words asks first, then saves Kvell\'s words as one change that Undo takes back; a word too long is refused', async () => {
+    test('SETUP-3 SHOW-134 Use Kvell\'s words asks first, then saves Kvell\'s words as one change that Undo takes back; a word too long is refused', async () => {
         const data = center();
         data.words = { rooms: 'classrooms' };
         const el = render(data);
@@ -1580,7 +1580,7 @@ describe('setup after the round 1 review', () => {
         expect(css).toMatch(/\.word \{[^}]*align-content: start;/);
     });
 
-    test('SETUP-3 Back to Kvell\'s words is a quiet action that asks first; Keep these or Escape keeps the words, back on the button', async () => {
+    test('SETUP-3 Use Kvell\'s words is a quiet action that asks first; Keep or Escape keeps the words, back on the button', async () => {
         const data = center();
         data.words = { room: 'classroom', rooms: 'classrooms' };
         const el = render(data);
@@ -1605,7 +1605,7 @@ describe('setup after the round 1 review', () => {
         expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, focused(el).dataset.action, sent()]).toEqual([null, 'classroom', 'default-words', []]);
     });
 
-    test('SETUP-11 SHOW-134 no section has a Save to press; Add a special day is the secondary button', async () => {
+    test('SETUP-11 SHOW-134 no section has a Save to press; Add special day is the main button until its editor opens (SHOW-179)', async () => {
         const el = render();
         expect($$(el, '[data-save]')).toEqual([]);
         for (const section of ['words', 'reasons', 'channels']) {
@@ -1613,8 +1613,9 @@ describe('setup after the round 1 review', () => {
             expect([section, $$(el, '[data-save]')]).toEqual([section, []]);
         }
         await open(el, 'special');
-        expect($(el, '.add-special').className).toBe('kv-button kv-button_secondary kv-focus add-special');
+        expect($(el, '.add-special').className).toBe('kv-button kv-focus add-special');
         await click(el, '.add-special');
+        expect($(el, '.add-special').classList.contains('kv-button_secondary')).toBe(true);
         expect([$$(el, '[data-save]'), $(el, '[data-action="close-special"]').textContent]).toEqual([[], 'Close']);
     });
 });
@@ -2124,7 +2125,7 @@ describe('SETUP-105 SETUP-107 FILE-9 Setup and Set up Kvell', () => {
     });
 });
 
-test('SHOW-142 Add special day and Add reason are the main button only while their list is empty', async () => {
+test('SHOW-179 Add special day and Add reason stay the main button whatever their list holds', async () => {
     const add = async (data, section, button) => {
         const el = render(data);
         await flush();
@@ -2133,8 +2134,8 @@ test('SHOW-142 Add special day and Add reason are the main button only while the
         return !el.shadowRoot.querySelector(button).classList.contains('kv-button_secondary');
     };
     const none = center({ absenceReasons: [], specialDays: [] });
-    expect([await add(none, 'special', '.add-special'), await add(center(), 'special', '.add-special')]).toEqual([true, false]);
-    expect([await add(none, 'reasons', '[data-action="add-reason"]'), await add(center(), 'reasons', '[data-action="add-reason"]')]).toEqual([true, false]);
+    expect([await add(none, 'special', '.add-special'), await add(center(), 'special', '.add-special')]).toEqual([true, true]);
+    expect([await add(none, 'reasons', '[data-action="add-reason"]'), await add(center(), 'reasons', '[data-action="add-reason"]')]).toEqual([true, true]);
 });
 
 test('SHOW-142 a special day\'s blank time shows the rooms\' usual time, or "Usual time" when they differ', async () => {

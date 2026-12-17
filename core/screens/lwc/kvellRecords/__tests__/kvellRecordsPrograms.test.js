@@ -66,8 +66,8 @@ describe('special programs to and from Salesforce', () => {
         expect(describeChange(save('programDay', { programId: 'p1', date: '2026-12-26', repeatUntil: '2027-01-09' }), data).label)
             .toBe('Placed Saturday Family Gym on Sat, Dec 26, every week until Sat, Jan 9');
         expect(describeChange(save('programDay', { programId: 'p2', date: '2026-12-08' }), data).label).toBe('Placed After-School Club on Tue, Dec 8');
-        expect(describeChange(save('programDay', { id: 'd1', skippedDates: ['2026-12-19', 'someday', '2026-12-12'] }), data).label).toBe('Took Saturday Family Gym off on Sat, Dec 12 only');
-        expect(describeChange({ type: 'removeRecord', kind: 'programDay', id: 'd2' }, data).label).toBe('Took After-School Club off on Mon, Dec 7');
+        expect(describeChange(save('programDay', { id: 'd1', skippedDates: ['2026-12-19', 'someday', '2026-12-12'] }), data).label).toBe('Removed Saturday Family Gym on Sat, Dec 12 only');
+        expect(describeChange({ type: 'removeRecord', kind: 'programDay', id: 'd2' }, data).label).toBe('Removed After-School Club on Mon, Dec 7');
         expect(describeChange(save('programDay', { id: 'd2', start: '15:00' }), data).label).toBe('Changed After-School Club on Mon, Dec 7');
         const renamed = { ...data, words: { program: 'event' } };
         expect(describeChange(save('program', { name: 'Open House' }), renamed).label).toBe('Added an event, Open House');

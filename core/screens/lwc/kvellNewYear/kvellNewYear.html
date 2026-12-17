@@ -9,7 +9,7 @@
             <div class="kv-actions actions">
                 <button class="kv-button kv-button_secondary kv-focus" data-action="import" onclick={openImport}>{importLabel}</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="teachers" onclick={openTeachers}>{teachersLabel}</button>
-                <button class="kv-button kv-button_text kv-focus" data-action="back-to-today" onclick={backToToday}>Back to today</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="back-to-today" onclick={backToToday}>Stop preparing the new year</button>
             </div>
 
             <!-- SETUP-110: who isn't returning, ticked, then confirmed; never a deletion. -->
@@ -38,8 +38,8 @@
             <!-- The question names the group, so it is read as the confirm button takes focus (as Kvell's other ask-first lines). -->
             <div lwc:if={asking} class="kv-ask" role="group" aria-labelledby="leavers-question" onkeydown={askKey}>
                 <p id="leavers-question" data-question>{question}</p>
-                <button class="kv-button kv-focus" data-action="leavers-yes" onclick={confirmLeavers}>{confirmLabel}</button>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="leavers-no" onclick={cancelAsk}>Cancel</button>
+                <button class="kv-button kv-button_small kv-focus" data-action="leavers-yes" onclick={confirmLeavers}>{confirmLabel}</button>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="leavers-no" onclick={cancelAsk}>Keep</button>
             </div>
         </template>
         <p class="kv-status kv-label status" role="status">{status}</p>

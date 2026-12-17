@@ -169,6 +169,11 @@
     margin-left: auto;
 }
 
+/* SHOW-181: "Remove it?" in the shared question box takes the whole line under the block's actions. */
+.block-ask {
+    flex-basis: 100%;
+}
+
 /* A block that can be dragged to another day shows the grab hand; the one being dragged fades where it was. */
 .block_movable {
     cursor: grab;

@@ -108,10 +108,12 @@
                 <c-kvell-to-send key={card.key} class={card.className} data-panel={card.panel} data-card={card.key} data={data} today={today} saved={saved}
                     single={card.id} onsave={passSave} onnavigate={passNavigate} onclose={cardClosed} onanswer={cardAnswered}></c-kvell-to-send>
             </template>
-            <!-- D102, SHOW-144: the item picked in the middle, its detail and actions, with the way back to the day at a glance. -->
+            <!-- D102, SHOW-144: the item picked in the middle, its detail and actions, with Close at the top right, as every panel (D180). -->
             <div lwc:if={chosenShown} class="kv-card kv-surface panel" data-panel="chosen">
-                <button class="kv-link kv-link_back kv-focus back" data-action="back" onclick={backToDay}>Back to the day</button>
-                <div class="kv-list-head"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></div>
+                <div class="kv-list-head">
+                    <span class="chosen-title"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></span>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="back" aria-label={closeLabel} onclick={backToDay}>Close</button>
+                </div>
                 <p lwc:if={view.chosen.detail} class="kv-label detail">{view.chosen.detail}</p>
                 <template for:each={view.chosen.actions} for:item="action">
                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}

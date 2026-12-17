@@ -1654,7 +1654,7 @@ export function buildView(state) {
         listLabel: Word('teachers', words),
         groups,
         hasGroups: groups.length > 0,
-        addClass: `kv-button${teachers.length ? ' kv-button_secondary' : ''} kv-focus`, // SHOW-142
+        addClass: 'kv-button kv-focus', // SHOW-179: Add stays the main button, whatever the list holds
         emptyText: teachers.length ? `No ${word('teachers', words)} match "${query.trim()}".` : `No ${word('teachers', words)} yet.`,
         editor: editorView(state, words, data?.center),
         activeHint: activeHint(state),
@@ -1980,9 +1980,13 @@ function blockForm(block, errors, words, rooms, roomsById, data, open, today) {
     const kinds = KINDS.map((k) => ({ key: k, value: k, label: kindLabel(k, words), selected: block.kind === k }));
     // A kind Kvell doesn't know stays shown as it is until the admin chooses another.
     if (!KINDS.includes(block.kind)) kinds.unshift({ key: 'other', value: String(block.kind), label: kindLabel(block.kind, words), selected: true });
+    // A new block's day is the one whose Add opened it (startBlock) (the cast).
+    const title = mode?.title ?? (block.id ? 'Change block' : `Add to ${DAY_NAMES[/** @type {number} */ (block.day)]}`);
     return {
-        // A new block's day is the one whose Add opened it (startBlock) (the cast).
-        title: mode?.title ?? (block.id ? 'Change block' : `Add to ${DAY_NAMES[/** @type {number} */ (block.day)]}`),
+        title,
+        // D180: the Change or Add form closes with the one small Close at its top; Move and Copy keep their own Cancel.
+        showClose: !mode,
+        closeLabel: `Close ${title}`,
         // Move…, Copy… and Remove sit under the Change form only, never under Move or Copy's own (U7).
         showMore: Boolean(block.id && !mode),
         block,

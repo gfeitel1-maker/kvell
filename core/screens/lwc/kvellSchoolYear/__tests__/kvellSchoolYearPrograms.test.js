@@ -114,6 +114,19 @@ describe('SETUP-82 the Calendar lists the center\'s special programs', () => {
             'Add event'
         ]);
     });
+
+    test('SHOW-179 SETUP-82 Add special program is the Calendar\'s main button, first in its action card under the heading card, blue whatever the list holds', async () => {
+        for (const programs of [[], [GYM, CLUB]]) {
+            const el = render(center({ programs, programDays: [] }));
+            await flush();
+            const card = $(el, '.kv-side > [data-panel="actions"]');
+            expect([card === $(el, '.kv-side').firstElementChild, [...card.querySelectorAll('button')].map((b) => [b.dataset.action, b.className])]).toEqual([
+                true,
+                [['add-program', 'kv-button kv-focus']]
+            ]);
+            expect($(el, '.programs .kv-list-head button')).toBeNull();
+        }
+    });
 });
 
 describe('SETUP-83 a special program\'s editor', () => {
@@ -231,7 +244,7 @@ describe('SHOW-134 a program saves as the admin works', () => {
         await click(el, '[data-action="place-program"]');
         await choose($(el, '[data-place="programId"]'), 'p-gym');
         expect(errorsIn(el, '.placing')).toEqual(['One thing to fix before saving.', 'Saturday Family Gym is already on Sat, Dec 19, 2026.']);
-        expect(text(el, '.placing .kv-actions')).toBe('Place itCancelNot saved yetClose');
+        expect(text(el, '.placing .kv-actions')).toBe('Place itCancelNot saved yet');
         await click(el, '[data-action="close-placing"]');
         expect($(el, '.placing')).toBeNull();
         await click(el, '[data-action="place-program"]');

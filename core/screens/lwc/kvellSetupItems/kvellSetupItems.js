@@ -117,10 +117,10 @@ export function setupItemsOf(data, today) {
     };
     /** @type {Record<SetupKey, Go>} */
     const goes = {
-        center: { screen: 'setup', startSection: 'center', label: 'Go to Setup' },
-        ageGroups: { screen: 'rooms', label: `Go to ${Word('rooms', words)}` },
-        rooms: { screen: 'rooms', label: `Go to ${Word('rooms', words)}` },
-        teachers: { screen: 'teachers', label: `Go to ${Word('teachers', words)}` }
+        center: { screen: 'setup', startSection: 'center', label: 'Open in Setup' },
+        ageGroups: { screen: 'rooms', label: `Open in ${Word('rooms', words)}` },
+        rooms: { screen: 'rooms', label: `Open in ${Word('rooms', words)}` },
+        teachers: { screen: 'teachers', label: `Open in ${Word('teachers', words)}` }
     };
     return SETUP_ITEMS.map((key) => ({
         key,

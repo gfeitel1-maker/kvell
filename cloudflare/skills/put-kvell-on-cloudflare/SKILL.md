@@ -33,7 +33,7 @@ Access works; that is the center's to decide (above).
    Note the center's account ID it shows: every `deploy` and `secret put` below starts with
    `CLOUDFLARE_ACCOUNT_ID=<that id>`, so none falls back to another account the tool can reach.
 4. **Look before putting it there.** In the center's dashboard, Workers & Pages: if a Worker named
-   `kvell` is already there, this is a newer Kvell going onto it: save a Kvell file from Setup, "Back
+   `kvell` is already there, this is a newer Kvell going onto it: download a Kvell file from Setup, "Back
    up or move", first; step 5 keeps its records, its Access and its settings, so after it skip steps
    6 and 7. If something else of theirs is named `kvell`, stop and ask.
 5. **Put it there.** In `cloudflare/`, `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler deploy`. It prints
@@ -78,4 +78,4 @@ Access works; that is the center's to decide (above).
     [this part's sheet](../README.md) says doesn't work here yet.
 
 **Taking it back.** The center deletes the Worker `kvell` in its dashboard, which deletes what it
-keeps too: save a Kvell file first. Turning Access off is on step 6's screen.
+keeps too: download a Kvell file first. Turning Access off is on step 6's screen.

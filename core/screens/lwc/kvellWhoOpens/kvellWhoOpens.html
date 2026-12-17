@@ -8,12 +8,13 @@
             <label class="kv-check"><input type="radio" class="kv-focus" name="who-opens" value="chosen" checked={chosenMarked} onchange={chooseWho} />{chosenLabel}</label>
         </fieldset>
         <p lwc:else class="who">{whoLabel}</p>
+        <!-- SHOW-181: asked in the shared question box, small buttons, the no "Keep"; the question is still read as it appears. -->
         <div role="status">
-            <p lwc:if={asking} class="who asking">{openText}</p>
-        </div>
-        <div lwc:if={asking} class="kv-actions">
-            <button class="kv-button kv-focus" data-action="open-to-everyone" onclick={openToEveryone}>{openLabel}</button>
-            <button class="kv-button kv-button_secondary kv-focus" data-action="keep-limited" onclick={keepLimited}>Cancel</button>
+            <div lwc:if={asking} class="kv-ask ask" role="group" aria-label={openLabel}>
+                <p>{openText}</p>
+                <button class="kv-button kv-button_small kv-focus" data-action="open-to-everyone" onclick={openToEveryone}>{openLabel}</button>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-limited" onclick={keepLimited}>Keep</button>
+            </div>
         </div>
         <fieldset lwc:if={choosing} class="kv-fieldset people" aria-label={chosenLabel}>
             <template for:each={people} for:item="p">
