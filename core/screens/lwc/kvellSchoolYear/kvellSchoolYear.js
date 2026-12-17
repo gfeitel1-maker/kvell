@@ -168,7 +168,7 @@ export default class KvellSchoolYear extends LightningElement {
     get special() {
         return this._special;
     }
-    /** @param {(Editor & { adopted?: boolean }) | null | undefined} st */
+    /** @param {SpecialEditor | Editor | null | undefined} st */
     set special(st) {
         // Every editor put here is on a special day's draft (openSpecial, finishSpecial, answerSpecial,
         // followSpecial, takeBack, madeSpecial), and followSpecial gives undefined only for none.

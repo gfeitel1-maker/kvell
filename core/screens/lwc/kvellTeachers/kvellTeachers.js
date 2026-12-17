@@ -7,7 +7,7 @@
 /** @import { Edited } from 'c/kvellDraft' */
 /** @import { FieldErrors } from 'c/kvellFieldErrors' */
 /** @import { CenterWords } from 'c/kvellWords' */
-/** @import { Plan, Fields, FormBlock, Errors } from 'c/kvellUsualSchedule' */
+/** @import { Plan, Fields, Errors } from 'c/kvellUsualSchedule' */
 /** @import { Settled } from 'c/kvellSaveTracker' */
 import { LightningElement, api } from 'lwc';
 import { openWeekdays, repeatOf, datesOf, everyFewWeeks, activeOn, teachersAsOf } from 'c/kvellRules';
@@ -1090,9 +1090,8 @@ export default class KvellTeachers extends LightningElement {
         /** @type {(draft: BlockForm) => Plan} */
         const planOf = (draft) => {
             const data = records();
-            // A new block's id is null, which planChange reads as none; today's too, with the screen drawn
-            // (the casts).
-            return planChange(data, today, { action: 'save', teacherId, block: /** @type {FormBlock} */ (target(draft, data)) }, /** @type {DateText} */ (this.state.realToday));
+            // Today's too, with the screen drawn (the cast).
+            return planChange(data, today, { action: 'save', teacherId, block: target(draft, data) }, /** @type {DateText} */ (this.state.realToday));
         };
         const plan = planOf(form);
         // A refused plan lands nowhere (the cast).
@@ -1792,14 +1791,16 @@ function channelView(draft, center, words) {
     const chosen = draft.preferredChannel ?? '';
     // Every channel Kvell sends by (BUILT_CHANNELS, so the default too) is named. A teacher's own is
     // named too on Salesforce, where it is a restricted list (Salesforce Email, Outlook, Vonage, Teams,
-    // Copy, read by kvellRecords), so `?? chosen` is never used there. The memory door (Windows,
-    // Cloudflare) stores any value, kept to the list only by Kvell's own paths, so there it can be
-    // (follow-up 42) (the casts).
+    // Copy, read by kvellRecords). The memory door (Windows, Cloudflare) stores any value, kept to the
+    // list only by Kvell's own paths, so there one may not be: it shows as it is. Only the list's own
+    // names are looked up, so one like `constructor` shows as it is too (TEACH-25, follow-up 42) (the cast).
+    /** @type {(c: string) => string} */
+    const nameOf = (c) => (Object.hasOwn(CHANNEL_NAMES, c) ? /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c] : c);
     const channels = [
-        { key: 'default', value: '', label: `The center's default (${/** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[fallback]})`, selected: !chosen },
-        ...set.map((c) => ({ key: c, value: c, label: /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c] ?? c, selected: chosen === c }))
+        { key: 'default', value: '', label: `The center's default (${nameOf(fallback)})`, selected: !chosen },
+        ...set.map((c) => ({ key: c, value: c, label: nameOf(c), selected: chosen === c }))
     ];
-    if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${/** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[chosen] ?? chosen} (not set up)`, selected: true });
+    if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${nameOf(chosen)} (not set up)`, selected: true });
     // TEACH-25: said only when it applies: the channel their messages would actually go by (their own
     // when the center has it set up, otherwise the default, MSG-4) is email, and there is no address.
     const byEmail = (set.includes(chosen) ? chosen : fallback) === 'email';

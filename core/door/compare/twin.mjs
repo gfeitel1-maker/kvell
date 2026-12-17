@@ -1,0 +1,635 @@
+/**
+ * The twin run (step 4, piece E, D177): the record keeper in JavaScript (core/door/memoryDoor.js) and the
+ * one in Rust (core/engine/door) given the same random calls, from fixed seeds, and held to give the same
+ * answers and keep the same records, history and state after every call.
+ *
+ *   node core/door/compare/twin.mjs [--seeds 1,2,3] [--runs 150] [--calls 50] [--seed S --run R [--show]] [--driver path]
+ *
+ * Each run starts a door from the door cases' records (one location or two, or none at all), with made-up
+ * admins (some overseers, some gone), and makes `--calls` calls on both: changes of every kind the keeper
+ * in Rust has built (MAKERS, below), Undo, files, sending, loads and reads, the clock moving on, and
+ * changes that must be refused (read too long ago, pointing at what was removed, at another location's
+ * records, or at nothing). What each call says is drawn from the random stream and the JavaScript door's
+ * records, so the same seed and run make the same calls. After every call both answers (or what was
+ * thrown) and both doors' kept records, history and state must be the same, byte for byte as JSON.
+ *
+ * Allowed: an error JavaScript throws by itself (a TypeError, a RangeError) may be any error in Rust, and
+ * a field the keeper in Rust refuses (piece D) where memoryDoor saves it ends that run, counted, as
+ * memoryDoor doesn't check fields (D177). Anything else that differs is printed with the line that runs
+ * that run again, and the run fails.
+ *
+ * The Rust side is the keeper's test driver (core/engine/door/examples/twin.rs), built with
+ *   cd core/engine && cargo build -p kvell-door --example twin
+ * and found in $CARGO_TARGET_DIR (else core/engine/target) at debug/examples/twin unless --driver or
+ * KVELL_TWIN_DRIVER says where.
+ * Its host knows UTC and the United States' zones, and puts names in plain order, so the centers here
+ * keep to those zones and to names in plain letters. Every name is invented.
+ */
+import { spawn } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import readline from 'readline';
+import { fileURLToPath } from 'url';
+import { memoryDoor } from '../memoryDoor.js';
+import { randomFrom } from '../../engine/compare/centers.mjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const table = JSON.parse(fs.readFileSync(path.join(root, 'core/door/cases/staticresources/KvellDoorCases.json'), 'utf8'));
+const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+const DAY = 86400000;
+
+// ---------- the Rust side ----------
+
+/** The keeper in Rust through its test driver: one JSON line out, one back. */
+function driver(file) {
+    const child = spawn(file, [], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+    const ask = async (message) => {
+        child.stdin.write(`${JSON.stringify(message)}\n`);
+        const { value, done } = await lines.next();
+        if (done) throw new Error('The keeper in Rust stopped.');
+        return JSON.parse(value);
+    };
+    return {
+        open: (records, options) => ask({ open: { records, options } }),
+        call: (call, args, by) => ask({ call, args, ...(by === undefined ? {} : { by }) }),
+        kept: () => ask({ kept: true }),
+        close: () => child.stdin.end()
+    };
+}
+
+// ---------- the JavaScript side ----------
+
+/** Cloudflare's way to send (cloudflare/place.js, CLOUD-5), as the driver gives it too. */
+const cloud = (m) => (m.Channel__c === 'Copy' ? { status: 'Sent', result: 'Copied and sent by the admin.' } : { status: 'Failed', result: "This Kvell can't send email yet." });
+
+const CALLS = {
+    apply: (door, [change], by) => door.apply(change, { by }),
+    load: (door, args, by) => door.load(...args, { by }),
+    whoCanOpen: (door, [location], by) => door.whoCanOpen(location, { by }),
+    send: (door, [ids, label, how], by) => door.send(ids, label, { by, deliver: how === 'cloud' ? cloud : undefined }),
+    filePart: (door, [location, list], by) => door.file.part(location, list, null, { by }),
+    fileLook: (door, [location, since]) => door.file.look(location, since),
+    fileSoFar: (door, [group], by) => door.file.soFar(group, { by }),
+    wait: (door, [ms]) => door.wait(ms)
+};
+
+/** One call on memoryDoor: { answer } or { error, own } (own: thrown by the door in its words, not by JavaScript). */
+async function onJs(door, { call, args, by }) {
+    try {
+        return { answer: clone(await CALLS[call](door, clone(args), by)) ?? null }; // nothing answered is null, as JSON carries it
+    } catch (e) {
+        return { error: e.message, own: e.constructor === Error };
+    }
+}
+
+// ---------- what may differ ----------
+
+/**
+ * How the keeper in Rust words a field it refuses (piece D, D177), each naming the field. None yet: D
+ * adds them.
+ */
+const FIELD_REFUSALS = [];
+
+/**
+ * A field the keeper in Rust refuses where memoryDoor saved the change (piece D): the only difference
+ * allowed, and only when Rust refused, JavaScript saved, and Rust's words are a field refusal that names
+ * a field the call sent.
+ */
+function fieldRefusal(rust, js, call) {
+    const message = rust.answer?.ok === false && rust.answer.kind === 'refused' && js.answer?.ok === true ? rust.answer.message : null;
+    if (!message || !FIELD_REFUSALS.some((words) => words.test(message))) return false;
+    // The field it names (as people read it: Child Count for Child_Count__c), and the value it quotes if
+    // any, must both be in one step of the change, or one record of a file's step.
+    const change = typeof call.args[0] === 'string' ? JSON.parse(call.args[0]) : call.args[0];
+    const label = (field) => field.replace(/__c$/, '').replaceAll('_', ' ');
+    const quoted = /^"([^"]*)"/.exec(message)?.[1];
+    const fieldsOf = (step) => [step?.fields, ...(Array.isArray(step?.records) ? step.records.map((x) => x?.fields) : [])].filter((f) => f && typeof f === 'object');
+    return (change?.steps ?? []).some((step) =>
+        fieldsOf(step).some((fields) => Object.entries(fields).some(([field, value]) => message.includes(` ${label(field)} `) || message.includes(` ${label(field)}.`) ? quoted === undefined || String(value) === quoted : false))
+    );
+}
+
+// ---------- the calls ----------
+
+const USERS = { u1: 'Dana', u2: 'Jordan', u3: 'Sam', u4: 'Lee' };
+const ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Pacific/Honolulu', 'Asia/Tokyo', 'UTC', '', 'Mars/Base'];
+const REAL_ZONES = ZONES.slice(0, 7);
+
+/** How long (ms) from `now` until the clock in `zone` next reads `hh:mm`. */
+function until(now, zone, hhmm) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+    const at = Number(parts.hour) * 3600000 + Number(parts.minute) * 60000 + Number(parts.second) * 1000;
+    const [h, m] = hhmm.split(':').map(Number);
+    const wanted = h * 3600000 + m * 60000;
+    return (wanted - at + DAY) % DAY || DAY;
+}
+const NAMES = ['Birch', 'Maple', 'Oak', 'Robins', 'Bees', 'Twos 2', 'Ana Example', 'Cara Float', 'Story Hour', 'Field trip', 'Kim Sample', 'Lee Test'];
+const WORDS = [{}, {}, { location: 'site', cover: 'shift', messages: 'notes', message: 'note' }, { location: '  ' }];
+// What a step may make or change, by list. Covers are made only by a cover step (HIST-19), and are
+// changed only to see that refused; special programs, their days and age groups are removed with what
+// hangs off them (B3: ACT-68, ACT-75, ROOMS-47), as any record is.
+const PLAIN = {
+    Kvell_Teacher__c: 'teachers', Kvell_Room__c: 'rooms', Kvell_Age_Group__c: 'ageGroups', Kvell_Absence__c: 'absences', Kvell_Usual_Block__c: 'usualBlocks',
+    Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms', Kvell_Room_Age_Group__c: 'roomAgeGroups', Kvell_Override__c: 'overrides', Kvell_Request__c: 'requests',
+    Kvell_Message__c: 'messages', Kvell_Daily_Count__c: 'dailyCounts', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays', Kvell_Message_Template__c: 'messageTemplates',
+    Kvell_Calendar_Event__c: 'calendarEvents', Kvell_Center__c: 'centers', Kvell_Cover__c: 'covers'
+};
+const REMOVED_WITH_OTHERS = []; // none since B3
+// The text fields an admin edits, by kind of record (their objects' field files), and what they are set to.
+const TEXT = {
+    Kvell_Absence__c: ['Reason__c'], Kvell_Override__c: ['Note__c'], Kvell_Program__c: ['Place__c'], Kvell_Request__c: ['Text__c', 'From__c'],
+    Kvell_Teacher__c: ['Email__c', 'Mobile__c', 'Role__c', 'Preferred_Channel__c'], Kvell_Message__c: ['Subject__c', 'Body__c'],
+    Kvell_Message_Template__c: ['Subject__c', 'Body__c'], Kvell_Center__c: ['Words__c', 'Absence_Reasons__c', 'Kvell_Email__c', 'Default_Channel__c'],
+    Kvell_Special_Day__c: ['Skipped_Dates__c'], Kvell_Usual_Block__c: ['Kind__c']
+};
+for (const o of ['Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Program__c', 'Kvell_Special_Day__c', 'Kvell_Center__c', 'Kvell_Message_Template__c']) TEXT[o] = [...(TEXT[o] ?? []), 'Name', 'Name'];
+TEXT.Kvell_Room__c = TEXT.Kvell_Room__c.concat('Name');
+const TEXTS = ['Out sick', 'Field trip', '', ' ', 'Line one\nLine two', 'lead', 'Email', 'Copy', '2026-12-08', 'kim@example.com', '555-0100', 'Kim ', ' Notes', '  Bees  ', 'Twos\t2', 'Ana Example'];
+const LOOKUPS = { Teacher__c: 'teachers', Room__c: 'rooms', Age_Group__c: 'ageGroups', Special_Day__c: 'specialDays', Program__c: 'programs', Request__c: 'requests' };
+
+const date = (r) => `2026-12-${String(r.int(1, 28)).padStart(2, '0')}`;
+
+/** What a run draws from: the stream, the JavaScript door, and what the run has made and answered. */
+function context(r, door, got, queue, kinds) {
+    const ids = (list) => (door.records[list] ?? []).map((x) => x.Id);
+    const all = () => Object.values(door.records).flat().map((x) => x.Id);
+    const removedIds = () => door.state().removed.map(([id]) => id);
+    /** The location a record belongs to, as memoryDoor reads it (with one location, that one). */
+    const placeOf = (record) => {
+        if (door.records.centers.length < 2) return door.records.centers[0]?.Id;
+        if (record.Center__c) return record.Center__c;
+        const parent = ['teachers', 'rooms', 'specialDays'].flatMap((l) => door.records[l]).find((x) => [record.Teacher__c, record.Room__c, record.Special_Day__c].includes(x.Id));
+        return parent?.Center__c ?? (door.records.centers.some((x) => x.Id === record.Id) ? record.Id : undefined);
+    };
+    /** An id for a lookup: mostly one at the call's location, sometimes one elsewhere, one removed, one nowhere, or another list's. */
+    const idIn = (list) => {
+        const here = (door.records[list] ?? []).filter((x) => placeOf(x) === c.here).map((x) => x.Id);
+        if (here.length && r.chance(0.85)) return r.pick(here);
+        const there = ids(list);
+        if (there.length && r.chance(0.8)) return r.pick(there);
+        if (r.chance(0.4) && removedIds().length) return r.pick(removedIds());
+        return r.chance(0.5) && all().length ? r.pick(all()) : r.pick(['t9', 'r9', '']);
+    };
+    const centers = () => ids('centers');
+    // Mostly the first location, where most of the table's records are; sometimes another, none, or one that isn't there.
+    const location = () => {
+        const there = centers();
+        if (there.length && r.chance(0.9)) return there.includes('c1') && r.chance(0.7) ? 'c1' : r.pick(there);
+        return r.pick([undefined, 'c9', '']);
+    };
+    const by = () => (r.chance(0.97) ? r.pick(Object.keys(USERS)) : undefined);
+    const seen = () => {
+        const now = door.now();
+        const roll = r.next();
+        if (roll < 0.8) return now;
+        if (roll < 0.9) return new Date(Date.parse(now) - r.int(1, 10) * 1000).toISOString();
+        if (roll < 0.97) return new Date(Date.parse(now) - r.pick([1, 1, 3]) * DAY).toISOString();
+        return r.pick(['', 'soon', now.slice(0, 10), undefined]);
+    };
+    const entries = () => got.filter((a) => a?.entryId).map((a) => a.entryId);
+    const c = { r, door, got, ids, idIn, centers, location, by, seen, entries, queue, kinds };
+    c.here = location(); // the location the call is at, which the records it names mostly belong to
+    return c;
+}
+
+/** Fields for a record of `o`: a name, some lookups, sometimes odd ones (an Id, a location, who can open). */
+function fieldsFor(c, o) {
+    const { r } = c;
+    const f = {};
+    if (r.chance(0.8)) f.Name = r.pick(NAMES);
+    for (const [field, list] of Object.entries(LOOKUPS)) if (r.chance(0.25)) f[field] = c.idIn(list);
+    if (r.chance(0.3)) f.Date__c = date(r);
+    if (r.chance(0.2)) f.Child_Count__c = r.pick([0, 6, 12, '']);
+    const mailed = c.door.records.teachers.filter((t) => t.Email__c?.trim()).map((t) => t.Id);
+    if (o === 'Kvell_Message__c') Object.assign(f, { Teacher__c: mailed.length && r.chance(0.5) ? r.pick(mailed) : c.idIn('teachers'), Status__c: r.pick(['Draft', 'Draft', 'Failed', 'Sent', 'Discarded']), Channel__c: r.pick(['Email', 'Copy']), Date__c: date(r) });
+    if (o === 'Kvell_Teacher__c' && r.chance(0.6)) f.Email__c = r.pick(['ana@example.com', ' ', '']);
+    if (o === 'Kvell_Center__c' && r.chance(0.8)) f.Time_Zone__c = r.pick(ZONES);
+    if (r.chance(0.05)) f.Id = 'x1';
+    if (r.chance(0.05)) f.Center__c = c.idIn('centers');
+    if (o === 'Kvell_Center__c' && r.chance(0.05)) f.OwnerId = 'u2';
+    return f;
+}
+
+const plainObject = (c, { making = false } = {}) => {
+    const choices = Object.keys(PLAIN).filter((o) => o !== 'Kvell_Center__c' && (making || !REMOVED_WITH_OTHERS.includes(o)));
+    return c.r.chance(0.03) ? 'Kvell_Nothing__c' : c.r.pick(choices);
+};
+
+/** One step of a change, of a kind B1 and B2 built. */
+function step(c, refs) {
+    const { r } = c;
+    const kind = r.pick(['create', 'create', 'update', 'update', 'delete', 'links']);
+    if (kind === 'create') {
+        const o = plainObject(c, { making: true });
+        const ref = `n${Object.keys(refs).length}`;
+        refs[ref] = true;
+        const fields = fieldsFor(c, o);
+        const earlier = Object.keys(refs).filter((x) => x !== ref);
+        if (earlier.length && r.chance(0.3)) fields.Teacher__c = `@${r.pick(earlier)}`;
+        if (r.chance(0.03)) fields.Room__c = '@nothing';
+        return { op: 'create', o, ref, ...(r.chance(0.5) ? { name: r.pick(NAMES) } : {}), fields, ...(r.chance(0.1) ? { from: 'row 2' } : {}) };
+    }
+    if (kind === 'update') {
+        const o = r.chance(0.08) ? r.pick(['Kvell_Center__c', 'Kvell_Cover__c']) : plainObject(c);
+        const list = PLAIN[o];
+        const fields = fieldsFor(c, o);
+        if (o === 'Kvell_Center__c' && r.chance(0.3)) fields.Only_People_Chosen__c = false;
+        return { op: 'update', o, id: list ? c.idIn(list) : 't9', ...(r.chance(0.6) ? { name: r.pick(NAMES) } : {}), fields };
+    }
+    if (kind === 'delete') {
+        const o = r.chance(0.05) ? 'Kvell_Center__c' : plainObject(c);
+        return { op: 'delete', o, id: PLAIN[o] ? c.idIn(PLAIN[o]) : 't9', ...(r.chance(0.6) ? { name: r.pick(NAMES) } : {}) };
+    }
+    const rooms = r.chance(0.5);
+    const kind2 = r.chance(0.03) ? 'nonsense' : rooms ? 'specialDayRooms' : 'roomAgeGroups';
+    const wanted = Array.from({ length: r.int(0, 3) }, () => (r.chance(0.9) ? c.idIn(rooms ? 'rooms' : 'ageGroups') : r.pick([5, null, 'g1'])));
+    return { op: 'links', kind: kind2, parent: c.idIn(rooms ? 'specialDays' : 'rooms'), ...(r.chance(0.5) ? { name: r.pick(NAMES) } : {}), wanted };
+}
+
+const change = (c, fields) => ({
+    seen: c.seen(),
+    location: c.here,
+    label: c.r.pick(['Changed something', 'Added Ana', '', undefined]),
+    area: c.r.pick(['Setup', 'Rooms', undefined]),
+    action: c.r.pick(['Added', 'Changed', undefined]),
+    ...(c.r.chance(0.2) ? { words: c.r.pick(WORDS) } : {}),
+    ...fields
+});
+
+/** The clock of the call's location (UTC when it has none the host knows). */
+function zoneOf(c) {
+    const zone = c.door.records.centers.find((x) => x.Id === c.here)?.Time_Zone__c ?? c.door.records.centers[0]?.Time_Zone__c;
+    return REAL_ZONES.includes(zone) ? zone : 'UTC';
+}
+
+/**
+ * A change read before someone else's, late in the center's day (HIST-3's "changed … at" and "on … at"):
+ * the clock moves to the center's evening (or early morning), one admin saves a record, an hour or a few
+ * pass (often past UTC's midnight, or the center's), and another admin, who read it before, changes it.
+ */
+function late(c) {
+    const { r } = c;
+    const [first, second] = [r.pick(Object.keys(USERS)), r.pick(Object.keys(USERS))];
+    const [o, list] = r.pick([['Kvell_Room__c', 'rooms'], ['Kvell_Teacher__c', 'teachers'], ['Kvell_Absence__c', 'absences']]);
+    const id = c.idIn(list);
+    const here = c.here;
+    let read = null;
+    const save = (by, fields, seen) => (d) => ({ call: 'apply', by, args: [{ seen: seen(d), location: here, steps: [{ op: 'update', o, id, name: d.r.pick(NAMES), fields }] }] });
+    c.queue.push(
+        (d) => {
+            read = d.door.now();
+            return save(first, o === 'Kvell_Teacher__c' ? { Name: 'Kim Sample' } : o === 'Kvell_Room__c' ? { Child_Count__c: d.r.int(1, 12) } : { Reason__c: 'Out sick' }, () => read)(d);
+        },
+        (d) => ({ call: 'wait', args: [d.r.pick([1, 2, 4, 6, 13]) * 3600000 + d.r.int(0, 59) * 60000] }),
+        (d) => save(second, o === 'Kvell_Room__c' ? { Child_Count__c: 3 } : { Name: 'Lee Test' }, () => read)(d)
+    );
+    return { call: 'wait', args: [until(Date.parse(c.door.now()), zoneOf(c), r.pick(['17:45', '18:30', '20:00', '23:15', '06:30']))] };
+}
+
+/**
+ * A whole file opening, in order (FILE-5, FILE-10): one admin makes a location as group `file:…`, then
+ * fills it two or three times with records that point only inside it (what the earlier fills made), and
+ * reads what is there so far; now and then another call comes between, as another admin may.
+ */
+function opening(c) {
+    const { r } = c;
+    const by = r.pick(Object.keys(USERS));
+    const group = `file:${r.int(1, 1e6)}`;
+    const first = c.got.length; // where the location's answer will be
+    const place = (d) => d.got[first]?.ids?.center ?? 'c9';
+    const made = (d, kind) => Object.values(d.got.find((a, i) => i >= first && d.kinds[i] === kind && a?.ok)?.ids ?? {});
+    const fill = (kind, o, record) => (d) => {
+        const records = Array.from({ length: d.r.int(1, 3) }, (_, i) => ({ ref: `${kind}${i}`, ...(d.r.chance(0.7) ? { name: d.r.pick(NAMES) } : {}), fields: record(d, i) }));
+        return { call: 'apply', by, args: [{ seen: d.door.now(), location: place(d), group, label: 'Opened a Kvell file', ...(d.r.chance(0.5) ? { from: 'center.kvell' } : {}), steps: [{ op: 'fill', o, records, ...(d.r.chance(0.3) ? { from: 'center.kvell' } : {}) }] }], kind };
+    };
+    const rooms = fill('room', 'Kvell_Room__c', (d, i) => ({ Name: `Room ${i + 1}`, Child_Count__c: d.r.int(4, 12), Active__c: true }));
+    const teachers = fill('teacher', 'Kvell_Teacher__c', (d) => ({ Name: d.r.pick(NAMES), Role__c: d.r.pick(['Lead', 'Assistant']), Active__c: true, ...(d.r.chance(0.5) ? { Email__c: 'kim@example.com' } : {}) }));
+    const pick = (d, kind) => {
+        const there = made(d, kind);
+        return there.length ? d.r.pick(there) : null;
+    };
+    const blocks = fill('block', 'Kvell_Usual_Block__c', (d) => ({ Teacher__c: pick(d, 'teacher'), Room__c: pick(d, 'room'), Weekday__c: 'Monday', Start_Time__c: '08:00', End_Time__c: '12:00', Kind__c: 'Room' }));
+    const absences = fill('absence', 'Kvell_Absence__c', (d) => ({ Teacher__c: pick(d, 'teacher'), Date__c: date(d.r) }));
+    const between = () => (r.chance(0.15) ? [null] : []);
+    c.queue.push(...between(), rooms, ...between(), teachers, ...between(), ...(r.chance(0.7) ? [r.pick([blocks, absences])] : []));
+    c.queue.push(...r.pick([[], [() => ({ call: 'fileSoFar', by, args: [group] })], [(d) => ({ call: 'filePart', by, args: [place(d), d.r.pick(['rooms', 'teachers', 'changes'])] })], [(d) => ({ call: 'fileLook', args: [place(d), null] })]]));
+    if (r.chance(0.3)) c.queue.push((d) => ({ call: 'apply', by: d.r.pick(Object.keys(USERS)), args: [{ seen: d.door.now(), location: place(d), steps: [{ op: 'removeLocation', id: place(d), name: 'Maple' }] }] }));
+    const create = { Name: r.pick(NAMES), Time_Zone__c: r.pick(ZONES.slice(0, 5)) };
+    const from = c.centers().includes('c1') ? 'c1' : c.centers()[0]; // a new location is made from one there is
+    return { call: 'apply', by, args: [{ seen: c.door.now(), location: from, group, label: 'Opened a Kvell file', steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'center', fields: create }] }], kind: 'center' };
+}
+
+const TIMES = ['07:00', '09:00', '09:30', '10:00', '12:00', '13:00', '15:00', '18:00'];
+const ODD_TIMES = ['9:30', '24:00', '09:60', '09:30:00.000Z', '09:30:01', 930, ''];
+
+/** One cover step (ACT-7): a teacher in a room or a special program for a time, sometimes odd. */
+function coverStep(c, more = {}) {
+    const { r } = c;
+    const [a, b] = [r.pick(TIMES), r.pick(TIMES)];
+    const program = r.chance(0.25);
+    return {
+        op: 'cover',
+        teacherId: r.chance(0.97) ? c.idIn('teachers') : undefined,
+        ...(program ? { programId: c.idIn('programs') } : { roomId: c.idIn('rooms') }),
+        ...(r.chance(0.03) ? { roomId: c.idIn('rooms'), programId: c.idIn('programs') } : {}),
+        date: r.chance(0.97) ? date(r) : r.pick(['', '2026-13-45', '2026-0.5-07']),
+        start: r.chance(0.95) ? (a < b ? a : b) : r.pick(ODD_TIMES),
+        end: r.chance(0.95) ? (a < b ? b : '18:00') : r.pick(ODD_TIMES),
+        ...(r.chance(0.3) ? { ref: `c${r.int(0, 3)}` } : {}),
+        ...(r.chance(0.3) ? { name: r.pick(NAMES) } : {}),
+        ...more
+    };
+}
+
+/**
+ * Someone in an absent teacher's place for a day (ACT-76 to ACT-82): the absence recorded (mostly the
+ * whole day), one or two covers standing in for them, then often another put in over it, some taken off,
+ * all taken off (Take out), and that undone; now and then the absence changes between.
+ */
+function standIn(c) {
+    const { r } = c;
+    const by = r.pick(Object.keys(USERS));
+    const absent = c.idIn('teachers');
+    const day = date(r);
+    const whole = r.chance(0.85);
+    const theirs = (d) => d.door.records.covers.filter((x) => x.Stands_In_For__c === absent && x.Date__c === day).map((x) => x.Id);
+    const inPlace = (d, who, start, end) => ({ call: 'apply', by, args: [change(d, { seen: d.door.now(), steps: [coverStep(d, { teacherId: who, date: day, start, end, standsInFor: d.r.chance(0.95) ? absent : d.idIn('teachers'), standInBlocks: d.r.chance(0.8) ? [] : [d.idIn('usualBlocks')] })] })] });
+    let takeOut = -1;
+    c.queue.push(
+        (d) => {
+            const who = d.idIn('teachers');
+            return { call: 'apply', by, args: [change(d, { seen: d.door.now(), steps: [coverStep(d, { teacherId: who, date: day, start: '07:00', end: '12:00', standsInFor: absent, standInBlocks: [] }), coverStep(d, { teacherId: who, date: day, start: '12:00', end: '18:00', standsInFor: absent, standInBlocks: [] })] })] };
+        },
+        ...(r.chance(0.5) ? [(d) => inPlace(d, d.idIn('teachers'), '09:00', '10:00')] : []),
+        ...(r.chance(0.2) ? [(d) => ({ call: 'apply', by: d.r.pick(Object.keys(USERS)), args: [change(d, { seen: d.door.now(), steps: [{ op: 'update', o: 'Kvell_Absence__c', id: d.door.records.absences.find((a) => a.Teacher__c === absent && a.Date__c === day)?.Id ?? 'a9', fields: { Start_Time__c: '08:00:00.000Z', End_Time__c: '09:00:00.000Z' } }] })] })] : []),
+        ...(r.chance(0.4) ? [(d) => ({ call: 'apply', by, args: [change(d, { seen: d.door.now(), steps: theirs(d).slice(0, 1).map((id) => ({ op: 'delete', o: 'Kvell_Cover__c', id })) })] })] : []),
+        (d) => {
+            takeOut = d.got.length;
+            return { call: 'apply', by, args: [change(d, { seen: d.door.now(), label: 'Took them out', area: 'Coverage', steps: theirs(d).map((id) => ({ op: 'delete', o: 'Kvell_Cover__c', id })) })] };
+        },
+        ...(r.chance(0.4) ? [(d) => inPlace(d, d.idIn('teachers'), '09:00', '10:00')] : []),
+        (d) => ({ call: 'apply', by: d.r.chance(0.9) ? by : d.r.pick(Object.keys(USERS)), args: [{ undo: d.got[takeOut]?.entryId ?? 'e999', location: d.here }] })
+    );
+    return { call: 'apply', by, args: [change(c, { seen: c.door.now(), steps: [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: absent, Date__c: day, ...(whole ? {} : { Start_Time__c: '09:00:00.000Z', End_Time__c: '12:00:00.000Z' }) } }] })] };
+}
+
+/**
+ * A special program's placed days changing under its covers (ACT-75): covers on a placed day's dates, then
+ * the day stops repeating, skips a date, moves, or is removed; sometimes undone, sometimes a step names a
+ * cover it took with it.
+ */
+function placedDays(c) {
+    const { r } = c;
+    const by = r.pick(Object.keys(USERS));
+    const days = c.door.records.programDays;
+    const pd = days.length && r.chance(0.9) ? r.pick(days) : { Id: 'pd9', Program__c: 'p9', Date__c: '2026-12-12' };
+    // Its dates, a week apart from its first (one the random edits made odd counts from Dec 12).
+    const first = Date.parse(`${pd.Date__c}T00:00:00Z`);
+    const on = (n) => new Date((Number.isNaN(first) ? Date.UTC(2026, 11, 12) : first) + n * 7 * DAY).toISOString().slice(0, 10);
+    const covers = Array.from({ length: r.int(1, 3) }, (_, i) => coverStep(c, { programId: pd.Program__c, roomId: undefined, date: on(i), start: '09:00', end: '10:00', ref: `p${i}` }));
+    let changed = -1;
+    const how = r.pick([
+        { op: 'update', fields: { Repeat_Until__c: null } },
+        { op: 'update', fields: { Repeat_Until__c: on(1) } },
+        { op: 'update', fields: { Skipped_Dates__c: on(1) } },
+        { op: 'update', fields: { Date__c: on(1), Repeat_Until__c: on(3) } },
+        { op: 'update', fields: { Program__c: c.idIn('programs') } },
+        { op: 'delete' }
+    ]);
+    c.queue.push(
+        (d) => {
+            changed = d.got.length;
+            const steps = [{ o: 'Kvell_Program_Day__c', id: pd.Id, name: d.r.pick(NAMES), ...how }];
+            // A later step naming a cover taken with it is done already (ACT-75).
+            const taken = d.door.records.covers.filter((x) => x.Program__c === pd.Program__c).map((x) => x.Id);
+            if (taken.length && d.r.chance(0.3)) steps.push({ op: 'delete', o: 'Kvell_Cover__c', id: d.r.pick(taken) });
+            return { call: 'apply', by, args: [change(d, { seen: d.door.now(), area: 'Setup', steps })] };
+        },
+        ...(r.chance(0.5) ? [(d) => ({ call: 'apply', by, args: [{ undo: d.got[changed]?.entryId ?? 'e999', location: d.here }] })] : []),
+        ...(r.chance(0.3) ? [(d) => ({ call: 'apply', by: d.r.pick(Object.keys(USERS)), args: [change(d, { seen: d.r.chance(0.5) ? d.door.now() : new Date(Date.parse(d.door.now()) - 5000).toISOString(), steps: [coverStep(d, { programId: pd.Program__c, roomId: undefined, date: on(0) })] })] })] : [])
+    );
+    return { call: 'apply', by, args: [change(c, { seen: c.door.now(), steps: covers.slice(0, 1).concat(r.chance(0.5) ? covers.slice(1) : []) })] };
+}
+
+/**
+ * The makers of calls, each with how often it is chosen (B3's: covers, stand-ins, Take out and its Undo,
+ * placed days changing, and the removals that take others with them, through `step`).
+ */
+const MAKERS = [
+    [3, opening],
+    [12, (c) => ({ call: 'apply', by: c.by(), args: [change(c, { steps: [step(c, {})] })] })],
+    [5, (c) => {
+        const refs = {};
+        return { call: 'apply', by: c.by(), args: [change(c, { steps: Array.from({ length: c.r.int(2, 4) }, () => step(c, refs)) })] };
+    }],
+    [2, (c) => ({ call: 'apply', by: c.by(), args: [JSON.stringify(change(c, { steps: [step(c, {})] }))] })],
+    [1, (c) => ({ call: 'apply', by: c.by(), args: [c.r.pick(['{not json', 'null', '[]', '5'])] })],
+    [5, (c) => {
+        const entries = c.entries();
+        const undo = entries.length && c.r.chance(0.9) ? c.r.pick(entries) : 'e999';
+        return { call: 'apply', by: c.by(), args: [{ undo, location: c.location() }] };
+    }],
+    [3, (c) => {
+        const from = c.r.chance(0.8) ? c.location() : undefined;
+        const group = c.r.chance(0.3) ? `file:${c.r.int(1, 2)}` : undefined;
+        return { call: 'apply', by: c.by(), args: [change(c, { location: from, ...(group ? { group } : {}), steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'center', fields: fieldsFor(c, 'Kvell_Center__c') }] })] };
+    }],
+    [4, (c) => {
+        const group = `file:${c.r.int(1, 2)}`;
+        const o = c.r.pick(['Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Center__c']);
+        const records = Array.from({ length: c.r.int(0, 3) }, (_, i) => ({ ref: `f${i}`, ...(c.r.chance(0.5) ? { name: c.r.pick(NAMES) } : {}), fields: fieldsFor(c, o) }));
+        const steps = [{ op: 'fill', o, records, ...(c.r.chance(0.2) ? { from: 'file.kvell' } : {}) }];
+        if (c.r.chance(0.1)) steps.push(step(c, {}));
+        return { call: 'apply', by: c.by(), args: [change(c, { group, steps })] };
+    }],
+    [4, (c) => {
+        const id = c.r.chance(0.9) ? c.location() : 'c9';
+        const how = c.r.pick([{ everyone: c.r.chance(0.5) }, { add: c.r.pick([...Object.keys(USERS), 'u9']) }, { remove: c.r.pick(Object.keys(USERS)) }]);
+        return { call: 'apply', by: c.by(), args: [change(c, { location: id, steps: [{ op: 'whoOpens', id, ...(c.r.chance(0.5) ? { name: 'Maple' } : {}), ...how }] })] };
+    }],
+    [2, (c) => {
+        const id = c.location();
+        const steps = [{ op: 'removeLocation', id, name: c.r.pick(NAMES) }];
+        if (c.r.chance(0.1)) steps.push(step(c, {}));
+        return { call: 'apply', by: c.by(), args: [change(c, { location: c.r.chance(0.9) ? id : c.location(), steps })] };
+    }],
+    [4, (c) => ({ call: 'load', by: c.by(), args: [
+        ...(c.r.chance(0.7) ? [date(c.r), `2026-12-${c.r.int(20, 31)}`] : [null, null]),
+        c.location(),
+        c.r.chance(0.2) ? c.r.pick(['2026-12-01', '2027-01-04']) : null
+    ] })],
+    [4, (c) => {
+        // The text a center edits on its records (salesforce/force-app/main/default/objects): one or two
+        // fields of one record, mostly at the call's location, to plain, blank or several-line text.
+        const o = c.r.pick(Object.keys(TEXT));
+        const fields = {};
+        for (let i = c.r.int(1, 2); i > 0; i--) fields[c.r.pick(TEXT[o])] = c.r.pick(TEXTS);
+        return { call: 'apply', by: c.by(), args: [change(c, { steps: [{ op: 'update', o, id: c.idIn(PLAIN[o]), ...(c.r.chance(0.6) ? { name: c.r.pick(NAMES) } : {}), fields }] })] };
+    }],
+    [2, (c) => {
+        // Messages to send: a teacher given an email address, and drafts for teachers here.
+        const teacher = c.idIn('teachers');
+        const steps = [{ op: 'update', o: 'Kvell_Teacher__c', id: teacher, fields: { Email__c: c.r.pick(['kim@example.com', ' ']) } }];
+        for (let i = c.r.int(1, 3); i > 0; i--) {
+            steps.push({ op: 'create', o: 'Kvell_Message__c', ref: `m${i}`, fields: { Teacher__c: c.r.chance(0.6) ? teacher : c.idIn('teachers'), Date__c: date(c.r), Status__c: c.r.pick(['Draft', 'Draft', 'Failed', 'Sent']), Channel__c: c.r.pick(['Email', 'Email', 'Copy']) } });
+        }
+        return { call: 'apply', by: c.by(), args: [change(c, { steps })] };
+    }],
+    [3, (c) => {
+        const messages = c.ids('messages');
+        const ids = Array.from({ length: c.r.int(0, 3) }, () => (messages.length && c.r.chance(0.9) ? c.r.pick(messages) : 'm9'));
+        return { call: 'send', by: c.by(), args: [ids, c.r.pick(['Sent 2 messages', '']), c.r.chance(0.5) ? 'cloud' : null] };
+    }],
+    [2, (c) => ({ call: 'whoCanOpen', by: c.by(), args: [c.location()] })],
+    [2, (c) => ({ call: 'filePart', by: c.by(), args: [c.location(), c.r.pick(['rooms', 'teachers', 'changes', 'covers', 'requests'])] })],
+    [1, (c) => ({ call: 'fileLook', args: [c.location(), c.r.chance(0.8) ? new Date(Date.parse(c.door.now()) - c.r.int(0, 20) * 1000).toISOString() : null] })],
+    [1, (c) => ({ call: 'fileSoFar', by: c.by(), args: [`file:${c.r.int(1, 2)}`] })],
+    [2, (c) => ({ call: 'wait', args: [c.r.pick([1000, 60000, 3 * 3600000, 6 * 3600000, 10 * 3600000, DAY, 2 * DAY])] })],
+    [2, (c) => ({ call: 'wait', args: [until(Date.parse(c.door.now()), zoneOf(c), c.r.pick(['18:30', '21:00', '23:30', '08:30']))] })],
+    [3, late],
+    [6, (c) => ({ call: 'apply', by: c.by(), args: [change(c, { steps: Array.from({ length: c.r.int(1, 2) }, () => coverStep(c)) })] })],
+    [2, (c) => ({ call: 'apply', by: c.by(), args: [change(c, { steps: [coverStep(c, { standsInFor: c.idIn('teachers'), ...(c.r.chance(0.5) ? { standInBlocks: [] } : {}) })] })] })],
+    [3, standIn],
+    [3, placedDays]
+];
+const TOTAL = MAKERS.reduce((n, [w]) => n + w, 0);
+
+function makeCall(c) {
+    // A maker that plays several calls in order (opening a file) leaves the rest here; null is any call.
+    while (c.queue.length) {
+        const next = c.queue.shift();
+        if (next) return next(c);
+    }
+    let roll = c.r.next() * TOTAL;
+    for (const [weight, make] of MAKERS) {
+        roll -= weight;
+        if (roll < 0) return make(c);
+    }
+    return MAKERS.at(-1)[1](c);
+}
+
+/** The records a run starts from, and its door's options. */
+function start(r) {
+    const records = clone(table.records);
+    const shape = r.pick(['one', 'one', 'one', 'two', 'two', 'none']);
+    if (shape === 'two') {
+        for (const list of ['ageGroups', 'rooms', 'teachers', 'programs', 'programDays', 'specialDays']) for (const x of records[list]) x.Center__c = 'c1';
+        for (const [list, more] of Object.entries(clone(table.also))) records[list] = [...(records[list] ?? []), ...more];
+        if (r.chance(0.5)) records.centers[1].Only_People_Chosen__c = true;
+    }
+    // Centers on clocks far from UTC, so a center's day and UTC's part at its evening or morning.
+    for (const x of records.centers) if (r.chance(0.6)) x.Time_Zone__c = r.pick(REAL_ZONES);
+    // One of each kind of record whose text a center edits and the table has none of, at the first location.
+    const add = (list, record) => (records[list] = [...(records[list] ?? []), record]);
+    add('absences', { Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-09', Reason__c: 'Out sick' });
+    add('overrides', { Id: 'o1', Room__c: 'r1', Date__c: '2026-12-09', Child_Count__c: 6, Note__c: 'Field trip' });
+    add('requests', { Id: 'q1', Teacher__c: 't2', Status__c: 'New', Text__c: 'Out on the 10th', Center__c: 'c1' });
+    add('messages', { Id: 'm1', Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Email', Date__c: '2026-12-09', Subject__c: 'Tomorrow' });
+    add('messageTemplates', { Id: 'mt1', Kind__c: 'Change', Subject__c: 'Your day', Body__c: 'Hello', Center__c: 'c1' });
+    if (shape === 'none') for (const list of Object.keys(records)) records[list] = [];
+    const ids = Object.keys(USERS);
+    const overseers = ids.filter(() => r.chance(0.4));
+    const left = ids.filter((id) => !overseers.includes(id) && r.chance(0.3));
+    // Who was chosen to open a location (ACCESS-44), kept as the door's state; someone who has left may
+    // still be (whoCanOpen's "gone").
+    const chosen = records.centers.flatMap((x) => ids.filter((id) => !overseers.includes(id) && r.chance(left.includes(id) ? 0.7 : 0.3)).map((id) => `${x.Id} ${id}`));
+    return { records, options: { me: null, users: { ...USERS }, overseers, left, ...(chosen.length ? { saved: { chosen } } : {}) } };
+}
+
+// ---------- a run ----------
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** One run: null when both doors agreed throughout, else what differed. */
+async function run(rust, seed, n, { calls, show }, tally) {
+    const r = randomFrom(Math.imul(seed, 1000003) + n);
+    const { records, options } = start(r);
+    const door = memoryDoor(clone(records), clone(options));
+    const opened = await rust.open(records, options);
+    if (opened.error) return { at: 0, what: `the keeper in Rust didn't open: ${opened.error}` };
+    const got = [];
+    const queue = [];
+    const kinds = []; // what each call of an opening was (its `kind`), by call
+    for (let i = 1; i <= calls; i++) {
+        const c = makeCall(context(r, door, got, queue, kinds));
+        kinds.push(c.kind);
+        const js = await onJs(door, c);
+        const rs = await rust.call(c.call, clone(c.args), c.by);
+        if (show) console.log(i, JSON.stringify(c), '\n  ->', JSON.stringify(js));
+        got.push(js.answer);
+        const outcome = 'error' in js ? 'thrown' : js.answer?.ok === true ? 'saved' : js.answer?.ok === false ? js.answer.kind : 'answered';
+        tally[outcome] = (tally[outcome] ?? 0) + 1;
+        const agree = 'error' in js ? 'error' in rs && (!js.own || rs.error === js.error) : !('error' in rs) && same(rs.answer, js.answer);
+        if (!agree && fieldRefusal(rs, js, c)) return { at: i, field: true }; // the doors part here, so the run ends
+        if (!agree) return { at: i, call: c, js, rust: rs };
+        const kept = await rust.kept();
+        const ours = clone({ records: door.records, history: door.history, state: door.state() });
+        for (const part of ['records', 'history', 'state']) {
+            if (!same(kept[part], ours[part])) return { at: i, call: c, part, js: ours[part], rust: kept[part] };
+        }
+    }
+    return null;
+}
+
+function argsOf(argv) {
+    const out = { seeds: [1, 2, 3], runs: 150, calls: 50, run: null, show: false, driver: process.env.KVELL_TWIN_DRIVER ?? path.join(process.env.CARGO_TARGET_DIR ?? path.join(root, 'core/engine/target'), 'debug/examples/twin'), given: false };
+    for (let i = 2; i < argv.length; i++) {
+        const [name, value] = [argv[i], argv[i + 1]];
+        if (name === '--seeds') out.seeds = value.split(',').map(Number);
+        else if (name === '--seed') out.seeds = [Number(value)];
+        else if (name === '--runs') out.runs = Number(value);
+        else if (name === '--calls') out.calls = Number(value);
+        else if (name === '--run') out.run = Number(value);
+        else if (name === '--driver') Object.assign(out, { driver: value, given: true });
+        else if (name === '--show') {
+            out.show = true;
+            continue;
+        } else throw new Error(`What is ${name}?`);
+        i++;
+    }
+    return out;
+}
+
+async function main() {
+    const options = argsOf(process.argv);
+    if (!fs.existsSync(options.driver)) {
+        console.error(`No keeper in Rust at ${options.driver}. Build it: cd core/engine && cargo build -p kvell-door --example twin`);
+        process.exit(2);
+    }
+    const rust = driver(options.driver);
+    let differences = 0;
+    let calls = 0;
+    let fieldStops = 0;
+    const tally = {};
+    try {
+        for (const seed of options.seeds) {
+            const runs = options.run === null ? Array.from({ length: options.runs }, (_, i) => i + 1) : [options.run];
+            for (const n of runs) {
+                const found = await run(rust, seed, n, options, tally);
+                calls += found?.at ?? options.calls;
+                if (!found) continue;
+                if (found.field) {
+                    fieldStops++;
+                    continue;
+                }
+                differences++;
+                if (differences <= 5) {
+                    console.log(`\nSeed ${seed}, run ${n}, call ${found.at}: the keepers differ${found.part ? ` in what they keep (${found.part})` : ''}.`);
+                    if (found.call) console.log(`  call:  ${JSON.stringify(found.call)}`);
+                    console.log(`  JavaScript: ${JSON.stringify(found.js)?.slice(0, 1500)}`);
+                    console.log(`  Rust:       ${JSON.stringify(found.rust)?.slice(0, 1500)}`);
+                    console.log(`  Again: node core/door/compare/twin.mjs --seed ${seed} --run ${n} --calls ${options.calls}${options.given ? ` --driver ${options.driver}` : ''} --show`);
+                }
+            }
+        }
+    } finally {
+        rust.close();
+    }
+    const runs = options.run === null ? options.seeds.length * options.runs : options.seeds.length;
+    console.log(`\nTwin run: ${runs} runs, ${calls} calls, seeds ${options.seeds.join(',')}: ${differences} differing${fieldStops ? `, ${fieldStops} ended at a field the keeper in Rust refuses` : ''}.`);
+    console.log(`Calls by what memoryDoor did: ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
+    process.exit(differences ? 1 : 0);
+}
+
+await main();
