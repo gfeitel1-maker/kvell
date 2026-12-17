@@ -156,50 +156,6 @@ pub(crate) fn slashed(date: &Value) -> String {
     format!("{}/{}/{}", n(m), n(d), n(y))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use kvell_rules::value::text;
-
-    fn words(date: &str) -> Result<String, String> {
-        day_words_of(&text(date)).map_err(|e| match e {
-            Stop::Fault(why) => why,
-            _ => "not a fault".into(),
-        })
-    }
-
-    // ACT-82 HIST-4: a date's words as memoryDoor's dayWordsOf gives them, for any date an admin's screen sends.
-    #[test]
-    fn a_dates_words_are_javascripts_and_a_date_past_its_range_is_invalid() {
-        let invalid = Err("Invalid time value".to_string());
-        assert_eq!(words("2026-12-08"), Ok("Tue, Dec 8".into()));
-        assert_eq!(words("2026-13-01"), Ok("Fri, Jan 1".into()));
-        assert_eq!(words("2026-12-32"), Ok("Fri, Jan 1".into()));
-        assert_eq!(words("2026-0x1-07"), Ok("Wed, Jan 7".into()));
-        assert_eq!(words(" 2026 - 12 - 08 "), Ok("Tue, Dec 8".into()));
-        // Date.UTC reads years 0 to 99 as 1900 to 1999: "0026" is 1926, and "-2026-12-07" is year 0 (1900), month 2026.
-        assert_eq!(words("0026-12-07"), Ok("Tue, Dec 7".into()));
-        assert_eq!(words("-2026-12-07"), Ok("Fri, Oct 12".into()));
-        assert_eq!(words("1e300-01-01"), invalid);
-        assert_eq!(words("2026-1e300-01"), invalid);
-        assert_eq!(words("2026-01-1e300"), invalid);
-        // "--" leaves an empty part, which is 0: the day before the first.
-        assert_eq!(words("2026-01--1e300"), Ok("Wed, Dec 31".into()));
-        assert_eq!(words("99999999999-01-01"), invalid);
-        assert_eq!(words("275760-09-14"), invalid);
-        assert_eq!(words("275760-09-13"), invalid);
-        assert_eq!(words("-271821-04-20"), Ok("Sat, Sep 4".into()));
-        assert_eq!(words("-271821-04-19-x"), Ok("Sat, Sep 4".into()));
-        assert_eq!(words("2026-01-1e8"), invalid);
-        assert_eq!(words("275760-09-12"), Ok("Fri, Sep 12".into()));
-        assert_eq!(words("2026-12"), invalid);
-        assert_eq!(words("2026-ab-01"), invalid);
-        assert_eq!(slashed(&text("2026-0x1-07")), "1/7/2026");
-        assert_eq!(slashed(&text("1e300-01-01")), "1/1/1e+300");
-        assert_eq!(slashed(&text("2026-12")), "12/undefined/2026");
-    }
-}
-
 /// A usual block as Salesforce holds it, in the rules' words, as memoryDoor's ruleBlock reads it.
 fn rule_block(b: &Value) -> Value {
     let weekday = match b
@@ -672,5 +628,49 @@ impl<H: Host> Door<H> {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kvell_rules::value::text;
+
+    fn words(date: &str) -> Result<String, String> {
+        day_words_of(&text(date)).map_err(|e| match e {
+            Stop::Fault(why) => why,
+            _ => "not a fault".into(),
+        })
+    }
+
+    // ACT-82 HIST-4: a date's words as memoryDoor's dayWordsOf gives them, for any date an admin's screen sends.
+    #[test]
+    fn a_dates_words_are_javascripts_and_a_date_past_its_range_is_invalid() {
+        let invalid = Err("Invalid time value".to_string());
+        assert_eq!(words("2026-12-08"), Ok("Tue, Dec 8".into()));
+        assert_eq!(words("2026-13-01"), Ok("Fri, Jan 1".into()));
+        assert_eq!(words("2026-12-32"), Ok("Fri, Jan 1".into()));
+        assert_eq!(words("2026-0x1-07"), Ok("Wed, Jan 7".into()));
+        assert_eq!(words(" 2026 - 12 - 08 "), Ok("Tue, Dec 8".into()));
+        // Date.UTC reads years 0 to 99 as 1900 to 1999: "0026" is 1926, and "-2026-12-07" is year 0 (1900), month 2026.
+        assert_eq!(words("0026-12-07"), Ok("Tue, Dec 7".into()));
+        assert_eq!(words("-2026-12-07"), Ok("Fri, Oct 12".into()));
+        assert_eq!(words("1e300-01-01"), invalid);
+        assert_eq!(words("2026-1e300-01"), invalid);
+        assert_eq!(words("2026-01-1e300"), invalid);
+        // "--" leaves an empty part, which is 0: the day before the first.
+        assert_eq!(words("2026-01--1e300"), Ok("Wed, Dec 31".into()));
+        assert_eq!(words("99999999999-01-01"), invalid);
+        assert_eq!(words("275760-09-14"), invalid);
+        assert_eq!(words("275760-09-13"), invalid);
+        assert_eq!(words("-271821-04-20"), Ok("Sat, Sep 4".into()));
+        assert_eq!(words("-271821-04-19-x"), Ok("Sat, Sep 4".into()));
+        assert_eq!(words("2026-01-1e8"), invalid);
+        assert_eq!(words("275760-09-12"), Ok("Fri, Sep 12".into()));
+        assert_eq!(words("2026-12"), invalid);
+        assert_eq!(words("2026-ab-01"), invalid);
+        assert_eq!(slashed(&text("2026-0x1-07")), "1/7/2026");
+        assert_eq!(slashed(&text("1e300-01-01")), "1/1/1e+300");
+        assert_eq!(slashed(&text("2026-12")), "12/undefined/2026");
     }
 }
