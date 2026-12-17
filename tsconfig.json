@@ -254,6 +254,7 @@
         "core/screens/lwc/kvellChoiceKeys/kvellChoiceKeys.js",
         "core/screens/lwc/kvellAskFirst/kvellAskFirst.js",
         "core/screens/lwc/kvellLocations/kvellLocations.js",
+        "core/screens/lwc/kvellApp/kvellApp.js",
         "core/screens/lwc/kvellApp/screens.js",
         "core/screens/lwc/kvellPrintPlan/kvellPrintPlan.js",
         "core/screens/lwc/kvellSummary/kvellSummary.js",
