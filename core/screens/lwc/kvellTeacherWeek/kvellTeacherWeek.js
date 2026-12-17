@@ -1,3 +1,12 @@
+// @ts-check
+/** @import { Records, Id, DateText, TimeText, Hours, Segment, Cover, Problem, UsualBlock, Message, DayPlan, PlannedTeacher, Frozen } from 'kvell/types' */
+/** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
+/** @import { Asking } from 'c/kvellAskFirst' */
+/** @import { CenterWords } from 'c/kvellWords' */
+/** @import { HeldDay } from 'c/coverageHeld' */
+/** @import { Place } from 'c/coveragePlaces' */
+/** @import { Where } from 'c/kvellWhere' */
+/** @import { Errors as MoveErrors } from 'c/kvellUsualSchedule' */
 import { LightningElement, api } from 'lwc';
 import { blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverFor, groupCoverOptions, activeOn, onRulesBack } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
@@ -15,6 +24,7 @@ import { ask, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 // Every role, said in the center's words (TEACH-61: admin, D163, as substitute).
 const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
+/** @type {[TimeText, TimeText]} */
 const DEFAULT_HOURS = ['07:00', '18:00'];
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const USUAL_PLACES = ['room', 'break', 'planning', 'onShift'];
@@ -54,28 +64,75 @@ const SNAP_MINUTES = 5;
  * 'teacher', record: { id, active: false }, token } } or { change: { type: 'removeRecord', kind:
  * 'cover', id, token } } or a cover assigned ({ type: 'addCover', cover, token }, TEACH-21) or a usual block moved or copied ({ type: 'saveRecord' | 'saveRecords', …, how: 'move' | 'copy', token },
  * TEACH-42; `how` names it "Moved" or "Copied" in the history, HIST-6), each settled when `saved` answers its token.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ data: Records | undefined, today: DateText | undefined, teacherId: Id | undefined, offset: number }} Input
+ *   what the week is drawn from: the inputs, and how many weeks from the one containing today
+ * @typedef {{ coverId?: Id, recordId?: Id, recordKind?: string }} ProblemNames
+ *   what a problem this screen says names (docs/rules.md, "Problem kinds"): its cover, or its record and that record's kind
+ * @typedef {Segment | Frozen<Segment>} Seg a stretch of the teacher's day, as the plan gives it
+ * @typedef {{ weekday: number, date: DateText, state: string, segments: readonly Seg[], hours: Hours | Frozen<Hours> | null,
+ *   held?: HeldDay, programs?: boolean, problems?: string[] }} Day
+ *   a day of the week shown: open, closed, not loaded or unworkable (its held day), with the teacher's stretches
+ * @typedef {{ key: string, className: string, style: string, label: string, said?: string, title?: string, hidden?: boolean,
+ *   coverId?: Id, removeHint?: string, blockId?: Id, moveHint?: string }} Bar a stretch drawn in a day's column
+ * @typedef {{ className: string, labelClass: string, style: string, label: string }} Preview where a dragged block would land
+ * @typedef {{ key: string, date: DateText, name: string, isToday: boolean, ariaCurrent: string | null, headClass: string,
+ *   headHint: string, listLabel: string, state: string, hours: Hours | Frozen<Hours> | null, problemsLabel: string,
+ *   problems: { key: string, text: string }[], segments: Bar[], note: string, preview?: Preview | null }} Column a day's column
+ * @typedef {{ date: DateText, weekday: number, start: TimeText, end: TimeText }} To where a dragged block goes
+ * @typedef {{ blockId: Id, segKey: string, pointerId: number, x: number, y: number, dragging: boolean, to?: To, copy?: boolean,
+ *   refused?: string }} Drag a block being dragged
+ * @typedef {{ weekday: string, start: TimeText, end: TimeText }} MoveValues Move… or Copy…'s day and times
+ * @typedef {{ blockId: Id, segKey: string, mode: null | 'move' | 'copy', form: MoveValues, errors: MoveErrors }} Menu a block chosen
+ * @typedef {{ date: DateText, placeId: Id | '', start: TimeText, end: TimeText, errors: AssignErrors }} Assigning Assign as cover open
+ * @typedef {{ date?: string, placeId?: string, times?: string }} AssignErrors each of Assign as cover's fields' refusal, in words
+ * @typedef {{ teacher: string, room: string, on: string, start: TimeText, end: TimeText }} RemovePending a cover being removed, for its words
+ * @typedef {{ teacher: string, absent: string, on: string }} TakeOutPending a stand-in being taken out, for its words
+ * @typedef {{ id: Id, question: string, segKey: string, date: DateText, label: string, button: string,
+ *   takeOut?: Cover, pending: RemovePending & Partial<TakeOutPending> | TakeOutPending & Partial<RemovePending> }} Removing
+ *   the cover whose Remove (or Take out) is being asked about (kvellAskFirst)
+ * @typedef {{ what: 'move', done: string, failed: string }
+ *   | { what: 'cover', teacher: string, place: string, date: DateText, start: TimeText, end: TimeText, form: Assigning }
+ *   | { what: 'takeOut' } & TakeOutPending | { what: 'remove' } & RemovePending
+ *   | { what: 'inactive', teacherId: Id | undefined }} About what each change is sent with, to say its answer
  */
-/** What choosing a cover block does, said to a screen reader: remove it, or take a stand-in out (ACT-77). */
+/**
+ * What choosing a cover block does, said to a screen reader: remove it, or take a stand-in out (ACT-77).
+ * @param {Records} data
+ * @param {Id | null | undefined} coverId
+ * @param {CenterWords} words
+ * @returns {string}
+ */
 function removeHintOf(data, coverId, words) {
     const record = (data?.covers ?? []).find((c) => c.id === coverId);
     return record?.standsInFor ? ` ${takeOutWords(data, record).label}.` : ` Remove this ${word('cover', words)}.`;
 }
 
 export default class KvellTeacherWeek extends LightningElement {
+    /** @type {Input} */
     input = { data: undefined, today: undefined, teacherId: undefined, offset: 0 };
     view = buildWeek(this.input);
     asking = false; // the Make inactive question is open
     status = '';
+    /** @type {string | string[] | null} */
     focusNext = null; // where focus goes after the next render
+    /** @type {DateText | null} */
     asked = null; // the last date asked for, so each is asked for once
     // Make inactive, a cover removed and a block moved or copied, each sent with its own token and
     // settled only by the answer to it (kvellSaveTracker): { what: 'inactive' | 'remove' | 'move', ... }.
+    /** @type {Saves} */
     saves = NO_SAVES;
+    /** @type {Asking | null} */
     removing = NOT_ASKING; // the cover whose Remove is being asked about (kvellAskFirst): { id, question, segKey, date, label, pending }
+    /** @type {Drag | null} */
     drag = null; // a block being dragged: { blockId, segKey, pointerId, x, y, dragging, to?, copy?, refused? }
+    /** @type {Menu | null} */
     menu = null; // a block chosen: { blockId, segKey, date, mode: null | 'move' | 'copy', form: { weekday, start, end }, errors }
+    /** @type {Assigning | null} */
     assigning = null; // Assign as cover open: { date, placeId, start, end, errors }
     clickAfterDrag = false; // the click a drop sends is not a choice
+    /** @type {Answer | undefined} */
     _saved;
 
     renderedCallback() {
@@ -85,12 +142,16 @@ export default class KvellTeacherWeek extends LightningElement {
             this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
         }
         // The day list shows the day being chosen, whatever the options were before.
-        for (const select of this.template.querySelectorAll('select[data-move-field], select[data-assign-field]')) {
+        // The template is this component's shadow root, and the selector names the forms' day and place
+        // lists, each with its data-value, the value chosen (the casts).
+        for (const select of /** @type {NodeListOf<HTMLSelectElement & { dataset: { value: string } }>} */ (/** @type {ShadowRoot} */ (this.template).querySelectorAll('select[data-move-field], select[data-assign-field]'))) {
             if (select.value !== select.dataset.value) select.value = select.dataset.value;
         }
         if (this.focusNext) {
             // One selector, or several in order of preference.
-            const target = [this.focusNext].flat().map((selector) => this.template.querySelector(selector)).find(Boolean);
+            // The template is this component's shadow root, and focusNext names buttons, boxes and headings,
+            // each focusable (the casts).
+            const target = [this.focusNext].flat().map((selector) => /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(selector))).find(Boolean);
             this.focusNext = null;
             if (target) target.focus();
         }
@@ -100,6 +161,7 @@ export default class KvellTeacherWeek extends LightningElement {
     get data() {
         return this.input.data;
     }
+    /** @param {Records | undefined} value */
     set data(value) {
         this.change({ data: value });
         // A chosen block that is no longer in the records can't be moved; say so rather than keep a stale form.
@@ -118,34 +180,37 @@ export default class KvellTeacherWeek extends LightningElement {
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
-        const { saves, settled } = settle(this.saves, value);
+        // Every change is sent by send() with one of About's (the cast).
+        const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & About) | null }} */ (settle(this.saves, value));
         if (!settled) return;
         this.saves = saves;
         if (settled.what === 'move') {
-            this.status = value.ok ? settled.done : failedWords(settled.failed, value.error);
+            // Settled only by an answer to its token, so there is one (the casts, here and below).
+            this.status = /** @type {Answer} */ (value).ok ? settled.done : failedWords(settled.failed, /** @type {Answer} */ (value).error);
             return;
         }
         if (settled.what === 'cover') {
             const { teacher, place, date, start, end } = settled;
             const words = this.input.data?.words;
-            if (value.ok) {
+            if (/** @type {Answer} */ (value).ok) {
                 this.status = `${teacher} is now ${word('covering', words)} ${place} on ${longDate(date)}, ${spoken(start, end)}.`;
                 if (this.assigning === settled.form) this.closeAssign();
-            } else this.status = notSavedWords(`${Word('cover', words)} for ${teacher} in ${place} on ${longDate(date)}`, value.error);
+            } else this.status = notSavedWords(`${Word('cover', words)} for ${teacher} in ${place} on ${longDate(date)}`, /** @type {Answer} */ (value).error);
             return;
         }
         if (settled.what === 'takeOut') {
-            this.status = takenOutText(settled, value);
+            this.status = takenOutText(settled, /** @type {Answer} */ (value));
             return;
         }
         if (settled.what === 'remove') {
-            this.status = coverRemovedText(settled, value, this.input.data?.words);
+            this.status = coverRemovedText(settled, /** @type {Answer} */ (value), this.input.data?.words);
             return;
         }
         const teacher = (this.input.data?.teachers ?? []).find((t) => t.id === settled.teacherId);
-        const why = !value.ok && typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '';
+        const why = !/** @type {Answer} */ (value).ok && typeof /** @type {Answer} */ (value).error === 'string' ? /** @type {string} */ (/** @type {Answer} */ (value).error).trim().replace(/[.!]+$/, '') : '';
         if (teacher && !activeOn(teacher, this.input.today)) this.status = `${this.view.name} is now inactive.`;
         else this.status = `${this.view.name} is still active${why ? `: ${why}` : ''}.`;
     }
@@ -154,6 +219,7 @@ export default class KvellTeacherWeek extends LightningElement {
     get today() {
         return this.input.today;
     }
+    /** @param {DateText | undefined} value */
     set today(value) {
         this.change({ today: value });
     }
@@ -173,6 +239,7 @@ export default class KvellTeacherWeek extends LightningElement {
     get teacherId() {
         return this.input.teacherId;
     }
+    /** @param {Id | undefined} value */
     set teacherId(value) {
         // Another teacher starts again at the week containing today.
         this.asking = false;
@@ -194,6 +261,7 @@ export default class KvellTeacherWeek extends LightningElement {
         this.stopRulesBack?.();
     }
 
+    /** @param {Partial<Input>} changes */
     change(changes) {
         this.input = { ...this.input, ...changes };
         this.view = buildWeek(this.input);
@@ -228,12 +296,15 @@ export default class KvellTeacherWeek extends LightningElement {
      * the block being dragged faded where it was, and the preview where it would land (TEACH-40).
      */
     get columns() {
-        const chosen = this.removing?.segKey ?? this.menu?.segKey;
+        // A cover's Remove is asked with what askRemoveCover gave it (the cast).
+        const chosen = /** @type {Removing | null} */ (this.removing)?.segKey ?? this.menu?.segKey;
         const drag = this.drag?.dragging ? this.drag : null;
         if (!chosen && !drag) return this.view.columns;
-        return this.view.columns.map((c) => ({
+        // A cover or block is chosen, or dragged, only on a week shown, which has its columns (the cast).
+        return /** @type {Column[]} */ (this.view.columns).map((c) => ({
             ...c,
-            preview: drag?.to?.date === c.date ? this.previewOf(drag) : null,
+            // Only a drag with where it goes lands on a day (the cast).
+            preview: drag?.to?.date === c.date ? this.previewOf(/** @type {Drag & { to: To }} */ (drag)) : null,
             segments: c.segments.map((s) => {
                 if (s.key === chosen) return { ...s, className: `${s.className} kv-selected` };
                 if (s.key === drag?.segKey) return { ...s, className: `${s.className} seg_dragging` };
@@ -242,9 +313,14 @@ export default class KvellTeacherWeek extends LightningElement {
         }));
     }
 
-    /** Where a dragged block would land, in words: blue-50 with a blue outline, or why it can't go there. */
+    /**
+     * Where a dragged block would land, in words: blue-50 with a blue outline, or why it can't go there.
+     * @param {Drag & { to: To }} drag a drag under way, which has where it goes
+     * @returns {Preview}
+     */
     previewOf(drag) {
-        const { rangeStart, rangeEnd } = this.view;
+        // A block is dragged only on a week shown, which has the hours drawn (the cast).
+        const { rangeStart, rangeEnd } = /** @type {{ rangeStart: number, rangeEnd: number }} */ (this.view);
         const from = Math.max(toMinutes(drag.to.start), rangeStart);
         const to = Math.min(toMinutes(drag.to.end), rangeEnd);
         const day = DAY_NAMES[drag.to.weekday];
@@ -257,18 +333,29 @@ export default class KvellTeacherWeek extends LightningElement {
         };
     }
 
+    /**
+     * @param {Id} id
+     * @returns {UsualBlock | undefined}
+     */
     blockById(id) {
         return (this.input.data?.usualBlocks ?? []).find((b) => b.id === id);
     }
 
-    /** Block `b` moved or copied to `to` by the usual-schedule rules: refused in words, nothing to do, or the change to send. */
+    /**
+     * Block `b` moved or copied to `to` by the usual-schedule rules: refused in words, nothing to do, or the change to send.
+     * @param {UsualBlock} b
+     * @param {To | MoveValues} to
+     * @param {boolean} copy
+     */
     plan(b, to, copy) {
-        return planChange(this.input.data, this.input.today, { action: copy ? 'copy' : 'move', blockId: b.id, to });
+        // A block is moved only on a week shown, which is drawn from today (the cast).
+        return planChange(this.input.data, /** @type {DateText} */ (this.input.today), { action: copy ? 'copy' : 'move', blockId: b.id, to });
     }
 
     // ---------- dragging a usual block (TEACH-40 to TEACH-42) ----------
 
     /** A usual block pressed with a mouse or pen may be dragged; touch keeps the block's Move… and Copy…. */
+    /** @param {PointerEvent & { currentTarget: HTMLElement & { dataset: { blockId: Id, segKey: string } } }} event a movable block (data-block-id, data-seg-key) */
     pressBlock(event) {
         this.clickAfterDrag = false;
         if (event.button !== 0 || event.pointerType === 'touch') return;
@@ -281,24 +368,30 @@ export default class KvellTeacherWeek extends LightningElement {
      * Past a few pixels it is a drag: up and down moves the time in 5-minute steps, the day under the
      * pointer is the day it goes to, and Ctrl (Cmd on a Mac) held copies instead.
      */
+    /** @param {PointerEvent} event */
     dragBlock(event) {
         const drag = this.drag;
         if (!drag || event.pointerId !== drag.pointerId) return;
         if (!drag.dragging && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_START_PX) return;
-        const b = this.blockById(drag.blockId);
+        // A drag lives on its block's segment, drawn only while the block is in the records (the cast).
+        const b = /** @type {UsualBlock} */ (this.blockById(drag.blockId));
         const length = toMinutes(b.end) - toMinutes(b.start);
         const moved = Math.round((event.clientY - drag.y) / PX_PER_MINUTE / SNAP_MINUTES) * SNAP_MINUTES;
         // It stays within the hours drawn, the way a dragged item stays on its board.
-        const { rangeStart, rangeEnd } = this.view;
+        // A block is dragged only on a week shown, which has the hours drawn (the cast).
+        const { rangeStart, rangeEnd } = /** @type {{ rangeStart: number, rangeEnd: number }} */ (this.view);
         const start = Math.max(Math.min(toMinutes(b.start) + moved, rangeEnd - length), rangeStart);
-        const over = [...this.template.querySelectorAll('.column[data-date]')].find((column) => {
+        // The template is this component's shadow root, and the selector names the days' columns, each
+        // with its data-date (the casts).
+        const over = [.../** @type {NodeListOf<HTMLElement & { dataset: { date: DateText } }>} */ (/** @type {ShadowRoot} */ (this.template).querySelectorAll('.column[data-date]'))].find((column) => {
             const box = column.getBoundingClientRect();
             return event.clientX >= box.left && event.clientX < box.right;
         });
         const date = over?.dataset.date ?? drag.to?.date ?? drag.segKey.slice(0, 10);
         const to = { date, weekday: weekdayOf(date), start: toTime(start), end: toTime(start + length) };
         const copy = event.ctrlKey || event.metaKey;
-        const was = drag.to;
+        // Read only once dragging, when the drag has where it goes (the cast).
+        const was = /** @type {To} */ (drag.to);
         if (drag.dragging && was.date === to.date && was.start === to.start && drag.copy === copy) return;
         this.drag = { ...drag, dragging: true, to, copy, refused: this.dropRefusal(b, to, copy) };
     }
@@ -308,20 +401,32 @@ export default class KvellTeacherWeek extends LightningElement {
      * (closed, not loaded, can't be worked out), the usual-schedule rules (kvellUsualSchedule), and the
      * hours drawn for that day, so the grey of closed time is never a place to drop.
      */
+    /**
+     * @param {UsualBlock} b
+     * @param {To} to
+     * @param {boolean} copy
+     * @returns {string}
+     */
     dropRefusal(b, to, copy) {
-        const column = this.view.columns.find((c) => c.date === to.date);
-        if (column.state === 'closed') return closedDaySentence(column.listLabel, this.input.data.words);
+        // A drop goes to a day of the week shown (the day under the pointer, or the block's own), so its
+        // column is there, drawn from the records (the casts).
+        const column = /** @type {Column} */ (/** @type {Column[]} */ (this.view.columns).find((c) => c.date === to.date));
+        if (column.state === 'closed') return closedDaySentence(column.listLabel, /** @type {Records} */ (this.input.data).words);
         if (column.state !== 'open') return `${column.listLabel} isn't loaded yet.`;
         const plan = this.plan(b, to, copy);
         if (!plan.ok) return plan.why;
-        const { open, close } = column.hours;
+        // An open day has its hours (the cast).
+        const { open, close } = /** @type {Hours} */ (column.hours);
         if (toMinutes(to.start) < toMinutes(open) || toMinutes(to.end) > toMinutes(close)) {
             return `That's outside the hours on ${column.listLabel}, ${spoken(open, close)}.`;
         }
         return '';
     }
 
-    /** Dropped: saved at once as one change (TEACH-42), or refused in words with nothing sent (TEACH-41). */
+    /**
+     * Dropped: saved at once as one change (TEACH-42), or refused in words with nothing sent (TEACH-41).
+     * @param {PointerEvent} event
+     */
     dropBlock(event) {
         const drag = this.drag;
         if (!drag || event.pointerId !== drag.pointerId) return;
@@ -333,7 +438,9 @@ export default class KvellTeacherWeek extends LightningElement {
             this.status = `${drag.refused} Nothing was ${verb}.`;
             return;
         }
-        this.save(this.blockById(drag.blockId), drag.to, drag.copy, null); // a pointer drop leaves focus where it is
+        // A drag lives on its block's segment, drawn only while the block is in the records, and once
+        // dragging it has where it goes and whether it copies (the casts).
+        this.save(/** @type {UsualBlock} */ (this.blockById(drag.blockId)), /** @type {To} */ (drag.to), /** @type {boolean} */ (drag.copy), null); // a pointer drop leaves focus where it is
     }
 
     /** Pointer lost, or Escape while dragging: nothing is moved. */
@@ -341,6 +448,7 @@ export default class KvellTeacherWeek extends LightningElement {
         this.drag = null;
     }
 
+    /** @param {KeyboardEvent} event */
     blockKey(event) {
         if (event.key === 'Escape' && this.drag) {
             event.stopPropagation();
@@ -348,7 +456,13 @@ export default class KvellTeacherWeek extends LightningElement {
         }
     }
 
-    /** One change through the door, with its own token, said in words now and settled by its answer. */
+    /**
+     * One change through the door, with its own token, said in words now and settled by its answer.
+     * @param {UsualBlock} b
+     * @param {To | MoveValues} to
+     * @param {boolean} copy
+     * @param {string | string[] | null} focus
+     */
     save(b, to, copy, focus) {
         const moved = this.plan(b, to, copy);
         this.menu = null;
@@ -363,19 +477,22 @@ export default class KvellTeacherWeek extends LightningElement {
             return;
         }
         this.status = moved.said;
-        this.send({ ...moved.change, how: copy ? 'copy' : 'move' }, { what: 'move', done: moved.done, failed: moved.failed });
+        // A plan with a change to send says what it did and how it failed (the casts).
+        this.send({ ...moved.change, how: copy ? 'copy' : 'move' }, { what: 'move', done: /** @type {string} */ (moved.done), failed: /** @type {string} */ (moved.failed) });
     }
 
     // ---------- a block's Move… and Copy… (TEACH-43), the route without dragging ----------
 
     /** Choosing a usual block (a click or Enter) shades it and offers Move… and Copy… above the week. */
+    /** @param {{ currentTarget: { dataset: { blockId: Id, segKey: string } } }} event a movable block (data-block-id, data-seg-key) */
     chooseBlock(event) {
         if (this.clickAfterDrag) {
             this.clickAfterDrag = false;
             return;
         }
         const { blockId, segKey } = event.currentTarget.dataset;
-        const b = this.blockById(blockId);
+        // Chosen on its segment, drawn only while the block is in the records (the cast).
+        const b = /** @type {UsualBlock} */ (this.blockById(blockId));
         this.removing = NOT_ASKING;
         this.asking = false;
         this.assigning = null;
@@ -388,11 +505,14 @@ export default class KvellTeacherWeek extends LightningElement {
     get menuView() {
         const menu = this.menu;
         if (!menu) return null;
-        const data = this.input.data;
-        const b = this.blockById(menu.blockId);
+        // A block's menu is open only on a week shown, from the records; one whose block goes is closed
+        // when the records arrive (set data) (the casts).
+        const data = /** @type {Records} */ (this.input.data);
+        const b = /** @type {UsualBlock} */ (this.blockById(menu.blockId));
         const what = blockWhat(b, data);
         const day = DAY_NAMES[Number(b.weekday)];
         const form = menu.mode ? moveForm({ ...b, weekday: menu.form.weekday, mode: menu.mode }, data, openWeekdays(data.center)) : null;
+        /** @type {(field: keyof MoveErrors) => string} */
         const error = (field) => menu.errors[field] ?? '';
         return {
             label: `${what}, ${day}`,
@@ -410,28 +530,38 @@ export default class KvellTeacherWeek extends LightningElement {
         };
     }
 
-    /** Move… or Copy…: the same small form, the day and times only, with the block's own as they are. */
+    /**
+     * Move… or Copy…: the same small form, the day and times only, with the block's own as they are.
+     * @param {{ currentTarget: { dataset: { action: string } } }} event Move… or Copy… (data-action)
+     */
     chooseMode(event) {
-        this.menu = { ...this.menu, mode: event.currentTarget.dataset.action === 'block-copy' ? 'copy' : 'move', errors: {} };
+        // Move… and Copy… are shown only in a block's menu (the cast).
+        this.menu = { .../** @type {Menu} */ (this.menu), mode: event.currentTarget.dataset.action === 'block-copy' ? 'copy' : 'move', errors: {} };
         this.focusNext = '[data-move-field="weekday"]';
     }
 
-    /** A field changed: its error goes (start and end share one). */
+    /**
+     * A field changed: its error goes (start and end share one).
+     * @param {{ target: { dataset: { moveField: keyof MoveValues }, value: string } }} event a field of the form (data-move-field)
+     */
     editMove(event) {
         const field = event.target.dataset.moveField;
-        const errors = { ...this.menu.errors };
+        // The form's fields are shown only in a block's menu (the casts).
+        const errors = { .../** @type {Menu} */ (this.menu).errors };
         delete errors[field === 'weekday' ? 'weekday' : 'times'];
-        this.menu = { ...this.menu, form: { ...this.menu.form, [field]: event.target.value }, errors };
+        this.menu = { .../** @type {Menu} */ (this.menu), form: { .../** @type {Menu} */ (this.menu).form, [field]: event.target.value }, errors };
     }
 
     /** The form's Save: refused in words by its field (TEACH-41), or sent as one change (TEACH-42). */
     saveMove() {
-        const { blockId, segKey, mode, form } = this.menu;
-        const b = this.blockById(blockId);
+        // Save is shown only in a block's menu, closed when its block goes (the casts).
+        const { blockId, segKey, mode, form } = /** @type {Menu} */ (this.menu);
+        const b = /** @type {UsualBlock} */ (this.blockById(blockId));
         const copy = mode === 'copy';
         const plan = this.plan(b, form, copy);
         if (!plan.ok) {
-            this.menu = { ...this.menu, errors: plan.errors };
+            // Still in the block's menu (the cast).
+            this.menu = { .../** @type {Menu} */ (this.menu), errors: plan.errors };
             this.focusNext = '[data-move-field][aria-invalid="true"]';
             return;
         }
@@ -441,18 +571,24 @@ export default class KvellTeacherWeek extends LightningElement {
 
     /** Close, Cancel or Escape: nothing is sent, and focus goes back to the block. */
     closeMenu() {
-        this.focusNext = `[data-seg-key="${this.menu.segKey}"]`;
+        // Close and Cancel are shown only in a block's menu (the cast).
+        this.focusNext = `[data-seg-key="${/** @type {Menu} */ (this.menu).segKey}"]`;
         this.menu = null;
     }
 
+    /** @param {KeyboardEvent} event */
     menuKey(event) {
         if (event.key === 'Escape') this.closeMenu();
     }
 
-    /** A cover block chosen: Remove asks first, above the week (ACT-18). */
+    /**
+     * A cover block chosen: Remove asks first, above the week (ACT-18).
+     * @param {{ currentTarget: { dataset: { coverId: Id, segKey: string } } }} event a cover block (data-cover-id, data-seg-key)
+     */
     askRemoveCover(event) {
         const { coverId, segKey } = event.currentTarget.dataset;
-        const data = this.input.data;
+        // A cover block is drawn only on a week shown, from the records (the cast).
+        const data = /** @type {Records} */ (this.input.data);
         const cover = (data.covers ?? []).find((c) => c.id === coverId);
         if (!cover) return;
         const words = data.words;
@@ -470,7 +606,8 @@ export default class KvellTeacherWeek extends LightningElement {
                 label,
                 button: 'Take out',
                 takeOut: cover,
-                pending: { teacher: this.view.name, absent: (data.teachers ?? []).find((t) => t.id === cover.standsInFor)?.name?.trim() || NO_NAME, on: ` on ${day}` }
+                // A week shown has the teacher's name (the cast, here and below).
+                pending: { teacher: /** @type {string} */ (this.view.name), absent: (data.teachers ?? []).find((t) => t.id === cover.standsInFor)?.name?.trim() || NO_NAME, on: ` on ${day}` }
             });
             this.status = '';
             this.focusNext = '[data-action="cover-remove"]';
@@ -481,7 +618,7 @@ export default class KvellTeacherWeek extends LightningElement {
             date: cover.date,
             label: `Remove this ${what}`,
             button: 'Remove',
-            pending: { teacher: this.view.name, room, on: ` on ${day}`, start: cover.start, end: cover.end }
+            pending: { teacher: /** @type {string} */ (this.view.name), room, on: ` on ${day}`, start: cover.start, end: cover.end }
         });
         this.status = '';
         this.focusNext = '[data-action="cover-remove"]';
@@ -489,11 +626,15 @@ export default class KvellTeacherWeek extends LightningElement {
 
     /** Keep sends nothing, and focus goes back to the cover block. */
     keepCover() {
-        this.focusNext = `[data-seg-key="${this.removing.segKey}"]`;
+        // Keep is shown only while a cover's Remove is asked, with what askRemoveCover gave it (the cast).
+        this.focusNext = `[data-seg-key="${/** @type {Removing} */ (this.removing).segKey}"]`;
         this.removing = NOT_ASKING;
     }
 
-    /** Escape on the Remove question answers Keep. */
+    /**
+     * Escape on the Remove question answers Keep.
+     * @param {KeyboardEvent} event
+     */
     coverKey(event) {
         if (escapeKeeps(event)) this.keepCover();
     }
@@ -503,20 +644,27 @@ export default class KvellTeacherWeek extends LightningElement {
      * in Salesforce's words. The block goes with the reload, so focus goes to its day's heading.
      */
     removeCover() {
-        const { id: coverId, date, pending, takeOut } = this.removing;
+        // Remove is shown only while a cover's Remove is asked, with what askRemoveCover gave it (the cast).
+        const { id: coverId, date, pending, takeOut } = /** @type {Removing} */ (this.removing);
         this.removing = NOT_ASKING;
         if (takeOut) {
             this.status = `Taking ${pending.teacher} out of ${pending.absent}'s place.`;
             this.focusNext = `.day-head[data-date="${date}"]`;
-            this.send(takeOutChange(this.input.data, takeOut), { what: 'takeOut', ...pending });
+            // A stand-in's cover is asked about with who is taken out of whose place (the cast).
+            this.send(takeOutChange(this.input.data, takeOut), { what: 'takeOut', .../** @type {TakeOutPending} */ (pending) });
             return;
         }
         this.status = `Removing ${pending.teacher}'s ${word('cover', this.input.data?.words)}.`;
         this.focusNext = `.day-head[data-date="${date}"]`;
-        this.send({ type: 'removeRecord', kind: 'cover', id: coverId }, { what: 'remove', ...pending });
+        // Any other cover is asked about with its teacher, place and times (the cast).
+        this.send({ type: 'removeRecord', kind: 'cover', id: coverId }, { what: 'remove', .../** @type {RemovePending} */ (pending) });
     }
 
-    /** A change sent with a token of its own (kvellSaveTracker), settled only by the answer to it (`saved`). */
+    /**
+     * A change sent with a token of its own (kvellSaveTracker), settled only by the answer to it (`saved`).
+     * @param {object} change
+     * @param {About} about
+     */
     send(change, about) {
         const out = track(this.saves, change, about, 'teacher-week');
         this.saves = out.saves;
@@ -537,7 +685,8 @@ export default class KvellTeacherWeek extends LightningElement {
     openAssign() {
         // Already open: the button goes to it, and keeps what was filled in.
         if (this.assigning) {
-            this.template.querySelector('[data-assign-field="date"]').focus();
+            // The template is this component's shadow root, and the form open has its day list (the casts).
+            /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-assign-field="date"]')).focus();
             return;
         }
         this.menu = null;
@@ -555,35 +704,50 @@ export default class KvellTeacherWeek extends LightningElement {
         this.focusNext = '[data-action="assign"]';
     }
 
+    /** @param {KeyboardEvent} event */
     assignKey(event) {
         if (escapeKeeps(event)) this.closeAssign();
     }
 
-    /** A field changed: its error goes (start and end share one). */
+    /**
+     * A field changed: its error goes (start and end share one).
+     * @param {{ target: { dataset: { assignField: 'date' | 'placeId' | 'start' | 'end' }, value: string } }} event a field of the form (data-assign-field)
+     */
     editAssign(event) {
         const field = event.target.dataset.assignField;
-        const errors = { ...this.assigning.errors };
+        // The form's fields are shown only while it is open (the cast, here and below).
+        const errors = { .../** @type {Assigning} */ (this.assigning).errors };
         delete errors[field === 'start' || field === 'end' ? 'times' : field];
         // A time box gives seconds in some browsers; Kvell's times are "HH:MM".
         const value = field === 'start' || field === 'end' ? event.target.value.slice(0, 5) : event.target.value;
-        this.assigning = { ...this.assigning, [field]: value, errors };
+        this.assigning = { .../** @type {Assigning} */ (this.assigning), [field]: value, errors };
     }
 
     /** Where a cover may be on `date`: the rooms open that day and the special programs running, in the order every screen shows them. */
+    /**
+     * @param {DateText} date
+     * @returns {{ id: Id, name: string }[]}
+     */
     placesOn(date) {
         const data = this.input.data;
         const { plan } = heldDay(data, date);
         return inPlaceOrder((plan?.rooms ?? []).filter((r) => r.hours), placesById(data)).map((r) => ({ id: r.roomId, name: placeName(data, r.roomId) }));
     }
 
-    /** Why the form can't be assigned yet, by field; {} when it can. */
+    /**
+     * Why the form can't be assigned yet, by field; {} when it can.
+     * @returns {AssignErrors}
+     */
     assignErrors() {
-        const { date, placeId, start, end } = this.assigning;
+        // Asked only from Assign, shown while the form is open (the cast).
+        const { date, placeId, start, end } = /** @type {Assigning} */ (this.assigning);
+        /** @type {AssignErrors} */
         const errors = {};
         if (!this.coverDays.some((c) => c.date === date)) errors.date = 'Choose a day.';
         else if (!placeId || !this.placesOn(date).some((p) => p.id === placeId)) errors.placeId = `Choose ${aWord('room', this.input.data?.words)}.`;
         const refused = checkTimes(start, end);
-        if (refused) errors.times = timeWords(refused);
+        // Every refusal checkTimes gives has its words (the cast).
+        if (refused) errors.times = /** @type {string} */ (timeWords(refused));
         return errors;
     }
 
@@ -591,17 +755,23 @@ export default class KvellTeacherWeek extends LightningElement {
     get assignView() {
         const form = this.assigning;
         if (!form || !this.view.canRecordAbsence) return null;
-        const data = this.input.data;
+        // Assign as cover is offered only on a week shown, from the records (the cast).
+        const data = /** @type {Records} */ (this.input.data);
         const words = data.words;
+        /** @type {(field: keyof AssignErrors) => string} */
         const error = (field) => form.errors[field] ?? '';
+        /** @type {(value: string, label: string, chosen: string) => { key: string, value: string, label: string, selected: boolean }} */
         const option = (value, label, chosen) => ({ key: value || 'none', value, label, selected: value === chosen });
+        /** @type {string[]} */
         let facts = [];
+        /** @type {string[]} */
         let warnings = [];
         const cover = this.coverDays.some((c) => c.date === form.date) ? coverFor(data, form.date, form.placeId, form.start, form.end) : null;
         if (cover && !cover.refused) {
             const mine = cover.options.filter((o) => o.teacherId === this.input.teacherId);
             const [{ options: [o] } = { options: [] }] = groupCoverOptions(mine);
             if (o) {
+                /** @type {(id: Id | null | undefined) => string} */
                 const name = (id) => placeName(data, id);
                 const here = word(placesById(data).get(form.placeId)?.kind === 'program' ? 'program' : 'room', words);
                 facts = factLines(o.facts, o.partial, words, { name, here });
@@ -640,17 +810,19 @@ export default class KvellTeacherWeek extends LightningElement {
         if (waiting(this.saves, { what: 'cover' })) return;
         const errors = this.assignErrors();
         if (Object.keys(errors).length) {
-            this.assigning = { ...this.assigning, errors };
+            // Assign is shown only while the form is open (the cast, here and below).
+            this.assigning = { .../** @type {Assigning} */ (this.assigning), errors };
             this.focusNext = '[data-assign-field][aria-invalid="true"]';
             return;
         }
         const data = this.input.data;
         const { teacherId } = this.input;
-        const { date, placeId, start, end } = this.assigning;
+        const { date, placeId, start, end } = /** @type {Assigning} */ (this.assigning);
         this.status = 'Saving…';
         this.send(
             { type: 'addCover', cover: { teacherId, date, start, end, ...coverPlaceFields(data, placeId) } },
-            { what: 'cover', teacher: this.view.name, place: placeName(data, placeId), date, start, end, form: this.assigning }
+            // A week shown has the teacher's name (the cast).
+            { what: 'cover', teacher: /** @type {string} */ (this.view.name), place: placeName(data, placeId), date, start, end, form: /** @type {Assigning} */ (this.assigning) }
         );
     }
 
@@ -663,18 +835,30 @@ export default class KvellTeacherWeek extends LightningElement {
     get messages() {
         const { data, teacherId, today, offset } = this.input;
         const words = data?.words;
-        const first = addDays(today, 1 - weekdayOf(today) + 7 * offset);
-        const inWeek = (date) => Boolean(date) && date >= first && date <= addDays(first, 6);
+        // Their messages are shown only on a week shown, which is drawn from today (the casts).
+        const first = addDays(/** @type {DateText} */ (today), 1 - weekdayOf(/** @type {DateText} */ (today)) + 7 * offset);
+        /** @type {(date: DateText | null | undefined) => boolean} */
+        // Boolean(date) checked there is one (it doesn't narrow) (the casts).
+        const inWeek = (date) => Boolean(date) && /** @type {DateText} */ (date) >= first && /** @type {DateText} */ (date) <= addDays(first, 6);
+        /**
+         * Looked up by a message's status, a restricted picklist (draft, sent, failed, discarded), so never
+         * by a name every object has.
+         * @type {Readonly<Record<string, string>>}
+         */
         const tags = { draft: 'Waiting', sent: 'Sent', failed: 'Failed' };
-        const about = (m) => m.date ?? (m.status === 'draft' ? today : sentOn(m.sentAt, data.center?.timeZone));
+        // Asked only of the records' messages, so there are records, and a week shown has today (the casts).
+        /** @type {(m: Message) => DateText} */
+        const about = (m) => m.date ?? (m.status === 'draft' ? /** @type {DateText} */ (today) : sentOn(m.sentAt, /** @type {Records} */ (data).center?.timeZone));
         return (data?.messages ?? [])
-            .filter((m) => m.teacherId === teacherId && tags[m.status] && inWeek(about(m)))
+            // A message with no status finds no tag, as one with a status Kvell doesn't list (the cast).
+            .filter((m) => m.teacherId === teacherId && tags[/** @type {string} */ (m.status)] && inWeek(about(m)))
             .sort((a, b) => about(a).localeCompare(about(b)) || a.id.localeCompare(b.id))
             .map((m) => ({
                 id: m.id,
                 subject: m.subject?.trim() || Word('message', words),
                 about: m.date ? longDate(m.date) : 'No date',
-                tag: tags[m.status],
+                // Kept above only with a tag (the cast).
+                tag: tags[/** @type {string} */ (m.status)],
                 tagClass: m.status === 'failed' ? 'kv-tag kv-tag_problem' : 'kv-tag'
             }));
     }
@@ -687,6 +871,7 @@ export default class KvellTeacherWeek extends LightningElement {
         return Word('messages', this.input.data?.words);
     }
 
+    /** @param {{ currentTarget: { dataset: { messageId: Id } } }} event a message (data-message-id) */
     openMessage(event) {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend', messageId: event.currentTarget.dataset.messageId } }));
     }
@@ -712,7 +897,10 @@ export default class KvellTeacherWeek extends LightningElement {
         this.asking = false;
     }
 
-    /** Escape on the Make inactive question cancels it, as Cancel does. */
+    /**
+     * Escape on the Make inactive question cancels it, as Cancel does.
+     * @param {KeyboardEvent} event
+     */
     inactiveKey(event) {
         if (escapeKeeps(event)) this.cancelInactive();
     }
@@ -732,14 +920,21 @@ export default class KvellTeacherWeek extends LightningElement {
         this.dispatchEvent(new CustomEvent('navigate', { detail }));
     }
 
+    /** @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's heading (data-date) */
     openDay(event) {
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date } }));
     }
 }
 
-/** The day a message went, on the center's clock; '' when that can't be told. */
+/**
+ * The day a message went, on the center's clock; '' when that can't be told.
+ * @param {string | null | undefined} sentAt
+ * @param {string | null | undefined} timeZone
+ * @returns {DateText}
+ */
 function sentOn(sentAt, timeZone) {
-    const at = Date.parse(sentAt);
+    // A message not sent has no time, which reads as NaN, said as '' below (the cast).
+    const at = Date.parse(/** @type {string} */ (sentAt));
     if (Number.isNaN(at)) return '';
     try {
         return todayIn(timeZone, at);
@@ -748,20 +943,35 @@ function sentOn(sentAt, timeZone) {
     }
 }
 
+/**
+ * @param {{ name?: string } | null | undefined} record
+ * @returns {string}
+ */
 function nameOf(record) {
     return record?.name?.trim() || NO_NAME;
 }
 
-/** Where the teacher is in one stretch, shown and said in the center's words, as every screen says it (kvellWhere). */
+/**
+ * Where the teacher is in one stretch, shown and said in the center's words, as every screen says it (kvellWhere).
+ * @param {Seg} seg
+ * @param {CenterWords} words
+ * @param {Map<Id, Place>} roomsById
+ */
 function placeOf(seg, words, roomsById) {
     // TEACH-54: time in a special program is named for it, and said to be one.
-    return whereWords(seg, words, { name: (id) => nameOf(roomsById.get(id)), isProgram: (id) => roomsById.get(id)?.kind === 'program' });
+    // whereWords only reads the stretch; a place with no id finds nothing in the map (the casts).
+    return whereWords(/** @type {Where} */ (seg), words, { name: (id) => nameOf(roomsById.get(/** @type {Id} */ (id))), isProgram: (id) => roomsById.get(/** @type {Id} */ (id))?.kind === 'program' });
 }
 
 /**
  * The usual block a stretch of the teacher's day comes from: theirs, repeating onto that date (R36),
  * of the stretch's kind (and room), holding the stretch's start; null for a cover, an
  * absence, a double-booking or time in no block.
+ * @param {Seg} seg
+ * @param {Records} data
+ * @param {Id | undefined} teacherId
+ * @param {DateText} date
+ * @returns {UsualBlock | null}
  */
 function usualBlockOf(seg, data, teacherId, date) {
     if (seg.coverId || !USUAL_PLACES.includes(seg.place)) return null;
@@ -771,7 +981,14 @@ function usualBlockOf(seg, data, teacherId, date) {
         && !checkTimes(b.start, b.end) && toMinutes(b.start) <= at && at < toMinutes(b.end)) ?? null;
 }
 
-/** A problem the coverage rules found for this teacher, in the center's words; null for any other kind. */
+/**
+ * A problem the coverage rules found for this teacher, in the center's words; null for any other kind.
+ * @param {(Problem | Frozen<Problem>) & ProblemNames} p
+ * @param {Records} data
+ * @param {CenterWords} words
+ * @param {Map<Id, Place>} roomsById
+ * @returns {string | null}
+ */
 function problemText(p, data, words, roomsById) {
     const schedule = word('usualSchedule', words);
     // R39 (TEACH-64): an absence with only one of its two times, said on the day it counts.
@@ -780,26 +997,33 @@ function problemText(p, data, words, roomsById) {
     // SHOW-130: a cover naming a special program on a day it doesn't run, or naming a room too, staffs nothing.
     if (p.kind === 'programNotRunning' || p.kind === 'twoPlaces') {
         const cover = (data.covers ?? []).find((c) => c.id === (p.coverId ?? p.recordId));
-        const program = nameOf(roomsById.get(cover?.programId));
+        // A cover not found, or naming no program or room, finds nothing in the map (the casts).
+        const program = nameOf(roomsById.get(/** @type {Id} */ (cover?.programId)));
         return p.kind === 'twoPlaces'
-            ? `Their ${word('cover', words)} names both ${nameOf(roomsById.get(cover?.roomId))} and ${program}, so it doesn't count.`
+            ? `Their ${word('cover', words)} names both ${nameOf(roomsById.get(/** @type {Id} */ (cover?.roomId)))} and ${program}, so it doesn't count.`
             : `Their ${word('cover', words)} in ${program} doesn't count: the ${word('program', words)} doesn't run that day.`;
     }
     // TEACH-62 (D163): a block once set to every 2, 3 or 4 weeks counts on no day until it is changed.
     if (p.kind === 'badRepeat') {
-        const block = (data.usualBlocks ?? []).find((b) => b.id === p.recordId);
+        // The rules found the block the problem names in the records (the cast).
+        const block = /** @type {UsualBlock} */ ((data.usualBlocks ?? []).find((b) => b.id === p.recordId));
         const every = everyFewWeeks(block);
         return every ? `A block of their ${schedule} repeats every ${every} weeks, which Kvell no longer does, so it isn't counted. Change it to every week or chosen dates in ${Word('teachers', words)}.` : null;
     }
     if (p.kind !== 'inactiveRoom') return null;
-    const record = (p.recordKind === 'cover' ? data.covers : data.usualBlocks).find((r) => r.id === p.recordId);
-    const room = roomsById.get(record.roomId);
+    // The rules found the record the problem names in the list it names, so the list and the record are
+    // there (the casts); a record naming no room finds nothing in the map.
+    const record = /** @type {Cover | UsualBlock} */ (/** @type {(Cover | UsualBlock)[]} */ (p.recordKind === 'cover' ? data.covers : data.usualBlocks).find((r) => r.id === p.recordId));
+    const room = roomsById.get(/** @type {Id} */ (record.roomId));
     const what = p.recordKind === 'cover' ? word('cover', words) : schedule;
     if (!room) return `The ${word('room', words)} their ${what} names isn't on the list, so it doesn't count.`;
     return `${nameOf(room)} is inactive, so their ${what} there doesn't count.`;
 }
 
-/** Everything the template draws, from the inputs. */
+/**
+ * Everything the template draws, from the inputs.
+ * @param {Input} input
+ */
 export function buildWeek({ data, today, teacherId, offset }) {
     if (!data || !today) return { ready: false };
     const words = data.words;
@@ -819,35 +1043,43 @@ export function buildWeek({ data, today, teacherId, offset }) {
     const open = weekDays(data.center);
     // TEACH-55: a day the center doesn't open is shown too when this teacher covers a special program
     // running on it (R30), so a Saturday program is on their week.
+    /** @type {(weekday: number) => boolean} */
     const inProgram = (weekday) => {
         const { plan } = heldDay(data, addDays(weekStart, weekday - 1));
-        return Boolean(plan) && dayStatus(plan) === 'programsOnly' && (plan.teachers.find((t) => t.teacherId === teacherId)?.segments.length ?? 0) > 0;
+        // Boolean(plan) checked there is one (it doesn't narrow) (the casts).
+        return Boolean(plan) && dayStatus(/** @type {Frozen<DayPlan>} */ (plan)) === 'programsOnly' && (/** @type {Frozen<DayPlan>} */ (plan).teachers.find((t) => t.teacherId === teacherId)?.segments.length ?? 0) > 0;
     };
     const weekdays = [1, 2, 3, 4, 5, 6, 7].filter((weekday) => open.includes(weekday) || inProgram(weekday));
 
-    const days = weekdays.map((weekday) => {
+    const days = weekdays.map(/** @returns {Day} */ (weekday) => {
         const date = addDays(weekStart, weekday - 1);
+        /** @type {Day} */
         const day = { weekday, date, state: 'open', segments: [], hours: null };
         const held = heldDay(data, date);
         if (held.status !== 'planned') return { ...day, state: held.status, held };
-        const { plan } = held;
+        // A planned day has its plan (the cast).
+        const { plan } = /** @type {{ plan: Frozen<DayPlan> }} */ (held);
         const mine = plan.teachers.find((t) => t.teacherId === teacherId);
         // A closed day stays closed for moving blocks (TEACH-41); with this teacher in a special program
         // that day, their time there is still drawn (TEACH-55).
         const status = dayStatus(plan);
         if (status === 'closed' || (status === 'programsOnly' && !mine?.segments.length)) return { ...day, state: 'closed' };
-        if (status === 'programsOnly') return { ...day, state: 'closed', programs: true, hours: plan.hours, segments: mine.segments, problems: [] };
-        const problems = plan.problems
-            .filter((p) => problemSubjects(p, data).teacherIds.includes(teacherId))
+        // The plan has every teacher in the records (plan.rs), so this one, found above (the casts, here and
+        // below); with none of their stretches that day, it returned above.
+        if (status === 'programsOnly') return { ...day, state: 'closed', programs: true, hours: plan.hours, segments: /** @type {PlannedTeacher} */ (mine).segments, problems: [] };
+        // The texts kept are those Boolean finds, never null (the cast).
+        const problems = /** @type {string[]} */ (plan.problems
+            .filter((p) => problemSubjects(p, data).teacherIds.includes(/** @type {Id} */ (teacherId)))
             .map((p) => problemText(p, data, words, roomsById))
-            .filter(Boolean);
-        return { ...day, hours: plan.hours, segments: mine.segments, problems: [...new Set(problems)] };
+            .filter(Boolean));
+        return { ...day, hours: plan.hours, segments: /** @type {Frozen<PlannedTeacher>} */ (mine).segments, problems: [...new Set(problems)] };
     });
 
     // The span to draw: the center's hours on any open day, stretched to show the teacher working
     // outside them; absences don't stretch it (a whole-day absence runs midnight to midnight).
     let start = Infinity;
     let end = -Infinity;
+    /** @type {(from: TimeText, to: TimeText) => void} */
     const take = (from, to) => {
         start = Math.min(start, toMinutes(from));
         end = Math.max(end, toMinutes(to));
@@ -859,11 +1091,13 @@ export function buildWeek({ data, today, teacherId, offset }) {
     if (start === Infinity) take(...DEFAULT_HOURS);
     const range = { start: Math.floor(start / 60) * 60, end: Math.ceil(end / 60) * 60 };
     const height = (range.end - range.start) * PX_PER_MINUTE;
+    /** @type {(from: number, to: number) => string} */
     const at = (from, to) => `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px`;
 
     const columns = days.map((day) => {
         const fullDate = longDate(day.date);
         const isToday = day.date === today;
+        /** @type {Column} */
         const column = {
             key: day.date,
             date: day.date,
@@ -886,6 +1120,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             // grey of closed time (in the body, so a long heading never widens the days' heads).
             note: day.programs ? Word('closedDay', words) : ''
         };
+        /** @type {(kind: string, text: string) => void} */
         const whole = (kind, text) => {
             column.segments.push({ key: `${day.date}-${kind}`, className: `seg seg_whole kv-mark-${kind === 'notLoaded' ? 'unknown' : 'closed'}`, style: at(range.start, range.end), label: text, said: `${fullDate}: ${text}` });
         };
@@ -899,9 +1134,11 @@ export function buildWeek({ data, today, teacherId, offset }) {
         else if (day.state === 'unworkable') whole('unworkable', unworkableText(undefined, day.held));
         else {
             // Before opening and after closing: the grey of closed time, as on the grid and a room's week (U13).
-            const open = Math.max(toMinutes(day.hours.open), range.start);
-            const close = Math.min(toMinutes(day.hours.close), range.end);
+            // An open day has its hours (the casts).
+            const open = Math.max(toMinutes(/** @type {Hours} */ (day.hours).open), range.start);
+            const close = Math.min(toMinutes(/** @type {Hours} */ (day.hours).close), range.end);
             // Grey alone, no word printed in it, as on the grid (D103).
+            /** @type {(key: string, from: number, to: number) => Bar} */
             const band = (key, from, to) => ({ key: `${day.date}-${key}`, className: 'seg kv-mark-closed', style: at(from, to), hidden: true, label: '' });
             if (open > range.start) column.segments.push(band('before', range.start, open));
             if (close < range.end) column.segments.push(band('after', close, range.end));
@@ -938,7 +1175,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
     const marks = hourMarks(range);
     // The headings and the days are two grids: the same least width keeps them in line when they scroll.
     const columnsTemplate = `grid-template-columns:64px repeat(${columns.length}, minmax(120px, 1fr));min-width:${64 + columns.length * 120}px`;
-    const role = ROLES.includes(teacher.role) ? Word(teacher.role, words) : teacher.role ? String(teacher.role) : 'No role';
+    // A missing role is in no list, so includes says false (the casts).
+    const role = ROLES.includes(/** @type {string} */ (teacher.role)) ? Word(/** @type {string} */ (teacher.role), words) : teacher.role ? String(teacher.role) : 'No role';
     const facts = [role];
     // "qualified as lead" only when the role isn't lead, as the Teachers list says it (TEACH-1, U17).
     if (teacher.qualifiedLead && teacher.role !== 'lead') facts.push(`qualified as ${word('lead', words)}`);
