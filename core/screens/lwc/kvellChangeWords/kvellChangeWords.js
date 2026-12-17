@@ -26,7 +26,7 @@ import { placeName, coverPlaceId } from 'c/coveragePlaces';
  *   [field: string]: unknown }} Fields a record's fields, as sent or as held
  * @typedef {{ type?: string, kind: string, id?: Id, record?: Fields, from?: From }} Part one saveRecord or removeRecord (recordName is also asked of a bare { kind })
  * @typedef {{ type?: string, changes?: Change[], how?: string, kind?: string, id?: Id, record?: Fields, from?: From, cover?: Fields, standIn?: Fields,
- *   teacherId?: Id, standsInFor?: Id, date?: DateText, ids?: Id[], add?: { name: string }, remove?: { name: string }, everyone?: boolean,
+ *   teacherId?: Id, standsInFor?: Id, date?: DateText, ids?: Id[], add?: { id: Id, name: string }, remove?: { id: Id, name: string }, everyone?: boolean,
  *   written?: boolean, name?: unknown, teacherIds?: Id[], startDate?: DateText }} Change a change from a screen, in the screens' words
  * @typedef {{ label: string, area: string, action: string }} Described a change as the history and Undo name it
  * @typedef {{ byId?: Id, by?: string | null, area: string, action: string }} Entry a history entry (`by` null when the door or Salesforce has no name)
