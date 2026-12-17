@@ -5,12 +5,12 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 
 | Object | Holds | Parent |
 |---|---|---|
-| `Kvell_Center__c` | A location (D119): hours, open weekdays, words (JSON), absence reasons (one per line), the channels it sends messages by (`Channels__c`, separated by semicolons) and its default channel, the first setup's items marked done (`Setup_Done__c`, keys separated by semicolons, SETUP-106) | none |
+| `Kvell_Center__c` | A location (D119): hours, open weekdays, words (JSON), absence reasons (one per line), the channels it sends messages by (`Channels__c`, separated by semicolons) and its default channel, Kvell's own email address (`Kvell_Email__c`, text up to 255 characters: where admins forward a teacher's email, shown on Time off, ACCESS-36, LEAVE-61), the first setup's items marked done (`Setup_Done__c`, keys separated by semicolons, SETUP-106) | none |
 | `Kvell_Age_Group__c` | Children per teacher, nap children per teacher | Location |
 | `Kvell_Room__c` | Display order, active, child count (upper limit), nap start and end | Location |
 | `Kvell_Room_Age_Group__c` | One age group of a room (several allowed, strictest wins) | Room |
 | `Kvell_Daily_Count__c` | A room's count for one date, and its source | Room |
-| `Kvell_Teacher__c` | Role, active, email, mobile, preferred channel | Location |
+| `Kvell_Teacher__c` | Role, qualified as lead, active, email, mobile, preferred channel | Location |
 | `Kvell_Usual_Block__c` | Kind (room, break, planning, on shift, available), room, weekday, start, end, effective from and until, repeats (every week or on chosen dates; every 2, 3 or 4 weeks kept only as no longer used, D163), dates | Teacher |
 | `Kvell_Absence__c` | Date, start and end (both blank = whole day), reason | Teacher |
 | `Kvell_Cover__c` | Room or special program (exactly one), date, start, end, stands in for (a teacher, for a whole-day stand-in, R38, or one shift of it, R40) | Teacher |
@@ -203,11 +203,11 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 
 | Key | Each record |
 |---|---|
-| `center` | `openTime`, `closeTime`, `openWeekdays` (list), `timeZone`, `specialDays`: `{ id, date, label, closed, openTime, closeTime, repeatUntil, skippedDates, fromCalendar, roomIds }` (`fromCalendar`: the mark of the school-calendar event the day was added from, null when added by hand; not read by the rules, D158), `leadRequired` (true turns on the lead check, R13a; off by default, D74; Kvell has no setting for it, D135), `setupDone` (list): the first setup's items marked done, by key (SETUP-106; not read by the rules; for the screens), `channels` (list) and `defaultChannel`: how the center sends messages, and the one used when a teacher's own isn't set up (D29, R19; not read by the rules; for messages) |
+| `center` | `openTime`, `closeTime`, `openWeekdays` (list), `timeZone`, `specialDays`: `{ id, date, label, closed, openTime, closeTime, repeatUntil, skippedDates, fromCalendar, roomIds }` (`fromCalendar`: the mark of the school-calendar event the day was added from, null when added by hand; not read by the rules, D158), `leadRequired` (true turns on the lead check, R13a; off by default, D74; Kvell has no setting for it, D135), `setupDone` (list): the first setup's items marked done, by key (SETUP-106; not read by the rules; for the screens), `channels` (list) and `defaultChannel`: how the center sends messages, and the one used when a teacher's own isn't set up (D29, R19; not read by the rules; for messages), `kvellEmail`: Kvell's own email address (`Kvell_Email__c`), where admins forward a teacher's email; text, or nothing when blank, and written as null when emptied (ACCESS-36, LEAVE-61; not read by the rules; for the screens) |
 | `ageGroups` | `{ id, name, childrenPerTeacher, napChildrenPerTeacher }` |
 | `rooms` | `{ id, name, displayOrder, active, childCount, napStart, napEnd, ageGroupIds }` |
 | `dailyCounts` | `{ id, roomId, date, count, source }` |
-| `teachers` | `{ id, name, role: 'lead' / 'assistant' / 'float' / 'substitute' / 'admin', active }`; `preferredChannel`: the channel the teacher's messages go by (D29, R19; not read by the rules; for messages) |
+| `teachers` | `{ id, name, role: 'lead' / 'assistant' / 'float' / 'substitute' / 'admin', active }`; `qualifiedLead`: qualified as lead, apart from the role (`Qualified_As_Lead__c`, D74, TEACH-1; not read by the rules; for the screens); `email` and `mobile`: how the teacher is reached (not read by the rules; for messages); `preferredChannel`: the channel the teacher's messages go by (D29, R19; not read by the rules; for messages) |
 | `usualBlocks` | `{ id, teacherId, kind: 'room' / 'break' / 'planning' / 'onShift' / 'available', roomId, weekday (null on chosen dates), start, end, effectiveFrom, effectiveUntil, repeats: 'weekly' / 'dates', dates }` (R36, R37; a block saved under D154 may still read 'every2' / 'every3' / 'every4', which never applies, DATA-46) |
 | `absences` | `{ id, teacherId, date, start, end, reason, requestId }` (both times blank = whole day; the rules never read the reason; `requestId`: the request whose Accept recorded it, LEAVE-27, not read by the rules) |
 | `covers` | `{ id, teacherId, roomId, date, start, end }`, or `programId` in place of `roomId` for a cover of a special program (R29); `standsInFor`, the absent teacher whose place a whole-day stand-in takes (R38) |
