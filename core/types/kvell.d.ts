@@ -106,6 +106,8 @@ export interface Teacher {
     id: Id;
     name?: string;
     role?: Role | string;
+    /** Qualified as lead, apart from the role (D74, TEACH-1; Qualified_As_Lead__c, as kvellRecords reads it; screens only). */
+    qualifiedLead?: boolean;
     /** Missing means active. */
     active?: boolean;
     inactiveFrom?: DateText | null;

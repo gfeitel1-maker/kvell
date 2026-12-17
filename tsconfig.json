@@ -269,6 +269,7 @@
         "core/screens/lwc/kvellTimeOffForm/kvellTimeOffForm.js",
         "core/screens/lwc/kvellCoverSession/kvellCoverSession.js",
         "core/screens/lwc/kvellTeacherDay/kvellTeacherDay.js",
+        "core/screens/lwc/kvellTeacherWeek/kvellTeacherWeek.js",
         "core/screens/lwc/kvellSearch/kvellSearch.js",
         "core/screens/lwc/kvellPrintDay/kvellPrintDay.js",
         "core/screens/lwc/kvellRoomWeek/kvellRoomWeek.js",
