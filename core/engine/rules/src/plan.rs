@@ -42,7 +42,7 @@ pub struct Room {
     pub active: bool,
 }
 
-struct Block {
+struct UsualBlock {
     rec: Value,
     never_applies: bool,
 }
@@ -59,7 +59,7 @@ pub struct Cover {
 
 /// R27: a special program running on the day planned.
 #[derive(Clone)]
-pub struct Entry {
+pub struct RunningProgram {
     pub id: Value,
     pub program_day_id: Value,
     pub program: Value,
@@ -86,7 +86,7 @@ pub struct Ctx {
     pub rooms_by_id: KeyMap<usize>,
     pub teachers: Vec<Teacher>,
     teachers_by_id: KeyMap<usize>,
-    all_blocks: Vec<Block>,
+    all_blocks: Vec<UsualBlock>,
     usual_blocks: Vec<usize>,
     blocks_by_teacher: KeyMap<Vec<usize>>,
     pub absences: Vec<Value>,
@@ -98,7 +98,7 @@ pub struct Ctx {
     room_usual: KeyMap<(i32, i32)>,
     span: (i32, i32),
     programs_by_id: KeyMap<Value>,
-    pub running: Vec<Entry>,
+    pub running: Vec<RunningProgram>,
     pub running_by_id: KeyMap<usize>,
     /// R39: each teacher's shifts that day, in minutes, and whether they are covers standing in for
     /// shifts (a teacher no usual block places that day), each cover alone.
@@ -107,7 +107,7 @@ pub struct Ctx {
 
 /// Where a teacher is in one slot.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Kind {
+pub enum WhereKind {
     None,
     Absent,
     Break,
@@ -117,49 +117,49 @@ pub enum Kind {
     Conflict,
 }
 
-impl Kind {
+impl WhereKind {
     pub fn name(&self) -> &'static str {
         match self {
-            Kind::None => "none",
-            Kind::Absent => "absent",
-            Kind::Break => "break",
-            Kind::Planning => "planning",
-            Kind::OnShift => "onShift",
-            Kind::Room => "room",
-            Kind::Conflict => "conflict",
+            WhereKind::None => "none",
+            WhereKind::Absent => "absent",
+            WhereKind::Break => "break",
+            WhereKind::Planning => "planning",
+            WhereKind::OnShift => "onShift",
+            WhereKind::Room => "room",
+            WhereKind::Conflict => "conflict",
         }
     }
     fn breakish(&self) -> bool {
-        matches!(self, Kind::Break | Kind::Planning)
+        matches!(self, WhereKind::Break | WhereKind::Planning)
     }
 }
 
 #[derive(Clone, Debug)]
-pub struct Place {
-    pub kind: Kind,
-    pub room_id: Value,
+pub struct Whereabouts {
+    pub kind: WhereKind,
+    pub place_id: Value,
     pub room_ids: Option<Vec<Value>>,
     pub cover_id: Value,
     pub cover_ids: Option<Vec<Value>>,
     /// R13: where the teacher would be without the cover.
-    pub usual: Option<Box<Place>>,
+    pub usual: Option<Box<Whereabouts>>,
 }
 
-impl Place {
-    fn of(kind: Kind) -> Place {
-        Place {
+impl Whereabouts {
+    fn of(kind: WhereKind) -> Whereabouts {
+        Whereabouts {
             kind,
-            room_id: Value::Undefined,
+            place_id: Value::Undefined,
             room_ids: None,
             cover_id: Value::Undefined,
             cover_ids: None,
             usual: None,
         }
     }
-    fn room(room_id: Value) -> Place {
-        Place {
-            room_id,
-            ..Place::of(Kind::Room)
+    fn room(place_id: Value) -> Whereabouts {
+        Whereabouts {
+            place_id,
+            ..Whereabouts::of(WhereKind::Room)
         }
     }
 }
@@ -176,7 +176,7 @@ pub struct Segment {
 }
 
 /// A room or running program as judged for the day.
-pub struct Assessed {
+pub struct JudgedPlace {
     pub id: Value,
     /// R27: the running program's place in `ctx.running`, for a program.
     pub entry: Option<usize>,
@@ -190,17 +190,17 @@ pub struct Assessed {
 /// The day planned, and the working behind it that cover and stand-ins ask about.
 pub struct Work {
     pub ctx: Ctx,
-    pub locations: Vec<Vec<Place>>,
-    pub rooms: Vec<Assessed>,
+    pub whereabouts: Vec<Vec<Whereabouts>>,
+    pub places: Vec<JudgedPlace>,
     pub segments: Vec<Vec<Segment>>,
     pub plan: Value,
 }
 
 impl Work {
     /// The rooms and programs judged, by id (a later one with the same id wins, as the plan's lookups do).
-    pub fn rooms_by_id(&self) -> KeyMap<usize> {
+    pub fn places_by_id(&self) -> KeyMap<usize> {
         let mut m = KeyMap::new();
-        for (i, r) in self.rooms.iter().enumerate() {
+        for (i, r) in self.places.iter().enumerate() {
             m.set(r.id.clone(), i);
         }
         m
@@ -252,29 +252,29 @@ pub fn plan_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Val
 /// The day planned, with its working.
 pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work> {
     let mut ctx = prepare(data, date, order)?;
-    let mut locations = Vec::with_capacity(ctx.teachers.len());
+    let mut whereabouts = Vec::with_capacity(ctx.teachers.len());
     for i in 0..ctx.teachers.len() {
         let slots = locate_teacher(&mut ctx, i)?;
-        locations.push(slots);
+        whereabouts.push(slots);
     }
-    let tally = tally_rooms(&ctx, &locations);
+    let tally = tally_places(&ctx, &whereabouts);
     // R30: a closed day with a special program running holds only the programs; the rooms stay closed.
     let programs_only = ctx.closed && !ctx.running.is_empty();
-    let mut rooms = Vec::new();
+    let mut places = Vec::new();
     if !programs_only {
         for i in 0..ctx.rooms.len() {
             if ctx.rooms[i].active {
                 let t = tally.get(&ctx.rooms[i].id).cloned().unwrap_or_default();
-                rooms.push(assess_room(&mut ctx, i, t)?);
+                places.push(assess_room(&mut ctx, i, t)?);
             }
         }
     }
     // R27: each special program running that day comes after the rooms.
     for i in 0..ctx.running.len() {
         let t = tally.get(&ctx.running[i].id).cloned().unwrap_or_default();
-        rooms.push(assess_program(&mut ctx, i, t));
+        places.push(assess_program(&mut ctx, i, t));
     }
-    not_needed_covers(&mut ctx, &rooms, &locations)?;
+    not_needed_covers(&mut ctx, &places, &whereabouts)?;
     let hours = if ctx.closed {
         if programs_only {
             program_span(&ctx)
@@ -284,11 +284,11 @@ pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work
     } else {
         day_hours(&ctx)
     };
-    let mut public = Vec::with_capacity(rooms.len());
-    for r in &rooms {
+    let mut public = Vec::with_capacity(places.len());
+    for r in &places {
         public.push(public_room(r, &ctx)?);
     }
-    let segments: Vec<Vec<Segment>> = locations.iter().map(|slots| segments_of(slots)).collect();
+    let segments: Vec<Vec<Segment>> = whereabouts.iter().map(|slots| segments_of(slots)).collect();
     let mut teachers = Vec::with_capacity(ctx.teachers.len());
     for (i, t) in ctx.teachers.iter().enumerate() {
         teachers.push(record(vec![
@@ -313,8 +313,8 @@ pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work
     plan.set("problems", list(sort_problems(&ctx.problems.list)));
     Ok(Work {
         ctx,
-        locations,
-        rooms,
+        whereabouts,
+        places,
         segments,
         plan: Value::Object(Rc::new(plan)),
     })
@@ -464,9 +464,9 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         }
         sort_records(&list(mine))
     };
-    let all_blocks: Vec<Block> = sort_records(&data.get("usualBlocks").or_else(list(vec![])))?
+    let all_blocks: Vec<UsualBlock> = sort_records(&data.get("usualBlocks").or_else(list(vec![])))?
         .into_iter()
-        .map(|rec| Block {
+        .map(|rec| UsualBlock {
             rec,
             never_applies: false,
         })
@@ -638,7 +638,7 @@ fn prepare_program_days(ctx: &mut Ctx, data: &Value, order: &dyn TextOrder) -> A
             },
         );
         running_ids.add(pid.clone());
-        ctx.running.push(Entry {
+        ctx.running.push(RunningProgram {
             id: pid,
             program_day_id: d.get("id"),
             name: program.get("name"),
@@ -1253,10 +1253,10 @@ pub fn shifts_are_covers(ctx: &Ctx, teacher_id: &Value) -> bool {
 }
 
 /// The stretches of a teacher's day where they are placed, in minutes.
-fn placed_stretches(slots: &[Place]) -> Vec<(i32, i32)> {
+fn placed_stretches(slots: &[Whereabouts]) -> Vec<(i32, i32)> {
     let mut out: Vec<(i32, i32)> = Vec::new();
     for (i, place) in slots.iter().enumerate() {
-        if place.kind == Kind::None {
+        if place.kind == WhereKind::None {
             continue;
         }
         let (from, to) = (i as i32 * SLOT_MINUTES, (i as i32 + 1) * SLOT_MINUTES);
@@ -1486,8 +1486,8 @@ pub fn usual_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
 }
 
 /// One teacher's place in every slot of the day.
-fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
-    let mut slots = vec![Place::of(Kind::None); SLOTS];
+fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>> {
+    let mut slots = vec![Whereabouts::of(WhereKind::None); SLOTS];
     let teacher_id = ctx.teachers[t].id.clone();
     let active = ctx.teachers[t].active;
     let mut covers: Vec<usize> = (0..ctx.covers.len())
@@ -1722,25 +1722,25 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Place>> {
                     ("coverId", cover_id),
                 ]);
             }
-            *slot = Place::of(Kind::Absent);
+            *slot = Whereabouts::of(WhereKind::Absent);
         }
     }
     merge_slot_problems(ctx, &teacher_id, &slots);
     Ok(slots)
 }
 
-fn usual_place(ctx: &mut Ctx, teacher_id: &Value, blocks: &[usize], slot: usize) -> Place {
+fn usual_place(ctx: &mut Ctx, teacher_id: &Value, blocks: &[usize], slot: usize) -> Whereabouts {
     if blocks.is_empty() {
-        return Place::of(Kind::None);
+        return Whereabouts::of(WhereKind::None);
     }
     // Breaks and planning are slices cut out of room time; they win where they overlap.
     for &b in blocks {
         let kind = ctx.all_blocks[b].rec.get("kind");
         if kind.is("break") {
-            return Place::of(Kind::Break);
+            return Whereabouts::of(WhereKind::Break);
         }
         if kind.is("planning") {
-            return Place::of(Kind::Planning);
+            return Whereabouts::of(WhereKind::Planning);
         }
     }
     let rooms: Vec<(Value, Value)> = blocks
@@ -1750,7 +1750,7 @@ fn usual_place(ctx: &mut Ctx, teacher_id: &Value, blocks: &[usize], slot: usize)
         .map(|r| (r.get("id"), r.get("roomId")))
         .collect();
     if rooms.is_empty() {
-        return Place::of(Kind::OnShift);
+        return Whereabouts::of(WhereKind::OnShift);
     }
     room_place(ctx, teacher_id, &rooms, slot, "usualBlock")
 }
@@ -1760,15 +1760,15 @@ fn place_from_covers(
     teacher_id: &Value,
     covers: &[usize],
     slot: usize,
-    usual: Place,
-) -> Place {
+    usual: Whereabouts,
+) -> Whereabouts {
     let records: Vec<(Value, Value)> = covers
         .iter()
         .map(|&c| (ctx.covers[c].id.clone(), ctx.covers[c].place_id.clone()))
         .collect();
     let mut place = room_place(ctx, teacher_id, &records, slot, "cover");
     let ids: Vec<Value> = records.iter().map(|r| r.0.clone()).collect();
-    if place.kind == Kind::Room {
+    if place.kind == WhereKind::Room {
         place.cover_id = ids[0].clone();
     }
     place.cover_ids = Some(ids);
@@ -1783,9 +1783,9 @@ fn room_place(
     records: &[(Value, Value)],
     slot: usize,
     record_kind: &str,
-) -> Place {
+) -> Whereabouts {
     if records.len() == 1 {
-        return Place::room(records[0].1.clone());
+        return Whereabouts::room(records[0].1.clone());
     }
     let mut room_ids = KeySet::new();
     for r in records {
@@ -1807,13 +1807,13 @@ fn room_place(
     };
     if room_ids.len() > 1 {
         ctx.slot_problems.push(base("doubleBooked"));
-        return Place {
+        return Whereabouts {
             room_ids: Some(crate::sort::sort_values(&room_ids.values(), by_key)),
-            ..Place::of(Kind::Conflict)
+            ..Whereabouts::of(WhereKind::Conflict)
         };
     }
     ctx.slot_problems.push(base("duplicate"));
-    Place::room(room_ids.values()[0].clone())
+    Whereabouts::room(room_ids.values()[0].clone())
 }
 
 fn without_slot(p: &Value) -> Value {
@@ -1823,7 +1823,7 @@ fn without_slot(p: &Value) -> Value {
 }
 
 /// Slot-level problems for one teacher become stretches with start and end times.
-fn merge_slot_problems(ctx: &mut Ctx, teacher_id: &Value, slots: &[Place]) {
+fn merge_slot_problems(ctx: &mut Ctx, teacher_id: &Value, slots: &[Whereabouts]) {
     let (mine, rest): (Vec<Value>, Vec<Value>) = std::mem::take(&mut ctx.slot_problems)
         .into_iter()
         .partition(|p| p.get("teacherId").same(teacher_id));
@@ -1835,7 +1835,9 @@ fn merge_slot_problems(ctx: &mut Ctx, teacher_id: &Value, slots: &[Place]) {
         .problems
         .list
         .iter()
-        .filter(|p| is_break(p) && slots[p.get("slot").to_number() as usize].kind != Kind::Absent)
+        .filter(|p| {
+            is_break(p) && slots[p.get("slot").to_number() as usize].kind != WhereKind::Absent
+        })
         .cloned()
         .collect();
     ctx.problems.list.retain(|p| !is_break(p));
@@ -1890,7 +1892,7 @@ pub fn stretches<T>(
     out
 }
 
-fn tally_rooms(ctx: &Ctx, locations: &[Vec<Place>]) -> KeyMap<Tally> {
+fn tally_places(ctx: &Ctx, whereabouts: &[Vec<Whereabouts>]) -> KeyMap<Tally> {
     let mut tally: KeyMap<Tally> = KeyMap::new();
     for id in ctx
         .rooms
@@ -1906,13 +1908,13 @@ fn tally_rooms(ctx: &Ctx, locations: &[Vec<Place>]) -> KeyMap<Tally> {
             },
         );
     }
-    for (t, slots) in locations.iter().enumerate() {
+    for (t, slots) in whereabouts.iter().enumerate() {
         let lead = ctx.teachers[t].rec.get("role").is("lead");
         for (i, place) in slots.iter().enumerate() {
-            if place.kind != Kind::Room {
+            if place.kind != WhereKind::Room {
                 continue;
             }
-            if let Some(counted) = tally.get_mut(&place.room_id) {
+            if let Some(counted) = tally.get_mut(&place.place_id) {
                 counted.present[i] += 1;
                 if lead {
                     counted.leads[i] += 1;
@@ -1953,7 +1955,7 @@ fn required_teachers(
     }))
 }
 
-fn assess_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Assessed> {
+fn assess_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<JudgedPlace> {
     let room = ctx.rooms[i].rec.clone();
     let id = ctx.rooms[i].id.clone();
     let ids_value = room.get("ageGroupIds").or_else(list(vec![]));
@@ -2068,7 +2070,7 @@ fn assess_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Assessed> {
     } else {
         Value::Null
     };
-    Ok(Assessed {
+    Ok(JudgedPlace {
         id,
         entry: None,
         children,
@@ -2080,7 +2082,7 @@ fn assess_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Assessed> {
 }
 
 /// R28: what a special program needs while it runs.
-fn assess_program(ctx: &mut Ctx, e: usize, tally: Tally) -> Assessed {
+fn assess_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlace {
     let entry = ctx.running[e].clone();
     let p = entry.program.clone();
     let staff = read_count(&p.get("staffNeeded"));
@@ -2140,7 +2142,7 @@ fn assess_program(ctx: &mut Ctx, e: usize, tally: Tally) -> Assessed {
             }
         })
         .collect();
-    Assessed {
+    JudgedPlace {
         id: entry.id.clone(),
         entry: Some(e),
         children,
@@ -2152,38 +2154,42 @@ fn assess_program(ctx: &mut Ctx, e: usize, tally: Tally) -> Assessed {
 }
 
 /// R13: the parts of a cover its room doesn't need; only during opening hours (D49).
-fn not_needed_covers(ctx: &mut Ctx, rooms: &[Assessed], locations: &[Vec<Place>]) -> Answer<()> {
+fn not_needed_covers(
+    ctx: &mut Ctx,
+    places: &[JudgedPlace],
+    whereabouts: &[Vec<Whereabouts>],
+) -> Answer<()> {
     let mut by_room: KeyMap<usize> = KeyMap::new();
-    for (i, r) in rooms.iter().enumerate() {
+    for (i, r) in places.iter().enumerate() {
         by_room.set(r.id.clone(), i);
     }
     // Covers already called not needed are counted as gone, so two covers only needed together aren't both flagged.
     let mut gone: KeyMap<(Vec<i32>, Vec<i32>)> = KeyMap::new();
-    for r in rooms {
+    for r in places {
         gone.set(r.id.clone(), (vec![0; SLOTS], vec![0; SLOTS]));
     }
-    for (t, slots) in locations.iter().enumerate() {
+    for (t, slots) in whereabouts.iter().enumerate() {
         let is_lead = ctx.teachers[t].rec.get("role").is("lead");
         let mut marks: KeyMap<Vec<bool>> = KeyMap::new();
         for (i, place) in slots.iter().enumerate() {
             if !place.cover_id.truthy() {
                 continue;
             }
-            let r = &rooms[*by_room
-                .get(&place.room_id)
+            let r = &places[*by_room
+                .get(&place.place_id)
                 .ok_or_else(|| Thrown::type_error("a cover's place that isn't planned"))?];
             let Some(need) = r.required[i] else { continue };
             let minute = i as i32 * SLOT_MINUTES;
-            let hours = ctx.hours_for(&place.room_id);
+            let hours = ctx.hours_for(&place.place_id);
             if minute < hours.open || minute >= hours.close {
                 continue;
             }
             let anyway = place
                 .usual
                 .as_ref()
-                .is_some_and(|u| u.kind == Kind::Room && u.room_id.same(&place.room_id));
+                .is_some_and(|u| u.kind == WhereKind::Room && u.place_id.same(&place.place_id));
             let g = gone
-                .get_mut(&place.room_id)
+                .get_mut(&place.place_id)
                 .ok_or_else(|| Thrown::type_error("a cover's place that isn't planned"))?;
             let others_lead = r.leads[i] - g.1[i] - i32::from(is_lead) > 0;
             // R33: the lead check never applies to a special program.
@@ -2267,7 +2273,7 @@ struct Slot {
     fine: Value,
 }
 
-fn public_room(r: &Assessed, ctx: &Ctx) -> Answer<Value> {
+fn public_room(r: &JudgedPlace, ctx: &Ctx) -> Answer<Value> {
     let hours = ctx.hours_for(&r.id);
     let fine = fine_slots(ctx, &r.id, hours)?;
     // A slot is marked fine only where the room would otherwise be under.
@@ -2441,8 +2447,8 @@ fn public_room(r: &Assessed, ctx: &Ctx) -> Answer<Value> {
     Ok(Value::Object(Rc::new(out)))
 }
 
-fn segments_of(slots: &[Place]) -> Vec<Segment> {
-    let key = |p: &Place| {
+fn segments_of(slots: &[Whereabouts]) -> Vec<Segment> {
+    let key = |p: &Whereabouts| {
         let ids = p
             .room_ids
             .as_ref()
@@ -2462,12 +2468,12 @@ fn segments_of(slots: &[Place]) -> Vec<Segment> {
         Value::from(format!(
             "{}|{}|{}|{}",
             p.kind.name(),
-            p.room_id.or_else(s("")).to_text(),
+            p.place_id.or_else(s("")).to_text(),
             p.cover_id.or_else(s("")).to_text(),
             ids
         ))
     };
-    stretches(slots, key, |p| p.kind != Kind::None)
+    stretches(slots, key, |p| p.kind != WhereKind::None)
         .into_iter()
         .map(|(f, t)| {
             let p = &slots[f];
@@ -2475,9 +2481,9 @@ fn segments_of(slots: &[Place]) -> Vec<Segment> {
                 place: p.kind.name(),
                 start: f as i32 * SLOT_MINUTES,
                 end: t as i32 * SLOT_MINUTES,
-                room_id: p.room_id.truthy().then(|| p.room_id.clone()),
+                room_id: p.place_id.truthy().then(|| p.place_id.clone()),
                 cover_id: p.cover_id.truthy().then(|| p.cover_id.clone()),
-                room_ids: if p.kind == Kind::Conflict {
+                room_ids: if p.kind == WhereKind::Conflict {
                     Some(p.room_ids.clone().unwrap_or_default())
                 } else {
                     None
