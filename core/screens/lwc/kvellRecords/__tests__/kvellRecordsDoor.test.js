@@ -141,6 +141,11 @@ describe('HIST-9 what an undo did, as a change the messages are drafted from', (
         ]);
         expect(undoneAsChange(undefined, after)).toEqual({ type: 'saveRecords', changes: [] });
     });
+
+    test('a record of an object named like something every object has passes by too (follow-up 42)', () => {
+        const touched = ['constructor', 'toString', '__proto__'].map((o) => ({ o, id: 'x1', op: 'update', after: { Name: 'X' } }));
+        expect(undoneAsChange(touched, {})).toEqual({ type: 'saveRecords', changes: [] });
+    });
 });
 
 describe('HIST-11 changes made elsewhere, said in the center\'s words', () => {
@@ -164,5 +169,14 @@ describe('HIST-11 changes made elsewhere, said in the center\'s words', () => {
         // The one plural rule (kvellWords): a word whose plural isn't an added "s", as History's chips say it.
         expect(noticeOf([{ area: 'Covers', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Covers', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Absences', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Absences', action: 'Added', by: 'Jordan', byId: 'u2' }], 'u1', { cover: 'switch', absence: 'leave day' })).toBe("Updated by Jordan: 2 leave days recorded, 2 switches added.");
         expect(noticeOf(undefined, 'u1')).toBe('');
+    });
+
+    test('an area or action named like something every object has is said as another change (follow-up 42)', () => {
+        const entries = [
+            { area: 'constructor', action: 'Added', by: 'Jordan', byId: 'u2' },
+            { area: 'Covers', action: 'toString', by: 'Jordan', byId: 'u2' },
+            { area: 'Rooms', action: '__proto__', by: 'Jordan', byId: 'u2' }
+        ];
+        expect(noticeOf(entries, 'u1')).toBe('Updated by Jordan: 1 room changed, 1 cover changed, 1 other change.');
     });
 });
