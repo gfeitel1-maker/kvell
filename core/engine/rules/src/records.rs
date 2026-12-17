@@ -1,7 +1,7 @@
 //! The rules about one record at a time: who is active (R5), how a usual block repeats (R1, R36, R37),
 //! when a special day or a special program's day falls (R23, R27), which weekdays the center opens and
 //! why it is closed (R34), and where a program or a cover is (R27, R29). What an age group's ratio may
-//! be (R6, R12) is early childhood's own (early_childhood.rs).
+//! be (R6, R12, R28) is early childhood's own (early_childhood.rs).
 
 use crate::dates::{add_days, is_date, weekday_of, whole_between, whole_number};
 use crate::sort::{sort_as_text, sort_values};
