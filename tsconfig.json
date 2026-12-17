@@ -244,6 +244,7 @@
         "core/screens/lwc/kvellRemoveLocation/kvellRemoveLocation.js",
         "core/screens/lwc/kvellTimeOffPage/kvellTimeOffPage.js",
         "core/screens/lwc/kvellOverview/kvellOverview.js",
+        "core/screens/lwc/kvellMessages/kvellMessages.js",
         "core/screens/lwc/kvellNav/kvellNav.js",
         "core/screens/lwc/kvellChoiceKeys/kvellChoiceKeys.js",
         "core/screens/lwc/kvellAskFirst/kvellAskFirst.js",

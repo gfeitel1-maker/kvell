@@ -221,7 +221,7 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
      * redrafts them), and the records are read again so To send shows them.
      * @param {Records | null | undefined} before
      * @param {Records} after
-     * @param {unknown} change
+     * @param {Change} change
      * @returns {Promise<Drafting>}
      */
     async function draftMessages(before, after, change) {

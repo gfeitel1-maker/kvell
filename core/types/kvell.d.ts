@@ -61,6 +61,9 @@ export interface Center {
     absenceReasons?: unknown[];
     /** The first setup's items marked done, by key (SETUP-106; screens only; the rules don't read them). */
     setupDone?: string[];
+    /** How the center sends messages to teachers, and the one used when a teacher's own isn't set up (D29, R19; screens only). */
+    channels?: string[];
+    defaultChannel?: string | null;
 }
 
 export interface AgeGroup {
@@ -106,6 +109,8 @@ export interface Teacher {
     inactiveFrom?: DateText | null;
     email?: string;
     mobile?: string;
+    /** The channel the teacher's messages go by (D29, R19; screens only). */
+    preferredChannel?: string | null;
 }
 
 export type BlockKind = 'room' | 'break' | 'planning' | 'onShift' | 'available';
@@ -165,6 +170,18 @@ export interface Message {
     sentAt?: string | null;
     sentBy?: string | null;
     result?: string;
+}
+
+/** The center's wording for Kvell's drafts, or a ready-made message (D116, DATA-38), as kvellRecords reads it. Never read by the rules. */
+export interface MessageTemplate {
+    id: Id;
+    name?: string;
+    /** 'change', 'update' or 'back' (the wording of Kvell's own drafts), or 'own' (a ready-made message). */
+    kind?: string;
+    subject?: string;
+    body?: string;
+    /** A ready-made message's own fill-in fields. */
+    fields?: string[];
 }
 
 /** A time-off request (D65), as kvellRecords reads it. Never read by the rules. */
@@ -244,6 +261,8 @@ export interface Records {
     requests?: LeaveRequest[];
     /** Messages to teachers (R18): drafts, and those sent or failed lately (not read by the rules). */
     messages?: Message[];
+    /** The center's message wording (D116; not read by the rules). */
+    messageTemplates?: MessageTemplate[];
     /** The dates the dated records were read for, both included (ACT-2); none: a data set built whole. */
     range?: DateRange | null;
     /** Anything else the screens carry with the records not named above). */
