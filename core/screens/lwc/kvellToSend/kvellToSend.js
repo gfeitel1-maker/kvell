@@ -959,7 +959,9 @@ export default class KvellToSend extends LightningElement {
 
     /** @param {{ target: { value: string } }} event the text's box */
     editText(event) {
-        // The box is shown only with the text's editor open (the cast).
+        // The cast says the text's editor is open, which is not always so: retry() sets chosenId without
+        // opening the text (no editor, or the message open before's), so typing then fails or saves the
+        // wrong message's text. Follow-up 40; left as it is in this typing change.
         this.session = say(type(/** @type {Session & { editing: Editor }} */ (this.session), 'body', event.target.value), '');
     }
 
