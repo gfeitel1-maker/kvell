@@ -18,7 +18,6 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 | `Kvell_Special_Day_Room__c` | A room the special day applies to (none = whole center) | Special day |
 | `Kvell_Program__c` | A special program (D106): active, room or place, usual start and end, age group with child count or staff needed | Location |
 | `Kvell_Program_Day__c` | A special program placed on a date, repeating weekly until a last date, days taken off, its own times (blank: the usual) | Location, and Program (lookup, restrict delete) |
-
 | `Kvell_Message__c` | A message to a teacher: date (blank for one the admin wrote about no day, MSG-49), kind (New, Update, or Written by the admin), subject, text, Kvell's text, channel, status, who sent it | Teacher |
 | `Kvell_Message_Template__c` | The center's message wording (D116): kind (Change, Update, Back: the wording of Kvell's own drafts; Own: a ready-made message), name, subject, text with fill-in fields in braces, a ready-made message's own fill-in fields (one per line) | Location |
 | `Kvell_Calendar_Event__c` | An event of the school's calendar that a file added days for, one per event per school year (D158, SETUP-155): its key, the first and last day it added, and fingerprints of the event and of its days. Never shown; it lets the next version of the file see days removed by hand | Location |
