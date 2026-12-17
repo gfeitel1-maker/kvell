@@ -1,3 +1,7 @@
+// @ts-check
+/** @import { Records, Id, DateText, TimeText, Cover } from 'kvell/types' */
+/** @import { Session, CoverRequest, Saved } from 'c/kvellCoverSession' */
+/** @import { Target } from './screens' */
 import { LightningElement, api } from 'lwc';
 import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack } from 'c/kvellRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
@@ -13,6 +17,7 @@ import { SCREENS, screenOf, labelOf, targetOf } from './screens';
 
 let tokens = 0; // each change's own token (a cover added or removed, an Undo), so only the answer to it says whether it saved
 // Coverage's views (D90), in the order of its view switch; each moves its date by its own unit.
+/** @type {readonly View[]} */
 const VIEWS = [
     { key: 'rooms', unit: 'day' },
     { key: 'teachers', unit: 'day' },
@@ -63,25 +68,51 @@ const NARROW = '(max-width: 900px)';
  * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId?, recordAbsence?, messageId?, write? } and
  * `openday`; the Time off screen, a room's week and a teacher's week also `needdata` { date, to? },
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ key: string, label?: string, unit: 'day' | 'week' | 'month' }} View one of Coverage's views
+ * @typedef {{ data: Records | undefined, today: DateText | undefined, date: DateText | undefined, request: CoverRequest | null,
+ *   screen: string, view: string, focusRoom: Id | null, target: Target }} State
+ * @typedef {'title' | 'tab' | 'menu' | 'search' | 'menu-button' | 'location' | { stretch: { roomId: Id, start?: TimeText, end?: TimeText }, also?: undefined }
+ *   | { also: Id, stretch?: undefined } | null} FocusNext where focus goes once the frame is next drawn
+ * @typedef {{ id: Id, name: string }} Place a location the admin can open
+ * @typedef {ReturnType<typeof assignCover>} Panel what Assign cover is given
+ * @typedef {NonNullable<ReturnType<typeof heldDay>['plan']>} Plan the day shown, planned
+ * @typedef {{ token?: string, ok?: boolean, error?: string, said?: string }} Answer an answer to a change sent with a token
+ * @typedef {HTMLElement & { focusSearch(): void, clearSearch(): void, focusTitle(): void, focusLocationButton(): void }} HeadingCard kvellHeading, by its @api
+ * @typedef {HTMLElement & { focusInput(): void, clear(): void }} SearchBox kvellSearch, by its @api
+ * @typedef {HTMLElement & { showGroup(to: string): void, focusAssign(roomId: Id): boolean }} HomeScreen kvellHome, by its @api
+ * @typedef {HTMLElement & { openNextUnder(roomId: Id): void, focusStretch(stretch: { roomId: Id, start?: TimeText, end?: TimeText }): void }} DailyView kvellDailyView, by its @api
  */
-/** Focus is on the page itself: nothing, in Kvell or around it, has it. */
+/**
+ * Focus is on the page itself: nothing, in Kvell or around it, has it.
+ * @returns {boolean}
+ */
 function onThePage() {
     return !document.activeElement || document.activeElement === document.body;
 }
 
 export default class KvellApp extends LightningElement {
     // target: the navigation fields the screen shown takes (screens.js), e.g. { roomId, ageGroupId } on Rooms.
+    /** @type {State} */
     state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, target: {} };
+    /** @type {ReturnType<typeof heldDay>['plan'] | undefined} */
     plan;
+    /** @type {Panel['options']} */
     options = [];
+    /** @type {(Cover & { roomId: Id | null })[]} */
     dayCovers = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
     closedNote = ''; // a closed day shown on Coverage, in one sentence (D104)
     unworkable = false; // the day shown is held but the rules can't plan it (ACT-2)
     rulesStopped = false; // ...because the rules themselves stopped, for this draw (heldDay's `stopped`)
+    /** @type {DateText | null} */
     nextOpen = null; // ... and the next day the center opens, for its "Next open day" link
+    /** @type {Panel['covers']} */
     panelCovers = []; // who is covering Assign cover's room in its stretch: [{ id, name, start, end }]
+    /** @type {Panel['staffing'] | null} */
     staffing = null; // Assign cover's stretch: { have, need }, for its summary line
     dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after Today or the home it follows today again
+    /** @type {Session} */
     cover = NEW_SESSION; // Assign cover's conversation (kvellCoverSession): the covers waiting, what was said, the ways on
     /**
      * Where focus goes once the frame is next drawn, or null: 'title' (the screen's title, after any
@@ -89,8 +120,10 @@ export default class KvellApp extends LightningElement {
      * menu's title), 'search' (the menu's search), 'menu-button' (Menu, once the menu has closed),
      * { stretch: { roomId, start?, end? } } (back where Assign cover was opened, once it closes) or
      * { also: roomId } (after an "Also cover": the next one, or the room once none is left).
+     * @type {FocusNext}
      */
     focusNext = null;
+    /** @type {(CoverRequest & { fine: Panel['fine'] }) | null} */
     panelRequest = null; // the request Assign cover is given, with its mark as the plan has it now
     awaitingCover = false; // arrived with a stretch chosen: Assign cover's opening is to take focus (SHOW-32)
     fellBack = false; // that arrival put focus on the title instead (SHOW-24)
@@ -100,8 +133,10 @@ export default class KvellApp extends LightningElement {
      * to the title; then only while focus is still on the title or on the page itself, so it never
      * takes focus from what the admin moved to while the records loaded ("Next day", say).
      */
-    mayTakeFocus = () => !this.fellBack || onThePage() || (this.titleHeld && Boolean(this.template.activeElement));
+    // The template is this component's shadow root (the cast).
+    mayTakeFocus = () => !this.fellBack || onThePage() || (this.titleHeld && Boolean(/** @type {ShadowRoot} */ (this.template).activeElement));
     minute = 0; // the minute now, moved on only while today shows on Coverage, so the now line follows the clock
+    /** @type {number | null} */
     clockTimer = null;
     phone = false; // the window is a phone's width (SHOW-68): the menu, and Today's phone view
     wide = false; // wider than 900px (D151): each screen's heading card in its right column, no title row
@@ -113,10 +148,15 @@ export default class KvellApp extends LightningElement {
         this.printing = false;
     };
 
+    /** @type {Id | undefined} */
     @api location; // the id of the location shown (D119)
+    /** @type {Place[]} */
     @api locations = []; // every location the admin can open: [{ id, name }]; its name and the switch show only with several
+    /** @type {unknown} passed on to All locations, which reads it */
     @api overview; // each location's counts today, for All locations (SHOW-140): [{ id, name, loading, failed, counts }]
+    /** @type {unknown} passed on to Setup's file panel, which reads it */
     @api fileWork; // the Kvell file being saved or opened (kvellFilePanel)
+    /** @type {unknown} passed on to Setup, which reads it */
     @api access; // who can open the one shown, for Setup (SETUP-100)
     @api arrived = false; // shown by switching: focus starts on the title
     _leaving = false;
@@ -126,6 +166,7 @@ export default class KvellApp extends LightningElement {
     get leaving() {
         return this._leaving;
     }
+    /** @param {boolean} value */
     set leaving(value) {
         this._leaving = Boolean(value);
         if (!this._leaving) return;
@@ -135,10 +176,14 @@ export default class KvellApp extends LightningElement {
         this.update({ request: null });
     }
 
+    /** @type {unknown} passed on to Setup's History, which reads it */
     @api history; // Setup's History entries, from whatever holds the records (R16)
+    /** @type {{ label?: string } | null | undefined} */
     @api undoable; // what Undo would take back next: { label }, or null (R15)
     frameNote = ''; // what Undo did, or whose changes just arrived (HIST-9, HIST-11)
+    /** @type {string | null} */
     undoToken = null; // the Undo waiting for its answer
+    /** @type {{ text?: string } | null | undefined} */
     _notice;
     @api announced = ''; // the location now shown, for screen readers: its name is on screen already (SHOW-139)
     locationsOpen = false; // the list of locations is open
@@ -146,13 +191,15 @@ export default class KvellApp extends LightningElement {
     connectedCallback() {
         if (this.arrived) this.focusNext = 'title';
         // Anything inside Kvell taking focus after the title did means the admin moved on (mayTakeFocus).
-        this.template.addEventListener('focusin', () => {
+        // The template is this component's shadow root (the cast).
+        /** @type {ShadowRoot} */ (this.template).addEventListener('focusin', () => {
             this.titleHeld = false;
         });
         this.clockTimer = setInterval(() => {
             const minute = Math.floor(Date.now() / 60000);
             if (minute !== this.minute && this.isDay && this.state.date === this.state.today) this.minute = minute;
         }, 15000);
+        /** @param {KeyboardEvent} event */
         this.onKey = (event) => {
             this.undoKey(event);
             this.searchKey(event);
@@ -166,6 +213,7 @@ export default class KvellApp extends LightningElement {
         window.addEventListener('pointerdown', this.onPress);
         this.phoneQuery = window.matchMedia?.(PHONE);
         this.phone = Boolean(this.phoneQuery?.matches);
+        /** @param {MediaQueryListEvent} event */
         this.onPhone = (event) => {
             this.phone = event.matches;
             if (!event.matches) this.menuOpen = false;
@@ -174,6 +222,7 @@ export default class KvellApp extends LightningElement {
         this.phoneQuery?.addEventListener?.('change', this.onPhone);
         this.narrowQuery = window.matchMedia?.(NARROW);
         this.wide = Boolean(this.narrowQuery) && !this.narrowQuery.matches;
+        /** @param {MediaQueryListEvent} event */
         this.onNarrow = (event) => {
             this.wide = !event.matches;
             this.forgetSearch();
@@ -185,15 +234,17 @@ export default class KvellApp extends LightningElement {
     }
 
     disconnectedCallback() {
-        clearInterval(this.clockTimer);
+        // Disconnected only once connected, which set the timer and every listener (the casts).
+        clearInterval(/** @type {number} */ (this.clockTimer));
         this.stopRulesBack?.();
         this.headObserver?.disconnect();
+        /** @type {Element | null} */
         this.headWatched = null; // re-attached later, the next render watches the heading card again
-        window.removeEventListener('keydown', this.onKey);
-        window.removeEventListener('pointerdown', this.onPress);
+        window.removeEventListener('keydown', /** @type {(event: KeyboardEvent) => void} */ (this.onKey));
+        window.removeEventListener('pointerdown', /** @type {() => void} */ (this.onPress));
         window.removeEventListener('afterprint', this.afterPrint);
-        this.phoneQuery?.removeEventListener?.('change', this.onPhone);
-        this.narrowQuery?.removeEventListener?.('change', this.onNarrow);
+        this.phoneQuery?.removeEventListener?.('change', /** @type {(event: MediaQueryListEvent) => void} */ (this.onPhone));
+        this.narrowQuery?.removeEventListener?.('change', /** @type {(event: MediaQueryListEvent) => void} */ (this.onNarrow));
     }
 
     /**
@@ -201,12 +252,15 @@ export default class KvellApp extends LightningElement {
      * stays in view right under it (each screen's column reads it). Measured again whenever it changes.
      */
     watchHead() {
-        const head = this.template.querySelector('c-kvell-heading');
+        // The template is this component's shadow root (the casts).
+        /** @type {Element | null} */
+        const head = /** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading');
         if (head === this.headWatched) return;
         this.headObserver?.disconnect();
         this.headWatched = head;
         if (!head || typeof ResizeObserver !== 'function') return;
-        const main = this.template.querySelector('.main');
+        // The frame's main is always drawn (the cast).
+        const main = /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.main'));
         // The frame's main holds no other inline style. Measured at once, then on every change.
         const measure = () => main.setAttribute('style', `--kv-head-height:${Math.ceil(head.getBoundingClientRect().height)}px`);
         measure();
@@ -217,6 +271,7 @@ export default class KvellApp extends LightningElement {
     /**
      * SHOW-67: Ctrl+K (Cmd+K on a Mac) puts focus in the search at the top from anywhere; on a phone
      * it opens the menu with focus in its search.
+     * @param {KeyboardEvent} event
      */
     searchKey(event) {
         if (event.key?.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
@@ -226,8 +281,9 @@ export default class KvellApp extends LightningElement {
             this.focusNext = 'search';
             return;
         }
-        if (this.wide) this.template.querySelector('c-kvell-heading')?.focusSearch();
-        else this.template.querySelector('c-kvell-search.search').focusInput();
+        // The template is this component's shadow root; wide, the heading card is drawn, else the title row's search (the casts).
+        if (this.wide) /** @type {HeadingCard | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading'))?.focusSearch();
+        else /** @type {SearchBox} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-search.search')).focusInput();
     }
 
     // ---------- the heading card (D151, SHOW-149) ----------
@@ -252,12 +308,19 @@ export default class KvellApp extends LightningElement {
         return roundUp({ data: this.state.data, today: this.state.today }).glance;
     }
 
-    /** A line of Today's glance: Today moves to its group. */
+    /**
+     * A line of Today's glance: Today moves to its group.
+     * @param {CustomEvent<{ to: string }>} event
+     */
     headGlance(event) {
-        this.template.querySelector('c-kvell-home')?.showGroup(event.detail.to);
+        // The template is this component's shadow root (the cast).
+        /** @type {HomeScreen | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-home'))?.showGroup(event.detail.to);
     }
 
-    /** D155: what is typed in the screen's one search, which Rooms and Teachers narrow their lists to (ROOMS-15, TEACH-3). */
+    /**
+     * D155: what is typed in the screen's one search, which Rooms and Teachers narrow their lists to (ROOMS-15, TEACH-3).
+     * @param {CustomEvent<{ text?: string }>} event
+     */
     typed(event) {
         this.query = event.detail.text ?? '';
     }
@@ -269,8 +332,9 @@ export default class KvellApp extends LightningElement {
      */
     forgetSearch() {
         this.query = '';
-        this.template.querySelector('c-kvell-search.search')?.clear();
-        this.template.querySelector('c-kvell-heading')?.clearSearch();
+        // The template is this component's shadow root (the casts).
+        /** @type {SearchBox | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-search.search'))?.clear();
+        /** @type {HeadingCard | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading'))?.clearSearch();
     }
 
     /** A screen with no right column of its own (a room's or teacher's week, All locations): the frame gives it one, wide. */
@@ -280,9 +344,10 @@ export default class KvellApp extends LightningElement {
 
     /** Focus on the screen's title: in the heading card when wide, else in the title row. */
     focusTitle() {
-        const title = this.wide ? this.template.querySelector('c-kvell-heading') : this.template.querySelector('.title');
-        if (this.wide) title?.focusTitle();
-        else title?.focus();
+        // The template is this component's shadow root; wide, the title is the heading card's (the casts).
+        const title = this.wide ? /** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading') : /** @type {ShadowRoot} */ (this.template).querySelector('.title');
+        if (this.wide) /** @type {HeadingCard | null} */ (title)?.focusTitle();
+        else /** @type {HTMLElement | null} */ (title)?.focus();
     }
 
     /** The list of screens: the left column, or on a phone the menu sheet while it is open (SHOW-68). */
@@ -319,7 +384,10 @@ export default class KvellApp extends LightningElement {
         this.focusNext = 'menu-button';
     }
 
-    /** Escape closes the menu, focus going back to Menu. */
+    /**
+     * Escape closes the menu, focus going back to Menu.
+     * @param {KeyboardEvent} event
+     */
     menuKey(event) {
         if (event.key !== 'Escape' || !this.menuOpen) return;
         event.stopPropagation();
@@ -351,7 +419,10 @@ export default class KvellApp extends LightningElement {
         });
     }
 
-    /** Focus goes on the button as the list opens, which Safari leaves to us, so Escape is heard (SHOW-139). */
+    /**
+     * Focus goes on the button as the list opens, which Safari leaves to us, so Escape is heard (SHOW-139).
+     * @param {{ currentTarget: HTMLElement }} event
+     */
     toggleLocations(event) {
         this.locationsOpen = !this.locationsOpen;
         if (this.locationsOpen) event.currentTarget.focus();
@@ -362,13 +433,17 @@ export default class KvellApp extends LightningElement {
         this.pressedLocations = true;
     }
 
+    /** @param {KeyboardEvent} event */
     locationKey(event) {
         if (event.key !== 'Escape' || !this.locationsOpen) return;
         event.stopPropagation();
         this.closeLocations();
     }
 
-    /** Focus gone elsewhere (a Tab); to nowhere is a press, which is heard itself. */
+    /**
+     * Focus gone elsewhere (a Tab); to nowhere is a press, which is heard itself.
+     * @param {FocusEvent & { currentTarget: HTMLElement, relatedTarget: Node | null }} event
+     */
     leaveLocations(event) {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) this.locationsOpen = false;
     }
@@ -378,16 +453,23 @@ export default class KvellApp extends LightningElement {
         this.focusNext = 'location';
     }
 
-    /** Another location chosen: whatever holds the records shows it. Only an import still saving says so and stays (SHOW-35). */
+    /**
+     * Another location chosen: whatever holds the records shows it. Only an import still saving says so and stays (SHOW-35).
+     * @param {{ currentTarget: { dataset: { id: Id } } }} event a location's button (data-id)
+     */
     chooseLocation(event) {
         this.goLocation(event.currentTarget.dataset.id);
     }
 
-    /** The heading card's list of locations (D151): the same choice. */
+    /**
+     * The heading card's list of locations (D151): the same choice.
+     * @param {CustomEvent<{ id: Id }>} event
+     */
     pickLocation(event) {
         this.goLocation(event.detail.id);
     }
 
+    /** @param {Id} id */
     goLocation(id) {
         const label = this.locations.find((l) => l.id === id)?.name ?? '';
         if (id === this.location && this.isOverview) {
@@ -430,7 +512,10 @@ export default class KvellApp extends LightningElement {
         this.show({ screen: 'locations' });
     }
 
-    /** One chosen there: shown on Today, as from the list. */
+    /**
+     * One chosen there: shown on Today, as from the list.
+     * @param {CustomEvent<{ id: Id }>} event
+     */
     openLocation(event) {
         const { id } = event.detail;
         if (id === this.location) this.show({ screen: 'home' });
@@ -442,12 +527,18 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('needaccess'));
     }
 
-    /** A Kvell file to save or open, passed on as asked (FILE-1, FILE-5). */
+    /**
+     * A Kvell file to save or open, passed on as asked (FILE-1, FILE-5).
+     * @param {CustomEvent} event
+     */
     passFile(event) {
         this.dispatchEvent(new CustomEvent('kvellfile', { detail: event.detail }));
     }
 
-    /** Setup's Add a location, passed on as asked (SETUP-98). */
+    /**
+     * Setup's Add a location, passed on as asked (SETUP-98).
+     * @param {CustomEvent} event
+     */
     passAddLocation(event) {
         this.dispatchEvent(new CustomEvent('addlocation', { detail: event.detail }));
     }
@@ -461,6 +552,7 @@ export default class KvellApp extends LightningElement {
      * A teacher or room chosen in the search (SHOW-65): their week, at once (changes save as the
      * admin works, SHOW-134); only an import still saving says so and stays (SHOW-35). On Today, a
      * teacher's Record absence opens Time off's Record absence instead (SHOW-90, SHOW-92).
+     * @param {CustomEvent<{ kind: 'room' | 'teacher', id: Id, action?: string }>} event
      */
     openFound(event) {
         const { kind, id, action } = event.detail;
@@ -481,6 +573,7 @@ export default class KvellApp extends LightningElement {
     get notice() {
         return this._notice;
     }
+    /** @param {{ text?: string } | null | undefined} value */
     set notice(value) {
         this._notice = value;
         if (value?.text) this.frameNote = value.text;
@@ -514,17 +607,23 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo', token: this.undoToken } } }));
     }
 
-    /** Ctrl+Z (Cmd+Z on a Mac) is Undo anywhere but in a text field, which keeps its own undo. */
+    /**
+     * Ctrl+Z (Cmd+Z on a Mac) is Undo anywhere but in a text field, which keeps its own undo.
+     * @param {KeyboardEvent} event
+     */
     undoKey(event) {
         if (event.key?.toLowerCase() !== 'z' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
-        const target = event.composedPath?.()[0] ?? event.target;
-        if (target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName)) return;
+        // Where the key was pressed: an element, read only for what it is (the cast).
+        const target = /** @type {HTMLElement | null} */ (event.composedPath?.()[0] ?? event.target);
+        if (target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(/** @type {string} */ (target?.tagName))) return;
         event.preventDefault();
         this.undo();
     }
 
     leaveNote = ''; // said when a screen is chosen while an import is still saving (SHOW-35)
+    /** @type {string | null} */
     leavingTo = null; // that screen: chosen again, the frame goes there, stopping the import part way
+    /** @type {Answer | null | undefined} */
     _saved;
 
     /**
@@ -537,11 +636,15 @@ export default class KvellApp extends LightningElement {
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | null | undefined} value */
     set saved(value) {
         this.hear(value);
     }
 
-    /** An answer to a change sent with a token, from the host. */
+    /**
+     * An answer to a change sent with a token, from the host.
+     * @param {Answer | null | undefined} value
+     */
     hear(value) {
         this._saved = value;
         // A save handed over by a screen that has gone (SHOW-134): answered here, and a change kept
@@ -555,7 +658,8 @@ export default class KvellApp extends LightningElement {
             return;
         }
         const where = this.isHome ? 'home' : this.isRoomsView ? 'grid' : null;
-        this.cover = answer(this.cover, value, { data: this.state.data, date: this.state.date, where });
+        // An answer reaching a cover is to a change sent with a token, over the records, on the date shown (the casts).
+        this.cover = answer(this.cover, /** @type {Saved | null | undefined} */ (value), { data: this.state.data, date: /** @type {DateText} */ (this.state.date), where });
     }
 
     /** What the grid says about the covers chosen, once each one's save is answered. */
@@ -565,7 +669,10 @@ export default class KvellApp extends LightningElement {
 
     /** After a cover saved: the message waiting, the next room under, "Also cover" (U12, ACT-65). */
     get ways() {
-        return waysOn(this.cover, { data: this.state.data, plan: this.plan, date: this.state.date });
+        // Runs on every draw of the Rooms view, but waysOn reads the records and the date only once a cover's answer
+        // was said (it guards on the session's status), and that answer comes over the records on the date shown;
+        // heldDay's plan is frozen, which kvellCoverSession only reads (the cast).
+        return waysOn(this.cover, /** @type {Parameters<typeof waysOn>[1]} */ ({ data: this.state.data, plan: this.plan, date: this.state.date }));
     }
 
     /** What Today's Assign cover (a phone's sheet) said, on Today (SHOW-70). */
@@ -583,7 +690,8 @@ export default class KvellApp extends LightningElement {
     }
 
     get sheetLabel() {
-        return `Assign ${word('cover', this.words)}, ${this.roomName(this.state.request.roomId)}`;
+        // Drawn only with Assign cover's sheet open (coverSheet), so with a request (the cast).
+        return `Assign ${word('cover', this.words)}, ${this.roomName(/** @type {CoverRequest} */ (this.state.request).roomId)}`;
     }
 
     /** The way to the messages waiting, said the same as on Today: "Review and send" (U19, D113). */
@@ -597,7 +705,8 @@ export default class KvellApp extends LightningElement {
 
     /** The next stretch under after the room just covered opens in place, as if chosen on the grid. */
     openNextUnder() {
-        this.template.querySelector('c-kvell-daily-view').openNextUnder(this.cover.next.roomId);
+        // Offered only on the Rooms view (the daily view drawn) with a next room under (cover.next) (the casts).
+        /** @type {DailyView} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-daily-view')).openNextUnder(/** @type {NonNullable<Session['next']>} */ (this.cover.next).roomId);
     }
 
     /** ACT-65: the same teacher offered for the room's other times under, on the Rooms view. */
@@ -605,7 +714,10 @@ export default class KvellApp extends LightningElement {
         return this.isRoomsView && Boolean(this.ways.also);
     }
 
-    /** One "Also cover" pressed: saved through the door like any cover, answered on the grid. */
+    /**
+     * One "Also cover" pressed: saved through the door like any cover, answered on the grid.
+     * @param {{ currentTarget: { dataset: { start: TimeText, end: TimeText } } }} event a time's button (data-start, data-end)
+     */
     alsoCover(event) {
         const { start, end } = event.currentTarget.dataset;
         this.sendAlso([{ start, end }]);
@@ -613,17 +725,23 @@ export default class KvellApp extends LightningElement {
 
     /** "Cover all 3 with ...": each time saved as its own cover, one after another. */
     alsoCoverAll() {
-        this.sendAlso(this.ways.also.rows.map(({ start, end }) => ({ start, end })));
+        // Offered only with Also cover shown (showAlso) (the cast).
+        this.sendAlso(/** @type {NonNullable<ReturnType<typeof waysOn>['also']>} */ (this.ways.also).rows.map(({ start, end }) => ({ start, end })));
     }
 
+    /** @param {{ start: TimeText, end: TimeText }[]} times */
     sendAlso(times) {
-        const { session, changes } = chooseAlso(this.cover, { data: this.state.data, times, newToken: () => `cover-${++tokens}` });
+        // Pressed only with Also cover offered (waysOn), over the records held, so the session holds its also (the casts).
+        const { session, changes } = chooseAlso(/** @type {Session & { also: NonNullable<Session['also']> }} */ (this.cover), { data: /** @type {Records} */ (this.state.data), times, newToken: () => `cover-${++tokens}` });
         this.cover = session;
-        this.focusNext = { also: session.also.roomId };
+        this.focusNext = { also: /** @type {NonNullable<Session['also']>} */ (session.also).roomId };
         for (const change of changes) this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
     }
 
-    /** A room's name chosen on the grid: its week (U14); a special program's: the Calendar, where it is set up (SHOW-113). */
+    /**
+     * A room's name chosen on the grid: its week (U14); a special program's: the Calendar, where it is set up (SHOW-113).
+     * @param {CustomEvent<{ roomId: Id }>} event
+     */
     openRoom(event) {
         const { roomId } = event.detail;
         if (isProgram(this.state.data, roomId)) this.show({ screen: 'calendar' });
@@ -634,6 +752,7 @@ export default class KvellApp extends LightningElement {
     get data() {
         return this.state.data;
     }
+    /** @param {Records | undefined} value */
     set data(value) {
         // The records held now, for a change a screen that has gone leaves to the frame (SHOW-134).
         noteRecords(value);
@@ -649,6 +768,7 @@ export default class KvellApp extends LightningElement {
      * admin chose the day themselves (a day moved to on the grid, or opened from another screen). So
      * Grid opens the new today even when the new today arrives after the grid is already showing
      * (SHOW-16).
+     * @param {DateText | undefined} value
      */
     set today(value) {
         const { date, today } = this.state;
@@ -697,9 +817,13 @@ export default class KvellApp extends LightningElement {
         return this.screen === 'calendar';
     }
 
-    /** Coverage's view now (D90): the day by room, the day by teacher, the week or the month. */
+    /**
+     * Coverage's view now (D90): the day by room, the day by teacher, the week or the month.
+     * @returns {View}
+     */
     get coverageView() {
-        return VIEWS.find((v) => v.key === this.state.view);
+        // The view is always one of VIEWS' keys: the default, or one of its tabs (setView) (the cast).
+        return /** @type {View} */ (VIEWS.find((v) => v.key === this.state.view));
     }
 
     get isRoomsView() {
@@ -775,7 +899,9 @@ export default class KvellApp extends LightningElement {
 
     /** The search's teachers: a plain list of names, so judged as of today (R5, D153). */
     get teachers() {
-        return teachersAsOf(this.state.data, this.state.today)?.teachers ?? [];
+        // teachersAsOf takes records or none, but the checker picks one of its overloads only for either, not both;
+        // with records there is today, which comes with them, and with none today isn't read (the casts).
+        return teachersAsOf(/** @type {Records} */ (this.state.data), /** @type {DateText} */ (this.state.today))?.teachers ?? [];
     }
 
     /**
@@ -783,6 +909,7 @@ export default class KvellApp extends LightningElement {
      * Tab stop, the arrow keys moving between them.
      */
     get viewTabs() {
+        /** @type {Record<string, { label: string, selected: string, tabIndex: string }>} */
         const tabs = {};
         for (const v of VIEWS) {
             const chosen = v.key === this.state.view;
@@ -791,9 +918,14 @@ export default class KvellApp extends LightningElement {
         return tabs;
     }
 
-    /** A view's name: Rooms and Teachers in the center's words. */
+    /**
+     * A view's name: Rooms and Teachers in the center's words.
+     * @param {View} v
+     * @returns {string}
+     */
     viewName(v) {
-        return v.unit === 'day' ? Word(v.key, this.words) : v.label;
+        // Only Week and Month are named by their own label; the day views by their key (the cast).
+        return v.unit === 'day' ? Word(v.key, this.words) : /** @type {string} */ (v.label);
     }
 
     /** The view's panel is named by its tab: "Rooms view". */
@@ -801,21 +933,30 @@ export default class KvellApp extends LightningElement {
         return `${this.viewName(this.coverageView)} view`;
     }
 
-    /** A view chosen: the same date in that view; anything open on the old view closes. */
+    /**
+     * A view chosen: the same date in that view; anything open on the old view closes.
+     * @param {{ currentTarget: { dataset: { view: string } } }} event a view's tab (data-view)
+     */
     chooseView(event) {
         this.setView(event.currentTarget.dataset.view);
     }
 
+    /** @param {string} view */
     setView(view) {
         if (view === this.state.view) return;
         this.cover = quiet(this.cover);
         this.update({ view, request: null, focusRoom: null });
     }
 
-    /** Arrow keys, Home and End move between the views, choosing as they go (the ARIA tabs pattern). */
+    /**
+     * Arrow keys, Home and End move between the views, choosing as they go (the ARIA tabs pattern).
+     * @param {KeyboardEvent} event
+     */
     moveView(event) {
         const at = VIEWS.findIndex((v) => v.key === this.state.view);
-        const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: VIEWS.length - 1 }[event.key];
+        // Looked up by the key's name; a keydown's key is never a name every object has (constructor), so
+        // only these four find a move (the cast).
+        const to = /** @type {Record<string, number | undefined>} */ ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: VIEWS.length - 1 })[event.key];
         if (to === undefined) return;
         event.preventDefault();
         this.setView(VIEWS[(to + VIEWS.length) % VIEWS.length].key);
@@ -832,7 +973,10 @@ export default class KvellApp extends LightningElement {
         return this.wide ? 'view-bar view-card kv-card kv-surface' : 'view-bar';
     }
 
-    /** A teacher's name on the Teachers view: their week. */
+    /**
+     * A teacher's name on the Teachers view: their week.
+     * @param {CustomEvent<{ teacherId: Id }>} event
+     */
     openTeacher(event) {
         this.show({ screen: 'teacher', teacherId: event.detail.teacherId });
     }
@@ -871,10 +1015,15 @@ export default class KvellApp extends LightningElement {
      */
     get navItems() {
         const words = this.words;
-        const counts = this.state.data && this.state.today ? roundUp({ data: this.state.data, today: this.state.today }) : {};
+        // With records and today the round-up is the full one, never the empty view (the cast).
+        /** @type {Partial<Exclude<ReturnType<typeof roundUp>, ReturnType<typeof import('c/kvellRoundUp').emptyView>>>} */
+        const counts = this.state.data && this.state.today ? /** @type {Exclude<ReturnType<typeof roundUp>, ReturnType<typeof import('c/kvellRoundUp').emptyView>>} */ (roundUp({ data: this.state.data, today: this.state.today })) : {};
         const current = screenOf(this.screen);
         const { drafts = 0, failed = 0 } = counts;
+        /** @type {(n: number | undefined, said: string) => { badge?: string, badgeWords?: string }} */
         const badge = (n, said) => (n ? { badge: String(n), badgeWords: `, ${n} ${said}` } : {});
+        // Looked up by each screen's key in SCREENS, none named like something every object has.
+        /** @type {Record<string, { badge?: string, badgeWords?: string }>} */
         const badges = {
             // D155: Today has no count of its own: each thing it lists is counted on the screen where it is dealt with.
             // D105: a count of what needs the admin there, never a description; nothing when nothing does.
@@ -888,19 +1037,28 @@ export default class KvellApp extends LightningElement {
             // Drafts waiting for the admin to check and send (R18, MSG-10), and failed sends (R19, U3): what waits there.
             tosend: drafts + failed ? { badge: String(drafts + failed), badgeWords: [drafts && `, ${drafts} to send`, failed && `, ${failed} failed`].filter(Boolean).join('') } : {}
         };
+        /** @type {{ key: string, separator?: boolean, label?: string, badge?: string, badgeWords?: string, current?: boolean }[]} */
         const items = [];
+        /** @type {number | null} */
         let group = null;
         for (const screen of SCREENS.filter((s) => s.group)) {
             if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true });
-            group = screen.group;
+            // Filtered to those with a group (the cast).
+            group = /** @type {number} */ (screen.group);
             items.push({ key: screen.key, label: labelOf(screen, words), ...badges[screen.key], current: screen === current || screen.key === current?.within });
         }
         return items;
     }
 
+    /**
+     * The screen's title.
+     * @returns {string}
+     */
     get title() {
-        const screen = screenOf(this.screen);
-        return screen.title ? screen.title({ data: this.state.data, target: this.target, words: this.words }) : labelOf(screen, this.words);
+        // The screen shown is always one of SCREENS (show returns on any other). The label is used only for a screen
+        // with no title of its own, and those all have one (a room's or a teacher's week has a title instead) (the casts).
+        const screen = /** @type {import('./screens').Screen} */ (screenOf(this.screen));
+        return screen.title ? screen.title({ data: this.state.data, target: this.target, words: this.words }) : /** @type {string} */ (labelOf(screen, this.words));
     }
 
     /** The date shown: the day, or on Week and Month the week or month holding it (SHOW-41). */
@@ -922,7 +1080,8 @@ export default class KvellApp extends LightningElement {
      * "pressed": a screen reader hears it as the current date instead (U11, SHOW-34).
      */
     get todayInView() {
-        const { date, today } = this.state;
+        // Drawn only on Coverage, with records, so with the date shown and today (the casts).
+        const { date, today } = /** @type {State & { date: DateText, today: DateText }} */ (this.state);
         const unit = this.coverageView.unit;
         if (unit === 'week') return addDays(date, 1 - weekdayOf(date)) === addDays(today, 1 - weekdayOf(today));
         if (unit === 'month') return date.slice(0, 7) === today.slice(0, 7);
@@ -1017,19 +1176,27 @@ export default class KvellApp extends LightningElement {
      * stays in the list looking like a second chosen screen, and the keyboard goes on into the screen.
      * Nothing asks about changes not saved: they save as the admin works (D108, SHOW-134). Only an
      * import still saving says so and stays; that screen chosen again goes there (SHOW-35).
+     * @param {CustomEvent<{ screen: string }>} event
      */
     chooseScreen(event) {
         const { screen } = event.detail;
         this.menuOpen = false;
-        const label = screenOf(screen) ? labelOf(screenOf(screen), this.words) : screen;
+        // Past the check, screenOf finds it; the nav sends only grouped screens, which all have a label (the casts).
+        const label = screenOf(screen) ? /** @type {string} */ (labelOf(/** @type {import('./screens').Screen} */ (screenOf(screen)), this.words)) : screen;
         if (this.mustStay(screen, label)) return;
         this.show(event.detail);
     }
 
-    /** While an import is still saving (in Setup), the first choice of `key` says so and stays (SHOW-35). */
+    /**
+     * While an import is still saving (in Setup), the first choice of `key` says so and stays (SHOW-35).
+     * @param {string} key
+     * @param {string} label
+     * @returns {boolean}
+     */
     mustStay(key, label) {
         const tag = screenOf(this.screen)?.editor;
-        const editor = tag && this.template.querySelector(tag);
+        // The template is this component's shadow root; a screen's editor may say it is still saving (the cast).
+        const editor = /** @type {(Element & { isStillSaving?: () => boolean }) | null | undefined} */ (tag && /** @type {ShadowRoot} */ (this.template).querySelector(tag));
         if (!editor?.isStillSaving?.() || this.leavingTo === key) return false;
         // From the phone's menu (now closed), focus goes back to Menu, under the note.
         if (this.phone) this.focusNext = 'menu-button';
@@ -1039,7 +1206,10 @@ export default class KvellApp extends LightningElement {
         return true;
     }
 
-    /** A screen asked for by another screen (with the room, teacher or request it is about). */
+    /**
+     * A screen asked for by another screen (with the room, teacher or request it is about).
+     * @param {CustomEvent<{ screen: string, [field: string]: unknown }>} event
+     */
     navigate(event) {
         this.show(event.detail);
     }
@@ -1051,6 +1221,7 @@ export default class KvellApp extends LightningElement {
      */
     newYearFrom = '';
 
+    /** @param {CustomEvent<{ from?: DateText | null } | null | undefined>} event */
     setNewYear(event) {
         event.stopPropagation();
         this.newYearFrom = event.detail?.from || '';
@@ -1065,6 +1236,7 @@ export default class KvellApp extends LightningElement {
      * Today's "Record an absence" sends `recordAbsence`: Time off opens Record absence with focus on
      * its teacher field instead of the title (SHOW-92); a teacher's week sends `teacherId`, and focus
      * goes to the date (LEAVE-23).
+     * @param {{ screen: string, recordAbsence?: unknown, teacherId?: Id, [field: string]: unknown }} asked
      */
     show(asked) {
         // D151: History is Setup's last section; anything still asking for it opens it there.
@@ -1091,25 +1263,36 @@ export default class KvellApp extends LightningElement {
         if (!data || !today) return;
         if (screen === 'home' && date !== today) this.update({ date: today });
         if (screen === 'day') {
-            if (!this.holds(date, date)) this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
+            // With today there is a date: the today setter sets it too (the casts).
+            if (!this.holds(/** @type {DateText} */ (date), /** @type {DateText} */ (date))) this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
         } else if (screen !== 'room') {
             const { from, to } = neededForToday(today);
             if (!this.holds(from, to)) this.dispatchEvent(new CustomEvent('needdata', { detail: { date: today, from, to } }));
         }
     }
 
-    /** The records held cover every day from `from` to `to` (all of them, when no range is given). */
+    /**
+     * The records held cover every day from `from` to `to` (all of them, when no range is given).
+     * Asked only past show's check that records are held (the cast).
+     * @param {DateText} from
+     * @param {DateText} to
+     * @returns {boolean}
+     */
     holds(from, to) {
-        return holdsAll(this.state.data.range, from, to);
+        return holdsAll(/** @type {Records} */ (this.state.data).range, from, to);
     }
 
-    /** Open a day on Coverage's Rooms view: the room chosen, and Assign cover if a stretch was chosen. */
+    /**
+     * Open a day on Coverage's Rooms view: the room chosen, and Assign cover if a stretch was chosen.
+     * @param {CustomEvent<{ date: DateText, roomId?: Id, start?: TimeText, end?: TimeText }>} event
+     */
     openDay(event) {
         const { date, roomId, start, end } = event.detail;
         // A phone's Today: Assign cover opens over Today as a sheet, not on the grid (SHOW-70).
         if (this.phone && this.isHome && start && date === this.state.today) {
             this.cover = quiet(this.cover);
-            this.update({ date, request: { roomId, start, end } });
+            // A stretch chosen (start) comes with its room and its end (the cast).
+            this.update({ date, request: /** @type {CoverRequest} */ ({ roomId, start, end }) });
             return;
         }
         this.update({ screen: 'day', view: 'rooms', focusRoom: roomId ?? null });
@@ -1118,7 +1301,8 @@ export default class KvellApp extends LightningElement {
         this.focusNext = start ? null : 'title';
         this.goTo(date);
         if (start) {
-            this.update({ request: { roomId, start, end } });
+            // A stretch chosen (start) comes with its room and its end (the cast).
+            this.update({ request: /** @type {CoverRequest} */ ({ roomId, start, end }) });
             this.awaitingCover = true;
         }
     }
@@ -1126,18 +1310,25 @@ export default class KvellApp extends LightningElement {
     /**
      * A screen needs the records for other dates (the Time off screen may add `to`, the last day that
      * must be held with it): passed on as asked. The day chosen on the grid stays as it was.
+     * @param {CustomEvent<{ date: DateText, to?: DateText }>} event
      */
     passNeedData(event) {
         const { date, to } = event.detail;
         this.dispatchEvent(new CustomEvent('needdata', { detail: to ? { date, to } : { date } }));
     }
 
-    /** Setup's History needs a day's entries: passed on as asked (R16). */
+    /**
+     * Setup's History needs a day's entries: passed on as asked (R16).
+     * @param {CustomEvent} event
+     */
     passNeedHistory(event) {
         this.dispatchEvent(new CustomEvent('needhistory', { detail: event.detail }));
     }
 
-    /** A change from any screen, passed to whatever holds the records. */
+    /**
+     * A change from any screen, passed to whatever holds the records.
+     * @param {CustomEvent<{ change: unknown }>} event
+     */
     passSave(event) {
         this.dispatchEvent(new CustomEvent('save', { detail: { change: event.detail.change } }));
     }
@@ -1147,6 +1338,7 @@ export default class KvellApp extends LightningElement {
      * the data, the date or the screen changes; Assign cover's options only when its request does.
      * When new records leave Assign cover's room inactive or gone, Assign cover closes and focus goes
      * to the screen's title, so the frame keeps working (SHOW-26).
+     * @param {Partial<State>} changes
      */
     update(changes) {
         const before = this.state;
@@ -1170,19 +1362,24 @@ export default class KvellApp extends LightningElement {
         }
         const held = Boolean(this.plan);
         // D104: a closed day says why, and offers the next day the center opens (R34).
-        const closed = Boolean(this.plan) && dayStatus(this.plan) !== 'open';
+        // Past Boolean(plan) there is one; a day is planned only from its records, on a date (the casts).
+        const closed = Boolean(this.plan) && dayStatus(/** @type {Plan} */ (this.plan)) !== 'open';
         if (closed && (data !== before.data || date !== before.date || this.state.today !== before.today || !this.closedNote)) {
-            this.closedNote = closedDayText(data, date, this.state.today);
-            this.nextOpen = nextOpenDay(data, date);
+            this.closedNote = closedDayText(data, /** @type {DateText} */ (date), this.state.today);
+            this.nextOpen = nextOpenDay(/** @type {Records} */ (data), /** @type {DateText} */ (date));
         } else if (!closed) {
             this.closedNote = '';
             this.nextOpen = null;
         }
         if (!held) this.dayCovers = [];
         // A cover for a special program is shown in the program's column, whose id is its roomId in the plan (R29).
-        else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (data.covers ?? []).filter((c) => c.date === date).map((c) => ({ ...c, roomId: coverPlaceId(c) }));
+        // Held: planned from its records (the cast).
+        else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (/** @type {Records} */ (data).covers ?? []).filter((c) => c.date === date).map((c) => ({ ...c, roomId: coverPlaceId(c) }));
         // What Assign cover is given: the teachers to choose from, who covers there already, where the stretch stands.
-        const panel = assignCover({ data, date, plan: held ? this.plan : null, dayCovers: this.dayCovers, request });
+        // With no request or no plan Assign cover reads nothing else; a plan comes only from records on a date. Its
+        // covers here are those with a place (a cover for a gone program has none and is never chosen), and heldDay's
+        // plan is frozen, which it only reads (the cast).
+        const panel = assignCover(/** @type {Parameters<typeof assignCover>[0]} */ ({ data, date, plan: held ? this.plan : null, dayCovers: this.dayCovers, request }));
         this.options = panel.options;
         this.panelCovers = panel.covers;
         this.staffing = panel.staffing;
@@ -1201,6 +1398,7 @@ export default class KvellApp extends LightningElement {
         }
     }
 
+    /** @param {DateText} date */
     goTo(date) {
         this.dayChosen = true;
         this.cover = quiet(this.cover);
@@ -1208,41 +1406,59 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
     }
 
-    /** D104: "Next open day" chosen on a closed day: Coverage moves to it. */
+    /**
+     * D104: "Next open day" chosen on a closed day: Coverage moves to it.
+     * @param {CustomEvent<{ date: DateText }>} event
+     */
     openNextOpenDay(event) {
         this.goTo(event.detail.date);
     }
 
     /** Previous and Next move the date by the view's unit: a day, a week or a month (SHOW-41). */
     previousDay() {
-        this.goTo(moveBy(this.state.date, this.coverageView.unit, -1));
+        // Drawn only on Coverage, with records, so with the date shown (the cast).
+        this.goTo(moveBy(/** @type {DateText} */ (this.state.date), this.coverageView.unit, -1));
     }
 
     nextDay() {
-        this.goTo(moveBy(this.state.date, this.coverageView.unit, 1));
+        // As Previous (the cast).
+        this.goTo(moveBy(/** @type {DateText} */ (this.state.date), this.coverageView.unit, 1));
     }
 
     /** Today chosen on Coverage: it follows today again, as it does from the home. */
     backToToday() {
-        if (this.state.date !== this.state.today) this.goTo(this.state.today);
+        // Drawn only on Coverage, with records, so with today (the cast).
+        if (this.state.date !== this.state.today) this.goTo(/** @type {DateText} */ (this.state.today));
         this.dayChosen = false;
     }
 
+    /** @param {CustomEvent<CoverRequest>} event */
     openCover(event) {
         this.cover = quiet(this.cover);
         this.update({ request: { ...event.detail } });
     }
 
-    /** A stretch chosen only for its covers: who is covering there, each with Remove (ACT-18). */
+    /**
+     * A stretch chosen only for its covers: who is covering there, each with Remove (ACT-18).
+     * @param {CustomEvent<CoverRequest>} event
+     */
     showCovers(event) {
         this.cover = quiet(this.cover);
         this.update({ request: { ...event.detail, assign: false } });
     }
 
+    /**
+     * @param {Id} teacherId
+     * @returns {string}
+     */
     teacherName(teacherId) {
         return this.state.data?.teachers?.find((t) => t.id === teacherId)?.name?.trim() || NO_NAME;
     }
 
+    /**
+     * @param {Id} roomId
+     * @returns {string}
+     */
     roomName(roomId) {
         return this.state.data ? placeName(this.state.data, roomId) : NO_NAME;
     }
@@ -1251,20 +1467,23 @@ export default class KvellApp extends LightningElement {
      * A cover removed (after Remove was asked and answered): sent with a token, so it is said
      * removed only once its answer comes back, and the room's coverage changes with the reload.
      * The stretch may change, so focus goes to its room, as after a cover is chosen (ACT-18).
+     * @param {CustomEvent<{ coverId: Id }>} event
      */
     removeCover(event) {
         const record = this.dayCovers.find((c) => c.id === event.detail.coverId);
         if (!record) return;
         // ACT-77 (D163): a stand-in's cover takes that person out of the teacher's place for the day, on any date.
         const choose = record.standsInFor ? chooseTakeOut : chooseRemove;
-        const { session, change } = choose(this.cover, { data: this.state.data, record, token: `cover-${++tokens}`, home: this.isHome });
+        // Remove is in Assign cover, drawn over the records with its request; a cover there has its place (the casts).
+        const { session, change } = choose(this.cover, /** @type {{ data: Records, record: Cover & { roomId: Id }, token: string, home: boolean }} */ ({ data: this.state.data, record, token: `cover-${++tokens}`, home: this.isHome }));
         this.cover = session;
-        this.focusNext = { stretch: { roomId: this.state.request.roomId } };
+        this.focusNext = { stretch: { roomId: /** @type {CoverRequest} */ (this.state.request).roomId } };
         this.update({ request: null });
         this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
     }
 
     /** ACT-60 on a phone (SHOW-70): the sheet's Assign cover isn't in the grid, so its mark is saved here, for the sheet's day. */
+    /** @param {CustomEvent<{ roomId: Id, start: TimeText, end: TimeText, note?: string }>} event */
     markFine(event) {
         event.stopPropagation();
         const { roomId, start, end, note } = event.detail;
@@ -1274,7 +1493,8 @@ export default class KvellApp extends LightningElement {
 
     /** Assign cover closed without a choice: focus goes back to the stretch that opened it. */
     closeCover() {
-        const { roomId, start, end } = this.state.request;
+        // Closed only from Assign cover, open with its request (the cast).
+        const { roomId, start, end } = /** @type {CoverRequest} */ (this.state.request);
         this.focusNext = { stretch: { roomId, start, end } };
         this.update({ request: null });
     }
@@ -1282,10 +1502,12 @@ export default class KvellApp extends LightningElement {
     /**
      * A teacher chosen: the stretch will change once the cover saves, so focus goes to its room. The
      * cover goes with a token, so it is said saved only once its answer comes back (S1).
+     * @param {CustomEvent<{ teacherId: Id }>} event
      */
     chooseCover(event) {
-        const request = this.state.request;
-        const { session, change } = chooseTeacher(this.cover, { data: this.state.data, date: this.state.date, request, teacherId: event.detail.teacherId, token: `cover-${++tokens}`, home: this.isHome });
+        // Chosen only in Assign cover, open with its request over the records on the date shown (the casts).
+        const request = /** @type {CoverRequest} */ (this.state.request);
+        const { session, change } = chooseTeacher(this.cover, { data: /** @type {Records} */ (this.state.data), date: /** @type {DateText} */ (this.state.date), request, teacherId: event.detail.teacherId, token: `cover-${++tokens}`, home: this.isHome });
         this.cover = session;
         this.focusNext = { stretch: { roomId: request.roomId } };
         this.update({ request: null });
@@ -1299,8 +1521,9 @@ export default class KvellApp extends LightningElement {
         if (notes.length) this.frameNote = [this.frameNote, ...notes].filter(Boolean).join(' ');
         this.watchHead();
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
-        this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;
-        this.template.querySelector('.side').inert = this.coverSheet;
+        // The template is this component's shadow root, and the frame's main and side are always drawn (the casts).
+        /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.main')).inert = this.menuOpen || this.coverSheet;
+        /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.side')).inert = this.coverSheet;
         // A print the browser never said had ended is taken down on leaving the day views (SETUP-96).
         if (this.printing && !this.isDayView) this.printing = false;
         if (this.toPrint) {
@@ -1311,7 +1534,7 @@ export default class KvellApp extends LightningElement {
         // drawn (the records still loading, a day that can't be worked out, closed by SHOW-26), the title.
         // Anything else asked of focus since wins.
         if (this.focusNext) this.awaitingCover = false;
-        else if (this.awaitingCover && !this.template.querySelector('c-kvell-cover-panel.cover')) {
+        else if (this.awaitingCover && !/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-cover-panel.cover')) {
             this.awaitingCover = false;
             // Not drawn yet (the records loading): when it is, its opening takes focus only from the title or the page.
             if (this.fallBackToTitle()) {
@@ -1322,28 +1545,30 @@ export default class KvellApp extends LightningElement {
         const to = this.focusNext;
         if (!to) return;
         this.focusNext = null;
+        // Each is asked for only once it is drawn: the chosen tab after the arrow keys, the menu's title and
+        // search once it opened, Menu once it closed; the others may be gone, and are asked for with ?. (the casts).
         if (to === 'title') this.focusTitle();
-        else if (to === 'tab') this.template.querySelector('.kv-tab[aria-selected="true"]').focus();
-        else if (to === 'menu') this.template.querySelector('[data-menu-title]').focus();
-        else if (to === 'search') this.template.querySelector('[data-search="menu"]').focusInput();
+        else if (to === 'tab') /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.kv-tab[aria-selected="true"]')).focus();
+        else if (to === 'menu') /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-menu-title]')).focus();
+        else if (to === 'search') /** @type {SearchBox} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-search="menu"]')).focusInput();
         else if (to === 'location') {
-            if (this.wide) this.template.querySelector('c-kvell-heading')?.focusLocationButton();
-            else this.template.querySelector('[data-action="location"]')?.focus();
+            if (this.wide) /** @type {HeadingCard | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading'))?.focusLocationButton();
+            else /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-action="location"]'))?.focus();
         }
-        else if (to === 'menu-button') this.template.querySelector('.menu-button').focus();
+        else if (to === 'menu-button') /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.menu-button')).focus();
         else if (to.stretch) {
-            const home = this.template.querySelector('c-kvell-home');
+            const home = /** @type {HomeScreen | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-home'));
             // Today's sheet closed: back to that room's Assign cover, or the title once the room is covered.
             if (home) {
                 if (!home.focusAssign(to.stretch.roomId)) this.focusTitle();
             } else {
-                this.template.querySelector('c-kvell-daily-view')?.focusStretch(to.stretch);
+                /** @type {DailyView | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-daily-view'))?.focusStretch(to.stretch);
             }
         } else if (to.also) {
             // An "Also cover" pressed: on to the next one, or to the room once none is left (SHOW-24).
-            const next = this.template.querySelector('.also .kv-button');
+            const next = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.also .kv-button'));
             if (next) next.focus();
-            else this.template.querySelector('c-kvell-daily-view')?.focusStretch({ roomId: to.also });
+            else /** @type {DailyView | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-daily-view'))?.focusStretch({ roomId: to.also });
         }
     }
 }
@@ -1351,6 +1576,10 @@ export default class KvellApp extends LightningElement {
 /**
  * A date moved by days, weeks or months; a month on keeps the day of the month where it can, else the
  * month's last day ("2027-01-31" a month on is "2027-02-28").
+ * @param {DateText} date
+ * @param {View['unit']} unit
+ * @param {number} n
+ * @returns {DateText}
  */
 function moveBy(date, unit, n) {
     if (unit === 'day') return addDays(date, n);
