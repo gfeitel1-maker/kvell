@@ -101,6 +101,14 @@ jobs:
       - name: The rules in Rust against the answers recorded from the rules in JavaScript
         working-directory: .
         run: node --no-warnings core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000
+      # The record keeper in Rust (step 4, D177) and memoryDoor given the same random calls from fixed
+      # seeds: the same answers, and the same records, history and state after every call. Any difference
+      # fails, printing the line that runs that run again (core/door/compare/twin.mjs says how).
+      - name: The keeper in Rust against memoryDoor (the twin run)
+        working-directory: .
+        run: |
+          (cd core/engine && cargo build -p kvell-door --example twin --locked)
+          node --no-warnings core/door/compare/twin.mjs --seeds 1,2,3
 
   screens:
     # The screen check (D164) on GitHub's Linux machine (its Mac was often not given, so the check never
