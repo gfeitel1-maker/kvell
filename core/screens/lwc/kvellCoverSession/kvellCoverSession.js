@@ -1,5 +1,5 @@
 // @ts-check
-/** @import { Records, Cover, DayPlan, Id, DateText, TimeText, Stretch, Override } from 'kvell/types' */
+/** @import { Records, Cover, DayPlan, Frozen, Id, DateText, TimeText, Stretch, Override } from 'kvell/types' */
 import { coverFor } from 'c/kvellRules';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, takenOutText, alsoCoverTimes } from 'c/kvellGrid';
@@ -55,7 +55,7 @@ export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '
  * `refused` when the rules refuse the request (its
  * room made inactive or gone by new records): Assign cover closes (SHOW-26). `dayCovers`: the day's
  * cover records, each with roomId its place's id.
- * @param {{ data: Records, date: DateText, plan: DayPlan | null | undefined, dayCovers?: readonly Cover[], request: CoverRequest | null | undefined }} asked
+ * @param {{ data: Records, date: DateText, plan: Frozen<DayPlan> | null | undefined, dayCovers?: readonly Cover[], request: CoverRequest | null | undefined }} asked
  */
 export function assignCover({ data, date, plan, dayCovers = [], request }) {
     if (!request || !plan) return { options: [], covers: [], staffing: null, fine: null, refused: false };
@@ -243,7 +243,7 @@ export function quiet(session, { ways = false } = {}) {
  *   { key, start, end, label } "Also cover Toddlers 1:00 PM to 1:30 PM with Cara Float", and
  *   allLabel "Cover all 3 with Cara Float" when there is more than one (else null).
  * @param {Session} session
- * @param {{ data: Records, plan: DayPlan | null | undefined, date: DateText }} shown
+ * @param {{ data: Records, plan: Frozen<DayPlan> | null | undefined, date: DateText }} shown
  */
 export function waysOn(session, { data, plan, date }) {
     const shown = Boolean(session.status);
@@ -264,14 +264,14 @@ export function waysOn(session, { data, plan, date }) {
 
 // ---------- inside ----------
 
-/** @type {WeakMap<Also, { plan: DayPlan, data: Records, rows: { key: string, start: TimeText, end: TimeText, label: string }[] }>} */
+/** @type {WeakMap<Also, { plan: Frozen<DayPlan>, data: Records, rows: { key: string, start: TimeText, end: TimeText, label: string }[] }>} */
 const alsoCache = new WeakMap(); // each offer's rows, worked out once per records and plan (cover for a stretch is not cheap)
 
 /**
  * ACT-65: the "Also cover" rows, worked out again from the records held, so a time covered meanwhile drops out.
  * @param {Also | null} also
  * @param {Records} data
- * @param {DayPlan | null | undefined} plan
+ * @param {Frozen<DayPlan> | null | undefined} plan
  * @param {DateText} date
  * @returns {{ key: string, start: TimeText, end: TimeText, label: string }[]}
  */

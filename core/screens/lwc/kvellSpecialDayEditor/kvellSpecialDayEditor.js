@@ -298,7 +298,7 @@ export function clearsFor(field) {
  * Methods: `focusOn('first' | 'error')`.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {Editor & { ed: { draft: SpecialDayDraft }, adopted?: true }} SpecialEditor the editor's state (kvellAutosave's) on a special day's draft (openSpecial); `adopted` once a new day made meanwhile is found
+ * @typedef {Editor & { ed: { draft: SpecialDayDraft }, adopted?: boolean }} SpecialEditor the editor's state (kvellAutosave's) on a special day's draft (openSpecial); `adopted` once a new day made meanwhile is found
  * @typedef {Sent & { draft: SpecialDayDraft, isNew: boolean, known: Set<Id>, key: string, specialDay: true }} SpecialSent
  *   what each of the editor's saves carries: finish's (Sent), and finishSpecial's about
  * @typedef {'date' | 'label' | 'openTime' | 'closeTime' | 'repeatUntil'} TextField a field typed or chosen as text (data-special)

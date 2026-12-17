@@ -670,9 +670,8 @@ export default class KvellApp extends LightningElement {
     /** After a cover saved: the message waiting, the next room under, "Also cover" (U12, ACT-65). */
     get ways() {
         // Runs on every draw of the Rooms view, but waysOn reads the records and the date only once a cover's answer
-        // was said (it guards on the session's status), and that answer comes over the records on the date shown;
-        // heldDay's plan is frozen, which kvellCoverSession only reads (the cast).
-        return waysOn(this.cover, /** @type {Parameters<typeof waysOn>[1]} */ ({ data: this.state.data, plan: this.plan, date: this.state.date }));
+        // was said (it guards on the session's status), and that answer comes over the records on the date shown (the casts).
+        return waysOn(this.cover, { data: /** @type {Records} */ (this.state.data), plan: this.plan, date: /** @type {DateText} */ (this.state.date) });
     }
 
     /** What Today's Assign cover (a phone's sheet) said, on Today (SHOW-70). */
@@ -1376,9 +1375,8 @@ export default class KvellApp extends LightningElement {
         // Held: planned from its records (the cast).
         else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (/** @type {Records} */ (data).covers ?? []).filter((c) => c.date === date).map((c) => ({ ...c, roomId: coverPlaceId(c) }));
         // What Assign cover is given: the teachers to choose from, who covers there already, where the stretch stands.
-        // With no request or no plan Assign cover reads nothing else; a plan comes only from records on a date. Its
-        // covers here are those with a place (a cover for a gone program has none and is never chosen), and heldDay's
-        // plan is frozen, which it only reads (the cast).
+        // With no request or no plan Assign cover reads nothing else; a plan comes only from records on a date, so
+        // then both are there (the cast).
         const panel = assignCover(/** @type {Parameters<typeof assignCover>[0]} */ ({ data, date, plan: held ? this.plan : null, dayCovers: this.dayCovers, request }));
         this.options = panel.options;
         this.panelCovers = panel.covers;

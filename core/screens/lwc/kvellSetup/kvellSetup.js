@@ -249,7 +249,7 @@ export default class KvellSetup extends LightningElement {
         // by its special-day key, or given back by finishSpecial, answerSpecial, cancel or typed (the cast).
         return /** @type {SpecialEditor | null | undefined} */ (this._special);
     }
-    /** @param {Editor | null | undefined} st */
+    /** @param {SpecialEditor | Editor | null | undefined} st */
     set special(st) {
         this._special = st;
         this.syncSession();
@@ -1683,9 +1683,8 @@ export default class KvellSetup extends LightningElement {
      */
     sendAdopted() {
         if (!this.special?.adopted) return;
-        // `adopted` cleared, the editor otherwise as it is: false where SpecialEditor's type says only true
-        // or none, read only as true or not (the cast).
-        this.special = /** @type {Editor} */ ({ ...this.special, adopted: false });
+        // `adopted` cleared, the editor otherwise as it is.
+        this.special = { ...this.special, adopted: false };
         this.finishSpecialNow(false);
     }
 
