@@ -1375,8 +1375,9 @@ export default class KvellApp extends LightningElement {
         // Held: planned from its records (the cast).
         else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (/** @type {Records} */ (data).covers ?? []).filter((c) => c.date === date).map((c) => ({ ...c, roomId: coverPlaceId(c) }));
         // What Assign cover is given: the teachers to choose from, who covers there already, where the stretch stands.
-        // With no request or no plan Assign cover reads nothing else; a plan comes only from records on a date (the casts).
-        const panel = assignCover({ data: /** @type {Records} */ (data), date: /** @type {DateText} */ (date), plan: held ? this.plan : null, dayCovers: this.dayCovers, request });
+        // With no request or no plan Assign cover reads nothing else; a plan comes only from records on a date, so
+        // then both are there (the cast).
+        const panel = assignCover(/** @type {Parameters<typeof assignCover>[0]} */ ({ data, date, plan: held ? this.plan : null, dayCovers: this.dayCovers, request }));
         this.options = panel.options;
         this.panelCovers = panel.covers;
         this.staffing = panel.staffing;
