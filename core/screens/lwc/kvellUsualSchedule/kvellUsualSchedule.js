@@ -42,7 +42,7 @@ import { word, Word, count } from 'c/kvellWords';
  * ("from Sep 1" rather than "from today on").
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ id?: Id, weekday?: number | string | null, kind?: string, roomId?: Id | null, start?: TimeText, end?: TimeText, repeats?: string, dates?: DateText[] | string }} FormBlock
+ * @typedef {{ id?: Id | null, weekday?: number | string | null, kind?: string, roomId?: Id | null, start?: TimeText, end?: TimeText, repeats?: string, dates?: DateText[] | string }} FormBlock
  *   a block form's fields as a screen sends them: the weekday as the form's text or a number, the dates a list or text separated by commas
  * @typedef {{ weekday: number | string, start: TimeText, end: TimeText }} Where where Move… or Copy… puts a block
  * @typedef {{ action: 'save', teacherId: Id, block: FormBlock } | { action: 'move' | 'copy', blockId: Id, to: Where } | { action: 'remove', blockId: Id } | { action: 'copyFirstDay', teacherId: Id }} Intent

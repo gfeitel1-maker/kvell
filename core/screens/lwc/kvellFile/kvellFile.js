@@ -832,10 +832,11 @@ export function compared(file, lists, ids, name) {
  * A file saved or opened as a screen asked (`asked`: { do: 'save', id } or { do: 'open', file, name }),
  * telling `show` how it goes: { doing: 'save' or 'open', done, total } while it does, then
  * { did: 'save', file } or { did: 'open', location, name, report }, or { did, error } in plain words.
- * Never throws. `at`: { location, words, savedAt, others }, of the location shown. `wordsOf(e)`: what a failure says.
+ * Never throws. `at`: { location, words, savedAt, others }, of the location shown (null when there is none yet,
+ * when only an open is asked). `wordsOf(e)`: what a failure says.
  * @param {Adapter} adapter
  * @param {{ do: 'save', id: string } | { do: 'open', file: KvellFile, name: string }} asked
- * @param {{ location: Id, words?: CenterWords, savedAt: string, others?: readonly string[] }} at
+ * @param {{ location: Id | null, words?: CenterWords, savedAt: string, others?: readonly string[] }} at
  * @param {(work: Work) => void} show
  * @param {(e: unknown) => string} wordsOf
  * @returns {Promise<void>}
@@ -847,7 +848,8 @@ export async function fileWork(adapter, asked, at, show, wordsOf) {
     progress(0, 0);
     try {
         if (did === 'save') {
-            show({ did, file: await saveFile(adapter, at.location, { id: asked.id, savedAt: at.savedAt }, progress) });
+            // A save is asked only with a location shown (the cast).
+            show({ did, file: await saveFile(adapter, /** @type {Id} */ (at.location), { id: asked.id, savedAt: at.savedAt }, progress) });
             return;
         }
         const answer = await openFile(adapter, asked.file, { name: asked.name, words: at.words, from: at.location, others: at.others }, progress);

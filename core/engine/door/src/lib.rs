@@ -37,7 +37,9 @@ pub use send::Deliver;
 pub struct Local {
     /// The date there, "YYYY-MM-DD".
     pub date: String,
-    /// The time there, "9:12 AM".
+    /// The time there, "9:12 AM", every space in it a plain space: Intl may put a narrow no-break space
+    /// before AM or PM, which memoryDoor turns into a plain one (`.replace(/\s/g, ' ')`), and so must
+    /// the host.
     pub time: String,
     /// The day there, "Tue, Dec 8".
     pub day: String,
