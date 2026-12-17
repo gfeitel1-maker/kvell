@@ -28,7 +28,8 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      way with `fieldNN` methods playing field case NN - 1. While step 4 of the Rust plan builds it (D177),
      the keeper in Rust (`core/engine/door`) answers the same cases (`core/engine/door/tests/cases.rs`, whose
      pending list only shrinks) and keeps exactly what `memoryDoor` keeps (`core/engine/door/tests/saved*.json`,
-     written by `scripts/doorSaved.test.js`): a change to `memoryDoor` reaches it too.
+     written by `scripts/doorSaved.test.js`), and the twin run (`core/door/compare/twin.mjs`) gives both
+     the same random calls from fixed seeds: a change to `memoryDoor` reaches it too.
    - A new kind of record or field: `salesforce/force-app/main/default/objects/`, the Kvell Admin
      permission set, the field contract `core/door/fields.json` (DATA-47), and the Kvell file (FILE
      statements), so a move between parts keeps it.
@@ -48,7 +49,9 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      `node --no-warnings core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000`: the rules in Rust
      on random made-up centers from fixed seeds, held to the answers recorded from the rules in JavaScript
      before they were removed (fresh seeds run every night, "Rules compared nightly", not required, looking
-     for a question that breaks the engine), and a check that the rules every part ships
+     for a question that breaks the engine), the twin run (`core/door/compare/twin.mjs --seeds 1,2,3`:
+     the keeper in Rust and `memoryDoor` given the same random calls, any difference printed with the line
+     that runs it again), and a check that the rules every part ships
      (`core/screens/staticresources/kvellRules.resource`, the WebAssembly the screens run) are exactly
      what `core/engine` builds. `npm run rules:build` puts a new build where every part takes it; a
      difference prints the line that runs it again.
