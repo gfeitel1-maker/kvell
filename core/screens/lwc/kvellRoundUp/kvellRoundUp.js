@@ -1,4 +1,7 @@
-/** @import { Records } from 'kvell/types' */
+// @ts-check
+/** @import { Records, Id, DateText, TimeText, Hours, Stretch, DayPlan, PlannedPlace, Problem, Teacher, SpecialDay, UsualDay, Frozen } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
+/** @import { HeldDay } from 'c/coverageHeld' */
 import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, usualDay, standInFor } from 'c/kvellRules';
 import { heldDay, isHeld } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural, Plural } from 'c/kvellWords';
@@ -6,6 +9,23 @@ import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnkno
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
 import { datesText, isNew, timesText, oneTimeAbsenceText, hasOneTime, countedTimes } from 'c/kvellAcceptPlan';
+
+/**
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ key: string, label: string, primary?: boolean, screen?: string, roomId?: Id | null, start?: TimeText, end?: TimeText,
+ *   ageGroupId?: Id, requestId?: Id, teacherId?: Id, messageId?: Id }} Action
+ *   what choosing an item offers: opening a screen, or a step on Today
+ * @typedef {{ id: string, mark?: string, title: string, detail: string, tag?: string, messageId?: Id,
+ *   standIn?: { teacherId: Id, date: DateText }, actions: Action[] }} Item
+ *   one row of Today's groups, or a setup need
+ * @typedef {{ key: string, title: string, rows: Item[], said?: string, write?: string }} Group a group of Today's rows, before its count
+ * @typedef {Problem & { coverId?: Id, teacherId?: Id, recordId?: Id, recordKind?: string, programId?: Id }} NamedProblem
+ *   a problem with the records it names, by kind (docs/rules.md, "Problem kinds")
+ * @typedef {Frozen<DayPlan>} Plan a day planned, as the held day gives it
+ * @typedef {ReturnType<typeof import('c/kvellGrid').daySummary> & { programsUnder: number, programsUnknown: number }} Counts
+ *   a day's counts, as the week and the month say them
+ * @typedef {(plan: Plan) => Counts} Counter
+ */
 
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -29,8 +49,10 @@ export function emptyView() {
 export function roundUp({ data, today, chosen, calendar = false, weeks = 0, months = 0 }) {
     if (!data || !today) return emptyView();
     const words = data.words;
+    /** @type {(k: string) => string} */
     const w = (k) => word(k, words);
     // ACT-2: a day is planned only when its records are held.
+    /** @type {(date: DateText) => Plan | null} */
     const planOf = (date) => heldDay(data, date).plan;
     const todayHeld = heldDay(data, today);
     const plan = todayHeld.plan;
@@ -41,30 +63,44 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // D74: no lead is never shown, in marks or words, while the center's lead check is off (SHOW-91).
     const leadCheck = data.center?.leadRequired === true;
     const roomsById = placesById(data); // rooms, and special programs after them (R27)
+    // A message or cover missing its teacher finds no one, so is "(no name)".
+    /** @type {Map<Id | null | undefined, Teacher>} */
     const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
+    /** @type {(id: Id | null | undefined) => string} */
     const roomName = (id) => placeName(data, id);
+    /** @type {(id: Id | null | undefined) => string} */
     const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
-    const day = open ? { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) } : { start: 0, end: 0 };
+    // `open` holds only with a plan, and a day open or running programs has its hours (R32).
+    const day = open ? { start: toMinutes(/** @type {Hours} */ (/** @type {Plan} */ (plan).hours).open), end: toMinutes(/** @type {Hours} */ (/** @type {Plan} */ (plan).hours).close) } : { start: 0, end: 0 };
     // A stretch cut to the day's hours, or '' when none of it is in them (R39: one counted to the day's end can be).
+    /** @type {(s: Stretch) => string} */
     const clip = (s) => {
         const [from, to] = [Math.max(toMinutes(s.start), day.start), Math.min(toMinutes(s.end), day.end)];
         return to > from ? spoken(toTime(from), toTime(to)) : '';
     };
     // R35: the rooms, then the special programs, in the order every screen shows them.
-    const ordered = inPlaceOrder(open ? plan.rooms : [], roomsById).map((r) => ({ planned: r }));
+    // `open` holds only with a plan.
+    const ordered = inPlaceOrder(open ? /** @type {Plan} */ (plan).rooms : [], roomsById).map((r) => ({ planned: r }));
 
     // Coverage today: one item per room under, its stretches on its line, so the rows match the count
     // (D83, U7: a room short twice in a day is one row and counts once); choosing it opens its first
     // stretch. No lead alone is one item for all rooms.
+    /** @type {Item[]} */
     const coverage = [];
+    /** @type {Set<Id | null>} */
     const coverageRooms = new Set();
+    /** @type {Set<Id>} */
     const unknownPlaces = new Set(); // rooms and programs whose staffing can't be worked out (SHOW-146)
+    /** @type {string[]} */
     const noLeadRooms = [];
+    /** @type {Item[]} */
     const setup = [];
     // Fixing a setup need opens Rooms with the room or age group to fix chosen.
+    /** @type {(chosen: { roomId?: Id, ageGroupId?: Id }) => Action} */
     const fixInRooms = (chosen) => ({ key: 'rooms', label: `Fix it in ${Word('rooms', words)}`, screen: 'rooms', ...chosen });
     const fixOnCalendar = { key: 'calendar', label: 'Fix it on the Calendar', screen: 'calendar' };
     // Why a room's or program's need is unknown: the plan says (R6, R12, R28); this only words it.
+    /** @type {(planned: Frozen<PlannedPlace>) => string} */
     const unknownWhy = (planned) => {
         const { fix } = needUnknownWords(planned, words);
         return fix.charAt(0).toUpperCase() + fix.slice(1);
@@ -109,9 +145,11 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     }
     // A cover during its teacher's absence fills nothing (R3): said, so a room still short isn't a puzzle.
     const coversById = new Map((data.covers ?? []).map((c) => [c.id, c]));
-    const absentCovers = new Set(open ? plan.problems.filter((p) => p.kind === 'coverDuringAbsence').map((p) => p.coverId) : []);
+    // `open` holds only with a plan; a coverDuringAbsence names its cover (docs/rules.md, "Problem kinds").
+    const absentCovers = new Set(open ? /** @type {Plan} */ (plan).problems.filter((p) => p.kind === 'coverDuringAbsence').map((p) => /** @type {Id} */ (/** @type {NamedProblem} */ (p).coverId)) : []);
     for (const coverId of absentCovers) {
-        const cover = coversById.get(coverId);
+        // The plan is of these records, so the cover it names is among them.
+        const cover = /** @type {import('kvell/types').Cover} */ (coversById.get(coverId));
         const placeId = coverPlaceId(cover); // a special program's cover names the program (R29)
         coverageRooms.add(placeId);
         coverage.push({
@@ -140,7 +178,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const leadsHome = new Set(plan ? plan.teachers.filter((t) => teachersById.get(t.teacherId)?.role === 'lead').map((t) => t.homeRoomId) : []);
     // A special program has no usual schedule: only covers staff it (R29).
     for (const { planned } of leadCheck ? ordered.filter((o) => o.planned.kind !== 'program') : []) {
-        if (!leadsHome.has(planned.roomId) && planned.required.some((q) => q.need > 0)) {
+        // A need not known (null) is no need here, as `null > 0` is false.
+        if (!leadsHome.has(planned.roomId) && planned.required.some((q) => /** @type {number} */ (q.need) > 0)) {
             setup.push({
                 id: `nolead-home-${planned.roomId}`,
                 mark: 'kv-mark-unknown',
@@ -189,6 +228,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const messages = messageRows(data, teacherName);
     // SHOW-161 (D163): "Sam Example in their place", when someone stands in for them today; R40 (D175):
     // one for each shift, "Sam Example and Kit Float in their place".
+    /** @type {(id: Id) => string} */
     const standInSaid = (id) => {
         const covers = [...standInFor(data, today, id).covers].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
         const names = [...new Set(covers.map((c) => c.teacherId))].map(teacherName);
@@ -198,17 +238,20 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // SHOW-145: who's out today, one item each, by name with the times they are out, never why (D25);
     // chosen, their week or the day in Coverage. SHOW-161 (D163): someone out the whole day can have one
     // person put in their place (`standIn`), said on their row once someone is.
-    const out = (open ? plan.teachers : []).filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent'));
+    // `open` holds only with a plan.
+    const out = (open ? /** @type {Plan} */ (plan).teachers : []).filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent'));
     // R39 (SHOW-176): an absence with only one of its two times is said on its row, to confirm or fix in
     // Time off. A row showing only that shift's times doesn't say them twice; with more than one stretch
     // out, the words name the one it counts.
+    // Asked only of someone out today, so on an open day, with its plan; a oneTimeAbsence names its teacher.
+    /** @type {(id: Id, stretches: number) => string} */
     const oneTime = (id, stretches) =>
-        plan.problems
-            .filter((p) => p.kind === 'oneTimeAbsence' && p.teacherId === id)
+        /** @type {Plan} */ (plan).problems
+            .filter((p) => p.kind === 'oneTimeAbsence' && /** @type {NamedProblem} */ (p).teacherId === id)
             .map((p) => `${oneTimeAbsenceText(p, words, { times: stretches > 1 })} Confirm or fix its times in ${Word('timeOff', words)}.`)
             .join(' ');
     const outRows = out
-        .map((t) => ({
+        .map((t) => /** @type {Item} */ ({
             id: `out-${t.teacherId}`,
             mark: '',
             title: teacherName(t.teacherId),
@@ -223,7 +266,9 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         }))
         .sort((a, b) => compareNames(a.title, b.title));
     // Updates: who's covering today, as one line.
-    const covering = (open ? plan.teachers : []).filter((t) => t.segments.some((s) => s.coverId));
+    // `open` holds only with a plan.
+    const covering = (open ? /** @type {Plan} */ (plan).teachers : []).filter((t) => t.segments.some((s) => s.coverId));
+    /** @type {{ key: string, title: string, detail: string }[]} */
     const updates = [];
     if (covering.length) {
         updates.push({
@@ -239,6 +284,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const items = [...coverage, ...outRows, ...requests, ...messages.rows];
     // D102: nothing is chosen until the admin chooses it; an item no longer listed is no longer chosen.
     const chosenItem = items.find((i) => i.id === chosen) ?? null;
+    /** @param {Item} i */
     const asRow = (i) => ({
         ...i,
         className: `kv-row kv-focus${chosenItem && i.id === chosenItem.id ? ' kv-selected' : ''}`,
@@ -251,18 +297,20 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // On a closed day, or while today isn't loaded, today's coverage and who is absent give way to one
     // line: requests and messages aren't about today, so they stay. A group with nothing in it
     // (`hasRows` false) isn't drawn on Today at all (D155, SHOW-157).
+    /** @type {(id: Id | null) => boolean} */
     const program = (id) => isProgram(data, id);
     // SHOW-122: what today's coverage counts, rooms and special programs each named ("2 rooms and 1 special program").
     // On a closed day with only programs running, none short is "0 special programs" (SHOW-129).
     const shortSaid = placesSaid([...coverageRooms].filter((id) => !program(id)).length, [...coverageRooms].filter(program).length, words, programsOnly);
-    const groups = [
+    // Only the groups shown: Boolean leaves out the `false` of a closed day's.
+    const groups = /** @type {Group[]} */ ([
         open && { key: 'coverage', title: 'Coverage today', rows: coverage },
         open && { key: 'out', title: `${Word('absent', words)} today`, rows: outRows, said: String(outRows.length) },
         { key: 'requests', title: 'Time off requests', rows: requests },
         // MSG-48: the group offers Write a message, which opens it in To send.
         { key: 'messages', title: Word('messages', words), rows: messages.rows, said: messages.count, write: `Write ${aWord('message', words)}` }
     ]
-        .filter(Boolean)
+        .filter(Boolean))
         .map((g) => {
             // Coverage is counted in rooms (D83), so its count names them: "· 2 rooms" over 3 stretches;
             // messages by what they wait for: "· 2 to send, 1 failed".
@@ -282,13 +330,18 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // Rooms and special programs are counted as Coverage today counts them (SHOW-17, SHOW-122): one short
     // at any time is short, even when its need can't be worked out at others; one whose staffing can't be
     // worked out at all (a setup need) is neither fully staffed nor short, so is said apart.
+    /** @typedef {{ planned: Frozen<PlannedPlace> }} Ordered */
+    /** @type {(o: Ordered) => boolean} */
     const isProgramPlace = (o) => o.planned.kind === 'program';
     const notKnown = ordered.filter((o) => unknownPlaces.has(o.planned.roomId) && !coverageRooms.has(o.planned.roomId));
     const known = ordered.filter((o) => !notKnown.includes(o));
     const fine = known.filter((o) => !coverageRooms.has(o.planned.roomId)).length;
+    /** @type {(list: Ordered[]) => boolean} */
     const mixed = (list) => list.some(isProgramPlace) && !list.every(isProgramPlace);
     // "3 rooms", "1 special program", or "3 rooms and special programs" when both are among them.
+    /** @type {(list: Ordered[]) => string} */
     const placesNoun = (list) => (mixed(list) ? `${list.length} ${plural('room', words)} and ${plural('program', words)}` : count(list.length, list.length && list.every(isProgramPlace) ? 'program' : 'room', words));
+    /** @type {{ text: string, sub?: string, label?: string }} */
     const places = (() => {
         if (!plan) return { text: 'Loading…' };
         if (!ordered.length) return { text: `No ${plural('room', words)} open today` };
@@ -344,7 +397,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         hasUpdates: updates.length > 0,
         chosen: chosenView,
         plan: dayPlan,
-        ...(calendar ? calendarOf(data, today, (date) => heldDay(data, date), weeks, months, leadCheck) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
+        ...(calendar ? calendarOf(data, today, (/** @type {DateText} */ date) => heldDay(data, date), weeks, months, leadCheck) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
     };
 }
 
@@ -357,14 +410,19 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
  * (usualDay, which plans no coverage, ACT-15), their times trimmed to the day's hours, so a part-timer's
  * time off recorded on every open day (LEAVE-11) shows only on their own days. Never a reason (D25).
  * Null while those days aren't held.
+ * @param {Records} data
+ * @param {DateText} today
  */
 export function comingUp(data, today) {
     const words = data.words;
+    /** @type {(k: string) => string} */
     const w = (k) => word(k, words);
     const week = addDays(today, 7);
     if (!isHeld(data.range, addDays(today, 1)) || !isHeld(data.range, week)) return null;
     const teachers = new Map((data.teachers ?? []).map((t) => [t.id, t]));
+    /** @type {(id: Id) => string} */
     const name = (id) => teachers.get(id)?.name?.trim() || NO_NAME;
+    /** @type {(date: DateText) => Frozen<UsualDay> | null} */
     const dayOf = (date) => {
         try {
             return usualDay(data, date);
@@ -373,6 +431,7 @@ export function comingUp(data, today) {
         }
     };
     // The first day the center opens after today, in the month held.
+    /** @type {DateText | null} */
     let first = null;
     for (let date = addDays(today, 1); date <= addDays(today, 31) && isHeld(data.range, date); date = addDays(date, 1)) {
         if (dayOf(date)) {
@@ -382,13 +441,15 @@ export function comingUp(data, today) {
     }
     // One line per teacher and day, their times on it, from the first open day to 7 days from today.
     const last = first && first > week ? first : week;
+    /** @type {Map<string, { id: string, date: DateText, teacherId: Id, times: { from: number, text: string }[] }>} */
     const byDay = new Map();
     for (const a of data.absences ?? []) {
         if (!first || !a?.date || a.date < first || a.date > last) continue;
         const day = dayOf(a.date);
         if (!day?.scheduled.includes(a.teacherId)) continue;
-        const open = toMinutes(day.hours.open);
-        const close = toMinutes(day.hours.close);
+        // A usual day's hours are always given (only a closed day has none, and it is no usual day).
+        const open = toMinutes(/** @type {Frozen<Hours>} */ (day.hours).open);
+        const close = toMinutes(/** @type {Frozen<Hours>} */ (day.hours).close);
         // R39: one with only one of its two times as it counts, the whole shift that time falls in.
         const counted = hasOneTime(a) ? countedTimes(data, a) : a;
         if (!counted) continue; // a time that can't be read: the rules count it for nothing (R11)
@@ -399,7 +460,8 @@ export function comingUp(data, today) {
         if (!(to > from)) continue;
         const key = `${a.date}|${a.teacherId}`;
         if (!byDay.has(key)) byDay.set(key, { id: `soon-${key}`, date: a.date, teacherId: a.teacherId, times: [] });
-        byDay.get(key).times.push({ from, text: whole ? 'Whole day' : timesText(toTime(from), toTime(to)) });
+        // Set just above when it wasn't there.
+        /** @type {{ times: { from: number, text: string }[] }} */ (byDay.get(key)).times.push({ from, text: whole ? 'Whole day' : timesText(toTime(from), toTime(to)) });
     }
     const lines = [...byDay.values()]
         .map((x) => {
@@ -409,6 +471,7 @@ export function comingUp(data, today) {
         .sort((a, b) => a.date.localeCompare(b.date) || compareNames(a.title, b.title));
     const LATER = 5;
     const later = lines.filter((l) => l.date !== first);
+    /** @type {{ id: string, date: DateText, text: string } | null} */
     let special = null;
     for (let date = addDays(today, 1); date <= addDays(today, 31) && isHeld(data.range, date); date = addDays(date, 1)) {
         const [d] = specialDaysOn(data.center?.specialDays, date);
@@ -435,10 +498,12 @@ export function comingUp(data, today) {
  * SHOW-141: one location's line in the list of all of them, from Today's own round-up: what is to cover
  * now, the teachers out, the new requests and the messages to send, each { key, text, some } in that
  * location's words, never a name or a reason.
+ * @param {{ data: Records, today: DateText }} asked
  */
 export function atAGlance({ data, today }) {
     const { words } = data;
-    const r = roundUp({ data, today });
+    // With its records and today, the round-up is today's, never the empty view.
+    const r = /** @type {Exclude<ReturnType<typeof roundUp>, ReturnType<typeof emptyView>>} */ (roundUp({ data, today }));
     const cover = r.status === 'closed' ? 'Closed today' : r.status === 'unworkable' ? unworkableShort(r) : `${r.shortSaid} to cover`;
     return [
         { key: 'cover', text: cover, some: r.roomsShort > 0 || r.status === 'unworkable' },
@@ -452,10 +517,13 @@ export function atAGlance({ data, today }) {
  * SHOW-90: Record absence from Today's search, for the sick call that starts most mornings: it opens
  * Time off's Record absence dated today, with the center's own "Sick" reason chosen when its list has
  * one (spelled any way). The reason is only handed on to the form: Today never shows it (D25).
+ * @param {Records} data
+ * @returns {string}
  */
 export function sickReason(data) {
     const sick = (data.center?.absenceReasons ?? []).find((r) => typeof r === 'string' && r.trim().toLowerCase() === 'sick');
-    return sick ? sick.trim() : '';
+    // Found only as text, by the test above.
+    return sick ? /** @type {string} */ (sick).trim() : '';
 }
 
 /**
@@ -463,9 +531,14 @@ export function sickReason(data) {
  * special programs' after them, SHOW-123) or Daily summary (the day on one page, SETUP-76), All rooms
  * chosen first; each choice's note says what it holds, the same whether printed, emailed or texted.
  * On a closed day with only special programs running, All rooms names them instead.
+ * @param {Records} data
+ * @param {boolean} open
+ * @param {number} roomCount
+ * @param {number} [programCount]
  */
 function planChoices(data, open, roomCount, programCount = 0) {
     const words = data.words;
+    /** @type {(k: string) => string} */
     const w = (k) => word(k, words);
     const page = !programCount ? w('room') : !roomCount ? w('program') : `${w('room')} or ${w('program')}`;
     const choices = [
@@ -482,7 +555,11 @@ function planChoices(data, open, roomCount, programCount = 0) {
 /** D113: up to this many drafts are each a row on Today, sent from there; more are one row for To send. */
 export const MESSAGES_ON_TODAY = 5;
 
-/** The start of a message's text, on one line, cut at a word: "Hi Ana, your day on Monday changed…". */
+/**
+ * The start of a message's text, on one line, cut at a word: "Hi Ana, your day on Monday changed…".
+ * @param {unknown} body
+ * @returns {string}
+ */
 function textStart(body) {
     const line = String(body ?? '').replace(/\s+/g, ' ').trim();
     return line.length > 60 ? `${line.slice(0, 61).replace(/\s+\S*$/, '')}…` : line;
@@ -495,12 +572,15 @@ function textStart(body) {
  * send. Each message that failed to send is a row of its own (who, for which day, and why), opening
  * To send's Sent and failed with it chosen. Nothing goes until the admin sends it (D30). With none,
  * the group is one line saying so.
+ * @param {Records} data
+ * @param {(id: Id | null | undefined) => string} teacherName
  */
 function messageRows(data, teacherName) {
     const words = data.words;
     const all = data.messages ?? [];
     const drafts = all.filter((m) => m.status === 'draft');
     const failed = all.filter((m) => m.status === 'failed').sort((a, b) => String(b.sentAt ?? '').localeCompare(String(a.sentAt ?? '')) || String(a.id).localeCompare(String(b.id)));
+    /** @type {Item[]} */
     const rows = [];
     if (drafts.length > MESSAGES_ON_TODAY) {
         const names = [...new Set(drafts.map((m) => teacherName(m.teacherId)))].sort(compareNames);
@@ -538,7 +618,12 @@ function messageRows(data, teacherName) {
     return { rows, drafts: drafts.length, failed: failed.length, count: parts.join(', ') };
 }
 
-/** The month `n` months after the one `date` is in, as "2026-12". */
+/**
+ * The month `n` months after the one `date` is in, as "2026-12".
+ * @param {DateText} date
+ * @param {number} n
+ * @returns {string}
+ */
 function monthAfter(date, n) {
     const index = Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1 + n;
     return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
@@ -548,11 +633,18 @@ function monthAfter(date, n) {
  * Calendar: a week, Monday to Sunday (today's, or `weeks` on from it), and a month (today's, or
  * `months` on from it) (D58). Every special day on a date is named, not only the last one listed.
  * `shown` is the first and last date drawn, so the screen can ask for any it doesn't hold.
+ * @param {Records} data
+ * @param {DateText} today
+ * @param {(date: DateText) => HeldDay} dayOf
+ * @param {number} weeks
+ * @param {number} months
+ * @param {boolean} leadCheck
  */
 function calendarOf(data, today, dayOf, weeks, months, leadCheck) {
     const words = data.words;
     // R23: a repeat is each of its days' special day.
     const specials = {
+        /** @type {(date: DateText) => SpecialDay[] | undefined} */
         get: (date) => {
             const on = specialDaysOn(data.center?.specialDays, date);
             return on.length ? on : undefined;
@@ -562,7 +654,9 @@ function calendarOf(data, today, dayOf, weeks, months, leadCheck) {
     const sunday = addDays(monday, 6);
     // A day's counts, with no lead left out while the lead check is off (D74, SHOW-91).
     // SHOW-131: the special programs among them, so a day's words count rooms and programs apart.
+    /** @type {(plan: Plan, has: (r: Frozen<PlannedPlace>) => boolean) => number} */
     const programs = (plan, has) => plan.rooms.filter((r) => r.kind === 'program' && has(r)).length;
+    /** @type {Counter} */
     const counted = (plan) => ({
         ...daySummary(plan),
         ...(leadCheck ? {} : { roomsNoLead: 0 }),
@@ -572,6 +666,7 @@ function calendarOf(data, today, dayOf, weeks, months, leadCheck) {
     const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, dayOf(date), specials.get(date), today, words, counted));
     const month = monthAfter(today, months);
     const first = `${month}-01`;
+    /** @type {MonthCell[]} */
     const days = [];
     for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
         days.push(date.slice(0, 7) === month ? monthCell(date, dayOf(date), specials.get(date), today, words, counted) : { key: date, date, number: '', className: 'cell cell_outside', label: '', facts: [], today: false });
@@ -590,15 +685,29 @@ function calendarOf(data, today, dayOf, weeks, months, leadCheck) {
     };
 }
 
-/** The names of a date's special days, as the week and the month say them. */
+/**
+ * The names of a date's special days, as the week and the month say them.
+ * @param {readonly SpecialDay[]} specials
+ * @returns {string}
+ */
 function specialName(specials) {
     return specials.map((d) => d.label?.trim() || 'Special day').join(', ');
 }
 
-/** Lines of words, as a day's facts are listed; empty ones left out. */
+/** @typedef {{ key: string, text: string }} Line one line of a day's facts */
+
+/**
+ * Lines of words, as a day's facts are listed; empty ones left out.
+ * @type {(texts: string[]) => Line[]}
+ */
 const lines = (texts) => texts.filter(Boolean).map((text, i) => ({ key: `f${i}`, text }));
 
-/** A day's look in the shared marks: striped when a room is under, dashed when one has no lead, else plain. */
+/**
+ * A day's look in the shared marks: striped when a room is under, dashed when one has no lead, else plain.
+ * @param {Counts} counts
+ * @param {string} heavy
+ * @returns {string}
+ */
 function markOf(counts, heavy) {
     if (counts.roomsUnder) return counts.roomsUnder > 2 ? ` kv-mark-under ${heavy}` : ' kv-mark-under';
     return counts.roomsNoLead ? ' kv-mark-nolead' : '';
@@ -608,10 +717,18 @@ function markOf(counts, heavy) {
  * One day of the week (D58), in words so no legend is needed (D55): how many are out, how many
  * rooms are under (or "All covered"), any with no lead, and a closed or special day's name; the
  * day itself in the shared marks by its problems, as the month marks it.
+ * @param {DateText} date
+ * @param {HeldDay} held
+ * @param {readonly SpecialDay[] | undefined} special
+ * @param {DateText} today
+ * @param {CenterWords} words
+ * @param {Counter} counted
  */
 function dayTile(date, held, special, today, words, counted) {
     const { plan } = held;
+    /** @type {(k: string) => string} */
     const w = (k) => word(k, words);
+    /** @type {{ key: DateText, date: DateText, name: string, number: string, special: string, today?: boolean }} */
     const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))), special: special ? specialName(special) : '' };
     let className = 'day kv-target kv-focus';
     base.today = date === today;
@@ -645,10 +762,16 @@ function dayTile(date, held, special, today, words, counted) {
  * need is unknown), any with no lead (said only when a room has none; the lead check is off by
  * default, D74), and "All covered" only when none of these is so. `short` drops "rooms" from the
  * count under ("3 under"), as a calendar day shows it.
+ * @param {Counts} counts
+ * @param {CenterWords} words
+ * @param {boolean} [short]
+ * @returns {string[]}
  */
 function roomFacts(counts, words, short = false) {
+    /** @type {(k: string) => string} */
     const w = (k) => word(k, words);
     // SHOW-131: rooms and special programs counted apart ("1 room and 1 special program under").
+    /** @type {(count: number, programs?: number) => string} */
     const n = (count, programs = 0) => placesSaid(count - programs, programs, words);
     const facts = [];
     if (counts.roomsUnder) facts.push(`${short ? counts.roomsUnder : n(counts.roomsUnder, counts.programsUnder)} ${w('under')}`);
@@ -657,8 +780,14 @@ function roomFacts(counts, words, short = false) {
     return facts.length ? facts : ['All covered'];
 }
 
-/** A day's counts in words, as the week's tile says them: its rooms, then who is out when anyone is. */
+/**
+ * A day's counts in words, as the week's tile says them: its rooms, then who is out when anyone is.
+ * @param {Counts} counts
+ * @param {CenterWords} words
+ * @returns {string}
+ */
 function countsLabel(counts, words) {
+    /** @type {(k: string) => string} */
     const w = (k) => word(k, words);
     const absent = counts.teachersAbsent ? `, ${count(counts.teachersAbsent, 'teacher', words)} ${w('absent')}` : '';
     return `${roomFacts(counts, words).join(', ')}${absent}`;
@@ -667,11 +796,20 @@ function countsLabel(counts, words) {
 /**
  * One day of the month (D58), in the shared marks by its problems and in words: how many are out,
  * how many rooms are under ("3 under") and a special day's name. A day with nothing to see is blank.
+ * @typedef {{ key: DateText, date: DateText, number: string, today: boolean, className: string, label: string, facts: Line[] }} MonthCell
+ * @param {DateText} date
+ * @param {HeldDay} held
+ * @param {readonly SpecialDay[] | undefined} special
+ * @param {DateText} today
+ * @param {CenterWords} words
+ * @param {Counter} counted
+ * @returns {MonthCell}
  */
 function monthCell(date, held, special, today, words, counted) {
     const { plan } = held;
     const base = { key: date, date, number: String(Number(date.slice(8))), today: date === today };
     let className = 'cell kv-target kv-focus';
+    /** @type {string[]} */
     const facts = [];
     // The date said once ("Tuesday, December 1: All covered", U18); it holds the number shown, and Today.
     let label = `${longDate(date)}${base.today ? ', Today' : ''}`;
@@ -701,6 +839,11 @@ function monthCell(date, held, special, today, words, counted) {
 /**
  * Rooms and special programs counted together in words: "2 rooms", "1 special program", "2 rooms and
  * 1 special program"; none is "0 rooms", or "0 special programs" when only programs run (`onlyPrograms`).
+ * @param {number} rooms
+ * @param {number} programs
+ * @param {CenterWords} words
+ * @param {boolean} [onlyPrograms]
+ * @returns {string}
  */
 function placesSaid(rooms, programs, words, onlyPrograms = false) {
     const r = count(rooms, 'room', words);
@@ -714,18 +857,32 @@ function placesSaid(rooms, programs, words, onlyPrograms = false) {
  * in plain words: a cover naming a program on a day it doesn't run (from today on, in the dates held)
  * or naming a room too, a program day naming a program that isn't there, and a program placed twice
  * on today. Each is fixed on the Calendar, where programs are placed.
+ * @param {Records} data
+ * @param {DateText} today
+ * @param {Plan | null} plan
+ * @param {(date: DateText) => Plan | null} planOf
+ * @param {(id: Id | null | undefined) => string} teacherName
+ * @param {Action} fixOnCalendar
+ * @returns {Item[]}
  */
 function programRecordNeeds(data, today, plan, planOf, teacherName, fixOnCalendar) {
     const words = data.words;
+    /** @type {(k: string) => string} */
     const w = (k) => word(k, words);
+    // A cover or program day missing its program finds none, so is "a program no longer listed".
+    /** @type {Map<Id | null | undefined, import('kvell/types').Program>} */
     const programsById = new Map((data.programs ?? []).map((p) => [p.id, p]));
+    /** @type {(id: Id | null | undefined) => string} */
     const programName = (id) => programsById.get(id)?.name?.trim() || `${aWord('program', words)} no longer listed`;
+    /** @type {Map<unknown, import('kvell/types').Cover>} */
     const coversById = new Map((data.covers ?? []).map((c) => [c.id, c]));
     const dates = [...new Set((data.covers ?? []).filter((c) => c.programId && typeof c.date === 'string' && c.date >= today).map((c) => c.date))].sort();
+    /** @type {Item[]} */
     const needs = [];
     for (const date of dates) {
         for (const p of planOf(date)?.problems ?? []) {
-            const coverId = p.kind === 'programNotRunning' ? p.coverId : p.kind === 'twoPlaces' ? p.recordId : null;
+            // Each kind names its cover (docs/rules.md, "Problem kinds").
+            const coverId = p.kind === 'programNotRunning' ? /** @type {NamedProblem} */ (p).coverId : p.kind === 'twoPlaces' ? /** @type {NamedProblem} */ (p).recordId : null;
             const cover = coverId ? coversById.get(coverId) : null;
             if (!cover) continue;
             const when = `${shortDate(cover.date)}, ${typeof cover.start === 'string' && typeof cover.end === 'string' ? spoken(cover.start, cover.end) : 'no times'}`;
@@ -753,12 +910,13 @@ function programRecordNeeds(data, today, plan, planOf, teacherName, fixOnCalenda
             actions: [fixOnCalendar]
         });
     }
+    // A duplicate names its kind of record and the record; a program day's, its program too (docs/rules.md, "Problem kinds").
     for (const p of plan?.problems ?? []) {
-        if (p.kind !== 'duplicate' || p.recordKind !== 'programDay') continue;
+        if (p.kind !== 'duplicate' || /** @type {NamedProblem} */ (p).recordKind !== 'programDay') continue;
         needs.push({
-            id: `program-twice-${p.recordId}`,
+            id: `program-twice-${/** @type {NamedProblem} */ (p).recordId}`,
             mark: 'kv-mark-unknown',
-            title: programName(p.programId),
+            title: programName(/** @type {NamedProblem} */ (p).programId),
             detail: `Placed twice on ${shortDate(today)}`,
             tag: 'Setup',
             actions: [fixOnCalendar]
@@ -767,7 +925,12 @@ function programRecordNeeds(data, today, plan, planOf, teacherName, fixOnCalenda
     return needs;
 }
 
-/** A time as minutes after midnight, `blank` when none is given, NaN when it can't be read. */
+/**
+ * A time as minutes after midnight, `blank` when none is given, NaN when it can't be read.
+ * @param {TimeText | null | undefined} time
+ * @param {number} blank
+ * @returns {number}
+ */
 function readTime(time, blank) {
     if (!time) return blank;
     try {
