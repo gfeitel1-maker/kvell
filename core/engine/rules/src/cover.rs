@@ -5,8 +5,8 @@
 use crate::dates::{SLOT_MINUTES, SLOTS, check_times, to_minutes, to_time};
 use crate::order::{TextOrder, compare_names};
 use crate::plan::{
-    Counted, Kind, Work, absence_counted, analyse, available_blocks, shifts, shifts_are_covers,
-    slot_range, stretches, without_absences,
+    Counted, WhereKind, Work, absence_counted, analyse, available_blocks, shifts,
+    shifts_are_covers, slot_range, stretches, without_absences,
 };
 use crate::records::{absent_all_day, field, items};
 use crate::sort::{by_key, sort_by};
@@ -186,19 +186,19 @@ fn effects_of(
     {
         return Ok(Vec::new());
     }
-    let by_room = work.rooms_by_id();
+    let by_room = work.places_by_id();
     let lead = teacher.rec.get("role").is("lead");
     let mut worse: KeyMap<Vec<f64>> = KeyMap::new();
     let mut lost: KeyMap<Vec<bool>> = KeyMap::new();
     let (from, to) = slot_range(start, end)?;
     for i in from..to.min(SLOTS) {
-        let place = &work.locations[t][i];
+        let place = &work.whereabouts[t][i];
         // Only a teacher counted in another room leaves it short.
-        if place.kind != Kind::Room || place.room_id.same(chosen) {
+        if place.kind != WhereKind::Room || place.place_id.same(chosen) {
             continue;
         }
-        let r = &work.rooms[*by_room
-            .get(&place.room_id)
+        let r = &work.places[*by_room
+            .get(&place.place_id)
             .ok_or_else(|| Thrown::type_error("a place that isn't planned"))?];
         let Some(need) = r.required[i] else { continue };
         let before = (need - f64::from(r.present[i])).max(0.0);
