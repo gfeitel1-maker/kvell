@@ -197,9 +197,7 @@ async function playSaved(door, calls, part) {
 }
 
 test('through rustDoor, the keeper answers and keeps what memoryDoor wrote down, byte for byte, sends and Kvell files included', async () => {
-    // saved-covers.json comes with B3 (#208): required once that is in.
-    const files = ['saved.json', 'saved-more.json', 'saved-covers.json'].filter((f) => fs.existsSync(here(`../engine/door/tests/${f}`)));
-    assert.ok(files.length >= 2);
+    const files = ['saved.json', 'saved-more.json', 'saved-covers.json'];
     for (const file of files) {
         const saved = JSON.parse(fs.readFileSync(here(`../engine/door/tests/${file}`), 'utf8'));
         const door = rustDoor(clone(saved.records), { wasm, ...saved.options });
