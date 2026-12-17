@@ -424,6 +424,12 @@ mod tests {
         let src = format!(r#"{{"Name":"a","{long}":"{long}"}}"#);
         parse_shared(&src, &mut shared).unwrap();
         assert_eq!(shared.held.len(), 2); // "Name" and "a", never the long name
+        // A name given twice, as JSON.parse reads it: the last value, in the first one's place.
+        let twice = r#"{"Name":"a","Room":1,"Name":"b","Name":"c"}"#;
+        let v = parse_shared(twice, &mut Shared::default()).unwrap();
+        assert_eq!(encode(&v), r#"{"Name":"c","Room":1}"#);
+        assert_eq!(encode(&v), encode(&parse(twice).unwrap()));
+        assert_eq!(v.as_object().unwrap().entries().count(), 2);
         shared.only_held(true);
         parse_shared(r#"{"Name":"b","Other":"a"}"#, &mut shared).unwrap();
         assert_eq!(shared.held.len(), 2);
