@@ -1,0 +1,155 @@
+/**
+ * Kvell's record keeper in Rust (core/engine/door, built as WebAssembly into core/door/kvellDoor.wasm by
+ * `npm run door:build`), with the same calls as the door in memory (core/door/memoryDoor.js), so
+ * core/door/host.js and core/door/kept.js take either as they are (step 4 of the Rust plan, D177).
+ *
+ * rustDoor(records, { wasm, start, me, users, overseers, left, clock, saved }) -> the door: `wasm` is
+ * the compiled module (a WebAssembly.Module: Node compiles the file's bytes; Cloudflare, which compiles
+ * nothing at run time, imports the file); the rest is as memoryDoor takes it. Each door has its own
+ * instance of the module, so doors never share anything.
+ *
+ * What the keeper can't know by itself, this file answers for it, as memoryDoor answers it itself:
+ * - the clock: `clock()` when given, else none, so time moves only with the door's changes;
+ * - an instant's words on a center's clock (Intl, in English): "2026-12-08", "9:12 AM", "Tue, Dec 8";
+ *   a time zone Intl doesn't know is none, and the keeper uses UTC;
+ * - the order names and text are put in (R35): names as kvellEngine puts them, text by `localeCompare`,
+ *   as memoryDoor does.
+ *
+ * A call the keeper throws on throws here with its words. A call it doesn't take yet throws "Kvell's
+ * record keeper in Rust can't do this yet: …", never done half way. Plain JavaScript with no import,
+ * as memoryDoor is.
+ */
+
+const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+/** R35, as kvellEngine's compareNames: names a person reads, then letter case and accents to break ties. */
+const compareNames = (a, b) => NAMES.compare(a, b) || a.localeCompare(b, 'en');
+
+/** `at` (ms) on the clock of `timeZone`, as memoryDoor's `when` writes it; null for a zone Intl doesn't know. */
+function localWords(at, timeZone) {
+    let date;
+    try {
+        date = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at));
+    } catch {
+        return null;
+    }
+    const time = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(at)).replace(/\s/g, ' ');
+    const day = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(at));
+    return `${date}\n${time}\n${day}`;
+}
+
+/**
+ * @param {Record<string, unknown[]>} [records]
+ * @param {{ wasm: WebAssembly.Module, clock?: (() => number) | null, [option: string]: unknown }} options
+ */
+export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) {
+    if (!(wasm instanceof WebAssembly.Module)) throw new Error("Kvell's record keeper in Rust was given no WebAssembly module.");
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    /** @type {any} */
+    let k = null; // the instance's exports
+    let deliver = null; // the `deliver` of the send under way (MSG-12), for the keeper to ask
+    const bytes = (ptr, len) => new Uint8Array(k.memory.buffer, ptr, len);
+    const read = (ptr, len) => decoder.decode(bytes(ptr, len));
+    const instance = new WebAssembly.Instance(wasm, {
+        env: {
+            kvell_compare_names: (a, aLen, b, bLen) => compareNames(read(a, aLen), read(b, bLen)),
+            kvell_compare_text: (a, aLen, b, bLen) => read(a, aLen).localeCompare(read(b, bLen)),
+            kvell_clock: () => (clock ? clock() : NaN),
+            kvell_local: (at, zone, zoneLen, out, room) => {
+                const words = localWords(at, read(zone, zoneLen));
+                if (words === null) return -1;
+                const written = encoder.encode(words);
+                if (written.length > room) return -1;
+                bytes(out, written.length).set(written);
+                return written.length;
+            },
+            // MSG-12: how the send under way delivers one message, as memoryDoor's `deliver(message, teacher)`:
+            // { status, result } as JSON written at `out`, its length, or -1 for none (Salesforce's own way).
+            kvell_deliver: (m, mLen, t, tLen, out, room) => {
+                const outcome = deliver?.(JSON.parse(read(m, mLen)), JSON.parse(read(t, tLen)) ?? undefined);
+                if (!outcome) return -1;
+                const written = encoder.encode(JSON.stringify({ status: outcome.status, result: outcome.result }));
+                if (written.length > room) return -1;
+                bytes(out, written.length).set(written);
+                return written.length;
+            }
+        }
+    });
+    k = instance.exports;
+
+    /** Text written into the instance's memory for one call, given back after it. */
+    function withText(texts, use) {
+        const held = texts.map((t) => {
+            const b = encoder.encode(t);
+            const ptr = k.kvell_alloc(b.length);
+            bytes(ptr, b.length).set(b);
+            return [ptr, b.length];
+        });
+        try {
+            return use(held.flat());
+        } finally {
+            for (const [ptr, len] of held) k.kvell_free(ptr, len);
+        }
+    }
+    const result = () => read(k.kvell_result_ptr(), k.kvell_result_len());
+
+    const opened = withText([JSON.stringify(records), JSON.stringify(options)], (args) => k.door_open(...args));
+    if (opened !== 0) throw new Error(result());
+
+    // `records` and `history` are read from the keeper only once after each call that may change them.
+    let seen = null;
+    const READS = new Set(['records', 'history', 'state', 'now', 'load']);
+
+    /** One call to the keeper: its answer, or what it threw, thrown. */
+    function call(name, args = {}) {
+        if (!READS.has(name)) seen = null;
+        const status = withText([name, JSON.stringify(args)], (a) => k.door_call(...a));
+        const text = result();
+        if (status === 0) return JSON.parse(text);
+        throw new Error(status === 1 ? text : `Kvell's record keeper in Rust couldn't be asked: ${text}.`);
+    }
+    function current() {
+        if (!seen) seen = { records: call('records'), history: call('history') };
+        return seen;
+    }
+
+    return {
+        /** The records, as memoryDoor's `records`: read again after a change, never written through. */
+        get records() {
+            return current().records;
+        },
+        /** The history, oldest first, as memoryDoor's `history`. */
+        get history() {
+            return current().history;
+        },
+        /** Salesforce's time now, as changesSince({ since: null }) gives it. */
+        now: () => call('now'),
+        /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */
+        state: () => call('state'),
+        /** Moves the clock on (ms), as time passes between a read and a change. */
+        wait(ms) {
+            call('wait', { ms });
+        },
+        /** HIST-3, as KvellController.loadCenter answers (memoryDoor's `load`). */
+        load: (from, to, location, firstDay = null, { by } = {}) => call('load', { from, to, location, firstDay, by }),
+        /** One change through the door, as KvellDoor.apply answers it; `by` plays another admin. */
+        apply: (change, { by } = {}) => call('apply', { change, by }),
+        /** MSG-12, as KvellController.sendMessages (memoryDoor's `send`). */
+        send: (ids, label, { by, deliver: each } = {}) => {
+            deliver = each ?? null;
+            try {
+                return call('send', { ids, label, by });
+            } finally {
+                deliver = null;
+            }
+        },
+        /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */
+        whoCanOpen: (location, { by } = {}) => call('whoCanOpen', { location, by }),
+        /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
+        file: {
+            part: async (location, list, after, { by } = {}) => call('file.part', { location, list, after, by }),
+            look: async (location, since) => call('file.look', { location, since }),
+            soFar: async (group, { by } = {}) => call('file.soFar', { group, by })
+        }
+    };
+}

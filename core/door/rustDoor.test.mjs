@@ -1,0 +1,178 @@
+/**
+ * The record keeper in Rust, as built (core/door/kvellDoor.wasm), answers through core/door/rustDoor.js as
+ * the door in memory does: every door case (core/door/cases/staticresources/KvellDoorCases.json) played as
+ * scripts/memoryDoor.test.js plays it, save those core/engine/door/tests/cases.rs still lists as pending,
+ * which may fail only by the keeper saying it can't do that yet. Run with
+ * `node --no-warnings --test core/door/rustDoor.test.mjs`. Every name is invented.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { rustDoor } from './rustDoor.js';
+import { memoryDoor } from './memoryDoor.js';
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const wasm = new WebAssembly.Module(fs.readFileSync(here('./kvellDoor.wasm')));
+const table = JSON.parse(fs.readFileSync(here('./cases/staticresources/KvellDoorCases.json'), 'utf8'));
+const NOT_BUILT = "Kvell's record keeper in Rust can't do this yet";
+
+/** The cases the keeper in Rust can't answer yet: one list, the one its own case runner keeps. */
+const PENDING = new Set(
+    [...fs.readFileSync(here('../engine/door/tests/cases.rs'), 'utf8').match(/const PENDING: &\[&str\] = &\[([\s\S]*?)\n\];/)[1].matchAll(/^\s*"((?:[^"\\]|\\.)*)",?$/gm)]
+        .map((m) => JSON.parse(`"${m[1]}"`))
+);
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+/** Whether `have` holds what `want` says, as Jest's toMatchObject. */
+function matches(have, want) {
+    if (Array.isArray(want)) return Array.isArray(have) && have.length === want.length && want.every((w, i) => matches(have[i], w));
+    if (want && typeof want === 'object') return Boolean(have) && typeof have === 'object' && Object.entries(want).every(([k, w]) => matches(have[k], w));
+    return Object.is(have, want);
+}
+
+/** The table's records at their own location, with the other location's beside them. */
+function twoLocations() {
+    const records = clone(table.records);
+    for (const list of ['ageGroups', 'rooms', 'teachers', 'programs', 'programDays', 'specialDays']) for (const r of records[list]) r.Center__c = 'c1';
+    for (const [list, more] of Object.entries(clone(table.also))) records[list] = [...(records[list] ?? []), ...more];
+    return records;
+}
+
+/** The case's `gone` records removed outside Kvell, as Salesforce's recycle bin keeps them. */
+function removeGone(records, gone) {
+    const removed = [];
+    for (const id of gone) {
+        const [list, r] = Object.entries(records).flatMap(([l, rs]) => rs.filter((x) => x.Id === id).map((x) => [l, x]))[0] ?? [];
+        if (!r) throw new Error(`'gone' names ${id}, which isn't one of the table's records.`);
+        records[list] = records[list].filter((x) => x !== r);
+        removed.push([id, r.Center__c ?? null]);
+    }
+    return removed;
+}
+
+/** One case played, as scripts/memoryDoor.test.js plays it: what didn't hold. */
+function play(c) {
+    const records = c.also ? twoLocations() : clone(table.records);
+    const removed = removeGone(records, c.gone ?? []);
+    const door = rustDoor(records, { wasm, me: 'u1', users: table.users, ...(removed.length ? { saved: { removed } } : {}) });
+    const startSeen = door.now();
+    const made = [];
+    const refs = {};
+    const resolve = (x) => JSON.parse(JSON.stringify(x), (k, v) => {
+        if (typeof v !== 'string' || !v.startsWith('$made.')) return v;
+        if (!(v.slice(6) in refs)) throw new Error(`no earlier change made ${v}`);
+        return refs[v.slice(6)];
+    });
+    for (const e of c.earlier ?? []) {
+        const answer = door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by });
+        if (answer.ok !== true) return [`an earlier change was answered ${JSON.stringify(answer)}`];
+        made.push(answer.entryId);
+        Object.assign(refs, answer.ids);
+    }
+    let change = resolve(c.change);
+    if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : change.undo === '$first' ? made[0] : made[Number(change.undo.slice(1)) - 1] };
+    else change = { seen: c.seen === 'start' ? startSeen : door.now(), ...change };
+    const answer = door.apply(change);
+    const wrong = [];
+    if (!matches(answer, c.answer)) wrong.push(`answered ${JSON.stringify(answer)}`);
+    const all = door.records;
+    for (const [list, count] of Object.entries(c.counts ?? {})) if ((all[list] ?? []).length !== count) wrong.push(`${list}: ${(all[list] ?? []).length} records, not ${count}`);
+    for (const [list, byId] of Object.entries(c.fields ?? {})) {
+        for (const [id, fields] of Object.entries(byId)) {
+            const rows = all[list] ?? [];
+            const fine = id === '$only' ? rows.length === 1 && matches(rows[0], fields) : matches(rows.find((r) => r.Id === id), fields);
+            if (!fine) wrong.push(`${list} ${id} isn't ${JSON.stringify(fields)}`);
+        }
+    }
+    if (c.madeAt && (door.history.at(-1)?.location !== c.madeAt || all.ageGroups.at(-1)?.Center__c !== c.madeAt)) wrong.push(`not made at ${c.madeAt}`);
+    // A refusal leaves no history entry (HIST-6).
+    if (!answer.ok && door.history.filter((e) => !e.undoes).length !== (c.earlier ?? []).length) wrong.push('a refusal left a history entry');
+    return wrong;
+}
+
+test('the keeper in Rust, as built, answers every door case as memoryDoor does, save those pending', () => {
+    for (const p of PENDING) assert.ok(table.cases.some((c) => c.name === p), `PENDING names ${p}, which isn't a case`);
+    const failed = [];
+    for (const c of table.cases) {
+        let wrong;
+        try {
+            wrong = play(c);
+        } catch (e) {
+            wrong = [String(e.message)];
+        }
+        // Pending only for what isn't built: anything else wrong with it is a failure like any other.
+        if (wrong.length && (!PENDING.has(c.name) || !wrong.some((w) => w.includes(NOT_BUILT)))) failed.push(`${c.name}: ${wrong.join('; ')}`);
+    }
+    assert.deepEqual(failed, [], `${failed.length} cases not answered as memoryDoor answers them`);
+});
+
+test('what the keeper in Rust keeps reads as memoryDoor keeps it: records, history and state, after the same changes', () => {
+    const c = table.cases.find((x) => !PENDING.has(x.name) && (x.earlier ?? []).length && x.answer?.ok === true);
+    const both = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
+    const answers = both.map((door) => {
+        const refs = {};
+        const resolve = (x) => JSON.parse(JSON.stringify(x), (k, v) => (typeof v === 'string' && v.startsWith('$made.') ? refs[v.slice(6)] : v));
+        return [...c.earlier, { change: c.change }].map((e) => {
+            const answer = door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by });
+            Object.assign(refs, answer.ids ?? {});
+            return answer;
+        });
+    });
+    assert.deepEqual(clone(answers[1]), clone(answers[0]));
+    const [mem, rust] = both;
+    assert.deepEqual(clone(rust.records), clone(mem.records));
+    assert.deepEqual(clone(rust.history), clone(mem.history));
+    assert.deepEqual(rust.state(), clone(mem.state()));
+    assert.equal(rust.now(), mem.now());
+});
+
+test('the keeper\'s clock: none moves only with changes; a real one is never behind', () => {
+    const still = rustDoor({}, { wasm });
+    assert.equal(still.now(), '2026-12-07T14:00:00.000Z');
+    still.wait(60000);
+    assert.equal(still.now(), '2026-12-07T14:01:00.000Z');
+    const real = rustDoor({}, { wasm, start: Date.UTC(2026, 11, 7, 14), clock: () => Date.UTC(2027, 0, 4, 9, 30, 0, 500) });
+    real.load(null, null, null);
+    assert.equal(real.now(), '2027-01-04T09:30:00.000Z');
+});
+
+test('HIST-3 "changed since you opened it" in the center\'s time zone, as memoryDoor says it; a zone Intl doesn\'t know reads as UTC', () => {
+    for (const zone of ['America/Chicago', 'Not/A_Zone']) {
+        const say = (make) => {
+            const records = clone(table.records);
+            records.centers[0].Time_Zone__c = zone;
+            const door = make(records);
+            const seen = door.now();
+            door.wait(3 * 86400000);
+            const room = records.rooms[0];
+            assert.equal(door.apply({ seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: room.Id, fields: { Name: 'Renamed' }, name: room.Name }] }, { by: 'u2' }).ok, true);
+            return door.apply({ seen, steps: [{ op: 'update', o: 'Kvell_Room__c', id: room.Id, fields: { Name: 'Again' }, name: room.Name }] });
+        };
+        const mem = say((r) => memoryDoor(r, { me: 'u1', users: table.users }));
+        const rust = say((r) => rustDoor(r, { wasm, me: 'u1', users: table.users }));
+        assert.equal(mem.kind, 'changed');
+        assert.deepEqual(rust, mem);
+    }
+});
+
+test('each door keeps its own: two doors from one module share nothing', () => {
+    const a = rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users });
+    const b = rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users });
+    const room = table.records.rooms[0];
+    assert.equal(a.apply({ seen: a.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: room.Id, fields: { Name: 'Only in a' }, name: room.Name }] }).ok, true);
+    assert.equal(a.records.rooms.find((r) => r.Id === room.Id).Name, 'Only in a');
+    assert.equal(b.records.rooms.find((r) => r.Id === room.Id).Name, room.Name);
+    assert.equal(b.history.length, 0);
+});
+
+test('what the keeper throws, and what it can\'t do yet, are thrown in its own words, never done half way', () => {
+    assert.throws(() => rustDoor({}, {}), /given no WebAssembly module/);
+    assert.throws(() => rustDoor({ rooms: 'not a list' }, { wasm }), (e) => e instanceof Error && !/couldn't be asked/.test(e.message));
+    const door = rustDoor(clone(table.records), { wasm, me: null, users: table.users });
+    assert.throws(() => door.apply({ seen: door.now(), steps: [] }), /without saying which admin is asking/);
+    const before = JSON.stringify([door.records, door.history]);
+    for (const ask of [() => door.whoCanOpen('c1', { by: 'u1' }), () => door.send([], 'Sent', { by: 'u1' })]) assert.throws(ask, new RegExp(NOT_BUILT));
+    assert.equal(JSON.stringify([door.records, door.history]), before);
+});

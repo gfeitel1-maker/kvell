@@ -1,0 +1,242 @@
+//! Kvell's record keeper (kvell-door) built as WebAssembly: the adapter between the keeper and the
+//! JavaScript that runs it (step 4's C, wiki/product/step4-plan.md).
+//!
+//! Plain exports, no generated glue: the JavaScript side is core/door/rustDoor.js, which is the only
+//! thing that knows these names. One instance keeps one door (a center, all its locations).
+//!
+//! How values cross: as plain JSON text both ways, so a record keeps every field it has, as
+//! core/door/kept.js writes it down (a missing field is left out).
+//! - `door_open(records, options)` makes the door, as `memoryDoor(records, options)` does (`options`
+//!   without `clock`, which is asked through `env.kvell_clock`): 0 when made, 1 with what it said when not.
+//! - `door_call(name, args)` is one call to it, `args` an object of the call's arguments by name (a
+//!   missing `by` is the door's own admin): 0 with the answer's JSON, 1 with what it threw (plain text),
+//!   2 when the text couldn't be read or there is no door. A call the keeper doesn't take yet is thrown
+//!   in its own words ("Kvell's record keeper in Rust can't do this yet: …"), never done half way.
+//! - The text is read at `kvell_result_ptr()` for `kvell_result_len()` bytes, until the next call.
+//! - `kvell_alloc` and `kvell_free` give the JavaScript room to write its text into.
+//!
+//! What the keeper asks of the place it runs (`kvell_door::Host`), the JavaScript answers:
+//! - `env.kvell_clock()`: the real clock (ms since 1970), or NaN for a door whose time moves only with
+//!   its changes;
+//! - `env.kvell_local(at, zone, out, room)`: `at` on the clock of the time zone named, written at `out`
+//!   as "date\ntime\nday" ("2026-12-08\n9:12 AM\nTue, Dec 8"); its length, or -1 for a zone it doesn't
+//!   know, or one that doesn't fit;
+//! - `env.kvell_compare_names` and `env.kvell_compare_text`: the order names and text are put in (R35).
+#![cfg(target_arch = "wasm32")]
+
+use std::alloc::{Layout, alloc, dealloc};
+use std::cell::RefCell;
+use std::cmp::Ordering;
+
+use kvell_door::{Door, Host, Local};
+use kvell_rules::json::{parse, stringify};
+use kvell_rules::{TextOrder, Value};
+
+#[link(wasm_import_module = "env")]
+unsafe extern "C" {
+    fn kvell_compare_names(a: *const u8, a_len: usize, b: *const u8, b_len: usize) -> i32;
+    fn kvell_compare_text(a: *const u8, a_len: usize, b: *const u8, b_len: usize) -> i32;
+    fn kvell_clock() -> f64;
+    fn kvell_local(at: f64, zone: *const u8, zone_len: usize, out: *mut u8, room: usize) -> i32;
+}
+
+/// The JavaScript's own order for names and text.
+struct PageOrder;
+
+impl TextOrder for PageOrder {
+    fn names(&self, a: &str, b: &str) -> Ordering {
+        // SAFETY: the JavaScript only reads the two texts, while this call lasts.
+        unsafe { kvell_compare_names(a.as_ptr(), a.len(), b.as_ptr(), b.len()) }.cmp(&0)
+    }
+    fn text(&self, a: &str, b: &str) -> Ordering {
+        // SAFETY: as above.
+        unsafe { kvell_compare_text(a.as_ptr(), a.len(), b.as_ptr(), b.len()) }.cmp(&0)
+    }
+}
+
+/// The place the keeper runs, as the JavaScript answers for it.
+struct PageHost {
+    order: PageOrder,
+}
+
+/// Room for one instant's words: "2026-12-08\n12:00 PM\nWed, Sep 30" is 31 bytes.
+const LOCAL_ROOM: usize = 128;
+
+impl Host for PageHost {
+    fn clock(&self) -> Option<f64> {
+        // SAFETY: takes and gives only a number.
+        let now = unsafe { kvell_clock() };
+        (!now.is_nan()).then_some(now)
+    }
+
+    fn local(&self, at: f64, zone: &str) -> Option<Local> {
+        let mut out = [0u8; LOCAL_ROOM];
+        // SAFETY: the JavaScript reads `zone` and writes at most `LOCAL_ROOM` bytes at `out`, while this call lasts.
+        let len =
+            unsafe { kvell_local(at, zone.as_ptr(), zone.len(), out.as_mut_ptr(), LOCAL_ROOM) };
+        let len = usize::try_from(len).ok().filter(|&n| n <= LOCAL_ROOM)?;
+        let words = std::str::from_utf8(&out[..len]).ok()?;
+        let mut parts = words.split('\n');
+        let (date, time, day) = (parts.next()?, parts.next()?, parts.next()?);
+        Some(Local {
+            date: date.into(),
+            time: time.into(),
+            day: day.into(),
+        })
+    }
+
+    fn order(&self) -> &dyn TextOrder {
+        &self.order
+    }
+}
+
+#[derive(Default)]
+struct State {
+    door: Option<Door<PageHost>>,
+    result: Vec<u8>,
+}
+
+thread_local! {
+    static STATE: RefCell<State> = RefCell::new(State::default());
+}
+
+/// Room for `len` bytes of the JavaScript's text.
+#[unsafe(no_mangle)]
+pub extern "C" fn kvell_alloc(len: usize) -> *mut u8 {
+    match Layout::from_size_align(len.max(1), 1) {
+        // SAFETY: the layout's size is never zero.
+        Ok(layout) => unsafe { alloc(layout) },
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// Gives back room `kvell_alloc` gave.
+///
+/// # Safety
+/// `ptr` and `len` are what `kvell_alloc` gave and took, given back once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kvell_free(ptr: *mut u8, len: usize) {
+    if let Ok(layout) = Layout::from_size_align(len.max(1), 1) {
+        // SAFETY: as the caller promises.
+        unsafe { dealloc(ptr, layout) }
+    }
+}
+
+/// # Safety
+/// `ptr` holds `len` bytes the JavaScript wrote.
+unsafe fn read_text(ptr: *const u8, len: usize) -> Option<String> {
+    // SAFETY: as the caller promises.
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+    String::from_utf8(bytes.to_vec()).ok()
+}
+
+/// # Safety
+/// As `read_text`.
+unsafe fn read_json(ptr: *const u8, len: usize) -> Result<Value, String> {
+    // SAFETY: as the caller promises.
+    let text = unsafe { read_text(ptr, len) }.ok_or("not text")?;
+    parse(&text)
+}
+
+fn answer(status: u32, text: String) -> u32 {
+    STATE.with(|s| s.borrow_mut().result = text.into_bytes());
+    status
+}
+
+/// A value as the JSON the JavaScript reads; nothing at all reads as null.
+fn json(v: &Value) -> String {
+    stringify(v).unwrap_or_else(|| "null".into())
+}
+
+/// Makes the door over `records`, as `memoryDoor(records, options)` does; see the crate's note.
+///
+/// # Safety
+/// `r` holds `r_len` bytes and `o` holds `o_len` bytes the JavaScript wrote.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn door_open(r: *const u8, r_len: usize, o: *const u8, o_len: usize) -> u32 {
+    // SAFETY: as the caller promises.
+    let read = unsafe { read_json(r, r_len) }.and_then(|records| {
+        // SAFETY: as above.
+        unsafe { read_json(o, o_len) }.map(|options| (records, options))
+    });
+    let made = read.and_then(|(records, options)| {
+        Door::new(&records, &options, PageHost { order: PageOrder })
+    });
+    match made {
+        Ok(door) => {
+            STATE.with(|s| s.borrow_mut().door = Some(door));
+            answer(0, String::new())
+        }
+        Err(why) => answer(1, why),
+    }
+}
+
+/// One call to the door; see the crate's note.
+///
+/// # Safety
+/// `n` holds `n_len` bytes and `a` holds `a_len` bytes the JavaScript wrote.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn door_call(n: *const u8, n_len: usize, a: *const u8, a_len: usize) -> u32 {
+    // SAFETY: as the caller promises.
+    let (Some(name), Ok(args)) = (unsafe { read_text(n, n_len) }, unsafe {
+        read_json(a, a_len)
+    }) else {
+        return answer(2, "not text".into());
+    };
+    let done = STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let door = s.door.as_mut()?;
+        Some(call(door, &name, &args))
+    });
+    match done {
+        None => answer(2, "no door".into()),
+        Some(Ok(v)) => answer(0, json(&v)),
+        Some(Err(why)) => answer(1, why),
+    }
+}
+
+/// The calls the keeper takes, by the names core/door/rustDoor.js gives them.
+fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, String> {
+    let by = args.get("by");
+    match name {
+        "records" => Ok(door.records()),
+        "history" => Ok(door.history()),
+        "state" => Ok(door.state()),
+        "now" => door.now().map(Value::from),
+        "wait" => {
+            door.wait(args.get("ms").to_number());
+            Ok(Value::Undefined)
+        }
+        "know" => {
+            door.know(&args.get("id").to_text(), args.get("name"));
+            Ok(Value::Undefined)
+        }
+        "oversee" => {
+            door.oversee(args.get("id"));
+            Ok(Value::Undefined)
+        }
+        "apply" => door.apply(&args.get("change"), Some(&by)),
+        "load" => door.load(
+            &args.get("from"),
+            &args.get("to"),
+            &args.get("location"),
+            &args.get("firstDay"),
+            Some(&by),
+        ),
+        other => Err(format!(
+            "Kvell's record keeper in Rust can't do this yet: {other}."
+        )),
+    }
+}
+
+/// Where the last call's text is.
+#[unsafe(no_mangle)]
+pub extern "C" fn kvell_result_ptr() -> *const u8 {
+    STATE.with(|s| s.borrow().result.as_ptr())
+}
+
+/// How long the last call's text is.
+#[unsafe(no_mangle)]
+pub extern "C" fn kvell_result_len() -> usize {
+    STATE.with(|s| s.borrow().result.len())
+}

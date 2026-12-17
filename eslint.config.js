@@ -43,6 +43,16 @@ module.exports = [
         languageOptions: { sourceType: 'module', globals: { ...globals.es2021, console: 'readonly' } }
     },
     {
+        // The keeper in Rust's JavaScript side (step 4) runs in Node and in Cloudflare's Worker, which both
+        // have WebAssembly and text encoding; its test runs in Node.
+        files: ['core/door/rustDoor.js'],
+        languageOptions: { globals: { WebAssembly: 'readonly', TextEncoder: 'readonly', TextDecoder: 'readonly' } }
+    },
+    {
+        files: ['core/door/*.test.mjs'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.node } }
+    },
+    {
         files: ['core/door/__tests__/**/*.js'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.jest } }
     },
