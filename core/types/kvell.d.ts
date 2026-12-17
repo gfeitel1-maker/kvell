@@ -64,6 +64,8 @@ export interface Center {
     /** How the center sends messages to teachers, and the one used when a teacher's own isn't set up (D29, R19; screens only). */
     channels?: string[];
     defaultChannel?: string | null;
+    /** Kvell's own email address, where time-off emails are forwarded (ACCESS-36, LEAVE-61; screens only). */
+    kvellEmail?: string | null;
 }
 
 export interface AgeGroup {
