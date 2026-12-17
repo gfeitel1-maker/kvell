@@ -669,12 +669,12 @@ export function programLine(data, programId, hours) {
     const start = hours?.start || p.start;
     const end = hours?.end || p.end;
     if (start && end && /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end)) parts.push(spoken(start, end));
-    // A blank typed in a form or a file may arrive as '', though the record's type says a number.
-    if (p.staffNeeded !== null && p.staffNeeded !== undefined && /** @type {unknown} */ (p.staffNeeded) !== '') parts.push(`needs ${p.staffNeeded}`);
+    // A blank is null, or '' on Windows (Program's type).
+    if (p.staffNeeded !== null && p.staffNeeded !== undefined && p.staffNeeded !== '') parts.push(`needs ${p.staffNeeded}`);
     else if (p.ageGroupId) {
         const group = (data?.ageGroups ?? []).find((g) => g.id === p.ageGroupId)?.name?.trim() || NO_NAME;
         const n = Number(p.childCount);
-        parts.push(Number.isFinite(n) && p.childCount !== null && /** @type {unknown} */ (p.childCount) !== '' ? `${group}, ${n} ${n === 1 ? 'child' : 'children'}` : group);
+        parts.push(Number.isFinite(n) && p.childCount !== null && p.childCount !== '' ? `${group}, ${n} ${n === 1 ? 'child' : 'children'}` : group);
     }
     return parts.join(' · ');
 }

@@ -234,11 +234,11 @@ export interface Program {
     end?: TimeText;
     ageGroupId?: Id | null;
     /**
-     * Blank: null, as Salesforce keeps it and the keeper in Rust on Cloudflare stores it (DATA-47, D177).
-     * Windows' memoryDoor still keeps a blank as '', which the screens read as blank too.
+     * Blank: null, as Salesforce keeps it and the keeper in Rust on Cloudflare stores it (DATA-47, D177);
+     * '' on Windows, whose memoryDoor still keeps a blank so. '' goes once Windows moves to Rust.
      */
-    childCount?: number | null;
-    staffNeeded?: number | null;
+    childCount?: number | null | '';
+    staffNeeded?: number | null | '';
 }
 
 export interface ProgramDay {
@@ -328,8 +328,11 @@ export type TeacherRead = Omit<Teacher, 'inactiveFrom' | 'qualifiedLead' | 'pref
     preferredChannel: string | null;
 };
 
-export type UsualBlockRead = Omit<UsualBlock, 'weekday' | 'start' | 'end' | 'repeats' | 'dates'> & {
-    weekday: WeekdayRead;
+export type UsualBlockRead = Omit<UsualBlock, 'kind' | 'weekday' | 'start' | 'end' | 'repeats' | 'dates'> & {
+    /** A kind Kvell doesn't know passes through as it came. */
+    kind: BlockKind | string;
+    /** None on chosen dates: null in memory, missing from Salesforce. */
+    weekday?: WeekdayRead | null;
     start: TimeRead;
     end: TimeRead;
     repeats: string;
@@ -352,8 +355,8 @@ export type ProgramRead = Omit<Program, 'start' | 'end'> & {
     start: TimeRead;
     end: TimeRead;
     ageGroupId: Id | null;
-    childCount: number | null;
-    staffNeeded: number | null;
+    childCount: number | null | '';
+    staffNeeded: number | null | '';
 };
 
 export type ProgramDayRead = Omit<ProgramDay, 'start' | 'end'> & {
@@ -412,10 +415,23 @@ export type CenterData = {
     messages: MessageRead[];
     messageTemplates: MessageTemplateRead[];
     calendarEvents: CalendarEventRead[];
-    links: {
-        roomAgeGroups: { id: Id; roomId: Id; ageGroupId: Id }[];
-        specialDayRooms: { id: Id; specialDayId: Id; roomId: Id }[];
-    };
+    links: LinksRead;
+};
+
+/** The link records' own ids, so a change to a room's age groups or a special day's rooms touches only the links that changed. */
+export type LinksRead = {
+    roomAgeGroups: RoomAgeGroupLink[];
+    specialDayRooms: SpecialDayRoomLink[];
+};
+export type RoomAgeGroupLink = {
+    id: Id;
+    roomId: Id;
+    ageGroupId: Id;
+};
+export type SpecialDayRoomLink = {
+    id: Id;
+    specialDayId: Id;
+    roomId: Id;
 };
 
 // ---------- the doorway's answers ----------

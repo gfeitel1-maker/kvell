@@ -452,8 +452,8 @@ export function fileOf(lists, { id, savedAt }) {
  * @returns {Held}
  */
 function held(lists) {
-    // kvellRecords isn't typed yet: toCenterData gives the center (its special days among it), its
-    // words and every other list, each record with its id (the cast).
+    // toCenterData gives the center (its special days among it), its words and every other list, each
+    // record with its id (CenterData); here each is held as plain fields, as a file writes them (the cast).
     const data = /** @type {{ center: Fields & { specialDays: HeldRecord[] }, words?: Fields } & Record<Exclude<ListName, 'specialDays'>, HeldRecord[]>} */ (toCenterData(lists));
     // Its lists are each set just below (the cast).
     const out = /** @type {Held} */ ({ center: full(without(data.center, NOT_THE_CENTERS)), words: data.words ?? {} });
