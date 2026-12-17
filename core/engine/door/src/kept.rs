@@ -66,6 +66,18 @@ impl Ordered {
         }
     }
 
+    /// As `map.delete(key)`: a key set again later goes last.
+    pub fn delete(&mut self, key: &Value) {
+        if let Some(i) = self.at.remove(&encode(key)) {
+            self.items.remove(i);
+            for at in self.at.values_mut() {
+                if *at > i {
+                    *at -= 1;
+                }
+            }
+        }
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &(Value, Value)> {
         self.items.iter()
     }

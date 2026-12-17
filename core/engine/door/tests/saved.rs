@@ -5,39 +5,59 @@
 
 mod support;
 
-use kvell_door::Door;
+use kvell_door::{Deliver, Door};
 use kvell_rules::Value;
 use kvell_rules::json::stringify;
-use kvell_rules::value::Object;
+use kvell_rules::value::{Object, record, text};
 use support::{TestHost, obj, read};
 
 fn json(v: &Value) -> String {
     stringify(v).unwrap()
 }
 
-/// The calls played in turn, each answered as memoryDoor answered it.
+/// Cloudflare's way to send (cloudflare/place.js, CLOUD-5), as scripts/doorSaved.test.js gives it.
+fn cloud(m: &Value, _teacher: &Value) -> Value {
+    let (status, result) = if m.get("Channel__c").is("Copy") {
+        ("Sent", "Copied and sent by the admin.")
+    } else {
+        ("Failed", "This Kvell can't send email yet.")
+    };
+    record(vec![("status", text(status)), ("result", text(result))])
+}
+
+/// One call as scripts/doorSaved.test.js made it; Err is what it threw.
+fn call(door: &mut Door<TestHost>, c: &Value) -> Result<Value, String> {
+    let by = c.get("by");
+    let a = c.get("args");
+    let arg = |i: &str| a.get(i);
+    match c.get("call").as_str().unwrap() {
+        "apply" => door.apply(&c.get("change"), Some(&by)),
+        "load" => door.load(&arg("0"), &arg("1"), &arg("2"), &arg("3"), Some(&by)),
+        "whoCanOpen" => door.who_can_open(&arg("0"), Some(&by)),
+        "send" => {
+            let mut deliver = cloud;
+            let how: Option<Deliver> = if arg("2").is("cloud") {
+                Some(&mut deliver)
+            } else {
+                None
+            };
+            door.send(&arg("0"), &arg("1"), Some(&by), how)
+        }
+        "filePart" => door.file_part(&arg("0"), &arg("1").to_text(), Some(&by)),
+        "fileLook" => door.file_look(&arg("0"), &arg("1")),
+        "fileSoFar" => door.file_so_far(&arg("0"), Some(&by)),
+        other => panic!("no call {other}"),
+    }
+}
+
+/// The calls played in turn, each answered (or thrown) as memoryDoor answered it.
 fn play(door: &mut Door<TestHost>, calls: &Value, part: &str) {
     for (i, c) in calls.as_array().unwrap().iter().enumerate() {
-        let by = c.get("by");
-        let answer = if c.get("call").is("load") {
-            let a = c.get("args");
-            door.load(
-                &a.get("0"),
-                &a.get("1"),
-                &a.get("2"),
-                &a.get("3"),
-                Some(&by),
-            )
-        } else {
-            door.apply(&c.get("change"), Some(&by))
-        };
-        let answer = answer.unwrap_or_else(|e| panic!("{part} call {}: {e}", i + 1));
-        assert_eq!(
-            json(&answer),
-            json(&c.get("answer")),
-            "{part} call {}",
-            i + 1
-        );
+        let what = format!("{part} call {} ({})", i + 1, c.get("call").to_text());
+        match call(door, c) {
+            Ok(answer) => assert_eq!(json(&answer), json(&c.get("answer")), "{what}"),
+            Err(e) => assert_eq!(e, c.get("error").to_text(), "{what} threw"),
+        }
     }
 }
 
@@ -94,4 +114,13 @@ fn a_call_that_doesnt_say_who_is_asking_is_never_taken_as_anyones() {
             .is_err()
     );
     assert_eq!(json(&door.history()), "[]");
+}
+
+// HIST-8 ACCESS-43 ACCESS-44 ACCESS-47 ACCESS-48 SETUP-100 FILE-5 FILE-10 MSG-12 CLOUD-5 CLOUD-7
+#[test]
+fn undo_who_opens_files_and_sending_answer_and_keep_as_memory_door_does() {
+    let saved = read("tests/saved-more.json");
+    let mut door = Door::new(&saved.get("records"), &saved.get("options"), TestHost).unwrap();
+    play(&mut door, &saved.get("calls"), "calls");
+    same_as_kept(&door, &saved.get("after"), "after the calls");
 }

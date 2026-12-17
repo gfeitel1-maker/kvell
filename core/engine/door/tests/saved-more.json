@@ -1,0 +1,1999 @@
+{
+  "about": "What memoryDoor answers and keeps after these calls (Undo, who can open a location, removing one, a Kvell file opened and read, sending), which the record keeper in Rust must match byte for byte (written by scripts/doorSaved.test.js; checked by core/engine/door/tests/saved.rs). Every name is invented.",
+  "options": {
+    "me": null,
+    "users": {
+      "u1": "Dana",
+      "u2": "Jordan",
+      "u3": "Sam"
+    },
+    "overseers": [
+      "u1"
+    ],
+    "left": [
+      "u3"
+    ]
+  },
+  "records": {
+    "centers": [
+      {
+        "Id": "c1",
+        "Name": "Birch Test Center",
+        "Time_Zone__c": "America/New_York",
+        "Open_Time__c": "07:00:00.000Z",
+        "Close_Time__c": "18:00:00.000Z",
+        "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+      }
+    ],
+    "ageGroups": [
+      {
+        "Id": "g1",
+        "Name": "Toddlers",
+        "Children_Per_Teacher__c": 4
+      },
+      {
+        "Id": "g2",
+        "Name": "Twos",
+        "Children_Per_Teacher__c": 6
+      }
+    ],
+    "rooms": [
+      {
+        "Id": "r1",
+        "Name": "Toddlers 1",
+        "Active__c": true,
+        "Child_Count__c": 8
+      },
+      {
+        "Id": "r2",
+        "Name": "Twos 2",
+        "Active__c": true,
+        "Child_Count__c": 12
+      }
+    ],
+    "roomAgeGroups": [
+      {
+        "Id": "l1",
+        "Room__c": "r1",
+        "Age_Group__c": "g1"
+      }
+    ],
+    "teachers": [
+      {
+        "Id": "t1",
+        "Name": "Ana Example",
+        "Role__c": "Lead",
+        "Active__c": true
+      },
+      {
+        "Id": "t2",
+        "Name": "Cara Float",
+        "Role__c": "Float",
+        "Active__c": true
+      },
+      {
+        "Id": "t3",
+        "Name": "Lee Example",
+        "Role__c": "Lead",
+        "Active__c": true
+      }
+    ],
+    "usualBlocks": [
+      {
+        "Id": "b1",
+        "Teacher__c": "t2",
+        "Kind__c": "On Shift",
+        "Weekday__c": "Monday",
+        "Start_Time__c": "07:00:00.000Z",
+        "End_Time__c": "18:00:00.000Z"
+      }
+    ],
+    "absences": [],
+    "covers": [
+      {
+        "Id": "cv1",
+        "Teacher__c": "t1",
+        "Program__c": "p1",
+        "Date__c": "2026-12-12",
+        "Start_Time__c": "09:00:00.000Z",
+        "End_Time__c": "12:00:00.000Z"
+      },
+      {
+        "Id": "cv2",
+        "Teacher__c": "t2",
+        "Program__c": "p1",
+        "Date__c": "2026-12-19",
+        "Start_Time__c": "09:00:00.000Z",
+        "End_Time__c": "12:00:00.000Z"
+      }
+    ],
+    "programs": [
+      {
+        "Id": "p1",
+        "Name": "Saturday Family Gym",
+        "Active__c": true,
+        "Place__c": "Gym",
+        "Start_Time__c": "09:00:00.000Z",
+        "End_Time__c": "12:00:00.000Z",
+        "Staff_Needed__c": 2
+      },
+      {
+        "Id": "p2",
+        "Name": "Story Hour",
+        "Active__c": true,
+        "Place__c": "Library",
+        "Start_Time__c": "10:00:00.000Z",
+        "End_Time__c": "11:00:00.000Z",
+        "Staff_Needed__c": 1
+      },
+      {
+        "Id": "p3",
+        "Name": "Toddler Music",
+        "Active__c": true,
+        "Place__c": "Music room",
+        "Start_Time__c": "15:00:00.000Z",
+        "End_Time__c": "16:00:00.000Z",
+        "Age_Group__c": "g1",
+        "Child_Count__c": 6
+      }
+    ],
+    "programDays": [
+      {
+        "Id": "pd1",
+        "Program__c": "p1",
+        "Date__c": "2026-12-12",
+        "Repeat_Until__c": "2026-12-19"
+      },
+      {
+        "Id": "pd2",
+        "Program__c": "p2",
+        "Date__c": "2026-12-10"
+      }
+    ],
+    "specialDays": [
+      {
+        "Id": "s1",
+        "Name": "Field trip",
+        "Date__c": "2026-12-09",
+        "Closed__c": false,
+        "Close_Time__c": "13:00:00.000Z"
+      }
+    ],
+    "specialDayRooms": [
+      {
+        "Id": "sr1",
+        "Special_Day__c": "s1",
+        "Room__c": "r1"
+      }
+    ],
+    "requests": [],
+    "messages": [],
+    "overrides": []
+  },
+  "calls": [
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:00.000Z",
+        "label": "Changed Toddlers 1",
+        "area": "Rooms",
+        "steps": [
+          {
+            "op": "update",
+            "o": "Kvell_Room__c",
+            "id": "r1",
+            "name": "Toddlers 1",
+            "fields": {
+              "Child_Count__c": 9
+            }
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e1",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "undo": "e1"
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Only the admin who made a change can undo it."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e1"
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e2",
+        "said": "Undone: changed Toddlers 1.",
+        "touched": [
+          {
+            "o": "Kvell_Room__c",
+            "id": "r1",
+            "op": "update",
+            "name": "Toddlers 1",
+            "before": {
+              "Child_Count__c": 9
+            },
+            "after": {
+              "Child_Count__c": 8
+            }
+          }
+        ]
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e1"
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "That change was already undone."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e2"
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "An undo can't be undone."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:05.000Z",
+        "label": "Changed Toddlers 1's age groups",
+        "steps": [
+          {
+            "op": "links",
+            "kind": "roomAgeGroups",
+            "parent": "r1",
+            "name": "Toddlers 1",
+            "wanted": [
+              "g2"
+            ]
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e4",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e4"
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e6",
+        "said": "Undone: changed Toddlers 1's age groups.",
+        "touched": [
+          {
+            "o": "Kvell_Room_Age_Group__c",
+            "id": "new-3",
+            "op": "delete",
+            "name": "Toddlers 1",
+            "before": {
+              "Room__c": "r1",
+              "Age_Group__c": "g2",
+              "Unique_Key__c": "r1:g2"
+            },
+            "after": null
+          },
+          {
+            "o": "Kvell_Room_Age_Group__c",
+            "id": "new-5",
+            "op": "create",
+            "name": "Toddlers 1",
+            "before": null,
+            "after": {
+              "Room__c": "r1",
+              "Age_Group__c": "g1",
+              "Unique_Key__c": "r1:g1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:07.000Z",
+        "label": "Removed Field trip",
+        "area": "Calendar",
+        "steps": [
+          {
+            "op": "delete",
+            "o": "Kvell_Special_Day__c",
+            "id": "s1",
+            "name": "Field trip"
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e7",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e7",
+        "words": {
+          "messages": "notes"
+        }
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e10",
+        "said": "Undone: removed Field trip.",
+        "touched": [
+          {
+            "o": "Kvell_Special_Day__c",
+            "id": "new-8",
+            "op": "create",
+            "name": "Field trip",
+            "before": null,
+            "after": {
+              "Name": "Field trip",
+              "Date__c": "2026-12-09",
+              "Closed__c": false,
+              "Close_Time__c": "13:00:00.000Z"
+            }
+          },
+          {
+            "o": "Kvell_Special_Day_Room__c",
+            "id": "new-9",
+            "op": "create",
+            "name": "Field trip",
+            "before": null,
+            "after": {
+              "Special_Day__c": "new-8",
+              "Room__c": "r1",
+              "Unique_Key__c": "new-8:r1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:09.000Z",
+        "location": "c1",
+        "label": "Added Maple",
+        "steps": [
+          {
+            "op": "create",
+            "o": "Kvell_Center__c",
+            "fields": {
+              "Name": "Maple",
+              "Time_Zone__c": "America/Los_Angeles"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e12",
+        "ids": {}
+      }
+    },
+    {
+      "call": "whoCanOpen",
+      "by": "u2",
+      "args": [
+        "new-11"
+      ],
+      "error": "That location isn't available. Please reload the page."
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:10.000Z",
+        "location": "new-11",
+        "label": "Let Jordan open Maple",
+        "steps": [
+          {
+            "op": "whoOpens",
+            "id": "new-11",
+            "name": "Maple",
+            "add": "u2"
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e13",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:11.000Z",
+        "location": "new-11",
+        "label": "Let Sam open Maple",
+        "steps": [
+          {
+            "op": "whoOpens",
+            "id": "new-11",
+            "name": "Maple",
+            "add": "u3"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "That person isn't a Kvell admin. Nothing was saved."
+      }
+    },
+    {
+      "call": "whoCanOpen",
+      "by": "u2",
+      "args": [
+        "new-11"
+      ],
+      "answer": {
+        "location": "new-11",
+        "everyone": false,
+        "canChange": false,
+        "more": false,
+        "people": [
+          {
+            "id": "u1",
+            "name": "Dana",
+            "opens": true,
+            "how": "overseer"
+          },
+          {
+            "id": "u2",
+            "name": "Jordan",
+            "opens": true,
+            "how": "chosen"
+          }
+        ]
+      }
+    },
+    {
+      "call": "whoCanOpen",
+      "by": "u1",
+      "args": [
+        "new-11"
+      ],
+      "answer": {
+        "location": "new-11",
+        "everyone": false,
+        "canChange": true,
+        "more": false,
+        "people": [
+          {
+            "id": "u1",
+            "name": "Dana",
+            "opens": true,
+            "how": "overseer"
+          },
+          {
+            "id": "u2",
+            "name": "Jordan",
+            "opens": true,
+            "how": "chosen"
+          }
+        ]
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:12.000Z",
+        "location": "new-11",
+        "label": "Opened Maple to everyone",
+        "steps": [
+          {
+            "op": "whoOpens",
+            "id": "new-11",
+            "name": "Maple",
+            "everyone": true
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Only a Kvell overseer can change who can open this location. Nothing was saved."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:13.000Z",
+        "location": "new-11",
+        "label": "Took Dana off Maple",
+        "steps": [
+          {
+            "op": "whoOpens",
+            "id": "new-11",
+            "name": "Maple",
+            "remove": "u1"
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e14",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e14",
+        "location": "new-11"
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "That can't be undone here. You can change it in Setup."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:15.000Z",
+        "location": "new-11",
+        "label": "Opened Maple to everyone",
+        "steps": [
+          {
+            "op": "whoOpens",
+            "id": "new-11",
+            "name": "Maple",
+            "everyone": true
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e15",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:16.000Z",
+        "location": "c1",
+        "group": "file:oak",
+        "label": "Opened Oak",
+        "steps": [
+          {
+            "op": "create",
+            "o": "Kvell_Center__c",
+            "fields": {
+              "Name": "Oak",
+              "Time_Zone__c": "America/Chicago"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e17",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:17.000Z",
+        "location": "new-16",
+        "group": "file:oak",
+        "label": "Opened Oak: age groups",
+        "steps": [
+          {
+            "op": "fill",
+            "o": "Kvell_Age_Group__c",
+            "records": [
+              {
+                "ref": "ag1",
+                "name": "Infants",
+                "fields": {
+                  "Id": "x1",
+                  "Name": "Infants",
+                  "Center__c": "c1",
+                  "Children_Per_Teacher__c": 3
+                }
+              },
+              {
+                "ref": "ag2",
+                "fields": {
+                  "Name": "Ones"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "That belongs to another location. Nothing was saved."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:18.000Z",
+        "location": "new-16",
+        "group": "file:oak",
+        "label": "Opened Oak: rooms",
+        "steps": [
+          {
+            "op": "fill",
+            "o": "Kvell_Room__c",
+            "from": "oak.kvell",
+            "records": [
+              {
+                "ref": "rm1",
+                "name": "Robins",
+                "fields": {
+                  "Name": "Robins"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e19",
+        "ids": {
+          "rm1": "new-18"
+        }
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:19.000Z",
+        "location": "new-16",
+        "group": "file:oak",
+        "label": "Opened Oak: a change",
+        "steps": [
+          {
+            "op": "update",
+            "o": "Kvell_Center__c",
+            "id": "new-16",
+            "fields": {
+              "Name": "Oak 2"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "That change couldn't be made. Nothing was saved."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:20.000Z",
+        "location": "new-16",
+        "group": "file:oak",
+        "label": "Opened Oak: more",
+        "steps": [
+          {
+            "op": "fill",
+            "o": "Kvell_Teacher__c",
+            "records": [
+              {
+                "ref": "te1",
+                "fields": {
+                  "Name": "Kim Example"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "This location has been changed since, so the file can't be added to it. Nothing was saved."
+      }
+    },
+    {
+      "call": "fileSoFar",
+      "by": "u2",
+      "args": [
+        "file:oak"
+      ],
+      "answer": {
+        "location": "new-16",
+        "refs": {
+          "oak.kvell": "new-18"
+        }
+      }
+    },
+    {
+      "call": "fileSoFar",
+      "by": "u1",
+      "args": [
+        "file:oak"
+      ],
+      "answer": null
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "undo": "e19",
+        "location": "new-16"
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Opening a Kvell file can't be undone."
+      }
+    },
+    {
+      "call": "load",
+      "by": "u2",
+      "args": [
+        null,
+        null,
+        "new-16",
+        null
+      ],
+      "answer": {
+        "now": "2026-12-07T14:00:22.000Z",
+        "me": "u2",
+        "location": "new-16",
+        "locations": [
+          {
+            "id": "c1",
+            "name": "Birch Test Center",
+            "limited": false,
+            "removable": false
+          },
+          {
+            "id": "new-11",
+            "name": "Maple",
+            "limited": false,
+            "removable": false
+          },
+          {
+            "id": "new-16",
+            "name": "Oak",
+            "limited": true,
+            "removable": true
+          }
+        ],
+        "noneToOpen": false,
+        "records": {
+          "centers": [
+            {
+              "Name": "Oak",
+              "Time_Zone__c": "America/Chicago",
+              "Only_People_Chosen__c": true,
+              "OwnerId": "u2",
+              "Id": "new-16"
+            }
+          ],
+          "ageGroups": [],
+          "rooms": [
+            {
+              "Name": "Robins",
+              "Center__c": "new-16",
+              "Id": "new-18"
+            }
+          ],
+          "roomAgeGroups": [],
+          "teachers": [],
+          "usualBlocks": [],
+          "absences": [],
+          "covers": [],
+          "programs": [],
+          "programDays": [],
+          "specialDays": [],
+          "specialDayRooms": [],
+          "requests": [],
+          "messages": [],
+          "overrides": [],
+          "dailyCounts": [],
+          "messageTemplates": [],
+          "calendarEvents": []
+        }
+      }
+    },
+    {
+      "call": "filePart",
+      "by": "u2",
+      "args": [
+        "new-16",
+        "rooms"
+      ],
+      "answer": {
+        "records": [
+          {
+            "Name": "Robins",
+            "Center__c": "new-16",
+            "Id": "new-18"
+          }
+        ],
+        "more": false
+      }
+    },
+    {
+      "call": "filePart",
+      "by": "u2",
+      "args": [
+        "new-16",
+        "changes"
+      ],
+      "answer": {
+        "records": [
+          {
+            "Id": "e17",
+            "Label__c": "Opened Oak",
+            "Area__c": "Setup",
+            "Action__c": "Changed",
+            "From_File__c": null,
+            "CreatedDate": "2026-12-07T14:00:17.000Z",
+            "CreatedBy": {
+              "Name": "Jordan"
+            }
+          },
+          {
+            "Id": "e19",
+            "Label__c": "Opened Oak: rooms",
+            "Area__c": "Setup",
+            "Action__c": "Changed",
+            "From_File__c": null,
+            "CreatedDate": "2026-12-07T14:00:19.000Z",
+            "CreatedBy": {
+              "Name": "Jordan"
+            }
+          }
+        ],
+        "more": false
+      }
+    },
+    {
+      "call": "filePart",
+      "by": "u1",
+      "args": [
+        "c9",
+        "rooms"
+      ],
+      "error": "That location isn't available. Please reload the page."
+    },
+    {
+      "call": "fileLook",
+      "args": [
+        "new-16",
+        "2026-12-07T14:00:17.000Z"
+      ],
+      "answer": {
+        "now": "2026-12-07T14:00:22.000Z",
+        "entries": [
+          {
+            "id": "e19",
+            "location": "new-16",
+            "label": "Opened Oak: rooms",
+            "area": "Setup",
+            "action": "Changed",
+            "group": "file:oak",
+            "records": [
+              {
+                "o": "Kvell_Room__c",
+                "id": "new-18",
+                "op": "create",
+                "name": "Robins",
+                "before": null,
+                "after": null,
+                "from": "oak.kvell"
+              }
+            ],
+            "byId": "u2",
+            "by": "Jordan",
+            "at": "2026-12-07T14:00:19.000Z",
+            "undoes": null,
+            "from": null
+          }
+        ]
+      }
+    },
+    {
+      "call": "fileLook",
+      "args": [
+        "c1",
+        null
+      ],
+      "answer": {
+        "now": "2026-12-07T14:00:22.000Z",
+        "entries": []
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:22.000Z",
+        "location": "c1",
+        "label": "Removed Birch",
+        "steps": [
+          {
+            "op": "removeLocation",
+            "id": "c1",
+            "name": "Birch Test Center"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "This location still has teachers, rooms or time-off requests, so it can't be removed."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:23.000Z",
+        "location": "new-16",
+        "label": "Removed Oak",
+        "steps": [
+          {
+            "op": "removeLocation",
+            "id": "new-16",
+            "name": "Oak"
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "ids": {},
+        "more": false
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:24.000Z",
+        "location": "c1",
+        "label": "Wrote 3 messages",
+        "area": "Messages",
+        "action": "Wrote",
+        "steps": [
+          {
+            "op": "update",
+            "o": "Kvell_Teacher__c",
+            "id": "t2",
+            "fields": {
+              "Email__c": "cara@example.com"
+            }
+          },
+          {
+            "op": "create",
+            "o": "Kvell_Message__c",
+            "ref": "m1",
+            "fields": {
+              "Teacher__c": "t1",
+              "Date__c": "2026-12-08",
+              "Status__c": "Draft",
+              "Channel__c": "Email"
+            }
+          },
+          {
+            "op": "create",
+            "o": "Kvell_Message__c",
+            "ref": "m2",
+            "fields": {
+              "Teacher__c": "t2",
+              "Date__c": "2026-12-08",
+              "Status__c": "Draft",
+              "Channel__c": "Email"
+            }
+          },
+          {
+            "op": "create",
+            "o": "Kvell_Message__c",
+            "ref": "m3",
+            "fields": {
+              "Teacher__c": "t3",
+              "Date__c": "2026-12-08",
+              "Status__c": "Draft",
+              "Channel__c": "Copy"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e23",
+        "ids": {
+          "m1": "new-20",
+          "m2": "new-21",
+          "m3": "new-22"
+        }
+      }
+    },
+    {
+      "call": "send",
+      "by": "u1",
+      "args": [
+        [
+          "new-20",
+          "new-21",
+          "new-22"
+        ],
+        "Sent 3 messages"
+      ],
+      "answer": {
+        "ok": true,
+        "entryId": "e24",
+        "results": [
+          {
+            "teacher": "Ana Example",
+            "date": "2026-12-08",
+            "status": "Failed",
+            "result": "This teacher has no email address."
+          },
+          {
+            "teacher": "Cara Float",
+            "date": "2026-12-08",
+            "status": "Sent",
+            "result": "Sent by email."
+          },
+          {
+            "teacher": "Lee Example",
+            "date": "2026-12-08",
+            "status": "Sent",
+            "result": "Copied and sent by the admin."
+          }
+        ]
+      }
+    },
+    {
+      "call": "send",
+      "by": "u1",
+      "args": [
+        [
+          "new-20",
+          "new-21",
+          "new-22"
+        ],
+        "Sent 3 messages"
+      ],
+      "answer": {
+        "ok": true,
+        "entryId": "e25",
+        "results": [
+          {
+            "teacher": "Ana Example",
+            "date": "2026-12-08",
+            "status": "Failed",
+            "result": "This teacher has no email address."
+          }
+        ]
+      }
+    },
+    {
+      "call": "send",
+      "by": "u2",
+      "args": [
+        [
+          "new-20",
+          "nothing"
+        ],
+        "Sent 1 message",
+        "cloud"
+      ],
+      "answer": {
+        "ok": true,
+        "entryId": "e26",
+        "results": [
+          {
+            "teacher": "Ana Example",
+            "date": "2026-12-08",
+            "status": "Failed",
+            "result": "This Kvell can't send email yet."
+          }
+        ]
+      }
+    },
+    {
+      "call": "send",
+      "by": "u2",
+      "args": [
+        [
+          "new-21",
+          "new-11"
+        ],
+        "Sent 1 message"
+      ],
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Nothing was sent: those messages were already sent or set aside. Please reload the page."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e24",
+        "location": "c1"
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Sent messages can't be taken back."
+      }
+    }
+  ],
+  "after": {
+    "records": {
+      "centers": [
+        {
+          "Id": "c1",
+          "Name": "Birch Test Center",
+          "Time_Zone__c": "America/New_York",
+          "Open_Time__c": "07:00:00.000Z",
+          "Close_Time__c": "18:00:00.000Z",
+          "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+        },
+        {
+          "Name": "Maple",
+          "Time_Zone__c": "America/Los_Angeles",
+          "Only_People_Chosen__c": false,
+          "OwnerId": "u1",
+          "Id": "new-11"
+        }
+      ],
+      "ageGroups": [
+        {
+          "Center__c": "c1",
+          "Id": "g1",
+          "Name": "Toddlers",
+          "Children_Per_Teacher__c": 4
+        },
+        {
+          "Center__c": "c1",
+          "Id": "g2",
+          "Name": "Twos",
+          "Children_Per_Teacher__c": 6
+        }
+      ],
+      "rooms": [
+        {
+          "Center__c": "c1",
+          "Id": "r1",
+          "Name": "Toddlers 1",
+          "Active__c": true,
+          "Child_Count__c": 8
+        },
+        {
+          "Center__c": "c1",
+          "Id": "r2",
+          "Name": "Twos 2",
+          "Active__c": true,
+          "Child_Count__c": 12
+        }
+      ],
+      "roomAgeGroups": [
+        {
+          "Room__c": "r1",
+          "Age_Group__c": "g1",
+          "Unique_Key__c": "r1:g1",
+          "Id": "new-5"
+        }
+      ],
+      "teachers": [
+        {
+          "Center__c": "c1",
+          "Id": "t1",
+          "Name": "Ana Example",
+          "Role__c": "Lead",
+          "Active__c": true
+        },
+        {
+          "Center__c": "c1",
+          "Id": "t2",
+          "Name": "Cara Float",
+          "Role__c": "Float",
+          "Active__c": true,
+          "Email__c": "cara@example.com"
+        },
+        {
+          "Center__c": "c1",
+          "Id": "t3",
+          "Name": "Lee Example",
+          "Role__c": "Lead",
+          "Active__c": true
+        }
+      ],
+      "usualBlocks": [
+        {
+          "Id": "b1",
+          "Teacher__c": "t2",
+          "Kind__c": "On Shift",
+          "Weekday__c": "Monday",
+          "Start_Time__c": "07:00:00.000Z",
+          "End_Time__c": "18:00:00.000Z"
+        }
+      ],
+      "absences": [],
+      "covers": [
+        {
+          "Id": "cv1",
+          "Teacher__c": "t1",
+          "Program__c": "p1",
+          "Date__c": "2026-12-12",
+          "Start_Time__c": "09:00:00.000Z",
+          "End_Time__c": "12:00:00.000Z"
+        },
+        {
+          "Id": "cv2",
+          "Teacher__c": "t2",
+          "Program__c": "p1",
+          "Date__c": "2026-12-19",
+          "Start_Time__c": "09:00:00.000Z",
+          "End_Time__c": "12:00:00.000Z"
+        }
+      ],
+      "programs": [
+        {
+          "Center__c": "c1",
+          "Id": "p1",
+          "Name": "Saturday Family Gym",
+          "Active__c": true,
+          "Place__c": "Gym",
+          "Start_Time__c": "09:00:00.000Z",
+          "End_Time__c": "12:00:00.000Z",
+          "Staff_Needed__c": 2
+        },
+        {
+          "Center__c": "c1",
+          "Id": "p2",
+          "Name": "Story Hour",
+          "Active__c": true,
+          "Place__c": "Library",
+          "Start_Time__c": "10:00:00.000Z",
+          "End_Time__c": "11:00:00.000Z",
+          "Staff_Needed__c": 1
+        },
+        {
+          "Center__c": "c1",
+          "Id": "p3",
+          "Name": "Toddler Music",
+          "Active__c": true,
+          "Place__c": "Music room",
+          "Start_Time__c": "15:00:00.000Z",
+          "End_Time__c": "16:00:00.000Z",
+          "Age_Group__c": "g1",
+          "Child_Count__c": 6
+        }
+      ],
+      "programDays": [
+        {
+          "Center__c": "c1",
+          "Id": "pd1",
+          "Program__c": "p1",
+          "Date__c": "2026-12-12",
+          "Repeat_Until__c": "2026-12-19"
+        },
+        {
+          "Center__c": "c1",
+          "Id": "pd2",
+          "Program__c": "p2",
+          "Date__c": "2026-12-10"
+        }
+      ],
+      "specialDays": [
+        {
+          "Center__c": "c1",
+          "Name": "Field trip",
+          "Date__c": "2026-12-09",
+          "Closed__c": false,
+          "Close_Time__c": "13:00:00.000Z",
+          "Id": "new-8"
+        }
+      ],
+      "specialDayRooms": [
+        {
+          "Special_Day__c": "new-8",
+          "Room__c": "r1",
+          "Unique_Key__c": "new-8:r1",
+          "Id": "new-9"
+        }
+      ],
+      "requests": [],
+      "messages": [
+        {
+          "Teacher__c": "t1",
+          "Date__c": "2026-12-08",
+          "Status__c": "Failed",
+          "Channel__c": "Email",
+          "Id": "new-20",
+          "Result__c": "This Kvell can't send email yet.",
+          "Sent_At__c": "2026-12-07T14:00:28.000Z",
+          "Sent_By__r": {
+            "Name": "Jordan"
+          }
+        },
+        {
+          "Teacher__c": "t2",
+          "Date__c": "2026-12-08",
+          "Status__c": "Sent",
+          "Channel__c": "Email",
+          "Id": "new-21",
+          "Result__c": "Sent by email.",
+          "Sent_At__c": "2026-12-07T14:00:26.000Z",
+          "Sent_By__r": {
+            "Name": "Dana"
+          }
+        },
+        {
+          "Teacher__c": "t3",
+          "Date__c": "2026-12-08",
+          "Status__c": "Sent",
+          "Channel__c": "Copy",
+          "Id": "new-22",
+          "Result__c": "Copied and sent by the admin.",
+          "Sent_At__c": "2026-12-07T14:00:26.000Z",
+          "Sent_By__r": {
+            "Name": "Dana"
+          }
+        }
+      ],
+      "overrides": [],
+      "dailyCounts": [],
+      "messageTemplates": [],
+      "calendarEvents": []
+    },
+    "history": [
+      {
+        "id": "e1",
+        "location": "c1",
+        "label": "Changed Toddlers 1",
+        "area": "Rooms",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Room__c",
+            "id": "r1",
+            "op": "update",
+            "name": "Toddlers 1",
+            "before": {
+              "Child_Count__c": 8
+            },
+            "after": {
+              "Child_Count__c": 9
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:01.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e2",
+        "location": "c1",
+        "label": "Undid: changed Toddlers 1",
+        "area": "Rooms",
+        "action": "Undone",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Room__c",
+            "id": "r1",
+            "op": "update",
+            "name": "Toddlers 1",
+            "before": {
+              "Child_Count__c": 9
+            },
+            "after": {
+              "Child_Count__c": 8
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:03.000Z",
+        "undoes": "e1",
+        "from": null
+      },
+      {
+        "id": "e4",
+        "location": "c1",
+        "label": "Changed Toddlers 1's age groups",
+        "area": "Setup",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Room_Age_Group__c",
+            "id": "l1",
+            "op": "delete",
+            "name": "Toddlers 1",
+            "before": {
+              "Room__c": "r1",
+              "Age_Group__c": "g1"
+            },
+            "after": null
+          },
+          {
+            "o": "Kvell_Room_Age_Group__c",
+            "id": "new-3",
+            "op": "create",
+            "name": "Toddlers 1",
+            "before": null,
+            "after": {
+              "Room__c": "r1",
+              "Age_Group__c": "g2",
+              "Unique_Key__c": "r1:g2"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:06.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e6",
+        "location": "c1",
+        "label": "Undid: changed Toddlers 1's age groups",
+        "area": "Setup",
+        "action": "Undone",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Room_Age_Group__c",
+            "id": "new-3",
+            "op": "delete",
+            "name": "Toddlers 1",
+            "before": {
+              "Room__c": "r1",
+              "Age_Group__c": "g2",
+              "Unique_Key__c": "r1:g2"
+            },
+            "after": null
+          },
+          {
+            "o": "Kvell_Room_Age_Group__c",
+            "id": "new-5",
+            "op": "create",
+            "name": "Toddlers 1",
+            "before": null,
+            "after": {
+              "Room__c": "r1",
+              "Age_Group__c": "g1",
+              "Unique_Key__c": "r1:g1"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:07.000Z",
+        "undoes": "e4",
+        "from": null
+      },
+      {
+        "id": "e7",
+        "location": "c1",
+        "label": "Removed Field trip",
+        "area": "Calendar",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Special_Day_Room__c",
+            "id": "sr1",
+            "op": "delete",
+            "name": "Field trip",
+            "before": {
+              "Special_Day__c": "s1",
+              "Room__c": "r1"
+            },
+            "after": null
+          },
+          {
+            "o": "Kvell_Special_Day__c",
+            "id": "s1",
+            "op": "delete",
+            "name": "Field trip",
+            "before": {
+              "Name": "Field trip",
+              "Date__c": "2026-12-09",
+              "Closed__c": false,
+              "Close_Time__c": "13:00:00.000Z"
+            },
+            "after": null
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:08.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e10",
+        "location": "c1",
+        "label": "Undid: removed Field trip",
+        "area": "Calendar",
+        "action": "Undone",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Special_Day__c",
+            "id": "new-8",
+            "op": "create",
+            "name": "Field trip",
+            "before": null,
+            "after": {
+              "Name": "Field trip",
+              "Date__c": "2026-12-09",
+              "Closed__c": false,
+              "Close_Time__c": "13:00:00.000Z"
+            }
+          },
+          {
+            "o": "Kvell_Special_Day_Room__c",
+            "id": "new-9",
+            "op": "create",
+            "name": "Field trip",
+            "before": null,
+            "after": {
+              "Special_Day__c": "new-8",
+              "Room__c": "r1",
+              "Unique_Key__c": "new-8:r1"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:09.000Z",
+        "undoes": "e7",
+        "from": null
+      },
+      {
+        "id": "e12",
+        "location": "new-11",
+        "label": "Added Maple",
+        "area": "Setup",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Center__c",
+            "id": "new-11",
+            "op": "create",
+            "name": "Kvell_Center__c",
+            "before": null,
+            "after": {
+              "Name": "Maple",
+              "Time_Zone__c": "America/Los_Angeles",
+              "Only_People_Chosen__c": true,
+              "OwnerId": "u1"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:10.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e13",
+        "location": "new-11",
+        "label": "Let Jordan open Maple",
+        "area": "Setup",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Center__c",
+            "id": "new-11",
+            "op": "whoOpens",
+            "name": "Maple",
+            "before": {},
+            "after": {
+              "added": "u2"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:11.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e14",
+        "location": "new-11",
+        "label": "Took Dana off Maple, and took over as its owner",
+        "area": "Setup",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Center__c",
+            "id": "new-11",
+            "op": "whoOpens",
+            "name": "Maple",
+            "before": {
+              "owner": "u1"
+            },
+            "after": {
+              "owner": "u1",
+              "removed": "u1"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:14.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e15",
+        "location": "new-11",
+        "label": "Opened Maple to everyone",
+        "area": "Setup",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Center__c",
+            "id": "new-11",
+            "op": "whoOpens",
+            "name": "Maple",
+            "before": {
+              "everyone": false
+            },
+            "after": {
+              "everyone": true
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:16.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e17",
+        "location": "new-16",
+        "label": "Opened Oak",
+        "area": "Setup",
+        "action": "Changed",
+        "group": "file:oak",
+        "records": [
+          {
+            "o": "Kvell_Center__c",
+            "id": "new-16",
+            "op": "create",
+            "name": "Kvell_Center__c",
+            "before": null,
+            "after": {
+              "Name": "Oak",
+              "Time_Zone__c": "America/Chicago",
+              "Only_People_Chosen__c": true,
+              "OwnerId": "u2"
+            }
+          }
+        ],
+        "byId": "u2",
+        "by": "Jordan",
+        "at": "2026-12-07T14:00:17.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e19",
+        "location": "new-16",
+        "label": "Opened Oak: rooms",
+        "area": "Setup",
+        "action": "Changed",
+        "group": "file:oak",
+        "records": [
+          {
+            "o": "Kvell_Room__c",
+            "id": "new-18",
+            "op": "create",
+            "name": "Robins",
+            "before": null,
+            "after": null,
+            "from": "oak.kvell"
+          }
+        ],
+        "byId": "u2",
+        "by": "Jordan",
+        "at": "2026-12-07T14:00:19.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e23",
+        "location": "c1",
+        "label": "Wrote 3 messages",
+        "area": "Messages",
+        "action": "Wrote",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Teacher__c",
+            "id": "t2",
+            "op": "update",
+            "name": "Kvell_Teacher__c",
+            "before": {
+              "Email__c": null
+            },
+            "after": {
+              "Email__c": "cara@example.com"
+            }
+          },
+          {
+            "o": "Kvell_Message__c",
+            "id": "new-20",
+            "op": "create",
+            "name": "Kvell_Message__c",
+            "before": null,
+            "after": {
+              "Teacher__c": "t1",
+              "Date__c": "2026-12-08",
+              "Status__c": "Draft",
+              "Channel__c": "Email"
+            }
+          },
+          {
+            "o": "Kvell_Message__c",
+            "id": "new-21",
+            "op": "create",
+            "name": "Kvell_Message__c",
+            "before": null,
+            "after": {
+              "Teacher__c": "t2",
+              "Date__c": "2026-12-08",
+              "Status__c": "Draft",
+              "Channel__c": "Email"
+            }
+          },
+          {
+            "o": "Kvell_Message__c",
+            "id": "new-22",
+            "op": "create",
+            "name": "Kvell_Message__c",
+            "before": null,
+            "after": {
+              "Teacher__c": "t3",
+              "Date__c": "2026-12-08",
+              "Status__c": "Draft",
+              "Channel__c": "Copy"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:25.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e24",
+        "location": "c1",
+        "label": "Sent 3 messages",
+        "area": "Messages",
+        "action": "Sent",
+        "group": null,
+        "records": [],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:26.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e25",
+        "location": "c1",
+        "label": "Sent 3 messages",
+        "area": "Messages",
+        "action": "Sent",
+        "group": null,
+        "records": [],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:27.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e26",
+        "location": "c1",
+        "label": "Sent 1 message",
+        "area": "Messages",
+        "action": "Sent",
+        "group": null,
+        "records": [],
+        "byId": "u2",
+        "by": "Jordan",
+        "at": "2026-12-07T14:00:28.000Z",
+        "undoes": null,
+        "from": null
+      }
+    ],
+    "state": {
+      "time": 1796652030000,
+      "n": 26,
+      "touched": [
+        [
+          "r1",
+          {
+            "at": 1796652003000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-3",
+          {
+            "at": 1796652006000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-5",
+          {
+            "at": 1796652007000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-8",
+          {
+            "at": 1796652009000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-9",
+          {
+            "at": 1796652009000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-11",
+          {
+            "at": 1796652016000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-16",
+          {
+            "at": 1796652017000,
+            "by": "u2"
+          }
+        ],
+        [
+          "new-18",
+          {
+            "at": 1796652019000,
+            "by": "u2"
+          }
+        ],
+        [
+          "t2",
+          {
+            "at": 1796652025000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-20",
+          {
+            "at": 1796652028000,
+            "by": "u2"
+          }
+        ],
+        [
+          "new-21",
+          {
+            "at": 1796652026000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-22",
+          {
+            "at": 1796652026000,
+            "by": "u1"
+          }
+        ]
+      ],
+      "chosen": [
+        "new-11 u2"
+      ],
+      "removed": [
+        [
+          "l1",
+          "c1"
+        ],
+        [
+          "new-3",
+          "c1"
+        ],
+        [
+          "sr1",
+          "c1"
+        ],
+        [
+          "s1",
+          "c1"
+        ],
+        [
+          "new-18",
+          "new-16"
+        ],
+        [
+          "new-16",
+          "new-16"
+        ]
+      ]
+    }
+  }
+}

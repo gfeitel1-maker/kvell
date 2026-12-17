@@ -26,7 +26,7 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      count it asserts is kept equal to the number of cases, when a case is added or removed;
      `salesforce/doorCases.test.js` fails until both match. While step 4 of the Rust plan builds it (D177),
      the keeper in Rust (`core/engine/door`) answers the same cases (`core/engine/door/tests/cases.rs`, whose
-     pending list only shrinks) and keeps exactly what `memoryDoor` keeps (`core/engine/door/tests/saved.json`,
+     pending list only shrinks) and keeps exactly what `memoryDoor` keeps (`core/engine/door/tests/saved*.json`,
      written by `scripts/doorSaved.test.js`): a change to `memoryDoor` reaches it too.
    - A new kind of record or field: `salesforce/force-app/main/default/objects/`, the Kvell Admin
      permission set, and the Kvell file (FILE statements), so a move between parts keeps it.
