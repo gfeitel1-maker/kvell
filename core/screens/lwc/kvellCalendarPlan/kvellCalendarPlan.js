@@ -32,6 +32,9 @@ import { clip } from 'c/kvellFieldErrors';
  *   the days that came from one event of a file
  * @typedef {{ key: string, e: CalendarEvent, dates: DateText[], mark: string, print: string }} Item an event of the file with a day in the year
  * @typedef {{ type: 'removeRecord' | 'saveRecord', kind: 'calendarEvent', id?: Id, record?: Record<string, unknown> }} EventSave
+ * @typedef {ReturnType<typeof eventRow> & { group: 'new' | 'changed', was: string, removes: Id[], markKey: string | undefined,
+ *   mark: string, print: string, eventName: string, ticked: boolean, ready: boolean }} AgainRow
+ *   an event's row in a calendar imported again: found again (changed) or new, with what it replaces and the mark its days carry
  */
 
 /** What an event can mean, as the admin chooses it on its row. */
@@ -553,6 +556,8 @@ export function importPlan(read, { data, from, to, edits = {}, ticks = {} }) {
     /** @type {(ids: Set<Id>) => CalendarData} */
     const without = (ids) => ({ ...data, center: { ...data?.center, specialDays: (data?.center?.specialDays ?? []).filter((d) => !replaced.has(d.id) && !ids.has(d.id)) } });
     const view = without(new Set());
+    // An event of the file found again or new: its row, its group, what it replaces, and the mark and print its days carry.
+    /** @type {Map<string, AgainRow>} */
     const byKey = new Map();
     // The events found again go first, so their days come before a new event's on the same date.
     for (const it of items) {
@@ -613,7 +618,8 @@ export function importPlan(read, { data, from, to, edits = {}, ticks = {} }) {
         if (r.markKey) added.delete(r.markKey);
         if (r.adds.length) added.set(r.mark, addedOf(r.mark, r.eventName, r.print, r.adds));
     }
-    const inOrder = items.map((it) => byKey.get(it.key)).filter(Boolean).map(({ mark, print, eventName, ...r }) => r); // eslint-disable-line no-unused-vars
+    // Boolean leaves only the events with a row.
+    const inOrder = /** @type {AgainRow[]} */ (items.map((it) => byKey.get(it.key)).filter(Boolean)).map(({ mark, print, eventName, ...r }) => r); // eslint-disable-line no-unused-vars
     return { ...out, rows: [...inOrder.filter((r) => r.group === 'new'), ...inOrder.filter((r) => r.group === 'changed'), ...gone], calendarEvents: eventChanges(was, added) };
 }
 
