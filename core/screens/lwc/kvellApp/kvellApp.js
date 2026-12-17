@@ -669,7 +669,8 @@ export default class KvellApp extends LightningElement {
 
     /** After a cover saved: the message waiting, the next room under, "Also cover" (U12, ACT-65). */
     get ways() {
-        // Read only once a cover's answer was said (its status), which comes over the records on the date shown;
+        // Runs on every draw of the Rooms view, but waysOn reads the records and the date only once a cover's answer
+        // was said (it guards on the session's status), and that answer comes over the records on the date shown;
         // heldDay's plan is frozen, which kvellCoverSession only reads (the cast).
         return waysOn(this.cover, /** @type {Parameters<typeof waysOn>[1]} */ ({ data: this.state.data, plan: this.plan, date: this.state.date }));
     }
@@ -1054,7 +1055,8 @@ export default class KvellApp extends LightningElement {
      * @returns {string}
      */
     get title() {
-        // The screen shown is always one of SCREENS (show returns on any other), and each has a label (the casts).
+        // The screen shown is always one of SCREENS (show returns on any other). The label is used only for a screen
+        // with no title of its own, and those all have one (a room's or a teacher's week has a title instead) (the casts).
         const screen = /** @type {import('./screens').Screen} */ (screenOf(this.screen));
         return screen.title ? screen.title({ data: this.state.data, target: this.target, words: this.words }) : /** @type {string} */ (labelOf(screen, this.words));
     }
@@ -1179,7 +1181,7 @@ export default class KvellApp extends LightningElement {
     chooseScreen(event) {
         const { screen } = event.detail;
         this.menuOpen = false;
-        // Past the check, screenOf finds it, and every screen has a label (the casts).
+        // Past the check, screenOf finds it; the nav sends only grouped screens, which all have a label (the casts).
         const label = screenOf(screen) ? /** @type {string} */ (labelOf(/** @type {import('./screens').Screen} */ (screenOf(screen)), this.words)) : screen;
         if (this.mustStay(screen, label)) return;
         this.show(event.detail);
