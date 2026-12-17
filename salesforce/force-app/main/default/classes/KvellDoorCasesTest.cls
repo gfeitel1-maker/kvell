@@ -13,6 +13,8 @@
  * - records the table keeps at its one location are made at its first, as Salesforce needs;
  * - a record the case lists as `gone` is deleted outside Kvell, by the test itself, before the case;
  * - a message's "at 9:00 AM" (when someone saved) is compared without its time, which is the test's own.
+ * The table's field cases (fieldNN plays field case NN - 1) are played the same way: Salesforce's own
+ * field checks answer Kvell's field contract (core/door/fields.json, DATA-47).
  */
 @IsTest
 private class KvellDoorCasesTest {
@@ -52,6 +54,11 @@ private class KvellDoorCasesTest {
 
     private static List<Object> cases() {
         return (List<Object>) table().get('cases');
+    }
+
+    /** The cases of Kvell's field contract (core/door/fields.json, DATA-47), answered on ok and kind. */
+    private static List<Object> fieldCases() {
+        return (List<Object>) table().get('fieldCases');
     }
 
     private static List<Object> listOf(Object lists, String name) {
@@ -196,7 +203,14 @@ private class KvellDoorCasesTest {
     }
 
     private static void play(Integer index) {
-        Map<String, Object> c = (Map<String, Object>) cases()[index];
+        playCase((Map<String, Object>) cases()[index]);
+    }
+
+    private static void playField(Integer index) {
+        playCase((Map<String, Object>) fieldCases()[index]);
+    }
+
+    private static void playCase(Map<String, Object> c) {
         String name = (String) c.get('name');
         Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana'), 'u2' => admin('Jordan') };
         makeRecords(c.get('also') == true);
@@ -278,6 +292,7 @@ private class KvellDoorCasesTest {
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
         Assert.areEqual(63, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(23, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
     @IsTest
@@ -593,5 +608,143 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case63() {
         play(62);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field01() {
+        playField(0);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field02() {
+        playField(1);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field03() {
+        playField(2);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field04() {
+        playField(3);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field05() {
+        playField(4);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field06() {
+        playField(5);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field07() {
+        playField(6);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field08() {
+        playField(7);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field09() {
+        playField(8);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field10() {
+        playField(9);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field11() {
+        playField(10);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field12() {
+        playField(11);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field13() {
+        playField(12);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field14() {
+        playField(13);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field15() {
+        playField(14);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field16() {
+        playField(15);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field17() {
+        playField(16);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field18() {
+        playField(17);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field19() {
+        playField(18);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field20() {
+        playField(19);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field21() {
+        playField(20);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field22() {
+        playField(21);
+    }
+
+    // DATA-47
+    @IsTest
+    static void field23() {
+        playField(22);
     }
 }

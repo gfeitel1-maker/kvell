@@ -63,6 +63,11 @@ keep the same limits.
   never holds one.
 - **The center's absence reasons:** each no longer than an absence's reason (80); a longer one, edited
   straight in Salesforce, is left out when a file is read, and the check after opening says so.
+- **Every record keeper (DATA-47):** the same limits, for every field a change may write through the
+  door, are Kvell's field contract, `core/door/fields.json`, in Salesforce's field names: each field's
+  type, length and values. Its test holds it to the objects here and to `FIELD_LIMITS`, and the door
+  cases' `fieldCases` hold each keeper to it (Salesforce's door and the Rust keeper; the in-memory door
+  skips them, D177).
 
 ## What Salesforce requires (FILE-4)
 
