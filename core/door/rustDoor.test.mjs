@@ -238,10 +238,57 @@ test('MSG-12 a way to send that throws stops the send there, as memoryDoor stops
 
 test('MSG-12 a way to send that asks the door back is refused in plain words, and the door goes on', () => {
     const { door, ids } = drafted(rustDoor, { wasm });
-    assert.throws(() => door.send(ids, 'Sent 3 messages', { by: 'u1', deliver: () => door.state() }), /can't be asked \(state\) while it is sending messages/);
+    assert.throws(() => door.send(ids, 'Sent 3 messages', { by: 'u1', deliver: () => door.state() }), /can't be asked \(state\) while it is answering another call/);
     assert.equal(door.records.messages.filter((m) => m.Status__c === 'Draft').length, 3);
     assert.equal(door.send(ids, 'Sent 3 messages', { by: 'u1' }).ok, true);
     assert.equal(door.records.messages.filter((m) => m.Status__c === 'Sent').length, 3);
+});
+
+test('MSG-12 a way to send whose answer can\'t be written (1n) stops the send there, and the door goes on', () => {
+    const { door, ids } = drafted(rustDoor, { wasm });
+    assert.throws(() => door.send(ids, 'Sent 3 messages', { by: 'u1', deliver: () => ({ status: 1n, result: 'x' }) }), TypeError);
+    const getter = { get status() { throw new Error('no status'); }, result: 'x' };
+    assert.throws(() => door.send(ids, 'Sent 3 messages', { by: 'u1', deliver: () => getter }), /no status/);
+    assert.equal(door.records.messages.filter((m) => m.Status__c === 'Draft').length, 3);
+    assert.equal(door.send(ids, 'Sent 3 messages', { by: 'u1' }).ok, true);
+});
+
+test('MSG-12 a send asked for inside the place\'s way to send is refused, and the outer send keeps its way', () => {
+    const { door, ids } = drafted(rustDoor, { wasm });
+    let refused = null;
+    const sent = door.send(ids, 'Sent 3 messages', {
+        by: 'u1',
+        deliver: () => {
+            try {
+                door.send(ids, 'Inner', { by: 'u1', deliver: () => ({ status: 'Sent', result: 'inner' }) });
+            } catch (e) {
+                refused = e.message;
+            }
+            return { status: 'Sent', result: 'outer' };
+        }
+    });
+    assert.match(refused, /can't be asked \(send\) while it is answering another call/);
+    assert.deepEqual(sent.results.map((r) => r.result), ['outer', 'outer', 'outer']);
+});
+
+test('a clock that throws fails that call only: the door is as it was before it, and goes on once the clock does', () => {
+    let broken = false;
+    const clock = () => {
+        if (broken) throw new Error('the clock stopped');
+        return Date.UTC(2026, 11, 7, 14, 0);
+    };
+    const door = rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users, clock });
+    const change = (n) => ({ seen: door.now(), label: `Change ${n}`, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: n } }] });
+    assert.equal(door.apply(change(5)).ok, true);
+    const before = JSON.stringify([door.records, door.history, door.state()]);
+    const seen = change(6);
+    broken = true;
+    assert.throws(() => door.apply(seen), /the clock stopped/);
+    assert.throws(() => door.apply(seen), /the clock stopped/);
+    broken = false;
+    assert.equal(JSON.stringify([door.records, door.history, door.state()]), before);
+    assert.equal(door.apply(change(7)).ok, true);
+    assert.equal(door.records.rooms.find((r) => r.Id === 'r1').Child_Count__c, 7);
 });
 
 test('the keeper\'s clock: none moves only with changes; a real one is never behind', () => {

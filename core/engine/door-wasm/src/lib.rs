@@ -26,8 +26,13 @@
 //!   as JSON: the length of its answer ({ status, result } as JSON), which `env.kvell_deliver_take(out)`
 //!   then writes at `out`; -1 to send it Kvell's own way; -2 when the place's way threw, which the
 //!   JavaScript keeps and throws once the call is over (the keeper stops the send there). Asked only when
-//!   the send was given a way. It never throws into the keeper, and never calls the door back: a call made
-//!   while another is under way is answered 3, "busy", and changes nothing.
+//!   the send was given a way.
+//!
+//! No import throws into the keeper: each catches what it throws and answers as if nothing were there,
+//! and the JavaScript, seeing that, asks `door_back()` to put the door back as it was before the call,
+//! then throws what was thrown. Should anything still unwind through a call, the JavaScript does the same.
+//! A call made while another is under way (an import asking the door back) is answered 3 and changes
+//! nothing.
 #![cfg(target_arch = "wasm32")]
 
 use std::alloc::{Layout, alloc, dealloc};
@@ -70,6 +75,7 @@ fn deliver(message: &Value, teacher: &Value) -> Result<Value, String> {
 }
 
 /// The JavaScript's own order for names and text.
+#[derive(Clone)]
 struct PageOrder;
 
 impl TextOrder for PageOrder {
@@ -84,6 +90,7 @@ impl TextOrder for PageOrder {
 }
 
 /// The place the keeper runs, as the JavaScript answers for it.
+#[derive(Clone)]
 struct PageHost {
     order: PageOrder,
 }
@@ -122,6 +129,10 @@ impl Host for PageHost {
 #[derive(Default)]
 struct State {
     door: Option<Door<PageHost>>,
+    /// The door as it was before the last call, kept until the next one, for `door_back` to put back.
+    before: Option<Door<PageHost>>,
+    /// A call is under way (the door is out of `door` while it lasts).
+    busy: bool,
     result: Vec<u8>,
 }
 
@@ -212,24 +223,54 @@ pub unsafe extern "C" fn door_call(n: *const u8, n_len: usize, a: *const u8, a_l
     }) else {
         return answer(2, "not text".into());
     };
-    // A call while another is under way (the place's way to send asking the door) is refused, untouched.
-    let done = STATE.with(|s| {
-        let Ok(mut s) = s.try_borrow_mut() else {
+    // The door is taken out for the call, with a copy of it as it was, and nothing is held while the
+    // JavaScript is asked: if something there fails, `door_back` puts the copy back. A call while another
+    // is under way is refused, untouched.
+    let taken = STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.busy {
             return Err(());
-        };
-        let Some(door) = s.door.as_mut() else {
+        }
+        let Some(door) = s.door.take() else {
             return Ok(None);
         };
-        Ok(Some(call(door, &name, &args)))
+        s.before = Some(door.clone());
+        s.busy = true;
+        Ok(Some(door))
     });
-    let Ok(done) = done else {
-        return 3;
+    let mut door = match taken {
+        Err(()) => return 3,
+        Ok(None) => return answer(2, "no door".into()),
+        Ok(Some(door)) => door,
     };
+    let done = call(&mut door, &name, &args);
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        s.door = Some(door);
+        s.busy = false;
+    });
     match done {
-        None => answer(2, "no door".into()),
-        Some(Ok(v)) => answer(0, json(&v)),
-        Some(Err(why)) => answer(1, why),
+        Ok(v) => answer(0, json(&v)),
+        Err(why) => answer(1, why),
     }
+}
+
+/// The door put back as it was before the last call, when that call failed in the JavaScript (something
+/// it was asked threw, seen once the call is over, or the call unwound): nothing of the call is kept, and
+/// the door takes calls again. 0 when put back, 1 when there was nothing to put back.
+#[unsafe(no_mangle)]
+pub extern "C" fn door_back() -> u32 {
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        s.busy = false;
+        match s.before.take() {
+            Some(before) => {
+                s.door = Some(before);
+                0
+            }
+            None => 1,
+        }
+    })
 }
 
 /// The calls the keeper takes, by the names core/door/rustDoor.js gives them.

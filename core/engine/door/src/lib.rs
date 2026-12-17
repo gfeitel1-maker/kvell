@@ -81,7 +81,9 @@ pub(crate) fn not_built<T>(what: &str) -> Step<T> {
 /// memoryDoor's first time when none is given: 2026-12-07 14:00 UTC.
 pub const START: f64 = 1_796_652_000_000.0;
 
-/// The keeper of one center (all its locations).
+/// The keeper of one center (all its locations). A copy is cheap (records and history are shared until
+/// changed), so a place can keep one to go back to.
+#[derive(Clone)]
 pub struct Door<H: Host> {
     host: H,
     kept: Kept,
