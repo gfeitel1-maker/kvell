@@ -50,7 +50,7 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      before they were removed (fresh seeds run every night, "Rules compared nightly", not required, looking
      for a question that breaks the engine), the twin run (`core/door/compare/twin.mjs --seeds 1,2,3`:
      the keeper in Rust and `memoryDoor` given the same random calls, any difference printed with the line
-     that runs it again), and a check that the rules every part ships
+     that runs it again; add `--wasm` to run the built `core/door/kvellDoor.wasm` as Cloudflare runs it), and a check that the rules every part ships
      (`core/screens/staticresources/kvellRules.resource`, the WebAssembly the screens run) are exactly
      what `core/engine` builds. `npm run rules:build` puts a new build where every part takes it; a
      difference prints the line that runs it again.

@@ -57,7 +57,7 @@ function localWords(at, timeZone) {
  * @param {Record<string, unknown[]>} [records]
  * @param {{ wasm: WebAssembly.Module, clock?: (() => number) | null, [option: string]: unknown }} options
  */
-export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) {
+export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...options } = {}) {
     if (!(wasm instanceof WebAssembly.Module)) throw new Error("Kvell's record keeper in Rust was given no WebAssembly module.");
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
@@ -141,9 +141,13 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
     let records_ = null;
     let history_ = null;
     let fresh = false;
+    // The records and state as last read, which the keeper sends only what changed since (unless
+    // `whole`, which reads all of them every time, as the tests compare); dropped after a failed call.
+    let recordsHeld = null;
+    let stateHeld = null;
     let busy = false; // a call to the keeper is under way
-    const BUSY = (name) => `Kvell's door can't be asked (${name}) while it is answering another call.`;
-    const READS = new Set(['records', 'history', 'state', 'now', 'load', 'know', 'oversee']);
+    const BUSY = (name) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
+    const READS = new Set(['records', 'records.since', 'history', 'state', 'state.since', 'now', 'load', 'know', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     function ask(name, args = {}) {
@@ -170,6 +174,8 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
             k.door_back();
             records_ = null;
             fresh = false;
+            recordsHeld = null;
+            stateHeld = null;
             throw error;
         }
         if (status === 3) throw new Error(BUSY(name));
@@ -201,6 +207,50 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
         return ask(name, args);
     }
 
+    /** The records: those held, with what changed since made again on them (Lists::since in Rust). */
+    function readRecords() {
+        if (whole) return call('records');
+        const got = call('records.since', { since: recordsHeld !== null });
+        if (got.full) return (recordsHeld = got.full);
+        const out = { ...recordsHeld };
+        for (const [list, parts] of Object.entries(got.patch)) {
+            const was = recordsHeld[list];
+            const rows = [];
+            for (const part of parts) {
+                if (part.length === 1) rows.push(part[0]);
+                else for (let i = part[0]; i < part[1]; i++) rows.push(was[i]);
+            }
+            out[list] = rows;
+        }
+        return (recordsHeld = out);
+    }
+
+    /** `state()`: the one held, with each map's changes since made again on it (Ordered::edits in Rust). */
+    function readState() {
+        if (whole) return call('state');
+        const got = call('state.since', { since: stateHeld !== null });
+        if (got.full) stateHeld = got.full;
+        else {
+            const { time, n, touched, chosen, removed } = got.patch;
+            const replay = (items, edits, keysOnly) => {
+                for (const e of edits) {
+                    const item = keysOnly ? e[e[0] === 3 ? 2 : 1] : e[0] === 3 ? [e[2], e[3]] : [e[1], e[2]];
+                    if (e[0] === 0) {
+                        if (!keysOnly) items[e[1]] = [items[e[1]][0], e[2]];
+                    } else if (e[0] === 1) items.push(item);
+                    else if (e[0] === 2) items.splice(e[1], 1);
+                    else items.splice(e[1], 0, item);
+                }
+            };
+            replay(stateHeld.touched, touched, false);
+            replay(stateHeld.chosen, chosen, true);
+            replay(stateHeld.removed, removed, false);
+            Object.assign(stateHeld, { time, n });
+        }
+        const { time, n, touched, chosen, removed } = stateHeld;
+        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed] };
+    }
+
     function history() {
         if (fresh && history_) return history_;
         const more = history_ ? ask('history', { from: history_.length }) : null;
@@ -213,7 +263,7 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
     return {
         /** The records, as memoryDoor's `records`: read again after a change, never written through. */
         get records() {
-            records_ ??= call('records');
+            records_ ??= readRecords();
             return records_;
         },
         /** The history, oldest first, as memoryDoor's `history`. */
@@ -223,7 +273,7 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
         /** Salesforce's time now, as changesSince({ since: null }) gives it. */
         now: () => call('now'),
         /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */
-        state: () => call('state'),
+        state: () => readState(),
         /** Moves the clock on (ms), as time passes between a read and a change. */
         wait(ms) {
             call('wait', { ms });

@@ -289,6 +289,44 @@ test('a clock that throws fails that call only: the door is as it was before it,
     assert.equal(door.records.rooms.find((r) => r.Id === 'r1').Child_Count__c, 7);
 });
 
+test('CLOUD-7 records and state read as only what changed since are what reading all of them gives, through refusals, removals, Undo, failed calls and long runs unread', () => {
+    let broken = false;
+    const clock = () => {
+        if (broken) throw new Error('the clock stopped');
+        return Date.UTC(2026, 11, 7, 14, 0);
+    };
+    const open = (whole) => rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users, clock, whole });
+    const [door, all] = [open(false), open(true)];
+    const both = (f) => [f(door), f(all)];
+    const same = (what) => {
+        assert.deepEqual(door.records, all.records, `records ${what}`);
+        assert.deepEqual(door.state(), all.state(), `state ${what}`);
+    };
+    same('at first');
+    const steps = [
+        [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: 5 } }],
+        [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: 't1', Date__c: '2026-12-08' } }],
+        [{ op: 'delete', o: 'Kvell_Room__c', id: 'r2' }],
+        [{ op: 'update', o: 'Kvell_Room__c', id: 'r2', fields: { Child_Count__c: 1 } }], // refused: removed
+        [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Kim Sample', Role__c: 'Float' } }]
+    ];
+    for (const [i, s] of steps.entries()) {
+        both((d) => d.apply({ seen: d.now(), steps: s }));
+        same(`after step ${i + 1}`);
+    }
+    both((d) => d.apply({ undo: d.history.at(-1).id }));
+    same('after Undo');
+    broken = true;
+    for (const d of [door, all]) assert.throws(() => d.apply({ seen: '2026-12-07T14:00:00.000Z', steps: steps[1] }), /the clock stopped/);
+    broken = false;
+    same('after a failed call');
+    // Many changes with nothing read between: more than the keeper writes down, so read in full.
+    for (let n = 0; n < 1500; n++) both((d) => d.apply({ seen: d.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: n % 12 } }] }));
+    same('after a long run unread');
+    both((d) => d.apply({ seen: d.now(), steps: [{ op: 'delete', o: 'Kvell_Absence__c', id: d.records.absences[0].Id }] }));
+    same('after the last');
+});
+
 test('a call that fails in the place keeps what it set for later calls (the center\'s words), as memoryDoor keeps them', async () => {
     const said = await Promise.all([[memoryDoor, {}], [rustDoor, { wasm }]].map(async ([make, extra]) => {
         let broken = false;

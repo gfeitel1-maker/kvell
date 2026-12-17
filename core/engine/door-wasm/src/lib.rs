@@ -39,7 +39,7 @@ use std::alloc::{Layout, alloc, dealloc};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 
-use kvell_door::{Door, Host, Local};
+use kvell_door::{Door, DoorMark, Host, Local};
 use kvell_rules::json::{parse, stringify};
 use kvell_rules::{TextOrder, Value};
 
@@ -126,14 +126,27 @@ impl Host for PageHost {
     }
 }
 
-#[derive(Default)]
 struct State {
-    door: Option<Door<PageHost>>,
-    /// The door as it was before the last call, kept until the next one, for `door_back` to put back.
-    before: Option<Door<PageHost>>,
-    /// A call is under way (the door is out of `door` while it lasts).
+    /// The door, made by `door_open` and never moved while it lasts: a call reaches it through this
+    /// pointer, with nothing here borrowed, so a call that never comes back (the JavaScript failed, or the
+    /// keeper trapped) leaves it here for `door_back`. Null before `door_open`.
+    door: *mut Door<PageHost>,
+    /// Where the door was before the last call, until the next one, for `door_back` to put it back to.
+    before: Option<DoorMark>,
+    /// A call is under way.
     busy: bool,
     result: Vec<u8>,
+}
+
+impl Default for State {
+    fn default() -> State {
+        State {
+            door: std::ptr::null_mut(),
+            before: None,
+            busy: false,
+            result: Vec::new(),
+        }
+    }
 }
 
 thread_local! {
@@ -204,7 +217,25 @@ pub unsafe extern "C" fn door_open(r: *const u8, r_len: usize, o: *const u8, o_l
     });
     match made {
         Ok(door) => {
-            STATE.with(|s| s.borrow_mut().door = Some(door));
+            let busy = STATE.with(|s| {
+                let mut s = s.borrow_mut();
+                if s.busy {
+                    return true;
+                }
+                let old = std::mem::replace(&mut s.door, Box::into_raw(Box::new(door)));
+                s.before = None;
+                if !old.is_null() {
+                    // SAFETY: made by Box::into_raw below, in an earlier door_open, and no call holds it.
+                    drop(unsafe { Box::from_raw(old) });
+                }
+                false
+            });
+            if busy {
+                return answer(
+                    1,
+                    "Kvell's door can't be opened while it is answering a call.".into(),
+                );
+            }
             answer(0, String::new())
         }
         Err(why) => answer(1, why),
@@ -223,32 +254,35 @@ pub unsafe extern "C" fn door_call(n: *const u8, n_len: usize, a: *const u8, a_l
     }) else {
         return answer(2, "not text".into());
     };
-    // The door is taken out for the call, with a copy of it as it was, and nothing is held while the
-    // JavaScript is asked: if something there fails, `door_back` puts the copy back. A call while another
-    // is under way is refused, untouched.
+    // A mark of where the door is, kept until the next call, and nothing borrowed while the JavaScript is
+    // asked: if something there fails, `door_back` puts the door back to the mark. A call while another is
+    // under way is refused, untouched.
     let taken = STATE.with(|s| {
         let mut s = s.borrow_mut();
         if s.busy {
             return Err(());
         }
-        let Some(door) = s.door.take() else {
+        let door = s.door;
+        if door.is_null() {
             return Ok(None);
-        };
-        s.before = Some(door.clone());
+        }
+        // SAFETY: the door door_open made, which no call is using (not busy).
+        let door = unsafe { &mut *door };
+        if let Some(done) = s.before.take() {
+            door.release(done);
+        }
+        s.before = Some(door.mark());
         s.busy = true;
-        Ok(Some(door))
+        Ok(Some(s.door))
     });
-    let mut door = match taken {
+    let door = match taken {
         Err(()) => return 3,
         Ok(None) => return answer(2, "no door".into()),
-        Ok(Some(door)) => door,
+        // SAFETY: as above; while busy, nothing else reaches it (a call is refused, door_open too).
+        Ok(Some(door)) => unsafe { &mut *door },
     };
-    let done = call(&mut door, &name, &args);
-    STATE.with(|s| {
-        let mut s = s.borrow_mut();
-        s.door = Some(door);
-        s.busy = false;
-    });
+    let done = call(door, &name, &args);
+    STATE.with(|s| s.borrow_mut().busy = false);
     match done {
         Ok(v) => answer(0, json(&v)),
         Err(why) => answer(1, why),
@@ -266,14 +300,12 @@ pub extern "C" fn door_back() -> u32 {
         // Records, history and state as they were; what the failed call set for the calls after it (its
         // words, who asked, the location) as it set them, when the call came back to be seen.
         match s.before.take() {
-            Some(mut before) => {
-                if let Some(failed) = s.door.as_ref() {
-                    before.keep_call_from(failed);
-                }
-                s.door = Some(before);
+            Some(mark) if !s.door.is_null() => {
+                // SAFETY: the door door_open made; the call that used it is over.
+                unsafe { &mut *s.door }.back(mark);
                 0
             }
-            None => 1,
+            _ => 1,
         }
     })
 }
@@ -283,19 +315,20 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
     let by = args.get("by");
     match name {
         "records" => Ok(door.records()),
+        // Only what changed since the JavaScript's copy (CLOUD-7: a read's cost stays near flat).
+        "records.since" => Ok(door.records_since(args.get("since").truthy())),
+        "state.since" => Ok(door.state_since(args.get("since").truthy())),
         // The entries from `from` on (history only grows), or null when there are fewer than that.
         "history" => {
-            let all = door.history();
             let from = args.get("from");
             if from.is_nullish() {
-                return Ok(all);
+                return Ok(door.history());
             }
-            let entries = all.as_array().unwrap_or(&[]);
             let from = from.to_number();
-            if !(from >= 0.0 && from <= entries.len() as f64 && from.fract() == 0.0) {
+            if !(from >= 0.0 && from.fract() == 0.0) {
                 return Ok(Value::Null);
             }
-            Ok(kvell_rules::value::list(entries[from as usize..].to_vec()))
+            Ok(door.history_from(from as usize).unwrap_or(Value::Null))
         }
         "state" => Ok(door.state()),
         "now" => door.now().map(Value::from),

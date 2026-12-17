@@ -3,7 +3,7 @@
  * one in Rust (core/engine/door) given the same random calls, from fixed seeds, and held to give the same
  * answers and keep the same records, history and state after every call.
  *
- *   node core/door/compare/twin.mjs [--seeds 1,2,3] [--runs 150] [--calls 50] [--seed S --run R [--show]] [--driver path]
+ *   node core/door/compare/twin.mjs [--seeds 1,2,3] [--runs 150] [--calls 50] [--seed S --run R [--show]] [--driver path | --wasm]
  *
  * Each run starts a door from the door cases' records (one location or two, or none at all), with made-up
  * admins (some overseers, some gone), and makes `--calls` calls on both: changes of every kind the keeper
@@ -21,7 +21,9 @@
  * The Rust side is the keeper's test driver (core/engine/door/examples/twin.rs), built with
  *   cd core/engine && cargo build -p kvell-door --example twin
  * and found in $CARGO_TARGET_DIR (else core/engine/target) at debug/examples/twin unless --driver or
- * KVELL_TWIN_DRIVER says where.
+ * KVELL_TWIN_DRIVER says where. With --wasm, the Rust side is instead the built core/door/kvellDoor.wasm
+ * through core/door/rustDoor.js, as Cloudflare runs it (records and state read as only what changed since,
+ * CLOUD-7): run it after `npm run door:build`.
  * Its host knows UTC and the United States' zones, and puts names in plain order, so the centers here
  * keep to those zones and to names in plain letters. Every name is invented.
  */
@@ -31,6 +33,7 @@ import path from 'path';
 import readline from 'readline';
 import { fileURLToPath } from 'url';
 import { memoryDoor } from '../memoryDoor.js';
+import { rustDoor } from '../rustDoor.js';
 import { randomFrom } from '../../engine/compare/centers.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -55,6 +58,28 @@ function driver(file) {
         call: (call, args, by) => ask({ call, args, ...(by === undefined ? {} : { by }) }),
         kept: () => ask({ kept: true }),
         close: () => child.stdin.end()
+    };
+}
+
+/**
+ * The keeper in Rust as a place runs it (`--wasm`): the built core/door/kvellDoor.wasm through
+ * core/door/rustDoor.js, records and state read as only what changed since (CLOUD-7), as Cloudflare reads them.
+ */
+function wasmDriver() {
+    const wasm = new WebAssembly.Module(fs.readFileSync(path.join(root, 'core/door/kvellDoor.wasm')));
+    let door = null;
+    return {
+        open: async (records, options) => {
+            try {
+                door = rustDoor(clone(records), { wasm, ...clone(options) });
+                return {};
+            } catch (e) {
+                return { error: e.message };
+            }
+        },
+        call: (call, args, by) => onJs(door, { call, args, by }),
+        kept: async () => clone({ records: door.records, history: door.history, state: door.state() }),
+        close: () => {}
     };
 }
 
@@ -582,7 +607,10 @@ function argsOf(argv) {
         else if (name === '--calls') out.calls = Number(value);
         else if (name === '--run') out.run = Number(value);
         else if (name === '--driver') Object.assign(out, { driver: value, given: true });
-        else if (name === '--show') {
+        else if (name === '--wasm') {
+            out.wasm = true;
+            continue;
+        } else if (name === '--show') {
             out.show = true;
             continue;
         } else throw new Error(`What is ${name}?`);
@@ -593,11 +621,11 @@ function argsOf(argv) {
 
 async function main() {
     const options = argsOf(process.argv);
-    if (!fs.existsSync(options.driver)) {
+    if (!options.wasm && !fs.existsSync(options.driver)) {
         console.error(`No keeper in Rust at ${options.driver}. Build it: cd core/engine && cargo build -p kvell-door --example twin`);
         process.exit(2);
     }
-    const rust = driver(options.driver);
+    const rust = options.wasm ? wasmDriver() : driver(options.driver);
     let differences = 0;
     let calls = 0;
     let fieldStops = 0;
@@ -619,7 +647,7 @@ async function main() {
                     if (found.call) console.log(`  call:  ${JSON.stringify(found.call)}`);
                     console.log(`  JavaScript: ${JSON.stringify(found.js)?.slice(0, 1500)}`);
                     console.log(`  Rust:       ${JSON.stringify(found.rust)?.slice(0, 1500)}`);
-                    console.log(`  Again: node core/door/compare/twin.mjs --seed ${seed} --run ${n} --calls ${options.calls}${options.given ? ` --driver ${options.driver}` : ''} --show`);
+                    console.log(`  Again: node core/door/compare/twin.mjs --seed ${seed} --run ${n} --calls ${options.calls}${options.wasm ? ' --wasm' : options.given ? ` --driver ${options.driver}` : ''} --show`);
                 }
             }
         }

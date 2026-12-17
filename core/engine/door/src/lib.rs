@@ -78,6 +78,18 @@ pub const START: f64 = 1_796_652_000_000.0;
 
 /// The keeper of one center (all its locations). A copy is cheap (records and history are shared until
 /// changed), so a place can keep one to go back to.
+/// Where a door was before a call (`Door::mark`).
+pub struct DoorMark {
+    kept: kept::KeptMark,
+    history: usize,
+    time: f64,
+    n: f64,
+    me: Value,
+    users: Object,
+    overseers: Vec<Value>,
+    left: Vec<Value>,
+}
+
 #[derive(Clone)]
 pub struct Door<H: Host> {
     host: H,
@@ -93,6 +105,8 @@ pub struct Door<H: Host> {
     words: Value,
     actor: Value,
     here: Value,
+    /// The records as the JavaScript last read them, for `records_since`.
+    given: Option<Lists>,
 }
 
 impl<H: Host> Door<H> {
@@ -153,6 +167,7 @@ impl<H: Host> Door<H> {
             words: Value::Undefined,
             actor: Value::Null,
             here: Value::Null,
+            given: None,
         })
     }
 
@@ -164,6 +179,84 @@ impl<H: Host> Door<H> {
     /// The history, oldest first, as `door.history` reads it.
     pub fn history(&self) -> Value {
         list(self.history.clone())
+    }
+
+    /// The records for a reader holding them as last read (`since`), as only what changed since
+    /// ({ patch }: see `Lists::since`), or all of them ({ full }) when it holds none or can't be told.
+    pub fn records_since(&mut self, since: bool) -> Value {
+        let now = self.kept.records.clone();
+        let patch = match (&self.given, since) {
+            (Some(given), true) => now.since(given),
+            _ => None,
+        };
+        self.given = Some(now);
+        match patch {
+            Some(p) => record(vec![("patch", p)]),
+            None => record(vec![("full", self.records())]),
+        }
+    }
+
+    /// `state()` for a reader holding it as last read (`since`), as only what changed since ({ patch }:
+    /// time, n, and the steps of `Ordered::edits` for touched, chosen and removed), or all of it ({ full }).
+    pub fn state_since(&mut self, since: bool) -> Value {
+        let edits = [
+            self.kept.touched.edits(),
+            self.kept.chosen.edits(),
+            self.kept.removed.edits(),
+        ];
+        match edits {
+            [Some(t), Some(c), Some(r)] if since => record(vec![(
+                "patch",
+                record(vec![
+                    ("time", number(self.time)),
+                    ("n", number(self.n)),
+                    ("touched", t),
+                    ("chosen", c),
+                    ("removed", r),
+                ]),
+            )]),
+            _ => record(vec![("full", self.state())]),
+        }
+    }
+
+    /// The history from entry `from` on (it only grows), or none when there are fewer entries than that.
+    pub fn history_from(&self, from: usize) -> Option<Value> {
+        self.history.get(from..).map(|rest| list(rest.to_vec()))
+    }
+
+    /// A mark to put the door back to, should the call about to be made fail where the door can't see
+    /// (CLOUD-7): its cost doesn't grow with the records or the history. Give it to `back`, or to
+    /// `release` once the call is done.
+    pub fn mark(&mut self) -> DoorMark {
+        DoorMark {
+            kept: self.kept.mark(),
+            history: self.history.len(),
+            time: self.time,
+            n: self.n,
+            me: self.me.clone(),
+            users: self.users.clone(),
+            overseers: self.overseers.clone(),
+            left: self.left.clone(),
+        }
+    }
+
+    /// The door as it was at `mark`: records, history and state. What the failed call set for the calls
+    /// after it (the center's words, who asked, the location) stays as it set them, as memoryDoor keeps
+    /// them when a call throws.
+    pub fn back(&mut self, mark: DoorMark) {
+        self.kept.back(mark.kept);
+        self.history.truncate(mark.history);
+        self.time = mark.time;
+        self.n = mark.n;
+        self.me = mark.me;
+        self.users = mark.users;
+        self.overseers = mark.overseers;
+        self.left = mark.left;
+    }
+
+    /// `mark` let go: the call it was made for is done.
+    pub fn release(&mut self, mark: DoorMark) {
+        self.kept.release(mark.kept);
     }
 
     /// What the door keeps besides `records` and `history`, as memoryDoor's `state()` gives it.

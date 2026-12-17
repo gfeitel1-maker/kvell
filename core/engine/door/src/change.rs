@@ -110,12 +110,14 @@ impl<H: Host> Door<H> {
     /// Runs `work` all or nothing: a refusal puts back the records, who touched what, who is chosen,
     /// what was removed and the history, and is answered; a fault puts them back and is thrown.
     fn atomically(&mut self, work: impl FnOnce(&mut Self) -> Step<Value>) -> Result<Value, String> {
-        let kept = self.kept.clone();
+        let kept = self.kept.mark();
         let entries = self.history.len();
         let out = work(self);
         if out.is_err() {
-            self.kept = kept;
+            self.kept.back(kept);
             self.history.truncate(entries);
+        } else {
+            self.kept.release(kept);
         }
         match out {
             Ok(v) => Ok(v),
