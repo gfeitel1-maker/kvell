@@ -269,6 +269,7 @@
         "core/screens/lwc/kvellTimeOffForm/kvellTimeOffForm.js",
         "core/screens/lwc/kvellCoverSession/kvellCoverSession.js",
         "core/screens/lwc/kvellTeacherDay/kvellTeacherDay.js",
+        "core/screens/lwc/kvellTeacherWeek/kvellTeacherWeek.js",
         "core/screens/lwc/kvellSearch/kvellSearch.js",
         "core/screens/lwc/kvellPrintDay/kvellPrintDay.js",
         "core/screens/lwc/kvellRoomWeek/kvellRoomWeek.js",
@@ -281,6 +282,7 @@
         "core/screens/lwc/kvellAutosave/kvellAutosave.js",
         "core/screens/lwc/kvellEditorSession/kvellEditorSession.js",
         "core/screens/lwc/kvellLeave/leaveRequests.js",
+        "core/screens/lwc/kvellLeave/kvellLeave.js",
         "core/screens/lwc/kvellFile/kvellFile.js",
         "core/screens/lwc/kvellDateTime/kvellDateTime.js",
         "core/screens/lwc/kvellWriteMessage/kvellWriteMessage.js",
@@ -298,6 +300,7 @@
         "core/screens/lwc/kvellSchoolYear/programs.js",
         "core/screens/lwc/kvellRoomFacts/kvellRoomFacts.js",
         "core/screens/lwc/kvellHeading/kvellHeading.js",
+        "core/screens/lwc/kvellHome/kvellHome.js",
         "core/screens/lwc/kvellEngine/kvellEngine.js",
         "core/screens/lwc/kvellTeacherPicker/kvellTeacherPicker.js",
         "core/screens/lwc/kvellWhere/kvellWhere.js",
@@ -306,6 +309,7 @@
         "core/screens/lwc/kvellImport/importPlan.js",
         "core/screens/lwc/kvellSchoolYear/placing.js",
         "core/screens/lwc/kvellRecords/kvellRecords.js",
+        "core/screens/lwc/kvellCalendar/kvellCalendar.js",
         "core/screens/lwc/kvellCalendarFile/kvellCalendarFile.js",
         "core/screens/lwc/kvellCalendarPlan/kvellCalendarPlan.js"
     ]

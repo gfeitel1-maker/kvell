@@ -588,9 +588,9 @@ const OLD_KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
  */
 export function requestReason(request, reasons) {
     const list = [...new Set((Array.isArray(reasons) ? reasons : []).filter((r) => typeof r === 'string' && r.trim()).map((r) => r.trim()))];
-    // Looked up as a plain object: a kind it doesn't name finds none, but a name every object has
-    // (constructor) finds that instead (follow-up 21). Any other kind, or none, is looked up as text.
-    const saved = typeof request?.reason === 'string' ? request.reason : OLD_KINDS[/** @type {string} */ (request?.kind)] ?? (typeof request?.kind === 'string' ? request.kind : '');
+    // Only the three old kinds; any other kind (Jury duty, constructor) is its own text, and none is ''.
+    const kind = typeof request?.kind === 'string' ? request.kind : '';
+    const saved = typeof request?.reason === 'string' ? request.reason : Object.hasOwn(OLD_KINDS, kind) ? OLD_KINDS[kind] : kind;
     const raw = saved.trim();
     if (!raw) return { reason: '', was: '' };
     const named = list.find((r) => r.toLowerCase() === raw.toLowerCase());
@@ -904,9 +904,8 @@ function plainFromHtml(html) {
         .replace(/<br\s*\/?>|<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
         .replace(/<[^<>]*>/g, '')
         .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, (entity, dec, hex, name) => {
-            // Looked up as a plain object: a name it doesn't hold stays as written, but a name every object
-            // has and these lowercase letters can spell (&constructor;) finds that instead (follow-up 21).
-            if (name) return ENTITIES[name.toLowerCase()] ?? entity;
+            // Only the characters named here; any other name (&bogus;, &constructor;) stays as written.
+            if (name) return Object.hasOwn(ENTITIES, name.toLowerCase()) ? ENTITIES[name.toLowerCase()] : entity;
             try {
                 return String.fromCodePoint(dec ? Number(dec) : parseInt(hex, 16));
             } catch {

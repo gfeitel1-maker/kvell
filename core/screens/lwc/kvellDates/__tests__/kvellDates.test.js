@@ -304,6 +304,12 @@ describe('LEAVE-71 a request\'s reason as shown and accepted', () => {
         for (const r of [{ reason: null }, { reason: '  ' }, {}, null, { kind: 7 }]) expect(requestReason(r, REASONS)).toEqual({ reason: '', was: '' });
         expect(requestReason({ reason: 'Sick' }, undefined)).toEqual({ reason: '', was: 'Sick' });
     });
+
+    test('an old kind named like something every object has (constructor, toString) shows as written, never breaks it', () => {
+        expect(requestReason({ kind: 'constructor' }, REASONS)).toEqual({ reason: '', was: 'constructor' });
+        expect(requestReason({ kind: 'toString' }, REASONS)).toEqual({ reason: '', was: 'toString' });
+        expect(requestReason({ kind: '__proto__' }, REASONS)).toEqual({ reason: '', was: '__proto__' });
+    });
 });
 
 describe('LEAVE-5 what it can\'t read stays empty, and the answer never changes', () => {
@@ -530,6 +536,10 @@ describe('LEAVE-6 more email files', () => {
         expect(readableText('From: a@center.test\nContent-Type: text/html\n\nAway Dec 21&#8211;23 &#x2014; caf&eacute; &mdash; &rsquo;&hellip; &bogus; &#9999999;')).toBe('From: a@center.test\n\nAway Dec 21–23 — café — ’… &bogus; &#9999999;');
         const list = 'From: a@center.test\nContent-Type: text/html\n\n<p>Days off:</p><ul><li>Dec 9</li><li>Dec 11</li></ul>';
         expect(read(readableText(list))).toMatchObject({ startDate: '2026-12-09', scattered: true });
+    });
+
+    test('an HTML name that is no character it knows stays as written, also one every object has (&constructor;)', () => {
+        expect(readableText('From: a@center.test\nContent-Type: text/html\n\n&constructor; &toString; &valueOf; &amp;')).toBe('From: a@center.test\n\n&constructor; &toString; &valueOf; &');
     });
 
     test('B17: a quoted-printable body keeps characters written as they are', () => {
