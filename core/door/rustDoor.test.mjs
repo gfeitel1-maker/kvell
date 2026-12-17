@@ -197,6 +197,7 @@ async function playSaved(door, calls, part) {
 }
 
 test('through rustDoor, the keeper answers and keeps what memoryDoor wrote down, byte for byte, sends and Kvell files included', async () => {
+    // saved-covers.json comes with B3 (#208): required once that is in.
     const files = ['saved.json', 'saved-more.json', 'saved-covers.json'].filter((f) => fs.existsSync(here(`../engine/door/tests/${f}`)));
     assert.ok(files.length >= 2);
     for (const file of files) {
@@ -209,6 +210,38 @@ test('through rustDoor, the keeper answers and keeps what memoryDoor wrote down,
         await playSaved(again, saved.again.calls, `${file}, opened again`);
         assert.equal(kept(again), JSON.stringify(saved.again.after), `${file}: what it keeps, opened again`);
     }
+});
+
+/** Three draft messages, written as the Messages screen writes them. */
+function drafted(make, extra) {
+    const door = make(clone(table.records), { ...extra, me: 'u1', users: table.users });
+    const wrote = door.apply({ seen: door.now(), label: 'Wrote 3 messages', area: 'Messages', steps: ['t1', 't2', 't3'].map((t, i) => ({ op: 'create', o: 'Kvell_Message__c', ref: `m${i + 1}`, fields: { Teacher__c: t, Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Copy' } })) });
+    return { door, ids: Object.values(wrote.ids) };
+}
+
+test('MSG-12 a way to send that throws stops the send there, as memoryDoor stops, and the door goes on', () => {
+    const both = [drafted(memoryDoor, {}), drafted(rustDoor, { wasm })].map(({ door, ids }) => {
+        let n = 0;
+        const deliver = () => {
+            n += 1;
+            if (n === 2) throw new Error('boom');
+            return null;
+        };
+        assert.throws(() => door.send(ids, 'Sent 3 messages', { by: 'u1', deliver }), /^Error: boom$/);
+        const after = clone({ records: door.records, history: door.history, state: door.state() });
+        const again = door.send(ids, 'Sent 3 messages', { by: 'u1' });
+        return { after, again, records: clone(door.records), history: clone(door.history) };
+    });
+    assert.equal(both[1].after.records.messages.filter((m) => m.Status__c === 'Sent').length, 1);
+    assert.deepEqual(both[1], both[0]);
+});
+
+test('MSG-12 a way to send that asks the door back is refused in plain words, and the door goes on', () => {
+    const { door, ids } = drafted(rustDoor, { wasm });
+    assert.throws(() => door.send(ids, 'Sent 3 messages', { by: 'u1', deliver: () => door.state() }), /can't be asked \(state\) while it is sending messages/);
+    assert.equal(door.records.messages.filter((m) => m.Status__c === 'Draft').length, 3);
+    assert.equal(door.send(ids, 'Sent 3 messages', { by: 'u1' }).ok, true);
+    assert.equal(door.records.messages.filter((m) => m.Status__c === 'Sent').length, 3);
 });
 
 test('the keeper\'s clock: none moves only with changes; a real one is never behind', () => {

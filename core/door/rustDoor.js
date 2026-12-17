@@ -53,6 +53,7 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
     let k = null; // the instance's exports
     let deliver = null; // the `deliver` of the send under way (MSG-12), for the keeper to ask
     let delivered = null; // its last answer, as bytes, until the keeper takes it
+    let threw = null; // what it threw, to throw once the keeper's call is over
     const bytes = (ptr, len) => new Uint8Array(k.memory.buffer, ptr, len);
     const read = (ptr, len) => decoder.decode(bytes(ptr, len));
     const instance = new WebAssembly.Instance(wasm, {
@@ -70,11 +71,18 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
             },
             // MSG-12: how the send under way delivers one message, as memoryDoor's `deliver(message, teacher)`:
             // the length of { status, result } as JSON, which kvell_deliver_take then writes, or -1 for none
-            // (Kvell's own way).
+            // (Kvell's own way). What it throws is kept here, never thrown into the keeper (-2), and thrown
+            // once the keeper's call is over.
             kvell_deliver: (m, mLen, t, tLen) => {
                 delivered = null;
-                const outcome = deliver?.(JSON.parse(read(m, mLen)), JSON.parse(read(t, tLen)) ?? undefined);
-                if (!outcome) return -1;
+                let outcome;
+                try {
+                    outcome = deliver?.(JSON.parse(read(m, mLen)), JSON.parse(read(t, tLen)) ?? undefined);
+                } catch (e) {
+                    threw = { error: e };
+                    return -2;
+                }
+                if (outcome == null) return -1;
                 delivered = encoder.encode(JSON.stringify({ status: outcome.status, result: outcome.result }));
                 return delivered.length;
             },
@@ -110,15 +118,25 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
     let records_ = null;
     let history_ = null;
     let fresh = false;
+    let busy = false; // a call to the keeper is under way
     const READS = new Set(['records', 'history', 'state', 'now', 'load', 'know', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     function ask(name, args = {}) {
+        // MSG-12: the place's way to send may not ask the door back while the keeper is sending.
+        if (busy) throw new Error(`Kvell's door can't be asked (${name}) while it is sending messages.`);
         if (!READS.has(name)) {
             records_ = null;
             fresh = false;
         }
-        const status = withText([name, JSON.stringify(args)], (a) => k.door_call(...a));
+        busy = true;
+        let status;
+        try {
+            status = withText([name, JSON.stringify(args)], (a) => k.door_call(...a));
+        } finally {
+            busy = false;
+        }
+        if (status === 3) throw new Error(`Kvell's door can't be asked (${name}) while it is sending messages.`);
         const text = result();
         if (status === 0) return JSON.parse(text);
         throw new Error(status === 1 ? text : `Kvell's record keeper in Rust couldn't be asked: ${text}.`);
@@ -181,10 +199,16 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
         /** MSG-12, as KvellController.sendMessages (memoryDoor's `send`). */
         send: (ids, label, { by, deliver: each } = {}) => {
             deliver = each ?? null;
+            threw = null;
             try {
                 return call('send', { ids, label, by, deliver: Boolean(each) });
+            } catch (e) {
+                // The place's way threw: what it threw, as memoryDoor throws it.
+                if (threw) throw threw.error;
+                throw e;
             } finally {
                 deliver = null;
+                threw = null;
             }
         },
         /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */

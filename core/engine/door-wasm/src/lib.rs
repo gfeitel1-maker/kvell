@@ -24,7 +24,10 @@
 //! - `env.kvell_compare_names` and `env.kvell_compare_text`: the order names and text are put in (R35);
 //! - `env.kvell_deliver(message, teacher)` (MSG-12): how the send under way delivers one message, both
 //!   as JSON: the length of its answer ({ status, result } as JSON), which `env.kvell_deliver_take(out)`
-//!   then writes at `out`, or -1 to send it Kvell's own way. Asked only when the send was given a way.
+//!   then writes at `out`; -1 to send it Kvell's own way; -2 when the place's way threw, which the
+//!   JavaScript keeps and throws once the call is over (the keeper stops the send there). Asked only when
+//!   the send was given a way. It never throws into the keeper, and never calls the door back: a call made
+//!   while another is under way is answered 3, "busy", and changes nothing.
 #![cfg(target_arch = "wasm32")]
 
 use std::alloc::{Layout, alloc, dealloc};
@@ -45,21 +48,25 @@ unsafe extern "C" {
     fn kvell_deliver_take(out: *mut u8);
 }
 
-/// MSG-12: one message delivered the way the send was given, as the JavaScript answers; null for Kvell's own way.
-fn deliver(message: &Value, teacher: &Value) -> Value {
+/// MSG-12: one message delivered the way the send was given, as the JavaScript answers; null for Kvell's
+/// own way; Err when that way threw (the JavaScript keeps what it threw).
+fn deliver(message: &Value, teacher: &Value) -> Result<Value, String> {
     let (m, t) = (json(message), json(teacher));
     // SAFETY: the JavaScript only reads the two texts, while this call lasts.
     let len = unsafe { kvell_deliver(m.as_ptr(), m.len(), t.as_ptr(), t.len()) };
+    if len == -2 {
+        return Err("The way to send a message failed.".into());
+    }
     let Ok(len) = usize::try_from(len) else {
-        return Value::Null;
+        return Ok(Value::Null);
     };
     let mut out = vec![0u8; len];
     // SAFETY: the JavaScript writes exactly the `len` bytes it said, at `out`.
     unsafe { kvell_deliver_take(out.as_mut_ptr()) };
-    String::from_utf8(out)
+    Ok(String::from_utf8(out)
         .ok()
         .and_then(|text| parse(&text).ok())
-        .unwrap_or(Value::Null)
+        .unwrap_or(Value::Null))
 }
 
 /// The JavaScript's own order for names and text.
@@ -205,11 +212,19 @@ pub unsafe extern "C" fn door_call(n: *const u8, n_len: usize, a: *const u8, a_l
     }) else {
         return answer(2, "not text".into());
     };
+    // A call while another is under way (the place's way to send asking the door) is refused, untouched.
     let done = STATE.with(|s| {
-        let mut s = s.borrow_mut();
-        let door = s.door.as_mut()?;
-        Some(call(door, &name, &args))
+        let Ok(mut s) = s.try_borrow_mut() else {
+            return Err(());
+        };
+        let Some(door) = s.door.as_mut() else {
+            return Ok(None);
+        };
+        Ok(Some(call(door, &name, &args)))
     });
+    let Ok(done) = done else {
+        return 3;
+    };
     match done {
         None => answer(2, "no door".into()),
         Some(Ok(v)) => answer(0, json(&v)),
