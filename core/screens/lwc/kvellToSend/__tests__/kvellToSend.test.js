@@ -705,6 +705,21 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
         expect(sent().slice(1)).toMatchObject([{ type: 'saveRecord', kind: 'message', record: { id: 'm8', body: 'Edited' } }]);
     });
 
+    test('Retry that opens a message instead still says a Send left waiting on the one open before never went (MSG-42)', async () => {
+        const data = standard();
+        data.messages.push(msg('m8', 't-ben', { status: 'failed', sentAt: '2026-12-05T10:00:00.000Z', result: '' }));
+        const el = render(data);
+        const sent = saves(el);
+        await click(el, '[data-section="history"]');
+        await choose(el, 'm6');
+        await typeText('Hi Dov, my words', false);
+        await click(el, '[data-action="send"]');
+        expect(sent()).toMatchObject([{ type: 'saveRecord', kind: 'message', record: { id: 'm6', body: 'Hi Dov, my words' } }]);
+        await click(el, '.history-row .retry[data-id="m8"]');
+        expect(text($('.status'))).toBe("The message to Dov Test wasn't sent because it was still saving. Please send it again. Ben Sample has no email address.");
+        expect(sent()).toHaveLength(1);
+    });
+
     test('a time zone the browser doesn\'t know still shows when; what was given can be read back', async () => {
         const data = centerWith([msg('m5', 't-ana', { status: 'sent', sentAt: '2026-12-06T21:05:00.000Z' })], { timeZone: 'Nowhere/Else' });
         const el = render(data);

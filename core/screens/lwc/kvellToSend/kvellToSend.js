@@ -1084,7 +1084,9 @@ export default class KvellToSend extends LightningElement {
             // It would fail the same way: open it, where it can be copied instead, as choosing it does, so
             // its own text is in the box and the one open before is left as on choosing another (MSG-14).
             this.openMessage(id);
-            this.status = m.changedSinceEdit ? this.chooseFirstText : this.route(m).problem;
+            // What leaving the one open said (a Send that never went, MSG-42) stays, before why this can't go.
+            const note = this.status;
+            this.status = [note, m.changedSinceEdit ? this.chooseFirstText : this.route(m).problem].filter(Boolean).join(' ');
             return;
         }
         this.send([id], `Sending the ${word('message', this.words)} to ${this.nameOf(m)} again…`);
