@@ -309,17 +309,17 @@ describe('setup', () => {
         expect($(el, '.unknown-days')).toBeNull();
     });
 
-    // Rust-plan follow-up 17: checked on save, counted as Salesforce counts (an emoji is one).
-    test('SHOW-178 SETUP-2 a center name over 80 characters is refused in words and not sent; 80 emoji are sent', async () => {
+    // Rust-plan follow-up 17: checked on save, counted as Salesforce counts (an emoji counts as two).
+    test('SHOW-178 SETUP-2 a center name over 80 characters is refused in words and not sent; 40 emoji are sent', async () => {
         const { el } = hosted();
         const sent = tokenedSaves(el, TOKEN);
-        await type(field(el, 'name'), '\u{1F331}'.repeat(81));
+        await type(field(el, 'name'), '\u{1F331}'.repeat(41));
         await leave(field(el, 'name'));
         expect(sent()).toEqual([]);
         expect($(el, `[id="${field(el, 'name').getAttribute('aria-describedby')}"]`).textContent).toBe('Use 80 characters or fewer.');
-        await type(field(el, 'name'), '\u{1F331}'.repeat(80));
+        await type(field(el, 'name'), '\u{1F331}'.repeat(40));
         await leave(field(el, 'name'));
-        expect(sent()[0].record.name).toBe('\u{1F331}'.repeat(80));
+        expect(sent()[0].record.name).toBe('\u{1F331}'.repeat(40));
     });
 
     test('SETUP-2 a center not saved before is created', async () => {

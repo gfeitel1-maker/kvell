@@ -80,16 +80,15 @@ describe('TEACH-6 ACCESS-36 one email check, each field its own length', () => {
     });
 });
 
-// Rust-plan follow-up 17: an emoji was counted as two, so a field stopped at half.
-describe('SHOW-178 a field\'s limit is counted as Salesforce counts, an emoji as one', () => {
+describe('SHOW-178 a field\'s limit is counted as Salesforce counts, an emoji as two', () => {
     const SEED = '\u{1F331}';
 
-    test('lengthOf and clip count an emoji as one, and clip never cuts one in half', () => {
-        expect([lengthOf(SEED.repeat(3)), lengthOf('abc'), lengthOf(null)]).toEqual([3, 3, 0]);
-        expect([clip(`a${SEED}b`, 2), clip('abc', 5), clip(SEED.repeat(4), 0)]).toEqual([`a${SEED}`, 'abc', '']);
+    test('lengthOf counts an emoji as two, and clip never cuts one in half', () => {
+        expect([lengthOf(SEED.repeat(3)), lengthOf('abc'), lengthOf(null)]).toEqual([6, 3, 0]);
+        expect([clip(`a${SEED}b`, 2), clip(`a${SEED}b`, 3), clip('abc', 5), clip(SEED.repeat(4), 0)]).toEqual(['a', `a${SEED}`, 'abc', '']);
     });
 
     test('the email check counts the same way', () => {
-        expect(emailError(`${SEED.repeat(3)}@example.org`, 15)).toBe('Enter an email address like name@example.org.');
+        expect(emailError(`${SEED.repeat(3)}@example.org`, 15)).toBe('Keep the email address to 15 characters.');
     });
 });

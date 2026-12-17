@@ -584,9 +584,17 @@ function columnName(index) {
     return out;
 }
 
-/** A sheet's name as Excel allows: at most 31 characters, none of []:*?/\ . */
+/**
+ * A sheet's name as Excel allows: at most 31 characters, none of []:*?/\ . Cut by whole characters,
+ * never half an emoji, and within 31 however Excel counts one (SHOW-178).
+ */
 export function sheetName(name) {
-    return String(name).replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 31) || 'Sheet';
+    let fit = '';
+    for (const c of String(name).replace(/[[\]:*?/\\]/g, ' ').trim()) {
+        if (fit.length + c.length > 31) break;
+        fit += c;
+    }
+    return fit.trim() || 'Sheet';
 }
 
 /**

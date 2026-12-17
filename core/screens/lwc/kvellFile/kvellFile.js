@@ -118,8 +118,8 @@ const NOT_THE_CENTERS = ['id', 'specialDays', 'kvellEmail'];
  * FILE-4: the format and length each field the open writes must have, list by list, so a file is
  * checked against them whole before anything is saved. Kvell's own contract, the same on every part
  * (docs/data.md, "Field limits"), as Salesforce's objects hold it: kvellFile.test.js checks this
- * table against them. Only formats and lengths, a text's counted as Salesforce counts it (each character
- * once, an emoji too); which fields a record needs, and Salesforce's own validation rules, are
+ * table against them. Only formats and lengths, a text's counted as Salesforce counts it (an emoji as
+ * two); which fields a record needs, and Salesforce's own validation rules, are
  * SALESFORCE_RULES. A blank passes this check; a field not here isn't written. The screens and the
  * import that write these fields keep the same limits.
  * @type {Record<'center' | ListName, Record<string, FieldLimit>>}
@@ -195,8 +195,8 @@ const isMoment = (v) => {
     return Boolean(m) && isDate(m?.[1]) && isTime(m?.[2]) && offset <= 14 * 60;
 };
 /**
- * A text's length as Salesforce counts it: each character once, an emoji too (an 80-character name
- * holds 80 emoji, confirmed on the org), where JavaScript counts an emoji as two.
+ * A text's length as Salesforce counts it: an emoji as two (an 80-character name holds 40 emoji,
+ * confirmed on the org).
  * @type {(text: string) => number}
  */
 /** @type {(list: unknown[]) => number} */

@@ -438,7 +438,7 @@ public with sharing class KvellController {
 
     private static void failed(Kvell_Message__c m, String why) {
         m.Status__c = 'Failed';
-        m.Result__c = why.abbreviate(255);
+        m.Result__c = KvellText.shorten(why, 255);
     }
 
     /** A refusal the screen can show (KvellAnswers). */

@@ -87,8 +87,8 @@ public with sharing class KvellAnswers {
             Integer lately = [SELECT COUNT() FROM Kvell_Support_Log__c WHERE CreatedById = :me AND CreatedDate >= :hourAgo WITH USER_MODE];
             if (lately < LOGS_PER_HOUR) {
                 insert as user new Kvell_Support_Log__c(
-                    Code__c = code, Where__c = doing.abbreviate(255),
-                    Detail__c = (problem.getTypeName() + ': ' + problem.getMessage() + '\n' + problem.getStackTraceString()).abbreviate(32768)
+                    Code__c = code, Where__c = KvellText.shorten(doing, 255),
+                    Detail__c = KvellText.shorten(problem.getTypeName() + ': ' + problem.getMessage() + '\n' + problem.getStackTraceString(), 32768)
                 );
             }
         } catch (Exception e) {

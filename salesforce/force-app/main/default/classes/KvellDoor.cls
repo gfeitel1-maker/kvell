@@ -145,7 +145,7 @@ public with sharing class KvellDoor {
             else throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
             // IMPORT-15: what an import's row made or changed keeps the file and row it came from.
             if (step.get('from') instanceof String) {
-                for (Integer i = already; i < touched.size(); i++) touched[i].put('from', ((String) step.get('from')).abbreviate(200));
+                for (Integer i = already; i < touched.size(); i++) touched[i].put('from', KvellText.shorten((String) step.get('from'), 200));
             }
         }
         touched.addAll(doTogether(together, seen, made));
@@ -766,7 +766,7 @@ public with sharing class KvellDoor {
         }
         for (Integer i = 0; i < steps.size(); i++) {
             if (steps[i].get('from') instanceof String) {
-                for (Map<String, Object> e : each[i]) e.put('from', ((String) steps[i].get('from')).abbreviate(200));
+                for (Map<String, Object> e : each[i]) e.put('from', KvellText.shorten((String) steps[i].get('from'), 200));
             }
             out.addAll(each[i]);
         }
@@ -1510,12 +1510,12 @@ public with sharing class KvellDoor {
         if (records.length() > RECORDS_LENGTH) throw new RefusalException('That\'s too much to save at once. Please try it in smaller parts.');
         Kvell_Change__c entry = new Kvell_Change__c(
             Center__c = location,
-            Label__c = (String.isBlank(label) ? 'A change' : label).abbreviate(255),
+            Label__c = KvellText.shorten(String.isBlank(label) ? 'A change' : label, 255),
             Area__c = AREAS.contains(area) ? area : 'Setup',
             Action__c = ACTIONS.contains(action) ? action : 'Changed',
             Group__c = groupId == null ? null : groupId.left(40),
             Records__c = records,
-            From_File__c = fromFile == null ? null : fromFile.abbreviate(255),
+            From_File__c = KvellText.shorten(fromFile, 255),
             Undoes__c = undoes
         );
         insert as user entry;

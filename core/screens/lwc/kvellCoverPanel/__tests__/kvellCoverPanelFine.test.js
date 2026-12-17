@@ -105,21 +105,21 @@ describe('ACT-60 marking a room fine from Assign cover', () => {
 });
 
 describe('SHOW-178 the mark\'s note is checked on save', () => {
-    test('SHOW-178 ACT-60 a note over 255 characters is refused in words and nothing is sent; 255 emoji are sent', async () => {
+    test('SHOW-178 ACT-60 a note over 255 characters is refused in words and nothing is sent; 127 emoji are sent', async () => {
         const el = render({ roomId: 'r-tod', start: '09:00', end: '11:00' });
         const marked = jest.fn();
         document.body.addEventListener('markfine', marked);
         q(el, '[data-action="mark-fine"]').click();
         await flush();
-        type(q(el, '[data-fine-field="note"]'), '\u{1F331}'.repeat(256));
+        type(q(el, '[data-fine-field="note"]'), '\u{1F331}'.repeat(128));
         q(el, '[data-action="save-fine"]').click();
         await flush();
         expect([q(el, '[data-fine-error]').textContent, marked.mock.calls.length]).toEqual(['Keep the note to 255 characters.', 0]);
         expect(el.shadowRoot.activeElement).toBe(q(el, '[data-fine-field="note"]'));
-        type(q(el, '[data-fine-field="note"]'), '\u{1F331}'.repeat(255));
+        type(q(el, '[data-fine-field="note"]'), '\u{1F331}'.repeat(127));
         q(el, '[data-action="save-fine"]').click();
         await flush();
-        expect(marked.mock.calls.map((c) => c[0].detail.note)).toEqual(['\u{1F331}'.repeat(255)]);
+        expect(marked.mock.calls.map((c) => c[0].detail.note)).toEqual(['\u{1F331}'.repeat(127)]);
         document.body.removeEventListener('markfine', marked);
     });
 });
