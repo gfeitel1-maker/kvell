@@ -1,0 +1,1690 @@
+{
+  "about": "What memoryDoor answers and keeps after these calls (covers, stand-ins, and what a removal or a change takes with it), which the record keeper in Rust must match byte for byte (written by scripts/doorSaved.test.js; checked by core/engine/door/tests/saved.rs). Every name is invented.",
+  "options": {
+    "me": null,
+    "users": {
+      "u1": "Dana",
+      "u2": "Jordan"
+    },
+    "overseers": [
+      "u1",
+      "u2"
+    ]
+  },
+  "records": {
+    "centers": [
+      {
+        "Id": "c1",
+        "Name": "Birch Test Center",
+        "Time_Zone__c": "America/New_York",
+        "Open_Time__c": "07:00:00.000Z",
+        "Close_Time__c": "18:00:00.000Z",
+        "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+      }
+    ],
+    "ageGroups": [
+      {
+        "Id": "g1",
+        "Name": "Toddlers",
+        "Children_Per_Teacher__c": 4
+      },
+      {
+        "Id": "g2",
+        "Name": "Twos",
+        "Children_Per_Teacher__c": 6
+      }
+    ],
+    "rooms": [
+      {
+        "Id": "r1",
+        "Name": "Toddlers 1",
+        "Active__c": true,
+        "Child_Count__c": 8
+      },
+      {
+        "Id": "r2",
+        "Name": "Twos 2",
+        "Active__c": true,
+        "Child_Count__c": 12
+      }
+    ],
+    "roomAgeGroups": [
+      {
+        "Id": "l1",
+        "Room__c": "r1",
+        "Age_Group__c": "g1"
+      }
+    ],
+    "teachers": [
+      {
+        "Id": "t1",
+        "Name": "Ana Example",
+        "Role__c": "Lead",
+        "Active__c": true
+      },
+      {
+        "Id": "t2",
+        "Name": "Cara Float",
+        "Role__c": "Float",
+        "Active__c": true
+      },
+      {
+        "Id": "t3",
+        "Name": "Lee Example",
+        "Role__c": "Lead",
+        "Active__c": true
+      }
+    ],
+    "usualBlocks": [
+      {
+        "Id": "b1",
+        "Teacher__c": "t2",
+        "Kind__c": "On Shift",
+        "Weekday__c": "Monday",
+        "Start_Time__c": "07:00:00.000Z",
+        "End_Time__c": "18:00:00.000Z"
+      }
+    ],
+    "absences": [],
+    "covers": [
+      {
+        "Id": "cv1",
+        "Teacher__c": "t1",
+        "Program__c": "p1",
+        "Date__c": "2026-12-12",
+        "Start_Time__c": "09:00:00.000Z",
+        "End_Time__c": "12:00:00.000Z"
+      },
+      {
+        "Id": "cv2",
+        "Teacher__c": "t2",
+        "Program__c": "p1",
+        "Date__c": "2026-12-19",
+        "Start_Time__c": "09:00:00.000Z",
+        "End_Time__c": "12:00:00.000Z"
+      }
+    ],
+    "programs": [
+      {
+        "Id": "p1",
+        "Name": "Saturday Family Gym",
+        "Active__c": true,
+        "Place__c": "Gym",
+        "Start_Time__c": "09:00:00.000Z",
+        "End_Time__c": "12:00:00.000Z",
+        "Staff_Needed__c": 2
+      },
+      {
+        "Id": "p2",
+        "Name": "Story Hour",
+        "Active__c": true,
+        "Place__c": "Library",
+        "Start_Time__c": "10:00:00.000Z",
+        "End_Time__c": "11:00:00.000Z",
+        "Staff_Needed__c": 1
+      },
+      {
+        "Id": "p3",
+        "Name": "Toddler Music",
+        "Active__c": true,
+        "Place__c": "Music room",
+        "Start_Time__c": "15:00:00.000Z",
+        "End_Time__c": "16:00:00.000Z",
+        "Age_Group__c": "g1",
+        "Child_Count__c": 6
+      }
+    ],
+    "programDays": [
+      {
+        "Id": "pd1",
+        "Program__c": "p1",
+        "Date__c": "2026-12-12",
+        "Repeat_Until__c": "2026-12-19"
+      },
+      {
+        "Id": "pd2",
+        "Program__c": "p2",
+        "Date__c": "2026-12-10"
+      }
+    ],
+    "specialDays": [
+      {
+        "Id": "s1",
+        "Name": "Field trip",
+        "Date__c": "2026-12-09",
+        "Closed__c": false,
+        "Close_Time__c": "13:00:00.000Z"
+      }
+    ],
+    "specialDayRooms": [
+      {
+        "Id": "sr1",
+        "Special_Day__c": "s1",
+        "Room__c": "r1"
+      }
+    ],
+    "requests": [],
+    "messages": [],
+    "overrides": []
+  },
+  "calls": [
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:00.000Z",
+        "label": "Ana is out",
+        "area": "Coverage",
+        "action": "Added",
+        "steps": [
+          {
+            "op": "create",
+            "o": "Kvell_Absence__c",
+            "fields": {
+              "Teacher__c": "t1",
+              "Date__c": "2026-12-08"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e2",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:01.000Z",
+        "label": "Put Lee in Ana's place",
+        "area": "Coverage",
+        "action": "Added",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "2026-12-08",
+            "ref": "am",
+            "teacherId": "t3",
+            "roomId": "r1",
+            "start": "07:00",
+            "end": "12:00",
+            "standsInFor": "t1",
+            "standInBlocks": []
+          },
+          {
+            "op": "cover",
+            "date": "2026-12-08",
+            "ref": "pm",
+            "teacherId": "t3",
+            "roomId": "r1",
+            "start": "12:00:00.000Z",
+            "end": "18:00",
+            "standsInFor": "t1",
+            "standInBlocks": []
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e5",
+        "ids": {
+          "am": "new-3",
+          "pm": "new-4"
+        }
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:02.000Z",
+        "label": "Put Cara in Ana's place",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "2026-12-08",
+            "teacherId": "t2",
+            "roomId": "r1",
+            "start": "09:00",
+            "end": "10:00",
+            "standsInFor": "t1"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Lee Example is already in Ana Example's place on Tue, Dec 8, 7:00 AM to 12:00 PM, so nobody else can be put in for that time. Nothing was saved."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:03.000Z",
+        "label": "Took off a cover",
+        "steps": [
+          {
+            "op": "delete",
+            "o": "Kvell_Cover__c",
+            "id": "new-3"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Lee Example is in Ana Example's place on Tue, Dec 8, so their covers that day come off together. To take them out, choose \"Take Lee Example out of Ana Example's place\" in Coverage or in Lee Example's week. Nothing was saved."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:04.000Z",
+        "label": "Took Lee out of Ana's place",
+        "area": "Coverage",
+        "action": "Removed",
+        "steps": [
+          {
+            "op": "delete",
+            "o": "Kvell_Cover__c",
+            "id": "new-3"
+          },
+          {
+            "op": "delete",
+            "o": "Kvell_Cover__c",
+            "id": "new-4"
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e6",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e6"
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e9",
+        "said": "Undone: took Lee out of Ana's place.",
+        "touched": [
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-7",
+            "op": "create",
+            "name": "Kvell_Cover__c",
+            "before": null,
+            "after": {
+              "Teacher__c": "t3",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "12:00:00.000Z",
+              "End_Time__c": "18:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            }
+          },
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-8",
+            "op": "create",
+            "name": "Kvell_Cover__c",
+            "before": null,
+            "after": {
+              "Teacher__c": "t3",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "07:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e6"
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "That change was already undone."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:07.000Z",
+        "label": "Cara in Twos 2",
+        "area": "Coverage",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "2026-12-08",
+            "teacherId": "t2",
+            "roomId": "r2",
+            "start": "13:00",
+            "end": "14:00",
+            "name": "Cara Float in Twos 2"
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e11",
+        "ids": {
+          "cover": "new-10"
+        }
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:07.999Z",
+        "label": "Cara in Twos 2 again",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "2026-12-08",
+            "teacherId": "t2",
+            "roomId": "r2",
+            "start": "13:30",
+            "end": "15:00"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "changed",
+        "message": "Cara Float is already covering Twos 2, 1:00 PM to 2:00 PM. Jordan added it at 9:00 AM. Nothing was saved."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:09.000Z",
+        "label": "A time that isn't one",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "2026-12-08",
+            "teacherId": "t2",
+            "roomId": "r2",
+            "start": "9am",
+            "end": "10:00"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "\"9am\" isn't a time. Use hours and minutes, like 09:30."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:10.000Z",
+        "label": "Saturday Family Gym stops repeating",
+        "area": "Setup",
+        "steps": [
+          {
+            "op": "update",
+            "o": "Kvell_Program_Day__c",
+            "id": "pd1",
+            "name": "Saturday Family Gym",
+            "fields": {
+              "Repeat_Until__c": null
+            }
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e12",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:10.999Z",
+        "label": "Cara at the gym",
+        "steps": [
+          {
+            "op": "cover",
+            "teacherId": "t2",
+            "programId": "p1",
+            "date": "2026-12-12",
+            "start": "10:00",
+            "end": "11:00"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "changed",
+        "message": "Dana changed the days Saturday Family Gym is placed on at 9:00 AM since you opened it. Nothing was saved."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e12"
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e14",
+        "said": "Undone: saturday Family Gym stops repeating.",
+        "touched": [
+          {
+            "o": "Kvell_Program_Day__c",
+            "id": "pd1",
+            "op": "update",
+            "name": "Saturday Family Gym",
+            "before": {
+              "Repeat_Until__c": null
+            },
+            "after": {
+              "Repeat_Until__c": "2026-12-19"
+            }
+          },
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-13",
+            "op": "create",
+            "name": "Cara Float's cover in Saturday Family Gym on 12/19/2026",
+            "before": null,
+            "after": {
+              "Teacher__c": "t2",
+              "Program__c": "p1",
+              "Date__c": "2026-12-19",
+              "Start_Time__c": "09:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:13.000Z",
+        "label": "Removed Saturday Family Gym",
+        "area": "Setup",
+        "steps": [
+          {
+            "op": "delete",
+            "o": "Kvell_Program__c",
+            "id": "p1",
+            "name": "Saturday Family Gym"
+          }
+        ]
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Saturday Family Gym still has covers. Remove them first, or make it inactive."
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:14.000Z",
+        "label": "Removed Story Hour",
+        "area": "Setup",
+        "steps": [
+          {
+            "op": "delete",
+            "o": "Kvell_Program__c",
+            "id": "p2",
+            "name": "Story Hour"
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e15",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:15.000Z",
+        "label": "Removed Toddlers",
+        "area": "Setup",
+        "steps": [
+          {
+            "op": "delete",
+            "o": "Kvell_Age_Group__c",
+            "id": "g1",
+            "name": "Toddlers"
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e16",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "undo": "e16"
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e19",
+        "said": "Undone: removed Toddlers.",
+        "touched": [
+          {
+            "o": "Kvell_Age_Group__c",
+            "id": "new-17",
+            "op": "create",
+            "name": "Toddlers",
+            "before": null,
+            "after": {
+              "Name": "Toddlers",
+              "Children_Per_Teacher__c": 4
+            }
+          },
+          {
+            "o": "Kvell_Program__c",
+            "id": "p3",
+            "op": "update",
+            "name": "Toddler Music",
+            "before": {
+              "Age_Group__c": null
+            },
+            "after": {
+              "Age_Group__c": "g1"
+            }
+          },
+          {
+            "o": "Kvell_Room_Age_Group__c",
+            "id": "new-18",
+            "op": "create",
+            "name": "Toddlers",
+            "before": null,
+            "after": {
+              "Room__c": "r1",
+              "Age_Group__c": "new-17",
+              "Unique_Key__c": "r1:new-17"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "seen": "2026-12-07T14:00:17.000Z",
+        "label": "Took Lee out of Ana's place again",
+        "area": "Coverage",
+        "steps": [
+          {
+            "op": "delete",
+            "o": "Kvell_Cover__c",
+            "id": "new-7"
+          },
+          {
+            "op": "delete",
+            "o": "Kvell_Cover__c",
+            "id": "new-8"
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e20",
+        "ids": {}
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u2",
+      "change": {
+        "seen": "2026-12-07T14:00:18.000Z",
+        "label": "Put Cara in Ana's place",
+        "area": "Coverage",
+        "steps": [
+          {
+            "op": "cover",
+            "date": "2026-12-08",
+            "teacherId": "t2",
+            "roomId": "r1",
+            "start": "09:00",
+            "end": "10:00",
+            "standsInFor": "t1",
+            "standInBlocks": []
+          }
+        ]
+      },
+      "answer": {
+        "ok": true,
+        "entryId": "e22",
+        "ids": {
+          "cover": "new-21"
+        }
+      }
+    },
+    {
+      "call": "apply",
+      "by": "u1",
+      "change": {
+        "undo": "e20"
+      },
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Cara Float is in Ana Example's place on Tue, Dec 8, 9:00 AM to 10:00 AM now, so Lee Example can't be put back in for that time. Nothing was undone."
+      }
+    },
+    {
+      "call": "load",
+      "by": "u1",
+      "args": [
+        "2026-12-01",
+        "2026-12-31",
+        "c1",
+        null
+      ],
+      "answer": {
+        "now": "2026-12-07T14:00:20.000Z",
+        "me": "u1",
+        "location": "c1",
+        "locations": [
+          {
+            "id": "c1",
+            "name": "Birch Test Center",
+            "limited": false,
+            "removable": false
+          }
+        ],
+        "noneToOpen": false,
+        "records": {
+          "centers": [
+            {
+              "Id": "c1",
+              "Name": "Birch Test Center",
+              "Time_Zone__c": "America/New_York",
+              "Open_Time__c": "07:00:00.000Z",
+              "Close_Time__c": "18:00:00.000Z",
+              "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+            }
+          ],
+          "ageGroups": [
+            {
+              "Id": "g2",
+              "Name": "Twos",
+              "Children_Per_Teacher__c": 6
+            },
+            {
+              "Name": "Toddlers",
+              "Children_Per_Teacher__c": 4,
+              "Id": "new-17"
+            }
+          ],
+          "rooms": [
+            {
+              "Id": "r1",
+              "Name": "Toddlers 1",
+              "Active__c": true,
+              "Child_Count__c": 8
+            },
+            {
+              "Id": "r2",
+              "Name": "Twos 2",
+              "Active__c": true,
+              "Child_Count__c": 12
+            }
+          ],
+          "roomAgeGroups": [
+            {
+              "Room__c": "r1",
+              "Age_Group__c": "new-17",
+              "Unique_Key__c": "r1:new-17",
+              "Id": "new-18"
+            }
+          ],
+          "teachers": [
+            {
+              "Id": "t1",
+              "Name": "Ana Example",
+              "Role__c": "Lead",
+              "Active__c": true
+            },
+            {
+              "Id": "t2",
+              "Name": "Cara Float",
+              "Role__c": "Float",
+              "Active__c": true
+            },
+            {
+              "Id": "t3",
+              "Name": "Lee Example",
+              "Role__c": "Lead",
+              "Active__c": true
+            }
+          ],
+          "usualBlocks": [
+            {
+              "Id": "b1",
+              "Teacher__c": "t2",
+              "Kind__c": "On Shift",
+              "Weekday__c": "Monday",
+              "Start_Time__c": "07:00:00.000Z",
+              "End_Time__c": "18:00:00.000Z"
+            }
+          ],
+          "absences": [
+            {
+              "Teacher__c": "t1",
+              "Date__c": "2026-12-08",
+              "Id": "new-1"
+            }
+          ],
+          "covers": [
+            {
+              "Id": "cv1",
+              "Teacher__c": "t1",
+              "Program__c": "p1",
+              "Date__c": "2026-12-12",
+              "Start_Time__c": "09:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z"
+            },
+            {
+              "Teacher__c": "t2",
+              "Room__c": "r2",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "13:00:00.000Z",
+              "End_Time__c": "14:00:00.000Z",
+              "Id": "new-10"
+            },
+            {
+              "Teacher__c": "t2",
+              "Program__c": "p1",
+              "Date__c": "2026-12-19",
+              "Start_Time__c": "09:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z",
+              "Id": "new-13"
+            },
+            {
+              "Teacher__c": "t2",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "09:00:00.000Z",
+              "End_Time__c": "10:00:00.000Z",
+              "Stands_In_For__c": "t1",
+              "Id": "new-21"
+            }
+          ],
+          "programs": [
+            {
+              "Id": "p1",
+              "Name": "Saturday Family Gym",
+              "Active__c": true,
+              "Place__c": "Gym",
+              "Start_Time__c": "09:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z",
+              "Staff_Needed__c": 2
+            },
+            {
+              "Id": "p3",
+              "Name": "Toddler Music",
+              "Active__c": true,
+              "Place__c": "Music room",
+              "Start_Time__c": "15:00:00.000Z",
+              "End_Time__c": "16:00:00.000Z",
+              "Age_Group__c": "new-17",
+              "Child_Count__c": 6
+            }
+          ],
+          "programDays": [
+            {
+              "Id": "pd1",
+              "Program__c": "p1",
+              "Date__c": "2026-12-12",
+              "Repeat_Until__c": "2026-12-19"
+            }
+          ],
+          "specialDays": [
+            {
+              "Id": "s1",
+              "Name": "Field trip",
+              "Date__c": "2026-12-09",
+              "Closed__c": false,
+              "Close_Time__c": "13:00:00.000Z"
+            }
+          ],
+          "specialDayRooms": [
+            {
+              "Id": "sr1",
+              "Special_Day__c": "s1",
+              "Room__c": "r1"
+            }
+          ],
+          "requests": [],
+          "messages": [],
+          "overrides": [],
+          "dailyCounts": [],
+          "messageTemplates": [],
+          "calendarEvents": []
+        }
+      }
+    }
+  ],
+  "after": {
+    "records": {
+      "centers": [
+        {
+          "Id": "c1",
+          "Name": "Birch Test Center",
+          "Time_Zone__c": "America/New_York",
+          "Open_Time__c": "07:00:00.000Z",
+          "Close_Time__c": "18:00:00.000Z",
+          "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+        }
+      ],
+      "ageGroups": [
+        {
+          "Id": "g2",
+          "Name": "Twos",
+          "Children_Per_Teacher__c": 6
+        },
+        {
+          "Name": "Toddlers",
+          "Children_Per_Teacher__c": 4,
+          "Id": "new-17"
+        }
+      ],
+      "rooms": [
+        {
+          "Id": "r1",
+          "Name": "Toddlers 1",
+          "Active__c": true,
+          "Child_Count__c": 8
+        },
+        {
+          "Id": "r2",
+          "Name": "Twos 2",
+          "Active__c": true,
+          "Child_Count__c": 12
+        }
+      ],
+      "roomAgeGroups": [
+        {
+          "Room__c": "r1",
+          "Age_Group__c": "new-17",
+          "Unique_Key__c": "r1:new-17",
+          "Id": "new-18"
+        }
+      ],
+      "teachers": [
+        {
+          "Id": "t1",
+          "Name": "Ana Example",
+          "Role__c": "Lead",
+          "Active__c": true
+        },
+        {
+          "Id": "t2",
+          "Name": "Cara Float",
+          "Role__c": "Float",
+          "Active__c": true
+        },
+        {
+          "Id": "t3",
+          "Name": "Lee Example",
+          "Role__c": "Lead",
+          "Active__c": true
+        }
+      ],
+      "usualBlocks": [
+        {
+          "Id": "b1",
+          "Teacher__c": "t2",
+          "Kind__c": "On Shift",
+          "Weekday__c": "Monday",
+          "Start_Time__c": "07:00:00.000Z",
+          "End_Time__c": "18:00:00.000Z"
+        }
+      ],
+      "absences": [
+        {
+          "Teacher__c": "t1",
+          "Date__c": "2026-12-08",
+          "Id": "new-1"
+        }
+      ],
+      "covers": [
+        {
+          "Id": "cv1",
+          "Teacher__c": "t1",
+          "Program__c": "p1",
+          "Date__c": "2026-12-12",
+          "Start_Time__c": "09:00:00.000Z",
+          "End_Time__c": "12:00:00.000Z"
+        },
+        {
+          "Teacher__c": "t2",
+          "Room__c": "r2",
+          "Date__c": "2026-12-08",
+          "Start_Time__c": "13:00:00.000Z",
+          "End_Time__c": "14:00:00.000Z",
+          "Id": "new-10"
+        },
+        {
+          "Teacher__c": "t2",
+          "Program__c": "p1",
+          "Date__c": "2026-12-19",
+          "Start_Time__c": "09:00:00.000Z",
+          "End_Time__c": "12:00:00.000Z",
+          "Id": "new-13"
+        },
+        {
+          "Teacher__c": "t2",
+          "Room__c": "r1",
+          "Date__c": "2026-12-08",
+          "Start_Time__c": "09:00:00.000Z",
+          "End_Time__c": "10:00:00.000Z",
+          "Stands_In_For__c": "t1",
+          "Id": "new-21"
+        }
+      ],
+      "programs": [
+        {
+          "Id": "p1",
+          "Name": "Saturday Family Gym",
+          "Active__c": true,
+          "Place__c": "Gym",
+          "Start_Time__c": "09:00:00.000Z",
+          "End_Time__c": "12:00:00.000Z",
+          "Staff_Needed__c": 2
+        },
+        {
+          "Id": "p3",
+          "Name": "Toddler Music",
+          "Active__c": true,
+          "Place__c": "Music room",
+          "Start_Time__c": "15:00:00.000Z",
+          "End_Time__c": "16:00:00.000Z",
+          "Age_Group__c": "new-17",
+          "Child_Count__c": 6
+        }
+      ],
+      "programDays": [
+        {
+          "Id": "pd1",
+          "Program__c": "p1",
+          "Date__c": "2026-12-12",
+          "Repeat_Until__c": "2026-12-19"
+        }
+      ],
+      "specialDays": [
+        {
+          "Id": "s1",
+          "Name": "Field trip",
+          "Date__c": "2026-12-09",
+          "Closed__c": false,
+          "Close_Time__c": "13:00:00.000Z"
+        }
+      ],
+      "specialDayRooms": [
+        {
+          "Id": "sr1",
+          "Special_Day__c": "s1",
+          "Room__c": "r1"
+        }
+      ],
+      "requests": [],
+      "messages": [],
+      "overrides": [],
+      "dailyCounts": [],
+      "messageTemplates": [],
+      "calendarEvents": []
+    },
+    "history": [
+      {
+        "id": "e2",
+        "location": "c1",
+        "label": "Ana is out",
+        "area": "Coverage",
+        "action": "Added",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Absence__c",
+            "id": "new-1",
+            "op": "create",
+            "name": "Kvell_Absence__c",
+            "before": null,
+            "after": {
+              "Teacher__c": "t1",
+              "Date__c": "2026-12-08"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:01.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e5",
+        "location": "c1",
+        "label": "Put Lee in Ana's place",
+        "area": "Coverage",
+        "action": "Added",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-3",
+            "op": "create",
+            "name": "Lee Example in Toddlers 1, 7:00 AM to 12:00 PM",
+            "before": null,
+            "after": {
+              "Teacher__c": "t3",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "07:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            }
+          },
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-4",
+            "op": "create",
+            "name": "Lee Example in Toddlers 1, 12:00 PM to 6:00 PM",
+            "before": null,
+            "after": {
+              "Teacher__c": "t3",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "12:00:00.000Z",
+              "End_Time__c": "18:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:02.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e6",
+        "location": "c1",
+        "label": "Took Lee out of Ana's place",
+        "area": "Coverage",
+        "action": "Removed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-3",
+            "op": "delete",
+            "name": "Kvell_Cover__c",
+            "before": {
+              "Teacher__c": "t3",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "07:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            },
+            "after": null
+          },
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-4",
+            "op": "delete",
+            "name": "Kvell_Cover__c",
+            "before": {
+              "Teacher__c": "t3",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "12:00:00.000Z",
+              "End_Time__c": "18:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            },
+            "after": null
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:05.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e9",
+        "location": "c1",
+        "label": "Undid: took Lee out of Ana's place",
+        "area": "Coverage",
+        "action": "Undone",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-7",
+            "op": "create",
+            "name": "Kvell_Cover__c",
+            "before": null,
+            "after": {
+              "Teacher__c": "t3",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "12:00:00.000Z",
+              "End_Time__c": "18:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            }
+          },
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-8",
+            "op": "create",
+            "name": "Kvell_Cover__c",
+            "before": null,
+            "after": {
+              "Teacher__c": "t3",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "07:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:06.000Z",
+        "undoes": "e6",
+        "from": null
+      },
+      {
+        "id": "e11",
+        "location": "c1",
+        "label": "Cara in Twos 2",
+        "area": "Coverage",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-10",
+            "op": "create",
+            "name": "Cara Float in Twos 2",
+            "before": null,
+            "after": {
+              "Teacher__c": "t2",
+              "Room__c": "r2",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "13:00:00.000Z",
+              "End_Time__c": "14:00:00.000Z"
+            }
+          }
+        ],
+        "byId": "u2",
+        "by": "Jordan",
+        "at": "2026-12-07T14:00:08.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e12",
+        "location": "c1",
+        "label": "Saturday Family Gym stops repeating",
+        "area": "Setup",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Cover__c",
+            "id": "cv2",
+            "op": "delete",
+            "name": "Cara Float's cover in Saturday Family Gym on 12/19/2026",
+            "before": {
+              "Teacher__c": "t2",
+              "Program__c": "p1",
+              "Date__c": "2026-12-19",
+              "Start_Time__c": "09:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z"
+            },
+            "after": null
+          },
+          {
+            "o": "Kvell_Program_Day__c",
+            "id": "pd1",
+            "op": "update",
+            "name": "Saturday Family Gym",
+            "before": {
+              "Repeat_Until__c": "2026-12-19"
+            },
+            "after": {
+              "Repeat_Until__c": null
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:11.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e14",
+        "location": "c1",
+        "label": "Undid: saturday Family Gym stops repeating",
+        "area": "Setup",
+        "action": "Undone",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Program_Day__c",
+            "id": "pd1",
+            "op": "update",
+            "name": "Saturday Family Gym",
+            "before": {
+              "Repeat_Until__c": null
+            },
+            "after": {
+              "Repeat_Until__c": "2026-12-19"
+            }
+          },
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-13",
+            "op": "create",
+            "name": "Cara Float's cover in Saturday Family Gym on 12/19/2026",
+            "before": null,
+            "after": {
+              "Teacher__c": "t2",
+              "Program__c": "p1",
+              "Date__c": "2026-12-19",
+              "Start_Time__c": "09:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z"
+            }
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:13.000Z",
+        "undoes": "e12",
+        "from": null
+      },
+      {
+        "id": "e15",
+        "location": "c1",
+        "label": "Removed Story Hour",
+        "area": "Setup",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Program_Day__c",
+            "id": "pd2",
+            "op": "delete",
+            "name": "Story Hour",
+            "before": {
+              "Program__c": "p2",
+              "Date__c": "2026-12-10"
+            },
+            "after": null
+          },
+          {
+            "o": "Kvell_Program__c",
+            "id": "p2",
+            "op": "delete",
+            "name": "Story Hour",
+            "before": {
+              "Name": "Story Hour",
+              "Active__c": true,
+              "Place__c": "Library",
+              "Start_Time__c": "10:00:00.000Z",
+              "End_Time__c": "11:00:00.000Z",
+              "Staff_Needed__c": 1
+            },
+            "after": null
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:15.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e16",
+        "location": "c1",
+        "label": "Removed Toddlers",
+        "area": "Setup",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Room_Age_Group__c",
+            "id": "l1",
+            "op": "delete",
+            "name": "Toddlers",
+            "before": {
+              "Room__c": "r1",
+              "Age_Group__c": "g1"
+            },
+            "after": null
+          },
+          {
+            "o": "Kvell_Program__c",
+            "id": "p3",
+            "op": "update",
+            "name": "Toddler Music",
+            "before": {
+              "Age_Group__c": "g1"
+            },
+            "after": {
+              "Age_Group__c": null
+            }
+          },
+          {
+            "o": "Kvell_Age_Group__c",
+            "id": "g1",
+            "op": "delete",
+            "name": "Toddlers",
+            "before": {
+              "Name": "Toddlers",
+              "Children_Per_Teacher__c": 4
+            },
+            "after": null
+          }
+        ],
+        "byId": "u2",
+        "by": "Jordan",
+        "at": "2026-12-07T14:00:16.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e19",
+        "location": "c1",
+        "label": "Undid: removed Toddlers",
+        "area": "Setup",
+        "action": "Undone",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Age_Group__c",
+            "id": "new-17",
+            "op": "create",
+            "name": "Toddlers",
+            "before": null,
+            "after": {
+              "Name": "Toddlers",
+              "Children_Per_Teacher__c": 4
+            }
+          },
+          {
+            "o": "Kvell_Program__c",
+            "id": "p3",
+            "op": "update",
+            "name": "Toddler Music",
+            "before": {
+              "Age_Group__c": null
+            },
+            "after": {
+              "Age_Group__c": "g1"
+            }
+          },
+          {
+            "o": "Kvell_Room_Age_Group__c",
+            "id": "new-18",
+            "op": "create",
+            "name": "Toddlers",
+            "before": null,
+            "after": {
+              "Room__c": "r1",
+              "Age_Group__c": "new-17",
+              "Unique_Key__c": "r1:new-17"
+            }
+          }
+        ],
+        "byId": "u2",
+        "by": "Jordan",
+        "at": "2026-12-07T14:00:17.000Z",
+        "undoes": "e16",
+        "from": null
+      },
+      {
+        "id": "e20",
+        "location": "c1",
+        "label": "Took Lee out of Ana's place again",
+        "area": "Coverage",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-7",
+            "op": "delete",
+            "name": "Kvell_Cover__c",
+            "before": {
+              "Teacher__c": "t3",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "12:00:00.000Z",
+              "End_Time__c": "18:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            },
+            "after": null
+          },
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-8",
+            "op": "delete",
+            "name": "Kvell_Cover__c",
+            "before": {
+              "Teacher__c": "t3",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "07:00:00.000Z",
+              "End_Time__c": "12:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            },
+            "after": null
+          }
+        ],
+        "byId": "u1",
+        "by": "Dana",
+        "at": "2026-12-07T14:00:18.000Z",
+        "undoes": null,
+        "from": null
+      },
+      {
+        "id": "e22",
+        "location": "c1",
+        "label": "Put Cara in Ana's place",
+        "area": "Coverage",
+        "action": "Changed",
+        "group": null,
+        "records": [
+          {
+            "o": "Kvell_Cover__c",
+            "id": "new-21",
+            "op": "create",
+            "name": "Cara Float in Toddlers 1, 9:00 AM to 10:00 AM",
+            "before": null,
+            "after": {
+              "Teacher__c": "t2",
+              "Room__c": "r1",
+              "Date__c": "2026-12-08",
+              "Start_Time__c": "09:00:00.000Z",
+              "End_Time__c": "10:00:00.000Z",
+              "Stands_In_For__c": "t1"
+            }
+          }
+        ],
+        "byId": "u2",
+        "by": "Jordan",
+        "at": "2026-12-07T14:00:19.000Z",
+        "undoes": null,
+        "from": null
+      }
+    ],
+    "state": {
+      "time": 1796652020000,
+      "n": 22,
+      "touched": [
+        [
+          "new-1",
+          {
+            "at": 1796652001000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-3",
+          {
+            "at": 1796652002000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-4",
+          {
+            "at": 1796652002000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-7",
+          {
+            "at": 1796652006000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-8",
+          {
+            "at": 1796652006000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-10",
+          {
+            "at": 1796652008000,
+            "by": "u2"
+          }
+        ],
+        [
+          "pd1",
+          {
+            "at": 1796652013000,
+            "by": "u1"
+          }
+        ],
+        [
+          "new-13",
+          {
+            "at": 1796652013000,
+            "by": "u1"
+          }
+        ],
+        [
+          "p3",
+          {
+            "at": 1796652017000,
+            "by": "u2"
+          }
+        ],
+        [
+          "new-17",
+          {
+            "at": 1796652017000,
+            "by": "u2"
+          }
+        ],
+        [
+          "new-18",
+          {
+            "at": 1796652017000,
+            "by": "u2"
+          }
+        ],
+        [
+          "new-21",
+          {
+            "at": 1796652019000,
+            "by": "u2"
+          }
+        ]
+      ],
+      "chosen": [],
+      "removed": [
+        [
+          "new-3",
+          "c1"
+        ],
+        [
+          "new-4",
+          "c1"
+        ],
+        [
+          "cv2",
+          "c1"
+        ],
+        [
+          "pd2",
+          "c1"
+        ],
+        [
+          "p2",
+          "c1"
+        ],
+        [
+          "l1",
+          "c1"
+        ],
+        [
+          "g1",
+          "c1"
+        ],
+        [
+          "new-7",
+          "c1"
+        ],
+        [
+          "new-8",
+          "c1"
+        ]
+      ]
+    }
+  }
+}

@@ -27,7 +27,8 @@ impl TakenOff {
 
 /// `Date.parse` of a date's midnight UTC, in days; not a number when it can't be read.
 fn day_number(date: &Value) -> f64 {
-    crate::time::parse(&format!("{}T00:00:00Z", date.to_text())).map_or(f64::NAN, |ms| ms / 86_400_000.0)
+    crate::time::parse(&format!("{}T00:00:00Z", date.to_text()))
+        .map_or(f64::NAN, |ms| ms / 86_400_000.0)
 }
 
 /// R27, as R23: a placed day runs on its date, and weekly until its last date, except the days taken off.
@@ -35,26 +36,34 @@ pub(crate) fn runs_on(d: &Value, day: &Value) -> bool {
     if !d.truthy() || !day.truthy() || !d.get("Date__c").truthy() {
         return false;
     }
-    if let (Value::String(skipped), Some(day)) = (d.get("Skipped_Dates__c"), day.as_str()) {
-        if skipped
+    if let (Value::String(skipped), Some(day)) = (d.get("Skipped_Dates__c"), day.as_str())
+        && skipped
             .split(|c: char| c == ',' || c == ';' || c.is_whitespace())
             .any(|s| s.trim() == day)
-        {
-            return false;
-        }
+    {
+        return false;
     }
     let first = d.get("Date__c");
     if day.same(&first) {
         return true;
     }
     let until = d.get("Repeat_Until__c");
-    until.truthy() && day.gt(&first) && day.le(&until) && (day_number(day) - day_number(&first)) % 7.0 == 0.0
+    until.truthy()
+        && day.gt(&first)
+        && day.le(&until)
+        && (day_number(day) - day_number(&first)) % 7.0 == 0.0
 }
 
 impl<H: Host> Door<H> {
     /// ACT-68: never a special program a cover staffs; its days go with it.
     pub(crate) fn program_removed(&mut self, id: &Value, label: &Value) -> Step<Vec<Object>> {
-        if self.kept.records.get("covers").iter().any(|c| c.get("Program__c").same(id)) {
+        if self
+            .kept
+            .records
+            .get("covers")
+            .iter()
+            .any(|c| c.get("Program__c").same(id))
+        {
             return refused(format!(
                 "{} still has {}s. Remove them first, or make it inactive.",
                 label.to_text(),
@@ -94,7 +103,12 @@ impl<H: Host> Door<H> {
     ) -> Step<Vec<Object>> {
         let o = "Kvell_Program_Day__c";
         let label = crate::change::or(step.get("name"), o);
-        let current = self.held("programDays", &step.get("id"), &label.to_text(), crate::change::NOTHING)?;
+        let current = self.held(
+            "programDays",
+            &step.get("id"),
+            &label.to_text(),
+            crate::change::NOTHING,
+        )?;
         self.not_since(&current, &label.to_text(), seen)?;
         let mut after = current.as_object().cloned().unwrap_or_default();
         if let Some(fields) = step.get("fields").as_object() {
@@ -140,14 +154,21 @@ impl<H: Host> Door<H> {
             .records
             .get("covers")
             .iter()
-            .filter(|c| c.get("Program__c").same(&program) && c.get("Date__c").ge(&first) && c.get("Date__c").le(&last))
+            .filter(|c| {
+                c.get("Program__c").same(&program)
+                    && c.get("Date__c").ge(&first)
+                    && c.get("Date__c").le(&last)
+            })
             .cloned()
             .collect();
         let mut out = Vec::new();
         let mut sets: Vec<String> = Vec::new();
         for c in covers {
             let day = c.get("Date__c");
-            if !runs_on(before, &day) || runs_on(&still, &day) || others.iter().any(|d| runs_on(d, &day)) {
+            if !runs_on(before, &day)
+                || runs_on(&still, &day)
+                || others.iter().any(|d| runs_on(d, &day))
+            {
                 continue;
             }
             let cover_label = format!(
@@ -209,7 +230,12 @@ impl<H: Host> Door<H> {
     }
 
     /// ROOMS-47: an age group's room links go with it and the programs naming it are cleared, each kept for Undo.
-    pub(crate) fn age_group_removed(&mut self, id: &Value, label: &Value, seen: f64) -> Step<Vec<Object>> {
+    pub(crate) fn age_group_removed(
+        &mut self,
+        id: &Value,
+        label: &Value,
+        seen: f64,
+    ) -> Step<Vec<Object>> {
         let mut out = Vec::new();
         let links: Vec<Value> = self
             .kept
@@ -253,7 +279,11 @@ impl<H: Host> Door<H> {
             self.remove("roomAgeGroups", &l.get("Id"));
         }
         for p in &programs {
-            self.write("programs", &p.get("Id"), &Object::of(vec![("Age_Group__c", Value::Null)]))?;
+            self.write(
+                "programs",
+                &p.get("Id"),
+                &Object::of(vec![("Age_Group__c", Value::Null)]),
+            )?;
         }
         Ok(out)
     }

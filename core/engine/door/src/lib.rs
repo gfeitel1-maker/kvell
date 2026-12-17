@@ -71,7 +71,6 @@ pub(crate) fn changed<T>(message: impl Into<String>) -> Step<T> {
     Err(Stop::Changed(message.into()))
 }
 
-
 /// memoryDoor's first time when none is given: 2026-12-07 14:00 UTC.
 pub const START: f64 = 1_796_652_000_000.0;
 

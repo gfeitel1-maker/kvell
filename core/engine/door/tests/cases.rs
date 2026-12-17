@@ -2,9 +2,9 @@
 //! scripts/memoryDoor.test.js and Salesforce's door in KvellDoorCasesTest), played against the keeper in
 //! Rust exactly as scripts/memoryDoor.test.js plays them.
 //!
-//! PENDING names the cases the keeper can't answer yet (step 4's B2 and B3 build the rest). The list may
-//! only shrink: a pending case that passes fails this test until it is taken off the list, one on it may
-//! fail only by the keeper saying it can't do that yet, and every case not on it must pass.
+//! PENDING names the cases the keeper can't answer yet; since step 4's B3 it is empty, and every case must
+//! pass. It may only shrink: a pending case that passes fails this test until it is taken off the list,
+//! one on it may fail only by the keeper saying it can't do that yet.
 
 mod support;
 

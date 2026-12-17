@@ -152,10 +152,54 @@ async function writtenMore() {
     };
 }
 
+/** Covers, stand-ins, and what a removal or a change takes with it (step 4's B3). */
+const before = (door, label) => new Date(Date.parse(door.history.find((e) => e.label === label).at) - 1).toISOString();
+const cover = (fields) => ({ op: 'cover', date: '2026-12-08', ...fields });
+const COVERS = [
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Ana is out', area: 'Coverage', action: 'Added', steps: [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: 't1', Date__c: '2026-12-08' } }] }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Put Lee in Ana\'s place', area: 'Coverage', action: 'Added', steps: [
+        cover({ ref: 'am', teacherId: 't3', roomId: 'r1', start: '07:00', end: '12:00', standsInFor: 't1', standInBlocks: [] }),
+        cover({ ref: 'pm', teacherId: 't3', roomId: 'r1', start: '12:00:00.000Z', end: '18:00', standsInFor: 't1', standInBlocks: [] })
+    ] }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), label: 'Put Cara in Ana\'s place', steps: [cover({ teacherId: 't2', roomId: 'r1', start: '09:00', end: '10:00', standsInFor: 't1' })] }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ seen: door.now(), label: 'Took off a cover', steps: [{ op: 'delete', o: 'Kvell_Cover__c', id: got[1].ids.am }] }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ seen: door.now(), label: 'Took Lee out of Ana\'s place', area: 'Coverage', action: 'Removed', steps: [{ op: 'delete', o: 'Kvell_Cover__c', id: got[1].ids.am }, { op: 'delete', o: 'Kvell_Cover__c', id: got[1].ids.pm }] }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[4].entryId }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[4].entryId }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), label: 'Cara in Twos 2', area: 'Coverage', steps: [cover({ teacherId: 't2', roomId: 'r2', start: '13:00', end: '14:00', name: 'Cara Float in Twos 2' })] }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: before(door, 'Cara in Twos 2'), label: 'Cara in Twos 2 again', steps: [cover({ teacherId: 't2', roomId: 'r2', start: '13:30', end: '15:00' })] }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'A time that isn\'t one', steps: [cover({ teacherId: 't2', roomId: 'r2', start: '9am', end: '10:00' })] }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Saturday Family Gym stops repeating', area: 'Setup', steps: [{ op: 'update', o: 'Kvell_Program_Day__c', id: 'pd1', name: 'Saturday Family Gym', fields: { Repeat_Until__c: null } }] }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: before(door, 'Saturday Family Gym stops repeating'), label: 'Cara at the gym', steps: [{ op: 'cover', teacherId: 't2', programId: 'p1', date: '2026-12-12', start: '10:00', end: '11:00' }] }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[10].entryId }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Removed Saturday Family Gym', area: 'Setup', steps: [{ op: 'delete', o: 'Kvell_Program__c', id: 'p1', name: 'Saturday Family Gym' }] }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Removed Story Hour', area: 'Setup', steps: [{ op: 'delete', o: 'Kvell_Program__c', id: 'p2', name: 'Story Hour' }] }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), label: 'Removed Toddlers', area: 'Setup', steps: [{ op: 'delete', o: 'Kvell_Age_Group__c', id: 'g1', name: 'Toddlers' }] }) },
+    { call: 'apply', by: 'u2', change: (door, got) => ({ undo: got[15].entryId }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Took Lee out of Ana\'s place again', area: 'Coverage', steps: door.records.covers.filter((c) => c.Stands_In_For__c === 't1').map((c) => ({ op: 'delete', o: 'Kvell_Cover__c', id: c.Id })) }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), label: 'Put Cara in Ana\'s place', area: 'Coverage', steps: [cover({ teacherId: 't2', roomId: 'r1', start: '09:00', end: '10:00', standsInFor: 't1', standInBlocks: [] })] }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[17].entryId }) },
+    { call: 'load', by: 'u1', args: () => ['2026-12-01', '2026-12-31', 'c1', null] }
+];
+
+async function writtenCovers() {
+    const options = { me: null, users: { u1: 'Dana', u2: 'Jordan' }, overseers: ['u1', 'u2'] };
+    const door = memoryDoor(clone(table.records), options);
+    const calls = await play(door, COVERS);
+    return {
+        about: 'What memoryDoor answers and keeps after these calls (covers, stand-ins, and what a removal or a change takes with it), which the record keeper in Rust must match byte for byte (written by scripts/doorSaved.test.js; checked by core/engine/door/tests/saved.rs). Every name is invented.',
+        options,
+        records: table.records,
+        calls,
+        after: kept(door)
+    };
+}
+
 describe('the keeper\'s saved state, written down for the keeper in Rust', () => {
     test.each([
         ['saved.json', written],
-        ['saved-more.json', writtenMore]
+        ['saved-more.json', writtenMore],
+        ['saved-covers.json', writtenCovers]
     ])('core/engine/door/tests/%s is what memoryDoor keeps after its calls', async (name, write) => {
         const file = path.join(DIR, name);
         const text = `${JSON.stringify(await write(), null, 2)}\n`;

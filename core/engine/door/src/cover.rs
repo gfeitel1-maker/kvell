@@ -143,13 +143,20 @@ pub(crate) fn slashed(date: &Value) -> String {
 
 /// A usual block as Salesforce holds it, in the rules' words, as memoryDoor's ruleBlock reads it.
 fn rule_block(b: &Value) -> Value {
-    let weekday = match b.get("Weekday__c").as_str().and_then(|w| WEEKDAY_NAMES.iter().position(|x| *x == w)) {
+    let weekday = match b
+        .get("Weekday__c")
+        .as_str()
+        .and_then(|w| WEEKDAY_NAMES.iter().position(|x| *x == w))
+    {
         Some(0) => number(7.0),
         Some(i) => number(i as f64),
         None => b.get("Weekday__c"),
     };
     let named = b.get("Repeats__c");
-    let repeats = match named.as_str().and_then(|r| REPEATS.iter().find(|(k, _)| *k == r)) {
+    let repeats = match named
+        .as_str()
+        .and_then(|r| REPEATS.iter().find(|(k, _)| *k == r))
+    {
         Some((_, v)) => text(v),
         None => named.or_else(text("weekly")),
     };
@@ -186,7 +193,11 @@ impl<H: Host> Door<H> {
     /// R1, R36: whether a usual block repeats onto a date, as the coverage rules' blockAppliesOn answers.
     fn block_applies_on(&self, b: &Value, date: &Value) -> bool {
         matches!(
-            kvell_rules::ask("blockAppliesOn", &[rule_block(b), date.clone()], self.host.order()),
+            kvell_rules::ask(
+                "blockAppliesOn",
+                &[rule_block(b), date.clone()],
+                self.host.order()
+            ),
             Ok(Value::Bool(true))
         )
     }
@@ -378,7 +389,11 @@ impl<H: Host> Door<H> {
         let id = self.insert("Kvell_Cover__c", "covers", &fields)?;
         let r = step.get("ref");
         made.set(
-            &if r.is_nullish() { "cover".into() } else { r.to_text() },
+            &if r.is_nullish() {
+                "cover".into()
+            } else {
+                r.to_text()
+            },
             id.clone(),
         );
         let name = or(
@@ -396,7 +411,13 @@ impl<H: Host> Door<H> {
     }
 
     /// ACT-82 (D175): a cover standing in for the absent teacher that day, overlapping the time given.
-    fn stand_in_held(&self, absent: &Value, date: &Value, start: &Value, end: &Value) -> Option<Value> {
+    fn stand_in_held(
+        &self,
+        absent: &Value,
+        date: &Value,
+        start: &Value,
+        end: &Value,
+    ) -> Option<Value> {
         self.kept
             .records
             .get("covers")
@@ -441,7 +462,13 @@ impl<H: Host> Door<H> {
 
     /// ACT-78 (D163): the teacher a stand-in takes the place of is still absent the whole day, and
     /// neither their absences that day nor their usual schedule for it changed since the screen read them.
-    fn stand_in_still_absent(&self, absent: &Value, date: &Value, seen: f64, blocks_used: &Value) -> Step<()> {
+    fn stand_in_still_absent(
+        &self,
+        absent: &Value,
+        date: &Value,
+        seen: f64,
+        blocks_used: &Value,
+    ) -> Step<()> {
         let absent_name = self.name_of("teachers", absent);
         let day = day_words_of(date)?;
         let theirs: Vec<&Value> = self
@@ -521,9 +548,12 @@ impl<H: Host> Door<H> {
                 self.word("absent", "absent")
             ));
         }
-        if let Some(held) =
-            self.stand_in_held(&absent, &date, &field("Start_Time__c"), &field("End_Time__c"))
-        {
+        if let Some(held) = self.stand_in_held(
+            &absent,
+            &date,
+            &field("Start_Time__c"),
+            &field("End_Time__c"),
+        ) {
             let times = spoken(&held.get("Start_Time__c"), &held.get("End_Time__c"));
             if held.get("Teacher__c").same(&field("Teacher__c")) {
                 return refused(format!(

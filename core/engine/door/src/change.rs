@@ -7,9 +7,9 @@ use kvell_rules::Value;
 use kvell_rules::json::{parse, stringify};
 use kvell_rules::value::{Object, list, number, record, text};
 
+use crate::cascade::TakenOff;
 use crate::kept::list_of;
 use crate::place::{OWN, names_one};
-use crate::cascade::TakenOff;
 use crate::{Door, Host, Step, Stop, changed, refused};
 
 /// ACT-7, D170: as KvellAnswers.REMOVED_SINCE.
@@ -447,12 +447,7 @@ impl<H: Host> Door<H> {
         Ok(entry(o, id, "update", label, obj(before), obj(after)))
     }
 
-    fn delete(
-        &mut self,
-        step: &Value,
-        seen: f64,
-        taken_off: &mut TakenOff,
-    ) -> Step<Vec<Object>> {
+    fn delete(&mut self, step: &Value, seen: f64, taken_off: &mut TakenOff) -> Step<Vec<Object>> {
         let (o, list) = Self::object_of(step)?;
         if o == "Kvell_Center__c" {
             return refused(format!(
