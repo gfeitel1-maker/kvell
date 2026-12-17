@@ -52,6 +52,7 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
     /** @type {any} */
     let k = null; // the instance's exports
     let deliver = null; // the `deliver` of the send under way (MSG-12), for the keeper to ask
+    let delivered = null; // its last answer, as bytes, until the keeper takes it
     const bytes = (ptr, len) => new Uint8Array(k.memory.buffer, ptr, len);
     const read = (ptr, len) => decoder.decode(bytes(ptr, len));
     const instance = new WebAssembly.Instance(wasm, {
@@ -68,14 +69,18 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
                 return written.length;
             },
             // MSG-12: how the send under way delivers one message, as memoryDoor's `deliver(message, teacher)`:
-            // { status, result } as JSON written at `out`, its length, or -1 for none (Salesforce's own way).
-            kvell_deliver: (m, mLen, t, tLen, out, room) => {
+            // the length of { status, result } as JSON, which kvell_deliver_take then writes, or -1 for none
+            // (Kvell's own way).
+            kvell_deliver: (m, mLen, t, tLen) => {
+                delivered = null;
                 const outcome = deliver?.(JSON.parse(read(m, mLen)), JSON.parse(read(t, tLen)) ?? undefined);
                 if (!outcome) return -1;
-                const written = encoder.encode(JSON.stringify({ status: outcome.status, result: outcome.result }));
-                if (written.length > room) return -1;
-                bytes(out, written.length).set(written);
-                return written.length;
+                delivered = encoder.encode(JSON.stringify({ status: outcome.status, result: outcome.result }));
+                return delivered.length;
+            },
+            kvell_deliver_take: (out) => {
+                bytes(out, delivered.length).set(delivered);
+                delivered = null;
             }
         }
     });
@@ -177,7 +182,7 @@ export function rustDoor(records = {}, { wasm, clock = null, ...options } = {}) 
         send: (ids, label, { by, deliver: each } = {}) => {
             deliver = each ?? null;
             try {
-                return call('send', { ids, label, by });
+                return call('send', { ids, label, by, deliver: Boolean(each) });
             } finally {
                 deliver = null;
             }

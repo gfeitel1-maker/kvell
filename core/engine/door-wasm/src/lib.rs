@@ -21,7 +21,10 @@
 //! - `env.kvell_local(at, zone, out, room)`: `at` on the clock of the time zone named, written at `out`
 //!   as "date\ntime\nday" ("2026-12-08\n9:12 AM\nTue, Dec 8"); its length, or -1 for a zone it doesn't
 //!   know, or one that doesn't fit;
-//! - `env.kvell_compare_names` and `env.kvell_compare_text`: the order names and text are put in (R35).
+//! - `env.kvell_compare_names` and `env.kvell_compare_text`: the order names and text are put in (R35);
+//! - `env.kvell_deliver(message, teacher)` (MSG-12): how the send under way delivers one message, both
+//!   as JSON: the length of its answer ({ status, result } as JSON), which `env.kvell_deliver_take(out)`
+//!   then writes at `out`, or -1 to send it Kvell's own way. Asked only when the send was given a way.
 #![cfg(target_arch = "wasm32")]
 
 use std::alloc::{Layout, alloc, dealloc};
@@ -38,6 +41,25 @@ unsafe extern "C" {
     fn kvell_compare_text(a: *const u8, a_len: usize, b: *const u8, b_len: usize) -> i32;
     fn kvell_clock() -> f64;
     fn kvell_local(at: f64, zone: *const u8, zone_len: usize, out: *mut u8, room: usize) -> i32;
+    fn kvell_deliver(m: *const u8, m_len: usize, t: *const u8, t_len: usize) -> i32;
+    fn kvell_deliver_take(out: *mut u8);
+}
+
+/// MSG-12: one message delivered the way the send was given, as the JavaScript answers; null for Kvell's own way.
+fn deliver(message: &Value, teacher: &Value) -> Value {
+    let (m, t) = (json(message), json(teacher));
+    // SAFETY: the JavaScript only reads the two texts, while this call lasts.
+    let len = unsafe { kvell_deliver(m.as_ptr(), m.len(), t.as_ptr(), t.len()) };
+    let Ok(len) = usize::try_from(len) else {
+        return Value::Null;
+    };
+    let mut out = vec![0u8; len];
+    // SAFETY: the JavaScript writes exactly the `len` bytes it said, at `out`.
+    unsafe { kvell_deliver_take(out.as_mut_ptr()) };
+    String::from_utf8(out)
+        .ok()
+        .and_then(|text| parse(&text).ok())
+        .unwrap_or(Value::Null)
 }
 
 /// The JavaScript's own order for names and text.
@@ -236,6 +258,23 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
             &args.get("firstDay"),
             Some(&by),
         ),
+        "whoCanOpen" => door.who_can_open(&args.get("location"), Some(&by)),
+        "send" => {
+            let mut way = deliver;
+            let how: Option<kvell_door::Deliver> = if args.get("deliver").truthy() {
+                Some(&mut way)
+            } else {
+                None
+            };
+            door.send(&args.get("ids"), &args.get("label"), Some(&by), how)
+        }
+        "file.part" => door.file_part(
+            &args.get("location"),
+            &args.get("list").to_text(),
+            Some(&by),
+        ),
+        "file.look" => door.file_look(&args.get("location"), &args.get("since")),
+        "file.soFar" => door.file_so_far(&args.get("group"), Some(&by)),
         other => Err(format!(
             "Kvell's record keeper in Rust can't do this yet: {other}."
         )),

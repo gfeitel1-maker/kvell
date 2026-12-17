@@ -144,30 +144,71 @@ test('CLOUD-3 an admin added to `users` and `overseers` while the door is open i
         overseers.push('u2');
         users.u1 = 'Dana R';
         const change = door.apply({ seen: door.now(), location: 'c1', label: 'Changed Toddlers 1', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 7 } }] }, { by: 'u2' });
-        return { before, change, by: door.history.at(-1).by, locations: door.load(null, null, 'c2', null, { by: 'u2' }).locations };
+        return { before, change, by: door.history.at(-1).by, locations: door.load(null, null, 'c2', null, { by: 'u2' }).locations, whoCanOpen: door.whoCanOpen('c2', { by: 'u1' }) };
     });
     assert.equal(answers[1].by, 'Jordan');
     assert.equal(answers[1].locations.length, 2);
     assert.deepEqual(clone(answers[1]), clone(answers[0]));
 });
 
-test('the history read through rustDoor stays what the keeper holds, as memoryDoor\'s does, through many changes and refusals', () => {
+test('the history read through rustDoor stays what the keeper holds, as memoryDoor\'s does, through many changes, refusals and Undo', () => {
     const both = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
     const [mem, rust] = both;
     const held = rust.history;
     for (let i = 0; i < 60; i += 1) {
         for (const door of both) {
             const seen = i % 7 === 3 ? new Date(Date.parse(door.now()) - 60000).toISOString() : door.now();
-            door.apply({ seen, label: `Change ${i}`, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: i % 12 } }] }, { by: i % 2 ? 'u2' : 'u1' });
+            const got = door.apply({ seen, label: `Change ${i}`, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: i % 12 } }] }, { by: i % 2 ? 'u2' : 'u1' });
+            if (i % 10 === 5 && got.ok) door.apply({ undo: got.entryId }, { by: i % 2 ? 'u2' : 'u1' });
             door.wait(1000);
         }
         assert.deepEqual(clone(rust.history), clone(mem.history), `after change ${i}`);
     }
-    assert.equal(mem.history.length, 51, "nine of the sixty refused, as changed since");
+    assert.ok(mem.history.length > 51, 'nine of the sixty refused, as changed since; each Undo adds an entry');
     assert.equal(rust.history, held, 'one copy, grown in place');
     // A door opened again from what it kept reads the same history whole.
     const again = rustDoor(clone(rust.records), { wasm, me: 'u1', users: table.users, saved: { ...rust.state(), history: clone(rust.history) } });
     assert.deepEqual(clone(again.history), clone(mem.history));
+});
+
+/** Cloudflare's way to send (cloudflare/place.js, CLOUD-5), as scripts/doorSaved.test.js gives it. */
+const DELIVER = { cloud: (m) => (m.Channel__c === 'Copy' ? { status: 'Sent', result: 'Copied and sent by the admin.' } : { status: 'Failed', result: "This Kvell can't send email yet." }) };
+/** One call as scripts/doorSaved.test.js made it. */
+const SAVED_CALL = {
+    apply: (door, c) => door.apply(c.change, { by: c.by }),
+    load: (door, c) => door.load(...c.args, { by: c.by }),
+    whoCanOpen: (door, c) => door.whoCanOpen(c.args[0], { by: c.by }),
+    send: (door, c) => door.send(c.args[0], c.args[1], { by: c.by, deliver: DELIVER[c.args[2]] }),
+    filePart: (door, c) => door.file.part(c.args[0], c.args[1], null, { by: c.by }),
+    fileLook: (door, c) => door.file.look(c.args[0], c.args[1]),
+    fileSoFar: (door, c) => door.file.soFar(c.args[0], { by: c.by })
+};
+const kept = (door) => JSON.stringify({ records: door.records, history: door.history, state: door.state() });
+async function playSaved(door, calls, part) {
+    for (const [i, c] of calls.entries()) {
+        let got;
+        try {
+            got = { answer: await SAVED_CALL[c.call](door, c) };
+        } catch (e) {
+            got = { error: e.message };
+        }
+        assert.equal(JSON.stringify(got), JSON.stringify('error' in c ? { error: c.error } : { answer: c.answer }), `${part} call ${i + 1} (${c.call})`);
+    }
+}
+
+test('through rustDoor, the keeper answers and keeps what memoryDoor wrote down, byte for byte, sends and Kvell files included', async () => {
+    const files = ['saved.json', 'saved-more.json', 'saved-covers.json'].filter((f) => fs.existsSync(here(`../engine/door/tests/${f}`)));
+    assert.ok(files.length >= 2);
+    for (const file of files) {
+        const saved = JSON.parse(fs.readFileSync(here(`../engine/door/tests/${file}`), 'utf8'));
+        const door = rustDoor(clone(saved.records), { wasm, ...saved.options });
+        await playSaved(door, saved.calls, file);
+        assert.equal(kept(door), JSON.stringify(saved.after), `${file}: what it keeps`);
+        if (!saved.again) continue;
+        const again = rustDoor(clone(saved.after.records), { wasm, ...saved.options, saved: { ...saved.after.state, history: clone(saved.after.history) } });
+        await playSaved(again, saved.again.calls, `${file}, opened again`);
+        assert.equal(kept(again), JSON.stringify(saved.again.after), `${file}: what it keeps, opened again`);
+    }
 });
 
 test('the keeper\'s clock: none moves only with changes; a real one is never behind', () => {
@@ -209,12 +250,13 @@ test('each door keeps its own: two doors from one module share nothing', () => {
     assert.equal(b.history.length, 0);
 });
 
-test('what the keeper throws, and what it can\'t do yet, are thrown in its own words, never done half way', () => {
+test('what the keeper throws is thrown in its own words, never done half way', () => {
     assert.throws(() => rustDoor({}, {}), /given no WebAssembly module/);
     assert.throws(() => rustDoor({ rooms: 'not a list' }, { wasm }), (e) => e instanceof Error && !/couldn't be asked/.test(e.message));
     const door = rustDoor(clone(table.records), { wasm, me: null, users: table.users });
     assert.throws(() => door.apply({ seen: door.now(), steps: [] }), /without saying which admin is asking/);
     const before = JSON.stringify([door.records, door.history]);
-    for (const ask of [() => door.whoCanOpen('c1', { by: 'u1' }), () => door.send([], 'Sent', { by: 'u1' })]) assert.throws(ask, new RegExp(NOT_BUILT));
+    assert.throws(() => door.send('m1', 'Sent', { by: 'u1' }), /without a list of them/);
+    assert.throws(() => door.whoCanOpen('c1'), /without saying which admin is asking/);
     assert.equal(JSON.stringify([door.records, door.history]), before);
 });
