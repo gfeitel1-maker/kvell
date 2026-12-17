@@ -11,7 +11,8 @@
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {Room & { kind: 'room' }} RoomPlace
- * @typedef {{ id: Id, name?: string, kind: 'program', active: boolean, start?: string, ageGroupIds: Id[], childCount: number | null, place: string, placeRoomId: Id | null, displayOrder?: undefined }} ProgramPlace
+ * @typedef {{ id: Id, name?: string, kind: 'program', active: boolean, start?: string, ageGroupIds: Id[], childCount: number | null | '', place: string, placeRoomId: Id | null, displayOrder?: undefined }} ProgramPlace
+ *   (its childCount '' only on Windows, as Program's)
  * @typedef {RoomPlace | ProgramPlace} Place a room, or a special program standing in as one
  * @typedef {{ id?: Id, name?: unknown, kind?: string, start?: string, displayOrder?: number | null }} PlaceLike anything sorted as a place (a blank order sorts as 0)
  * @typedef {PlannedPlace | Frozen<PlannedPlace>} Planned a day's plan entry

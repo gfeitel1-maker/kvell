@@ -14,6 +14,23 @@
 //!
 //! The rules are worked out afresh on every question: nothing is kept between questions. Keeping a day's
 //! plan for a data set, as the screens need, is the caller's (the doorway, kvellRules).
+//!
+//! The shared words (D178), which carry to any kind of program Kvell may plan later:
+//! - **Staff**: anyone Kvell puts in a place. In early childhood a teacher of any role; the code keeps
+//!   "teacher" where the records do (`plan::Teacher`, records' `teachers`).
+//! - **Place**: where staff are put and the need judged: a room, or a special program running that day
+//!   (`cover_place_id`, R29; the plan's `JudgedPlace`s; a teacher's `Whereabouts` in each slot).
+//! - **Usual schedule**: someone's usual places and times, repeating, made of usual blocks (D48;
+//!   `usualBlocks`, `repeat_of`, `block_applies_on`, `plan::UsualBlock`). A **shift** is one stretch of
+//!   a day, usual blocks joined where they meet (D174; `plan::shifts`).
+//! - **Need**: how many staff a place needs in each 5-minute slot: a number set on the place
+//!   (`staffNeeded`), or its children by ratio (`early_childhood::ratio_need`). Fewer present than the
+//!   need is **under** (D22).
+//! - **Early childhood**: the first set of rules, its own in `early_childhood.rs`: what a ratio may be,
+//!   the need by ratio (nap included) and who counts as a lead.
+//!
+//! A **location** is one center (D119); **qualification** stays Greg's word for what someone is
+//! qualified for apart from role (D74), which nothing here reads yet.
 
 mod cover;
 mod dates;

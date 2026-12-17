@@ -156,7 +156,7 @@ impl Whereabouts {
             usual: None,
         }
     }
-    fn room(place_id: Value) -> Whereabouts {
+    fn in_place(place_id: Value) -> Whereabouts {
         Whereabouts {
             place_id,
             ..Whereabouts::of(WhereKind::Room)
@@ -265,14 +265,14 @@ pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work
         for i in 0..ctx.rooms.len() {
             if ctx.rooms[i].active {
                 let t = tally.get(&ctx.rooms[i].id).cloned().unwrap_or_default();
-                places.push(assess_room(&mut ctx, i, t)?);
+                places.push(judge_room(&mut ctx, i, t)?);
             }
         }
     }
     // R27: each special program running that day comes after the rooms.
     for i in 0..ctx.running.len() {
         let t = tally.get(&ctx.running[i].id).cloned().unwrap_or_default();
-        places.push(assess_program(&mut ctx, i, t));
+        places.push(judge_program(&mut ctx, i, t));
     }
     not_needed_covers(&mut ctx, &places, &whereabouts)?;
     let hours = if ctx.closed {
@@ -286,7 +286,7 @@ pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work
     };
     let mut public = Vec::with_capacity(places.len());
     for r in &places {
-        public.push(public_room(r, &ctx)?);
+        public.push(public_place(r, &ctx)?);
     }
     let segments: Vec<Vec<Segment>> = whereabouts.iter().map(|slots| segments_of(slots)).collect();
     let mut teachers = Vec::with_capacity(ctx.teachers.len());
@@ -1785,7 +1785,7 @@ fn room_place(
     record_kind: &str,
 ) -> Whereabouts {
     if records.len() == 1 {
-        return Whereabouts::room(records[0].1.clone());
+        return Whereabouts::in_place(records[0].1.clone());
     }
     let mut room_ids = KeySet::new();
     for r in records {
@@ -1813,7 +1813,7 @@ fn room_place(
         };
     }
     ctx.slot_problems.push(base("duplicate"));
-    Whereabouts::room(room_ids.values()[0].clone())
+    Whereabouts::in_place(room_ids.values()[0].clone())
 }
 
 fn without_slot(p: &Value) -> Value {
@@ -1925,7 +1925,7 @@ fn tally_places(ctx: &Ctx, whereabouts: &[Vec<Whereabouts>]) -> KeyMap<Tally> {
     tally
 }
 
-fn assess_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<JudgedPlace> {
+fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<JudgedPlace> {
     let room = ctx.rooms[i].rec.clone();
     let id = ctx.rooms[i].id.clone();
     let ids_value = room.get("ageGroupIds").or_else(list(vec![]));
@@ -2051,7 +2051,7 @@ fn assess_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<JudgedPlace> {
 }
 
 /// R28: what a special program needs while it runs.
-fn assess_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlace {
+fn judge_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlace {
     let entry = ctx.running[e].clone();
     let p = entry.program.clone();
     let staff = read_count(&p.get("staffNeeded"));
@@ -2127,9 +2127,9 @@ fn not_needed_covers(
     places: &[JudgedPlace],
     whereabouts: &[Vec<Whereabouts>],
 ) -> Answer<()> {
-    let mut by_room: KeyMap<usize> = KeyMap::new();
+    let mut by_place: KeyMap<usize> = KeyMap::new();
     for (i, r) in places.iter().enumerate() {
-        by_room.set(r.id.clone(), i);
+        by_place.set(r.id.clone(), i);
     }
     // Covers already called not needed are counted as gone, so two covers only needed together aren't both flagged.
     let mut gone: KeyMap<(Vec<i32>, Vec<i32>)> = KeyMap::new();
@@ -2143,7 +2143,7 @@ fn not_needed_covers(
             if !place.cover_id.truthy() {
                 continue;
             }
-            let r = &places[*by_room
+            let r = &places[*by_place
                 .get(&place.place_id)
                 .ok_or_else(|| Thrown::type_error("a cover's place that isn't planned"))?];
             let Some(need) = r.required[i] else { continue };
@@ -2241,7 +2241,7 @@ struct Slot {
     fine: Value,
 }
 
-fn public_room(r: &JudgedPlace, ctx: &Ctx) -> Answer<Value> {
+fn public_place(r: &JudgedPlace, ctx: &Ctx) -> Answer<Value> {
     let hours = ctx.hours_for(&r.id);
     let fine = fine_slots(ctx, &r.id, hours)?;
     // A slot is marked fine only where the room would otherwise be under.

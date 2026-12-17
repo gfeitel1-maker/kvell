@@ -165,3 +165,83 @@ test('the answers the screens read are typed with the fields the rules in Rust r
     const counts = Object.fromEntries(['DayPlan', 'PlannedPlace', 'NeedAt', 'StaffingAt', 'ShortAt', 'PlannedTeacher', 'Segment', 'Problem', 'CoverOption', 'Fact', 'Effect', 'StandInOption'].map((k) => [k, (seen[k] ?? []).length > 0]));
     expect(Object.values(counts).every(Boolean) ? 'each seen' : counts).toBe('each seen');
 }, 60000);
+
+/**
+ * Every shape in core/types/kvell.d.ts, interface or type alias, with each field's type as written:
+ * an alias `Omit<Base, 'a' | 'b'> & { … }` takes Base's fields but those, then its own. Also the plain
+ * aliases (`type TimeRead = TimeText | number | null`), by name, as their type text.
+ */
+function shapes() {
+    const text = read('core', 'types', 'kvell.d.ts');
+    const own = (body = '') => [...body.matchAll(/^ {4}(\w+)(\??): ([^;]+);/gm)].map(([, name, optional, type]) => ({ name, optional: optional === '?', type }));
+    const raw = {};
+    const aliases = {};
+    for (const m of text.matchAll(/^export interface (\w+)(?: extends ([\w, ]+))? \{\n([\s\S]*?)^\}/gm)) raw[m[1]] = { parents: m[2] ? m[2].split(',').map((p) => p.trim()) : [], omit: [], fields: own(m[3]) };
+    for (const m of text.matchAll(/^export type (\w+) = (?:Omit<(\w+), ([^>]+)>)?(?: & )?(?:\{\n([\s\S]*?)^\})?;/gm)) {
+        raw[m[1]] = { parents: m[2] ? [m[2]] : [], omit: m[3] ? [...m[3].matchAll(/'(\w+)'/g)].map((x) => x[1]) : [], fields: own(m[4]) };
+    }
+    for (const m of text.matchAll(/^export type (\w+) = ([^{;<\n]+);$/gm)) aliases[m[1]] = m[2];
+    const all = (name) => {
+        const mine = raw[name].fields;
+        const inherited = raw[name].parents.flatMap(all).filter((f) => !raw[name].omit.includes(f.name) && !mine.some((g) => g.name === f.name));
+        return [...inherited, ...mine];
+    };
+    return { types: Object.fromEntries(Object.keys(raw).map((name) => [name, all(name)])), aliases };
+}
+
+/** A value's kind, as a field's type names it: number, string, boolean, null, list, object, or missing. */
+const kindOf = (v) => (v === undefined ? 'missing' : v === null ? 'null' : Array.isArray(v) ? 'list' : typeof v);
+
+test('kvellRecords.toCenterData is typed with exactly the fields it gives, of the kinds it gives them (CenterData, follow-up 23)', () => {
+    const { toCenterData } = require('c/kvellRecords');
+    const { recordsOf } = require('../core/preview/asRecords.js');
+    const { exampleCenter } = require('../core/preview/centers/index.js');
+    const { programCenter } = require('../core/preview/testCenters.js');
+    const { types, aliases } = shapes();
+    const unread = new Set(); // type text this can't read: it fails the test, so no field goes unchecked
+    /** The kinds a field's type text allows, its aliases opened. */
+    const allowed = (type, optional) => {
+        const kinds = new Set(optional ? ['missing'] : []);
+        for (const part of type.split('|').map((t) => t.trim())) {
+            if (aliases[part]) for (const k of allowed(aliases[part], false)) kinds.add(k);
+            else if (/\[\]$/.test(part)) kinds.add('list');
+            else if (part === 'null') kinds.add('null');
+            else if (part === 'number') kinds.add('number');
+            else if (part === 'boolean' || part === 'true' || part === 'false') kinds.add('boolean');
+            else if (/^(string|Id|DateText|TimeText|BlockKind|Role|'[^']*')$/.test(part)) kinds.add('string');
+            else if (types[part] || /^Record</.test(part)) kinds.add('object');
+            else unread.add(part);
+        }
+        return kinds;
+    };
+    const seen = {}; // shape -> the objects given of that shape
+    const drift = [];
+    const walk = (type, objects) => {
+        (seen[type] ??= []).push(...objects);
+        const fields = types[type];
+        const names = new Set(fields.map((f) => f.name));
+        for (const k of new Set(objects.flatMap((o) => Object.keys(o)))) if (!names.has(k)) drift.push(`${type}.${k}: given, not declared`);
+        for (const f of fields) {
+            const ok = allowed(f.type, f.optional);
+            for (const kind of new Set(objects.map((o) => kindOf(o[f.name])))) if (!ok.has(kind)) drift.push(`${type}.${f.name}: given as ${kind}, typed ${f.optional ? '?' : ''}${f.type}`);
+            const inner = /^(\w+)(\[\])?$/.exec(f.type);
+            if (inner && types[inner[1]]) walk(inner[1], objects.flatMap((o) => (inner[2] ? o[f.name] ?? [] : o[f.name] ? [o[f.name]] : [])));
+        }
+    };
+    // Every example center, as Salesforce's lists and as Windows' memoryDoor keeps them (a blank count as
+    // ''), and the two lists none of them hold, with every field filled.
+    const extra = {
+        overrides: [{ Id: 'o1', Room__c: 'r1', Date__c: '2026-12-07', Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z', Note__c: 'Fine', CreatedBy: { FirstName: 'Dana' }, CreatedById: 'u1', CreatedDate: '2026-12-06T10:00:00.000Z' }],
+        calendarEvents: [{ Id: 'e1', Name: 'Winter break', Event_Key__c: 'uid:a', First_Day__c: '2026-12-21', Last_Day__c: '2026-12-25', Event_Print__c: 'p', Dates_Print__c: 'd' }]
+    };
+    const centers = [...['demo', 'small', 'split', 'messy'].map((k) => exampleCenter(k)), programCenter()];
+    const windows = (lists) => ({ ...lists, programs: (lists.programs ?? []).map((p) => ({ ...p, Child_Count__c: p.Child_Count__c ?? '', Staff_Needed__c: p.Staff_Needed__c ?? '' })) });
+    const given = centers.flatMap((data) => [recordsOf(data), windows(recordsOf(data))]).map((lists) => toCenterData({ ...lists, ...extra }));
+    walk('CenterData', given);
+    expect([...unread]).toEqual([]);
+    expect(drift).toEqual([]);
+    // Every list was seen with records in it, so each comparison meant something.
+    const lists = types.CenterData.filter((f) => /\[\]$/.test(f.type)).map((f) => f.name);
+    expect(lists.filter((l) => !given.some((d) => d[l].length > 0))).toEqual([]);
+    expect(['SpecialDayRead', 'ProgramRead', 'OverrideRead', 'CalendarEventRead', 'RoomAgeGroupLink', 'SpecialDayRoomLink'].filter((t) => !(seen[t]?.length > 0))).toEqual([]);
+});
