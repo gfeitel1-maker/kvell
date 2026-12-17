@@ -145,7 +145,7 @@ public with sharing class KvellDoor {
             else throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
             // IMPORT-15: what an import's row made or changed keeps the file and row it came from.
             if (step.get('from') instanceof String) {
-                for (Integer i = already; i < touched.size(); i++) touched[i].put('from', ((String) step.get('from')).abbreviate(200));
+                for (Integer i = already; i < touched.size(); i++) touched[i].put('from', KvellText.shorten((String) step.get('from'), 200));
             }
         }
         touched.addAll(doTogether(together, seen, made));
@@ -766,7 +766,7 @@ public with sharing class KvellDoor {
         }
         for (Integer i = 0; i < steps.size(); i++) {
             if (steps[i].get('from') instanceof String) {
-                for (Map<String, Object> e : each[i]) e.put('from', ((String) steps[i].get('from')).abbreviate(200));
+                for (Map<String, Object> e : each[i]) e.put('from', KvellText.shorten((String) steps[i].get('from'), 200));
             }
             out.addAll(each[i]);
         }

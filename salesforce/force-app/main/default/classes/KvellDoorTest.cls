@@ -982,6 +982,23 @@ private class KvellDoorTest {
         Assert.areEqual(8, room('Toddlers 1').Child_Count__c);
     }
 
+    // IMPORT-15 SHOW-178: a row's long file name is cut by whole characters, so what is kept is never half an emoji.
+    @IsTest
+    static void anImportsLongFileNameIsCutWithoutSplittingAnEmoji() {
+        User dana = admin('Dana');
+        String seed = '\uD83C\uDF31';
+        String row = 'x' + seed.repeat(250);
+        Map<String, Object> change = roomChange(room('Toddlers 1').Id, 9, fresh());
+        ((Map<String, Object>) ((List<Object>) change.get('steps'))[0]).put('from', row);
+        System.runAs(dana) {
+            Map<String, Object> made = send(change);
+            Assert.areEqual(true, made.get('ok'), 'Refused: ' + made.get('message'));
+        }
+        Kvell_Change__c kept = [SELECT Records__c FROM Kvell_Change__c ORDER BY CreatedDate DESC, Id DESC LIMIT 1];
+        Map<String, Object> record = (Map<String, Object>) ((List<Object>) JSON.deserializeUntyped(kept.Records__c))[0];
+        Assert.areEqual('x' + seed.repeat(196) + '...', record.get('from'), '200 characters, never half an emoji');
+    }
+
     // IMPORT-11: the most records an import sends at once (kvellImport's MOST_AT_ONCE), each a room with its age groups, is one save Salesforce takes.
     @IsTest
     static void aSaveOfFortyRoomsWithTheirAgeGroupsFits() {
