@@ -312,6 +312,7 @@
         "core/screens/lwc/kvellRecords/kvellRecords.js",
         "core/screens/lwc/kvellCalendar/kvellCalendar.js",
         "core/screens/lwc/kvellCalendarFile/kvellCalendarFile.js",
+        "core/screens/lwc/kvellCalendarFileDrop/kvellCalendarFileDrop.js",
         "core/screens/lwc/kvellCalendarPlan/kvellCalendarPlan.js"
     ]
 }
