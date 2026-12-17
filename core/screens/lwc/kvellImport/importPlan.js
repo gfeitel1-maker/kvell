@@ -1800,7 +1800,10 @@ function rosterRoom(ctx, r, name) {
         return { skip: true };
     }
     if (answer !== 'new') {
-        // Any other answer is one of the rooms offered.
+        // Meant to be one of the rooms offered, but not always: follow-up 30. The question is asked once, while
+        // `others` is worked out again on each row, so a room the file adds later can push the room chosen out of
+        // the three closest; then find gives undefined, which this cast hides, and refOf throws. Left as it is
+        // here (a typing batch changes no code); fixed in its own pull request.
         const x = /** @type {Ref} */ (others.find((o) => `is:${o.id ?? nameKey(o.name)}` === answer));
         ctx.roomAlias.set(key, x);
         return { ref: refOf(x), hours: hoursOf(x) };
@@ -1843,7 +1846,9 @@ function heldBlock(b) {
  * @returns {number | null}
  */
 function dayOf(b) {
-    // Any other block has its weekday (Salesforce's Weekday_Needed), read as a number, or null when it isn't one.
+    // Any other block has its weekday. In Salesforce the Weekday picklist and the Weekday_Needed rule keep it one of
+    // the seven days, so kvellRecords' weekdayNumber gives a number; it passes text it doesn't know through as it is,
+    // so a weekday that isn't a day can arrive as text, which this cast doesn't say (it then matches no day here).
     return b.repeats === 'dates' ? null : /** @type {number | null} */ (b.weekday);
 }
 
