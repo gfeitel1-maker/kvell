@@ -140,6 +140,22 @@ describe('IMPORT-1 Kvell reads an Excel workbook in the browser, with no outside
         expect(await readXlsx(plain)).toEqual([{ name: 'S', rows: [[1]] }]);
     });
 
+    test('IMPORT-1 only XML\'s five named characters are read as escapes: any other name stays as written', async () => {
+        const rows = '<row r="1"><c r="A1" t="inlineStr"><is><t>&amp;constructor; &constructor; &toString; &__proto__; &hasOwnProperty; &lt;&gt;&quot;&apos;</t></is></c></row>';
+        const [sheet] = await readXlsx(excelWorkbook({ sheets: [{ name: 'S', xml: sheetXml(rows) }] }), { inflate });
+        expect(sheet.rows).toEqual([['&constructor; &constructor; &toString; &__proto__; &hasOwnProperty; <>"\'']]);
+    });
+
+    test('IMPORT-1 a sheet without its link (r:id) is not read, even beside a link without an Id', async () => {
+        const plain = zip({
+            'xl/workbook.xml': `<workbook ${NS}><sheets><sheet name="Linked" r:id="rId1"/><sheet name="Unlinked"/></sheets></workbook>`,
+            'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Type="worksheet" Target="worksheets/s.xml"/><Relationship Type="worksheet" Target="worksheets/t.xml"/></Relationships>',
+            'xl/worksheets/s.xml': sheetXml('<row r="1"><c r="A1"><v>1</v></c></row>'),
+            'xl/worksheets/t.xml': sheetXml('<row r="1"><c r="A1"><v>2</v></c></row>')
+        }, { stored: ['xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/worksheets/s.xml', 'xl/worksheets/t.xml'] });
+        expect(await readXlsx(plain)).toEqual([{ name: 'Linked', rows: [[1]] }]);
+    });
+
     test('IMPORT-1 the browser\'s DecompressionStream unzips by default', async () => {
         // jsdom has none, so stand one in with the same shape: write the bytes, read them unzipped.
         global.DecompressionStream = class {

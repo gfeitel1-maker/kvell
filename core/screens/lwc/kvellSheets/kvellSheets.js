@@ -303,9 +303,8 @@ function unescapeXml(text) {
     return text
         .replace(/_x([0-9A-Fa-f]{4})_/g, (m, hex) => String.fromCharCode(parseInt(hex, 16)))
         .replace(/&(#[xX][0-9a-fA-F]+|#\d+|\w+);/g, (m, e) => {
-            // Looked up as a plain object: a name it doesn't hold stays as written, but a name every object
-            // has (constructor, toString, ...) finds that instead (follow-up 19).
-            if (e[0] !== '#') return /** @type {Record<string, string>} */ (ENTITIES)[e] ?? m;
+            // Only XML's five named characters; any other name (constructor, toString) stays as written.
+            if (e[0] !== '#') return Object.hasOwn(ENTITIES, e) ? /** @type {Record<string, string>} */ (ENTITIES)[e] : m;
             return String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
         });
 }
@@ -469,7 +468,7 @@ async function text(files, name) {
  */
 async function relationships(files, part) {
     const xml = (await text(files, relsPath(part))) ?? '';
-    // A relationship without an Id is filed under "undefined", where a sheet without an r:id then finds it (readXlsx).
+    // A relationship without an Id is filed under "undefined"; only a sheet whose r:id is that very text would find it (readXlsx).
     return Object.fromEntries(elements(xml, 'Relationship').map((r) => [/** @type {string} */ (r.attrs.Id), { target: resolvePath(part, r.attrs.Target ?? ''), type: r.attrs.Type ?? '' }]));
 }
 
@@ -494,8 +493,8 @@ export async function readXlsx(bytes, options = {}) {
     /** @type {Sheet[]} */
     const sheets = [];
     for (const sheet of elements(workbook, 'sheet')) {
-        // A missing r:id is looked up as "undefined", which finds a relationship without an Id if there is one (relationships).
-        const target = rels[/** @type {string} */ (sheet.attrs['r:id'])]?.target;
+        // A sheet without its link is not read, even beside a link without an Id.
+        const target = sheet.attrs['r:id'] === undefined ? undefined : rels[sheet.attrs['r:id']]?.target;
          
         const xml = target ? await text(files, target) : null;
         if (xml === null) continue; // a chart sheet or a sheet that isn't there: nothing to read
