@@ -576,11 +576,8 @@ export function problemWords(stretch, planned, words) {
 // ---------- removing a cover ----------
 
 /**
- * What is said once a cover's removal is answered (ACT-18), in the center's words: who no longer
- * covers which room and when, or that it wasn't removed and why, in the refusal's own words.
- * `on` names the day (" on Tuesday, December 8") or is empty for the day shown.
- */
-/** ACT-77 (D163): what a stand-in taken out says: "Took Sam Example out of Ana Example's place on Mon, Dec 7." * @param {{ teacher: string, absent: string, on?: string }} who
+ * ACT-77 (D163): what a stand-in taken out says: "Took Sam Example out of Ana Example's place on Mon, Dec 7."
+ * @param {{ teacher: string, absent: string, on?: string }} who
  * @param {SaveAnswer} answer
  * @returns {string}
  */
@@ -590,6 +587,9 @@ export function takenOutText({ teacher, absent, on = '' }, answer) {
 }
 
 /**
+ * What is said once a cover's removal is answered (ACT-18), in the center's words: who no longer
+ * covers which room and when, or that it wasn't removed and why, in the refusal's own words.
+ * `on` names the day (" on Tuesday, December 8") or is empty for the day shown.
  * @param {{ teacher: string, room: string, on?: string, start: unknown, end: unknown }} cover
  * @param {SaveAnswer} answer
  * @param {CenterWords} [words]
