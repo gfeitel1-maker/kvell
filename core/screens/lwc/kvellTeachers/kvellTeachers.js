@@ -1792,14 +1792,16 @@ function channelView(draft, center, words) {
     const chosen = draft.preferredChannel ?? '';
     // Every channel Kvell sends by (BUILT_CHANNELS, so the default too) is named. A teacher's own is
     // named too on Salesforce, where it is a restricted list (Salesforce Email, Outlook, Vonage, Teams,
-    // Copy, read by kvellRecords), so `?? chosen` is never used there. The memory door (Windows,
-    // Cloudflare) stores any value, kept to the list only by Kvell's own paths, so there it can be
-    // (follow-up 42) (the casts).
+    // Copy, read by kvellRecords). The memory door (Windows, Cloudflare) stores any value, kept to the
+    // list only by Kvell's own paths, so there one may not be: it shows as it is. Only the list's own
+    // names are looked up, so one like `constructor` shows as it is too (TEACH-25, follow-up 42) (the cast).
+    /** @type {(c: string) => string} */
+    const nameOf = (c) => (Object.hasOwn(CHANNEL_NAMES, c) ? /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c] : c);
     const channels = [
-        { key: 'default', value: '', label: `The center's default (${/** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[fallback]})`, selected: !chosen },
-        ...set.map((c) => ({ key: c, value: c, label: /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c] ?? c, selected: chosen === c }))
+        { key: 'default', value: '', label: `The center's default (${nameOf(fallback)})`, selected: !chosen },
+        ...set.map((c) => ({ key: c, value: c, label: nameOf(c), selected: chosen === c }))
     ];
-    if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${/** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[chosen] ?? chosen} (not set up)`, selected: true });
+    if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${nameOf(chosen)} (not set up)`, selected: true });
     // TEACH-25: said only when it applies: the channel their messages would actually go by (their own
     // when the center has it set up, otherwise the default, MSG-4) is email, and there is no address.
     const byEmail = (set.includes(chosen) ? chosen : fallback) === 'email';

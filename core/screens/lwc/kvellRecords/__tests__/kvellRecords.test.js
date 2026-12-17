@@ -208,6 +208,20 @@ describe('DATA-9 messages to teachers and the center\'s channels are read and wr
         expect(toRecordFields('message', { id: 'm1', status: 'discarded', kind: 'update', result: null, sentBy: 'never written' }).fields).toEqual({ Id: 'm1', Status__c: 'Discarded', Kind__c: 'Update', Result__c: null });
         expect(toRecordFields('message', { status: 'held', channel: 'fax' }).fields).toEqual({ Status__c: 'held', Channel__c: 'fax' });
     });
+
+    test('DATA-9 a channel named like something every object has stays as it is, read or written (follow-up 42)', () => {
+        const raw = records();
+        raw.centers[0].Channels__c = 'Copy;constructor;toString';
+        raw.centers[0].Default_Channel__c = '__proto__';
+        raw.teachers[0].Preferred_Channel__c = 'constructor';
+        raw.messages = [{ Id: 'm1', Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'valueOf' }];
+        const data = toCenterData(raw);
+        expect([data.center.channels, data.center.defaultChannel, data.teachers[0].preferredChannel, data.messages[0].channel])
+            .toEqual([['copy', 'constructor', 'toString'], '__proto__', 'constructor', 'valueOf']);
+        expect(toRecordFields('center', { channels: ['copy', 'constructor'], defaultChannel: 'toString' }).fields).toEqual({ Channels__c: 'Copy;constructor', Default_Channel__c: 'toString' });
+        expect(toRecordFields('teacher', { preferredChannel: 'constructor' }).fields).toEqual({ Preferred_Channel__c: 'constructor' });
+        expect(toRecordFields('message', { channel: 'hasOwnProperty' }).fields).toEqual({ Channel__c: 'hasOwnProperty' });
+    });
 });
 
 describe('LEAVE-9 the admin\'s check of a request is kept on the record', () => {

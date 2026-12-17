@@ -49,6 +49,9 @@ const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Re
 // Messages to teachers (R18, R19): the channel picklists' values, and a message's status and kind.
 /** @type {Record<string, string>} */
 const CHANNELS = { 'Salesforce Email': 'email', Copy: 'copy', Outlook: 'outlook', Vonage: 'vonage', Teams: 'teams' };
+// A channel is looked up only by the table's own names, so one like `constructor` stays as it is (DATA-9, follow-up 42).
+/** @type {(c: string) => string} */
+const channelKey = (c) => (Object.hasOwn(CHANNELS, c) ? CHANNELS[c] : c);
 /** @type {Record<string, string>} */
 const MESSAGE_STATUSES = { Draft: 'draft', Sent: 'sent', Failed: 'failed', Discarded: 'discarded' };
 /** @type {Record<string, string>} */
@@ -84,8 +87,8 @@ export function toCenterData(raw = {}) {
             openWeekdays: center.Open_Weekdays__c ? center.Open_Weekdays__c.split(';').map(weekdayNumber) : undefined,
             timeZone: center.Time_Zone__c,
             // How the center sends messages to teachers (D29, R19), and the one used when a teacher's own isn't set up.
-            channels: center.Channels__c ? center.Channels__c.split(';').map((/** @type {string} */ c) => CHANNELS[c] ?? c) : [],
-            defaultChannel: CHANNELS[center.Default_Channel__c] ?? center.Default_Channel__c ?? null,
+            channels: center.Channels__c ? center.Channels__c.split(';').map(channelKey) : [],
+            defaultChannel: channelKey(center.Default_Channel__c) ?? null,
             // Kvell's own email address, typed in Setup, so Time off can show where to forward (ACCESS-36, LEAVE-61).
             kvellEmail: center.Kvell_Email__c,
             // The items of the first setup marked done on Today, which have moved to Setup (SETUP-106).
@@ -135,7 +138,7 @@ export function toCenterData(raw = {}) {
             qualifiedLead: Boolean(t.Qualified_As_Lead__c),
             email: t.Email__c,
             mobile: t.Mobile__c,
-            preferredChannel: CHANNELS[t.Preferred_Channel__c] ?? t.Preferred_Channel__c ?? null
+            preferredChannel: channelKey(t.Preferred_Channel__c) ?? null
         })),
         usualBlocks: list('usualBlocks').map((b) => ({
             id: b.Id,
@@ -244,7 +247,7 @@ export function toCenterData(raw = {}) {
             kvellText: m.Kvell_Text__c ?? '',
             before: m.Before__c ?? '',
             status: MESSAGE_STATUSES[m.Status__c] ?? m.Status__c,
-            channel: CHANNELS[m.Channel__c] ?? m.Channel__c ?? null,
+            channel: channelKey(m.Channel__c) ?? null,
             kind: MESSAGE_KINDS[m.Kind__c] ?? m.Kind__c ?? 'new',
             edited: m.Edited__c === true,
             // Who saved their own text, so To send can name them when two admins work (MSG-31).
@@ -361,7 +364,7 @@ const MESSAGE_STATUS_NAMES = invert(MESSAGE_STATUSES);
 const MESSAGE_KIND_NAMES = invert(MESSAGE_KINDS);
 const TEMPLATE_KIND_NAMES = invert(TEMPLATE_KINDS);
 /** @type {(c: string) => string} */
-const channelName = (c) => CHANNEL_NAMES[c] ?? c;
+const channelName = (c) => (Object.hasOwn(CHANNEL_NAMES, c) ? CHANNEL_NAMES[c] : c);
 
 /**
  * "HH:MM" as a Salesforce Time value; blank clears it.
