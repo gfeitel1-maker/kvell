@@ -119,7 +119,8 @@ fn utc_day(date: &Value) -> Option<i64> {
     if !(y.is_finite() && m.is_finite() && d.is_finite()) {
         return None;
     }
-    let (y, month, d) = (y.trunc(), m.trunc() - 1.0, d.trunc());
+    // As Date.UTC(y, m - 1, d): the month is cut to whole after the 1 is taken off.
+    let (y, month, d) = (y.trunc(), (m - 1.0).trunc(), d.trunc());
     let y = if (0.0..=99.0).contains(&y) {
         1900.0 + y
     } else {
@@ -651,6 +652,11 @@ mod tests {
         assert_eq!(words("2026-13-01"), Ok("Fri, Jan 1".into()));
         assert_eq!(words("2026-12-32"), Ok("Fri, Jan 1".into()));
         assert_eq!(words("2026-0x1-07"), Ok("Wed, Jan 7".into()));
+        assert_eq!(words("2026-0.5-07"), Ok("Wed, Jan 7".into()));
+        assert_eq!(words("2026-1.5-07"), Ok("Wed, Jan 7".into()));
+        assert_eq!(words("2026-12-7.9"), Ok("Mon, Dec 7".into()));
+        assert_eq!(words("0.5-12-07"), Ok("Fri, Dec 7".into()));
+        assert_eq!(words("-0.5-12-07"), Ok("Fri, Jan 12".into()));
         assert_eq!(words(" 2026 - 12 - 08 "), Ok("Tue, Dec 8".into()));
         // Date.UTC reads years 0 to 99 as 1900 to 1999: "0026" is 1926, and "-2026-12-07" is year 0 (1900), month 2026.
         assert_eq!(words("0026-12-07"), Ok("Tue, Dec 7".into()));
