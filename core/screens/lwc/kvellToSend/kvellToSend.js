@@ -953,10 +953,10 @@ export default class KvellToSend extends LightningElement {
         const id = event.currentTarget.dataset.id;
         const m = this.messages.find((x) => x.id === id);
         if ((!this.route(m).canEmail && m.channel === 'email') || m.changedSinceEdit) {
-            // It would fail the same way: open it, where it can be copied instead.
-            this.chosenId = id;
+            // It would fail the same way: open it, where it can be copied instead, as choosing it does, so
+            // its own text is in the box and the one open before is left as on choosing another (MSG-14).
+            this.openMessage(id);
             this.status = m.changedSinceEdit ? this.chooseFirstText : this.route(m).problem;
-            this.focusAfter = '[data-panel-title]';
             return;
         }
         this.send([id], `Sending the ${word('message', this.words)} to ${this.nameOf(m)} again…`);

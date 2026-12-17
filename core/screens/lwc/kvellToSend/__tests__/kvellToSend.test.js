@@ -675,6 +675,36 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
         expect($('[data-panel="message"]')).toBeNull();
     });
 
+    test('Retry that opens a message instead opens its own text, as choosing it does, with nothing open before', async () => {
+        const data = standard();
+        data.messages.push(msg('m8', 't-ben', { status: 'failed', sentAt: '2026-12-05T10:00:00.000Z', result: '' }));
+        const el = render(data);
+        const sent = saves(el);
+        await click(el, '[data-section="history"]');
+        await click(el, '.history-row .retry[data-id="m8"]');
+        expect(sent()).toEqual([]);
+        expect(text($('[data-panel-title]'))).toBe('Ben Sample');
+        expect($('textarea[data-field="body"]').value).toBe('Hi t-ben');
+        await typeText('Hi Ben, new words');
+        expect(sent()).toMatchObject([{ type: 'saveRecord', kind: 'message', record: { id: 'm8', body: 'Hi Ben, new words', edited: true } }]);
+    });
+
+    test('Retry that opens a message instead leaves the one open as choosing another does: its text saved, never shown or saved as the new one\'s', async () => {
+        const data = standard();
+        data.messages.push(msg('m8', 't-ben', { status: 'failed', sentAt: '2026-12-05T10:00:00.000Z', result: '' }));
+        const el = render(data);
+        const sent = saves(el);
+        await click(el, '[data-section="history"]');
+        await choose(el, 'm6');
+        await typeText('Hi Dov, my words', false);
+        await click(el, '.history-row .retry[data-id="m8"]');
+        expect(sent()).toMatchObject([{ type: 'saveRecord', kind: 'message', record: { id: 'm6', body: 'Hi Dov, my words' } }]);
+        expect(text($('[data-panel-title]'))).toBe('Ben Sample');
+        expect($('textarea[data-field="body"]').value).toBe('Hi t-ben');
+        await typeText('Edited');
+        expect(sent().slice(1)).toMatchObject([{ type: 'saveRecord', kind: 'message', record: { id: 'm8', body: 'Edited' } }]);
+    });
+
     test('a time zone the browser doesn\'t know still shows when; what was given can be read back', async () => {
         const data = centerWith([msg('m5', 't-ana', { status: 'sent', sentAt: '2026-12-06T21:05:00.000Z' })], { timeZone: 'Nowhere/Else' });
         const el = render(data);
