@@ -1,3 +1,4 @@
+// @ts-check
 import { LightningElement, api } from 'lwc';
 import { specialDayDates } from 'c/kvellRules';
 import { readCalendarFile, fileKind } from 'c/kvellCalendarFile';
@@ -7,14 +8,46 @@ import { nameList } from 'c/kvellCalendarRules';
 import { handOff } from 'c/kvellAutosave';
 import { keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, failedWords, send, settle, waiting } from 'c/kvellSaveTracker';
+/** @import { Id, DateText, TimeText } from 'kvell/types' */
+/** @import { Added, CalendarData, DayRecord, Edit, Kind } from 'c/kvellCalendarPlan' */
+/** @import { CalendarEvent } from 'c/kvellCalendarFile' */
+/** @import { Sheet } from 'c/kvellSheets' */
+/** @import { Answer, Saves, Settled } from 'c/kvellSaveTracker' */
+
+/**
+ * @typedef {{ name: string, text?: string, sheets?: Sheet[] }} DroppedFile a file dropped in: its text (.ics) or its sheets (.xlsx, .csv)
+ * @typedef {{ file: DroppedFile, edits?: Record<string, Edit>, ticks?: Record<string, boolean> }} HeldFile
+ *   a file read and not added, held while the admin is away, with their changes to it
+ * @typedef {{ key: string, name: string, when: string, times: string, kind: Kind, time: TimeText | null, edited: boolean,
+ *   problem: string | null, guess: string, facts: string, adds: DateText[], records: DayRecord[], group?: 'new' | 'changed' | 'gone',
+ *   was?: string, removes?: Id[], markKey?: string, ticked?: boolean, ready?: boolean }} PlanRow
+ *   an event's row as kvellCalendarPlan's importPlan gives it (a calendar imported again adds its group, what it was, what it
+ *   removes, and whether it is ticked and ready)
+ * @typedef {PlanRow & { gone: boolean, tickLabel: string, kinds: { value: string, label: string, selected: boolean }[],
+ *   hasTime: boolean, timeLabel: string, kindId: string, said: string, saidId: string, className: string }} ShownRow
+ *   an event's row as the table shows it (importRow)
+ * @typedef {Omit<ReturnType<typeof importPlan>, 'rows'> & { events: CalendarEvent[], problem: null, rows: ShownRow[] }} PlanView
+ *   a file's events read for the school year shown, with the plan for them
+ * @typedef {{ events: CalendarEvent[], rows: ShownRow[], problem: string | null }} NoPlan no file, or one that can't be read
+ * @typedef {{ title: string, again?: boolean, rows: ShownRow[], groups: { group: string, heading: string, rows: ShownRow[] }[],
+ *   hasRows: boolean, notes: { key: string, text: string }[], days: number, ready?: ShownRow[], addLabel: string, askText: string,
+ *   yesLabel: string, nothing: boolean, needTime: string }} Review the list as the card shows it
+ * @typedef {{ newDays: DayRecord[], matches: (data: CalendarData) => boolean, done: () => void, failed: (why: string) => void }} Sent
+ *   what the file's days, sent, need back when answered
+ */
 
 const CHOOSE_FILE = '[data-action="choose-file"]'; // the box's Choose a file, or the list's Choose another file
 export const FILE_KEY = 'calendar:file'; // a school-calendar file read and not added, held while the admin is away
 const FILE_MAX = 2 * 1024 * 1024; // a school's calendar is a few kilobytes; anything this big is something else
 
+/** @type {(n: number, one: string, many: string) => string} */
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** @type {(text: string) => string} */
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-/** ["add 2 days", "change 1 event"] as "add 2 days and change 1 event". */
+/**
+ * ["add 2 days", "change 1 event"] as "add 2 days and change 1 event".
+ * @type {(parts: string[]) => string}
+ */
 const andList = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '');
 // D158 (SETUP-152): a calendar imported again is listed in three groups, each headed by its name.
 const GROUPS = [
@@ -23,27 +56,43 @@ const GROUPS = [
     { group: 'gone', name: 'No longer in the file', tick: 'Remove' }
 ];
 
-/** "2 rows have no readable date (rows 4 and 9).": row numbers as in the file. */
+/**
+ * "2 rows have no readable date (rows 4 and 9).": row numbers as in the file.
+ * @param {number[]} numbers
+ * @returns {string}
+ */
 function unreadRowsNote(numbers) {
     const n = numbers.length;
     const shown = n > 8 ? [...numbers.slice(0, 7), `${n - 7} more`] : numbers;
     return `${plural(n, 'row has', 'rows have')} no readable date (${n === 1 ? 'row' : 'rows'} ${nameList(shown.map(String))}).`;
 }
 
-/** A day from the file is held once the records have a whole-center day just like it, its mark too. */
+/**
+ * A day from the file is held once the records have a whole-center day just like it, its mark too.
+ * @param {CalendarData} data
+ * @param {DayRecord} rec
+ * @returns {boolean}
+ */
 function holdsDay(data, rec) {
     return (data.center?.specialDays ?? []).some((x) => x.date === rec.date && (x.label ?? '').trim() === (rec.label ?? '').trim()
         && Boolean(x.closed) === rec.closed && (x.openTime ?? null) === rec.openTime && (x.closeTime ?? null) === rec.closeTime && !(x.roomIds ?? []).length
         && (x.repeatUntil ?? null) === (rec.repeatUntil ?? null) && (x.fromCalendar ?? null) === (rec.fromCalendar ?? null));
 }
 
-/** SETUP-155: the records of the events added from files are as the plan left them. */
+/**
+ * SETUP-155: the records of the events added from files are as the plan left them.
+ * @param {CalendarData} data
+ * @param {ReturnType<typeof importPlan>['calendarEvents']} saves
+ * @returns {boolean}
+ */
 function holdsEvents(data, saves) {
     const held = data.calendarEvents ?? [];
+    /** @type {(x: Record<string, unknown>, rec: Record<string, unknown>) => boolean} */
     const same = (x, rec) => Object.keys(rec).every((f) => f === 'id' || (x[f] ?? null) === (rec[f] ?? null));
     return saves.every((c) => (c.type === 'removeRecord'
         ? !held.some((x) => x.id === c.id)
-        : held.some((x) => (c.record.id ? x.id === c.record.id : true) && same(x, c.record))));
+        // A save, not a remove, carries its event's record (kvellCalendarPlan's eventChanges).
+        : held.some((x) => (/** @type {Partial<Added>} */ (c.record).id ? x.id === /** @type {Partial<Added>} */ (c.record).id : true) && same(x, /** @type {Partial<Added>} */ (c.record)))));
 }
 
 /**
@@ -64,21 +113,31 @@ function holdsEvents(data, saves) {
  * here; the Calendar says so in its status line when it is shown again.
  */
 export default class KvellCalendarFileDrop extends LightningElement {
+    /** @type {CalendarData | undefined} */
     @api data;
+    /** @type {DateText | undefined} */
     @api from;
+    /** @type {DateText | undefined} */
     @api to;
+    /** @type {number | undefined} */
     @api year;
+    /** @type {Answer | undefined} */
     _saved;
+    /** @type {Saves} */
     saves = NO_SAVES; // the file's days sent and not yet answered
+    /** @type {DroppedFile | null} */
     file = null; // the file dropped in: { name, text } for .ics, { name, sheets } for a spreadsheet
     reading = 0; // counts files taken, so only the latest one's read is shown
     fileProblem = '';
     readingName = ''; // the file being read, named in the drop box until its list is shown
+    /** @type {Record<string, Edit>} */
     edits = {}; // the admin's changes to Kvell's guesses, by row key: { kind, time }
+    /** @type {Record<string, boolean>} */
     ticks = {}; // D158: the admin's ticks on a calendar imported again, by row key
     askingAdd = false;
     dragging = false;
     dragDepth = 0; // drag enters less leaves over the card: Safari gives no reliable relatedTarget on drag events
+    /** @type {string | null} */
     focusAfter = null;
 
     /** The answer to the file's days: added once the reloaded records hold them (SETUP-48). */
@@ -86,11 +145,13 @@ export default class KvellCalendarFileDrop extends LightningElement {
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | undefined} value */
     set saved(value) {
         this._saved = value;
         if (!value?.token) return;
         const records = this.data ?? {};
-        const { saves, settled } = settle(this.saves, value);
+        // Only this part's own saves are settled here: the file's days, each sent with what it needs back (Sent).
+        const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & Sent) | null }} */ (settle(this.saves, value));
         if (!settled) return;
         this.saves = saves;
         if (settled.ok && (settled.matches?.(records) ?? true)) settled.done();
@@ -111,7 +172,8 @@ export default class KvellCalendarFileDrop extends LightningElement {
 
     /** Back on the Calendar: a file read and not added comes back as it was, with the admin's changes to it. */
     connectedCallback() {
-        const held = kept(FILE_KEY);
+        // What disconnectedCallback keeps under FILE_KEY.
+        const held = /** @type {{ draft: HeldFile } | null | undefined} */ (kept(FILE_KEY));
         if (!held) return;
         letGo(FILE_KEY);
         this.file = held.draft.file;
@@ -133,13 +195,18 @@ export default class KvellCalendarFileDrop extends LightningElement {
 
     renderedCallback() {
         if (this.focusAfter) {
-            const target = this.template.querySelector(this.focusAfter);
+            // A screen with its own shadow root (not light DOM), so it has a template.
+            const target = /** @type {HTMLElement | null} */ (/** @type {NonNullable<typeof this.template>} */ (this.template).querySelector(this.focusAfter));
             this.focusAfter = null;
             if (target) target.focus();
         }
     }
 
-    /** Words for the Calendar's status line; with `ifShowing`, only while it still says that. */
+    /**
+     * Words for the Calendar's status line; with `ifShowing`, only while it still says that.
+     * @param {string} status
+     * @param {string} [ifShowing]
+     */
     say(status, ifShowing) {
         this.dispatchEvent(new CustomEvent('status', { detail: { status, ifShowing } }));
     }
@@ -153,22 +220,28 @@ export default class KvellCalendarFileDrop extends LightningElement {
     }
 
     chooseFile() {
-        this.template.querySelector('input[type="file"]').click();
+        // A screen with its own shadow root, and the box always has its file input.
+        /** @type {HTMLInputElement} */ (/** @type {NonNullable<typeof this.template>} */ (this.template).querySelector('input[type="file"]')).click();
     }
 
+    /** @param {{ target: HTMLInputElement }} event the file input's change */
     fileChosen(event) {
         const file = event.target.files?.[0];
         event.target.value = '';
         if (file) this.takeFile(file);
     }
 
-    /** Each part of the card entered counts once, so moving from one part to another keeps the shade. */
+    /**
+     * Each part of the card entered counts once, so moving from one part to another keeps the shade.
+     * @param {DragEvent} event
+     */
     dragEnter(event) {
         event.preventDefault();
         this.dragDepth++;
         this.dragging = true;
     }
 
+    /** @param {DragEvent} event */
     dragOver(event) {
         event.preventDefault();
     }
@@ -179,6 +252,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         if (!this.dragDepth) this.dragging = false;
     }
 
+    /** @param {DragEvent} event */
     drop(event) {
         event.preventDefault();
         this.dragDepth = 0;
@@ -193,7 +267,8 @@ export default class KvellCalendarFileDrop extends LightningElement {
      * its mark (SETUP-150): either way the year has its closures, and the box steps aside for it.
      */
     get calendarIn() {
-        return this.specialDays.some((d) => !(d.roomIds ?? []).length && specialDayDates(d, this.from, this.to).length > 0);
+        // The Calendar gives the school year shown.
+        return this.specialDays.some((d) => !(d.roomIds ?? []).length && specialDayDates(d, /** @type {DateText} */ (this.from), /** @type {DateText} */ (this.to)).length > 0);
     }
 
     /** The box: small once a calendar is in, unless a file is being read in it. */
@@ -224,7 +299,10 @@ export default class KvellCalendarFileDrop extends LightningElement {
         return this.calendarIn ? 'Drop a calendar here' : "Drop the school's calendar here";
     }
 
-    /** Read the file here in the browser: it is never uploaded or sent anywhere (SETUP-43). */
+    /**
+     * Read the file here in the browser: it is never uploaded or sent anywhere (SETUP-43).
+     * @param {File} file
+     */
     async takeFile(file) {
         if (this.addingDays) {
             this.fileProblem = 'Still saving. Please try again in a moment.';
@@ -253,6 +331,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
             this.readingName = '';
             this.say('', saying);
         };
+        /** @type {Uint8Array} */
         let bytes;
         try {
             bytes = await fileBytes(file);
@@ -291,7 +370,10 @@ export default class KvellCalendarFileDrop extends LightningElement {
         }
     }
 
-    /** A file refused: said in place under the box, focus on its Choose a file, ready for another. */
+    /**
+     * A file refused: said in place under the box, focus on its Choose a file, ready for another.
+     * @param {string} problem
+     */
     refuse(problem) {
         this.fileProblem = problem;
         this.focusAfter = CHOOSE_FILE;
@@ -309,16 +391,24 @@ export default class KvellCalendarFileDrop extends LightningElement {
         this.focusAfter = CHOOSE_FILE;
     }
 
-    /** The file's events read for the school year shown: a row each, with the days Kvell would add (the plan: kvellCalendarPlan). */
+    /**
+     * The file's events read for the school year shown: a row each, with the days Kvell would add (the plan: kvellCalendarPlan).
+     * @returns {PlanView | NoPlan}
+     */
     get importView() {
         if (!this.file) return { events: [], rows: [], problem: null };
         const read = readCalendarFile(this.file.name, this.file, { zone: this.center.timeZone, yearStart: this.year });
         if (read.problem) return { events: [], rows: [], problem: read.problem };
-        const plan = importPlan(read, { data: this.data, from: this.from, to: this.to, edits: this.edits, ticks: this.ticks });
+        // The Calendar gives the school year shown.
+        const plan = importPlan(read, { data: this.data, from: /** @type {DateText} */ (this.from), to: /** @type {DateText} */ (this.to), edits: this.edits, ticks: this.ticks });
         return { ...plan, events: read.events, problem: null, rows: plan.rows.map((r) => this.importRow(r)) };
     }
 
-    /** One event's row as the table shows it: its guess to change, and whether it was read or changed. */
+    /**
+     * One event's row as the table shows it: its guess to change, and whether it was read or changed.
+     * @param {PlanRow} r
+     * @returns {ShownRow}
+     */
     importRow(r) {
         const tick = GROUPS.find((g) => g.group === r.group)?.tick;
         return {
@@ -339,8 +429,10 @@ export default class KvellCalendarFileDrop extends LightningElement {
         return Boolean(this.file);
     }
 
+    /** @returns {Review} */
     get review() {
-        const view = this.importView;
+        // The list is shown only for a file read without a problem.
+        const view = /** @type {PlanView} */ (this.importView);
         if (view.again) return this.againReview(view);
         const days = view.rows.reduce((n, r) => n + r.adds.length, 0);
         const needTime = view.rows.filter((r) => r.problem).length;
@@ -348,7 +440,8 @@ export default class KvellCalendarFileDrop extends LightningElement {
         if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} in ${view.outside === 1 ? 'another school year' : 'other school years'}.`);
         if (view.unreadRows?.length) notes.unshift(unreadRowsNote(view.unreadRows));
         return {
-            title: `From ${this.file.name}: ${plural(view.rows.length, 'event', 'events')} in this school year`,
+            // The list is shown only with a file.
+            title: `From ${/** @type {DroppedFile} */ (this.file).name}: ${plural(view.rows.length, 'event', 'events')} in this school year`,
             rows: view.rows,
             groups: [{ group: 'all', heading: '', rows: view.rows }],
             hasRows: view.rows.length > 0,
@@ -365,7 +458,12 @@ export default class KvellCalendarFileDrop extends LightningElement {
         };
     }
 
-    /** The notes above the list: rows with no date, events in other years, repeats read in part. */
+    /**
+     * The notes above the list: rows with no date, events in other years, repeats read in part.
+     * @param {PlanView} view
+     * @param {string[]} [more]
+     * @returns {{ key: string, text: string }[]}
+     */
     notesOf(view, more = []) {
         const notes = [...more, ...view.unread];
         if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} in ${view.outside === 1 ? 'another school year' : 'other school years'}.`);
@@ -377,6 +475,8 @@ export default class KvellCalendarFileDrop extends LightningElement {
      * D158 (SETUP-152, SETUP-153): a calendar imported again, over days that came from a file: the rows
      * in their groups (New, Changed, No longer in the file), the events unchanged counted, and one
      * button applying the rows ticked.
+     * @param {PlanView} view
+     * @returns {Review}
      */
     againReview(view) {
         const ready = view.rows.filter((r) => r.ready);
@@ -385,6 +485,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         const gone = ready.filter((r) => r.group === 'gone').length;
         const n = ready.length;
         const needTime = view.rows.filter((r) => r.ticked && r.problem).length;
+        /** @type {string[]} */
         const counted = [];
         if (view.unchanged) counted.push(`${plural(view.unchanged, 'event', 'events')} unchanged.`);
         if (view.notAdded) counted.push(`${plural(view.notAdded, 'event', 'events')} not added: not closures, or already on the calendar.`);
@@ -392,7 +493,8 @@ export default class KvellCalendarFileDrop extends LightningElement {
         if (view.outsideFile) counted.push(`${plural(view.outsideFile, 'event', 'events')} from an earlier file outside the dates this file covers.`);
         const parts = [...(days ? [`add ${plural(days, 'day', 'days')}`] : []), ...(changed ? [`change ${plural(changed, 'event', 'events')}`] : []), ...(gone ? [`remove ${plural(gone, 'event', 'events')}`] : [])];
         return {
-            title: `From ${this.file.name}: ${plural(view.rows.filter((r) => r.group !== 'gone').length + view.unchanged + view.notAdded + view.removedByHand, 'event', 'events')} in this school year`,
+            // The list is shown only with a file.
+            title: `From ${/** @type {DroppedFile} */ (this.file).name}: ${plural(view.rows.filter((r) => r.group !== 'gone').length + view.unchanged + view.notAdded + view.removedByHand, 'event', 'events')} in this school year`,
             again: true,
             rows: view.rows,
             groups: GROUPS.map((g) => ({ ...g, rows: view.rows.filter((r) => r.group === g.group) })).filter((g) => g.rows.length)
@@ -415,19 +517,23 @@ export default class KvellCalendarFileDrop extends LightningElement {
 
     /** The file's days are being added: their save waits for its answer. */
     get addingDays() {
-        return waiting(this.saves, (about) => Boolean(about.newDays));
+        return waiting(this.saves, (about) => Boolean(/** @type {Partial<Sent>} */ (about).newDays));
     }
 
+    /** @param {{ target: { dataset: { key: string }, value: Kind } }} event a row's kind chosen, from KINDS */
     editKind(event) {
         const { key } = event.target.dataset;
-        const row = this.importView.rows.find((r) => r.key === key);
+        // The row whose kind this is, in the list.
+        const row = /** @type {ShownRow} */ (this.importView.rows.find((r) => r.key === key));
         this.edits = { ...this.edits, [key]: { kind: event.target.value, time: row.time } };
         this.askingAdd = false;
     }
 
+    /** @param {{ target: { dataset: { key: string }, value: TimeText } }} event a row's time typed */
     editTime(event) {
         const { key } = event.target.dataset;
-        const row = this.importView.rows.find((r) => r.key === key);
+        // The row whose time this is, in the list.
+        const row = /** @type {ShownRow} */ (this.importView.rows.find((r) => r.key === key));
         this.edits = { ...this.edits, [key]: { kind: row.kind, time: event.target.value } };
         this.askingAdd = false;
     }
@@ -446,11 +552,15 @@ export default class KvellCalendarFileDrop extends LightningElement {
         this.focusAfter = '[data-action="add-days"]';
     }
 
+    /** @param {KeyboardEvent} event */
     addKey(event) {
         if (event.key === 'Escape') this.keepChecking();
     }
 
-    /** D158: a row ticked or unticked; the question, if open, goes, as for any change to the list. */
+    /**
+     * D158: a row ticked or unticked; the question, if open, goes, as for any change to the list.
+     * @param {{ target: { dataset: { key: string }, checked: boolean } }} event
+     */
     tick(event) {
         this.ticks = { ...this.ticks, [event.target.dataset.key]: event.target.checked };
         this.askingAdd = false;
@@ -462,10 +572,13 @@ export default class KvellCalendarFileDrop extends LightningElement {
             this.applyChanges();
             return;
         }
-        const rows = this.importView.rows;
+        // Add is offered only for a file read without a problem.
+        const rows = /** @type {PlanView} */ (this.importView).rows;
         const records = rows.flatMap((r) => r.records);
         this.askingAdd = false;
-        const { calendarEvents } = this.importView;
+        // Add is offered only for a file read without a problem.
+        const { calendarEvents } = /** @type {PlanView} */ (this.importView);
+        /** @type {(data: CalendarData) => boolean} */
         const holds = (data) => records.every((rec) => holdsDay(data, rec)) && holdsEvents(data, calendarEvents);
         const n = rows.reduce((sum, r) => sum + r.adds.length, 0);
         const changes = [...records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })), ...calendarEvents];
@@ -479,6 +592,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
                 this.say(`Added ${plural(n, 'day', 'days')} to the calendar.`);
                 this.dispatchEvent(new CustomEvent('focusyear'));
             },
+            /** @param {string} why */
             failed: (why) => {
                 this.say(failedWords('Not every day was added', why));
             }
@@ -494,12 +608,16 @@ export default class KvellCalendarFileDrop extends LightningElement {
      * drafting no messages (D115). Days added by hand are never in it.
      */
     applyChanges() {
-        const { ready } = this.review;
-        const { calendarEvents } = this.importView;
+        // Apply is offered only for a calendar imported again, whose review lists the rows ready.
+        const { ready } = /** @type {Review & { ready: ShownRow[] }} */ (this.review);
+        // Apply is offered only for a file read without a problem.
+        const { calendarEvents } = /** @type {PlanView} */ (this.importView);
         const n = ready.length;
-        const removes = ready.flatMap((r) => r.removes);
+        // A calendar imported again gives every row what it removes.
+        const removes = ready.flatMap((r) => /** @type {Id[]} */ (r.removes));
         const records = ready.flatMap((r) => r.records);
         this.askingAdd = false;
+        /** @type {(data: CalendarData) => boolean} */
         const holds = (data) => records.every((rec) => holdsDay(data, rec)) && !(data.center?.specialDays ?? []).some((x) => removes.includes(x.id)) && holdsEvents(data, calendarEvents);
         const changes = [
             ...removes.map((id) => ({ type: 'removeRecord', kind: 'specialDay', id })),
@@ -516,6 +634,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
                 this.say(`Applied ${plural(n, 'change', 'changes')} to the calendar.`);
                 this.dispatchEvent(new CustomEvent('focusyear'));
             },
+            /** @param {string} why */
             failed: (why) => {
                 this.say(failedWords('Not every change was applied', why));
             }
