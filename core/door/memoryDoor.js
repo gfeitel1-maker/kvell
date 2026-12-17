@@ -507,8 +507,13 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             throw changed(`${who(b)} changed ${teacher.Name}'s ${word('usualSchedule', 'usual schedule')} ${when(modified(b))}. ${teacher.Name} is now ${at} at that time. Nothing was saved.`);
         }
         for (const a of records.absences) {
-            const whole = !a.Start_Time__c;
-            if (a.Teacher__c !== teacherId || a.Date__c !== date || (!whole && !overlaps(a.Start_Time__c, a.End_Time__c)) || modified(a) <= seen) continue;
+            if (a.Teacher__c !== teacherId || a.Date__c !== date || modified(a) <= seen) continue;
+            // R39 (D174): an absence with one time counts as the shift it falls in, which only the rules work
+            // out; the screen read before it was recorded, so it is said as a change, never as that time.
+            if (!a.Start_Time__c !== !a.End_Time__c) {
+                throw changed(`${who(a)} changed when ${teacher.Name} is ${word('absent', 'absent')} on ${dayWordsOf(date)} ${when(modified(a))} since you opened it. Nothing was saved.`);
+            }
+            if (a.Start_Time__c && !overlaps(a.Start_Time__c, a.End_Time__c)) continue;
             // Never the reason (D25).
             throw changed(`${teacher.Name} is now ${word('absent', 'absent')} at that time. ${who(a)} recorded it ${when(modified(a))}. Nothing was saved.`);
         }

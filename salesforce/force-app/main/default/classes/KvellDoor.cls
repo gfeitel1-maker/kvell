@@ -335,6 +335,8 @@ public with sharing class KvellDoor {
             throw new ChangedSinceException(who(b) + ' changed ' + teacher.Name + '\'s ' + word('usualSchedule', 'usual schedule') + ' ' + when(b.LastModifiedDate)
                 + '. ' + teacher.Name + ' is now ' + at + ' at that time. Nothing was saved.');
         }
+        // An absence with only one of its times (R39) is never saved here (Times_Both_Or_Neither), so none
+        // saved since the screen read can be one; the door on one computer or in the cloud says it as a change.
         for (Kvell_Absence__c a : absencesOn(c.Teacher__c, c.Date__c)) {
             Boolean overlaps = a.Start_Time__c == null || (a.Start_Time__c < c.End_Time__c && a.End_Time__c > c.Start_Time__c);
             if (!overlaps || !savedSince(a, seen)) continue;

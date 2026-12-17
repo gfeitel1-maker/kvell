@@ -263,6 +263,26 @@ private class KvellDoorTest {
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 
+    // HIST-4, R39: KvellDoor's cover check leaves out an absence with only one of its times because
+    // Salesforce never saves one (Times_Both_Or_Neither); this holds it to that.
+    @IsTest
+    static void anAbsenceWithOnlyOneOfItsTimesIsNeverSaved() {
+        Kvell_Teacher__c ana = teacher('Ana Example');
+        List<Kvell_Absence__c> halves = new List<Kvell_Absence__c>{
+            new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY, Start_Time__c = Time.newInstance(9, 0, 0, 0)),
+            new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY, End_Time__c = Time.newInstance(10, 0, 0, 0))
+        };
+        for (Kvell_Absence__c half : halves) {
+            try {
+                insert half;
+                Assert.fail('an absence with one time was saved');
+            } catch (DmlException e) {
+                Assert.areEqual('Enter both times for part of a day, or neither for the whole day.', e.getDmlMessage(0));
+            }
+        }
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Absence__c]);
+    }
+
     // HIST-4
     @IsTest
     static void aCoverIsRefusedWhenTheRoomWasCoveredSinceOrTheTeacherRecordedOutOrMovedSince() {

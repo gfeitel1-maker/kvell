@@ -80,6 +80,23 @@ describe('ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 ACT-81 ACT-82 R38 ROOM
 });
 
 describe('HIST-3 HIST-6 MSG-12 ACT-75 ACT-78 ACT-79 the in-memory door, beyond the table', () => {
+    // Rust-plan follow-up 14 (D174, R39): an absence with one time counts as the shift it falls in, which
+    // the screen works out from the rules; the door only knows it was recorded since, so it says that.
+    test.each([
+        ['a start alone', { Start_Time__c: '09:00:00.000Z' }, '09:30', '10:00'],
+        ['an end alone', { End_Time__c: '10:00:00.000Z' }, '14:00', '15:00']
+    ])('HIST-4 R39 a cover after an absence with %s was recorded since is refused as changed, never said to be at that time', (name, times, start, end) => {
+        const records = clone(table.records);
+        records.absences = records.absences.filter((a) => !(a.Teacher__c === 't2' && a.Date__c === '2026-12-07'));
+        const door = memoryDoor(records, { me: 'u1', users: table.users });
+        const seen = door.now();
+        expect(door.apply({ seen: door.now(), label: 'Recorded an absence', steps: [{ op: 'create', o: 'Kvell_Absence__c', ref: 'r0', fields: { Teacher__c: 't2', Date__c: '2026-12-07', ...times } }] }, { by: 'u2' })).toMatchObject({ ok: true });
+        const cover = { label: 'Added a cover', steps: [{ op: 'cover', teacherId: 't2', roomId: 'r1', date: '2026-12-07', start, end }] };
+        expect(door.apply({ seen, ...cover })).toEqual({ ok: false, kind: 'changed', message: 'Jordan changed when Cara Float is absent on Mon, Dec 7 at 9:00 AM since you opened it. Nothing was saved.' });
+        // Read again, the screen decides by the rules; the door lets it through.
+        expect(door.apply({ seen: door.now(), ...cover })).toMatchObject({ ok: true });
+    });
+
     test('ACT-78 a stand-in is refused when a block the absent teacher\'s day was worked out from was removed since', () => {
         const records = clone(table.records);
         records.absences.push({ Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-07' });
