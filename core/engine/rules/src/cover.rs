@@ -3,6 +3,7 @@
 //! ranked, recommended or picked (D23).
 
 use crate::dates::{SLOT_MINUTES, SLOTS, check_times, to_minutes, to_time};
+use crate::early_childhood::is_lead;
 use crate::order::{TextOrder, compare_names};
 use crate::plan::{
     Counted, WhereKind, Work, absence_counted, analyse, available_blocks, shifts,
@@ -187,7 +188,7 @@ fn effects_of(
         return Ok(Vec::new());
     }
     let by_room = work.places_by_id();
-    let lead = teacher.rec.get("role").is("lead");
+    let lead = is_lead(&teacher.rec);
     let mut worse: KeyMap<Vec<f64>> = KeyMap::new();
     let mut lost: KeyMap<Vec<bool>> = KeyMap::new();
     let (from, to) = slot_range(start, end)?;
