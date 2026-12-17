@@ -326,7 +326,10 @@ impl<H: Host> Door<H> {
                     if from.truthy() && to.truthy() && DATED.contains(&name.as_str()) {
                         let d = r.get("Date__c");
                         let in_range = d.ge(from) && d.le(to);
-                        let in_month = name == "covers"
+                        // The month is asked only of a record out of range, as memoryDoor asks it
+                        // (so a first day that can't be read stops only a load that needs it).
+                        let in_month = !in_range
+                            && name == "covers"
                             && first_day.truthy()
                             && d.ge(first_day)
                             && d.le(&first_day_end()?);
