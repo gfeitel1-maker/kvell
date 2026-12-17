@@ -10,7 +10,8 @@ const path = require('path');
 const { memoryDoor } = require('../core/door/memoryDoor');
 const table = require('../core/door/cases/staticresources/KvellDoorCases.json');
 
-const FILE = path.join(__dirname, '..', 'core', 'engine', 'door', 'tests', 'saved.json');
+const DIR = path.join(__dirname, '..', 'core', 'engine', 'door', 'tests');
+const FILE = path.join(DIR, 'saved.json');
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const ago = (door, ms) => new Date(Date.parse(door.now()) - ms).toISOString();
 
@@ -34,26 +35,49 @@ const AGAIN = [
     { call: 'apply', by: 'u1', change: (door) => ({ seen: ago(door, 3000), location: 'c1', label: 'Changed Toddlers 1 again', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 6 } }] }) }
 ];
 
-function play(door, calls) {
-    return calls.map(({ call, by, change, args }) => {
-        if (call === 'load') {
-            const sent = args(door);
-            return { call, by, args: sent, answer: door.load(...sent, { by }) };
+/** Cloudflare's way to send (cloudflare/place.js, CLOUD-5): no email yet; a copied message is sent. */
+const DELIVER = {
+    cloud: (m) => (m.Channel__c === 'Copy' ? { status: 'Sent', result: 'Copied and sent by the admin.' } : { status: 'Failed', result: "This Kvell can't send email yet." })
+};
+/** The door's calls other than apply, each given its arguments as a list. */
+const CALL = {
+    load: (door, args, by) => door.load(...args, { by }),
+    whoCanOpen: (door, [location], by) => door.whoCanOpen(location, { by }),
+    send: (door, [ids, label, deliver], by) => door.send(ids, label, { by, deliver: DELIVER[deliver] }),
+    filePart: (door, [location, list], by) => door.file.part(location, list, null, { by }),
+    fileLook: (door, [location, since]) => door.file.look(location, since),
+    fileSoFar: (door, [group], by) => door.file.soFar(group, { by })
+};
+
+/** The calls played in turn; each is given the door and the answers so far. A call that throws is kept with its error. */
+async function play(door, calls) {
+    const out = [];
+    for (const c of calls) {
+        const got = out.map((x) => x.answer);
+        if (c.call === 'apply') {
+            const sent = c.change(door, got);
+            out.push({ call: c.call, by: c.by, change: sent, answer: door.apply(sent, { by: c.by }) });
+            continue;
         }
-        const sent = change(door);
-        return { call, by, change: sent, answer: door.apply(sent, { by }) };
-    });
+        const args = c.args(door, got);
+        try {
+            out.push({ call: c.call, by: c.by, args, answer: await CALL[c.call](door, args, c.by) });
+        } catch (e) {
+            out.push({ call: c.call, by: c.by, args, error: e.message });
+        }
+    }
+    return out;
 }
 
 const kept = (door) => clone({ records: door.records, history: door.history, state: door.state() });
 
-function written() {
+async function written() {
     const options = { me: null, users: table.users, overseers: ['u1', 'u2'] };
     const door = memoryDoor(clone(table.records), options);
-    const calls = play(door, CALLS);
+    const calls = await play(door, CALLS);
     const after = kept(door);
     const again = memoryDoor(clone(after.records), { ...options, saved: { ...after.state, history: clone(after.history) } });
-    const callsAgain = play(again, AGAIN);
+    const callsAgain = await play(again, AGAIN);
     return {
         about: 'What memoryDoor keeps after these calls, which the record keeper in Rust must keep byte for byte (written by scripts/doorSaved.test.js; checked by core/engine/door/tests/saved.rs). Every name is invented.',
         options,
@@ -64,11 +88,79 @@ function written() {
     };
 }
 
+/** Undo, who can open a location, removing one, a Kvell file opened and read, and sending (step 4's B2). */
+const at = (door, name) => door.records.centers.find((c) => c.Name === name)?.Id ?? 'none';
+const MORE = [
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Changed Toddlers 1', area: 'Rooms', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 9 } }] }) },
+    { call: 'apply', by: 'u2', change: (door, got) => ({ undo: got[0].entryId }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[0].entryId }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[0].entryId }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[2].entryId }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Changed Toddlers 1\'s age groups', steps: [{ op: 'links', kind: 'roomAgeGroups', parent: 'r1', name: 'Toddlers 1', wanted: ['g2'] }] }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[5].entryId }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), label: 'Removed Field trip', area: 'Calendar', steps: [{ op: 'delete', o: 'Kvell_Special_Day__c', id: 's1', name: 'Field trip' }] }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[7].entryId, words: { messages: 'notes' } }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), location: 'c1', label: 'Added Maple', steps: [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Maple', Time_Zone__c: 'America/Los_Angeles' } }] }) },
+    { call: 'whoCanOpen', by: 'u2', args: (door) => [at(door, 'Maple')] },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), location: at(door, 'Maple'), label: 'Let Jordan open Maple', steps: [{ op: 'whoOpens', id: at(door, 'Maple'), name: 'Maple', add: 'u2' }] }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), location: at(door, 'Maple'), label: 'Let Sam open Maple', steps: [{ op: 'whoOpens', id: at(door, 'Maple'), name: 'Maple', add: 'u3' }] }) },
+    { call: 'whoCanOpen', by: 'u2', args: (door) => [at(door, 'Maple')] },
+    { call: 'whoCanOpen', by: 'u1', args: (door) => [at(door, 'Maple')] },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), location: at(door, 'Maple'), label: 'Opened Maple to everyone', steps: [{ op: 'whoOpens', id: at(door, 'Maple'), name: 'Maple', everyone: true }] }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), location: at(door, 'Maple'), label: 'Took Dana off Maple', steps: [{ op: 'whoOpens', id: at(door, 'Maple'), name: 'Maple', remove: 'u1' }] }) },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[16].entryId, location: at(door, 'Maple') }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), location: at(door, 'Maple'), label: 'Opened Maple to everyone', steps: [{ op: 'whoOpens', id: at(door, 'Maple'), name: 'Maple', everyone: true }] }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), location: 'c1', group: 'file:oak', label: 'Opened Oak', steps: [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Oak', Time_Zone__c: 'America/Chicago' } }] }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), location: at(door, 'Oak'), group: 'file:oak', label: 'Opened Oak: age groups', steps: [{ op: 'fill', o: 'Kvell_Age_Group__c', records: [{ ref: 'ag1', name: 'Infants', fields: { Id: 'x1', Name: 'Infants', Center__c: 'c1', Children_Per_Teacher__c: 3 } }, { ref: 'ag2', fields: { Name: 'Ones' } }] }] }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), location: at(door, 'Oak'), group: 'file:oak', label: 'Opened Oak: rooms', steps: [{ op: 'fill', o: 'Kvell_Room__c', from: 'oak.kvell', records: [{ ref: 'rm1', name: 'Robins', fields: { Name: 'Robins' } }] }] }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), location: at(door, 'Oak'), group: 'file:oak', label: 'Opened Oak: a change', steps: [{ op: 'update', o: 'Kvell_Center__c', id: at(door, 'Oak'), fields: { Name: 'Oak 2' } }] }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), location: at(door, 'Oak'), group: 'file:oak', label: 'Opened Oak: more', steps: [{ op: 'fill', o: 'Kvell_Teacher__c', records: [{ ref: 'te1', fields: { Name: 'Kim Example' } }] }] }) },
+    { call: 'fileSoFar', by: 'u2', args: () => ['file:oak'] },
+    { call: 'fileSoFar', by: 'u1', args: () => ['file:oak'] },
+    { call: 'apply', by: 'u2', change: (door, got) => ({ undo: got[21].entryId, location: at(door, 'Oak') }) },
+    { call: 'load', by: 'u2', args: (door) => [null, null, at(door, 'Oak'), null] },
+    { call: 'filePart', by: 'u2', args: (door) => [at(door, 'Oak'), 'rooms'] },
+    { call: 'filePart', by: 'u2', args: (door) => [at(door, 'Oak'), 'changes'] },
+    { call: 'filePart', by: 'u1', args: () => ['c9', 'rooms'] },
+    { call: 'fileLook', args: (door) => [at(door, 'Oak'), door.history.find((e) => e.label === 'Opened Oak').at] },
+    { call: 'fileLook', args: () => ['c1', null] },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), location: 'c1', label: 'Removed Birch', steps: [{ op: 'removeLocation', id: 'c1', name: 'Birch Test Center' }] }) },
+    { call: 'apply', by: 'u2', change: (door) => ({ seen: door.now(), location: at(door, 'Oak'), label: 'Removed Oak', steps: [{ op: 'removeLocation', id: at(door, 'Oak'), name: 'Oak' }] }) },
+    { call: 'apply', by: 'u1', change: (door) => ({ seen: door.now(), location: 'c1', label: 'Wrote 3 messages', area: 'Messages', action: 'Wrote', steps: [
+        { op: 'update', o: 'Kvell_Teacher__c', id: 't2', fields: { Email__c: 'cara@example.com' } },
+        { op: 'create', o: 'Kvell_Message__c', ref: 'm1', fields: { Teacher__c: 't1', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Email' } },
+        { op: 'create', o: 'Kvell_Message__c', ref: 'm2', fields: { Teacher__c: 't2', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Email' } },
+        { op: 'create', o: 'Kvell_Message__c', ref: 'm3', fields: { Teacher__c: 't3', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Copy' } }
+    ] }) },
+    { call: 'send', by: 'u1', args: (door, got) => [Object.values(got[35].ids), 'Sent 3 messages'] },
+    { call: 'send', by: 'u1', args: (door, got) => [Object.values(got[35].ids), 'Sent 3 messages'] },
+    { call: 'send', by: 'u2', args: (door, got) => [[got[35].ids.m1, 'nothing'], 'Sent 1 message', 'cloud'] },
+    { call: 'send', by: 'u2', args: (door, got) => [[got[35].ids.m2, at(door, 'Maple')], 'Sent 1 message'] },
+    { call: 'apply', by: 'u1', change: (door, got) => ({ undo: got[36].entryId, location: 'c1' }) }
+];
+
+async function writtenMore() {
+    const options = { me: null, users: { u1: 'Dana', u2: 'Jordan', u3: 'Sam' }, overseers: ['u1'], left: ['u3'] };
+    const door = memoryDoor(clone(table.records), options);
+    const calls = await play(door, MORE);
+    return {
+        about: 'What memoryDoor answers and keeps after these calls (Undo, who can open a location, removing one, a Kvell file opened and read, sending), which the record keeper in Rust must match byte for byte (written by scripts/doorSaved.test.js; checked by core/engine/door/tests/saved.rs). Every name is invented.',
+        options,
+        records: table.records,
+        calls,
+        after: kept(door)
+    };
+}
+
 describe('the keeper\'s saved state, written down for the keeper in Rust', () => {
-    test('core/engine/door/tests/saved.json is what memoryDoor keeps after its calls', () => {
-        const text = `${JSON.stringify(written(), null, 2)}\n`;
-        if (process.env.KVELL_WRITE_SAVED) fs.writeFileSync(FILE, text);
-        expect(fs.readFileSync(FILE, 'utf8')).toBe(text);
+    test.each([
+        ['saved.json', written],
+        ['saved-more.json', writtenMore]
+    ])('core/engine/door/tests/%s is what memoryDoor keeps after its calls', async (name, write) => {
+        const file = path.join(DIR, name);
+        const text = `${JSON.stringify(await write(), null, 2)}\n`;
+        if (process.env.KVELL_WRITE_SAVED) fs.writeFileSync(file, text);
+        expect(fs.readFileSync(file, 'utf8')).toBe(text);
     });
 
     test('the calls reach what the keeper in Rust must match: refusals, a second location, and a door opened again', () => {

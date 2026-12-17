@@ -13,18 +13,25 @@ use crate::{Door, Host, Step, Stop, changed, not_built, refused};
 
 /// ACT-7, D170: as KvellAnswers.REMOVED_SINCE.
 const REMOVED_SINCE: &str = "That was removed by someone else. Nothing was saved.";
-const NOTHING: &str = "Nothing was saved.";
-const COULDNT: &str = "That change couldn't be made. Nothing was saved.";
-const RELOAD: &str = "That didn't go through. Please reload the page and try again.";
+pub(crate) const NOTHING: &str = "Nothing was saved.";
+pub(crate) const COULDNT: &str = "That change couldn't be made. Nothing was saved.";
+pub(crate) const RELOAD: &str = "That didn't go through. Please reload the page and try again.";
 /// Records read with who made them and when.
 const CREATED: [&str; 2] = ["Kvell_Request__c", "Kvell_Override__c"];
 
-fn obj(o: Object) -> Value {
+pub(crate) fn obj(o: Object) -> Value {
     Value::Object(Rc::new(o))
 }
 
 /// One record touched, as the history keeps it.
-fn entry(o: &str, id: Value, op: &str, name: Value, before: Value, after: Value) -> Object {
+pub(crate) fn entry(
+    o: &str,
+    id: Value,
+    op: &str,
+    name: Value,
+    before: Value,
+    after: Value,
+) -> Object {
     Object::of(vec![
         ("o", text(o)),
         ("id", id),
@@ -36,7 +43,7 @@ fn entry(o: &str, id: Value, op: &str, name: Value, before: Value, after: Value)
 }
 
 /// A record without what Salesforce gives it (its Id, and who made it and when).
-fn without(r: &Value) -> Value {
+pub(crate) fn without(r: &Value) -> Value {
     let mut o = r.as_object().cloned().unwrap_or_default();
     for field in ["Id", "CreatedDate", "CreatedById", "CreatedBy"] {
         o.remove(field);
@@ -45,7 +52,7 @@ fn without(r: &Value) -> Value {
 }
 
 /// `a || b`, as a step's name falls back to its object.
-fn or(a: Value, b: &str) -> Value {
+pub(crate) fn or(a: Value, b: &str) -> Value {
     if a.truthy() { a } else { text(b) }
 }
 
@@ -88,7 +95,7 @@ impl<H: Host> Door<H> {
                     return Err(Stop::Fault(TYPE_ERROR.into()));
                 }
                 if parsed.get("undo").truthy() {
-                    return not_built("Undo");
+                    return door.undo(&parsed.get("undo"), &parsed.get("location"));
                 }
                 let seen = crate::time::parse(&parsed.get("seen").or_else(text("")).to_text());
                 match seen {
@@ -138,18 +145,13 @@ impl<H: Host> Door<H> {
             return Err(Stop::Fault(TYPE_ERROR.into()));
         }
         self.stand_ins_whole(&steps)?;
-        if change
-            .get("group")
-            .as_str()
-            .is_some_and(|g| g.starts_with("file:"))
-        {
-            return not_built("opening a Kvell file");
-        }
+        self.only_opening(&change.get("group"), &steps)?;
         if steps[0].get("op").is("removeLocation") {
-            return not_built("removing a location");
+            return self.remove_location(&steps, seen);
         }
         let mut touched: Vec<Object> = Vec::new();
         let mut made = Object::new();
+        let mut label = change.get("label");
         for step in &steps {
             let already = touched.len();
             match step.get("op").as_str().unwrap_or("") {
@@ -163,8 +165,17 @@ impl<H: Host> Door<H> {
                 "delete" => touched.extend(self.delete(step, seen)?),
                 "links" => touched.extend(self.links(step, seen, &made)?),
                 "cover" => return not_built("covers"),
-                "fill" => return not_built("opening a Kvell file"),
-                "whoOpens" => return not_built("who can open a location"),
+                "fill" => touched.extend(self.fill(step, &change.get("group"), &mut made)?),
+                "whoOpens" => {
+                    let e = self.who_opens(step, seen)?;
+                    if e.get("after")
+                        .and_then(|a| a.as_object().map(|a| a.has("owner")))
+                        == Some(true)
+                    {
+                        label = text(&format!("{}, and took over as its owner", label.to_text()));
+                    }
+                    touched.push(e);
+                }
                 _ => return refused(COULDNT),
             }
             // IMPORT-15: what an import's row made or changed keeps the file and row it came from.
@@ -177,7 +188,7 @@ impl<H: Host> Door<H> {
         let touched = list(touched.into_iter().map(obj).collect());
         self.stay(&touched, NOTHING)?; // what the steps took with them, too
         let entry_id = self.log(
-            change.get("label"),
+            label,
             change.get("area"),
             change.get("action"),
             change.get("group"),
@@ -225,7 +236,7 @@ impl<H: Host> Door<H> {
     }
 
     /// The object a step names, when it is one of Kvell's.
-    fn object_of(step: &Value) -> Step<(&'static str, &'static str)> {
+    pub(crate) fn object_of(step: &Value) -> Step<(&'static str, &'static str)> {
         let o = step.get("o");
         match list_of(&o) {
             Some(l) => Ok((
@@ -248,7 +259,7 @@ impl<H: Host> Door<H> {
     }
 
     /// ACCESS-43: who can open a location is changed only by its own step.
-    fn not_who_opens(&self, o: &str, field: &str, nothing: &str) -> Step<()> {
+    pub(crate) fn not_who_opens(&self, o: &str, field: &str, nothing: &str) -> Step<()> {
         if o == "Kvell_Center__c" && (field == "OwnerId" || field == "Only_People_Chosen__c") {
             return refused(format!(
                 "Who can open this {} is changed in Setup. {nothing}",
@@ -259,7 +270,7 @@ impl<H: Host> Door<H> {
     }
 
     /// A value, or the record this change made for its '@ref'.
-    fn resolve(value: &Value, made: &Object) -> Step<Value> {
+    pub(crate) fn resolve(value: &Value, made: &Object) -> Step<Value> {
         match value.as_str().and_then(|s| s.strip_prefix('@')) {
             Some(r) => match made.get(r) {
                 Some(id) => Ok(id.clone()),
@@ -269,7 +280,7 @@ impl<H: Host> Door<H> {
         }
     }
 
-    fn find(&self, list: &str, id: &Value) -> Option<Value> {
+    pub(crate) fn find(&self, list: &str, id: &Value) -> Option<Value> {
         self.kept
             .records
             .get(list)
@@ -279,15 +290,15 @@ impl<H: Host> Door<H> {
     }
 
     /// The record still there, or changed: removed by someone else.
-    fn held(&self, list: &str, id: &Value, label: &str) -> Step<Value> {
+    pub(crate) fn held(&self, list: &str, id: &Value, label: &str, nothing: &str) -> Step<Value> {
         match self.find(list, id) {
             Some(r) => Ok(r),
-            None => changed(format!("{label} was removed by someone else. {NOTHING}")),
+            None => changed(format!("{label} was removed by someone else. {nothing}")),
         }
     }
 
     /// HIST-3: refused as changed when saved after the records were read.
-    fn not_since(&self, r: &Value, label: &str, seen: f64) -> Step<()> {
+    pub(crate) fn not_since(&self, r: &Value, label: &str, seen: f64) -> Step<()> {
         if self.modified(r).gt(&number(seen)) {
             return changed(self.changed_text(r, label, NOTHING));
         }
@@ -314,7 +325,7 @@ impl<H: Host> Door<H> {
     }
 
     /// A new record: its Id is always the door's own, never one in `fields` (as Salesforce gives it).
-    fn insert(&mut self, o: &str, list: &str, fields: &Object) -> Step<Value> {
+    pub(crate) fn insert(&mut self, o: &str, list: &str, fields: &Object) -> Step<Value> {
         self.not_at_removed(fields)?;
         let mut r = fields.clone();
         self.n += 1.0;
@@ -334,7 +345,7 @@ impl<H: Host> Door<H> {
         Ok(id)
     }
 
-    fn remove(&mut self, list: &str, id: &Value) {
+    pub(crate) fn remove(&mut self, list: &str, id: &Value) {
         if let Some(r) = self.find(list, id) {
             let at = match self.location_of(list, &r) {
                 v if !v.is_nullish() => v,
@@ -349,7 +360,7 @@ impl<H: Host> Door<H> {
             .retain(|x| !x.get("Id").same(id));
     }
 
-    fn write(&mut self, list: &str, id: &Value, fields: &Object) -> Step<()> {
+    pub(crate) fn write(&mut self, list: &str, id: &Value, fields: &Object) -> Step<()> {
         self.not_at_removed(fields)?;
         let rows = self.kept.records.get_mut(list);
         if let Some(r) = rows.iter_mut().find(|r| r.get("Id").same(id)) {
@@ -439,7 +450,7 @@ impl<H: Host> Door<H> {
         self.not_a_cover(o)?;
         let label = or(step.get("name"), o);
         let id = step.get("id");
-        let current = self.held(list, &id, &label.to_text())?;
+        let current = self.held(list, &id, &label.to_text(), NOTHING)?;
         self.not_since(&current, &label.to_text(), seen)?;
         let mut before = Object::new();
         let mut after = Object::new();
@@ -465,7 +476,7 @@ impl<H: Host> Door<H> {
         }
         let label = or(step.get("name"), o);
         let id = step.get("id");
-        let current = self.held(list, &id, &label.to_text())?;
+        let current = self.held(list, &id, &label.to_text(), NOTHING)?;
         self.not_since(&current, &label.to_text(), seen)?;
         let mut out = Vec::new();
         match o {
@@ -595,7 +606,7 @@ impl<H: Host> Door<H> {
 
     /// The change kept in the history; its id.
     #[allow(clippy::too_many_arguments)]
-    fn log(
+    pub(crate) fn log(
         &mut self,
         label: Value,
         area: Value,
@@ -631,7 +642,7 @@ impl<H: Host> Door<H> {
 }
 
 /// { ok: false, kind, message }.
-fn answer_no(kind: &str, message: &str) -> Value {
+pub(crate) fn answer_no(kind: &str, message: &str) -> Value {
     record(vec![
         ("ok", Value::Bool(false)),
         ("kind", text(kind)),
