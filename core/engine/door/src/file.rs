@@ -59,7 +59,7 @@ impl<H: Host> Door<H> {
             if let Some(f) = g.get("fields").as_object() {
                 for (k, v) in f.entries() {
                     if k != "Id" && k != "Center__c" {
-                        fields.set(k, v.clone());
+                        fields.set(k, self.checked(o, k, v));
                     }
                 }
             }

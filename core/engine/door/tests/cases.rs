@@ -301,3 +301,26 @@ fn the_keeper_in_rust_answers_the_door_cases_as_memory_door_does_save_those_pend
         passed_but_pending.join("\n")
     );
 }
+
+// DATA-47: the field cases, every one, none pending (piece D).
+#[test]
+fn the_keeper_in_rust_holds_every_field_to_the_field_contract() {
+    let table = read(TABLE);
+    let cases = table.get("fieldCases");
+    let cases = cases.as_array().unwrap();
+    assert!(!cases.is_empty());
+    let failed: Vec<String> = cases
+        .iter()
+        .filter_map(|c| {
+            play(&table, c)
+                .err()
+                .map(|why| format!("{}: {why}", c.get("name").to_text()))
+        })
+        .collect();
+    assert!(
+        failed.is_empty(),
+        "{} field cases not answered as the contract says:\n{}",
+        failed.len(),
+        failed.join("\n")
+    );
+}

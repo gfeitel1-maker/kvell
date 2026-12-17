@@ -18,6 +18,7 @@ mod access;
 mod cascade;
 mod change;
 mod cover;
+mod fields;
 mod file;
 mod kept;
 mod place;
@@ -93,6 +94,8 @@ pub struct Door<H: Host> {
     words: Value,
     actor: Value,
     here: Value,
+    /// The first field the change under way gives a value its field doesn't hold (DATA-47).
+    field_fault: Option<String>,
 }
 
 impl<H: Host> Door<H> {
@@ -153,6 +156,7 @@ impl<H: Host> Door<H> {
             words: Value::Undefined,
             actor: Value::Null,
             here: Value::Null,
+            field_fault: None,
         })
     }
 

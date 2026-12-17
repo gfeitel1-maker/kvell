@@ -89,25 +89,107 @@ async function onJs(door, { call, args, by }) {
  * How the keeper in Rust words a field it refuses (piece D, D177), each naming the field. None yet: D
  * adds them.
  */
-const FIELD_REFUSALS = [];
+const FIELD_REFUSALS = [/^"[^"]*" doesn't work for [A-Za-z ]+\. /, /^"[^"]*" isn't a time\. /, /^Kvell doesn't keep [A-Za-z ]+ on this record\. /];
+
+/**
+ * The values in a change that their fields don't hold, judged here from the contract (core/door/fields.json)
+ * and the records as they were before the call, not by either keeper: a field the record doesn't have, a
+ * value the twin sends only as a bad one (BAD, a name of 81 letters), and a link that names no record of its
+ * kind. A link to a removed record is left out (HIST-21 refuses it first, in both keepers), as are `Id`, a
+ * location the record has, which the keepers set themselves, and any location in an update (D126).
+ */
+function badValues(call, before) {
+    if (call.call !== 'apply') return [];
+    let change = call.args[0];
+    try {
+        if (typeof change === 'string') change = JSON.parse(change);
+    } catch {
+        return [];
+    }
+    if (!Array.isArray(change?.steps)) return [];
+    const refs = {}; // what a step made, by its ref, so "@ref" reads as a record of that kind
+    for (const step of change.steps) {
+        if (step?.ref) refs[step.ref] = step.o;
+        for (const x of Array.isArray(step?.records) ? step.records : []) if (x?.ref) refs[x.ref] = step.o;
+    }
+    const bad = [];
+    for (const step of change.steps) {
+        const sets = [step?.fields, ...(Array.isArray(step?.records) ? step.records.map((x) => x?.fields) : [])].filter((f) => f && typeof f === 'object');
+        for (const fields of sets) {
+            for (const [field, value] of Object.entries(fields)) {
+                const spec = FIELDS[step.o]?.[field];
+                if (field === 'Id' || !(step.o in FIELDS) || (field === 'Center__c' && step.op === 'update')) continue; // an update never moves a record (D126)
+                if (!spec) {
+                    if (!(field === 'Center__c' && step.o !== 'Kvell_Center__c' && 'Center__c' in (FIELDS[step.o] ?? {}))) bad.push([field, undefined]);
+                    continue;
+                }
+                if (field === 'Center__c') continue;
+                const blank = value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
+                if (blank) continue;
+                if (value === BAD[spec.type] || (field === 'Name' && value === 'A'.repeat(81))) bad.push([field, value]);
+                else if (spec.type === 'lookup' && spec.to !== 'User') {
+                    const kind = typeof value === 'string' && value.startsWith('@') ? refs[value.slice(1)] : null;
+                    const fine = kind ? kind === spec.to : before.ids[PLAIN[spec.to]]?.has(value) || before.removed.has(value);
+                    if (!fine) bad.push([field, value]);
+                }
+            }
+        }
+    }
+    return bad;
+}
+
+/** The ids of each list and the removed ones, as they are before a call. */
+const idsNow = (door) => ({
+    ids: Object.fromEntries(Object.entries(door.records).map(([list, rows]) => [list, new Set(rows.map((x) => x.Id))])),
+    removed: new Set(door.state().removed.map(([id]) => id))
+});
 
 /**
  * A field the keeper in Rust refuses where memoryDoor saved the change (piece D): the only difference
- * allowed, and only when Rust refused, JavaScript saved, and Rust's words are a field refusal that names
- * a field the call sent.
+ * allowed, and only for a value `badValues` finds. Rust's words must name that field (as people read
+ * it: Child Count for Child_Count__c) and quote that value when they quote one. A good value refused is a
+ * difference like any other.
  */
-function fieldRefusal(rust, js, call) {
+function fieldRefusal(rust, js, bad, made) {
     const message = rust.answer?.ok === false && rust.answer.kind === 'refused' && js.answer?.ok === true ? rust.answer.message : null;
     if (!message || !FIELD_REFUSALS.some((words) => words.test(message))) return false;
-    // The field it names (as people read it: Child Count for Child_Count__c), and the value it quotes if
-    // any, must both be in one step of the change, or one record of a file's step.
-    const change = typeof call.args[0] === 'string' ? JSON.parse(call.args[0]) : call.args[0];
     const label = (field) => field.replace(/__c$/, '').replaceAll('_', ' ');
     const quoted = /^"([^"]*)"/.exec(message)?.[1];
-    const fieldsOf = (step) => [step?.fields, ...(Array.isArray(step?.records) ? step.records.map((x) => x?.fields) : [])].filter((f) => f && typeof f === 'object');
-    return (change?.steps ?? []).some((step) =>
-        fieldsOf(step).some((fields) => Object.entries(fields).some(([field, value]) => message.includes(` ${label(field)} `) || message.includes(` ${label(field)}.`) ? quoted === undefined || String(value) === quoted : false))
-    );
+    return bad.some(([field, raw]) => {
+        const value = typeof raw === 'string' && raw.startsWith('@') ? (made[raw.slice(1)] ?? raw) : raw; // a record made earlier in the change
+        const named = message.includes(` ${label(field)} `) || message.includes(` ${label(field)}.`);
+        return quoted === undefined ? named && raw === undefined : String(value) === quoted && (named || / isn't a time\. /.test(message));
+    });
+}
+
+/**
+ * What memoryDoor keeps, as the keeper in Rust keeps it where CLOUD-7 lets them differ: a blank number is
+ * null, a number or yes/no sent as text is that number or yes/no, and a number or yes/no in a field of text
+ * is its text. Only these; anything else stays as memoryDoor keeps it. (The records a run starts from
+ * hold none of these, so only what the run sent is changed.)
+ */
+function asRustKeeps(o, fields) {
+    if (!fields || typeof fields !== 'object') return fields;
+    const out = { ...fields };
+    for (const [field, value] of Object.entries(out)) {
+        const type = FIELDS[o]?.[field]?.type;
+        if (type === 'number' && typeof value === 'string') out[field] = value.trim() === '' ? null : Number(value);
+        else if (type === 'yesNo' && (value === 'true' || value === 'false')) out[field] = value === 'true';
+        else if (['text', 'email', 'choice', 'choices'].includes(type) && (typeof value === 'number' || typeof value === 'boolean')) out[field] = String(value);
+    }
+    return out;
+}
+const OBJECT_OF = (list) => Object.keys(PLAIN).find((o) => PLAIN[o] === list);
+const listsAsRust = (lists) => Object.fromEntries(Object.entries(lists).map(([list, rows]) => [list, Array.isArray(rows) ? rows.map((x) => asRustKeeps(OBJECT_OF(list), x)) : rows]));
+const entryAsRust = (e) => ({ ...e, records: (e.records ?? []).map((x) => ({ ...x, before: asRustKeeps(x.o, x.before), after: asRustKeeps(x.o, x.after) })) });
+/** memoryDoor's answer to a call, with what it keeps as the keeper in Rust keeps it. */
+function answerAsRust(call, answer) {
+    if (!answer || typeof answer !== 'object') return answer;
+    if (answer.records && !Array.isArray(answer.records)) return { ...answer, records: listsAsRust(answer.records) };
+    if (call.call === 'filePart' && Array.isArray(answer.records) && OBJECT_OF(call.args[1])) return { ...answer, records: answer.records.map((x) => asRustKeeps(OBJECT_OF(call.args[1]), x)) };
+    if (Array.isArray(answer.entries)) return { ...answer, entries: answer.entries.map(entryAsRust) };
+    if (Array.isArray(answer.touched)) return { ...answer, touched: entryAsRust({ records: answer.touched }).records };
+    return answer;
 }
 
 // ---------- the calls ----------
@@ -146,7 +228,9 @@ const TEXT = {
 for (const o of ['Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Program__c', 'Kvell_Special_Day__c', 'Kvell_Center__c', 'Kvell_Message_Template__c']) TEXT[o] = [...(TEXT[o] ?? []), 'Name', 'Name'];
 TEXT.Kvell_Room__c = TEXT.Kvell_Room__c.concat('Name');
 const TEXTS = ['Out sick', 'Field trip', '', ' ', 'Line one\nLine two', 'lead', 'Email', 'Copy', '2026-12-08', 'kim@example.com', '555-0100', 'Kim ', ' Notes', '  Bees  ', 'Twos\t2', 'Ana Example'];
-const LOOKUPS = { Teacher__c: 'teachers', Room__c: 'rooms', Age_Group__c: 'ageGroups', Special_Day__c: 'specialDays', Program__c: 'programs', Request__c: 'requests' };
+// The field contract (DATA-47), and a value each kind of field doesn't hold.
+const FIELDS = JSON.parse(fs.readFileSync(path.join(root, 'core/door/fields.json'), 'utf8')).objects;
+const BAD = { yesNo: 'maybe', number: 2.5, choice: 'Chef', date: 'soon', time: '9am', email: 'not an email', lookup: 'zz' };
 
 const date = (r) => `2026-12-${String(r.int(1, 28)).padStart(2, '0')}`;
 
@@ -196,19 +280,67 @@ function context(r, door, got, queue, kinds) {
 /** Fields for a record of `o`: a name, some lookups, sometimes odd ones (an Id, a location, who can open). */
 function fieldsFor(c, o) {
     const { r } = c;
+    const contract = FIELDS[o] ?? {};
     const f = {};
-    if (r.chance(0.8)) f.Name = r.pick(NAMES);
-    for (const [field, list] of Object.entries(LOOKUPS)) if (r.chance(0.25)) f[field] = c.idIn(list);
-    if (r.chance(0.3)) f.Date__c = date(r);
-    if (r.chance(0.2)) f.Child_Count__c = r.pick([0, 6, 12, '']);
+    if ('Name' in contract && r.chance(0.8)) f.Name = r.pick(NAMES);
+    for (const [field, spec] of Object.entries(contract)) {
+        if (field !== 'Name' && field !== 'Center__c' && r.chance(0.25)) f[field] = valueFor(c, spec);
+    }
     const mailed = c.door.records.teachers.filter((t) => t.Email__c?.trim()).map((t) => t.Id);
-    if (o === 'Kvell_Message__c') Object.assign(f, { Teacher__c: mailed.length && r.chance(0.5) ? r.pick(mailed) : c.idIn('teachers'), Status__c: r.pick(['Draft', 'Draft', 'Failed', 'Sent', 'Discarded']), Channel__c: r.pick(['Email', 'Copy']), Date__c: date(r) });
-    if (o === 'Kvell_Teacher__c' && r.chance(0.6)) f.Email__c = r.pick(['ana@example.com', ' ', '']);
+    if (o === 'Kvell_Message__c') Object.assign(f, { Teacher__c: mailed.length && r.chance(0.5) ? r.pick(mailed) : c.idIn('teachers'), Status__c: r.pick(['Draft', 'Draft', 'Failed', 'Sent', 'Discarded']), Channel__c: r.pick(['Salesforce Email', 'Copy']), Date__c: date(r) });
+    if (o === 'Kvell_Teacher__c' && r.chance(0.6)) f.Email__c = r.chance(0.04) ? BAD.email : r.pick(['ana@example.com', ' ', '']);
     if (o === 'Kvell_Center__c' && r.chance(0.8)) f.Time_Zone__c = r.pick(ZONES);
     if (r.chance(0.05)) f.Id = 'x1';
     if (r.chance(0.05)) f.Center__c = c.idIn('centers');
     if (o === 'Kvell_Center__c' && r.chance(0.05)) f.OwnerId = 'u2';
+    // Now and then a value its field doesn't hold, which the keeper in Rust refuses (DATA-47) and
+    // memoryDoor saves: the one difference allowed, and the end of that run.
+    if (r.chance(0.01)) {
+        const [field, value] = r.pick([['Shoe_Size__c', '9'], ['Name', 'A'.repeat(81)], ...Object.entries(contract).map(([x, spec]) => [x, BAD[spec.type]]).filter(([, v]) => v !== undefined)]);
+        f[field] = value;
+    }
     return f;
+}
+
+/**
+ * A value a field of this kind holds (DATA-47, core/door/fields.json), now and then in a form the keepers
+ * keep differently (CLOUD-7: a blank number, a number or yes/no as text, a number in a text field).
+ */
+function valueFor(c, spec) {
+    const { r } = c;
+    switch (spec.type) {
+        case 'text':
+            if (r.chance(0.05)) return r.pick([12, 7.5, true, false]);
+            if (r.chance(0.05)) return 'B'.repeat(spec.length); // as long as the field holds
+            return r.pick(TEXTS.filter((x) => x.length <= spec.length));
+        case 'email':
+            return r.pick(['kim@example.com', '', 'lee.test@example.org']);
+        case 'choice':
+            return r.pick(spec.values);
+        case 'choices':
+            return spec.values.filter(() => r.chance(0.4)).join(';') || spec.values[0];
+        case 'number': {
+            const n = r.int(0, Math.min(12, 10 ** spec.digits - 1));
+            return r.pick([n, n, n, n, '', String(n), '1e1']);
+        }
+        case 'date':
+            return date(r);
+        case 'time':
+            return r.pick(['07:30', '09:00', '12:15', '15:45', '18:00', '09:30:00.000Z']);
+        case 'moment':
+            return c.door.now();
+        case 'yesNo':
+            return r.pick([true, false, true, false, 'true', 'false']);
+        case 'lookup': {
+            if (spec.to === 'User') return r.pick(Object.keys(USERS));
+            const list = PLAIN[spec.to];
+            const here = (c.door.records[list] ?? []).map((x) => x.Id);
+            if (here.length && r.chance(0.97)) return r.pick(here);
+            return c.idIn(list); // sometimes one removed, another kind's, or none
+        }
+        default:
+            return null;
+    }
 }
 
 const plainObject = (c, { making = false } = {}) => {
@@ -223,10 +355,11 @@ function step(c, refs) {
     if (kind === 'create') {
         const o = plainObject(c, { making: true });
         const ref = `n${Object.keys(refs).length}`;
-        refs[ref] = true;
+        refs[ref] = o;
         const fields = fieldsFor(c, o);
-        const earlier = Object.keys(refs).filter((x) => x !== ref);
-        if (earlier.length && r.chance(0.3)) fields.Teacher__c = `@${r.pick(earlier)}`;
+        // A link to a teacher made earlier in the change, where the record links to a teacher.
+        const earlier = Object.keys(refs).filter((x) => x !== ref && refs[x] === 'Kvell_Teacher__c');
+        if (earlier.length && FIELDS[o]?.Teacher__c && r.chance(0.5)) fields.Teacher__c = `@${r.pick(earlier)}`;
         if (r.chance(0.03)) fields.Room__c = '@nothing';
         return { op: 'create', o, ref, ...(r.chance(0.5) ? { name: r.pick(NAMES) } : {}), fields, ...(r.chance(0.1) ? { from: 'row 2' } : {}) };
     }
@@ -464,7 +597,10 @@ const MAKERS = [
         // fields of one record, mostly at the call's location, to plain, blank or several-line text.
         const o = c.r.pick(Object.keys(TEXT));
         const fields = {};
-        for (let i = c.r.int(1, 2); i > 0; i--) fields[c.r.pick(TEXT[o])] = c.r.pick(TEXTS);
+        for (let i = c.r.int(1, 2); i > 0; i--) {
+            const field = c.r.pick(TEXT[o]);
+            fields[field] = valueFor(c, FIELDS[o][field]);
+        }
         return { call: 'apply', by: c.by(), args: [change(c, { steps: [{ op: 'update', o, id: c.idIn(PLAIN[o]), ...(c.r.chance(0.6) ? { name: c.r.pick(NAMES) } : {}), fields }] })] };
     }],
     [2, (c) => {
@@ -472,7 +608,7 @@ const MAKERS = [
         const teacher = c.idIn('teachers');
         const steps = [{ op: 'update', o: 'Kvell_Teacher__c', id: teacher, fields: { Email__c: c.r.pick(['kim@example.com', ' ']) } }];
         for (let i = c.r.int(1, 3); i > 0; i--) {
-            steps.push({ op: 'create', o: 'Kvell_Message__c', ref: `m${i}`, fields: { Teacher__c: c.r.chance(0.6) ? teacher : c.idIn('teachers'), Date__c: date(c.r), Status__c: c.r.pick(['Draft', 'Draft', 'Failed', 'Sent']), Channel__c: c.r.pick(['Email', 'Email', 'Copy']) } });
+            steps.push({ op: 'create', o: 'Kvell_Message__c', ref: `m${i}`, fields: { Teacher__c: c.r.chance(0.6) ? teacher : c.idIn('teachers'), Date__c: date(c.r), Status__c: c.r.pick(['Draft', 'Draft', 'Failed', 'Sent']), Channel__c: c.r.pick(['Salesforce Email', 'Salesforce Email', 'Copy']) } });
         }
         return { call: 'apply', by: c.by(), args: [change(c, { steps })] };
     }],
@@ -525,7 +661,7 @@ function start(r) {
     add('absences', { Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-09', Reason__c: 'Out sick' });
     add('overrides', { Id: 'o1', Room__c: 'r1', Date__c: '2026-12-09', Child_Count__c: 6, Note__c: 'Field trip' });
     add('requests', { Id: 'q1', Teacher__c: 't2', Status__c: 'New', Text__c: 'Out on the 10th', Center__c: 'c1' });
-    add('messages', { Id: 'm1', Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Email', Date__c: '2026-12-09', Subject__c: 'Tomorrow' });
+    add('messages', { Id: 'm1', Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Salesforce Email', Date__c: '2026-12-09', Subject__c: 'Tomorrow' });
     add('messageTemplates', { Id: 'mt1', Kind__c: 'Change', Subject__c: 'Your day', Body__c: 'Hello', Center__c: 'c1' });
     if (shape === 'none') for (const list of Object.keys(records)) records[list] = [];
     const ids = Object.keys(USERS);
@@ -554,17 +690,20 @@ async function run(rust, seed, n, { calls, show }, tally) {
     for (let i = 1; i <= calls; i++) {
         const c = makeCall(context(r, door, got, queue, kinds));
         kinds.push(c.kind);
+        const bad = badValues(c, idsNow(door));
         const js = await onJs(door, c);
         const rs = await rust.call(c.call, clone(c.args), c.by);
         if (show) console.log(i, JSON.stringify(c), '\n  ->', JSON.stringify(js));
         got.push(js.answer);
         const outcome = 'error' in js ? 'thrown' : js.answer?.ok === true ? 'saved' : js.answer?.ok === false ? js.answer.kind : 'answered';
         tally[outcome] = (tally[outcome] ?? 0) + 1;
-        const agree = 'error' in js ? 'error' in rs && (!js.own || rs.error === js.error) : !('error' in rs) && same(rs.answer, js.answer);
-        if (!agree && fieldRefusal(rs, js, c)) return { at: i, field: true }; // the doors part here, so the run ends
+        const agree = 'error' in js ? 'error' in rs && (!js.own || rs.error === js.error) : !('error' in rs) && same(rs.answer, answerAsRust(c, js.answer));
+        if (!agree && fieldRefusal(rs, js, bad, js.answer?.ids ?? {})) return { at: i, field: rs.answer.message }; // the doors part here, so the run ends
         if (!agree) return { at: i, call: c, js, rust: rs };
+        // A value its field doesn't hold, saved by the keeper in Rust: a field check missing (DATA-47).
+        if (rs.answer?.ok === true && bad.length) return { at: i, call: c, js, rust: rs, part: `the keeper in Rust saved ${JSON.stringify(bad)}` };
         const kept = await rust.kept();
-        const ours = clone({ records: door.records, history: door.history, state: door.state() });
+        const ours = clone({ records: listsAsRust(door.records), history: door.history.map(entryAsRust), state: door.state() });
         for (const part of ['records', 'history', 'state']) {
             if (!same(kept[part], ours[part])) return { at: i, call: c, part, js: ours[part], rust: kept[part] };
         }
@@ -601,6 +740,7 @@ async function main() {
     let differences = 0;
     let calls = 0;
     let fieldStops = 0;
+    const fieldsRefused = {};
     const tally = {};
     try {
         for (const seed of options.seeds) {
@@ -611,6 +751,8 @@ async function main() {
                 if (!found) continue;
                 if (found.field) {
                     fieldStops++;
+                    const what = found.field.replace(/^"[^"]*"/, '"…"');
+                    fieldsRefused[what] = (fieldsRefused[what] ?? 0) + 1;
                     continue;
                 }
                 differences++;
@@ -628,6 +770,7 @@ async function main() {
     }
     const runs = options.run === null ? options.seeds.length * options.runs : options.seeds.length;
     console.log(`\nTwin run: ${runs} runs, ${calls} calls, seeds ${options.seeds.join(',')}: ${differences} differing${fieldStops ? `, ${fieldStops} ended at a field the keeper in Rust refuses` : ''}.`);
+    if (fieldStops) console.log(`Fields refused, most often: ${Object.entries(fieldsRefused).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${v} ${k}`).join(' | ')}`);
     console.log(`Calls by what memoryDoor did: ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
     process.exit(differences ? 1 : 0);
 }
