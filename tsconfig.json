@@ -275,6 +275,7 @@
         "core/screens/lwc/kvellRoomWeek/kvellRoomWeek.js",
         "core/screens/lwc/kvellRoundUp/kvellRoundUp.js",
         "core/screens/lwc/kvellNewYear/kvellNewYear.js",
+        "core/screens/lwc/kvellSetup/kvellSetup.js",
         "core/screens/lwc/kvellSetupItems/kvellSetupItems.js",
         "core/screens/lwc/kvellFilePanel/kvellFilePanel.js",
         "core/screens/lwc/kvellDateField/kvellDateField.js",
