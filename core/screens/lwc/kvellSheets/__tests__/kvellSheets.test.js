@@ -324,6 +324,14 @@ describe('IMPORT-4 the template workbook is written by Kvell itself and reads ba
         expect(sheetName('x'.repeat(40))).toHaveLength(31);
     });
 
+    // Rust-plan follow-up 18: the cut never splits an emoji, and stays within Excel's 31 however it counts.
+    test('SHOW-178 IMPORT-4 a sheet name is cut by whole characters, never half an emoji', () => {
+        const SEED = '\u{1F331}';
+        const cut = sheetName(`xy${SEED.repeat(20)}`);
+        expect([cut, cut.length <= 31]).toEqual([`xy${SEED.repeat(14)}`, true]);
+        expect(sheetName(SEED.repeat(10))).toBe(SEED.repeat(10));
+    });
+
     test('IMPORT-4 number formats are told apart: dates, times, both, and plain numbers', () => {
         expect([formatKind(14), formatKind(20), formatKind(22), formatKind(0), formatKind(164, 'h:mm AM/PM'), formatKind(165, 'yyyy-mm-dd'), formatKind(166, '[h]:mm'), formatKind(167, 'mmm'), formatKind(168, 'd/m/yy h:mm'), formatKind(169, '0" hours"'), formatKind(170, '[Red]0.00'), formatKind(171)]).toEqual([
             'date', 'time', 'datetime', null, 'time', 'date', 'time', 'date', 'datetime', null, null, null
