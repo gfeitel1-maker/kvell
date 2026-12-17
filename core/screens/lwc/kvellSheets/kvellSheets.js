@@ -212,7 +212,8 @@ export async function inflateRaw(data) {
     const stream = new DecompressionStream('deflate-raw');
     const writer = stream.writable.getWriter();
     // A broken part fails the read below, which says so; the writer's own failure adds nothing.
-    // The parts of a file's bytes, which fileBytes reads into a plain ArrayBuffer.
+    // The cast only narrows TypeScript's byte-array types: write() is declared to take bytes over a plain
+    // ArrayBuffer, and Uint8Array's type also allows a shared one.
     Promise.all([writer.write(/** @type {Uint8Array<ArrayBuffer>} */ (data)), writer.close()]).catch(ignore);
     const reader = stream.readable.getReader();
     /** @type {Uint8Array[]} */
@@ -302,7 +303,9 @@ function unescapeXml(text) {
     return text
         .replace(/_x([0-9A-Fa-f]{4})_/g, (m, hex) => String.fromCharCode(parseInt(hex, 16)))
         .replace(/&(#[xX][0-9a-fA-F]+|#\d+|\w+);/g, (m, e) => {
-            if (e[0] !== '#') return /** @type {Record<string, string>} */ (ENTITIES)[e] ?? m; // any other name finds none
+            // Looked up as a plain object: a name it doesn't hold stays as written, but a name every object
+            // has (constructor, toString, ...) finds that instead (follow-up 19).
+            if (e[0] !== '#') return /** @type {Record<string, string>} */ (ENTITIES)[e] ?? m;
             return String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
         });
 }
@@ -466,7 +469,7 @@ async function text(files, name) {
  */
 async function relationships(files, part) {
     const xml = (await text(files, relsPath(part))) ?? '';
-    // A relationship has its Id; one without is filed under "undefined", which nothing asks for.
+    // A relationship without an Id is filed under "undefined", where a sheet without an r:id then finds it (readXlsx).
     return Object.fromEntries(elements(xml, 'Relationship').map((r) => [/** @type {string} */ (r.attrs.Id), { target: resolvePath(part, r.attrs.Target ?? ''), type: r.attrs.Type ?? '' }]));
 }
 
@@ -491,7 +494,8 @@ export async function readXlsx(bytes, options = {}) {
     /** @type {Sheet[]} */
     const sheets = [];
     for (const sheet of elements(workbook, 'sheet')) {
-        const target = rels[/** @type {string} */ (sheet.attrs['r:id'])]?.target; // a missing id finds none
+        // A missing r:id is looked up as "undefined", which finds a relationship without an Id if there is one (relationships).
+        const target = rels[/** @type {string} */ (sheet.attrs['r:id'])]?.target;
          
         const xml = target ? await text(files, target) : null;
         if (xml === null) continue; // a chart sheet or a sheet that isn't there: nothing to read
