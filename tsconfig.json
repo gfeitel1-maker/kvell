@@ -247,6 +247,7 @@
         "core/screens/lwc/kvellTimeOffPage/kvellTimeOffPage.js",
         "core/screens/lwc/kvellOverview/kvellOverview.js",
         "core/screens/lwc/kvellDates/kvellDates.js",
+        "core/screens/lwc/kvellMessageWording/kvellMessageWording.js",
         "core/screens/lwc/kvellMessages/kvellMessages.js",
         "core/screens/lwc/kvellDailyView/kvellDailyView.js",
         "core/screens/lwc/kvellNav/kvellNav.js",
