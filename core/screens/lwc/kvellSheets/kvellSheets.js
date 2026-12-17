@@ -219,7 +219,8 @@ function unescapeXml(text) {
     return text
         .replace(/_x([0-9A-Fa-f]{4})_/g, (m, hex) => String.fromCharCode(parseInt(hex, 16)))
         .replace(/&(#[xX][0-9a-fA-F]+|#\d+|\w+);/g, (m, e) => {
-            if (e[0] !== '#') return ENTITIES[e] ?? m;
+            // Only XML's five named characters; any other name (constructor, toString) stays as written.
+            if (e[0] !== '#') return Object.hasOwn(ENTITIES, e) ? ENTITIES[e] : m;
             return String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
         });
 }
@@ -346,7 +347,8 @@ export async function readXlsx(bytes, options = {}) {
     const kinds = styleKinds((await text(files, find('/styles') ?? 'xl/styles.xml')) ?? '');
     const sheets = [];
     for (const sheet of elements(workbook, 'sheet')) {
-        const target = rels[sheet.attrs['r:id']]?.target;
+        // A sheet without its link is not read, even beside a link without an Id.
+        const target = sheet.attrs['r:id'] === undefined ? undefined : rels[sheet.attrs['r:id']]?.target;
          
         const xml = target ? await text(files, target) : null;
         if (xml === null) continue; // a chart sheet or a sheet that isn't there: nothing to read
