@@ -273,6 +273,7 @@
         "core/screens/lwc/kvellSearch/kvellSearch.js",
         "core/screens/lwc/kvellPrintDay/kvellPrintDay.js",
         "core/screens/lwc/kvellRoomWeek/kvellRoomWeek.js",
+        "core/screens/lwc/kvellRooms/kvellRooms.js",
         "core/screens/lwc/kvellRoundUp/kvellRoundUp.js",
         "core/screens/lwc/kvellNewYear/kvellNewYear.js",
         "core/screens/lwc/kvellSetupItems/kvellSetupItems.js",
