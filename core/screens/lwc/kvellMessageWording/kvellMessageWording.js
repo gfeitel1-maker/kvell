@@ -1,3 +1,9 @@
+// @ts-check
+/** @import { Records, Id, DateText, MessageTemplate } from 'kvell/types' */
+/** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
+/** @import { Session } from 'c/kvellEditorSession' */
+/** @import { Editor, Answered } from 'c/kvellAutosave' */
+/** @import { Asking } from 'c/kvellAskFirst' */
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import { longDate } from 'c/kvellDateTime';
@@ -13,13 +19,21 @@ import { summaryWords, hasErrors } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { activeOn } from 'c/kvellRules';
 
-/** How each kind of Kvell's drafts is named in the list: what the message is about (MSG-44). */
+/**
+ * How each kind of Kvell's drafts is named in the list: what the message is about (MSG-44). Looked up
+ * only by a kind of Kvell's drafts (WORDING_KINDS, or the open one once it isn't own).
+ * @type {Readonly<Record<string, string>>}
+ */
 const KIND_TITLES = {
     change: 'A change to a day',
     update: 'Another change, after one was sent',
     back: 'A day back to how it was'
 };
-/** The name a kind's wording is kept under in Salesforce (its Name), never shown as the center's. */
+/**
+ * The name a kind's wording is kept under in Salesforce (its Name), never shown as the center's.
+ * Looked up only by a kind of Kvell's drafts, as KIND_TITLES is.
+ * @type {Readonly<Record<string, string>>}
+ */
 const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back to how it was' };
 
 /**
@@ -44,17 +58,35 @@ const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back t
  * Inputs: `data` (the rules input with `messageTemplates`), `today`, `saved` { token, ok, error }.
  * Events: `save` { change } with { type: 'saveRecord', kind: 'messageTemplate', record, token } or
  * { type: 'removeRecord', kind: 'messageTemplate', id, token }.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {'change' | 'update' | 'back' | 'own'} Kind a kind of Kvell's drafts (WORDING_KINDS), or a ready-made message (own)
+ * @typedef {{ kind: Kind, id: Id | null }} Chosen the wording open: id null for Kvell's wording, or a new message
+ * @typedef {{ name: string, subject: string, body: string, fields: string }} Draft
+ *   a wording in the editor's shape (draftOf), its own fill-in fields one per line
+ * @typedef {{ field: string, start: number, end: number }} Caret where the cursor last was in the subject or the text
+ * @typedef {{ id: Id, kind: Kind, name: string }} Removal what a removal (or Back to Kvell's wording) is sent with
  */
 export default class KvellMessageWording extends LightningElement {
+    /** @type {DateText | undefined} */
     @api today;
+    /** @type {Records | undefined} */
     records;
+    /** @type {Answer | undefined} */
     _saved;
+    /** @type {Chosen | null} */
     chosen = null; // { kind: 'change' | 'update' | 'back' | 'own', id } (id null: Kvell's wording, or a new message)
+    /** @type {Session} */
     session = NO_SESSION; // the open editor, saves of editors closed while they waited, and the status line (kvellEditorSession)
+    /** @type {Saves} */
     removals = NO_SAVES; // removals (and Back to Kvell's wording) sent and not yet answered
+    /** @type {Asking | null} */
     asking = NOT_ASKING; // the removal asking first (kvellAskFirst)
+    /** @type {string | null} */
     focusNext = null;
+    /** @type {string | null} */
     opener = null;
+    /** @type {Caret | null} */
     caret = null; // where the cursor last was in the subject or the text: { field, start, end }
 
     get editing() {
@@ -64,6 +96,7 @@ export default class KvellMessageWording extends LightningElement {
     get status() {
         return this.session.status;
     }
+    /** @param {string} value */
     set status(value) {
         this.session = say(this.session, value);
     }
@@ -72,6 +105,7 @@ export default class KvellMessageWording extends LightningElement {
     get data() {
         return this.records;
     }
+    /** @param {Records | undefined} value */
     set data(value) {
         this.records = value;
         this.refresh();
@@ -81,13 +115,16 @@ export default class KvellMessageWording extends LightningElement {
     get saved() {
         return this._saved;
     }
+    /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
         if (this.answerRemoval(value)) return;
         // An Undo makes "Saved." stale; a closed editor's save is said, the open one's settled (SHOW-134).
         const heard = hear(this.session, value, () => this.storedDraft());
         this.session = heard.session;
-        const { settled } = heard;
+        // Every save in this session is an editor's, sent by autosave with its kind in its about; again
+        // comes only with the open editor's answer (the cast).
+        const { settled } = /** @type {{ settled: (Answered & { kind: Kind, again?: boolean }) | null }} */ (heard);
         if (!settled) return;
         if (heard.away) {
             if (heard.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: heard.change } }));
@@ -101,7 +138,8 @@ export default class KvellMessageWording extends LightningElement {
                 const stored = draftOf(made);
                 const typedSince = !sameValues(this.draft, settled.draft);
                 this.chosen = { kind: settled.kind, id: made.id };
-                this.session = rekey(this.session, keyOf(this.chosen), { ...this.editing, ed: { draft: typedSince ? this.draft : stored, baseline: stored } });
+                // Answered by the open editor (one away returned above), so it is open, with its draft (the casts).
+                this.session = rekey(this.session, keyOf(this.chosen), { .../** @type {Editor} */ (this.editing), ed: { draft: typedSince ? /** @type {Draft} */ (this.draft) : stored, baseline: stored } });
                 this.opener = rowOf(this.chosen);
                 if (settled.kind === 'own') this.focusNext = '[data-editor-title]';
             }
@@ -129,8 +167,9 @@ export default class KvellMessageWording extends LightningElement {
             // Kvell's wording shown, and the center's made since (Undo of "Back", another admin): the editor follows it.
             const mine = wordingFor(this.records, this.chosen.kind);
             if (mine.own && !isWaiting(this.editing) && !notSaved(this.editing)) {
-                this.chosen = { kind: this.chosen.kind, id: mine.id };
-                this.session = rekey(this.session, keyOf(this.chosen), start(draftOf(this.find(mine.id))), { keepDraft: true });
+                // The center's own wording always has its id (wordingFor), so it is found (the casts).
+                this.chosen = { kind: this.chosen.kind, id: /** @type {Id} */ (mine.id) };
+                this.session = rekey(this.session, keyOf(this.chosen), start(draftOf(this.find(/** @type {Id} */ (mine.id)))), { keepDraft: true });
             }
             return;
         }
@@ -138,15 +177,23 @@ export default class KvellMessageWording extends LightningElement {
         this.session = follow(this.session, draftOf(record), this.editorTitle);
     }
 
-    /** The open wording as the records hold it now, in the editor's shape (undefined for one not made yet). */
+    /**
+     * The open wording as the records hold it now, in the editor's shape (undefined for one not made yet).
+     * @returns {Draft | undefined}
+     */
     storedDraft() {
         const record = this.chosen?.id ? this.find(this.chosen.id) : null;
         return record ? draftOf(record) : undefined;
     }
 
-    /** The answer to a removal, or to Back to Kvell's wording. Returns whether it was one. */
+    /**
+     * The answer to a removal, or to Back to Kvell's wording. Returns whether it was one.
+     * @param {Answer | undefined} value
+     * @returns {boolean}
+     */
     answerRemoval(value) {
-        const { saves, settled } = settle(this.removals, value);
+        // Every removal is sent by confirmAsk with its id, kind and name (the cast).
+        const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & Removal) | null }} */ (settle(this.removals, value));
         if (!settled) return false;
         this.removals = saves;
         if (!settled.ok) {
@@ -182,13 +229,17 @@ export default class KvellMessageWording extends LightningElement {
 
     renderedCallback() {
         // A textarea's text can't be bound in the template: the boxes show the draft (Cancel, Undo, a chip put in).
-        for (const field of ['body', 'fields']) {
-            const box = this.template.querySelector(`textarea[data-field="${field}"]`);
+        // The two textareas' fields (the cast).
+        for (const field of /** @type {('body' | 'fields')[]} */ (['body', 'fields'])) {
+            // The template is this component's shadow root, and the selector names a textarea (the casts).
+            const box = /** @type {HTMLTextAreaElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`textarea[data-field="${field}"]`));
             const value = this.draft?.[field];
             if (box && typeof value === 'string' && box.value !== value) box.value = value;
         }
         if (!this.focusNext) return;
-        const target = this.template.querySelector(this.focusNext);
+        // The template is this component's shadow root, and focusNext names a title, a box, a row or a
+        // button, each focusable (the casts).
+        const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusNext));
         this.focusNext = null;
         target?.focus();
     }
@@ -207,6 +258,10 @@ export default class KvellMessageWording extends LightningElement {
         return this.records?.messageTemplates ?? [];
     }
 
+    /**
+     * @param {Id} id
+     * @returns {MessageTemplate | undefined}
+     */
     find(id) {
         return this.templates.find((t) => t.id === id);
     }
@@ -276,8 +331,11 @@ export default class KvellMessageWording extends LightningElement {
         return Boolean(this.editing);
     }
 
+    /** @returns {Draft | null} */
     get draft() {
-        return this.editing?.ed.draft ?? null;
+        // Every draft opened here is in the editor's shape (draftOf, kvellDraft, addOwn), and typing puts
+        // a box's text in its field (the cast).
+        return /** @type {Draft | null} */ (this.editing?.ed.draft ?? null);
     }
 
     get errors() {
@@ -289,7 +347,8 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get isNew() {
-        return this.isOwn && !this.chosen.id;
+        // isOwn is true only with one chosen (the cast).
+        return this.isOwn && !(/** @type {Chosen} */ (this.chosen).id);
     }
 
     get hasSubject() {
@@ -319,15 +378,19 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get canGoBack() {
-        return this.isChanged && !waiting(this.removals, { id: this.chosen.id });
+        // isChanged is true only with one chosen (the cast).
+        return this.isChanged && !waiting(this.removals, { id: /** @type {Chosen} */ (this.chosen).id });
     }
 
     get canRemove() {
-        return this.isOwn && Boolean(this.chosen.id) && !waiting(this.removals, { id: this.chosen.id });
+        // isOwn is true only with one chosen (the casts).
+        return this.isOwn && Boolean(/** @type {Chosen} */ (this.chosen).id) && !waiting(this.removals, { id: /** @type {Chosen} */ (this.chosen).id });
     }
 
     get isAsking() {
-        return isAsked(this.asking, this.chosen?.id);
+        // With nothing chosen, or a wording not made yet, there is no id: no question is asked about
+        // one (each is asked by an id), so isAsked says false (the cast).
+        return isAsked(this.asking, /** @type {Id} */ (this.chosen?.id));
     }
 
     get askWords() {
@@ -358,7 +421,10 @@ export default class KvellMessageWording extends LightningElement {
         return hasErrors(this.errors) && Object.keys(this.errors).length > 1;
     }
 
-    /** Each field's ids and error, tied together for screen readers. */
+    /**
+     * Each field's ids and error, tied together for screen readers.
+     * @param {string} key
+     */
     field(key) {
         const error = this.errors[key] ?? '';
         return { error, invalid: error ? 'true' : 'false', describedBy: error ? `wording-${key}-error` : null, errorId: `wording-${key}-error` };
@@ -421,12 +487,15 @@ export default class KvellMessageWording extends LightningElement {
 
     // ---------- choosing ----------
 
+    /** @param {{ currentTarget: { dataset: { kind: Kind } } }} event a kind's row (data-kind, one of WORDING_KINDS) */
     chooseKind(event) {
         const kind = event.currentTarget.dataset.kind;
         const mine = wordingFor(this.records, kind);
-        this.open({ kind, id: mine.own ? mine.id : null }, mine.own ? draftOf(this.find(mine.id)) : kvellDraft(kind), `[data-kind="${kind}"]`);
+        // The center's own wording always has its id (wordingFor), so it is found (the casts).
+        this.open({ kind, id: mine.own ? /** @type {Id} */ (mine.id) : null }, mine.own ? draftOf(this.find(/** @type {Id} */ (mine.id))) : kvellDraft(kind), `[data-kind="${kind}"]`);
     }
 
+    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a ready-made message's row (data-id) */
     chooseOwn(event) {
         const id = event.currentTarget.dataset.id;
         this.open({ kind: 'own', id }, draftOf(this.find(id)), rowOf({ kind: 'own', id }));
@@ -436,7 +505,12 @@ export default class KvellMessageWording extends LightningElement {
         this.open({ kind: 'own', id: null }, { name: '', subject: '', body: '', fields: '' }, '[data-action="add-own"]');
     }
 
-    /** Open an editor: the one open before is finished and kept if it can't be saved; a kept draft comes back (SHOW-134). */
+    /**
+     * Open an editor: the one open before is finished and kept if it can't be saved; a kept draft comes back (SHOW-134).
+     * @param {Chosen} chosen
+     * @param {Draft} draft
+     * @param {string} opener
+     */
     open(chosen, draft, opener) {
         this.putAway();
         this.asking = NOT_ASKING;
@@ -454,7 +528,10 @@ export default class KvellMessageWording extends LightningElement {
         }
     }
 
-    /** The open editor goes: what can be saved is sent, a draft that can't be is kept. */
+    /**
+     * The open editor goes: what can be saved is sent, a draft that can't be is kept.
+     * @returns {string}
+     */
     putAway() {
         if (!this.editing) return '';
         this.autosave({ leaving: true });
@@ -473,6 +550,7 @@ export default class KvellMessageWording extends LightningElement {
         this.focusNext = opener;
     }
 
+    /** @param {KeyboardEvent} event */
     editorKey(event) {
         if (event.key === 'Escape' && !this.asking) {
             event.stopPropagation();
@@ -482,36 +560,50 @@ export default class KvellMessageWording extends LightningElement {
 
     // ---------- typing and saving ----------
 
+    /** @param {{ target: { dataset: { field: string }, value: string } }} event a box of the editor (data-field) */
     edit(event) {
-        this.session = type(this.session, event.target.dataset.field, event.target.value);
+        // The boxes are shown only with an editor open (hasEditor) (the cast).
+        this.session = type(/** @type {Session & { editing: Editor }} */ (this.session), event.target.dataset.field, event.target.value);
     }
 
+    /** @param {{ target: { dataset: { field: string }, value: string } }} event a box of the editor (data-field) */
     finishField(event) {
         this.edit(event);
         this.autosave();
     }
 
-    /** Where the cursor was when the box was left, so a chip goes there. */
+    /**
+     * Where the cursor was when the box was left, so a chip goes there.
+     * @param {{ target: { dataset: { field: string }, value: string, selectionStart: number | null, selectionEnd: number | null } }} event
+     *   the subject or the text (data-field)
+     */
     noteCaret(event) {
         const box = event.target;
         this.caret = { field: box.dataset.field, start: box.selectionStart ?? box.value.length, end: box.selectionEnd ?? box.value.length };
     }
 
-    /** A chip pressed: its field goes where the cursor was in the subject or the text (the text's end otherwise), and saves (MSG-44). */
+    /**
+     * A chip pressed: its field goes where the cursor was in the subject or the text (the text's end otherwise), and saves (MSG-44).
+     * @param {{ currentTarget: { dataset: { token: string } } }} event a chip (data-token)
+     */
     putField(event) {
         const token = event.currentTarget.dataset.token;
         const field = this.caret?.field === 'subject' && this.hasSubject ? 'subject' : 'body';
-        const now = String(this.draft[field] ?? '');
+        // The chips are shown only in the open editor, so there is a draft (the cast).
+        const now = String(/** @type {Draft} */ (this.draft)[field] ?? '');
         const at = this.caret?.field === field ? Math.min(this.caret.start, now.length) : now.length;
         const end = this.caret?.field === field ? Math.min(this.caret.end, now.length) : now.length;
         const value = `${now.slice(0, at)}${token}${now.slice(end)}`;
-        this.session = type(this.session, field, value);
+        // The chips are shown only with an editor open (the cast).
+        this.session = type(/** @type {Session & { editing: Editor }} */ (this.session), field, value);
         this.caret = { field, start: at + token.length, end: at + token.length };
         this.autosave();
         // Focus back in the box, the cursor after the field put in.
         this.focusNext = null;
         Promise.resolve().then(() => {
-            const box = this.template.querySelector(`[data-field="${field}"]`);
+            // The template is this component's shadow root, and the selector names the subject or the
+            // text, a box (the casts).
+            const box = /** @type {HTMLInputElement | HTMLTextAreaElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-field="${field}"]`));
             if (!box) return;
             box.value = value;
             box.focus();
@@ -519,20 +611,26 @@ export default class KvellMessageWording extends LightningElement {
         });
     }
 
-    /** Send the draft if it changed and can be saved: one change with its own token (kvellAutosave). */
+    /**
+     * Send the draft if it changed and can be saved: one change with its own token (kvellAutosave).
+     * @param {{ byHand?: boolean, leaving?: boolean }} [options]
+     */
     autosave({ byHand = false, leaving = false } = {}) {
         if (!this.editing || !this.chosen) return;
         const { kind, id } = this.chosen;
-        const others = ownMessages(this.records).filter((t) => t.id !== id).map((t) => t.name);
+        // A message with no name gives none, which the check reads as blank, never the name given (the cast).
+        const others = /** @type {string[]} */ (ownMessages(this.records).filter((t) => t.id !== id).map((t) => t.name));
         const { session, change } = saveEditor(this.session, {
-            check: (d) => {
+            // The draft checked is the editor's, in its shape (Draft), with fields taken back from what is saved.
+            check: /** @param {Draft} d */ (d) => {
                 const errors = checkWording(d, { kind, words: this.words, others });
                 if (hasErrors(errors)) return { errors, record: null };
                 return { errors, record: recordOf(kind, id, d) };
             },
             change: (record) => ({ type: 'saveRecord', kind: 'messageTemplate', record }),
             about: { kind, isNew: !id, known: idsOf(this.templates), key: keyOf(this.chosen) },
-            name: kind === 'own' ? String(this.draft.name ?? '').trim() : KIND_TITLES[kind],
+            // An editor is open (checked at the top), so there is a draft (the cast).
+            name: kind === 'own' ? String(/** @type {Draft} */ (this.draft).name ?? '').trim() : KIND_TITLES[kind],
             prefix: 'wording',
             byHand,
             // Kvell's wording is a setting, always there: it saves itself from the first edit. A ready-made
@@ -560,7 +658,8 @@ export default class KvellMessageWording extends LightningElement {
             this.closeEditor();
             return;
         }
-        this.session = cancelEditor(this.session);
+        // Cancel is shown only in the open editor (the cast).
+        this.session = cancelEditor(/** @type {Session & { editing: Editor }} */ (this.session));
     }
 
     get showAdd() {
@@ -575,13 +674,15 @@ export default class KvellMessageWording extends LightningElement {
 
     askBack() {
         this.autosave({ leaving: true });
-        this.asking = ask(this.chosen.id, "Replace your wording with Kvell's?");
+        // Offered only for the center's own wording (canGoBack), which has its id (the cast).
+        this.asking = ask(/** @type {Id} */ (/** @type {Chosen} */ (this.chosen).id), "Replace your wording with Kvell's?");
         this.focusNext = '[data-action="ask-yes"]';
     }
 
     askRemove() {
         this.autosave({ leaving: true });
-        this.asking = ask(this.chosen.id, `Remove ${this.editorTitle}?`);
+        // Offered only for a ready-made message made (canRemove), which has its id (the cast).
+        this.asking = ask(/** @type {Id} */ (/** @type {Chosen} */ (this.chosen).id), `Remove ${this.editorTitle}?`);
         this.focusNext = '[data-action="ask-yes"]';
     }
 
@@ -590,13 +691,15 @@ export default class KvellMessageWording extends LightningElement {
         this.focusNext = this.isOwn ? '[data-action="remove-own"]' : '[data-action="back-to-kvell"]';
     }
 
+    /** @param {KeyboardEvent} event */
     askKey(event) {
         if (escapeKeeps(event)) this.keepIt();
     }
 
     /** The removal, with its own token; a kind's wording removed is Kvell's back (MSG-45). */
     confirmAsk() {
-        const { kind, id } = this.chosen;
+        // Asked only about a wording open and made (askBack, askRemove) (the cast).
+        const { kind, id } = /** @type {Chosen} */ (this.chosen);
         this.asking = NOT_ASKING;
         const name = this.editorTitle;
         const out = send(this.removals, { type: 'removeRecord', kind: 'messageTemplate', id }, { id, kind, name }, 'wording');
@@ -607,12 +710,20 @@ export default class KvellMessageWording extends LightningElement {
     }
 }
 
-/** Where a wording's draft is kept while the admin is away: "wording:change:new", "wording:own:t1". */
+/**
+ * Where a wording's draft is kept while the admin is away: "wording:change:new", "wording:own:t1".
+ * @type {(chosen: Chosen | null) => string}
+ */
 const keyOf = (chosen) => `wording:${chosen?.kind}:${chosen?.id ?? 'new'}`;
 
+/** @type {(chosen: Chosen) => string} */
 const rowOf = ({ kind, id }) => (kind === 'own' ? `[data-list="own"] button.kv-row[data-id="${id}"]` : `[data-kind="${kind}"]`);
 
-/** The first line of a text with something to say, beyond its greeting: "There's a change to your day on {Day}." */
+/**
+ * The first line of a text with something to say, beyond its greeting: "There's a change to your day on {Day}."
+ * @param {unknown} text
+ * @returns {string}
+ */
 function firstLine(text) {
     const lines = String(text ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
     // A greeting ("Hi {First name},", "Good morning {First name},") says nothing about which message it is.
@@ -621,18 +732,34 @@ function firstLine(text) {
     return line.length > 80 ? `${line.slice(0, 79)}…` : line;
 }
 
+/**
+ * @param {Kind} kind a kind of Kvell's drafts, never own (its callers check)
+ * @returns {Draft}
+ */
 function kvellDraft(kind) {
-    const w = KVELL_WORDING[kind];
+    // Asked only for a kind of Kvell's drafts: change, update or back (the cast).
+    const w = /** @type {Record<string, { subject: string, body: string }>} */ (KVELL_WORDING)[kind];
     return { name: KIND_NAMES[kind], subject: w.subject, body: w.body, fields: '' };
 }
 
+/**
+ * @param {MessageTemplate | undefined} t
+ * @returns {Draft}
+ */
 function draftOf(t) {
     if (!t) return { name: '', subject: '', body: '', fields: '' };
     return { name: t.name ?? '', subject: t.subject ?? '', body: t.body ?? '', fields: (t.fields ?? []).join('\n') };
 }
 
-/** The record a wording saves as (kvellRecords' messageTemplate): a kind's wording keeps Kvell's name for it. */
+/**
+ * The record a wording saves as (kvellRecords' messageTemplate): a kind's wording keeps Kvell's name for it.
+ * @param {Kind} kind
+ * @param {Id | null} id
+ * @param {Draft} d
+ * @returns {Partial<MessageTemplate>}
+ */
 function recordOf(kind, id, d) {
+    /** @type {Partial<MessageTemplate>} */
     const record = { kind, body: d.body };
     if (id) record.id = id;
     if (kind === 'own') Object.assign(record, { name: String(d.name).trim(), subject: String(d.subject ?? '').trim(), fields: ownFields(d.fields) });
