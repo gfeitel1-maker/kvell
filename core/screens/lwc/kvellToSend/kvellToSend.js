@@ -959,9 +959,8 @@ export default class KvellToSend extends LightningElement {
 
     /** @param {{ target: { value: string } }} event the text's box */
     editText(event) {
-        // The cast says the text's editor is open, which is not always so: retry() sets chosenId without
-        // opening the text (no editor, or the message open before's), so typing then fails or saves the
-        // wrong message's text. Follow-up 40; left as it is in this typing change.
+        // The box is shown only with a message chosen, and a message is chosen only through openMessage,
+        // which opens its text's editor (Retry too, since follow-up 40) (the cast).
         this.session = say(type(/** @type {Session & { editing: Editor }} */ (this.session), 'body', event.target.value), '');
     }
 
@@ -1082,10 +1081,12 @@ export default class KvellToSend extends LightningElement {
         // A row is drawn only for a message in the records (the cast).
         const m = /** @type {Message} */ (this.messages.find((x) => x.id === id));
         if ((!this.route(m).canEmail && m.channel === 'email') || m.changedSinceEdit) {
-            // It would fail the same way: open it, where it can be copied instead.
-            this.chosenId = id;
-            this.status = m.changedSinceEdit ? this.chooseFirstText : this.route(m).problem;
-            this.focusAfter = '[data-panel-title]';
+            // It would fail the same way: open it, where it can be copied instead, as choosing it does, so
+            // its own text is in the box and the one open before is left as on choosing another (MSG-14).
+            this.openMessage(id);
+            // What leaving the one open said (a Send that never went, MSG-42) stays, before why this can't go.
+            const note = this.status;
+            this.status = [note, m.changedSinceEdit ? this.chooseFirstText : this.route(m).problem].filter(Boolean).join(' ');
             return;
         }
         this.send([id], `Sending the ${word('message', this.words)} to ${this.nameOf(m)} again…`);
