@@ -373,8 +373,10 @@ impl<H: Host> Door<H> {
             }
             self.not_who_opens(o, &field, NOTHING)?;
             let value = Self::resolve(&value, made)?;
-            let value = if field == "Center__c" {
-                value // set by the keeper, whatever the change says (DATA-47)
+            // Set by the keeper, whatever the change says (DATA-47); a record with no location field is
+            // refused it, as Salesforce refuses a field it doesn't have.
+            let value = if field == "Center__c" && crate::fields::has(o, &field) {
+                value
             } else {
                 self.checked(o, &field, &value)
             };

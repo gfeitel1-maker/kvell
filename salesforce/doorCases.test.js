@@ -67,9 +67,9 @@ describe('DATA-47 the field cases each have their Apex test method, and pin only
         expect(new Set(fieldCases.map((c) => c.name)).size).toBe(fieldCases.length);
     });
 
-    test('every field a field case writes is in the contract, but for the one case of a field no record has', () => {
+    test('every field a field case writes is in the contract, but for the cases of a field the record doesn\'t have', () => {
         const contract = JSON.parse(fs.readFileSync(path.join(repo, 'core/door/fields.json'), 'utf8')).objects;
         const unknown = fieldCases.flatMap((c) => c.change.steps.flatMap((s) => Object.keys(s.fields).filter((f) => !(f in contract[s.o]))));
-        expect(unknown).toEqual(['Shoe_Size__c']);
+        expect(unknown).toEqual(['Shoe_Size__c', 'Center__c']); // a made-up field, and a location on a record with none
     });
 });

@@ -677,6 +677,34 @@
             "change": { "label": "Added an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "zz", "Date__c": "2026-12-08" } }] },
             "answer": { "ok": false, "kind": "refused" },
             "counts": { "absences": 0 }
+        },
+        {
+            "name": "DATA-47 a number in a text field saves as its text",
+            "change": { "label": "Changed a teacher", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "fields": { "Name": 12 } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Name": "12" } } }
+        },
+        {
+            "name": "DATA-47 a time with Z but no seconds is refused",
+            "change": { "label": "Changed a program", "steps": [{ "op": "update", "o": "Kvell_Program__c", "id": "p1", "fields": { "Start_Time__c": "09:30Z" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a number sent as text with spaces around it is refused",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": " 12 " } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 a number sent as text with an exponent saves as the number",
+            "change": { "label": "Changed a room", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": "1e3" } }] },
+            "answer": { "ok": true },
+            "fields": { "rooms": { "r1": { "Child_Count__c": 1000 } } }
+        },
+        {
+            "name": "DATA-47 a location on a record that has no location field is refused",
+            "change": { "label": "Added an absence", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-08", "Center__c": "c1" } }] },
+            "answer": { "ok": false, "kind": "refused" },
+            "counts": { "absences": 0 }
         }
     ]
 }

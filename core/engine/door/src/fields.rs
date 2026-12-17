@@ -32,6 +32,11 @@ fn contract(o: &str, field: &str) -> Value {
     })
 }
 
+/// Whether a record of `o` has `field` at all.
+pub(crate) fn has(o: &str, field: &str) -> bool {
+    !contract(o, field).is_undefined()
+}
+
 /// A field's name as people read it: Child_Count__c is "Child Count".
 pub(crate) fn label(field: &str) -> String {
     field.trim_end_matches("__c").replace('_', " ")
@@ -70,14 +75,15 @@ fn is_time(s: &str) -> bool {
     if &s[..2] > "23" || &s[3..5] > "59" {
         return false;
     }
+    // ([01]\d|2[0-3]):[0-5]\d(:00(\.0{1,3})?Z?)? : a Z only after the seconds, as there.
     let rest = &s[5..];
-    let rest = rest.strip_suffix('Z').unwrap_or(rest);
     if rest.is_empty() {
         return true;
     }
     let Some(rest) = rest.strip_prefix(":00") else {
         return false;
     };
+    let rest = rest.strip_suffix('Z').unwrap_or(rest);
     rest.is_empty()
         || rest
             .strip_prefix('.')
@@ -97,19 +103,34 @@ fn is_email(s: &str) -> bool {
             .is_some_and(|(a, b)| !a.is_empty() && !b.is_empty() && !b.ends_with('.'))
 }
 
-/// A number given as a number, or as text that is one.
+/// Text as Apex's Decimal.valueOf reads a number (Java's BigDecimal): a sign, digits with at most one
+/// point (a digit on at least one side), and an exponent; nothing around it, so " 12 " is none.
+fn decimal(s: &str) -> Option<f64> {
+    let body = s.strip_prefix(['+', '-']).unwrap_or(s);
+    let (mantissa, exponent) = match body.find(['e', 'E']) {
+        Some(at) => (&body[..at], Some(&body[at + 1..])),
+        None => (body, None),
+    };
+    let (whole, part) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = |x: &str| x.bytes().all(|c| c.is_ascii_digit());
+    let fine = digits(whole)
+        && digits(part)
+        && !(whole.is_empty() && part.is_empty())
+        && exponent.is_none_or(|e| {
+            let e = e.strip_prefix(['+', '-']).unwrap_or(e);
+            !e.is_empty() && digits(e)
+        });
+    if !fine {
+        return None;
+    }
+    s.parse::<f64>().ok().filter(|n| n.is_finite())
+}
+
+/// A number given as a number, or as text that is one (as Apex reads it).
 fn as_number(v: &Value) -> Option<f64> {
     match v {
         Value::Number(n) if n.is_finite() => Some(*n),
-        Value::String(s) => {
-            let s = s.trim();
-            let plain = !s.is_empty()
-                && s.trim_start_matches(['-', '+'])
-                    .chars()
-                    .all(|c| c.is_ascii_digit() || c == '.')
-                && s.matches('.').count() <= 1;
-            plain.then(|| s.parse::<f64>().ok()).flatten()
-        }
+        Value::String(s) => decimal(s),
         _ => None,
     }
 }
@@ -162,6 +183,16 @@ impl<H: Host> Door<H> {
                 _ => Ok(value.clone()),
             };
         }
+        // A number or a yes/no in a field of text is that text, as Apex's String.valueOf makes it ("12").
+        let as_text = match value {
+            Value::Number(_) | Value::Bool(_)
+                if matches!(kind.as_str(), "text" | "email" | "choice" | "choices") =>
+            {
+                Some(text(&value.to_text()))
+            }
+            _ => None,
+        };
+        let value = as_text.as_ref().unwrap_or(value);
         let s = value.as_str();
         match kind.as_str() {
             "text" | "email" => {
@@ -237,7 +268,8 @@ impl<H: Host> Door<H> {
                         .get(list)
                         .iter()
                         .any(|r| r.get("Id").is(id))
-                        || self.kept.removed.has(value)
+                        || (self.kept.removed.has(value)
+                            && self.removed_kind(value).is_none_or(|k| k == to))
                 };
                 if !there {
                     return no();
@@ -246,5 +278,17 @@ impl<H: Host> Door<H> {
             _ => {}
         }
         Ok(value.clone())
+    }
+
+    /// The kind of a record removed through the door, from its history; none when it was removed
+    /// some other way (HIST-21's `removed`, which keeps only where it was).
+    fn removed_kind(&self, id: &Value) -> Option<String> {
+        self.history.iter().rev().find_map(|e| {
+            e.get("records")
+                .as_array()?
+                .iter()
+                .find(|r| r.get("id").same(id))
+                .map(|r| r.get("o").to_text())
+        })
     }
 }
