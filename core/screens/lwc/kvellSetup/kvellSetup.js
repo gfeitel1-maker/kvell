@@ -326,7 +326,7 @@ export default class KvellSetup extends LightningElement {
                 continue;
             }
             // What is kept under setup:<section> is that section's editor, kept (keptOf) (the cast).
-            const back = /** @type {Kept | undefined} */ (kept(`setup:${key}`));
+            const back = /** @type {Kept | null | undefined} */ (kept(`setup:${key}`));
             if (back) {
                 letGo(`setup:${key}`); // held here now; kept again on leaving, so an older one never comes back
                 edits[key] = follow(resume(back), stored, this.sectionLabel(key));
@@ -458,7 +458,7 @@ export default class KvellSetup extends LightningElement {
      */
     rekeyMade(settled, records) {
         // What is kept under a special day's key is its editor, kept (keepSpecial) (the cast).
-        const later = /** @type {Kept | undefined} */ (kept(settled.key));
+        const later = /** @type {Kept | null | undefined} */ (kept(settled.key));
         if (!later) return;
         const record = specialDayRecordOf(settled.draft);
         const made = madeBy(records.center?.specialDays, settled.known, (x) => x.date === record.date && (x.label ?? '').trim() === record.label);
@@ -726,7 +726,7 @@ export default class KvellSetup extends LightningElement {
         for (const key of this.keys) {
             const st = this.edits[key];
             // What is kept under setup:<section> is that section's editor, kept (keptOf) (the cast).
-            const back = /** @type {Kept | undefined} */ (kept(`setup:${key}`));
+            const back = /** @type {Kept | null | undefined} */ (kept(`setup:${key}`));
             if (!st || !back || isWaiting(st) || hasChanges(st.ed)) continue;
             letGo(`setup:${key}`);
             this.edits = { ...this.edits, [key]: follow(resume(back), storedOf(key, this.source), this.sectionLabel(key)) };
