@@ -659,6 +659,13 @@ describe('problems', () => {
         expect(room(plan, 'r-tod').noLead).toEqual([{ start: '13:00', end: '14:00' }]);
         expect(room(plan, 'r-pre').noLead).toEqual([]);
     });
+
+    test('R13a only a role of exactly "lead" counts as a lead: "Lead" and " lead" do not', () => {
+        const withRole = (role) => leadCenter({ teachers: center().teachers.map((t) => (t.id === 't-ana' ? { ...t, role } : t)) });
+        for (const role of ['Lead', ' lead']) {
+            expect(room(planDay(withRole(role), MONDAY), 'r-tod').noLead).toEqual([{ start: '07:00', end: '18:00' }]);
+        }
+    });
 });
 
 describe('finding cover', () => {
