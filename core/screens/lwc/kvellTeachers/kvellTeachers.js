@@ -1054,7 +1054,8 @@ export default class KvellTeachers extends LightningElement {
         const st = this.state.block;
         if (!st || st.ed.draft.mode) return st;
         const form = st.ed.draft;
-        const teacherId = this.state.chosenId;
+        // A block form is open only with a teacher chosen (the cast).
+        const teacherId = /** @type {Id} */ (this.state.chosenId);
         // A block form is open only on a screen drawn, which has today (the cast).
         const today = /** @type {DateText} */ (this.state.today);
         // Planned against the records as they are when the change goes: this screen's while it is
@@ -1077,9 +1078,9 @@ export default class KvellTeachers extends LightningElement {
         /** @type {(draft: BlockForm) => Plan} */
         const planOf = (draft) => {
             const data = records();
-            // Today's too, with the screen drawn; a block form is open only with a teacher chosen (the casts).
-            // A new block's id is null, which planChange reads as none (the cast).
-            return planChange(data, today, { action: 'save', teacherId: /** @type {Id} */ (teacherId), block: /** @type {FormBlock} */ (target(draft, data)) }, /** @type {DateText} */ (this.state.realToday));
+            // A new block's id is null, which planChange reads as none; today's too, with the screen drawn
+            // (the casts).
+            return planChange(data, today, { action: 'save', teacherId, block: /** @type {FormBlock} */ (target(draft, data)) }, /** @type {DateText} */ (this.state.realToday));
         };
         const plan = planOf(form);
         // A refused plan lands nowhere (the cast).
