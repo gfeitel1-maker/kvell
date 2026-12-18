@@ -1,0 +1,129 @@
+import { createElement } from 'lwc';
+import KvellShiftSwitch, { switchPlan, traded } from 'c/kvellShiftSwitch';
+import { describeChange } from 'c/kvellChangeWords';
+import { toDoorSteps } from 'c/kvellRecords';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, listen, changes, clearPage } from 'kvell-test/testSupport';
+
+// D203 (R46): a shift switch on Coverage's day. Every name is invented. Ana opens in Toddlers 7:00 to 3:00;
+// Dov closes in Pre-K 10:00 to 6:00; Ben and Cara are in all day.
+const SUNDAY = '2026-12-06';
+const center = (dayChanges = []) => {
+    const data = smallCenter();
+    return {
+        ...data,
+        usualBlocks: [
+            ...data.usualBlocks.filter((b) => b.teacherId !== 't-ana' && b.teacherId !== 't-dov'),
+            { id: 'a1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '15:00' },
+            { id: 'a2', teacherId: 't-ana', kind: 'break', weekday: 1, start: '11:00', end: '11:30' },
+            { id: 'd1', teacherId: 't-dov', kind: 'room', roomId: 'r-pre', weekday: 1, start: '10:00', end: '18:00' }
+        ],
+        dayChanges
+    };
+};
+
+function render(data = center(), date = MONDAY, today = SUNDAY) {
+    const el = createElement('c-kvell-shift-switch', { is: KvellShiftSwitch });
+    el.data = data;
+    el.date = date;
+    el.today = today;
+    document.body.appendChild(el);
+    return el;
+}
+const $ = (el, selector) => el.shadowRoot.querySelector(selector);
+const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+async function pick(el, row, id) {
+    const select = $(el, `select[data-row="${row}"]`);
+    select.value = id;
+    select.dispatchEvent(new CustomEvent('change'));
+    await flush();
+}
+async function type(el, row, field, value) {
+    const input = $(el, `input[data-switch-field="${field}"][data-row="${row}"]`);
+    input.value = value;
+    input.dispatchEvent(new CustomEvent('change'));
+    await flush();
+}
+const hoursOf = (c) => [c.record.teacherId, c.record.start, c.record.end];
+
+afterEach(() => {
+    clearPage();
+});
+
+describe('TEACH-70 R46 switching hours for one day', () => {
+    test('TEACH-70 the button on a day the center opens, today or later; the form offers the people scheduled that day, A to Z', async () => {
+        expect($(render(center(), MONDAY, '2026-12-08'), '[data-action="switch-hours"]')).toBeNull();
+        clearPage();
+        expect($(render(center(), '2026-12-12'), '[data-action="switch-hours"]')).toBeNull(); // a Saturday, closed
+        clearPage();
+        const el = render();
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        expect($(el, '[data-switch-field="who"]')).toBe(el.shadowRoot.activeElement);
+        expect([...$(el, 'select[data-row="0"]').options].map((o) => o.textContent)).toEqual(['Choose someone', 'Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
+        expect($(el, 'select[data-row="2"]').options[0].textContent).toBe('No one');
+    });
+
+    test('TEACH-70 two people chosen: each starts with the other\'s usual hours; Save sends one change for both, sharing a key', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        await pick(el, 0, 't-ana');
+        await pick(el, 1, 't-dov');
+        expect($$(el, '.switch-usual').map((p) => p.textContent)).toEqual(['Usually 7:00 AM to 3:00 PM', 'Usually 10:00 AM to 6:00 PM']);
+        expect([0, 1].map((r) => [$(el, `input[data-switch-field="start"][data-row="${r}"]`).value, $(el, `input[data-switch-field="end"][data-row="${r}"]`).value])).toEqual([['10:00', '18:00'], ['07:00', '15:00']]);
+        $(el, '[data-action="switch-save"]').click();
+        await flush();
+        const [change] = changes(saved);
+        expect(change).toMatchObject({ type: 'saveRecords', how: 'shiftSwitch', date: MONDAY, names: ['Ana Example', 'Dov Test'] });
+        expect(change.changes.map(hoursOf)).toEqual([['t-ana', '10:00', '18:00'], ['t-dov', '07:00', '15:00']]);
+        expect(change.changes[0].record).toMatchObject({ kind: 'hours', usualStart: '07:00', usualEnd: '15:00', date: MONDAY });
+        expect(change.changes[0].record.switchKey).toBe(change.changes[1].record.switchKey);
+        expect(describeChange(change, center()).label).toBe('Switched hours on Mon, Dec 7: Ana Example and Dov Test');
+        // As Salesforce records: the Hours kind and the key.
+        expect(toDoorSteps(change, center())[0].fields).toMatchObject({ Kind__c: 'Hours', Switch_Key__c: change.changes[0].record.switchKey });
+    });
+
+    test('TEACH-70 three people trade round: each the next one\'s hours; some hours only, by changing a time', () => {
+        expect(traded([{ id: 'a', start: '07:00', end: '15:00' }, { id: 'b', start: '09:00', end: '17:00' }, { id: 'c', start: '10:00', end: '18:00' }]))
+            .toEqual([{ teacherId: 'a', start: '09:00', end: '17:00' }, { teacherId: 'b', start: '10:00', end: '18:00' }, { teacherId: 'c', start: '07:00', end: '15:00' }]);
+        // Ana stays till 4 instead of 3; Dov comes at 11 instead of 10.
+        const some = switchPlan(center(), MONDAY, [{ teacherId: 't-ana', start: '07:00', end: '16:00' }, { teacherId: 't-dov', start: '11:00', end: '18:00' }], 'k');
+        expect(some.ok && some.changes.map(hoursOf)).toEqual([['t-ana', '07:00', '16:00'], ['t-dov', '11:00', '18:00']]);
+    });
+
+    test('TEACH-70 refused in words: fewer than two, someone twice, bad times, someone already switched; nothing changed', () => {
+        const plan = (picks, data = center()) => switchPlan(data, MONDAY, picks, 'k');
+        expect(plan([{ teacherId: 't-ana', start: '10:00', end: '18:00' }]).why).toBe('Choose two or three people.');
+        expect(plan([{ teacherId: 't-ana', start: '10:00', end: '18:00' }, { teacherId: 't-ana', start: '07:00', end: '15:00' }]).why).toBe('Choose each person once.');
+        expect(plan([{ teacherId: 't-ana', start: '18:00', end: '10:00' }, { teacherId: 't-dov', start: '07:00', end: '15:00' }]).errors).toEqual({ 0: 'The end must be after the start.' });
+        expect(plan([{ teacherId: 't-ana', start: '07:00', end: '15:00' }, { teacherId: 't-dov', start: '10:00', end: '18:00' }]).why).toBe('Nothing changed: everyone keeps their usual hours.');
+        const made = { id: 'h1', teacherId: 't-ana', date: MONDAY, kind: 'hours', switchKey: 'k0', usualStart: '07:00', usualEnd: '15:00', start: '08:00', end: '16:00' };
+        expect(plan([{ teacherId: 't-ana', start: '10:00', end: '18:00' }, { teacherId: 't-dov', start: '07:00', end: '15:00' }], center([made])).errors)
+            .toEqual({ 0: 'Ana Example already has new hours this day. Put that switch back first.' });
+    });
+
+    test('TEACH-70 a switch made is said with its new hours, and Put back removes all of it as one change; Escape closes the form', async () => {
+        const made = [
+            { id: 'h1', teacherId: 't-ana', date: MONDAY, kind: 'hours', switchKey: 'k0', usualStart: '07:00', usualEnd: '15:00', start: '10:00', end: '18:00' },
+            { id: 'h2', teacherId: 't-dov', date: MONDAY, kind: 'hours', switchKey: 'k0', usualStart: '10:00', usualEnd: '18:00', start: '07:00', end: '15:00' }
+        ];
+        const el = render(center(made));
+        const saved = listen(el, 'save');
+        expect($(el, '.switch-made span').textContent).toBe('Hours switched for this day: Ana Example 10:00 AM to 6:00 PM and Dov Test 7:00 AM to 3:00 PM.');
+        const back = $(el, '[data-action="switch-back"]');
+        expect(back.getAttribute('aria-label')).toBe('Put back the hours of Ana Example and Dov Test');
+        back.click();
+        await flush();
+        const [change] = changes(saved);
+        expect(change.changes).toEqual([{ type: 'removeRecord', kind: 'dayChange', id: 'h1' }, { type: 'removeRecord', kind: 'dayChange', id: 'h2' }]);
+        expect(describeChange(change, center(made)).label).toBe('Put back the hours Ana Example and Dov Test switched on Mon, Dec 7');
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        $(el, '.switch-form').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect($(el, '.switch-form')).toBeNull();
+        expect(el.shadowRoot.activeElement?.dataset.action).toBe('switch-hours');
+    });
+});
