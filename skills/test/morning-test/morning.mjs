@@ -263,7 +263,7 @@ async function coverLoop() {
         // What placing does, said before it is done (SHOW-208): its first line is the cover itself.
         const effects = (await js(`return [...sr('c-kvell-room-popup').querySelectorAll('.preview-line')].map(say)`)).slice(1);
         run.covers.push({ stretch: head, teacher: pick.row.name, facts: pick.row.facts.join('; '), effects: effects.join('; '), optionsShown: rows.length, position: pick.index + 1 });
-        const gapsBefore = await js(`return [...(sr('c-kvell-room-popup')?.querySelectorAll('button.gap') ?? [])].map(g=>g.title+'|'+g.getAttribute('aria-label')).join(';')`);
+        const gapsBefore = await js(`return [...(sr('c-kvell-room-popup')?.querySelectorAll('button.gap') ?? [])].map(g=>g.title).join(';')`);
         await click('the gap chosen', `return sr('c-kvell-room-popup').querySelector('button.gap[aria-pressed="true"]')`);
         await settle(300);
         const said = await js(`return [say(document.getElementById('status')), say(sr('c-kvell-app').querySelector('.day-status'))].join(' | ')`);
@@ -273,8 +273,9 @@ async function coverLoop() {
         if (n === 0) await shot('after-first-cover');
         // The pop-up stays open and moves on to the room's next short time (D191): while the room has one,
         // the admin goes on here; once it has none, Close, back to the board and its way on.
-        // The save's reload redraws the room's gaps: wait for it, so no one is put on a gap already covered.
-        for (let w = 0; w < 30 && (await js(`return [...(sr('c-kvell-room-popup')?.querySelectorAll('button.gap') ?? [])].map(g=>g.title+'|'+g.getAttribute('aria-label')).join(';')`)) === gapsBefore; w++) await settle(100);
+        // The save's reload redraws the room's gaps (their times, and how many rows: a gap two short loses
+        // one): wait for it, so no one is put on a gap already covered. Its names change on placing alone.
+        for (let w = 0; w < 30 && (await js(`return [...(sr('c-kvell-room-popup')?.querySelectorAll('button.gap') ?? [])].map(g=>g.title).join(';')`)) === gapsBefore; w++) await settle(100);
         const more = await js(`const p=sr('c-kvell-room-popup'); return !!p && !!p.querySelector('button.gap')`);
         if (more) continue;
         if (await js(`return !!sr('c-kvell-room-popup')`)) await click('Close (the room is covered)', `return sr('c-kvell-room-popup').querySelector('[data-action=close]')`);
