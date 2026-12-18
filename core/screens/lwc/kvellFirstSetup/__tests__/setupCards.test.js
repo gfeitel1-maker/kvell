@@ -1,4 +1,4 @@
-import { setupUnfinished, setupDoneOf, cardsOf, roomsPreview, firstOpenDay, atCenterHours } from '../setupCards';
+import { setupUnfinished, allMarked, setupDoneOf, cardsOf, roomsPreview, firstOpenDay, atCenterHours } from '../setupCards';
 import { smallCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // The first setup's cards worked out from the records alone (D190). Every name is invented.
@@ -7,16 +7,25 @@ const set = (center = {}, more = {}) => ({ ...smallCenter(), ...more, center: { 
 const lines = (data) => cardsOf(data, MONDAY).map((c) => [c.key, c.complete, c.missing, c.line]);
 
 describe('SETUP-180 whether setting up is finished', () => {
-    test('SETUP-180 not finished with no center (so no rooms); finished once all four are marked; else while rooms or teachers are missing or some are marked', () => {
+    test('SETUP-180 judged by the records: not set up with no center, rooms, teachers or a teacher placed; set up once all four are marked or all of those are in', () => {
         expect(setupUnfinished(undefined)).toBe(false);
         expect(setupUnfinished({ center: { setupDone: [] }, rooms: [], teachers: [] })).toBe(true);
-        expect(setupUnfinished(set({ setupDone: ['center'] }))).toBe(true);
+        expect(setupUnfinished(set({ setupDone: ['center'] }, { usualBlocks: [] }))).toBe(true);
         expect(setupUnfinished(set({ setupDone: ['center', 'ageGroups', 'rooms', 'teachers'] }))).toBe(false);
         expect(setupUnfinished(set({ setupDone: ['center', 'ageGroups', 'rooms', 'teachers'] }, { rooms: [] }))).toBe(false);
         expect(setupUnfinished(set({}, { teachers: [] }))).toBe(true);
-        // Set up before D190: rooms and teachers, nothing marked, works as before.
+        // Teachers with blocks but none in a room: no one placed yet.
+        expect(setupUnfinished(set({}, { usualBlocks: smallCenter().usualBlocks.map((b) => ({ ...b, roomId: null })) }))).toBe(true);
+        // Set up before D190: rooms, teachers and schedules, nothing marked.
         expect(setupUnfinished(set())).toBe(false);
         expect(setupDoneOf(set({ setupDone: ['teachers', 'odd', 'center'] }))).toEqual(['center', 'teachers']);
+    });
+
+    test('SETUP-180 a center partly marked under the old Mark done, with rooms, teachers and schedules, is set up: the marks never lock it', () => {
+        for (const marks of [['center'], ['center', 'rooms'], ['ageGroups', 'rooms', 'teachers']]) {
+            expect([marks, setupUnfinished(set({ setupDone: marks }))]).toEqual([marks, false]);
+        }
+        expect(allMarked(set({ setupDone: ['center', 'rooms'] }))).toBe(false);
     });
 });
 

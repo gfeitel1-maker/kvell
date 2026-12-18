@@ -1485,8 +1485,13 @@ describe('SETUP-180 MSG-60 the first setup takes Kvell\'s place until the center
         first(el).dispatchEvent(new CustomEvent('openfile'));
         await flush();
         expect([first(el), q(el, '.title').textContent, q(el, 'c-kvell-setup').startSection]).toEqual([null, 'Setup', 'file']);
-        const other = await render({ ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', setupDone: ['center'] } }, { onToday: false });
+        const other = await render({ ...smallCenter(), usualBlocks: [], center: { ...smallCenter().center, id: 'ctr', setupDone: ['center'] } }, { onToday: false });
         await flush();
+        expect(Boolean(first(other))).toBe(true);
+        // A first schedule placed: the records alone would count as set up, but the first setup, once open, stays until finished.
+        other.data = { ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', setupDone: ['center'] } };
+        await flush();
+        expect(Boolean(first(other))).toBe(true);
         // As the holders answer: the reload with all four marked comes first, the first setup gone before its save is answered.
         other.data = { ...other.data, center: { ...other.data.center, setupDone: ['center', 'ageGroups', 'rooms', 'teachers'] } };
         await flush();
@@ -1497,6 +1502,12 @@ describe('SETUP-180 MSG-60 the first setup takes Kvell\'s place until the center
         const el = await render(undefined, { onToday: false });
         await flush();
         expect([first(el), Boolean(view(el))]).toEqual([null, true]);
+    });
+
+    test('SETUP-180 a center partly marked under the old Mark done, with rooms, teachers and schedules, opens on Coverage, never the first setup', async () => {
+        const el = await render({ ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', setupDone: ['center', 'rooms'] } }, { onToday: false });
+        await flush();
+        expect([first(el), q(el, '.title').textContent]).toEqual([null, 'Coverage']);
     });
 });
 

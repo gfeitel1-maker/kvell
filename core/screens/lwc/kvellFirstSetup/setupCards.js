@@ -36,18 +36,28 @@ export function setupDoneOf(data) {
 }
 
 /**
- * SETUP-180: whether setting up isn't finished, so the first setup takes Kvell's place: never once
- * all four items are marked done; otherwise while the location has no rooms or no teachers (so with
- * no center yet, since nothing is saved before the center, HIST-22), or once some (not all) are
- * marked. A center with rooms and teachers that never marked anything (set up before D190) works as before.
+ * SETUP-180: whether the location isn't set up, so the first setup takes Kvell's place. Judged by
+ * its records, never by marks left from before D190: set up once all four items are marked done, or
+ * once it has rooms, teachers and at least one teacher placed in a room on a usual schedule; not set
+ * up while any of those is missing (so with no center yet, since nothing is saved before it, HIST-22).
+ * The frame holds the first setup it has opened until it is finished (kvellApp, SETUP-180).
  * @param {Records | null | undefined} data
  * @returns {boolean}
  */
 export function setupUnfinished(data) {
     if (!data) return false;
-    const marked = setupDoneOf(data).length;
-    if (marked === SETUP_ITEMS.length) return false;
-    return !(data.rooms ?? []).length || !(data.teachers ?? []).length || marked > 0;
+    if (allMarked(data)) return false;
+    const placed = (data.usualBlocks ?? []).some((b) => b.roomId);
+    return !(data.rooms ?? []).length || !(data.teachers ?? []).length || !placed;
+}
+
+/**
+ * All four items marked done: setting up was finished (SETUP-181).
+ * @param {Records | null | undefined} data
+ * @returns {boolean}
+ */
+export function allMarked(data) {
+    return setupDoneOf(data).length === SETUP_ITEMS.length;
 }
 
 /**

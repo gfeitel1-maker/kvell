@@ -13,7 +13,7 @@ import { weekLabel, fullDate, monthYear, addDays, weekdayOf, shortDate } from 'c
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, chooseTakeOut, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
-import { setupUnfinished } from 'c/kvellFirstSetup';
+import { setupUnfinished, allMarked } from 'c/kvellFirstSetup';
 
 import { SCREENS, screenOf, labelOf, targetOf } from './screens';
 
@@ -1347,7 +1347,7 @@ export default class KvellApp extends LightningElement {
     passSave(event) {
         const change = /** @type {Record<string, unknown> | null | undefined} */ (event.detail.change);
         // MSG-60 (D185): nothing done while the center is being set up drafts a message to a teacher.
-        const quiet = change && typeof change === 'object' && setupUnfinished(this.state.data);
+        const quiet = change && typeof change === 'object' && this.settingUp;
         this.dispatchEvent(new CustomEvent('save', { detail: { change: quiet ? { ...change, firstSetup: true } : change } }));
     }
 
@@ -1356,9 +1356,14 @@ export default class KvellApp extends LightningElement {
     setupAside = false; // "Open a Kvell file" from the box: Setup's Back up or move shows instead, for this tab
     wasSettingUp = false; // the first setup was drawn last time: its end opens Coverage
 
-    /** Until the center is set up, the first setup takes the place of every screen (SETUP-172). */
+    /**
+     * Until the location is set up, the first setup takes the place of every screen (SETUP-180). Once
+     * it has opened, it stays until finished (all four marked), even after the records alone would count
+     * as set up (a first schedule placed), so it is never cut off halfway.
+     */
     get settingUp() {
-        return !this.setupAside && !this.leaving && setupUnfinished(this.state.data);
+        if (this.setupAside || this.leaving) return false;
+        return setupUnfinished(this.state.data) || (this.wasSettingUp && !allMarked(this.state.data));
     }
 
     /** The box's "Open a Kvell file": Setup's Back up or move (FILE-9). */

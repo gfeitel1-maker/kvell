@@ -8,7 +8,7 @@ import { PLAIN_TIME_ZONES, canonicalTimeZone } from 'c/kvellSetup';
 import { SETUP_ITEMS, setupDoneOf, cardsOf, groupOf, needsWeek, weekOf, atCenterHours, roomsPreview, firstOpenDay } from './setupCards';
 /** @import { Records, Center, Id, DateText } from 'kvell/types' */
 
-export { setupUnfinished } from './setupCards';
+export { setupUnfinished, allMarked } from './setupCards';
 /** @import { Answer } from 'c/kvellSaveTracker' */
 /** @import { CardKey } from './setupCards' */
 
