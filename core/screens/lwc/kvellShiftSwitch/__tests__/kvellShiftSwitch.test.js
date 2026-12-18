@@ -1,5 +1,5 @@
 import { createElement } from 'lwc';
-import KvellShiftSwitch, { switchPlan, traded } from 'c/kvellShiftSwitch';
+import KvellShiftSwitch, { switchPlan, traded, switchable, switchesOn } from 'c/kvellShiftSwitch';
 import { describeChange } from 'c/kvellChangeWords';
 import { toDoorSteps } from 'c/kvellRecords';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
@@ -113,6 +113,21 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         expect($(odd, '[data-action="switch-back"]')).not.toBeNull();
     });
 
+    test('SHOW-297 who can switch: none without records; someone not active or not scheduled is left out; a record with no key is a switch of its own; someone not scheduled is refused', () => {
+        expect(switchable(null, MONDAY)).toEqual([]);
+        expect(switchesOn(null, MONDAY)).toEqual([]);
+        const data = center();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false, name: '  ' } : t));
+        expect(switchable(data, MONDAY).map((p) => p.id)).toEqual(['t-ana', 't-cara', 't-dov']);
+        expect(switchable(center(), '2026-12-08')).toEqual([]);
+        const lone = { id: 'h5', teacherId: 't-ana', date: MONDAY, kind: 'hours', usualStart: '07:00', usualEnd: '15:00', start: '08:00', end: '16:00' };
+        expect(switchesOn(center([lone, { ...lone, id: 'h6', teacherId: 't-gone', date: '2026-12-08' }]), MONDAY).map((x) => x.key)).toEqual(['record:h5']);
+        expect(switchPlan(center(), MONDAY, [{ teacherId: 't-ana', start: '10:00', end: '18:00' }, { teacherId: 't-nobody', start: '07:00', end: '15:00' }], 'k').errors)
+            .toEqual({ 1: 'Someone with no name isn\'t scheduled on Mon, Dec 7.' });
+        expect(switchPlan(center(), MONDAY, [{ teacherId: 't-ana', start: '10:02', end: '18:00' }, { teacherId: 't-dov', start: '', end: '' }], 'k').errors)
+            .toEqual({ 0: 'Use times on 5-minute marks.', 1: 'Enter a start and an end.' });
+    });
+
     test('SHOW-297 refused in words: fewer than two, someone twice, bad times, someone already switched; nothing changed', () => {
         const plan = (picks, data = center()) => switchPlan(data, MONDAY, picks, 'k');
         expect(plan([{ teacherId: 't-ana', start: '10:00', end: '18:00' }]).why).toBe('Choose two or three people.');
@@ -122,6 +137,60 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         const made = { id: 'h1', teacherId: 't-ana', date: MONDAY, kind: 'hours', switchKey: 'k0', usualStart: '07:00', usualEnd: '15:00', start: '08:00', end: '16:00' };
         expect(plan([{ teacherId: 't-ana', start: '10:00', end: '18:00' }, { teacherId: 't-dov', start: '07:00', end: '15:00' }], center([made])).errors)
             .toEqual({ 0: 'Ana Example already has new hours this day. Put that switch back first.' });
+    });
+
+    test('SHOW-297 on the screen: one person is refused in words; bad times on a row, a gap row left, point at that row; a save answered closes the form, a refusal keeps it; another day starts closed', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        await pick(el, 0, 't-ana');
+        $(el, '[data-action="switch-save"]').click();
+        await flush();
+        expect($(el, '[role="alert"]').textContent).toBe('Choose two or three people.');
+        expect(el.shadowRoot.activeElement?.dataset.switchField).toBe('who');
+        // Dov in row 3, row 2 left as no one; his end before his start.
+        await pick(el, 2, 't-dov');
+        const end = $(el, 'input[data-switch-field="end"][data-row="2"]');
+        end.value = '06:00';
+        end.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        $(el, '[data-action="switch-save"]').click();
+        await flush();
+        expect($(el, '[data-row="2"] .kv-error').textContent).toBe('The end must be after the start.');
+        expect($(el, 'input[data-switch-field="start"][data-row="2"]').getAttribute('aria-invalid')).toBe('true');
+        expect(el.shadowRoot.activeElement).toBe($(el, 'input[data-switch-field="start"][data-row="2"]'));
+        end.value = '15:00';
+        end.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        $(el, '[data-action="switch-save"]').click();
+        await flush();
+        const [change] = changes(saved);
+        el.saved = { token: change.token, ok: false, error: 'Something went wrong.' };
+        await flush();
+        expect($(el, '.switch-form')).not.toBeNull();
+        expect($(el, '[data-action="switch-save"]').disabled).toBe(false);
+        $(el, '[data-action="switch-save"]').click();
+        await flush();
+        el.saved = { token: changes(saved)[1].token, ok: true };
+        await flush();
+        expect($(el, '.switch-form')).toBeNull();
+        expect(el.shadowRoot.activeElement?.dataset.action).toBe('switch-hours');
+        // Opened again, then another day shown: closed, nothing chosen.
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        $(el, '[data-action="switch-cancel"]').click();
+        await flush();
+        expect($(el, '.switch-form')).toBeNull();
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        await pick(el, 0, 't-ana');
+        el.date = '2026-12-14';
+        await flush();
+        expect($(el, '.switch-form')).toBeNull();
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        expect($(el, 'select[data-row="0"]').value).toBe('');
     });
 
     test('SHOW-297 a switch made is said with its new hours, and Put back removes all of it as one change; Escape closes the form', async () => {
