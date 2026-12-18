@@ -151,10 +151,10 @@ Every button also gets **`kv-focus`** (the keyboard ring). Labels are a verb plu
 ```
 Toggle (class from JS):
 ```js
-get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focus${isToday ? ' kv-selected' : ''}`; }
+get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focus${this.todayInView ? ' kv-selected' : ''}`; }
 ```
 ```html
-<button class={todayClass} aria-pressed={todayShown} onclick={backToToday}>Today</button>
+<button class={todayClass} data-nav="today" onclick={goToday}>Today</button>  <!-- History's day -->
 ```
 
 ### Links: going somewhere else

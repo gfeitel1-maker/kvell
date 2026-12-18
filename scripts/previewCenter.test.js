@@ -153,7 +153,7 @@ describe('R15 R16 HIST-6 HIST-9 history and Undo in the preview', () => {
         ] });
         expect(center.history()[0]).toMatchObject({ byId: ME, by: 'You', day: MONDAY, area: 'Rooms', action: 'Changed', undone: false });
         expect(center.history()[0].label).not.toContain('Private');
-        expect(center.saver.undoable()).toEqual({ label: center.history()[0].label });
+        expect(center.saver.undoable()).toMatchObject({ label: center.history()[0].label });
         const undone = await center.saver.save({ type: 'undo' });
         expect(undone).toMatchObject({ ok: true, said: expect.stringMatching(/^Undone: /) });
         const back = center.data();

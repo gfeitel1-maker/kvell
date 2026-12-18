@@ -86,13 +86,13 @@ describe('HIST-1 HIST-3 the save sequence', () => {
         expect(begin).not.toHaveBeenCalled();
         await saver.save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
         await saver.save({ type: 'removeRecord', kind: 'room', id: 'r1' });
-        expect(saver.undoable()).toEqual({ label: 'Removed Toddlers 1' });
+        expect(saver.undoable()).toMatchObject({ label: 'Removed Toddlers 1', entryId: 'b' });
         expect(await saver.save({ type: 'undo' }, { begin })).toMatchObject({ ok: false, kind: 'changed' });
         expect(begin).toHaveBeenCalledTimes(1);
         expect(door.apply.mock.calls[2][0]).toEqual({ undo: 'b', words: {} });
-        expect(saver.undoable()).toEqual({ label: 'Changed Toddlers 1' });
+        expect(saver.undoable()).toMatchObject({ label: 'Changed Toddlers 1' });
         expect(await saver.save({ type: 'undo' })).toMatchObject({ ok: false, kind: 'problem' });
-        expect(saver.undoable()).toEqual({ label: 'Changed Toddlers 1' }); // a problem keeps it
+        expect(saver.undoable()).toMatchObject({ label: 'Changed Toddlers 1' }); // a problem keeps it
     });
 
     test('D93 a change given the records it was worked out from is described, sent and read again around them', async () => {
@@ -149,6 +149,6 @@ describe('ACT-76 a stand-in through the save sequence', () => {
         expect(door.apply).toHaveBeenCalledTimes(1);
         expect(door.apply.mock.calls[0][0].steps.map((s) => [s.op, s.standsInFor, s.start])).toEqual([['cover', 't1', '07:00'], ['cover', 't1', '12:30']]);
         expect(calls.slice(0, 2)).toEqual([['apply', 'Put Ida Office in for Ana Example on Tue, Dec 8'], ['reload', '2026-12-08', false]]);
-        expect(saver.undoable()).toEqual({ label: 'Put Ida Office in for Ana Example on Tue, Dec 8' });
+        expect(saver.undoable()).toMatchObject({ label: 'Put Ida Office in for Ana Example on Tue, Dec 8' });
     });
 });

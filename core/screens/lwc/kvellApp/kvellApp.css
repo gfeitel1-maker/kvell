@@ -202,12 +202,17 @@
     gap: var(--kv-space-2);
 }
 
+.saved-mark {
+    margin-right: var(--kv-space-2);
+    color: var(--kv-blue);
+}
+
 .saved-line > .undo {
     margin: var(--kv-space-3) var(--kv-space-4) 0 0;
 }
 
 /*
- * The title row: the screen's title and date, the search at the top (D94) and Undo. It sits over
+ * The title row: the screen's title and date and the search at the top (D94). It sits over
  * the screen below it, so the search's list of matches opens over the screen (z 6).
  */
 .toolbar {

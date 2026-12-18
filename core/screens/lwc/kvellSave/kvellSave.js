@@ -257,7 +257,9 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         },
         undoable() {
             // The length has just said there is one.
-            return undoStack.length ? { label: /** @type {Undoable} */ (undoStack.at(-1)).label } : null;
+            if (!undoStack.length) return null;
+            const { label, entryId } = /** @type {Undoable} */ (undoStack.at(-1));
+            return { label, entryId };
         }
     };
 }

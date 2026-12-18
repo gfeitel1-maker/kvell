@@ -44,6 +44,14 @@ describe('R15 HIST-7 HIST-9 Undo in the frame', () => {
         el.undoable = { label: 'Changed Pre-K' };
         await flush();
         expect(note(el)).toBe('Updated by Jordan.');
+        // Two changes worded the same are two entries: the second is said again, after another screen too.
+        el.undoable = { label: 'Changed Pre-K', entryId: 'h-1' };
+        await flush();
+        go(el, 'rooms');
+        await flush();
+        el.undoable = { label: 'Changed Pre-K', entryId: 'h-2' };
+        await flush();
+        expect([note(el), Boolean(undoButton(el))]).toEqual(['Changed Pre-K. Saved.', true]);
     });
 
     test('Undo sends one undo with its token, waits for its answer, then says what it undid or why not, offering Undo while there is more', async () => {

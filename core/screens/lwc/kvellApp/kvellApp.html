@@ -44,7 +44,7 @@
                 <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
                 <!-- D194: the saved line under the title row: what was done, with Undo (R15). -->
                 <div class="saved-line">
-                    <p class="kv-card kv-surface kv-status leave-status" data-note="frame" role="status">{frameNote}</p>
+                    <p class="kv-card kv-surface kv-status leave-status" data-note="frame" role="status"><span lwc:if={undoShown} class="kv-icon kv-icon_tick saved-mark" aria-hidden="true"></span>{frameNote}</p>
                     <button lwc:if={undoShown} class="kv-button kv-button_secondary kv-button_small kv-focus undo" data-action="undo" aria-disabled={undoDisabled} aria-label={undoTitle} title={undoTitle} onclick={undo}>Undo</button>
                 </div>
             </template>
@@ -74,6 +74,7 @@
                                 <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.month.selected} aria-controls="coverage-view" tabindex={viewTabs.month.tabIndex} data-view="month" onclick={chooseView}>Month</button>
                             </div>
                             <span class="date-nav" role="group" aria-label={navLabel}>
+                                <span class="sr" aria-live="polite">{dateLabel}</span>
                                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={previousLabel} title={previousLabel} onclick={previousDay}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
                                 <span class="date-pick" onfocusout={leaveMonth}>
                                     <button class="date-button kv-focus" data-action="choose-date" aria-haspopup="dialog" aria-expanded={monthExpanded} aria-label={dateButtonLabel} onclick={toggleMonth}>{dateLabel}</button>
@@ -94,6 +95,7 @@
                                 <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.month.selected} aria-controls="coverage-view" tabindex={viewTabs.month.tabIndex} data-view="month" onclick={chooseView}>Month</button>
                             </div>
                             <span class="date-nav" role="group" aria-label={navLabel}>
+                                <span class="sr" aria-live="polite">{dateLabel}</span>
                                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={previousLabel} title={previousLabel} onclick={previousDay}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
                                 <span class="date-pick" onfocusout={leaveMonth}>
                                     <button class="date-button kv-focus" data-action="choose-date" aria-haspopup="dialog" aria-expanded={monthExpanded} aria-label={dateButtonLabel} onclick={toggleMonth}>{dateLabel}</button>

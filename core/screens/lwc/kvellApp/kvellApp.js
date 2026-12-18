@@ -166,8 +166,8 @@ export default class KvellApp extends LightningElement {
 
     /** @type {unknown} passed on to Setup's History, which reads it */
     @api history; // Setup's History entries, from whatever holds the records (R16)
-    /** @type {{ label?: string } | null | undefined} */
-    _undoable; // what Undo would take back next: { label }, or null (R15)
+    /** @type {{ label?: string, entryId?: string } | null | undefined} */
+    _undoable; // what Undo would take back next: { label, entryId }, or null (R15)
     frameNote = ''; // a change just saved, what Undo did, or whose changes just arrived (HIST-9, HIST-11, D194)
     lineUndo = false; // D194: a change of this tab's was saved on the screen shown, so its line offers Undo
     monthOpen = false; // D194: Coverage's month, opened from its date
@@ -588,11 +588,12 @@ export default class KvellApp extends LightningElement {
     get undoable() {
         return this._undoable;
     }
-    /** @param {{ label?: string } | null | undefined} value */
+    /** @param {{ label?: string, entryId?: string } | null | undefined} value */
     set undoable(value) {
-        const before = this._undoable?.label;
+        // A new change is a new entry: two changes can be worded the same (SHOW-291).
+        const before = this._undoable && (this._undoable.entryId ?? this._undoable.label);
         this._undoable = value;
-        if (!value?.label || this.undoToken || value.label === before) return;
+        if (!value?.label || this.undoToken || (value.entryId ?? value.label) === before) return;
         this.frameNote = `${value.label}. Saved.`;
         this.lineUndo = true;
     }
@@ -1026,8 +1027,14 @@ export default class KvellApp extends LightningElement {
 
     /** @param {CustomEvent<{ key: string }>} event a tool at the foot of the list */
     useTool(event) {
-        if (event.detail.key === 'print') this.printDay();
-        else this.show({ screen: 'history' });
+        if (event.detail.key === 'print') {
+            this.printDay();
+            return;
+        }
+        // As a screen chosen from the list: the phone's menu closes, an import still saving says so first (SHOW-35).
+        this.menuOpen = false;
+        if (this.mustStay('history', 'History')) return;
+        this.show({ screen: 'history' });
     }
 
     get navItems() {

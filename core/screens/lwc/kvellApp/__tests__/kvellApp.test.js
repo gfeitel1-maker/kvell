@@ -918,6 +918,9 @@ describe('Kvell app shell, home', () => {
         expect([date().textContent, date().getAttribute('aria-label')]).toEqual(['Mon, Dec 7, 2026', 'Mon, Dec 7, 2026. Choose a day']);
         nav(el, 'next').click();
         await flush();
+        // The date moved is said (SHOW-41).
+        const said = el.shadowRoot.querySelector('.date-nav [aria-live="polite"]');
+        expect([said.className, said.textContent]).toEqual(['sr', 'Tue, Dec 8, 2026']);
         const mark = nav(el, 'today');
         expect([mark.getAttribute('aria-label'), mark.title, nav(el, 'next').nextElementSibling === mark, Boolean(mark.querySelector('.kv-icon_today'))]).toEqual(['Back to today', 'Back to today', true, true]);
         mark.click();
@@ -953,6 +956,12 @@ describe('Kvell app shell, home', () => {
         expect([month(), el.shadowRoot.activeElement === date()]).toEqual([null, true]);
         date().click();
         await flush();
+        // A press inside the month that focuses no button (Safari, Firefox on a Mac) lands on the dialog and keeps it open.
+        const dialog = month().shadowRoot.querySelector('[role="dialog"]');
+        expect(dialog.getAttribute('tabindex')).toBe('-1');
+        el.shadowRoot.querySelector('.date-pick').dispatchEvent(new FocusEvent('focusout', { relatedTarget: month() }));
+        await flush();
+        expect(Boolean(month())).toBe(true);
         el.shadowRoot.querySelector('.date-pick').dispatchEvent(new FocusEvent('focusout', { relatedTarget: nav(el, 'previous') }));
         await flush();
         expect(month()).toBeNull();

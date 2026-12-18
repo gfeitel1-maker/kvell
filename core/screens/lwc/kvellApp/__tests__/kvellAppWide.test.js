@@ -241,6 +241,11 @@ describe('SHOW-154 D193 Coverage: one white bar across the top, no right column,
         q(el, 'c-kvell-nav').shadowRoot.querySelector('[data-tool="history"]').click();
         await flush();
         expect([q(el, 'c-kvell-setup').startSection, [...q(el, 'c-kvell-nav').shadowRoot.querySelectorAll('.tool')].map((b) => b.dataset.tool)]).toEqual(['history', ['history']]);
+        // History keeps the list of screens' guard: an import still saving says so first (SHOW-35).
+        q(el, 'c-kvell-setup').isStillSaving = () => true;
+        q(el, 'c-kvell-nav').shadowRoot.querySelector('[data-tool="history"]').click();
+        await flush();
+        expect(q(el, 'c-kvell-heading').note).toBe('The import is still saving. Choosing History again will stop it partway.');
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
         expect([/coverage-page_wide/.test(css), /\.app_wide \.nav \{\s*display: block;\s*height: calc\(100vh/.test(css)]).toEqual([false, true]);
     });
