@@ -17,7 +17,7 @@ describe('IMPORT-4 the template', () => {
     test('IMPORT-4 IMPORT-31 four sheets with their column names and example rows (a substitute on Teachers), which an import leaves out', async () => {
         const sheets = templateSheets(undefined);
         expect(sheets.map((s) => s.name)).toEqual(['Age groups', 'Rooms', 'Teachers', 'Usual week']);
-        expect(sheets.map((s) => s.columns.map((c) => c.header))).toEqual([AGE, ROOMS, TEACHERS, [...WEEK, 'Repeats', 'Dates']]);
+        expect(sheets.map((s) => s.columns.map((c) => c.header))).toEqual([AGE, ROOMS, TEACHERS, [...WEEK, 'Repeats', 'Dates', 'Weeks']]);
         // Written, read back by Kvell's own reader, and imported: the example rows only say they were left out.
         const read = await readSpreadsheet('template.xlsx', writeWorkbook(sheets));
         const p = planImport({ files: [read], data: empty(), today: MONDAY, answers: {} });
@@ -915,6 +915,40 @@ describe('IMPORT-37 how a row repeats, and availability (D154, D163)', () => {
             "Row 2: add Ana Example's Monday, Toddlers 8:00 AM to 12:00 PM.",
             "Row 3: add Ben Sample's Tuesday, Toddlers 8:00 AM to 12:00 PM.",
             "Row 4: add Dov Test's chosen dates, Pre-K 1:00 PM to 3:00 PM, on Tue, Dec 15 and Tue, Dec 22."
+        ]);
+    });
+
+    test('IMPORT-43 R45 a row\'s Weeks, where schedules repeat over several weeks: the weeks it is in; all of them is every week; a week the cycle doesn\'t have leaves the row out', () => {
+        const cycled = () => {
+            const d = data();
+            d.center = { ...d.center, cycleWeeks: 2 };
+            return d;
+        };
+        const WEEKS = [...REPEAT_WEEK, 'Weeks'];
+        const p = plan({
+            'Usual week': [
+                WEEKS,
+                ['Ana Example', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', '', '', '1'],
+                ['Ben Sample', 'Tue', 'Room', 'Toddlers', '08:00', '12:00', '', '', 'Week 1 and 2'],
+                ['Cara Float', 'Wed', 'Room', 'Toddlers', '08:00', '12:00', '', '', '3'],
+                ['Dov Test', null, 'Room', 'Pre-K', '13:00', '15:00', 'On chosen dates', '12/22/2026', '2']
+            ]
+        }, { data: cycled() });
+        expect(blocks(p).map((b) => [b.teacher.id, b.weekday, b.weeks])).toEqual([
+            ['t-ana', 1, [1]],
+            ['t-ben', 2, undefined],
+            ['t-dov', null, undefined]
+        ]);
+        expect(texts(section(p, 'usualWeek').problems)).toEqual([
+            'Row 4: Weeks "3" can\'t be read: write weeks from 1 to 2, such as 1, 3. The row was left out.',
+            'Row 5: Weeks aren\'t read for a block on chosen dates, so Kvell left out "2".'
+        ]);
+        expect(texts(section(p, 'usualWeek').adds)[0]).toBe("Row 2: add Ana Example's Monday, Toddlers 8:00 AM to 12:00 PM, in week 1.");
+        // While the center repeats every week, Weeks would make the row every week: it is left out, and what to do said.
+        const weekly = plan({ 'Usual week': [WEEKS, ['Ana Example', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', '', '', '1']] }, { data: data() });
+        expect(blocks(weekly)).toEqual([]);
+        expect(texts(section(weekly, 'usualWeek').problems)).toEqual([
+            'Row 2: Weeks ("1") are read only when schedules repeat over several weeks. Choose how many in Setup, The center, then import again. The row was left out.'
         ]);
     });
 

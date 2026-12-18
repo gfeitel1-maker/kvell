@@ -96,6 +96,8 @@
                                 <!-- D194: on another day, a mark after the arrow goes back to today. -->
                                 <button lwc:if={awayFromToday} class="today-mark kv-focus" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
                             </span>
+                            <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
+                            <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
                         </c-kvell-heading>
                     </div>
                     <div class="coverage-main">
@@ -117,6 +119,8 @@
                                 <!-- D194: on another day, a mark after the arrow goes back to today. -->
                                 <button lwc:if={awayFromToday} class="today-mark kv-focus" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
                             </span>
+                            <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
+                            <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
                         </div>
                     <div id="coverage-view" class="coverage" role="tabpanel" aria-label={panelLabel}>
                         <!-- What the board says after a cover is in the saved line (D200); only its offers stay here. -->

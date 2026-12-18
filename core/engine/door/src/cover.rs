@@ -182,6 +182,15 @@ fn rule_block(b: &Value) -> Value {
         ("effectiveUntil", b.get("Effective_Until__c")),
         ("repeats", repeats),
         ("dates", b.get("Dates__c").or_else(text(""))),
+        ("weeks", b.get("Weeks__c").or_else(text(""))),
+    ]))
+}
+
+/// R45: a center as Salesforce holds it, in the rules' words, for the weeks of its cycle (memoryDoor's ruleCenter).
+fn rule_center(c: &Value) -> Value {
+    obj(Object::of(vec![
+        ("cycleWeeks", c.get("Cycle_Weeks__c")),
+        ("weekMarks", c.get("Week_Marks__c").or_else(text(""))),
     ]))
 }
 
@@ -206,12 +215,18 @@ impl<H: Host> Door<H> {
         }
     }
 
-    /// R1, R36: whether a usual block repeats onto a date, as the coverage rules' blockAppliesOn answers.
+    /// R1, R36: whether a usual block repeats onto a date, as the coverage rules' blockAppliesOn answers;
+    /// R45: in the weeks of its teacher's center's cycle.
     fn block_applies_on(&self, b: &Value, date: &Value) -> bool {
+        let center = self
+            .find("teachers", &b.get("Teacher__c"))
+            .and_then(|t| self.find("centers", &t.get("Center__c")))
+            .or_else(|| self.find("centers", &self.here))
+            .map_or(Value::Null, |c| rule_center(&c));
         matches!(
             kvell_rules::ask(
                 "blockAppliesOn",
-                &[rule_block(b), date.clone()],
+                &[rule_block(b), date.clone(), center],
                 self.host.order()
             ),
             Ok(Value::Bool(true))

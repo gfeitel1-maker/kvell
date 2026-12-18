@@ -91,6 +91,8 @@ pub struct Ctx {
     pub center: Value,
     pub date: Value,
     pub weekday: i32,
+    /// R45: the planned date's week in the center's cycle; None when schedules repeat every week.
+    pub week: Option<i32>,
     pub closed: bool,
     usual_open: i32,
     usual_close: i32,
@@ -439,7 +441,9 @@ impl Ctx {
         let block = &self.all_blocks[b];
         !block.never_applies
             && !block.off
-            && (block.day_change || repeats_onto(&block.rec, &self.date, self.weekday))
+            && (block.day_change
+                || (repeats_onto(&block.rec, &self.date, self.weekday)
+                    && crate::records::in_week(&block.rec, self.week)))
     }
 }
 
@@ -534,6 +538,7 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         closed: !open_weekdays(&center).contains(&weekday),
         // R13a: the lead check is off unless the center asks for it (D74).
         lead_required: matches!(center.get("leadRequired"), Value::Bool(true)),
+        week: crate::records::week_of_cycle(&center, date)?,
         center,
         date: date.clone(),
         weekday,
@@ -766,6 +771,17 @@ fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
             };
             ctx.problem(vec![
                 ("rule", s(rule)),
+                ("kind", s(refused)),
+                ("recordKind", s(record_kind)),
+                ("recordId", b.get("id")),
+            ]);
+            ctx.all_blocks[i].never_applies = true;
+        } else if let Some(refused) =
+            crate::records::weeks_refusal(&b, crate::records::cycle_weeks(&ctx.center))
+        {
+            // R45: a week the cycle doesn't have.
+            ctx.problem(vec![
+                ("rule", s("R45")),
                 ("kind", s(refused)),
                 ("recordKind", s(record_kind)),
                 ("recordId", b.get("id")),

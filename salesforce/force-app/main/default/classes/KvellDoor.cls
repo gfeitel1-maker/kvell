@@ -439,8 +439,8 @@ public with sharing class KvellDoor {
         if (!blocksRead.containsKey(key)) {
             String weekday = Datetime.newInstanceGmt(day, Time.newInstance(12, 0, 0, 0)).formatGmt('EEEE');
             blocksRead.put(key, [
-                SELECT Id, Room__r.Name, Kind__c, Repeats__c, Dates__c, Start_Time__c, End_Time__c,
-                    LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                SELECT Id, Room__r.Name, Kind__c, Repeats__c, Dates__c, Weeks__c, Start_Time__c, End_Time__c,
+                    Teacher__r.Center__r.Cycle_Weeks__c, Teacher__r.Center__r.Week_Marks__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
                 FROM Kvell_Usual_Block__c
                 WHERE Teacher__c = :teacherId AND (Weekday__c = :weekday OR Repeats__c = 'On Chosen Dates')
                     AND (Effective_From__c = null OR Effective_From__c <= :day) AND (Effective_Until__c = null OR Effective_Until__c >= :day)
@@ -559,7 +559,28 @@ public with sharing class KvellDoor {
      */
     @TestVisible
     private static Boolean repeatsOnto(Kvell_Usual_Block__c b, Date day) {
+        Kvell_Center__c center = b.Teacher__r == null ? null : b.Teacher__r.Center__r;
+        return repeatsOnto(b, day, center == null ? null : center.Cycle_Weeks__c, center == null ? null : center.Week_Marks__c);
+    }
+
+    /**
+     * R45 (D197), as the coverage rules read a center's cycle: a weekly block in certain weeks (its Weeks__c,
+     * such as 1,3) applies only in those weeks of the cycle; with a week the cycle doesn't have, never. The
+     * cycle is 1 (every week) unless Cycle_Weeks__c is 2 to 8.
+     */
+    @TestVisible
+    private static Boolean repeatsOnto(Kvell_Usual_Block__c b, Date day, Decimal cycleWeeks, String weekMarks) {
         String repeat = b.Repeats__c == null ? 'Every Week' : b.Repeats__c;
+        Integer weeks = cycleWeeks == null || cycleWeeks != cycleWeeks.intValue() || cycleWeeks < 1 || cycleWeeks > 8 ? 1 : cycleWeeks.intValue();
+        if (repeat == 'Every Week' && weeks > 1 && String.isNotBlank(b.Weeks__c)) {
+            Set<Integer> mine = new Set<Integer>();
+            for (String w : b.Weeks__c.replaceAll('[\\p{Z}\\uFEFF]', ' ').trim().split('[\\s,;]+')) {
+                if (String.isBlank(w)) continue;
+                if (!w.isNumeric() || Integer.valueOf(w) < 1 || Integer.valueOf(w) > weeks) return false;
+                mine.add(Integer.valueOf(w));
+            }
+            if (!mine.isEmpty() && !mine.contains(weekOfCycle(weeks, weekMarks, day))) return false;
+        }
         if (repeat == 'On Chosen Dates') {
             // Split as every part splits (commas, semicolons, spaces, line breaks), as JavaScript's \s does:
             // non-breaking and other Unicode spaces (and a byte-order mark) become plain spaces first, since
@@ -575,6 +596,56 @@ public with sharing class KvellDoor {
             return onIt;
         }
         return repeat == 'Every Week';
+    }
+
+    /**
+     * R45: a date's week in a cycle of `weeks` weeks: counted on from the last week numbered on or before
+     * its week (Week_Marks__c, such as 2026-12-14:2,2027-01-04:1), or back from the first one after it;
+     * with none, the week of Monday, January 1, 2024 is week 1.
+     */
+    @TestVisible
+    private static Integer weekOfCycle(Integer weeks, String weekMarks, Date day) {
+        Date monday = mondayOf(day);
+        Date markMonday = FIRST_MONDAY;
+        Integer markWeek = 1;
+        Date firstMonday = null;
+        Integer firstWeek = null;
+        Date bestMonday = null;
+        Integer bestWeek = null;
+        String text = weekMarks == null ? '' : weekMarks.replaceAll('[\\p{Z}\\uFEFF]', ' ');
+        for (String m : text.trim().split('[\\s,;]+')) {
+            List<String> parts = m.split(':');
+            if (parts.size() != 2 || !isDateText(parts[0]) || !parts[1].isNumeric()) continue;
+            Integer w = Integer.valueOf(parts[1]);
+            if (w < 1 || w > weeks) continue;
+            Date dMonday = mondayOf(Date.valueOf(parts[0]));
+            if (firstMonday == null || dMonday < firstMonday || (dMonday == firstMonday && w < firstWeek)) {
+                firstMonday = dMonday;
+                firstWeek = w;
+            }
+            if (dMonday <= monday && (bestMonday == null || dMonday > bestMonday || (dMonday == bestMonday && w > bestWeek))) {
+                bestMonday = dMonday;
+                bestWeek = w;
+            }
+        }
+        if (bestMonday != null) {
+            markMonday = bestMonday;
+            markWeek = bestWeek;
+        } else if (firstMonday != null) {
+            markMonday = firstMonday;
+            markWeek = firstWeek;
+        }
+        Integer n = markMonday.daysBetween(monday) / 7;
+        return Math.mod(Math.mod(markWeek - 1 + n, weeks) + weeks, weeks) + 1;
+    }
+
+    // R45: a Monday, from which every Monday is a whole number of weeks.
+    private static final Date FIRST_MONDAY = Date.newInstance(2024, 1, 1);
+
+    /** The Monday of a date's week, whatever the user's locale. */
+    private static Date mondayOf(Date d) {
+        Integer off = Math.mod(FIRST_MONDAY.daysBetween(d), 7);
+        return d.addDays(off < 0 ? -(off + 7) : -off);
     }
 
     /** A date written as Kvell writes it, yyyy-mm-dd, that is a real date (not February 30). */

@@ -83,6 +83,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Kvell_Center__c.Cycle_Weeks__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Kvell_Center__c.Default_Channel__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -104,6 +109,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Center__c.Setup_Done__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Center__c.Week_Marks__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -279,6 +289,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Usual_Block__c.Weekday__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Usual_Block__c.Weeks__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

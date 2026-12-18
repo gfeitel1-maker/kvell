@@ -47,7 +47,7 @@ public with sharing class KvellController {
         Map<String, List<SObject>> result = new Map<String, List<SObject>>();
         result.put('centers', [
             SELECT Id, Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c,
-                Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c, Setup_Done__c, Drafts_Off__c
+                Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c, Setup_Done__c, Drafts_Off__c, Cycle_Weeks__c, Week_Marks__c
             FROM Kvell_Center__c WHERE Id = :here WITH USER_MODE
         ]);
         result.put('ageGroups', [
@@ -69,7 +69,7 @@ public with sharing class KvellController {
         // school year prepared months ahead is held (D153, DATA-43).
         result.put('usualBlocks', [
             SELECT Id, Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c,
-                Effective_From__c, Effective_Until__c, Repeats__c, Dates__c
+                Effective_From__c, Effective_Until__c, Repeats__c, Dates__c, Weeks__c
             FROM Kvell_Usual_Block__c
             WHERE Teacher__r.Center__c = :here
                 AND (Effective_Until__c = null OR Effective_Until__c >= :fromDate)

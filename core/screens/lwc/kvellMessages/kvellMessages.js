@@ -1,5 +1,5 @@
 // @ts-check
-import { planDay, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability, activeOn } from 'c/kvellRules';
+import { planDay, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability, activeOn, weekOfCycle } from 'c/kvellRules';
 import { word, aWord } from 'c/kvellWords';
 import { toTeacher } from 'c/kvellWhere';
 import { isHeld } from 'c/coverageHeld';
@@ -104,8 +104,9 @@ export function sameDay(a, b) {
  * MSG-2, MSG-3: the teachers and dates a change may move. A cover moves its teacher on its date
  * (before and after a change to it); a usual block moves its teacher on each date from today for
  * USUAL_DAYS days it repeats onto, before or after the change (R36; availability moves nobody,
- * R37); a special day may move anyone on its date. Every other change (child counts, absences,
- * requests, rooms, teachers' details, the center) moves nobody here.
+ * R37); a special day may move anyone on its date; the center's cycle or a week numbered (R45) may
+ * move anyone on a day whose week of the cycle it changes. Every other change (child counts, absences,
+ * requests, rooms, teachers' details, the rest of the center) moves nobody here.
  * Returns [{ teacherId (null: everyone), date }].
  * @param {Change | null | undefined} change
  * @param {Records | null | undefined} before
@@ -152,7 +153,7 @@ export function touchedBy(change, before, today) {
             if (!block?.teacherId || isAvailability(block)) continue;
             for (let i = 0; i < USUAL_DAYS; i++) {
                 const date = addDays(today, i);
-                if (blockAppliesOn(block, date)) out.push({ teacherId: block.teacherId, date });
+                if (blockAppliesOn(block, date, before?.center)) out.push({ teacherId: block.teacherId, date });
             }
         }
         return out;
@@ -178,6 +179,18 @@ export function touchedBy(change, before, today) {
         /** @type {(d: { date?: DateText | null } | null | undefined) => DateText[]} */
         const days = (d) => (d?.date ? [d.date, ...specialDayDates(/** @type {import('kvell/types').SpecialDay} */ (d), today, addDays(today, USUAL_DAYS - 1))] : []);
         return [...new Set([...days(was), ...days(now && { ...was, ...now })])].map((date) => ({ teacherId: null, date }));
+    }
+    // MSG-64 (D197, R45): the center's cycle changed, or a week numbered on the calendar, may move anyone on
+    // each day in the coming week whose week of the cycle it changes.
+    if (kind === 'center' && now && ('cycleWeeks' in now || 'weekMarks' in now)) {
+        const was = before?.center ?? null;
+        const after = { ...was, ...now };
+        const out = [];
+        for (let i = 0; i < USUAL_DAYS; i++) {
+            const date = addDays(today, i);
+            if (weekOfCycle(was, date) !== weekOfCycle(/** @type {Center} */ (after), date)) out.push({ teacherId: null, date });
+        }
+        return out;
     }
     return [];
 }

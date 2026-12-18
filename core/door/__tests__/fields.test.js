@@ -57,7 +57,7 @@ function fromSalesforce(o) {
 
 /** What each of the Kvell file's kinds of limit is in the contract. */
 const CONTRACT_TYPE = {
-    text: 'text', texts: 'text', dates: 'text', email: 'email', number: 'number', choice: 'choice', weekday: 'choice',
+    text: 'text', texts: 'text', dates: 'text', weeks: 'text', weekMarks: 'text', email: 'email', number: 'number', choice: 'choice', weekday: 'choice',
     choices: 'choices', weekdays: 'choices', time: 'time', date: 'date', moment: 'moment', yesNo: 'yesNo'
 };
 

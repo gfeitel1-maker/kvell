@@ -47,7 +47,7 @@
  * - an answer's: dayStatus(plan), the cover and stand-in lists in Assign cover's groups
  *   (groupCoverOptions, groupStandInOptions), and the list of who could go in (groupCouldGoIn, R41);
  * - one record's: activeOn, blockAppliesOn, isAvailability, blocksMeet, repeatOf, REPEATS, datesOf,
- *   everyFewWeeks, repeatLanding, specialDaysOn, specialDayDates, programDayOccurs, programDayDates,
+ *   everyFewWeeks, repeatLanding, weekOfCycle, cycleWeeks (R45), specialDaysOn, specialDayDates, programDayOccurs, programDayDates,
  *   openWeekdays, isOpenOn, whyClosed, isUsableRatio, compareNames, coverPlaceId.
  * Each is the question of the same name in the rules (core/engine/rules/src/lib.rs), pinned by the
  * rules' cases (core/engine/rules/cases). Two are answered on this side, from what the rules are given:
@@ -574,12 +574,19 @@ export const groupStandInOptions = (options) => ask('groupStandInOptions', optio
 // a missing teacher is not active.
 /** @type {(teacher: Teacher | null | undefined, date: DateText | null | undefined) => boolean} */
 export const activeOn = (teacher, date) => ask('activeOn', teacher, date);
-/** @type {(block: UsualBlock, date: DateText) => boolean} */
-export const blockAppliesOn = (block, date) => ask('blockAppliesOn', block, date);
+// R45 (D197): with the center, a block in certain weeks applies only in those weeks of its cycle.
+/** @type {(block: UsualBlock, date: DateText, center?: Center | null) => boolean} */
+export const blockAppliesOn = (block, date, center) => ask('blockAppliesOn', block, date, center);
+/** R45: a date's week in the center's cycle (1 to its cycleWeeks), or null when schedules repeat every week. */
+/** @type {(center: Center | null | undefined, date: DateText) => number | null} */
+export const weekOfCycle = (center, date) => ask('weekOfCycle', center, date);
+/** R45: how many weeks the center's usual schedules repeat over, 1 to 8 (1, every week, for anything else). */
+/** @type {(center: Center | null | undefined) => number} */
+export const cycleWeeks = (center) => ask('cycleWeeks', center);
 /** @type {(block: UsualBlock) => boolean} */
 export const isAvailability = (block) => ask('isAvailability', block);
-/** @type {(a: UsualBlock, b: UsualBlock) => boolean} */
-export const blocksMeet = (a, b) => ask('blocksMeet', a, b);
+/** @type {(a: UsualBlock, b: UsualBlock, center?: Center | null) => boolean} */
+export const blocksMeet = (a, b, center) => ask('blocksMeet', a, b, center);
 // R36: these four read only a block's repeat and chosen dates (records.rs), the dates a list or one
 // text, so a block form's fields are read as a record's.
 /** @type {(block: { repeats?: string | null }) => string} */

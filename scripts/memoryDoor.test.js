@@ -4,7 +4,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { memoryDoor, runsOn, blockAppliesOn, ruleBlock } from '../core/door/memoryDoor';
+import { memoryDoor, runsOn, blockAppliesOn, ruleBlock, ruleCenter } from '../core/door/memoryDoor';
 import { blockAppliesOn as rulesBlockAppliesOn } from 'c/kvellRules';
 import table from '../core/door/cases/staticresources/KvellDoorCases.json';
 
@@ -362,7 +362,7 @@ describe('HIST-21 HIST-3 the in-memory door tells a record removed since from on
     });
 });
 
-describe('R36: the keeper\'s own test of whether a usual block repeats onto a date answers as the rules\' blockAppliesOn', () => {
+describe('R36 R45: the keeper\'s own test of whether a usual block repeats onto a date answers as the rules\' blockAppliesOn', () => {
     // Every blockAppliesOn the rules' cases ask (core/engine/rules/cases), every usual block in the door's
     // table and some odd ones, as Salesforce holds them, on every day of three weeks and a few that aren't dates,
     // asked of the rules themselves (in Rust, through their doorway) and of the keeper's own copy.
@@ -378,7 +378,19 @@ describe('R36: the keeper\'s own test of whether a usual block repeats onto a da
     ];
     const days = [...Array.from({ length: 21 }, (_, i) => new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10)), '2026-02-30', '', null, undefined, '12/8/2026'];
     const blocks = [...table.records.usualBlocks, ...odd].map(ruleBlock);
+    // R45 (D197): blocks in certain weeks, with their center's cycle as Salesforce holds it.
+    const weekBlocks = [
+        { Weekday__c: 'Tuesday', Weeks__c: '1' }, { Weekday__c: 'Tuesday', Weeks__c: '2, 3' }, { Weekday__c: 'Tuesday', Weeks__c: 'x' },
+        { Weekday__c: 'Tuesday', Weeks__c: '' }, { Repeats__c: 'On Chosen Dates', Dates__c: '2026-12-15', Weeks__c: '1' }
+    ].map(ruleBlock);
+    const centers = [null, { Cycle_Weeks__c: 2, Week_Marks__c: '2026-12-09:1' }, { Cycle_Weeks__c: 3 }, { Cycle_Weeks__c: '2', Week_Marks__c: '2026-12-14:2, bad, 2026-12-21:4' }, { Cycle_Weeks__c: 2.5 }].map(ruleCenter);
+    const cycled = weekBlocks.flatMap((b) => centers.flatMap((c) => days.map((d) => [b, d, c])));
     test.each([...asked, ...blocks.flatMap((b) => days.map((d) => [b, d])), [null, '2026-12-08'], [undefined, '2026-12-08']])('%j on %p', (block, date) => {
         expect(blockAppliesOn(block, date)).toBe(rulesBlockAppliesOn(block, date));
+    });
+    // One test for them all, saying the first that differs (one title each would be hundreds more tests).
+    test('R45 a block in certain weeks, against its center\'s cycle, on every day', () => {
+        const differ = cycled.filter(([block, date, center]) => blockAppliesOn(block, date, center) !== rulesBlockAppliesOn(block, date, center));
+        expect(differ).toEqual([]);
     });
 });

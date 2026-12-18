@@ -2,7 +2,7 @@
 /** @import { Records, Id, DateText, Stretch } from 'kvell/types' */
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
-import { specialDaysOn, dayStatus, onRulesBack } from 'c/kvellRules';
+import { specialDaysOn, dayStatus, onRulesBack, cycleWeeks, weekOfCycle } from 'c/kvellRules';
 import { addDays, weekdayOf } from 'c/kvellDateTime';
 import { heldDay, holdsAll } from 'c/coverageHeld';
 import { spoken } from 'c/kvellGrid';
@@ -161,13 +161,30 @@ export default class KvellCalendar extends LightningElement {
         return d.date < /** @type {DateText} */ (this.input.today) ? ' past' : '';
     }
 
-    /** The month's days: one Tab stop (roving), the arrow keys moving between them (U18). */
+    /**
+     * The month's days: one Tab stop (roving), the arrow keys moving between them (U18). SHOW-296 (D197, R45):
+     * where schedules repeat over several weeks, each row's first day says its week of the cycle ("Week 2"),
+     * and every day's name says it.
+     */
     get monthDays() {
         const stop = this.stopIn(this.view.month.days.filter((d) => d.number));
-        return this.view.month.days.map((d) => {
+        const center = this.input.data?.center;
+        const weeks = cycleWeeks(center);
+        /** @type {Set<number>} the rows already marked */
+        const marked = new Set();
+        return this.view.month.days.map((d, i) => {
             const day = d.number ? this.withPrograms(d, false) : d;
+            const week = weeks > 1 && d.number && d.date ? weekOfCycle(center, d.date) : null;
+            const first = week !== null && !marked.has(Math.floor(i / 7));
+            if (first) marked.add(Math.floor(i / 7));
             // Read only inside the map over these days, so there is one to stop at.
-            return { ...day, className: d.number ? `${day.className}${this.pastClass(d)}` : d.className, tabIndex: d.date === /** @type {Day} */ (stop).date ? '0' : '-1' };
+            return {
+                ...day,
+                className: d.number ? `${day.className}${this.pastClass(d)}` : d.className,
+                tabIndex: d.date === /** @type {Day} */ (stop).date ? '0' : '-1',
+                week: first ? `Week ${week}` : '',
+                label: week === null ? day.label : `${day.label}. Week ${week} of ${weeks}`
+            };
         });
     }
 

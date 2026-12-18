@@ -64,7 +64,7 @@ import { isEmail, lengthOf } from 'c/kvellFieldErrors';
  * @typedef {(done: number, total: number) => void} Progress
  * @typedef {Fields & { start?: unknown, end?: unknown, openTime?: unknown, closeTime?: unknown, napStart?: unknown, napEnd?: unknown, childrenPerTeacher?: unknown, napChildrenPerTeacher?: unknown, childCount?: unknown, repeats?: unknown, dates?: unknown, kind?: unknown, roomId?: unknown, effectiveFrom?: unknown, effectiveUntil?: unknown, weekday?: unknown, ageGroupId?: unknown, staffNeeded?: unknown, place?: unknown, programId?: unknown, repeatUntil?: unknown, date?: unknown, closed?: unknown, usualStart?: unknown, usualEnd?: unknown }} RuleRecord
  *   a record as Salesforce's rules read it (SALESFORCE_RULES)
- * @typedef {'text' | 'email' | 'choice' | 'choices' | 'time' | 'date' | 'moment' | 'number' | 'yesNo' | 'weekday' | 'weekdays' | 'texts' | 'dates' | 'none'} FieldKind
+ * @typedef {'text' | 'email' | 'choice' | 'choices' | 'time' | 'date' | 'moment' | 'number' | 'yesNo' | 'weekday' | 'weekdays' | 'texts' | 'dates' | 'weeks' | 'weekMarks' | 'none'} FieldKind
  *   what a field in a file must be: a moment is a date and time, as Salesforce sends one; `none` is a field no Kvell file holds
  * @typedef {{ kind: FieldKind, max?: number, digits?: number, of?: readonly string[] }} FieldLimit
  *   a field the open writes: its kind; the most characters (a list's, joined as it is saved); the most
@@ -142,7 +142,7 @@ export const FIELD_LIMITS = (() => {
         center: {
             name: NAME, openTime: TIME, closeTime: TIME, openWeekdays: { kind: 'weekdays' }, timeZone: text(60),
             absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
-            setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO
+            setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, cycleWeeks: whole(1), weekMarks: { kind: 'weekMarks', max: 32768 }
         },
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
         rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },
@@ -156,7 +156,8 @@ export const FIELD_LIMITS = (() => {
         },
         usualBlocks: {
             kind: choice(['room', 'break', 'planning', 'onShift', 'available']), weekday: { kind: 'weekday' }, start: TIME, end: TIME,
-            effectiveFrom: DATE, effectiveUntil: DATE, repeats: choice(['weekly', 'dates', 'every2', 'every3', 'every4']), dates: { kind: 'dates', max: 32768 }
+            effectiveFrom: DATE, effectiveUntil: DATE, repeats: choice(['weekly', 'dates', 'every2', 'every3', 'every4']), dates: { kind: 'dates', max: 32768 },
+            weeks: { kind: 'weeks', max: 40 }
         },
         absences: { date: DATE, start: TIME, end: TIME, reason: text(REASON_MAX) },
         programs: { name: NAME, active: YES_NO, place: text(80), start: TIME, end: TIME, childCount: whole(4), staffNeeded: whole(3) },
@@ -223,6 +224,12 @@ function fitsLimit(v, { kind, max = Infinity, digits = 0, of = [] }) {
     if (kind === 'texts') return Array.isArray(v) && v.every((x) => typeof x === 'string') && joined(v) <= max;
     // A list of dates; one that isn't a date is left out first (undated), as Salesforce may hold one edited by hand.
     if (kind === 'dates') return Array.isArray(v) && v.every(isDate) && joined(v) <= max;
+    // R45: a block's weeks of the cycle, and the weeks numbered on the calendar, as they are saved.
+    if (kind === 'weeks') return Array.isArray(v) && v.every((w) => Number.isInteger(w) && w >= 1 && w <= 8) && joined(v) <= max;
+    if (kind === 'weekMarks') {
+        return Array.isArray(v) && v.every((m) => isDate(m?.date) && Number.isInteger(m?.week) && m.week >= 1 && m.week <= 8)
+            && joined(v.map((m) => `${m.date}:${m.week}`)) <= max;
+    }
     return false;
 }
 /** @type {(record: Fields, limits: Record<string, FieldLimit>) => boolean} */

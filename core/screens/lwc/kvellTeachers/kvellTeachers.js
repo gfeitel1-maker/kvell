@@ -10,13 +10,13 @@
 /** @import { Plan, Fields, Errors } from 'c/kvellUsualSchedule' */
 /** @import { Settled } from 'c/kvellSaveTracker' */
 import { LightningElement, api } from 'lwc';
-import { openWeekdays, repeatOf, datesOf, everyFewWeeks, activeOn, teachersAsOf } from 'c/kvellRules';
+import { openWeekdays, repeatOf, datesOf, everyFewWeeks, activeOn, teachersAsOf, cycleWeeks, weekOfCycle } from 'c/kvellRules';
 import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
 import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate, checkTimes, isDate } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat } from 'c/kvellUsualSchedule';
+import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat, weeksOf, weekWords } from 'c/kvellUsualSchedule';
 import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved, failedAway } from 'c/kvellEditorSession';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
@@ -40,11 +40,11 @@ const DRAG_START_PX = 4; // a press that moves less than this is a click, not a 
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 // The order of the teacher's fields and a block's, for focus on the first in error.
 const TEACHER_ORDER = ['name', 'role', 'email', 'mobile'];
-const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats', 'dates'];
+const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats', 'dates', 'weeks'];
 // A block's start and end share one error, "times". Choosing how it repeats shows what that choice
 // still needs, on the field at fault: the dates (TEACH-56).
 /** @type {Readonly<Record<string, string | string[]>>} */
-const BLOCK_ERROR_OF = { start: 'times', end: 'times', repeats: ['repeats', 'dates'] };
+const BLOCK_ERROR_OF = { start: 'times', end: 'times', repeats: ['repeats', 'dates', 'weeks'] };
 
 /**
  * The errors worth showing while the admin is still filling a form in: only on the fields they have changed.
@@ -64,7 +64,7 @@ function touchedOnly(errors, ed, errorOf = {}) {
 /** @type {(id: Id | null | undefined) => string} */
 const teacherKey = (id) => `teachers:teacher:${id ?? 'new'}`;
 /** @type {(b: UsualBlock, key: number) => BlockForm} A block as its form holds it (the shape a Change form opens with). */
-const formOfBlock = (b, key) => ({ key, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '', ...repeatOfForm(b) });
+const formOfBlock = (b, key) => ({ key, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '', ...repeatOfForm(b), weeks: weeksOf(b).join(',') });
 /** TEACH-56: a block's repeat as its form holds it: the chosen dates as one text, separated by commas. */
 /** @type {(b: UsualBlock) => { repeats: string, dates: string }} */
 const repeatOfForm = (b) => ({ repeats: repeatOf(b), dates: [...new Set(datesOf(b))].sort().join(',') });
@@ -125,8 +125,8 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  * @typedef {{ id: Id | null, name: string, role: string, qualifiedLead: boolean, email: string, mobile: string,
  *   preferredChannel: string, active: boolean }} TeacherValues a teacher as the editor holds them (draftOf)
  * @typedef {{ key: number, id: Id | null, day: number | string | null | undefined, weekday: string, kind: string, roomId: Id, start: string,
- *   end: string, repeats: string, dates: string, mode?: 'move' | 'copy' }} BlockForm a block as its form holds it
- *   (formOfBlock, startBlock); `mode` for Move… or Copy…
+ *   end: string, repeats: string, dates: string, weeks?: string, mode?: 'move' | 'copy' }} BlockForm a block as its form holds it
+ *   (formOfBlock, startBlock); `mode` for Move… or Copy…; `weeks` (R45) the weeks ticked, "1,3" ('' every week, 'none' none)
  * @typedef {Editor & { ed: { draft: TeacherValues, baseline: TeacherValues } }} TeacherEditor the teacher's editor
  * @typedef {Editor & { ed: { draft: BlockForm, baseline: BlockForm } }} BlockEditor a block form's editor
  * @typedef {{ id: Id, day: number, copy: boolean, refused: string }} Drop where a dragged block would land
@@ -135,7 +135,7 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  *   what update changes: the editors as kvellAutosave gives them back
  * @typedef {{ data: Records | undefined, today: DateText | undefined, realToday: DateText | undefined, from: DateText | '',
  *   query: string, chosenId: Id | null, session: Session, teacher: TeacherEditor | null, block: BlockEditor | null,
- *   copying: boolean, removing: Asking | null, drop: Drop | null, justSaved: Fields | null | undefined, status: string }} State
+ *   copying: boolean, copyingWeek?: boolean, shownWeek?: number | null, removing: Asking | null, drop: Drop | null, justSaved: Fields | null | undefined, status: string }} State
  * @typedef {{ key?: number, blockId?: Id, done?: string, failed?: string, closedFailed?: string, lands?: Fields }} Action
  *   what an action (Move…, Copy…, a drop, Remove, Copy the first day) was sent with (sendAction)
  * @typedef {Answered & { kind: 'teacher' | 'block', isNew: boolean, key: string, name: string, known: Set<Id> | null,
@@ -963,7 +963,7 @@ export default class KvellTeachers extends LightningElement {
     startBlock(event) {
         const day = Number(event.currentTarget.dataset.day);
         const status = this.finishAndKeepBlock();
-        this.openBlock({ key: ++formKeys, id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '', repeats: 'weekly', dates: '' }, '[data-form] [data-field="kind"]', status);
+        this.openBlock({ key: ++formKeys, id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '', repeats: 'weekly', dates: '', weeks: '' }, '[data-form] [data-field="kind"]', status);
     }
 
     /**
@@ -1013,7 +1013,7 @@ export default class KvellTeachers extends LightningElement {
      */
     typeBlock(event) {
         const { field } = event.target.dataset;
-        const groups = [['start', 'end', 'times'], ['kind', 'roomId'], ['repeats', 'dates']];
+        const groups = [['start', 'end', 'times'], ['kind', 'roomId'], ['repeats', 'dates', 'weeks']];
         // The block form's fields are shown only with it open (the cast).
         this.update({ block: typed(/** @type {BlockEditor} */ (this.state.block), field, event.target.value, groups) });
     }
@@ -1045,6 +1045,89 @@ export default class KvellTeachers extends LightningElement {
         this.focusNext = '[data-form] [data-field="addDate"]';
         this.update({ block: typed(/** @type {BlockEditor} */ (this.state.block), 'dates', dates, [['repeats', 'dates']]) });
         this.finishBlock();
+    }
+
+    /**
+     * TEACH-68 (R45): a week's tick in the block form: the block is in the weeks ticked, every week when
+     * all are; saved as any finished field is.
+     * @param {{ target: { dataset: { week: string }, checked: boolean } }} event a week's tick (data-week)
+     */
+    tickBlockWeek(event) {
+        const cycle = cycleWeeks(this.state.data?.center);
+        const week = Number(event.target.dataset.week);
+        // The weeks are shown only with the block form open (the cast).
+        const was = /** @type {BlockEditor} */ (this.state.block).ed.draft.weeks ?? '';
+        const all = Array.from({ length: cycle }, (_, i) => i + 1);
+        const ticked = new Set(was === '' ? all : was === 'none' ? [] : weeksOf({ weeks: was }));
+        if (event.target.checked) ticked.add(week);
+        else ticked.delete(week);
+        const weeks = ticked.size === 0 ? 'none' : all.every((w) => ticked.has(w)) ? '' : [...ticked].sort((a, b) => Number(a) - Number(b)).join(',');
+        this.update({ block: typed(/** @type {BlockEditor} */ (this.state.block), 'weeks', weeks, [['repeats', 'dates', 'weeks']]) });
+        this.finishBlock();
+    }
+
+    /**
+     * TEACH-68: the week switch: the usual schedule shows that week of the cycle.
+     * @param {{ currentTarget: { dataset: { week: string } } }} event a week's button (data-week)
+     */
+    chooseWeek(event) {
+        const status = this.finishAndKeepBlock();
+        this.update({ shownWeek: Number(event.currentTarget.dataset.week), block: null, copying: false, copyingWeek: false, status });
+    }
+
+    /**
+     * The arrow keys move between the weeks, as between any tabs, choosing the one moved to.
+     * @param {KeyboardEvent} event
+     */
+    moveWeek(event) {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        event.preventDefault();
+        const cycle = cycleWeeks(this.state.data?.center);
+        // Moved only with the switch shown (the cast).
+        const shown = /** @type {{ weeks: { shown: number } }} */ (this.view.schedule).weeks.shown;
+        const next = ((shown - 1 + step + cycle) % cycle) + 1;
+        this.focusNext = `[data-weeks] [data-week="${next}"]`;
+        this.chooseWeek({ currentTarget: { dataset: { week: String(next) } } });
+    }
+
+    /** TEACH-69: "Copy week 2 to the other weeks" asks first. */
+    askCopyWeek() {
+        const note = this.finishAndKeepBlock();
+        this.focusNext = '[data-action="copy-week-yes"]';
+        this.update({ copyingWeek: true, copying: false, block: null, status: note });
+    }
+
+    cancelCopyWeek() {
+        this.focusNext = '[data-action="copy-week"]';
+        this.update({ copyingWeek: false });
+    }
+
+    /**
+     * Escape on the copy-week question cancels it.
+     * @param {KeyboardEvent} event
+     */
+    copyWeekKey(event) {
+        if (escapeKeeps(event)) this.cancelCopyWeek();
+    }
+
+    /** TEACH-69: the week shown made every week's, from today on, with a token of its own. */
+    copyWeek() {
+        this.focusNext = '[data-action="copy-week"]';
+        if (this.scheduleSaving()) {
+            this.update({ copyingWeek: false, status: SCHEDULE_SAVING });
+            return;
+        }
+        // Asked only with the schedule shown (the cast).
+        const week = /** @type {{ weeks: { shown: number } }} */ (this.view.schedule).weeks.shown;
+        // Asked only on a screen drawn, which has today, with a teacher chosen (the casts).
+        const plan = planChange(this.state.data, /** @type {DateText} */ (this.state.today), { action: 'copyWeek', teacherId: /** @type {Id} */ (this.state.chosenId), week }, /** @type {DateText} */ (this.state.realToday));
+        if (!plan.ok || !plan.change) {
+            this.update({ copyingWeek: false, status: plan.ok ? 'Every week is already the same.' : plan.why });
+            return;
+        }
+        this.sendAction(plan.change, { done: plan.said.replace('Copying', 'Copied'), failed: "The copy wasn't made" });
+        this.update({ copyingWeek: false, status: plan.said });
     }
 
     /** A list in the block form left: its choice saves. */
@@ -1827,7 +1910,13 @@ function scheduleView(state, words, rooms, roomsById) {
     // The days shown are a week's (every day when the center opens on none); a day it doesn't open says so (R34).
     const open = openWeekdays(data?.center);
     const shown = weekDays(data?.center);
-    const mine = currentBlocks(data, chosenId, today);
+    // TEACH-68 (R45): where schedules repeat over several weeks, one week of the cycle is shown at a time
+    // (this week's, until another is chosen); a block every week, or on chosen dates, is in each.
+    const cycle = cycleWeeks(data?.center);
+    const week = cycle > 1 ? (state.shownWeek && state.shownWeek <= cycle ? state.shownWeek : weekOfCycle(data?.center, today) ?? 1) : null;
+    /** @type {(b: UsualBlock) => boolean} */
+    const inWeek = (b) => week === null || repeatOf(b) !== 'weekly' || !weeksOf(b).length || weeksOf(b).includes(week);
+    const mine = currentBlocks(data, chosenId, today).filter(inWeek);
     /** @type {(b: UsualBlock) => boolean} */
     const onDates = (b) => repeatOf(b) === 'dates';
     const days = [...new Set([...shown, ...mine.filter((b) => !onDates(b)).map((b) => weekdayNumber(b.weekday)).filter(isWeekday)])].sort((a, b) => a - b);
@@ -1842,6 +1931,9 @@ function scheduleView(state, words, rooms, roomsById) {
         // TEACH-56: how it repeats, when not every week.
         const repeat = repeatWords(b, today);
         if (repeat) notes.push(repeat);
+        // TEACH-68: the weeks it is in, when not every week.
+        const weeks = weekWords(b, data);
+        if (weeks) notes.push(weeks);
         if (b.effectiveFrom && b.effectiveFrom > today) notes.push(`From ${monthDay(b.effectiveFrom)}`);
         if (b.effectiveUntil) notes.push(`Until ${monthDay(b.effectiveUntil)}`);
         const when = timesOf(b.start, b.end);
@@ -1923,6 +2015,19 @@ function scheduleView(state, words, rooms, roomsById) {
         sections,
         // With a block's draft its form is open (the cast).
         form: block ? { ...blockForm(block, errors, words, rooms, roomsById, data, open, today), ...heldView(/** @type {BlockEditor} */ (state.block)) } : null,
+        // TEACH-68, TEACH-69: the week switch and "Copy week 2 to the other weeks", only with a cycle longer than a week.
+        weeks: {
+            any: week !== null,
+            shown: week,
+            label: `Week ${week} of ${cycle}`,
+            choices: Array.from({ length: week === null ? 0 : cycle }, (_, i) => ({
+                key: `week-${i + 1}`, value: String(i + 1), label: String(i + 1), name: `Week ${i + 1}`,
+                pressed: String(i + 1 === week), tabIndex: i + 1 === week ? '0' : '-1'
+            })),
+            copyLabel: `Copy week ${week} to the other weeks`,
+            asking: Boolean(state.copyingWeek),
+            question: `Make every week like week ${week}, starting ${today === state.realToday ? 'today' : monthDay(today)}? Blocks only in other weeks are taken off.`
+        },
         copy: {
             source,
             targets,
@@ -1930,7 +2035,7 @@ function scheduleView(state, words, rooms, roomsById) {
             label: `Copy ${DAY_NAMES[source]} to the other weekdays`,
             refused,
             asking: copying,
-            question: `Copy ${DAY_NAMES[source]} to ${targets.map((d) => DAY_NAMES[d]).join(', ')}, starting ${today === state.realToday ? 'today' : monthDay(today)}? This replaces what's there.`
+            question: `Copy ${DAY_NAMES[source]} to ${targets.map((d) => DAY_NAMES[d]).join(', ')}${week === null ? '' : ', in every week'}, starting ${today === state.realToday ? 'today' : monthDay(today)}? This replaces what's there.`
         }
     };
 }
@@ -2016,7 +2121,28 @@ function blockForm(block, errors, words, rooms, roomsById, data, open, today) {
         roomInvalid: errors.roomId ? 'true' : 'false',
         timesInvalid: errors.times ? 'true' : 'false',
         startInvalid: Boolean(errors.times),
-        ...(mode ? { showRepeats: false } : repeatForm(block, errors, today))
+        ...(mode ? { showRepeats: false } : repeatForm(block, errors, today)),
+        ...weeksForm(block, errors, data, Boolean(mode))
+    };
+}
+
+/**
+ * TEACH-68 (R45): the block form's weeks, one tick a week of the cycle, every one ticked for every week;
+ * shown only for a weekly block, in a center whose schedules repeat over several weeks.
+ * @param {BlockForm} block
+ * @param {Errors} errors
+ * @param {Records | undefined} data
+ * @param {boolean} moving
+ */
+function weeksForm(block, errors, data, moving) {
+    const cycle = cycleWeeks(data?.center);
+    const shown = !moving && cycle > 1 && repeatOf(block) === 'weekly';
+    const ticked = block.weeks === 'none' ? [] : block.weeks ? weeksOf({ weeks: block.weeks }) : null;
+    return {
+        showWeeks: shown,
+        weekTicks: shown ? Array.from({ length: cycle }, (_, i) => ({ key: `tick-${i + 1}`, value: String(i + 1), label: `Week ${i + 1}`, checked: ticked === null || ticked.includes(i + 1) })) : [],
+        weeksError: errors.weeks ?? '',
+        weeksErrorId: 'block-weeks-error'
     };
 }
 

@@ -556,6 +556,28 @@
             "change": { "location": "c1", "label": "A change", "steps": [{ "op": "create", "o": "Kvell_Day_Change__c", "fields": { "Teacher__c": "xt", "Date__c": "2026-12-07", "Kind__c": "Break", "Start_Time__c": "11:00:00.000Z", "End_Time__c": "11:30:00.000Z" } }] },
             "answer": { "ok": false, "kind": "refused", "message": "That belongs to another location. Nothing was saved." },
             "counts": { "dayChanges": 0 }
+        },
+        {
+            "name": "HIST-16 R45 DATA-50 a usual block added since in week 2 of the center's cycle doesn't stop a cover in week 1",
+            "earlier": [
+                { "by": "u2", "change": { "label": "Changed the center", "steps": [{ "op": "update", "o": "Kvell_Center__c", "id": "c1", "fields": { "Cycle_Weeks__c": 2, "Week_Marks__c": "2026-12-07:1" } }] } },
+                { "by": "u2", "change": { "label": "Added a block", "steps": [{ "op": "create", "o": "Kvell_Usual_Block__c", "fields": { "Teacher__c": "t1", "Kind__c": "Room", "Room__c": "r2", "Weekday__c": "Monday", "Repeats__c": "Every Week", "Weeks__c": "2", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" } }] } }
+            ],
+            "seen": "start",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t1", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
+            "answer": { "ok": true },
+            "counts": { "covers": 3 }
+        },
+        {
+            "name": "HIST-16 R45 DATA-50 a usual block added since in week 1 of the center's cycle stops a cover in week 1",
+            "earlier": [
+                { "by": "u2", "change": { "label": "Changed the center", "steps": [{ "op": "update", "o": "Kvell_Center__c", "id": "c1", "fields": { "Cycle_Weeks__c": 2, "Week_Marks__c": "2026-12-07:1" } }] } },
+                { "by": "u2", "change": { "label": "Added a block", "steps": [{ "op": "create", "o": "Kvell_Usual_Block__c", "fields": { "Teacher__c": "t1", "Kind__c": "Room", "Room__c": "r2", "Weekday__c": "Monday", "Repeats__c": "Every Week", "Weeks__c": "1", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" } }] } }
+            ],
+            "seen": "start",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t1", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
+            "answer": { "ok": false, "kind": "changed" },
+            "counts": { "covers": 2 }
         }
     ],
     "fieldCases": [

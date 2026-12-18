@@ -293,6 +293,15 @@ for (const seed of seeds) {
             for (const g of list('ageGroups')) ask('isUsableRatio', [g.childrenPerTeacher]);
             const names = [...list('teachers').map((t) => t.name), ...list('rooms').map((x) => x.name), ...list('programs').map((p) => p.name)];
             for (let k = 0; k < 6 && names.length; k++) ask('compareNames', [r.pick(names), r.pick(names)]);
+            // R45: a cycle drawn from this center's own stream (so nothing else asked moves), some of its values
+            // ones Kvell never saves, and a week numbered on one of its days or none; asked of each of its days.
+            const cycle = {
+                ...(typeof data.center === 'object' ? data.center : {}),
+                cycleWeeks: ra.pick([1, 2, 3, 4, 8, 0, 9, 2.5, '3', null]),
+                weekMarks: ra.chance(0.7) ? [{ date: ra.pick(dates), week: ra.pick([1, 2, 3, 9]) }] : ra.pick([[], `${ra.pick(dates)}:2`, 'soon'])
+            };
+            askAbout('cycleWeeks', [cycle]);
+            for (const date of dates) askAbout('weekOfCycle', [cycle, date]);
             engine.release(token);
         } catch (e) {
             if (e !== BROKE) throw e;

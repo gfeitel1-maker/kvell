@@ -64,7 +64,7 @@ export function breakLines(data, date) {
     const who = touched(data, date);
     for (const t of data?.teachers ?? []) {
         if (!activeOn(t, date) || (who && !who.has(t.id))) continue;
-        const blocks = /** @type {UsualBlock[]} */ (data?.usualBlocks ?? []).filter((b) => b.teacherId === t.id && b.kind === 'break' && blockAppliesOn(b, date) && !checkTimes(b.start, b.end));
+        const blocks = /** @type {UsualBlock[]} */ (data?.usualBlocks ?? []).filter((b) => b.teacherId === t.id && b.kind === 'break' && blockAppliesOn(b, date, data?.center) && !checkTimes(b.start, b.end));
         for (const b of blocks) {
             const key = `${b.start}-${b.end}`;
             if (!lines.has(key)) lines.set(key, { key, usualStart: b.start, usualEnd: b.end, people: [] });

@@ -126,6 +126,12 @@ pub fn weekday_of(date: &Value) -> Result<i32, Thrown> {
     Ok((days_from_civil(checked, m, d) + 3).rem_euclid(7) as i32 + 1)
 }
 
+/// R45: a date's day number (days since 1970-01-01), for counting whole weeks; None when it isn't a date.
+pub fn day_number(date: &str) -> Option<i64> {
+    let (_, y, m, d, _) = read_date(&Value::from(date)).ok()?;
+    Some(days_from_civil(y, m, d))
+}
+
 /// A real calendar date written "YYYY-MM-DD".
 pub fn is_date(value: &Value) -> bool {
     read_date(value).is_ok()

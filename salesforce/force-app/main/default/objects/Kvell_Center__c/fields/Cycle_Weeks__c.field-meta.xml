@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cycle_Weeks__c</fullName>
+    <description>How many weeks the center's usual schedules repeat over, 1 to 8 (D197, R45); blank or 1 is every week. Set in Kvell's Setup, Center.</description>
+    <inlineHelpText>Schedules repeat every this many weeks. Change it in Kvell's Setup, not here.</inlineHelpText>
+    <label>Cycle Weeks</label>
+    <precision>1</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackHistory>false</trackHistory>
+    <type>Number</type>
+</CustomField>

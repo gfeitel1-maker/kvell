@@ -59,6 +59,16 @@
                         </select>
                         <span lwc:if={errors.timeZone} id="timeZone-error" class="kv-error">{errors.timeZone}</span>
                     </div>
+                    <!-- SETUP-183 (D197, R45): schedules that repeat over several weeks; every week unless chosen. -->
+                    <div class="kv-field wide">
+                        <label for="center-cycle">Schedules repeat</label>
+                        <select id="center-cycle" class="kv-select" data-field="cycleWeeks" aria-describedby={cycleDescribed} onchange={chooseCycle}>
+                            <template for:each={cycleChoices} for:item="c">
+                                <option key={c.value} value={c.value} selected={c.selected}>{c.label}</option>
+                            </template>
+                        </select>
+                        <span lwc:if={cycleHint} id="cycle-hint" class="kv-label">{cycleHint}</span>
+                    </div>
                     <div class="kv-field wide">
                         <label for="center-kvellEmail">Kvell's email address</label>
                         <!-- D101: a placeholder until whoever sets up Kvell makes the address (the steps are in salesforce/skills/deploy-to-org, never on this screen). -->
