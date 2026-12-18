@@ -11,7 +11,7 @@
 }
 
 /* SHOW-181: the question box sits a space under the choices. */
-.ask {
+.open-ask {
     margin-top: var(--kv-space-3);
 }
 

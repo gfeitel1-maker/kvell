@@ -80,8 +80,8 @@ describe('assign cover panel', () => {
         el.shadowRoot.querySelector('button[aria-label="Assign Cara Float"]').click();
         expect(chosen.mock.calls[0][0].detail).toEqual({ teacherId: 't-cara' });
         el.shadowRoot.querySelector('[data-close]').click();
-        el.shadowRoot.querySelector('.panel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        el.shadowRoot.querySelector('.panel').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+        el.shadowRoot.querySelector('.assign-panel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        el.shadowRoot.querySelector('.assign-panel').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
         expect(closed).toHaveBeenCalledTimes(2);
     });
 
@@ -103,7 +103,7 @@ describe('SHOW-1 assign cover in the one visual system', () => {
     test('SHOW-32 a working surface opened in place (the grid widens to it), named, with Close, focus rings, and one small secondary Choose per teacher (D45)', () => {
         const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00' });
         const section = el.shadowRoot.querySelector('section');
-        expect([section.className, section.getAttribute('role'), section.getAttribute('aria-label')]).toEqual(['panel kv-card kv-surface', 'region', 'Assign cover: Pre-K, 9:00 AM to 10:00 AM']);
+        expect([section.className, section.getAttribute('role'), section.getAttribute('aria-label')]).toEqual(['assign-panel kv-card kv-surface', 'region', 'Assign cover: Pre-K, 9:00 AM to 10:00 AM']);
         const close = el.shadowRoot.querySelector('[data-close]');
         // Small and outlined, saying Close as every panel does (D180).
         expect([close.className, close.textContent, close.querySelector('svg')]).toEqual(['kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always', 'Close', null]);
@@ -550,13 +550,13 @@ describe('SHOW-32 Assign cover as in the approved Option B (D80, U2)', () => {
             const el = render(data, request);
             const body = el.shadowRoot.querySelector('.body');
             const panel = el.shadowRoot.querySelector('section');
-            expect([watched.length, watched[0].node, panel.className]).toEqual([1, body, 'panel kv-card kv-surface']);
+            expect([watched.length, watched[0].node, panel.className]).toEqual([1, body, 'assign-panel kv-card kv-surface']);
             // Laid out beside the stretch after its first render: the list's box changes size.
             Object.defineProperty(body, 'clientHeight', { configurable: true, value: 100 });
             Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 400 });
             watched[0].callback();
             await flush();
-            expect([panel.className, watched.length]).toEqual(['panel kv-card kv-surface panel_more', 1]);
+            expect([panel.className, watched.length]).toEqual(['assign-panel kv-card kv-surface assign-panel_more', 1]);
             document.body.removeChild(el);
             expect(disconnect).toHaveBeenCalledTimes(1);
         } finally {
@@ -568,19 +568,19 @@ describe('SHOW-32 Assign cover as in the approved Option B (D80, U2)', () => {
         const el = render(data, request);
         const body = el.shadowRoot.querySelector('.body');
         const panel = el.shadowRoot.querySelector('section');
-        expect(panel.className).toBe('panel kv-card kv-surface');
+        expect(panel.className).toBe('assign-panel kv-card kv-surface');
         Object.defineProperty(body, 'clientHeight', { configurable: true, value: 100 });
         Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 400 });
         body.dispatchEvent(new CustomEvent('scroll'));
         return flush()
             .then(() => {
-                expect(panel.className).toBe('panel kv-card kv-surface panel_more');
+                expect(panel.className).toBe('assign-panel kv-card kv-surface assign-panel_more');
                 body.scrollTop = 300;
                 body.dispatchEvent(new CustomEvent('scroll'));
                 return flush();
             })
             .then(() => {
-                expect(panel.className).toBe('panel kv-card kv-surface');
+                expect(panel.className).toBe('assign-panel kv-card kv-surface');
             });
     });
 });

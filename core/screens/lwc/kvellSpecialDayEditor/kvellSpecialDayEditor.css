@@ -1,11 +1,6 @@
 @import 'c/kvellStyles';
 
-/* The one special-day editor (D109): an inner box (kv-box) in Setup's section or the Calendar's panel, never a card in a card. */
-.editor {
-    display: grid;
-    gap: var(--kv-space-3);
-}
-
+/* The one special-day editor (D109): an inner box (kv-box kv-form) in Setup's section or the Calendar's panel, never a card in a card. */
 .editor .kv-title,
 .editor > .kv-error {
     margin: 0;
@@ -22,30 +17,15 @@
     grid-column: 1 / -1;
 }
 
-.checks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2) var(--kv-space-4);
-}
-
 /* The rooms, one to a line, scrolling when a center has many. */
-.checks.rooms {
+.rooms {
     display: grid;
     gap: var(--kv-space-2);
     max-height: var(--kv-list-height);
     overflow-y: auto;
 }
 
-/* SETUP-70: "Repeats every Friday", its last day under it when ticked (as wide as a date), and what a change to a repeat does. */
-.repeat {
-    display: grid;
-    gap: var(--kv-space-2);
-}
-
+/* SETUP-70: "Repeats every Friday" (a kv-fieldset), its last day under it when ticked (as wide as a date), and what a change to a repeat does. */
 .repeat c-kvell-date-field {
     max-width: var(--kv-field);
-}
-
-.repeat-note {
-    margin: 0;
 }

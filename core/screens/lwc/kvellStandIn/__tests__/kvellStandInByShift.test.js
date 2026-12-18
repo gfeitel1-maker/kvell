@@ -134,8 +134,8 @@ describe('SHOW-177 ACT-80 ACT-81 the stand-in on Today, one shift at a time', ()
         const [am, pm] = panels(el);
         expect([am.shift, pm.shift]).toEqual(['07:00', '15:00']);
         expect(text(am, 'h4')).toBe('In Ana Example\'s place, 7:00 AM to 12:00 PM');
-        expect(am.shadowRoot.querySelectorAll('.group-head h5').length).toBeGreaterThan(0);
-        expect(am.shadowRoot.querySelector('.group-head h4')).toBeNull();
+        expect(am.shadowRoot.querySelectorAll('.place-head h5').length).toBeGreaterThan(0);
+        expect(am.shadowRoot.querySelector('.place-head h4')).toBeNull();
         expect(text(am, '[data-note="day"]')).toBe('They\'d take Ana Example\'s shift on Mon, Dec 7: Toddlers, 7:00 AM to 12:00 PM.');
         expect(text(pm, 'h4')).toBe('In Ana Example\'s place, 3:00 PM to 6:00 PM');
         expect(names(am)).toEqual(['Max Substitute', 'Sol Substitute']);
@@ -157,8 +157,8 @@ describe('SHOW-177 ACT-80 ACT-81 the stand-in on Today, one shift at a time', ()
         expect([...whole(el).shadowRoot.querySelectorAll('[data-section]')].map((s) => s.textContent)).toEqual(['Can take the whole day', 'Can take part of it']);
         // Real headings: the sections one level under the day's h3, their groups one level under them.
         expect([...whole(el).shadowRoot.querySelectorAll('[data-section]')].map((s) => s.tagName)).toEqual(['H4', 'H4']);
-        expect(whole(el).shadowRoot.querySelectorAll('.group-head h5').length).toBeGreaterThan(1);
-        expect(whole(el).shadowRoot.querySelector('.group-head h4')).toBeNull();
+        expect(whole(el).shadowRoot.querySelectorAll('.place-head h5').length).toBeGreaterThan(1);
+        expect(whole(el).shadowRoot.querySelector('.place-head h4')).toBeNull();
         expect(names(whole(el))).toEqual(['Cara Float', 'Max Substitute', 'Sol Substitute']);
         expect(whole(el).shadowRoot.querySelector('.option[data-teacher-id="t-sol"] [data-action="put-in"]').disabled).toBe(false);
     });

@@ -8,7 +8,7 @@
                 <p lwc:else class="lead">Your request goes to your center's office.</p>
             </div>
             <template lwc:if={sent}>
-                <div class="actions">
+                <div class="kv-actions">
                     <button class="kv-button kv-button_secondary kv-focus" type="button" onclick={startAgain}>{againLabel}</button>
                 </div>
             </template>
@@ -23,9 +23,9 @@
                         <span lwc:if={errors.email} id="email-error" data-error="email" class="kv-error">{errors.email}</span>
                     </label>
 
-                    <fieldset class="choices" aria-describedby="kind-error" aria-invalid={kindInvalid}>
+                    <fieldset class="kv-fieldset" aria-describedby="kind-error" aria-invalid={kindInvalid}>
                         <legend>What kind (required)</legend>
-                        <div class="options">
+                        <div class="kv-choices">
                             <template for:each={kinds} for:item="k">
                                 <label key={k.key} class="kv-check">
                                     <input type="radio" class="kv-focus" name="kind" value={k.key} checked={k.checked}
@@ -37,7 +37,7 @@
                         <span lwc:if={errors.kind} id="kind-error" data-error="kind" class="kv-error">{errors.kind}</span>
                     </fieldset>
 
-                    <div class="pair">
+                    <div class="kv-pair pair_stack">
                         <c-kvell-date-field data-field="firstDay" data-error-for="firstDay" label="First day (required)" required value={form.firstDay}
                             today={todayValue} error={errors.firstDay} onchange={edit}></c-kvell-date-field>
                         <c-kvell-date-field data-field="lastDay" data-error-for="lastDay" label="Last day" hint="If more than one day" value={form.lastDay}
@@ -50,7 +50,7 @@
                     </label>
                     <template lwc:if={showTimes}>
                         <!-- One error for both times, said under To and marking From too (SETUP-77's fields). -->
-                        <div class="pair">
+                        <div class="kv-pair pair_stack">
                             <c-kvell-time-field data-field="start" data-error-for="times" label="From" value={form.start} invalid={timesWrong} onchange={edit}></c-kvell-time-field>
                             <c-kvell-time-field data-field="end" label="To" value={form.end} error={errors.times} onchange={edit}></c-kvell-time-field>
                         </div>
@@ -69,7 +69,7 @@
                         <label>Leave this empty <input type="text" name="kvell-extra" tabindex="-1" autocomplete="off" data-field="extra" value={form.extra} onchange={edit} /></label>
                     </div>
 
-                    <div class="actions">
+                    <div class="kv-actions">
                         <button class="kv-button kv-focus" type="submit" aria-disabled={sending}>Send request</button>
                     </div>
                     <p lwc:if={problem} class="kv-warning" role="alert">{problem}</p>

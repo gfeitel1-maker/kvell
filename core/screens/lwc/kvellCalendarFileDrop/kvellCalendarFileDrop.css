@@ -157,7 +157,7 @@
 }
 
 /* D158: a calendar imported again: each group headed by its name and count, a tick on each row. */
-.group-head th {
+.file-group th {
     padding-top: var(--kv-space-3);
     text-align: start;
     font-weight: 600;

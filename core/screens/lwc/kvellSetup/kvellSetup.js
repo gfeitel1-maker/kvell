@@ -570,7 +570,7 @@ export default class KvellSetup extends LightningElement {
 
     /** The form is put out of sight, not taken away, while History shows: the import in it may still be saving (SHOW-35). */
     get formClass() {
-        return `form kv-card kv-surface${this.isHistory ? ' form_away' : ''}`;
+        return `form kv-main kv-card kv-surface${this.isHistory ? ' form_away' : ''}`;
     }
 
     /**

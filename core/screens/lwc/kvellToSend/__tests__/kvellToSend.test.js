@@ -86,8 +86,8 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         ]);
         expect($('[role="tablist"]').className).toBe('kv-tabs');
         expect(text($('h2.kv-title'))).toBe('Waiting · 4');
-        expect($$(el, '.kv-group-head').map((h) => [text(h.querySelector('h3')), h.querySelector('h3').getAttribute('aria-label'), text(h.querySelector('.kv-label'))])).toEqual([
-            ['Mon, Dec 7', 'Mon, Dec 7, 3 messages', '3'], ['Tue, Dec 8', 'Tue, Dec 8, 1 message', '1']
+        expect($$(el, '.kv-group-head').map((h) => [text(h.querySelector('h3')), h.querySelector('h3').getAttribute('aria-label'), text(h.querySelector('.kv-title-count'))])).toEqual([
+            ['Mon, Dec 7 · 3', 'Mon, Dec 7, 3 messages', '· 3'], ['Tue, Dec 8 · 1', 'Tue, Dec 8, 1 message', '· 1']
         ]);
         // MSG-53: no summary in the right column (D155): the tabs and the list's own line say what waits.
         expect($('[data-panel="summary"]')).toBeNull();
@@ -108,7 +108,11 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         // U9: the actions sit in the panel's footer, which sticks to the bottom of the panel's own scroll.
         expect($('[data-panel="footer"] .kv-actions [data-action="send"]')).not.toBeNull();
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellToSend.css'), 'utf8');
-        expect(css).toMatch(/\.panel-foot \{\s*position: sticky;\s*bottom: 0;/);
+        // U9: the shared sticky foot (kv-panel-foot), its actions in view however long the texts are.
+        expect($('[data-panel="footer"]').className).toBe('kv-panel-foot');
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(shared).toMatch(/\.kv-panel-foot \{\s*position: sticky;\s*bottom: 0;/);
+        expect(css).not.toMatch(/\.panel-foot|\n\.panel \{/);
         $('aside').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
         expect($('[data-panel="message"]')).toBeNull();

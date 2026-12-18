@@ -24,7 +24,7 @@
                         <span class="kv-label facts">{view.facts}</span>
                         <span lwc:if={view.inactiveNote} class="kv-label inactive">{view.inactiveNote}</span>
                     </div>
-                    <span class="actions" role="group" aria-label={view.actionsLabel}>
+                    <span class="kv-actions week-actions" role="group" aria-label={view.actionsLabel}>
                         <button lwc:if={view.canRecordAbsence} class="kv-button kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
                         <button lwc:if={canAssign} class="kv-button kv-button_secondary kv-focus" data-action="assign" onclick={openAssign}>{assignLabel}</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="schedule" onclick={changeSchedule}>{view.scheduleLabel}</button>

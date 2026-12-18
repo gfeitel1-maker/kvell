@@ -11,7 +11,7 @@
         <div class="body" onscroll={measure}>
             <p lwc:if={summaryShown} class="summary" data-summary>{summary}</p>
             <!-- A stretch the admin marked fine (D92): who, until when and why, with Remove the mark, asked first (ACT-61). -->
-            <div lwc:if={fine} class="fine" data-fine>
+            <div lwc:if={fine} class="fine kv-box" data-fine>
                 <p class="fine-words">
                     <svg class="fine-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M5.2 8.2l1.9 1.9 3.7-3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                     <span>{fineText}</span>
@@ -23,13 +23,13 @@
                     <button class="kv-button kv-button_small kv-focus" data-action="remove-fine" onclick={handleRemoveFine}>Remove the mark</button>
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-fine" onclick={handleKeepFine}>Keep</button>
                 </div>
-                <div lwc:else class="fine-actions">
+                <div lwc:else class="kv-actions">
                     <button class="kv-button kv-button_text kv-focus" data-action="ask-remove-fine" onclick={handleAskRemoveFine}>Remove the mark</button>
                 </div>
             </div>
             <!-- Under here, but the admin knows it isn't (fewer children, D92): mark it fine for a time on this day (ACT-60). -->
             <template lwc:elseif={canMarkFine}>
-                <form lwc:if={marking} class="fine" data-fine-form onsubmit={handleSaveFine} novalidate>
+                <form lwc:if={marking} class="fine kv-box" data-fine-form onsubmit={handleSaveFine} novalidate>
                     <p class="fine-title">{markTitle}</p>
                     <p class="fine-hint kv-label">This day only.</p>
                     <div class="kv-pair">
@@ -48,7 +48,7 @@
                         <input class="kv-input" type="text" data-fine-field="note" value={fineDraft.note} aria-describedby="fine-note-hint" oninput={handleFineInput} />
                         <span id="fine-note-hint" class="kv-label" data-fine-note-hint>For example, a field trip. Please leave out children's names.</span>
                     </label>
-                    <div class="fine-actions">
+                    <div class="kv-actions">
                         <button type="submit" class="kv-button kv-button_small kv-focus" data-action="save-fine">Mark it fine</button>
                         <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="cancel-fine" onclick={handleCancelFine}>Cancel</button>
                     </div>

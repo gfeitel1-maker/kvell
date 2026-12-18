@@ -146,8 +146,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         // Every screen's heading card sticks, and what follows it in the column sticks right under it.
         for (const [file, head, under] of [
             ['kvellStyles', '.kv-split > .kv-head ', '.kv-split:has(> .kv-head) > .kv-side '],
-            ['kvellHome', '.home_framed > .head ', '.home_framed > .right '],
-            ['kvellSetup', '.setup > .kv-head ', '.setup > .kv-side ']
+            ['kvellHome', '.home_framed > .head ', '.home_framed > .right ']
         ]) {
             const text = css(file);
             const rule = (sel) => text.slice(text.indexOf(sel), text.indexOf('}', text.indexOf(sel)) + 1);

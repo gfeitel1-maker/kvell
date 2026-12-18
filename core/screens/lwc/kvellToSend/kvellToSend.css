@@ -91,12 +91,6 @@
     color: var(--kv-blue);
 }
 
-.panel {
-    display: grid;
-    gap: var(--kv-space-4);
-    padding: var(--kv-space-4);
-}
-
 /* The day changed since the admin edited the text: a quiet inner box (kv-box kv-box_quiet). */
 .since {
     display: grid;
@@ -123,27 +117,6 @@
 
 .toggle {
     justify-self: start;
-}
-
-/*
- * The panel's actions (U9): a footer that sticks to the bottom of the panel's own scroll, so Send is
- * in view however long the texts are. It runs to the card's edges, with a line above it.
- */
-.panel-foot {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    display: grid;
-    gap: var(--kv-space-2);
-    margin: 0 calc(-1 * var(--kv-space-4)) calc(-1 * var(--kv-space-4));
-    padding: var(--kv-space-3) var(--kv-space-4);
-    border-top: 1px solid var(--kv-line);
-    border-radius: 0 0 var(--kv-radius) var(--kv-radius);
-    background: var(--kv-white);
-}
-
-.panel-foot > p {
-    margin: 0;
 }
 
 /* A message's text as the teacher reads it, in an inner box (kv-box): the body font, its own line breaks kept. */

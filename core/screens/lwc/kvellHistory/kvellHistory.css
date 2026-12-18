@@ -19,12 +19,7 @@
     overflow-wrap: anywhere;
 }
 
-/* The head (kv-list-head): the day's name and count on the left, Coverage's day control at the right (U10). */
-.count {
-    margin-left: var(--kv-space-2);
-    font-size: var(--kv-text-sm);
-    font-weight: 400;
-}
+/* The head (kv-list-head): the day's name and count (kv-title-count) on the left, Coverage's day control at the right (U10). */
 
 .day-nav {
     display: inline-flex;

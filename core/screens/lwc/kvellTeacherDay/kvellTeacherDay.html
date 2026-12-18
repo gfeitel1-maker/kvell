@@ -13,7 +13,7 @@
                         <div class="gutter"></div>
                         <!-- Each usual room's name over its teachers' columns; for a screen reader it is in each column's name. -->
                         <template for:each={layout.groups} for:item="group">
-                            <div key={group.key} class="group-head" style={group.style} aria-hidden="true">
+                            <div key={group.key} class="column-head" style={group.style} aria-hidden="true">
                                 <span class="group-name kv-label">{group.name}</span>
                             </div>
                         </template>

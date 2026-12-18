@@ -51,7 +51,7 @@ describe('home', () => {
         // The count beside the title, in rooms (D83): "Coverage today · 2 rooms", read as "Coverage today, 2 rooms to look at"
         // (the heading's name, so no stray space comes before the comma).
         const title = group(el, 'coverage').querySelector('h2');
-        expect([title.textContent, title.querySelector('[aria-hidden]').textContent, title.getAttribute('aria-label')]).toEqual(['Coverage today· 2 rooms', '· 2 rooms', 'Coverage today, 2 rooms to look at']);
+        expect([title.textContent, title.querySelector('[aria-hidden]').textContent, title.getAttribute('aria-label')]).toEqual(['Coverage today · 2 rooms', '· 2 rooms', 'Coverage today, 2 rooms to look at']);
         const css = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', file), 'utf8');
         expect(css('kvellHome/kvellHome.css')).toMatch(/^@import 'c\/kvellStyles';/);
     });
@@ -327,7 +327,7 @@ describe('home', () => {
         const el = render(data);
         expect([...el.shadowRoot.querySelectorAll('.middle [data-group]')].map((g) => g.dataset.group)).toEqual(['coverage', 'out', 'updates']);
         const head = group(el, 'out').querySelector('h2');
-        expect([head.textContent, head.getAttribute('aria-label')]).toEqual(['Absent today· 2', 'Absent today, 2']);
+        expect([head.textContent, head.getAttribute('aria-label')]).toEqual(['Absent today · 2', 'Absent today, 2']);
         // One row each, by name with the times they are out (the day's hours for a whole day); never a mark.
         expect(rowsOf(el, 'out').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, Boolean(r.querySelector('.mark'))])).toEqual([
             ['Ana Example', '1:00 PM to 2:00 PM', false],
@@ -463,7 +463,7 @@ describe('home', () => {
         // Only the groups with something in them (SHOW-157).
         expect([...el.shadowRoot.querySelectorAll('.middle [data-group]')].map((g) => g.dataset.group)).toEqual(['messages']);
         const messages = group(el, 'messages');
-        expect([messages.querySelector('h2').textContent, messages.querySelector('h2').getAttribute('aria-label')]).toEqual(['Messages· 3 to send', 'Messages, 3 to send']);
+        expect([messages.querySelector('h2').textContent, messages.querySelector('h2').getAttribute('aria-label')]).toEqual(['Messages · 3 to send', 'Messages, 3 to send']);
         expect(rowsOf(el, 'messages').map((r) => [r.dataset.id, r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, r.querySelector('.mark')])).toEqual([
             ['message-m1', 'Ana Example', 'For Mon, Dec 7: Hi t-ana, your day on Monday changed: please come in at 9:00…', null],
             ['message-m2', 'Ben Sample', 'For Mon, Dec 7: no text yet', null],
@@ -473,7 +473,7 @@ describe('home', () => {
         const one = render(withMessages([{ ...draft('m1', 't-ana'), body: 'Short.' }]));
         expect(rowsOf(one, 'messages')[0].querySelector('.kv-row-what span').textContent).toBe('For Mon, Dec 7: Short.');
         const words = render({ ...withMessages([draft('m1', 't-ana')]), words: { teacher: 'educator', message: 'note', messages: 'notes' } });
-        expect(group(words, 'messages').querySelector('h2').textContent).toBe('Notes· 1 to send');
+        expect(group(words, 'messages').querySelector('h2').textContent).toBe('Notes · 1 to send');
     });
 
     test('MSG-10 D113 more than 5 waiting are one row, "6 messages to send", whose link "Review and send" opens To send', async () => {
@@ -689,7 +689,7 @@ describe('home', () => {
         link.click();
         expect(went.mock.calls[0][0].detail).toEqual({ screen: 'tosend', messageId: 'm5' });
         const failedOnly = render(smallCenter({ messages: [{ id: 'm5', teacherId: 't-ben', date: TUESDAY, status: 'failed', result: 'Bounced.' }] }));
-        expect(group(failedOnly, 'messages').querySelector('h2').textContent).toBe('Messages· 1 failed');
+        expect(group(failedOnly, 'messages').querySelector('h2').textContent).toBe('Messages · 1 failed');
     });
 
     test('SETUP-9 Print draws the plan chosen (All rooms first), hidden on screen, then opens the browser\'s print; it is taken down after', async () => {
@@ -1005,8 +1005,8 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         const first = panel(mixed, 'glance').querySelector('li');
         expect([first.querySelector('button').textContent, first.querySelector('button').getAttribute('aria-label'), first.querySelector('.sub').textContent, first.querySelector('.sub').getAttribute('aria-hidden')])
             .toEqual(['2 of 3 fully staffed', '2 of 3 fully staffed, rooms and special programs', 'Rooms and special programs', 'true']);
-        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHome.css'), 'utf8');
-        expect(css).toMatch(/\.lines li \{\s*display: grid;\s*justify-items: start;/);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect([first.parentElement.className, css.match(/\.kv-lines > li \{\s*display: grid;\s*justify-items: start;/) !== null]).toEqual(['kv-lines', true]);
         // Not loaded yet: said so.
         const loading = render(smallCenter({ range: { from: '2026-12-20', to: '2026-12-31' } }));
         expect(panel(loading, 'glance').querySelector('li').textContent).toBe('Loading…');
@@ -1184,7 +1184,7 @@ describe('home on a phone', () => {
         expect(blocks(el)).toEqual(['coverage', 'messages', 'requests', 'out', 'updates']);
         const messages = group(el, 'messages');
         // The same group as on a wide screen (U8), each row with its link under it (U3).
-        expect([messages.querySelector('h2').textContent, messages.querySelector('h2').getAttribute('aria-label')]).toEqual(['Messages· 2 to send, 1 failed', 'Messages, 2 to send, 1 failed']);
+        expect([messages.querySelector('h2').textContent, messages.querySelector('h2').getAttribute('aria-label')]).toEqual(['Messages · 2 to send, 1 failed', 'Messages, 2 to send, 1 failed']);
         expect([...messages.querySelectorAll('.row-actions button')].map((b) => [b.textContent, b.className, b.getAttribute('aria-label')])).toEqual([
             ['Review and send', 'kv-button kv-button_secondary kv-focus full-width', 'Review and send, Ana Example'],
             ['Review and send', 'kv-button kv-button_secondary kv-focus full-width', 'Review and send, Cara Float'],
@@ -1203,7 +1203,7 @@ describe('home on a phone', () => {
         expect([card(el).single, inCard(el, 'h2').textContent]).toEqual(['m1', 'Ana Example']);
         // One message is said as one; with none waiting or failed there is no block.
         const one = renderPhone({ ...busy(), messages: [{ id: 'm1', status: 'draft' }], words: { message: 'note', messages: 'notes' } });
-        expect([group(one, 'messages').querySelector('h2').textContent, group(one, 'messages').querySelector('b').textContent]).toEqual(['Notes· 1 to send', '(no name)']);
+        expect([group(one, 'messages').querySelector('h2').textContent, group(one, 'messages').querySelector('b').textContent]).toEqual(['Notes · 1 to send', '(no name)']);
         expect(blocks(renderPhone(smallCenter()))).toEqual([]);
         expect(blocks(renderPhone({ ...smallCenter(), messages: undefined }))).not.toContain('messages');
     });

@@ -122,7 +122,7 @@ export default class KvellSearch extends LightningElement {
     }
 
     get boxClass() {
-        return `kv-input box${this.card ? ' box_card' : ''}${this.narrow ? ' box_narrow' : ''}`;
+        return `kv-input search-box${this.card ? ' search-box_card' : ''}${this.narrow ? ' search-box_narrow' : ''}`;
     }
 
     get placeholder() {

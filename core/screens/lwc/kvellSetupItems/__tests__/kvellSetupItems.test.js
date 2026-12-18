@@ -24,7 +24,7 @@ describe('SETUP-104 SETUP-105 Set up Kvell on Today', () => {
         const el = render(empty());
         const card = $(el, '.kv-card.kv-surface.group');
         expect(card.dataset.group).toBe('setup-items');
-        expect([$(el, '.kv-list-head h2').textContent, $(el, 'h2').getAttribute('aria-label')]).toEqual(['Set up Kvell4 items', 'Set up Kvell, 4 items left']);
+        expect([$(el, '.kv-list-head h2').textContent, $(el, 'h2').getAttribute('aria-label')]).toEqual(['Set up Kvell · 4 items', 'Set up Kvell, 4 items left']);
         expect($(el, '.lead-in').textContent).toBe('Add your rooms and teachers to start planning.');
         expect(rows(el)).toEqual([
             ['The center', 'New Center', 'Ready', true],

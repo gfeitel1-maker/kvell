@@ -387,8 +387,12 @@ h3[tabindex='-1']:focus-visible {
     background: repeating-linear-gradient(45deg, var(--kv-blue-wash), var(--kv-blue-wash) 5px, var(--kv-white) 5px, var(--kv-white) 10px);
     box-shadow: inset 0 0 0 1px var(--kv-blue);
 }
-/* No lead: a dashed outline all the way round (D73: never one edge). */
-.kv-mark-nolead {
+/*
+ * No lead: a dashed outline all the way round (D73: never one edge). On a tile with a border of its
+ * own (a day on Coverage's week or month) the dashes still win, with no copy in the screen.
+ */
+.kv-mark-nolead,
+.kv-target.kv-mark-nolead {
     background: var(--kv-blue-tint);
     border: 2px dashed var(--kv-blue);
 }
@@ -1149,6 +1153,55 @@ input[type='radio'] {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--kv-space-2);
+}
+/*
+ * A form's parts one under another, 12px apart (an editor in a box, the special-day editor, placing a
+ * program). kv-panel-card is the same on a details card's own padding: the card a side panel opens
+ * (a room's or a teacher's editor, a request, a message, a day on the Calendar). One of each, so no
+ * screen keeps its own (the screen audit's fix 8).
+ */
+.kv-form,
+.kv-panel-card {
+    display: grid;
+    gap: var(--kv-space-3);
+    min-width: 0;
+}
+.kv-panel-card {
+    padding: var(--kv-space-4);
+}
+/*
+ * A details card's foot that stays in view while the card scrolls (To send's message): its main
+ * actions over a line, on the card's white, out to the card's edges.
+ */
+.kv-panel-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0 calc(-1 * var(--kv-space-4)) calc(-1 * var(--kv-space-4));
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-top: 1px solid var(--kv-line);
+    border-radius: 0 0 var(--kv-radius) var(--kv-radius);
+    background: var(--kv-white);
+}
+.kv-panel-foot > p {
+    margin: 0;
+}
+/*
+ * A count beside a title, "Title · N" (the screen audit's fix 10): the same size as the title, regular
+ * weight and quiet, the dot in its words. One way on every list head (Today, Rooms, Set up Kvell,
+ * History); a pill (kv-count) is only for a tab or the screens list.
+ */
+.kv-title-count {
+    font-weight: 400;
+    color: var(--kv-muted);
+}
+/* A row of radios or checkboxes inside a group (kv-fieldset), wrapping when narrow. */
+.kv-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2) var(--kv-space-4);
 }
 /* Two fields side by side, their boxes in line even when one has a hint under it. */
 .kv-pair {

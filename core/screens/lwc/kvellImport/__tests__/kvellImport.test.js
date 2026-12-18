@@ -224,7 +224,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         expect(host.data().usualBlocks.filter((b) => b.teacherId === eli)).toHaveLength(5);
         expect($(el, '.kv-status').textContent).toBe('Saved.');
         expect(el.shadowRoot.activeElement).toBe($(el, '.report-title'));
-        expect($$(el, '.box').map((b) => [...b.querySelectorAll('h4, li')].map((n) => n.textContent).join(' '))).toEqual([
+        expect($$(el, '.review').map((b) => [...b.querySelectorAll('h4, li')].map((n) => n.textContent).join(' '))).toEqual([
             'Age groups Saved 1, from row 2.',
             'Rooms and their age groups Saved 2, from rows 2, 3.',
             'Teachers Saved 1, from row 2.',
@@ -310,9 +310,9 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         await host.answer();
         await host.answer();
         expect(sent).toHaveLength(2);
-        expect($(el, '.box').textContent).toContain("Saved 40, from rows 2, 3");
-        expect($(el, '.box').textContent).toContain('Salesforce is busy.');
-        expect($(el, ".box").textContent).toContain("Not saved: rows 42, 43");
+        expect($(el, '.review').textContent).toContain("Saved 40, from rows 2, 3");
+        expect($(el, '.review').textContent).toContain('Salesforce is busy.');
+        expect($(el, ".review").textContent).toContain("Not saved: rows 42, 43");
     });
 
     test('IMPORT-12 a refusal stops the import and says what was and wasn\'t saved, and that the same file can be imported again', async () => {
@@ -325,7 +325,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         await host.settle();
         expect(sent).toHaveLength(1);
         expect($(el, '.kv-status').textContent).toBe("Some of the import wasn't saved.");
-        expect($$(el, '.box li').map((li) => [li.textContent, li.className])).toEqual([
+        expect($$(el, '.review li').map((li) => [li.textContent, li.className])).toEqual([
             ["Couldn't save: Children per teacher must be 1 or more.", 'kv-warning'],
             ['Not saved: row 2.', 'kv-warning']
         ]);
@@ -341,7 +341,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         $(el, '[data-action="save"]').click();
         await host.settle();
         expect($(el, '.kv-status').textContent).toBe('Some of the import may not have saved.');
-        expect($(el, '.box li').textContent).toBe('That may not have saved. Please check before trying again.');
+        expect($(el, '.review li').textContent).toBe('That may not have saved. Please check before trying again.');
     });
 
     test('IMPORT-12 a refusal without words still says Salesforce said no; rows that need what wasn\'t saved are left out', async () => {
@@ -357,7 +357,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         // The teacher phase is answered yes, but Eli isn't in the records: the block has no teacher to name.
         el.saved = { token: sent[0].token, ok: true };
         await settle();
-        expect($$(el, '.box li').map((li) => li.textContent)).toEqual(['Not saved: row 2.', "Left out, since what they need wasn't saved: row 2."]);
+        expect($$(el, '.review li').map((li) => li.textContent)).toEqual(['Not saved: row 2.', "Left out, since what they need wasn't saved: row 2."]);
         $(el, '[data-action="again"]').click();
         await settle();
         await choose(el, [['t.xlsx', book]]);
@@ -365,7 +365,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         await settle();
         el.saved = { token: sent[1].token, ok: false, error: '  ' };
         await settle();
-        expect($$(el, '.box li')[0].textContent).toBe("Couldn't save: Salesforce said no.");
+        expect($$(el, '.review li')[0].textContent).toBe("Couldn't save: Salesforce said no.");
     });
 });
 

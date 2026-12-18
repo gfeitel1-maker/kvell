@@ -99,7 +99,7 @@ describe('Coverage\'s Teachers view', () => {
         });
         const el = render(data);
         expect(all(el, '.teacher-name').map((b) => b.textContent)).toEqual(['Amy Baby', '(no name)', 'Ana Example', 'Ben Sample', 'Dov Test', 'Cara Float']);
-        expect(all(el, '.group-head').map((g) => [g.textContent, g.getAttribute('style'), g.getAttribute('aria-hidden')])).toEqual([
+        expect(all(el, '.column-head').map((g) => [g.textContent, g.getAttribute('style'), g.getAttribute('aria-hidden')])).toEqual([
             ['Infants', 'grid-column:2 / 3', 'true'],
             ['Toddlers', 'grid-column:3 / 6', 'true'],
             ['Pre-K', 'grid-column:6 / 7', 'true'],

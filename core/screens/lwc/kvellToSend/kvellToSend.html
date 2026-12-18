@@ -16,15 +16,14 @@
                 <div id="panel-messages" class="send-lists" role={splitRole} aria-labelledby={splitLabelledBy}>
                     <section lwc:if={draftsShown} class="kv-card kv-surface list" data-list="drafts" aria-label={listTitle}>
                         <div class="kv-list-head">
-                            <h2 class="kv-title">{listTitle}</h2>
+                            <h2 class="kv-title">Waiting<span lwc:if={draftCount} class="kv-title-count"> · {draftCount}</span></h2>
                         </div>
                         <p lwc:if={introText} id="send-all-hint" class="kv-label intro">{introText}</p>
                         <template lwc:if={hasDrafts}>
                             <template for:each={groups} for:item="group">
                                 <section key={group.key} data-group={group.key} aria-label={group.title}>
                                     <div class="kv-group-head">
-                                        <h3 class="kv-title" aria-label={group.name}>{group.title}</h3>
-                                        <span class="kv-label" aria-hidden="true">{group.count}</span>
+                                        <h3 class="kv-title" aria-label={group.name}>{group.title} <span class="kv-title-count" aria-hidden="true">· {group.count}</span></h3>
                                     </div>
                                     <template for:each={group.rows} for:item="row">
                                         <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
@@ -80,7 +79,7 @@
                     <c-kvell-write-message lwc:if={writeShown} data={data} today={today} saved={saved}
                         onsave={passWriteSave} ondone={writeDone} onclose={writeClosed}></c-kvell-write-message>
                     <template lwc:if={panel}>
-                        <section class="kv-card kv-surface panel" data-panel="message" aria-label={panel.title}>
+                        <section class="kv-card kv-surface kv-panel-card" data-panel="message" aria-label={panel.title}>
                             <div class="kv-panel-head">
                                 <div class="kv-panel-heading">
                                     <h2 class="kv-panel-title kv-focus" tabindex="-1" data-panel-title>{panel.title}</h2>
@@ -133,7 +132,7 @@
                                 </div>
 
                                 <!-- The panel's actions stay in a footer at its bottom, in view however long the texts are (U9). -->
-                                <div class="panel-foot" data-panel="footer">
+                                <div class="kv-panel-foot" data-panel="footer">
                                     <div class="kv-actions">
                                         <template lwc:if={panel.isEmail}>
                                             <button class="kv-button kv-focus" data-action="send" aria-label={panel.sendName} disabled={panel.sendDisabled} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendOne}>{panel.sendLabel}</button>

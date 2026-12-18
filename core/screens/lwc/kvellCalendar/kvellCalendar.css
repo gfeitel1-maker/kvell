@@ -124,10 +124,6 @@
     background: none;
 }
 
-.day.kv-mark-nolead {
-    border: 2px dashed var(--kv-blue);
-}
-
 /* Three or more rooms under: the grid's own deep blue outline for under (D81), never the chosen blue (D73). */
 .day_heavy {
     box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
@@ -176,10 +172,6 @@
     font-size: var(--kv-text-xs);
     text-align: left;
     color: var(--kv-ink);
-}
-
-.cell.kv-mark-nolead {
-    border: 2px dashed var(--kv-blue);
 }
 
 /* Set tight, so the date line and three facts fit the cell's one height without being cut (U18). */

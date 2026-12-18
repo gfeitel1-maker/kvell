@@ -71,7 +71,7 @@ describe('SHOW-161 a stand-in on Today', () => {
         const path = require('path');
         const css = (c) => fs.readFileSync(path.join(__dirname, '..', '..', c, `${c}.css`), 'utf8');
         // More specific than the card's own display: grid, which comes later in the file.
-        expect(css('kvellHome')).toMatch(/@media \(max-width: 900px\) \{[\s\S]*?\.panel\[data-panel='chosen'\] \{\s*display: none;/);
+        expect(css('kvellHome')).toMatch(/@media \(max-width: 900px\) \{[\s\S]*?\.right > \[data-panel='chosen'\] \{\s*display: none;/);
         expect(css('kvellStandIn')).toMatch(/\.stand-in > \[data-action='ask-take-out'\],\s*\.stand-in > \.kv-actions \{\s*justify-self: start;/);
     });
 });

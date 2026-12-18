@@ -299,7 +299,7 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
 
     test('opens above the box when there is no room below; never while disabled; taken down cleanly', async () => {
         const el = make({ value: '2026-12-08' });
-        $(el, '.box').getBoundingClientRect = () => ({ top: window.innerHeight - 30, bottom: window.innerHeight - 4, left: 2000 });
+        $(el, '.field-box').getBoundingClientRect = () => ({ top: window.innerHeight - 30, bottom: window.innerHeight - 4, left: 2000 });
         input(el).click();
         await flush();
         const style = $(el, '[role="dialog"]').getAttribute('style');

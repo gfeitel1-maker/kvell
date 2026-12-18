@@ -32,7 +32,7 @@
  * Where details open (the side-panel rule, U2): the panel is the shared kv-panel, sticky beside the
  * list at 1180px and wider; below that it is a drawer over the right side (kv-panel-open while
  * something is open) and the list keeps the full width. This file sets no position or display on
- * the panel itself, only on what is inside it (.panel), so the shared rule decides both.
+ * the panel itself, only on what is inside it (.leave-card), so the shared rule decides both.
  */
 
 /* A list's rows are the shared list row (kv-row); a long name or address wraps rather than spills. */
@@ -84,13 +84,7 @@
     gap: var(--kv-space-2);
 }
 
-/* Inside the panel card: its head (the shared kv-panel-head, Close shown at every width), then its parts. */
-.panel {
-    display: grid;
-    gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
-    min-width: 0;
-}
+/* Inside the panel card (the shared kv-panel-card): its head (kv-panel-head, Close shown at every width), then its parts. */
 
 /* A file chosen: the button and the file's name beside it (U16). */
 .file-row {
@@ -100,8 +94,8 @@
     gap: var(--kv-space-2) var(--kv-space-3);
 }
 
-.panel p,
-.panel h3 {
+.leave-card p,
+.leave-card h3 {
     margin: 0;
 }
 

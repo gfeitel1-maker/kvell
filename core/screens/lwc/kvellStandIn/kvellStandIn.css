@@ -26,7 +26,7 @@
 }
 
 /* A group's heading, with Show or Hide beside it when the group is big (SHOW-164). */
-.group-head {
+.place-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -34,8 +34,8 @@
     margin: var(--kv-space-2) 0 0;
 }
 
-.group-head h4,
-.group-head h5 {
+.place-head h4,
+.place-head h5 {
     margin: 0;
 }
 

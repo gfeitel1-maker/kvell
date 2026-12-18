@@ -3,7 +3,7 @@
     <div lwc:if={hasData} class="wording">
         <p class="kv-status kv-label" role="status">{status}</p>
 
-        <section class="part" data-list="kinds" aria-labelledby="kinds-title">
+        <section class="wording-part" data-list="kinds" aria-labelledby="kinds-title">
             <div class="kv-list-head"><h3 class="kv-title" id="kinds-title">{wordingTitle}</h3></div>
             <template for:each={kindRows} for:item="row">
                 <button key={row.key} class={row.className} aria-pressed={row.pressed} data-kind={row.key} onclick={chooseKind}>
@@ -13,7 +13,7 @@
             </template>
         </section>
 
-        <section class="part" data-list="own" aria-labelledby="own-title">
+        <section class="wording-part" data-list="own" aria-labelledby="own-title">
             <div class="kv-list-head">
                 <h3 class="kv-title" id="own-title">{ownTitle}</h3>
                 <button class={addOwnClass} data-action="add-own" onclick={addOwn}>{addOwnLabel}</button>

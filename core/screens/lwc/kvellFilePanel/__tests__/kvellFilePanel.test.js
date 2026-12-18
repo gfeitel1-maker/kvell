@@ -144,7 +144,7 @@ describe('FILE-9 opening a Kvell file', () => {
         expect(text(el, '[data-note="report"] .kv-title')).toBe('Everything arrived');
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-note="report"] .kv-title'));
         expect(text(el, '[data-note="report"]')).toContain('New time-off requests now show today');
-        expect([...el.shadowRoot.querySelectorAll('.lines li')].map((l) => l.textContent)).toEqual(expect.arrayContaining([`${file.counts.rooms} rooms`, '1 special day']));
+        expect([...el.shadowRoot.querySelectorAll('.file-lines li')].map((l) => l.textContent)).toEqual(expect.arrayContaining([`${file.counts.rooms} rooms`, '1 special day']));
         expect([$(el, '[data-note="chosen"]'), text(el, '[data-action="go"]')]).toEqual([null, 'Open Moved Example']);
         await press(el, 'go');
         expect(sent[1]).toEqual({ do: 'go', location: 'new' });

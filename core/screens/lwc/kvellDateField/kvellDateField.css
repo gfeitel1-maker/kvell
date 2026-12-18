@@ -14,12 +14,12 @@
     position: relative;
 }
 
-.box {
+.field-box {
     position: relative;
     max-width: var(--kv-field);
 }
 
-.box .kv-input {
+.field-box .kv-input {
     padding-right: calc(var(--kv-space-3) + var(--kv-space-5));
     font-variant-numeric: tabular-nums;
 }

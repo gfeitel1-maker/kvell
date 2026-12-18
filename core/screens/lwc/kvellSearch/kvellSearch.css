@@ -28,14 +28,14 @@
  * row (601 to 900px) and the phone's menu have room and keep full size. A font wider still ends them in
  * "…", never cut through a letter.
  */
-.box {
+.search-box {
     text-overflow: ellipsis;
 }
-.box_narrow::placeholder {
+.search-box_narrow::placeholder {
     font-size: var(--kv-text-sm);
 }
 @media (max-width: 1179.98px) {
-    .box_card::placeholder {
+    .search-box_card::placeholder {
         font-size: var(--kv-text-sm);
     }
 }

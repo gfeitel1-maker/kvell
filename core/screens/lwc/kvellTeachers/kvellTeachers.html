@@ -4,13 +4,13 @@
         <div class="kv-head"><slot name="head"></slot></div>
         <section class="list kv-card kv-surface kv-main" aria-label={view.listLabel}>
             <div class="kv-list-head">
-                <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} · {view.listCount}</h2>
+                <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} <span class="kv-title-count">· {view.listCount}</span></h2>
             </div>
             <template lwc:if={view.hasGroups}>
                 <template for:each={view.groups} for:item="group">
                     <section key={group.key} class="group" data-group={group.key} aria-label={group.title}>
                         <div class="kv-group-head">
-                            <h3 class="kv-title" aria-label={group.spoken}>{group.title} · {group.count}</h3>
+                            <h3 class="kv-title" aria-label={group.spoken}>{group.title} <span class="kv-title-count">· {group.count}</span></h3>
                         </div>
                         <template for:each={group.rows} for:item="row">
                             <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
@@ -57,7 +57,7 @@
         <aside class={view.panelClass} aria-label={view.panelLabel} onkeydown={panelKey}>
             <p class="kv-label kv-status status" role="status">{view.status}</p>
             <template lwc:if={view.editor}>
-                <section class="kv-card kv-surface panel" data-panel="details" aria-label={view.editor.title}>
+                <section class="kv-card kv-surface kv-panel-card" data-panel="details" aria-label={view.editor.title}>
                     <div class="kv-panel-head">
                         <div class="kv-panel-heading">
                             <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>
@@ -133,7 +133,7 @@
                     </div>
                 </section>
 
-                <section lwc:if={view.schedule} class="kv-card kv-surface panel" data-panel="schedule" aria-label={view.schedule.title}>
+                <section lwc:if={view.schedule} class="kv-card kv-surface kv-panel-card" data-panel="schedule" aria-label={view.schedule.title}>
                     <div class="schedule-head">
                         <h2 class="kv-title">{view.schedule.title}</h2>
                         <button lwc:if={view.schedule.copy.shown} class="kv-button kv-button_secondary kv-focus" data-action="copy"

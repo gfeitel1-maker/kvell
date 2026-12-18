@@ -87,7 +87,7 @@
             </div>
             <!-- SHOW-156 (D155): with no day chosen, the setup needs fixed here, only when there are any: shown at every width. -->
             <section lwc:if={needsShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="needs" aria-labelledby="calendar-needs-title">
-                <div class="kv-list-head"><h2 id="calendar-needs-title" class="kv-title">Setup needs · {needs.count}</h2></div>
+                <div class="kv-list-head"><h2 id="calendar-needs-title" class="kv-title">Setup needs <span class="kv-title-count">· {needs.count}</span></h2></div>
                 <ul class="kv-lines" data-summary="needs">
                     <template for:each={needs.rows} for:item="n">
                         <li key={n.id}>
@@ -99,7 +99,7 @@
                 </ul>
             </section>
             <!-- U13, SHOW-156: with no day chosen, the right column lists the year's special days and programs: the Calendar's summary (D151). -->
-            <section lwc:if={yearNotesShown} class="kv-card kv-surface panel year-notes-card kv-side-summary" data-panel="summary" aria-labelledby="year-notes-title">
+            <section lwc:if={yearNotesShown} class="kv-card kv-surface kv-panel-card year-notes-card kv-side-summary" data-panel="summary" aria-labelledby="year-notes-title">
                 <h2 id="year-notes-title" class="kv-title">{yearNotesTitle}</h2>
                 <ul lwc:if={hasYearNotes} class="year-notes">
                     <template for:each={yearNotes} for:item="n">
@@ -119,7 +119,7 @@
             </section>
             <aside class={panelClass} aria-label={panelLabel} onkeydown={panelKey}>
                 <p class="kv-status kv-label" role="status">{status}</p>
-                <section lwc:if={panelOpen} class="kv-card kv-surface panel" aria-label={chosenTitle}>
+                <section lwc:if={panelOpen} class="kv-card kv-surface kv-panel-card" aria-label={chosenTitle}>
                     <div class="kv-panel-head">
                         <div class="kv-panel-heading">
                             <h2 class="kv-panel-title kv-focus" tabindex="-1">{chosenTitle}</h2>
@@ -214,7 +214,7 @@
                             <fieldset class="kv-fieldset" aria-describedby={programDescribed.where} onfocusout={leaveProgramChoice}>
                                 <legend>Where (required)</legend>
                                 <span lwc:if={programErrors.where} id="program-where-error" class="kv-error">{programErrors.where}</span>
-                                <div class="checks">
+                                <div class="kv-choices">
                                     <label class="kv-check"><input type="radio" class="kv-focus" name="program-where" data-program="where" value="room" checked={whereRoom} aria-invalid={programInvalid.where} onchange={pickProgram} />{whereRoomLabel}</label>
                                     <label class="kv-check"><input type="radio" class="kv-focus" name="program-where" data-program="where" value="place" checked={wherePlace} aria-invalid={programInvalid.where} onchange={pickProgram} />Somewhere else</label>
                                 </div>
@@ -245,7 +245,7 @@
                             <fieldset class="kv-fieldset" aria-describedby={programDescribed.who} onfocusout={leaveProgramChoice}>
                                 <legend>Who it's for (required)</legend>
                                 <span lwc:if={programErrors.who} id="program-who-error" class="kv-error">{programErrors.who}</span>
-                                <div class="checks">
+                                <div class="kv-choices">
                                     <label class="kv-check"><input type="radio" class="kv-focus" name="program-who" data-program="who" value="group" checked={whoGroup} aria-invalid={programInvalid.who} onchange={pickProgram} />An age group</label>
                                     <label class="kv-check"><input type="radio" class="kv-focus" name="program-who" data-program="who" value="staff" checked={whoStaff} aria-invalid={programInvalid.who} onchange={pickProgram} />A number of staff</label>
                                 </div>
@@ -314,7 +314,7 @@
                     </template>
 
                     <!-- SETUP-86, SETUP-87: placing a special program on a day (or changing a day it is placed on), in the panel. -->
-                    <div lwc:if={placing} class="kv-box editor placing" role="group" aria-label={placingTitle} onkeydown={placingEnter}>
+                    <div lwc:if={placing} class="kv-box kv-form editor placing" role="group" aria-label={placingTitle} onkeydown={placingEnter}>
                         <!-- D180: the form closes with the one small Close at its top right, as every panel does. -->
                         <div class="kv-panel-head">
                             <h3 class="kv-title placing-title" tabindex="-1">{placingTitle}</h3>
@@ -338,7 +338,7 @@
                             <c-kvell-time-field data-place="start" label="Starts at" placeholder={placingStartUsual} value={placing.start} error={placeErrors.start} data-invalid={placeInvalid.start} onchange={editPlacing}></c-kvell-time-field>
                             <c-kvell-time-field data-place="end" label="Ends at" placeholder={placingEndUsual} value={placing.end} error={placeErrors.end} data-invalid={placeInvalid.end} onchange={editPlacing}></c-kvell-time-field>
                         </div>
-                        <div class="repeat">
+                        <div class="kv-fieldset repeat">
                             <label class="kv-check"><input type="checkbox" class="kv-focus" data-place="repeats" checked={placing.repeats} onchange={togglePlacingRepeat} />{placingRepeatLabel}</label>
                             <c-kvell-date-field lwc:if={placing.repeats} data-place="repeatUntil" label="Until (required)" required
                                 value={placing.repeatUntil} today={today} error={placeErrors.repeatUntil} data-invalid={placeInvalid.repeatUntil} onchange={editPlacing}></c-kvell-date-field>

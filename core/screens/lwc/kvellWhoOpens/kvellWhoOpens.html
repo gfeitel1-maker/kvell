@@ -9,7 +9,7 @@
         </fieldset>
         <p lwc:else class="who">{whoLabel}</p>
         <!-- SHOW-181: asked in the shared question box, named by its question, focus on its yes; Keep or Escape go back to the choice. -->
-        <div lwc:if={asking} class="kv-ask ask" role="group" aria-label={openQuestion} onkeydown={askKey}>
+        <div lwc:if={asking} class="kv-ask open-ask" role="group" aria-label={openQuestion} onkeydown={askKey}>
             <p>{openText}</p>
             <button class="kv-button kv-button_small kv-focus" data-action="open-to-everyone" onclick={openToEveryone}>{openLabel}</button>
             <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-limited" onclick={keepLimited}>Keep</button>

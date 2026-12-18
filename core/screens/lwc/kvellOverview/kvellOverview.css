@@ -27,7 +27,7 @@
 }
 
 /* A count of nothing is quiet; one of something is in ink. */
-.count,
+.room-count,
 .note {
     font-size: var(--kv-text-sm);
     color: var(--kv-muted);

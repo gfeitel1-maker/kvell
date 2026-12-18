@@ -333,19 +333,73 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(ruleBody(shared, '.kv-button')).toMatch(/padding: var\(--kv-space-2\) var\(--kv-space-3\);/);
     });
 
-    test('no screen keeps its own copy of the tabs, the panel head, the quiet button or the shared layouts', () => {
-        // A local rule named for a shared job: the copies that drifted (To send's tabs, Time off's panel head and quiet Remove).
-        const copies = /(^|\n)\s*\.(tabs?|panel-(?:head|title|name|kind)|quiet|kv-(?:split|list-head|group-head|count|actions|pair|box|ask|fieldset|notice|nowrap|popover))[\s,{:.]/;
+    test('SHOW-188 no screen keeps its own copy of the tabs, the panel head, the quiet button, the shared layouts or any shared piece by its bare name', () => {
+        // A local rule named for a shared job: the copies that drifted (To send's tabs, Time off's panel head and quiet Remove),
+        // and a shared piece's bare name (the screen audit's fix 14): .panel, .lines, .part, .box and the rest were local copies
+        // of kv-side-card, kv-lines, kv-part and kv-box. A local variation takes a name of its own.
+        const copies = /(^|\n)\s*\.(tabs?|panel|panel-(?:head|title|name|kind|card|foot)|quiet|lines|part|box|ask|actions|pair|fieldset|notice|count|list-head|group-head|popover|split|side-card|side-actions|kv-(?:split|list-head|group-head|count|title-count|actions|pair|box|ask|fieldset|notice|nowrap|popover|lines|part|side-card|form|choices|panel-card|panel-foot))[\s,{:.>[]/;
         for (const file of cssFiles.filter((f) => f !== SHARED && !PENDING.copies.includes(path.basename(f)))) {
             expect([path.basename(file), copies.exec(strip(fs.readFileSync(file, 'utf8')))?.[2] ?? null]).toEqual([path.basename(file), null]);
         }
+        // A bare shared name anywhere in a selector is a copy too (".foo .panel", "a, .lines", "div.box").
+        const bare = /\.(panel|lines|part|box|ask|actions|pair|fieldset|notice|count|list-head|group-head|popover|split|side-card|side-actions)(?![\w-])/;
+        const selectors = (css) => [...strip(css).matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((sel) => !sel.startsWith('@'));
+        for (const file of cssFiles.filter((f) => f !== SHARED && !PENDING.copies.includes(path.basename(f)))) {
+            expect([path.basename(file), selectors(fs.readFileSync(file, 'utf8')).filter((sel) => bare.test(sel))]).toEqual([path.basename(file), []]);
+        }
+        expect(['.foo .panel', '.a,\n.lines', 'div.box > p', '.panel-actions', '.assign-panel', '.pair_stack'].map((sel) => bare.test(sel))).toEqual([true, true, true, false, false, false]);
         // A grid's column list is reset by the shared kv-grid; a screen's own reset is a copy.
         for (const file of cssFiles.filter((f) => f !== SHARED && !PENDING.listResets.includes(path.basename(f)))) {
             expect([path.basename(file), /(^|\n)\s*\.column\s*\{[^}]*list-style/.test(strip(fs.readFileSync(file, 'utf8')))]).toEqual([path.basename(file), false]);
         }
         expect(copies.test('\n.tabs {')).toBe(true);
         expect(copies.test('\n.panel-head .kv-panel-close {')).toBe(true);
-        expect(copies.test('\n.panel {')).toBe(false);
+        expect(copies.test('\n.panel {')).toBe(true);
+        expect(copies.test('\n.lines li {')).toBe(true);
+        expect(copies.test('\n.box > .kv-button_text {')).toBe(true);
+        expect(copies.test('\n.panel-card {')).toBe(true);
+        expect(copies.test('\n.assign-panel {')).toBe(false);
+        expect(copies.test('\n.partner {')).toBe(false);
+    });
+
+    test('SHOW-188 the folded copies use the shared pieces: the side panel card and its foot, the special-day editor, Setup\'s columns, the public form', () => {
+        const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
+        // The card a side panel opens: one kv-panel-card, never a local .panel, .editor or .write with its own padding.
+        for (const c of ['kvellRooms', 'kvellTeachers', 'kvellLeave', 'kvellSchoolYear', 'kvellToSend', 'kvellWriteMessage']) {
+            expect([c, html(c).includes('kv-panel-card')]).toEqual([c, true]);
+        }
+        expect(html('kvellToSend')).toMatch(/class="kv-panel-foot"/);
+        // Write a message's foot stays in the card's own flow, its note with no margin of its own.
+        expect([html('kvellWriteMessage').includes('kv-panel-foot'), /\n\.write-foot > p \{\s*margin: 0;/.test(fs.readFileSync(path.join(lwc, 'kvellWriteMessage', 'kvellWriteMessage.css'), 'utf8'))]).toEqual([false, true]);
+        // The special-day editor and the Calendar's placing box: one form, one row of choices, the shared fieldset.
+        for (const c of ['kvellSpecialDayEditor', 'kvellSchoolYear']) {
+            expect([c, /kv-box kv-form editor/.test(html(c)), html(c).includes('class="kv-choices'), html(c).includes('class="checks')]).toEqual([c, true, true, false]);
+        }
+        // Setup is laid out by kv-split, as every screen with a heading card is.
+        expect(html('kvellSetup')).toMatch(/class="setup kv-split kv-enter"/);
+        // The public form's pair, choices and actions are the shared ones.
+        expect(html('kvellTimeOffForm')).toMatch(/class="kv-pair pair_stack"[\s\S]*class="kv-actions"/);
+        expect(html('kvellTimeOffForm')).toMatch(/<fieldset class="kv-fieldset"[\s\S]*class="kv-choices"/);
+        // Assign cover's fine is a shared box with a shared action row.
+        expect(html('kvellCoverPanel')).not.toMatch(/fine-actions/);
+    });
+
+    test('SHOW-189 a count beside a title is one look: "Title · N", quiet and regular, by the shared kv-title-count', () => {
+        expect(fs.readFileSync(SHARED, 'utf8')).toMatch(/\n\.kv-title-count \{\s*font-weight: 400;\s*color: var\(--kv-muted\);/);
+        const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
+        expect(html('kvellHome').match(/class="kv-title-count"/g)).toHaveLength(2);
+        expect(html('kvellSetupItems')).toMatch(/Set up Kvell <span class="kv-title-count" aria-hidden="true">· \{countText\}<\/span>/);
+        expect(html('kvellHistory')).toMatch(/class="kv-title-count"> · \{countLabel\}/);
+        expect(html('kvellRooms').match(/<span class="kv-title-count">· \{(group|summary)\.count\}<\/span>/g)).toHaveLength(2);
+        // No title in any screen writes its count in the title's own look ("Rooms · 4" all bold).
+        for (const dir of fs.readdirSync(lwc).filter((d) => fs.existsSync(path.join(lwc, d, `${d}.html`)))) {
+            const plain = [...html(dir).matchAll(/<h[1-6][^>]*class="[^"]*\bkv-title\b[^"]*"[^>]*>([^<]*)</g)].map((m) => m[1]).filter((t) => /· \{/.test(t));
+            expect([dir, plain]).toEqual([dir, []]);
+        }
+        // No screen keeps a count look of its own.
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            expect([path.basename(file), /(^|\n)\s*\.count\b/.test(strip(fs.readFileSync(file, 'utf8')))]).toEqual([path.basename(file), false]);
+        }
     });
 
     test('every tab is the shared kv-tab, chosen by aria-selected and never by kv-selected', () => {
@@ -573,8 +627,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
 
     test.each([
         ['kvellStyles', '.kv-split:has(> .kv-head) > .kv-side'],
-        ['kvellHome', '.home_framed > .right'],
-        ['kvellSetup', '.setup > .kv-side']
+        ['kvellHome', '.home_framed > .right']
     ])('SHOW-167 %s: %s is capped to the window under the card and scrolls on its own', (file, sel) => {
         const own = rule(read(file), sel);
         expect([own.includes(UNDER_TOP), own.includes(UNDER_MAX)]).toEqual([true, true]);
@@ -623,7 +676,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
             return /<slot name="head">/.test(html) && /class="kv-side"|class={rightClass}/.test(html);
         });
         expect(pinned.sort()).toEqual(['kvellHome', 'kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeachers']);
-        for (const c of pinned.filter((n) => !['kvellHome', 'kvellSetup'].includes(n))) {
+        for (const c of pinned.filter((n) => n !== 'kvellHome')) {
             expect([c, /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
         }
     });

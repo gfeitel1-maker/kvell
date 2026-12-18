@@ -30,7 +30,7 @@
                     <!-- D158: a calendar imported again is listed in its groups (New, Changed, No longer in the file), each headed. -->
                     <template for:each={review.groups} for:item="g">
                         <tbody key={g.group}>
-                            <tr lwc:if={g.heading} class="group-head"><th scope="rowgroup" colspan="4" class="kv-label">{g.heading}</th></tr>
+                            <tr lwc:if={g.heading} class="file-group"><th scope="rowgroup" colspan="4" class="kv-label">{g.heading}</th></tr>
                             <template for:each={g.rows} for:item="r">
                                 <tr key={r.key} class={r.className} data-key={r.key}>
                                     <td lwc:if={r.tickLabel} class="apply"><input type="checkbox" class="kv-focus" data-key={r.key} aria-label={r.tickLabel} checked={r.ticked} onchange={tick} /></td>

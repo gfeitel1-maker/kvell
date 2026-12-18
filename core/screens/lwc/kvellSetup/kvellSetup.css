@@ -2,56 +2,21 @@
 
 /*
  * D151: wider than 900px, the chosen section's form takes the middle and the right column holds the
- * heading card and the sections under it (SHOW-155), so the form stays
- * wide at every width. The sections are navigation, not a list of items (the skill's side-panel rule),
- * styled as the screens list is: names only, each on one line, one height; chosen is shaded with a
- * full outline (D73).
+ * heading card and the sections under it (SHOW-155), so the form stays wide at every width. The layout
+ * is the shared one every screen with a heading card uses (kv-split, kv-head, kv-main, kv-side: the
+ * screen audit's fix 8), so the column stays in view under the card (SHOW-133, SHOW-167) and lines up
+ * with it (SHOW-185) as on Rooms. The sections are navigation, not a list of items (the skill's
+ * side-panel rule), styled as the screens list is: names only, each on one line, one height; chosen is
+ * shaded with a full outline (D73).
  */
 .setup {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
-    grid-template-rows: auto 1fr;
-    gap: var(--kv-space-4) var(--kv-space-5);
-    align-items: start;
     padding: var(--kv-space-4);
-}
-
-/* SHOW-133: the heading card and the column under it (the sections) stay in view on a long section, the column right under the card (--kv-head-height, from the frame). */
-.setup > .kv-head {
-    grid-column: 2;
-    grid-row: 1;
-    min-width: 0;
-    position: sticky;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
-    z-index: 1;
-}
-
-.setup > .form,
-.setup > .history {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-}
-
-/* SHOW-167: never taller than the window leaves under the card; longer, the sections scroll on their own. */
-.setup > .kv-side {
-    grid-column: 2;
-    grid-row: 2;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));
-    max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4) - 2 * var(--kv-space-1));
 }
 
 .sections {
     display: grid;
     gap: 2px;
     padding: var(--kv-space-2);
-}
-
-/* Below 1180px the right column narrows, as on every screen. */
-@media (max-width: 1179.98px) {
-    .setup {
-        grid-template-columns: minmax(0, 1fr) var(--kv-side-width);
-        gap: var(--kv-space-4);
-    }
 }
 
 /* A section: its name, and "Not saved yet" at its right while it has changes not saved (SETUP-7). */
@@ -103,24 +68,9 @@
  * squeezed: the sections become one line above it with the look of the shared tabs (kv-tabs, U15):
  * the sunken track, muted names, the chosen one raised white. Never wrapping; a window too narrow for
  * the line scrolls it sideways. The long "Import from a spreadsheet" is "Import" there. There is no
- * heading card and no right column then (D151): the summary is left out, so nothing takes a row.
+ * heading card and no right column then (D151, the shared kv-split): nothing else takes a row.
  */
 @media (max-width: 900px) {
-    .setup {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: none;
-    }
-
-    .setup > .kv-head {
-        display: none;
-    }
-
-    .setup > .form,
-    .setup > .history {
-        grid-column: auto;
-        grid-row: auto;
-    }
-
     .sections {
         position: static;
         display: flex;
@@ -251,12 +201,6 @@
 /* A group's error sits under its legend (kv-fieldset), outside it, so it isn't read as the group's name. */
 .unknown-days {
     margin: 0;
-}
-
-.checks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2) var(--kv-space-4);
 }
 
 /* SETUP-70: a repeat's words under its date. */

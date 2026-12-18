@@ -344,7 +344,7 @@ describe('one teacher\'s week', () => {
     test('TEACH-13 TEACH-20 the bar is one room\'s week\'s (back, the week, moving between weeks); the actions sit below, Make inactive set apart last', () => {
         const el = render(smallCenter(), 't-ben');
         expect([...$(el, '.bar').children].map((c) => c.className.split(' ')[0])).toEqual(['kv-link', 'week-label', 'week-nav']);
-        const actions = [...$(el, '.who-bar .actions').querySelectorAll('button')];
+        const actions = [...$(el, '.who-bar .week-actions').querySelectorAll('button')];
         expect(actions.map((b) => b.dataset.action)).toEqual(['absence', 'assign', 'schedule', 'inactive']);
         expect(actions.map((b) => b.classList.contains('apart'))).toEqual([false, false, false, true]);
     });
@@ -354,7 +354,7 @@ describe('one teacher\'s week', () => {
         const moved = listen(el, 'navigate');
         const button = $(el, '[data-action="schedule"]');
         expect(button.textContent).toBe('Change regular week');
-        expect($(el, '.actions').getAttribute('aria-label')).toBe('Actions for Ben Sample');
+        expect($(el, '.week-actions').getAttribute('aria-label')).toBe('Actions for Ben Sample');
         button.click();
         expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ben' });
     });

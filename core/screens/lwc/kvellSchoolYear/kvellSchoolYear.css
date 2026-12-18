@@ -244,7 +244,7 @@ button.day.kv-selected {
     color: var(--kv-muted);
 }
 
-/* Wider than 900px the right column lists them (D151); at 900px and below it leaves its summary out (here too, where .panel would keep it shown), so the card under the year does. */
+/* Wider than 900px the right column lists them (D151); at 900px and below it leaves its summary out (here too, where its own display would keep it shown), so the card under the year does. */
 .year-notes-narrow {
     display: none;
 }
@@ -260,12 +260,6 @@ button.day.kv-selected {
 }
 
 /* ---------- the day's panel ---------- */
-
-.panel {
-    display: grid;
-    gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
-}
 
 .special-list {
     display: grid;
@@ -286,36 +280,15 @@ button.day.kv-selected {
     margin-left: auto;
 }
 
-/* Placing a special program on a day: an inner box in the panel (kv-box), not a card, as the shared special-day editor is (D109). */
-.editor {
-    display: grid;
-    gap: var(--kv-space-3);
-}
-
+/* Placing a special program on a day: an inner box in the panel (kv-box kv-form), not a card, as the shared special-day editor is (D109). */
 .editor .kv-title,
 .editor > .kv-error {
-    margin: 0;
-}
-
-/* SETUP-70: "Repeats every Friday", and its last day under it when ticked. */
-.repeat {
-    display: grid;
-    gap: var(--kv-space-2);
-}
-
-.repeat-note {
     margin: 0;
 }
 
 /* A group (kv-fieldset): its hint and error sit under its legend, outside it, so neither is read as the group's name. */
 .editor .kv-fieldset > span.kv-label {
     margin: 0;
-}
-
-.checks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2) var(--kv-space-4);
 }
 
 .panel-actions {

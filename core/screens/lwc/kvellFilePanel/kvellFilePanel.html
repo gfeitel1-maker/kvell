@@ -37,10 +37,10 @@
 
             <div lwc:if={report} class="file-panel" data-note="report">
                 <p class="kv-title kv-focus" tabindex="-1">{reportTitle}</p>
-                <ul class="lines">
+                <ul class="file-lines">
                     <template for:each={reportLines} for:item="l"><li key={l.key}>{l.text}</li></template>
                 </ul>
-                <ul lwc:if={hasProblems} class="lines">
+                <ul lwc:if={hasProblems} class="file-lines">
                     <template for:each={problemLines} for:item="l"><li key={l.key} class="kv-warning">{l.text}</li></template>
                 </ul>
                 <p lwc:if={unreadNote}>{unreadNote}</p>

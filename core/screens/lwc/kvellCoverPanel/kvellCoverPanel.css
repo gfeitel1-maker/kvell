@@ -6,7 +6,7 @@
    kv-panel-head on the card header band) and the list scrolls under it, with a fade at the bottom
    while more lies below (U2). What choosing a teacher would do is a problem tag with the drawn
    icon, never the hatched box kept for under, so the list reads as names and buttons. */
-.panel {
+.assign-panel {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -42,13 +42,13 @@
 }
 
 /* On a phone, Today's Assign cover is a full-screen sheet (SHOW-88): it fills the screen, no cap. */
-.panel_sheet {
+.assign-panel_sheet {
     flex: 1 1 auto;
     max-height: none;
 }
 
 /* More teachers lie below: a soft fade over the bottom edge of the list. */
-.panel_more::after {
+.assign-panel_more::after {
     content: '';
     position: absolute;
     right: 0;
@@ -221,17 +221,13 @@
     white-space: nowrap;
 }
 
-/* Marking the room fine (D92): an inner box (not a card) under the summary, white with a line, so
+/* Marking the room fine (D92): the shared inner box (kv-box, not a card) under the summary, so
    it reads as a quiet fact beside the teachers, never as the hatched "under" mark. The drawn tick is
    the grid's own mark for "marked fine" (SHOW-60). */
 .fine {
     display: grid;
     gap: var(--kv-space-2);
     margin: 0 0 var(--kv-space-3);
-    padding: var(--kv-space-3);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-    background: var(--kv-white);
     font-size: var(--kv-text-sm);
 }
 
@@ -260,13 +256,6 @@
 .fine-hint {
     margin: 0;
     overflow-wrap: anywhere;
-}
-
-.fine-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2);
 }
 
 .mark-fine {
