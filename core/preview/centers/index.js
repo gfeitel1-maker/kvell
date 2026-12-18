@@ -8,6 +8,7 @@ import { splitExampleCenter } from './split.js';
 import { largeExampleCenter } from './large.js';
 import { messyExampleCenter } from './messy.js';
 import { emptyExampleCenter } from './empty.js';
+import { cycleExampleCenter } from './cycle.js';
 
 export const DEFAULT_CENTER = 'demo';
 
@@ -18,6 +19,7 @@ export const EXAMPLE_CENTERS = Object.freeze({
     split: { label: 'Split shifts', about: '6 rooms: split shifts, a teacher in two rooms, a Twos and Threes room, an early room and a late room.', build: splitExampleCenter },
     large: { label: 'Large center', about: '60 rooms in two buildings, 140 teachers with substitutes, short Fridays, one room shut on Wednesday afternoons.', build: largeExampleCenter },
     messy: { label: 'Messy records', about: 'Missing emails, an inactive room still in use, overlapping blocks, a teacher leaving and one starting.', build: messyExampleCenter },
+    cycle: { label: 'Two-week cycle', about: 'The small center on a two-week schedule: a float in a different room each week, and a meeting in week 2 only.', build: cycleExampleCenter },
     empty: { label: 'Empty (new Kvell)', about: 'No records at all, as a new org opens for the first time: the first setup.', build: emptyExampleCenter }
 });
 

@@ -175,7 +175,7 @@ export const FIELD_LIMITS = (() => {
         },
         messageTemplates: { name: NAME, kind: choice(['change', 'update', 'back', 'own']), subject: text(255), body: LONG, fields: { kind: 'texts', max: 1000 } },
         calendarEvents: { name: NAME, key: text(255), first: DATE, last: DATE, eventPrint: text(20), datesPrint: text(20) },
-        meetings: { name: text(80), key: text(40), weekday: { kind: 'weekday' }, start: TIME, end: TIME, effectiveFrom: DATE, effectiveUntil: DATE, repeats: choice(['weekly', 'dates']), dates: { kind: 'dates', max: 32768 } },
+        meetings: { name: text(80), key: text(40), weekday: { kind: 'weekday' }, start: TIME, end: TIME, effectiveFrom: DATE, effectiveUntil: DATE, repeats: choice(['weekly', 'dates']), dates: { kind: 'dates', max: 32768 }, weeks: { kind: 'weeks', max: 40 } },
         dayChanges: { date: DATE, kind: choice(['break', 'planning', 'hours']), switchKey: text(40), usualStart: TIME, usualEnd: TIME, start: TIME, end: TIME }
     };
 })();

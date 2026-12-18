@@ -418,6 +418,17 @@ describe('Salesforce files', () => {
         expect(apex('KvellController')).toMatch(/FROM Kvell_Day_Change__c\s+WHERE Teacher__r\.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate/);
     });
 
+    test('DATA-52 R45 a meeting has the weeks of the cycle it is in, as a usual block does, read and written', () => {
+        const meeting = objects.find((o) => o.api === 'Kvell_Meeting__c');
+        const weeks = meeting.fields.find((x) => x.file === 'Weeks__c.field-meta.xml').doc;
+        expect(['type', 'length', 'required'].map((k) => text(weeks, k))).toEqual(['Text', '40', 'false']);
+        const perms = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === 'Kvell_Meeting__c.Weeks__c');
+        expect(['readable', 'editable'].map((k) => text(perms, k))).toEqual(['true', 'true']);
+        const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
+        expect(apex('KvellController')).toMatch(/Weeks__c[^;]*FROM Kvell_Meeting__c/);
+        expect(apex('KvellFile')).toMatch(/'Kvell_Meeting__c', '[^']*Weeks__c/);
+    });
+
     test('DATA-51 R46 a day change of kind Hours joins a shift switch\'s people by a key of up to 40 characters', () => {
         const change = objects.find((o) => o.api === 'Kvell_Day_Change__c');
         const key = change.fields.find((x) => x.file === 'Switch_Key__c.field-meta.xml').doc;

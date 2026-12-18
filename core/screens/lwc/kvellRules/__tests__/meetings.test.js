@@ -99,3 +99,24 @@ describe('R44 a meeting takes its people out of their rooms', () => {
         expect(at(plan, 't-ana', '13:00')).toMatchObject({ place: 'room' });
     });
 });
+
+describe('R44 R45 a meeting in certain weeks of the cycle', () => {
+    // A cycle of 2 weeks, Mon, Dec 7 in week 1 and Mon, Dec 14 in week 2.
+    const cycle = { cycleWeeks: 2, weekMarks: [{ date: '2026-12-07', week: 1 }] };
+    const inWeeks = (weeks) => [{ ...weekly[0], weeks }];
+    const withCycle = (meetings, more = cycle) => { const data = center(meetings); return { ...data, center: { ...data.center, ...more } }; };
+
+    test('R44 R45 a weekly meeting in week 2 only is on week 2\'s Mondays, not week 1\'s; every week when it names none', () => {
+        expect(at(planDay(withCycle(inWeeks([2])), MONDAY), 't-ana', '13:00')).toMatchObject({ place: 'room' });
+        expect(at(planDay(withCycle(inWeeks('2')), NEXT_MONDAY), 't-ana', '13:00')).toMatchObject({ place: 'meeting', meetingId: 'm1' });
+        expect(at(planDay(withCycle(inWeeks([])), MONDAY), 't-ana', '13:00')).toMatchObject({ place: 'meeting' });
+        // While the center repeats every week, its weeks aren't read.
+        expect(at(planDay(withCycle(inWeeks([2]), { cycleWeeks: 1 }), MONDAY), 't-ana', '13:00')).toMatchObject({ place: 'meeting' });
+    });
+
+    test('R44 R45 a week the cycle doesn\'t have is flagged on the meeting, which then counts on no day', () => {
+        const plan = planDay(withCycle(inWeeks([3])), MONDAY);
+        expect(plan.problems).toEqual(expect.arrayContaining([expect.objectContaining({ rule: 'R45', kind: 'badWeeks', recordKind: 'meeting', recordId: 'm1' })]));
+        expect(at(plan, 't-ana', '13:00')).toMatchObject({ place: 'room' });
+    });
+});

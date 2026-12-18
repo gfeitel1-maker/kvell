@@ -1,5 +1,5 @@
 // Local preview: Kvell's screens with an example center (core/preview/centers, D95), no Salesforce.
-// ?center=small (or split, large, messy, empty, or locations: three in one, D119) picks one; the demo center is the default; empty
+// ?center=small (or split, large, messy, cycle, empty, or locations: three in one, D119) picks one; the demo center is the default; empty
 // opens on the first setup's box (SETUP-170), and the example files in core/preview/examples load it. It plays
 // the part kvellSalesforceApp plays there: holds the records and answers kvellApp's events. The
 // records sit in the in-memory door (memoryDoor.js) as Salesforce would hold them, and every change
