@@ -524,13 +524,13 @@ export function checkWording(draft, { kind, words, others = [] } = {}) {
     if (own) {
         const name = String(draft.name ?? '').trim();
         if (!name) errors.name = `Give the ${message} a name.`;
-        else if (lengthOf(name) > 80) errors.name = 'Keep the name to 80 characters.';
+        else if (lengthOf(name) > 80) errors.name = 'Use 80 characters or fewer.';
         else if (others.some((o) => keyOf(o) === keyOf(name))) errors.name = `There's already a ${message} called ${name}.`;
         const problem = fieldsProblem(draft.fields);
         if (problem) errors.fields = problem;
     }
     const subject = String(draft.subject ?? '');
-    if (lengthOf(subject) > 255) errors.subject = 'Keep the subject to 255 characters.';
+    if (lengthOf(subject) > 255) errors.subject = 'Use 255 characters or fewer.';
     /** @type {(text: string) => string[]} */
     const strange = (text) => fieldsIn(text).filter((f) => !isField(f, allowed));
     // MSG-44: a subject is one line: {What changed} and {Where they are} fill several, so they stay in the text.
@@ -608,7 +608,7 @@ export function fieldsProblem(text) {
     const list = ownFields(text);
     if (list.length > MAX_OWN_FIELDS) return `Up to ${MAX_OWN_FIELDS} fill-in fields.`;
     const long = list.find((f) => lengthOf(f) > FIELD_MAX);
-    if (long) return `Keep each fill-in field to ${FIELD_MAX} characters.`;
+    if (long) return `Use ${FIELD_MAX} characters or fewer in each fill-in field.`;
     const braces = list.find((f) => /[{}]/.test(f));
     if (braces) return `Write a field's name without { and }: ${braces.replace(/[{}]/g, '')}.`;
     const taken = list.find((f) => isField(f, KIND_FIELDS.own));
@@ -652,7 +652,7 @@ export function checkWriting({ subject, body, teacherIds, date, values = {} }, w
     if (!(teacherIds ?? []).length) errors.teachers = `Choose at least one ${word('teacher', words)}.`;
     // MSG-49: an email needs a subject, and a written message's is never Kvell's "A change to your day".
     if (!String(subject ?? '').trim()) errors.subject = 'Write a subject.';
-    else if (lengthOf(subject) > SUBJECT_MAX) errors.subject = 'Keep the subject to 255 characters.';
+    else if (lengthOf(subject) > SUBJECT_MAX) errors.subject = 'Use 255 characters or fewer.';
     const used = fieldsIn(`${subject ?? ''}\n${body ?? ''}`);
     // MSG-49: Kvell's own fields for its drafts about a change have nothing to fill in a written message.
     const kvells = used.filter((f) => isField(f, LONG_FIELDS));
@@ -661,7 +661,7 @@ export function checkWriting({ subject, body, teacherIds, date, values = {} }, w
     if (isField(FIELDS.day, used) && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) errors.day = 'Choose the day.';
     for (const f of formFields(subject, body)) {
         if (!String(values[f] ?? '').trim()) errors[`field:${f}`] = `Fill in ${f}.`;
-        else if (lengthOf(values[f]) > FILL_MAX) errors[`field:${f}`] = `Keep ${f} to ${FILL_MAX} characters.`;
+        else if (lengthOf(values[f]) > FILL_MAX) errors[`field:${f}`] = `Use ${FILL_MAX} characters or fewer.`;
     }
     // Only the fields set are there, each with its words.
     return /** @type {Record<string, string>} */ (errors);

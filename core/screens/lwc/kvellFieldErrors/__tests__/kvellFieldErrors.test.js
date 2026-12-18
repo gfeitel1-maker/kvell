@@ -74,9 +74,9 @@ describe('TEACH-6 ACCESS-36 one email check, each field its own length', () => {
         expect(emailError('', 80)).toBe('');
         expect(emailError('ana@example.org', 80)).toBe('');
         expect(emailError('ana@example', 80)).toBe(SHAPE);
-        expect(emailError(`${'a'.repeat(70)}@example.org`, 80)).toBe('Keep the email address to 80 characters.');
+        expect(emailError(`${'a'.repeat(70)}@example.org`, 80)).toBe('Use 80 characters or fewer.');
         expect(emailError(`${'a'.repeat(70)}@example.org`, 255)).toBe('');
-        expect(emailError(`${'a'.repeat(250)}@example.org`, 255)).toBe('Keep the email address to 255 characters.');
+        expect(emailError(`${'a'.repeat(250)}@example.org`, 255)).toBe('Use 255 characters or fewer.');
     });
 });
 
@@ -89,6 +89,6 @@ describe('SHOW-178 a field\'s limit is counted as Salesforce counts, an emoji as
     });
 
     test('the email check counts the same way', () => {
-        expect(emailError(`${SEED.repeat(3)}@example.org`, 15)).toBe('Keep the email address to 15 characters.');
+        expect(emailError(`${SEED.repeat(3)}@example.org`, 15)).toBe('Use 15 characters or fewer.');
     });
 });

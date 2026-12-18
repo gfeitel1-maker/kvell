@@ -238,6 +238,8 @@ export default class KvellApp extends LightningElement {
         clearInterval(/** @type {number} */ (this.clockTimer));
         this.stopRulesBack?.();
         this.headObserver?.disconnect();
+        if (this.onWindowSize) window.removeEventListener('resize', this.onWindowSize);
+        this.onWindowSize = null;
         /** @type {Element | null} */
         this.headWatched = null; // re-attached later, the next render watches the heading card again
         window.removeEventListener('keydown', /** @type {(event: KeyboardEvent) => void} */ (this.onKey));
@@ -257,19 +259,27 @@ export default class KvellApp extends LightningElement {
         const head = /** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading');
         if (head === this.headWatched) return;
         this.headObserver?.disconnect();
+        if (this.onWindowSize) window.removeEventListener('resize', this.onWindowSize);
+        this.onWindowSize = null;
         this.headWatched = head;
         if (!head || typeof ResizeObserver !== 'function') return;
         // The frame's main is always drawn (the cast).
         const main = /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.main'));
         // SHOW-185: the room the column under the card keeps for its scrollbar (none where scrollbars
-        // float over, as on a Mac), so the card keeps the same and their right edges line up.
+        // float over, as on a Mac), so the card keeps the same and their right edges line up. Measured
+        // with the card, and again whenever the window's size or zoom changes, which changes it too.
         const probe = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.scrollbar-probe'));
-        const gutter = probe ? Math.max(0, probe.offsetWidth - probe.clientWidth) : 0;
         // The frame's main holds no other inline style. Measured at once, then on every change.
-        const measure = () => main.setAttribute('style', `--kv-head-height:${Math.ceil(head.getBoundingClientRect().height)}px;--kv-scrollbar:${gutter}px`);
+        const measure = () => {
+            const gutter = probe ? Math.max(0, probe.offsetWidth - probe.clientWidth) : 0;
+            main.setAttribute('style', `--kv-head-height:${Math.ceil(head.getBoundingClientRect().height)}px;--kv-scrollbar:${gutter}px`);
+        };
         measure();
         this.headObserver = new ResizeObserver(measure);
         this.headObserver.observe(head);
+        if (probe) this.headObserver.observe(probe);
+        this.onWindowSize = measure;
+        window.addEventListener('resize', measure);
     }
 
     /**

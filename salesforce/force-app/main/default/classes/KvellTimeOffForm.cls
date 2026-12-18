@@ -88,7 +88,7 @@ public with sharing class KvellTimeOffForm {
         }
 
         String text = note == null ? '' : CONTROL.matcher(note).replaceAll('').trim();
-        if (text.length() > MAX_NOTE) check.errors.put('note', 'Keep the note to ' + MAX_NOTE + ' characters.');
+        if (text.length() > MAX_NOTE) check.errors.put('note', 'Use ' + MAX_NOTE + ' characters or fewer.');
         if (!check.errors.isEmpty()) return check;
 
         Guarded guarded = new Guarded();

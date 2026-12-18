@@ -198,13 +198,29 @@ test('SHOW-182 the same job, the same button and word: Try again, Cancel and Cha
 
 test('SHOW-183 the same state in the same words: Fully staffed, "No … yet.", "Give the … a name.", "Use N characters or fewer."', () => {
     const retired = /['"`](All covered|Covered all day|None yet\.|Enter a name\.|Type a name\.|A name can be at most)/g;
+    // Any too-long message in another form ("Keep the note to 255 characters.", "Keep each … to …"): every
+    // string saying "characters." must be "Use N characters or fewer." (with " in each …" at most).
+    const tooLong = /['"`]([^'"`\n]*\bcharacters\b[^'"`\n]*\.)['"`]/g;
+    const fine = /^(?:Use (?:\$\{[\w.]+\}|\d+) characters or fewer(?: in each [\w -]+)?\.| characters or fewer\.)$/;
     const wrong = [];
-    for (const dir of fs.readdirSync(lwc)) {
-        for (const file of fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html)$/.test(f))) {
-            const code = fs.readFileSync(path.join(lwc, dir, file), 'utf8');
-            for (const m of code.matchAll(retired)) wrong.push(`${dir}/${file}: ${m[1]}`);
+    let said = 0;
+    const apex = path.join(__dirname, '..', 'salesforce', 'force-app', 'main', 'default', 'classes');
+    const files = [
+        ...fs.readdirSync(lwc).flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(lwc, dir, f))),
+        ...fs.readdirSync(apex).filter((f) => f.endsWith('.cls') && !f.endsWith('Test.cls')).map((f) => path.join(apex, f))
+    ];
+    for (const file of files) {
+        const code = fs.readFileSync(file, 'utf8');
+        const where = path.relative(path.join(__dirname, '..'), file);
+        for (const m of code.matchAll(retired)) wrong.push(`${where}: ${m[1]}`);
+        for (const m of code.matchAll(/\bKeep\b[^'"`\n]*\bto\b[^'"`\n]*\bcharacters\b/g)) wrong.push(`${where}: ${m[0]}`);
+        for (const m of code.matchAll(tooLong)) {
+            if (/^\s*(?:\/\/|\*)/.test(code.slice(code.lastIndexOf('\n', m.index) + 1, m.index))) continue; // a comment
+            if (fine.test(m[1])) said += 1;
+            else if (/^(?:Use|Keep|Up to|At most|[A-Z]\w* can be)/.test(m[1])) wrong.push(`${where}: ${m[1]}`);
         }
     }
+    expect(said).toBeGreaterThan(8);
     expect(wrong).toEqual([]);
 });
 

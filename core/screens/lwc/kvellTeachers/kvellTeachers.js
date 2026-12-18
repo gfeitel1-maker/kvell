@@ -804,11 +804,11 @@ export default class KvellTeachers extends LightningElement {
         /** @type {Record<string, string> & { name?: string, role?: string, email?: string, mobile?: string }} */
         const errors = {};
         if (!name) errors.name = `Give the ${word('teacher', this.words)} a name.`;
-        else if (lengthOf(name) > LIMITS.name) errors.name = `Keep the name to ${LIMITS.name} characters.`;
+        else if (lengthOf(name) > LIMITS.name) errors.name = `Use ${LIMITS.name} characters or fewer.`;
         // Salesforce needs a role; a blank one would be refused.
         if (!draft.role) errors.role = 'Choose a role.';
         if (emailError(email, LIMITS.email)) errors.email = emailError(email, LIMITS.email);
-        if (lengthOf(mobile) > LIMITS.mobile) errors.mobile = `Keep the mobile number to ${LIMITS.mobile} characters.`;
+        if (lengthOf(mobile) > LIMITS.mobile) errors.mobile = `Use ${LIMITS.mobile} characters or fewer.`;
         if (Object.keys(errors).length) return { errors, record: null };
         /** @type {{ id?: Id, name: string, role?: string, qualifiedLead: boolean, email: string | null, mobile: string | null, active: boolean, inactiveFrom?: DateText | null, preferredChannel?: string | null }} */
         const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active), ...this.activeFields(draft, baseline) };

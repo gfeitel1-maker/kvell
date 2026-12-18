@@ -82,7 +82,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         expect(q(el, '.page_wide').firstElementChild.className).toBe('page-head');
     });
 
-    test('SHOW-185 the heading card keeps the room the column under it keeps for its scrollbar, measured by the frame, so their right edges line up', async () => {
+    test('SHOW-185 the heading card keeps the room the column under it keeps for its scrollbar, measured by the frame and again on resize or zoom, so their right edges line up', async () => {
         const saved = global.ResizeObserver;
         global.ResizeObserver = class {
             constructor(fn) { this.fn = fn; }
@@ -90,12 +90,22 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
             disconnect() {}
         };
         // A browser whose scrollbars take room (Windows, Linux): 10px of it.
-        const sizes = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function () { return this.className === 'scrollbar-probe' ? 24 : 0; });
+        let outer = 24;
+        const sizes = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function () { return this.className === 'scrollbar-probe' ? outer : 0; });
         const inner = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return this.className === 'scrollbar-probe' ? 14 : 0; });
         try {
             const el = render();
             await flush();
             expect([q(el, '.scrollbar-probe').getAttribute('aria-hidden'), q(el, '.main').style.getPropertyValue('--kv-scrollbar')]).toEqual(['true', '10px']);
+            // Zoomed out, the scrollbar takes less of the page's room: measured again as the window's size changes.
+            outer = 20;
+            window.dispatchEvent(new Event('resize'));
+            expect(q(el, '.main').style.getPropertyValue('--kv-scrollbar')).toBe('6px');
+            // Gone from the page, it listens no more.
+            outer = 30;
+            el.remove();
+            window.dispatchEvent(new Event('resize'));
+            expect(q(el, '.main').style.getPropertyValue('--kv-scrollbar')).toBe('6px');
         } finally {
             global.ResizeObserver = saved;
             sizes.mockRestore();

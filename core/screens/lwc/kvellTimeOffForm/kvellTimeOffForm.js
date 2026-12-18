@@ -111,7 +111,7 @@ export function checkForm(form, today) {
         if (start === null || end === null) errors.times = 'Enter both times, on a 5-minute mark, or choose whole day.';
         else if (end <= start) errors.times = 'The end time must be after the start time.';
     }
-    if (lengthOf((form.note ?? '').trim()) > MAX_NOTE) errors.note = `Keep the note to ${MAX_NOTE} characters.`;
+    if (lengthOf((form.note ?? '').trim()) > MAX_NOTE) errors.note = `Use ${MAX_NOTE} characters or fewer.`;
     return errors;
 }
 
