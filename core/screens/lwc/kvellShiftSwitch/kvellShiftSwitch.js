@@ -19,7 +19,8 @@
  * @typedef {{ key: string, people: { teacherId: Id, name: string, change: DayChange }[] }} Switch
  */
 import { LightningElement, api } from 'lwc';
-import { activeOn, usualDay, usualHours, onRulesBack } from 'c/kvellRules';
+import { activeOn, dayStatus, usualHours, onRulesBack } from 'c/kvellRules';
+import { heldDay } from 'c/coverageHeld';
 import { nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
 import { longDate, checkTimes } from 'c/kvellDateTime';
@@ -69,7 +70,7 @@ export function switchesOn(data, date) {
     /** @type {Map<string, Switch>} */
     const by = new Map();
     for (const c of /** @type {DayChange[]} */ (data?.dayChanges ?? [])) {
-        if (c.kind !== 'hours' || c.date !== date) continue;
+        if (c.kind !== 'hours' || c.date !== date || checkTimes(c.start ?? '', c.end ?? '')) continue;
         const key = c.switchKey || `record:${c.id}`;
         if (!by.has(key)) by.set(key, { key, people: [] });
         /** @type {Switch} */ (by.get(key)).people.push({ teacherId: c.teacherId, name: nameOf(data, c.teacherId), change: c });
@@ -206,9 +207,11 @@ export default class KvellShiftSwitch extends LightningElement {
         el?.focus();
     }
 
-    /** Shown on a day the center opens, today or later. */
+    /** Shown on a day the center opens, today or later, whose plan can be worked out (ACT-2). */
     get shown() {
-        return !!this.data && !!this.date && !!this.today && this.date >= this.today && usualDay(this.data, this.date) !== null;
+        if (!this.data || !this.date || !this.today || this.date < this.today) return false;
+        const held = heldDay(this.data, this.date);
+        return held.status === 'planned' && !!held.plan && dayStatus(held.plan) === 'open';
     }
 
     get title() {

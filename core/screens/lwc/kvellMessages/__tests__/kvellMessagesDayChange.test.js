@@ -39,7 +39,7 @@ describe('MSG-65 R46 a shift switch drafts each person\'s message', () => {
             { id: 'h1', teacherId: 't-ana', date: MONDAY, kind: 'hours', switchKey: 'k1', usualStart: '07:00', usualEnd: '18:00', start: '07:00', end: '15:00' },
             { id: 'h2', teacherId: 't-cara', date: MONDAY, kind: 'hours', switchKey: 'k1', usualStart: '07:00', usualEnd: '18:00', start: '10:00', end: '18:00' }
         ];
-        const change = { type: 'saveRecords', how: 'shiftSwitch', date: MONDAY, changes: switched.map(({ id, ...record }) => ({ type: 'saveRecord', kind: 'dayChange', record })) };
+        const change = { type: 'saveRecords', how: 'shiftSwitch', date: MONDAY, changes: switched.map((s) => ({ type: 'saveRecord', kind: 'dayChange', record: { ...s, id: undefined } })) };
         expect(touchedBy(change, center(), SUNDAY)).toEqual([{ teacherId: 't-ana', date: MONDAY }, { teacherId: 't-cara', date: MONDAY }]);
         const out = draftsFor({ before: center(), after: center(switched), change, today: SUNDAY });
         expect(out.map((d) => d.record.teacherId).sort()).toEqual(['t-ana', 't-cara']);
