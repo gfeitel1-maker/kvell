@@ -262,12 +262,12 @@ export default class KvellSetupItems extends LightningElement {
         return this.rows.length;
     }
 
-    /** "2 items", said in words in the heading's name as Today's other cards do. */
     /** SHOW-190: a failure is said in the warning's look, never in the status line's small grey words. */
     get statusClassName() {
         return `${this.failed && this.status ? 'kv-status kv-warning' : 'kv-status kv-label'} status`;
     }
 
+    /** "2 items", said in words in the heading's name as Today's other cards do. */
     get countText() {
         return `${this.leftCount} ${this.leftCount === 1 ? 'item' : 'items'}`;
     }

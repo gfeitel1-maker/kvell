@@ -262,6 +262,8 @@ export default class KvellToSend extends LightningElement {
         // An Undo makes "Saved." stale (SHOW-134).
         const heard = hearSave(this.session, value, () => (this.chosen ? { body: this.chosen.body } : undefined));
         this.session = heard.session;
+        // A text save refused (or not known to have saved): its words are a failure (SHOW-190).
+        if ((heard.away || heard.settled) && value && !value.ok && this.status) this.failedText = this.status;
         if (heard.away) {
             if (heard.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: heard.change } }));
             return;
@@ -662,7 +664,8 @@ export default class KvellToSend extends LightningElement {
         this.openText();
         this.asking = null;
         this.copied = '';
-        this.status = note;
+        if (note) this.fail(note);
+        else this.status = note;
         this.focusAfter = '[data-panel-title]';
     }
 
@@ -674,7 +677,7 @@ export default class KvellToSend extends LightningElement {
     close(reason = 'closed') {
         const id = this.chosenId;
         const note = this.leaveText();
-        if (note) this.status = note;
+        if (note) this.fail(note);
         this.chosenId = null;
         this.session = closeEditor(this.session);
         this.sendAfter = null;

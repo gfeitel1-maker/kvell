@@ -287,8 +287,6 @@ export default class KvellHome extends LightningElement {
         return { ...c, loading: false, hasTomorrow: c.tomorrow.length > 0, hasLater: c.later.length > 0 };
     }
 
-    /** D151: framed, the heading card's place first, set atop the actions column by the grid. */
-    /** Framed, the actions column scrolls on its own when longer than the window (SHOW-167). */
     /** SHOW-190: a status line saying a failure is in the warning's look, never small grey words; only while it still says it. */
     get messageStatusClass() {
         return this.messageFailed && this.messageFailed === this.messageStatus ? 'kv-status kv-warning' : 'kv-status kv-label';
@@ -298,6 +296,8 @@ export default class KvellHome extends LightningElement {
         return `${this.planFailed && this.planFailed === this.planStatus ? 'kv-status kv-warning' : 'kv-status kv-label'} hint`;
     }
 
+    /** D151: framed, the heading card's place first, set atop the actions column by the grid. */
+    /** Framed, the actions column scrolls on its own when longer than the window (SHOW-167). */
     get rightClass() {
         return `right${this.framed ? ' kv-scrolls' : ''}`;
     }

@@ -158,6 +158,8 @@ describe('SETUP-106 Mark done', () => {
         // A refused item is never saved with the next one, so what is said is what was saved.
         $(el, '[data-item="teachers"] [data-action="mark-done"]').click();
         await flush();
+        // The line no longer says the failure: quiet again (SHOW-190).
+        expect([...$(el, '.status').classList].sort()).toEqual(['kv-label', 'kv-status', 'status']);
         expect(saves.mock.calls[2][0].detail.change.record).toEqual({ id: 'ctr', setupDone: ['center', 'rooms', 'teachers'] });
     });
 

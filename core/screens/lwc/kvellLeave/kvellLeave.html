@@ -117,6 +117,7 @@
                             </div>
                             <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label="Close New request" onclick={closePanel}>Close</button>
                         </div>
+                        <p lwc:if={addView.hasError} class="kv-error kv-error-summary" role="alert">{addView.summary}</p>
                         <label class="kv-field">
                             <span>Paste the message</span>
                             <textarea class="kv-textarea kv-textarea_message" data-field="text" aria-invalid={addView.textInvalid} aria-describedby="add-text-error" oninput={editAddText}></textarea>
@@ -132,7 +133,6 @@
                             </div>
                             <span id="add-file-error" class="kv-error">{addView.fileError}</span>
                         </div>
-                        <p lwc:if={addView.hasError} class="kv-error" role="alert">{addView.summary}</p>
                         <!-- U20: the panel is "New request" and its button says what it does; Close (or Escape) puts it away, with no Cancel. -->
                         <div class="kv-actions">
                             <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Save request</button>

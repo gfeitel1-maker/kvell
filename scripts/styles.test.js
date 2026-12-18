@@ -416,7 +416,9 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         for (const [panel, status] of [['request', 'detail.status'], ['record', 'formView.status']]) {
             expect(html('kvellLeave')).toMatch(new RegExp(`data-panel="${panel}"[^>]*>\\s*(<!--[^>]*-->\\s*)?<p class="kv-label kv-status" data-status="${panel}" role="status">\\{${status.replace('.', '\\.')}\\}</p>\\s*<div class="kv-card kv-surface kv-panel-card leave-card">`));
         }
-        expect(html('kvellLeave')).toMatch(/<\/div>\s*<ul lwc:if=\{detail\.hasErrors\} class="errors kv-error-summary"/);
+        // Time off's three panels: the summary is the first thing after the panel's head.
+        const afterHead = [...html('kvellLeave').matchAll(/kv-panel-close[^>]*>[^<]*<\/button>\s*<\/div>\s*<(ul|p) lwc:if=\{(\w+)\.(hasErrors|hasError)\} class="([^"]*)"/g)].map((m) => [m[2], m[4]]);
+        expect(afterHead).toEqual([['addView', 'kv-error kv-error-summary'], ['detail', 'errors kv-error-summary'], ['formView', 'errors kv-error-summary']]);
         // A failure in a status line: the warning's look, by each screen's status class.
         for (const c of ['kvellHome', 'kvellSetupItems', 'kvellStandIn', 'kvellToSend']) {
             const js = fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8');
