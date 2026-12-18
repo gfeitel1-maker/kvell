@@ -164,6 +164,19 @@ describe('ACT-83 putting someone in over their break asks first', () => {
         ]);
     });
 
+    test('ACT-83 R46 a break a shift switch moved is the switch\'s: not asked about, the cover placed over it, the switch left alone', async () => {
+        const switched = { id: 'h1', teacherId: 't-cara', date: MONDAY, kind: 'hours', switchKey: 'k1', usualStart: '07:00', usualEnd: '18:00', start: '07:00', end: '17:00' };
+        const data = center({ dayChanges: [switched] });
+        expect(planDay(data, MONDAY).teachers.find((t) => t.teacherId === 't-cara').segments.find((s) => s.place === 'break').dayChangeId).toBe('h1');
+        const el = render(data);
+        await flush();
+        const placed = jest.fn();
+        el.addEventListener('place', placed);
+        await choose(el, 'cara');
+        expect($(el, '[data-skip-ask]')).toBeNull();
+        expect(placed.mock.calls[0][0].detail).toEqual({ teacherId: 't-cara', times: [{ start: '09:00', end: '10:00' }] });
+    });
+
     test('ACT-83 someone with no break in those times is placed at once', async () => {
         const el = render(center({ usualBlocks: smallCenter().usualBlocks, dayChanges: [] }));
         await flush();

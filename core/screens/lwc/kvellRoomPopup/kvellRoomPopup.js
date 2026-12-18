@@ -879,6 +879,9 @@ export default class KvellRoomPopup extends LightningElement {
             if (!times.some((x) => s.start < x.end && s.end > x.start)) continue;
             if (s.dayChangeId) {
                 const d = (this.data?.dayChanges ?? []).find((x) => x.id === s.dayChangeId);
+                // A break moved by a shift switch (R46) belongs to the switch: not asked about, so the switch
+                // is never overwritten; a cover over it stays a problem (R10), as Leave it.
+                if (d?.kind === 'hours') continue;
                 if (d?.start && d.end && !found.some((f) => f.dayChangeId === d.id)) found.push({ kind: s.place, start: d.start, end: d.end, usualStart: d.usualStart ?? null, usualEnd: d.usualEnd ?? null, dayChangeId: d.id });
                 continue;
             }

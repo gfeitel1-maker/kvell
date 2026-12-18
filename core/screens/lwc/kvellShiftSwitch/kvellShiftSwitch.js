@@ -1,0 +1,349 @@
+// @ts-check
+/**
+ * Shift switches (D195, D203; R46): on Coverage's day, today or later, "Switch hours" lets the admin pick two
+ * or three people scheduled that day and give each new hours for that day only. Each person's hours start
+ * filled with the next person's usual hours (the second's for the first, the first's for the last), so a
+ * whole-day trade is one click; changing the times trades some hours. Each keeps their own room and their
+ * break moves with their hours (R46). One Save sends one change that one Undo takes back; the switches
+ * already made that day are listed, each with Put back. The usual week is never touched, and Kvell never
+ * suggests who should switch.
+ *
+ * Inputs: `data` (the center's records), `date`, `today`, `saved` { token, ok, error } (the answer to the
+ * change sent). Sends `save` { change }.
+ * Plain JavaScript and LWC.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @import { Records, Id, DateText, TimeText, DayChange, Teacher } from 'kvell/types'
+ * @import { Saves, Answer, Settled } from 'c/kvellSaveTracker'
+ * @typedef {{ teacherId: Id, start: TimeText, end: TimeText }} Pick a person chosen and the hours typed for them
+ * @typedef {{ key: string, people: { teacherId: Id, name: string, change: DayChange }[] }} Switch
+ */
+import { LightningElement, api } from 'lwc';
+import { activeOn, dayStatus, usualHours, onRulesBack } from 'c/kvellRules';
+import { heldDay } from 'c/coverageHeld';
+import { nameList } from 'c/kvellCalendarRules';
+import { spoken } from 'c/kvellGrid';
+import { longDate, checkTimes } from 'c/kvellDateTime';
+import { NO_SAVES, send as track, settle } from 'c/kvellSaveTracker';
+
+const ROWS = 3;
+
+/** A new switch's key, Kvell's own: what joins its people's records. */
+function newKey() {
+    return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * A person's name as said.
+ * @param {Records | null | undefined} data
+ * @param {Id} id
+ */
+function nameOf(data, id) {
+    return (data?.teachers ?? []).find((t) => t.id === id)?.name?.trim() || 'Someone with no name';
+}
+
+/**
+ * The people who can switch hours on `date`: active, with usual hours that day (R46), A to Z.
+ * @param {Records | null | undefined} data
+ * @param {DateText} date
+ * @returns {{ id: Id, name: string, start: TimeText, end: TimeText }[]}
+ */
+export function switchable(data, date) {
+    if (!data) return [];
+    /** @type {{ id: Id, name: string, start: TimeText, end: TimeText }[]} */
+    const out = [];
+    for (const t of /** @type {Teacher[]} */ (data.teachers ?? [])) {
+        if (!activeOn(t, date)) continue;
+        const usual = usualHours(data, t.id, date);
+        if (usual) out.push({ id: t.id, name: t.name?.trim() || 'Someone with no name', start: usual.start, end: usual.end });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The switches already made on `date`: its people's new hours, by the key they share (one alone without one).
+ * @param {Records | null | undefined} data
+ * @param {DateText} date
+ * @returns {Switch[]}
+ */
+export function switchesOn(data, date) {
+    /** @type {Map<string, Switch>} */
+    const by = new Map();
+    for (const c of /** @type {DayChange[]} */ (data?.dayChanges ?? [])) {
+        if (c.kind !== 'hours' || c.date !== date) continue;
+        const key = c.switchKey || `record:${c.id}`;
+        if (!by.has(key)) by.set(key, { key, people: [] });
+        /** @type {Switch} */ (by.get(key)).people.push({ teacherId: c.teacherId, name: nameOf(data, c.teacherId), change: c });
+    }
+    const all = [...by.values()];
+    all.forEach((s) => s.people.sort((a, b) => a.name.localeCompare(b.name)));
+    return all.sort((a, b) => a.people[0].name.localeCompare(b.people[0].name));
+}
+
+/**
+ * Each chosen person's hours to start with: the next person's usual hours (the first's for the last).
+ * @param {{ id: Id, start: TimeText, end: TimeText }[]} chosen the people chosen, in the form's order
+ * @returns {Pick[]}
+ */
+export function traded(chosen) {
+    return chosen.map((p, i) => {
+        const next = chosen[(i + 1) % chosen.length];
+        return { teacherId: p.id, start: next.start, end: next.end };
+    });
+}
+
+/**
+ * What Save sends for the people chosen and their hours, or why not, by row. Each person whose hours
+ * differ from their usual ones gets one day change of kind "hours" carrying their usual hours and the
+ * switch's key; nothing is sent when no one's hours change.
+ * @param {Records | null | undefined} data
+ * @param {DateText} date
+ * @param {Pick[]} picks
+ * @param {string} key
+ * @returns {{ ok: true, changes: object[] } | { ok: false, why: string, errors: Record<number, string> }}
+ */
+export function switchPlan(data, date, picks, key) {
+    if (picks.length < 2) return { ok: false, why: 'Choose two or three people.', errors: {} };
+    if (new Set(picks.map((p) => p.teacherId)).size !== picks.length) return { ok: false, why: 'Choose each person once.', errors: {} };
+    const taken = new Set(switchesOn(data, date).flatMap((s) => s.people.map((p) => p.teacherId)));
+    /** @type {Record<number, string>} */
+    const errors = {};
+    /** @type {object[]} */
+    const changes = [];
+    picks.forEach((p, i) => {
+        const usual = usualHours(/** @type {Records} */ (data), p.teacherId, date);
+        const refused = !p.start || !p.end ? 'notATime' : checkTimes(p.start, p.end);
+        if (!usual) errors[i] = `${nameOf(data, p.teacherId)} isn't scheduled on ${longDate(date)}.`;
+        else if (taken.has(p.teacherId)) errors[i] = `${nameOf(data, p.teacherId)} already has new hours this day. Put that switch back first.`;
+        else if (refused) errors[i] = refused === 'notOnFiveMinutes' ? 'Use times on 5-minute marks.' : refused === 'endNotAfterStart' ? 'The end must be after the start.' : 'Enter a start and an end.';
+        else if (p.start !== usual.start || p.end !== usual.end) {
+            changes.push({ type: 'saveRecord', kind: 'dayChange', record: { teacherId: p.teacherId, date, kind: 'hours', switchKey: key, usualStart: usual.start, usualEnd: usual.end, start: p.start, end: p.end } });
+        }
+    });
+    const first = Object.values(errors)[0];
+    if (first) return { ok: false, why: first, errors };
+    if (!changes.length) return { ok: false, why: 'Nothing changed: everyone keeps their usual hours.', errors: {} };
+    return { ok: true, changes };
+}
+
+export default class KvellShiftSwitch extends LightningElement {
+    /** @type {Records | null | undefined} */
+    @api data;
+    /** @type {DateText} */
+    _date = '';
+    /** @type {DateText} */
+    @api today = '';
+
+    open = false;
+    /** The people chosen, by row ('' none). */
+    /** @type {Id[]} */
+    who = ['', '', ''];
+    /** @type {Pick[]} the hours typed, by row */
+    hours = [];
+    /** @type {Record<number, string>} */
+    errors = {};
+    why = '';
+    key = '';
+    /** @type {Saves} */
+    saves = NO_SAVES;
+    /** @type {string | null} */
+    focusNext = null;
+    /** @type {Answer | undefined} */
+    _saved;
+    /** @type {(() => boolean) | null} */
+    stopRules = null;
+
+    /** The day shown; another day starts with the form closed and nothing chosen. */
+    @api
+    get date() {
+        return this._date;
+    }
+    /** @param {DateText} value */
+    set date(value) {
+        if (value !== this._date) this.reset();
+        this._date = value;
+    }
+
+    @api
+    get saved() {
+        return this._saved;
+    }
+    /** @param {Answer | undefined} value */
+    set saved(value) {
+        this._saved = value;
+        const { saves, settled } = /** @type {{ saves: Saves, settled: Settled | null }} */ (settle(this.saves, value));
+        if (!settled) return;
+        this.saves = saves;
+        // D200: the saved line under Coverage's bar says what was done, or why not.
+        if (/** @type {Answer} */ (value).ok) {
+            this.reset();
+            this.focusNext = '[data-action="switch-hours"]';
+        }
+    }
+
+    reset() {
+        this.open = false;
+        this.who = ['', '', ''];
+        this.hours = [];
+        this.errors = {};
+        this.why = '';
+    }
+
+    connectedCallback() {
+        // The rules may still be loading: drawn again once they are back.
+        this.stopRules = onRulesBack(() => {
+            this.who = [...this.who];
+        });
+    }
+
+    disconnectedCallback() {
+        this.stopRules?.();
+    }
+
+    renderedCallback() {
+        if (!this.focusNext) return;
+        const el = /** @type {HTMLElement | null} */ (/** @type {ParentNode} */ (/** @type {unknown} */ (this.template)).querySelector(this.focusNext));
+        this.focusNext = null;
+        el?.focus();
+    }
+
+    /** Shown on a day the center opens, today or later, whose plan can be worked out (ACT-2). */
+    get shown() {
+        if (!this.data || !this.date || !this.today || this.date < this.today) return false;
+        const held = heldDay(this.data, this.date);
+        return held.status === 'planned' && !!held.plan && dayStatus(held.plan) === 'open';
+    }
+
+    get title() {
+        return `Switch hours on ${longDate(this.date)}, for this day only`;
+    }
+
+    /** Each switch made that day, said in a line, with its Put back. */
+    get switches() {
+        return switchesOn(this.data, this.date).map((s) => ({
+            key: s.key,
+            // A record whose times can't be read is still listed, so it can be put back.
+            line: `Hours switched for this day: ${nameList(s.people.map((p) => `${p.name} ${p.change.start && p.change.end && !checkTimes(p.change.start, p.change.end) ? spoken(p.change.start, p.change.end) : '(times that can\'t be read)'}`))}.`,
+            backLabel: `Put back the hours of ${nameList(s.people.map((p) => p.name))}`
+        }));
+    }
+
+    get people() {
+        return switchable(this.data, this.date);
+    }
+
+    get rows() {
+        const people = this.people;
+        return Array.from({ length: ROWS }, (_, i) => {
+            const id = this.who[i];
+            const person = people.find((p) => p.id === id);
+            const typed = this.hours.find((h) => h.teacherId === id);
+            const error = this.errors[i] ?? '';
+            return {
+                key: `row-${i}`,
+                row: String(i),
+                label: i < 2 ? `Person ${i + 1}` : 'Person 3 (if any)',
+                options: [
+                    { value: '', label: i < 2 ? 'Choose someone' : 'No one', selected: !id },
+                    ...people.map((p) => ({ value: p.id, label: p.name, selected: p.id === id }))
+                ],
+                chosen: !!person,
+                usual: person ? `Usually ${spoken(person.start, person.end)}` : '',
+                start: typed?.start ?? '',
+                end: typed?.end ?? '',
+                error,
+                errorId: error ? `switch-error-${i}` : null,
+                invalid: error ? 'true' : 'false'
+            };
+        });
+    }
+
+    get sending() {
+        return this.saves.waiting.length > 0;
+    }
+
+    openForm() {
+        if (!this.open) {
+            this.key = newKey();
+            this.focusNext = '[data-switch-field="who"]';
+        }
+        this.open = true;
+    }
+
+    cancel() {
+        this.reset();
+        this.focusNext = '[data-action="switch-hours"]';
+    }
+
+    /**
+     * Escape closes the form with nothing saved.
+     * @param {KeyboardEvent} event
+     */
+    keydown(event) {
+        if (event.key === 'Escape') {
+            event.stopPropagation();
+            this.cancel();
+        }
+    }
+
+    /**
+     * A person chosen: everyone's hours start again as the trade (each the next person's usual hours).
+     * @param {{ target: { dataset: { row: string }, value: string } }} event
+     */
+    choose(event) {
+        const who = [...this.who];
+        who[Number(event.target.dataset.row)] = event.target.value;
+        this.who = who;
+        const people = this.people;
+        const chosen = who.map((id) => people.find((p) => p.id === id)).filter((p) => !!p);
+        this.hours = chosen.length > 1 ? traded(/** @type {{ id: Id, start: TimeText, end: TimeText }[]} */ (chosen)) : [];
+        this.errors = {};
+        this.why = '';
+    }
+
+    /**
+     * A time typed for one person.
+     * @param {{ target: { dataset: { row: string, switchField: 'start' | 'end' }, value: string } }} event
+     */
+    edit(event) {
+        const id = this.who[Number(event.target.dataset.row)];
+        const field = event.target.dataset.switchField;
+        const had = this.hours.find((h) => h.teacherId === id) ?? { teacherId: id, start: '', end: '' };
+        this.hours = [...this.hours.filter((h) => h.teacherId !== id), { ...had, [field]: event.target.value }];
+        this.errors = {};
+        this.why = '';
+    }
+
+    save() {
+        const picks = this.who.filter(Boolean).map((id) => this.hours.find((h) => h.teacherId === id) ?? { teacherId: id, start: '', end: '' });
+        const planned = switchPlan(this.data, this.date, picks, this.key);
+        if (!planned.ok) {
+            // Errors are by the order of the people chosen; the rows may have a gap.
+            const rowOf = this.who.map((id, i) => (id ? i : -1)).filter((i) => i >= 0);
+            this.errors = Object.fromEntries(Object.entries(planned.errors).map(([k, v]) => [rowOf[Number(k)], v]));
+            this.why = Object.keys(planned.errors).length ? '' : planned.why;
+            const first = Object.keys(this.errors)[0];
+            this.focusNext = first !== undefined ? `[data-switch-field="start"][data-row="${first}"]` : '[data-switch-field="who"]';
+            return;
+        }
+        // Named in the history: the people whose hours change, as Put back names them.
+        const names = planned.changes.map((c) => nameOf(this.data, /** @type {{ record: { teacherId: Id } }} */ (c).record.teacherId));
+        const out = track(this.saves, { type: 'saveRecords', how: 'shiftSwitch', date: this.date, names, changes: planned.changes }, {}, 'shift-switch');
+        this.saves = out.saves;
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
+    }
+
+    /**
+     * Put back: a switch's records removed, as one change.
+     * @param {{ currentTarget: { dataset: { key: string } } }} event
+     */
+    putBack(event) {
+        const found = switchesOn(this.data, this.date).find((s) => s.key === event.currentTarget.dataset.key);
+        if (!found) return;
+        const changes = found.people.map((p) => ({ type: 'removeRecord', kind: 'dayChange', id: p.change.id }));
+        const out = track(this.saves, { type: 'saveRecords', how: 'shiftSwitchRemoved', date: this.date, names: found.people.map((p) => p.name), changes }, {}, 'shift-switch');
+        this.saves = out.saves;
+        this.focusNext = '[data-action="switch-hours"]';
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
+    }
+}

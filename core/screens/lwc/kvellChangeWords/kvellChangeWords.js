@@ -5,6 +5,7 @@ import { word, Word, aWord, count, plural } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
 import { longDate, monthDay } from 'c/kvellDateTime';
 import { placeName, coverPlaceId } from 'c/coveragePlaces';
+import { nameList } from 'c/kvellCalendarRules';
 
 /**
  * A change in plain words, for the history, Undo, a refusal and the notice of changes made
@@ -27,7 +28,7 @@ import { placeName, coverPlaceId } from 'c/coveragePlaces';
  * @typedef {{ type?: string, kind: string, id?: Id, record?: Fields, from?: From }} Part one saveRecord or removeRecord (recordName is also asked of a bare { kind })
  * @typedef {{ type?: string, changes?: Change[], how?: string, kind?: string, id?: Id, record?: Fields, from?: From, cover?: Fields, standIn?: Fields,
  *   teacherId?: Id, standsInFor?: Id, date?: DateText, ids?: Id[], add?: { id: Id, name: string }, remove?: { id: Id, name: string }, everyone?: boolean,
- *   written?: boolean, name?: unknown, teacherIds?: Id[], startDate?: DateText, dayChanges?: Change[], people?: number }} Change a change from a screen, in the screens' words
+ *   written?: boolean, name?: unknown, teacherIds?: Id[], startDate?: DateText, dayChanges?: Change[], people?: number, names?: unknown[] }} Change a change from a screen, in the screens' words
  * @typedef {{ label: string, area: string, action: string }} Described a change as the history and Undo name it
  * @typedef {{ byId?: Id, by?: string | null, area: string, action: string }} Entry a history entry (`by` null when the door or Salesforce has no name)
  */
@@ -344,6 +345,14 @@ export function describeChange(change, data) {
         const people = new Set(parts.map((p) => heldRecord(p, data).teacherId).filter(Boolean));
         const n = people.size;
         return { label: `Changed ${plural('break', words)}${onDay(change.date)} only, for ${n === 1 ? '1 person' : `${n} people`}`, area: 'Schedules', action: 'Changed' };
+    }
+    if (change.how === 'shiftSwitch' || change.how === 'shiftSwitchRemoved') {
+        // R46 (D203): a shift switch, each person's hours for one day, as one change.
+        const names = Array.isArray(change.names) ? change.names.map(String) : [];
+        const who = names.length ? nameList(names) : 'people';
+        return change.how === 'shiftSwitch'
+            ? { label: `Switched hours${onDay(change.date)}: ${who}`, area: 'Schedules', action: 'Changed' }
+            : { label: `Put back the hours ${who} switched${onDay(change.date)}`, area: 'Schedules', action: 'Removed' };
     }
     if (change.how === 'meetingAdded' || change.how === 'meetingChanged' || change.how === 'meetingRemoved') {
         // R44 (D195): one meeting, one record a person, as one change.

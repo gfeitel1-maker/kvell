@@ -41,6 +41,9 @@ function own(table, key) {
 const WEEKDAYS = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
 /** @type {Record<string, string>} */
 const KINDS = { Room: 'room', Break: 'break', Planning: 'planning', 'On Shift': 'onShift', Available: 'available' };
+// R43, R46 (D203): what a day change changes: a break, a planning time, or the teacher's hours for the day.
+/** @type {Record<string, string>} */
+const DAY_KINDS = { Break: 'break', Planning: 'planning', Hours: 'hours' };
 // R36 (D154, D163): how a usual block repeats. A block saved before D163 to repeat every 2, 3 or 4 weeks
 // is read as it was ('every2' to 'every4'), so the rules show it for the admin to change, never as every week.
 /** @type {Record<string, string>} */
@@ -219,7 +222,9 @@ export function toCenterData(raw = {}) {
             id: d.Id,
             teacherId: d.Teacher__c,
             date: d.Date__c,
-            kind: own(KINDS, d.Kind__c) ?? d.Kind__c,
+            kind: own(DAY_KINDS, d.Kind__c) ?? d.Kind__c,
+            // R46 (D203): the key one shift switch's people share; none for a break or planning change.
+            switchKey: d.Switch_Key__c ?? null,
             usualStart: wallClock(d.Usual_Start_Time__c),
             usualEnd: wallClock(d.Usual_End_Time__c),
             start: wallClock(d.Start_Time__c),
@@ -423,6 +428,7 @@ const API_NAMES = {
 const invert = (table) => Object.fromEntries(Object.entries(table).map(([k, v]) => [v, k]));
 const WEEKDAY_NAMES = invert(WEEKDAYS);
 const KIND_NAMES = invert(KINDS);
+const DAY_KIND_NAMES = invert(DAY_KINDS);
 // A block read with a repeat Kvell no longer offers is written back as it was (a Kvell file opened, FILE-11).
 const REPEAT_NAMES = invert({ ...REPEATS, ...RETIRED_REPEATS });
 const ROLE_NAMES = invert(ROLES);
@@ -518,7 +524,7 @@ const FIELDS = {
     },
     // DATA-48: a break or planning time changed for one date; blank times skip the usual one it names by its usual times.
     dayChange: {
-        teacherId: ['Teacher__c'], date: ['Date__c'], kind: ['Kind__c', (k) => own(KIND_NAMES, k) ?? k],
+        teacherId: ['Teacher__c'], date: ['Date__c'], kind: ['Kind__c', (k) => own(DAY_KIND_NAMES, k) ?? k], switchKey: ['Switch_Key__c'],
         usualStart: ['Usual_Start_Time__c', toTime], usualEnd: ['Usual_End_Time__c', toTime], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime]
     },
     // Who marked it fine and when are Salesforce's to record (CreatedBy, CreatedDate), never written here.

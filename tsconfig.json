@@ -190,6 +190,9 @@
             "c/kvellCycleWeek": [
                 "./core/screens/lwc/kvellCycleWeek/kvellCycleWeek.js"
             ],
+            "c/kvellShiftSwitch": [
+                "./core/screens/lwc/kvellShiftSwitch/kvellShiftSwitch.js"
+            ],
             "c/kvellEarlyBreaks": [
                 "./core/screens/lwc/kvellEarlyBreaks/kvellEarlyBreaks.js"
             ],
@@ -306,6 +309,7 @@
         "core/screens/lwc/kvellStandInDay/kvellStandInDay.js",
         "core/screens/lwc/kvellCycleWeek/kvellCycleWeek.js",
         "core/screens/lwc/kvellEarlyBreaks/kvellEarlyBreaks.js",
+        "core/screens/lwc/kvellShiftSwitch/kvellShiftSwitch.js",
         "core/screens/lwc/kvellMeetings/kvellMeetings.js",
         "core/screens/lwc/kvellCalendarRules/kvellCalendarRules.js",
         "core/screens/lwc/kvellSpecialDayEditor/kvellSpecialDayEditor.js",

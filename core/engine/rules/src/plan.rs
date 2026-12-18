@@ -833,6 +833,7 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
     if ctx.closed {
         return;
     }
+    let mut hours = Vec::new();
     for rec in changes {
         let id = rec.get("id");
         let teacher_id = rec.get("teacherId");
@@ -853,6 +854,11 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
                 ("recordKind", s("dayChange")),
                 ("recordId", id.clone()),
             ]);
+            continue;
+        }
+        // R46 (D203): new hours for the day, laid over after every break or planning change.
+        if kind.is("hours") {
+            hours.push(rec);
             continue;
         }
         if !(kind.is("break") || kind.is("planning")) {
@@ -920,6 +926,163 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
             ctx.blocks_by_teacher.entry(&teacher_id, Vec::new).push(i);
         }
     }
+    // R46: one set of hours a person a day; a second is flagged and changes nothing.
+    let mut switched: Vec<Value> = Vec::new();
+    for rec in hours {
+        let teacher_id = rec.get("teacherId");
+        if switched.iter().any(|t| t.same(&teacher_id)) {
+            ctx.problem(vec![
+                ("rule", s("R46")),
+                ("kind", s("duplicate")),
+                ("teacherId", teacher_id),
+                ("recordKind", s("dayChange")),
+                ("recordId", rec.get("id")),
+            ]);
+            continue;
+        }
+        if apply_new_hours(ctx, &rec) {
+            switched.push(teacher_id);
+        }
+    }
+}
+
+/// R46: a teacher's usual hours on the day planned: from the start of the first to the end of the last of
+/// their usual room, on-shift, break and planning blocks that repeat onto it (R1, R36, R45), as the usual
+/// week has them (no change for one day read, and none skipped for it left out); none when they have none.
+fn usual_span(ctx: &Ctx, teacher_id: &Value) -> Option<(i32, i32)> {
+    let spans: Vec<(i32, i32)> = ctx
+        .blocks_by_teacher
+        .get(teacher_id)?
+        .iter()
+        .map(|&b| &ctx.all_blocks[b])
+        .filter(|b| {
+            let kind = b.rec.get("kind");
+            !b.day_change
+                && !b.meeting
+                && !b.never_applies
+                && (kind.is("room")
+                    || kind.is("onShift")
+                    || kind.is("break")
+                    || kind.is("planning"))
+                && repeats_onto(&b.rec, &ctx.date, ctx.weekday)
+                && crate::records::in_week(&b.rec, ctx.week)
+        })
+        .filter_map(|b| {
+            Some((
+                to_minutes(&b.rec.get("start")).ok()?,
+                to_minutes(&b.rec.get("end")).ok()?,
+            ))
+        })
+        .collect();
+    Some((
+        spans.iter().map(|x| x.0).min()?,
+        spans.iter().map(|x| x.1).max()?,
+    ))
+}
+
+/// R46 (D203): a teacher's usual hours on a date, `{ start, end }`, as a shift switch names them; null on a
+/// closed day or when they have no usual block that day.
+pub fn usual_hours(
+    data: &Value,
+    teacher_id: &Value,
+    date: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Value> {
+    let ctx = prepare(data, date, order)?;
+    if ctx.closed {
+        return Ok(Value::Null);
+    }
+    Ok(usual_span(&ctx, teacher_id).map_or(Value::Null, |(a, b)| {
+        record(vec![("start", s(&to_time(a))), ("end", s(&to_time(b)))])
+    }))
+}
+
+/// R46 (D203): a teacher's hours set for one day (a shift switch). The change names the teacher's usual
+/// hours that day (`usualStart`, `usualEnd`: from the start of their first block to the end of their last,
+/// of their room, on-shift, break and planning blocks that apply) and the new ones (`start`, `end`). Their
+/// whole day moves by the difference of the starts, each block keeping its place and room, cut to the new
+/// hours; when the new hours are longer, the last room or on-shift stretch runs on to the new end. Their
+/// break moves with them. Usual hours that are no longer theirs that day (`dayChangeNoBlock`), or times
+/// that can't be used (R11), change nothing and are flagged. A break or planning stretch carries the change's id.
+/// Says whether the hours were set.
+fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
+    let id = rec.get("id");
+    let teacher_id = rec.get("teacherId");
+    let flag = |ctx: &mut Ctx, rule: &str, why: &str| {
+        ctx.problem(vec![
+            ("rule", s(rule)),
+            ("kind", s(why)),
+            ("teacherId", teacher_id.clone()),
+            ("recordKind", s("dayChange")),
+            ("recordId", id.clone()),
+        ]);
+    };
+    if let Some(refused) = check_times(&rec.get("usualStart"), &rec.get("usualEnd"))
+        .or_else(|| check_times(&rec.get("start"), &rec.get("end")))
+    {
+        flag(ctx, "R11", refused);
+        return false;
+    }
+    let minutes = |v: Value| to_minutes(&v).unwrap_or(0);
+    let (usual_start, usual_end) = (minutes(rec.get("usualStart")), minutes(rec.get("usualEnd")));
+    let (start, end) = (minutes(rec.get("start")), minutes(rec.get("end")));
+    let working = |k: &Value| k.is("room") || k.is("onShift") || k.is("break") || k.is("planning");
+    let theirs: Vec<usize> = ctx
+        .blocks_by_teacher
+        .get(&teacher_id)
+        .map(|bs| {
+            bs.iter()
+                .copied()
+                .filter(|&b| ctx.block_applies(b) && working(&ctx.all_blocks[b].rec.get("kind")))
+                .collect()
+        })
+        .unwrap_or_default();
+    if usual_span(ctx, &teacher_id) != Some((usual_start, usual_end)) {
+        flag(ctx, "R46", "dayChangeNoBlock");
+        return false;
+    }
+    let shift = start - usual_start;
+    // The room or on-shift stretch that ends last runs on to a later end, even when a break ends the day.
+    let room_like = |k: &Value| k.is("room") || k.is("onShift");
+    let last_end = theirs
+        .iter()
+        .map(|&b| &ctx.all_blocks[b].rec)
+        .filter(|r| room_like(&r.get("kind")))
+        .filter_map(|r| to_minutes(&r.get("end")).ok())
+        .max();
+    for &b in &theirs {
+        let r = ctx.all_blocks[b].rec.clone();
+        let (Ok(from), Ok(to)) = (to_minutes(&r.get("start")), to_minutes(&r.get("end"))) else {
+            continue;
+        };
+        let kind = r.get("kind");
+        let runs_on = room_like(&kind) && Some(to) == last_end;
+        let (from, to) = (
+            (from + shift).max(start),
+            if runs_on { end } else { (to + shift).min(end) },
+        );
+        ctx.all_blocks[b].off = true;
+        if from >= to {
+            continue;
+        }
+        ctx.all_blocks.push(UsualBlock {
+            rec: record(vec![
+                ("id", id.clone()),
+                ("teacherId", teacher_id.clone()),
+                ("kind", kind),
+                ("roomId", r.get("roomId")),
+                ("start", s(&to_time(from))),
+                ("end", s(&to_time(to))),
+            ]),
+            never_applies: false,
+            meeting: false,
+            day_change: true,
+            off: false,
+        });
+        let i = ctx.all_blocks.len() - 1;
+        ctx.blocks_by_teacher.entry(&teacher_id, Vec::new).push(i);
+    }
+    true
 }
 
 /// R44 (D195): each person's place in a meeting, as a block of kind "meeting" that repeats as a usual
@@ -1621,7 +1784,9 @@ pub fn usual_room_blocks(data: &Value, date: &Value, order: &dyn TextOrder) -> A
         return Ok(list(vec![]));
     }
     let mut out = Vec::new();
-    for &b in &ctx.usual_blocks {
+    // R46: a person's rooms in hours switched for the day come after the usual ones they replace.
+    let switched = (0..ctx.all_blocks.len()).filter(|&b| ctx.all_blocks[b].day_change);
+    for b in ctx.usual_blocks.iter().copied().chain(switched) {
         let rec = &ctx.all_blocks[b].rec;
         if !(rec.get("kind").is("room")
             && ctx.block_applies(b)

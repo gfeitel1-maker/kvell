@@ -1,0 +1,51 @@
+@import 'c/kvellStyles';
+
+/* Shift switches (D203): one quiet line above the board, its form under it, as an early closure's breaks. */
+.switch {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3) var(--kv-space-4) 0;
+    min-width: 0;
+}
+
+@media (max-width: 720px) {
+    .switch {
+        padding-left: var(--kv-space-3);
+        padding-right: var(--kv-space-3);
+    }
+}
+
+.switch-head,
+.switch-made {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    margin: 0;
+}
+
+.switch-form {
+    display: grid;
+    gap: var(--kv-space-3);
+    justify-self: start;
+}
+
+.switch-row {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+.switch-usual {
+    margin: 0;
+}
+
+.switch-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--kv-space-2);
+}
+
+.switch-help {
+    margin: 0;
+}
