@@ -105,6 +105,20 @@ describe('preview saves', () => {
         expect(center.data().center.setupDone).toEqual(['center']);
     });
 
+    test('MSG-61 drafting turned off is saved on the center through the door: changes draft nothing until it is turned on again', async () => {
+        const center = open(withChannels({ ...smallCenter(), center: { ...withChannels(smallCenter()).center, id: 'ctr', name: 'Example Center', timeZone: 'America/New_York' } }));
+        expect(center.data().center.draftsOff).toBe(false);
+        const off = await center.saver.save({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', draftsOff: true } });
+        expect([off.ok, center.door.records.centers[0].Drafts_Off__c, center.data().center.draftsOff]).toEqual([true, true, true]);
+        expect(center.history()[0].label).toBe('Turned off drafting messages about changes');
+        const quiet = await center.saver.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' } });
+        expect([quiet.ok, quiet.drafted, center.data().messages]).toEqual([true, [], []]);
+        await center.saver.save({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', draftsOff: false } });
+        expect(center.data().messages).toEqual([]); // nothing drafted for what changed while it was off
+        const told = await center.saver.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '10:00', end: '11:00' } });
+        expect([told.ok, told.drafted.length > 0, center.data().messages.length > 0]).toEqual([true, true, true]);
+    });
+
     test('LEAVE-25 a new request is stamped with when it was added; an edited one keeps its own', async () => {
         const center = open({ ...smallCenter(), requests: [{ id: 'q0', text: 'Earlier', added: '2026-12-04T15:00:00.000Z', status: 'new' }] });
         await center.saver.save({ type: 'saveRecord', kind: 'request', record: { text: 'Out Tuesday', status: 'new' } });

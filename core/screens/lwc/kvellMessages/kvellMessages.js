@@ -196,7 +196,8 @@ export function channelFor(teacher, center) {
  * @returns {MessageSave[]}
  */
 export function draftsFor({ before, after, change, today }) {
-    if (!before || !after || !today || change?.firstSetup) return [];
+    // MSG-60: nothing while setting up; MSG-61: nothing once the center has turned drafting off.
+    if (!before || !after || !today || change?.firstSetup || after.center?.draftsOff) return [];
     /** @type {Map<string, { teacherId: Id, date: DateText }>} */
     const pairs = new Map();
     for (const t of touchedBy(change, before, today)) {

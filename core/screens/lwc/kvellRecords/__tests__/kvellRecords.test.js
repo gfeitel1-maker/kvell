@@ -44,6 +44,7 @@ describe('Salesforce records to rules input', () => {
             channels: [],
             defaultChannel: null,
             setupDone: [],
+            draftsOff: false,
             specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], fromCalendar: null, roomIds: ['r1'] }]
         });
         expect(data.words).toEqual({ room: 'classroom' });
@@ -64,6 +65,15 @@ describe('Salesforce records to rules input', () => {
         expect(toCenterData(raw).center.setupDone).toEqual(['center', 'rooms']);
         expect(toRecordFields('center', { id: 'c1', setupDone: ['center', 'rooms'] }).fields).toEqual({ Id: 'c1', Setup_Done__c: 'center;rooms' });
         expect(toRecordFields('center', { id: 'c1', setupDone: [] }).fields).toEqual({ Id: 'c1', Setup_Done__c: null });
+    });
+
+    test('MSG-61 drafting turned off is read from the center and written back, off unless ticked', () => {
+        const raw = records();
+        expect(toCenterData(raw).center.draftsOff).toBe(false);
+        raw.centers[0].Drafts_Off__c = true;
+        expect(toCenterData(raw).center.draftsOff).toBe(true);
+        expect(toRecordFields('center', { id: 'c1', draftsOff: true }).fields).toEqual({ Id: 'c1', Drafts_Off__c: true });
+        expect(toRecordFields('center', { id: 'c1', draftsOff: false }).fields).toEqual({ Id: 'c1', Drafts_Off__c: false });
     });
 
     test('DATA-26 R26 daily child counts in Salesforce are left unread and unused', () => {

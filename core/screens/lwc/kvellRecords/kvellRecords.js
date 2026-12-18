@@ -105,6 +105,8 @@ export function toCenterData(raw = {}) {
             // Kvell's own email address, typed in Setup, so Time off can show where to forward (ACCESS-36, LEAVE-61).
             kvellEmail: center.Kvell_Email__c,
             // The first setup's items marked done, all four once setting up is finished (SETUP-181).
+            // Kvell drafts no message about a change when ticked (D185, MSG-61); off unless ticked.
+            draftsOff: Boolean(center.Drafts_Off__c),
             setupDone: (center.Setup_Done__c ?? '').split(';').map((/** @type {string} */ k) => k.trim()).filter(Boolean),
             specialDays: list('specialDays').map((d) => ({
                 id: d.Id,
@@ -398,7 +400,8 @@ const FIELDS = {
         absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null,
         channels: ['Channels__c', (list) => list.map(channelName).join(';')], defaultChannel: ['Default_Channel__c', channelName],
         kvellEmail: ['Kvell_Email__c', (v) => v || null],
-        setupDone: ['Setup_Done__c', (list) => list.join(';') || null]
+        setupDone: ['Setup_Done__c', (list) => list.join(';') || null],
+        draftsOff: ['Drafts_Off__c', (v) => Boolean(v)]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
     room: {

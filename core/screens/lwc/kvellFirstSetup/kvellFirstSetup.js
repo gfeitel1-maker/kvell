@@ -3,6 +3,7 @@ import { LightningElement, api } from 'lwc';
 import { word, Word, aWord } from 'c/kvellWords';
 import { clock, readTime, checkTimes, checkKeptTimes, timeWords, oneTimeWords } from 'c/kvellDateTime';
 import { failedWords } from 'c/kvellSaveTracker';
+import { activeOn } from 'c/kvellRules';
 import { downloadTemplate } from 'c/kvellImport';
 import { PLAIN_TIME_ZONES, canonicalTimeZone } from 'c/kvellSetup';
 import { SETUP_ITEMS, STARTED, setupDoneOf, cardsOf, groupOf, needsWeek, weekOf, atCenterHours, roomsPreview, firstOpenDay } from './setupCards';
@@ -658,7 +659,8 @@ export default class KvellFirstSetup extends LightningElement {
     // ---------- teachers (SETUP-176) ----------
 
     get activeTeachers() {
-        return (this.source?.teachers ?? []).filter((t) => t.active !== false);
+        // Counted as the cards count them: active on the day setup looks at (cardsOf).
+        return (this.source?.teachers ?? []).filter((t) => activeOn(t, this.today));
     }
 
     get teacherRows() {
@@ -854,6 +856,19 @@ export default class KvellFirstSetup extends LightningElement {
     closeImport() {
         this.fileName = '';
         this.toRead = null;
+    }
+
+    /**
+     * The file saved (SETUP-178): all of it, and the review closes, saying so, the next card missing
+     * something opening; some not saved, and it stays, its report saying what.
+     * @param {CustomEvent<{ saved?: boolean }>} event
+     */
+    importDone(event) {
+        if (!event.detail?.saved) return;
+        this.closeImport();
+        this.openCard = undefined;
+        this.status = 'The spreadsheet is saved.';
+        this.focusAfter = '[data-panel-title]';
     }
 
     // ---------- Coverage (SETUP-179) ----------

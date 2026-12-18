@@ -102,6 +102,21 @@ describe('SETUP-170 SETUP-171 the box', () => {
         await flush();
         expect($(el, 'c-kvell-import')).toBeNull();
     });
+
+    test('SETUP-178 the file saved whole, its review closes, saying so; some not saved, it stays to say what', async () => {
+        const el = render(empty());
+        const file = new File([utf8Encode('Name,Role\nEli Newman,Assistant\n')], 'teachers.csv');
+        const drop = new CustomEvent('drop', { cancelable: true });
+        drop.dataTransfer = { files: [file] };
+        $(el, '.opening-box').dispatchEvent(drop);
+        await settle();
+        $(el, 'c-kvell-import').dispatchEvent(new CustomEvent('imported', { detail: { saved: false } }));
+        await flush();
+        expect(Boolean($(el, 'c-kvell-import'))).toBe(true);
+        $(el, 'c-kvell-import').dispatchEvent(new CustomEvent('imported', { detail: { saved: true } }));
+        await flush();
+        expect([$(el, 'c-kvell-import'), $(el, '[role="status"]').textContent]).toEqual([null, 'The spreadsheet is saved.']);
+    });
 });
 
 describe('SETUP-172 SETUP-173 the four cards', () => {
@@ -246,6 +261,13 @@ describe('SETUP-174 to SETUP-177 each card', () => {
         $(el, '[data-card="teachers"]').click();
         await flush();
         expect($$(el, '.person').map((p) => p.textContent)).toEqual(['Ana ExampleLead', 'Ben SampleAssistant', 'Cara FloatFloat', 'Dov TestLead']);
+        // A teacher no longer active by today is neither listed nor counted, as the card counts (SETUP-172).
+        const gone = ready();
+        gone.teachers = gone.teachers.map((t) => (t.name === 'Dov Test' ? { ...t, inactiveFrom: '2026-01-01' } : t));
+        const left = render(gone);
+        $(left, '[data-card="teachers"]').click();
+        await flush();
+        expect([$$(left, '.person').length, cardNames(left)[2]]).toEqual([3, 'Teachers, done. 3 teachers']);
         $(el, '[data-action="add-teacher"]').click();
         await flush();
         expect($(el, '[data-form="teacher"] .kv-error').textContent).toBe("Write the teacher's name.");

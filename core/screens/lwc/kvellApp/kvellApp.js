@@ -1250,6 +1250,9 @@ export default class KvellApp extends LightningElement {
         const { screen, recordAbsence, teacherId } = detail;
         const shown = screenOf(screen);
         if (!shown) return;
+        // Stepped aside for "Open a Kvell file" (FILE-9) only while Setup shows: any other screen asked
+        // for brings the first setup back while the location still isn't set up (SETUP-180).
+        if (screen !== 'setup') this.setupAside = false;
         this.cover = quiet(this.cover);
         this.leaveNote = '';
         this.frameNote = '';
@@ -1344,7 +1347,7 @@ export default class KvellApp extends LightningElement {
 
     // ---------- the first setup (D190, SETUP-170 to SETUP-180) ----------
 
-    setupAside = false; // "Open a Kvell file" from the box: Setup's Back up or move shows instead, for this tab
+    setupAside = false; // "Open a Kvell file" from the box: Setup's Back up or move shows instead, until another screen is asked for
     wasSettingUp = false; // the first setup was drawn last time: its end opens Coverage
 
     /**

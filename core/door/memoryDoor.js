@@ -196,7 +196,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const find = (o, id) => listOf(o).find((r) => r.Id === id);
     const modified = (r) => touchedAt.get(r?.Id)?.at ?? 0;
     const word = (key, fallback) => (typeof words[key] === 'string' && words[key].trim() ? words[key].trim() : fallback);
-    const nameOf = (o, id) => find(o, id)?.Name?.trim() || '(no name)';
+    // A name saved as a number reads as its digits, as the Rust keeper holds it (as text).
+    const nameOf = (o, id) => {
+        const name = find(o, id)?.Name;
+        return (name == null ? '' : String(name)).trim() || '(no name)';
+    };
     const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : 'a change');
 
     /**
