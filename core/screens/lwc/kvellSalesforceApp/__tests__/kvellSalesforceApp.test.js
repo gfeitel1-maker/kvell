@@ -364,7 +364,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         app(el).shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'day' } }));
         await flush();
         expect(app(el).today).toBe('2026-12-08');
-        expect(app(el).shadowRoot.querySelector('.date').textContent).toBe('Tue, Dec 8, 2026');
+        expect(app(el).shadowRoot.querySelector('[data-action="choose-date"]').textContent).toBe('Tue, Dec 8, 2026');
         expect(app(el).shadowRoot.querySelector('c-kvell-daily-view').plan.date).toBe('2026-12-08');
     });
 
@@ -805,13 +805,13 @@ describe('R15 HIST-7 HIST-8 HIST-9 Undo in Salesforce', () => {
         await settle();
         save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 10 } });
         await settle();
-        expect(app(el).undoable).toEqual({ label: 'Changed Toddlers 1' });
+        expect(app(el).undoable).toMatchObject({ label: 'Changed Toddlers 1' });
         applyChange.mockResolvedValueOnce({ ok: true, entryId: 'u1', said: 'Undone: changed Toddlers 1.', touched: [] });
         save(el, { type: 'undo', token: 'undo-1' });
         await settle();
         expect(doorCalls().at(-1)).toEqual({ undo: 'e2', words: {} });
         expect(app(el).saved).toEqual({ token: 'undo-1', ok: true, error: null, said: 'Undone: changed Toddlers 1.' });
-        expect(app(el).undoable).toEqual({ label: 'Added a cover, Ana Example in Toddlers 1 on Mon, Dec 7, 9:00 AM to 10:00 AM' });
+        expect(app(el).undoable).toMatchObject({ label: 'Added a cover, Ana Example in Toddlers 1 on Mon, Dec 7, 9:00 AM to 10:00 AM' });
         // An undo's own answer is said by the frame beside Undo, never twice in the alert.
         expect(alertText(el)).toBeUndefined();
         applyChange.mockResolvedValueOnce({ ok: true, entryId: 'u2', said: 'Undone: added a cover.', touched: [] });

@@ -76,7 +76,7 @@ let groups = 0; // each action's own group id, so its history entries read toget
  *   doesn't know; { asked } when Kvell asks first (nothing done, nothing read); otherwise
  *   { ok, kind, message, said, code, answer, entryIds, drafted, draftProblem }. A door that throws
  *   rejects this save only; the next still runs.
- * - undoable() is what Undo would take back next: { label } or null.
+ * - undoable() is what Undo would take back next: { label, entryId } or null.
  * @param {Door} door
  * @param {{ now?: () => number }} [clock]
  */
@@ -257,7 +257,9 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         },
         undoable() {
             // The length has just said there is one.
-            return undoStack.length ? { label: /** @type {Undoable} */ (undoStack.at(-1)).label } : null;
+            if (!undoStack.length) return null;
+            const { label, entryId } = /** @type {Undoable} */ (undoStack.at(-1));
+            return { label, entryId };
         }
     };
 }

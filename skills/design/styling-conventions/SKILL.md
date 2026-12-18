@@ -79,7 +79,7 @@ Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for any
 | `--kv-motion-sway`, `--kv-motion-dissolve` | 4s, ease-in-out; 600ms ease | The nap's moon on the board swaying back and forth (D182, D184; `animation: none` for reduced motion); the first setup's box fading away to setup beneath it (D190, SETUP-171). |
 | `--kv-focus-ring`, `--kv-focus-ring-inside` | 2px white gap, then deep blue to 5px | The keyboard focus ring (`kv-focus`); `-inside` for rows a card would clip (SHOW-93). |
 | `--kv-scrim` | the ink at a third | What an open drawer covers below 1180px (SHOW-94). |
-| `--kv-icon-warning`, `--kv-icon-tick` | drawn shapes (SVG masks) | The warning and tick icons, painted in the words' colour; never a text symbol. |
+| `--kv-icon-warning`, `--kv-icon-tick`, `--kv-icon-back`, `--kv-icon-forward`, `--kv-icon-today`, `--kv-icon-history`, `--kv-icon-print` | drawn shapes (SVG masks) | The warning and tick icons; Coverage's arrows and Back to today mark, History and Print day (D193, D194). Painted in the words' colour, never a text symbol; drawn alone by the shared `kv-icon` class with one `kv-icon_<name>` (`<span class="kv-icon kv-icon_print" aria-hidden="true">`), 1em. |
 
 Font weights in use: 600 for every emphasis (titles, buttons, labels in fields, chosen nav, problem words). 400 to quiet something inside a bold context. Avoid 500 and 700 on screen; 700 appears only on paper (`kvellPrintPlan`).
 
@@ -151,10 +151,10 @@ Every button also gets **`kv-focus`** (the keyboard ring). Labels are a verb plu
 ```
 Toggle (class from JS):
 ```js
-get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focus${isToday ? ' kv-selected' : ''}`; }
+get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focus${this.todayInView ? ' kv-selected' : ''}`; }
 ```
 ```html
-<button class={todayClass} aria-pressed={todayShown} onclick={backToToday}>Today</button>
+<button class={todayClass} data-nav="today" onclick={goToday}>Today</button>  <!-- History's day -->
 ```
 
 ### Links: going somewhere else
@@ -357,7 +357,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 ## Layout patterns and what composes them
 
-**The frame** (`kvellApp`, D68). `.app` is a grid: the 220px screens list (`c-kvell-nav`, sticky), then `main`. Wider than 900px (`.app_wide`, D151) there is no title row: the screens list, the middle and the right column start on one line, and the frame hands each screen a `c-kvell-heading` (title, day, location, search, Undo) in its `head` slot, which the screen puts first in its `kv-side`; a screen with no right column of its own (a week, All locations) gets one from the frame (`.page_wide`). At 900px and below `main` spans both of its rows as a subgrid: the `header.toolbar` in the first, the screen (`.screen`) in the second, where the screens list starts 16px down, level with each screen's first card (D149, SHOW-143). The app pads 16px on the grey canvas. The `header.toolbar` holds the `h1.title.kv-focus` (`tabindex="-1"`), the date (muted) and, on Coverage, the day navigation. Below 720px the screens list moves on top; below 600px it folds into a top bar (SHOW-68).
+**The frame** (`kvellApp`, D68). `.app` is a grid: the 220px screens list (`c-kvell-nav`, sticky), then `main`. Wider than 900px (`.app_wide`, D151) there is no title row: the screens list, the middle and the right column start on one line, and the frame hands each screen a `c-kvell-heading` (title, day, location, search, and under it the saved line with Undo, D194) in its `head` slot, which the screen puts first in its `kv-side`; a screen with no right column of its own (a week, All locations) gets one from the frame (`.page_wide`). At 900px and below `main` spans both of its rows as a subgrid: the `header.toolbar` in the first, the screen (`.screen`) in the second, where the screens list starts 16px down, level with each screen's first card (D149, SHOW-143). The app pads 16px on the grey canvas. The `header.toolbar` holds the `h1.title.kv-focus` (`tabindex="-1"`), the date (muted, not on Coverage) and the search; the saved line comes under it. Coverage has no right column (D193): wide, its `c-kvell-heading` is a `bar` across the top (the title and views in its `start` slot, the date between its arrows in the middle, the search at the end); at 900px and below its views and date sit under the title row. History and Print day are the screens list's `tools`, at its foot (D194). Below 720px the screens list moves on top; below 600px it folds into a top bar (SHOW-68).
 
 **A screen's root.** One element with the screen's own class plus `kv-enter`. It is a grid with `gap: var(--kv-space-4)` and `padding: var(--kv-space-4)`.
 

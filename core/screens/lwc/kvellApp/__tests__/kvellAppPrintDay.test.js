@@ -6,7 +6,8 @@ import { flush, clearPage } from 'kvell-test/testSupport';
 // Coverage's Print day: the Daily summary for the date shown, not only today (D131).
 
 const q = (el, s) => el.shadowRoot.querySelector(s);
-const button = (el) => q(el, '[data-action="print-day"]');
+// D194: Print day sits at the foot of the list of screens, on Coverage's Day view only.
+const button = (el) => q(el, 'c-kvell-nav').shadowRoot.querySelector('[data-tool="print"]');
 const absent = (start, end, extra = {}) => ({ id: `a-${start}`, teacherId: 't-ben', date: MONDAY, start, end, ...extra });
 
 async function renderDay(data, today = TUESDAY) {
@@ -44,7 +45,7 @@ describe('SETUP-96 Print day on Coverage', () => {
         const el = await renderDay(data);
         await goTo(el, 'previous');
         const b = button(el);
-        expect([b.textContent, b.className, b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title]).toEqual(['Print day', 'kv-button kv-button_secondary kv-button_small kv-focus', 'false', 'Print day', 'The day on one page.']);
+        expect([b.textContent.trim(), b.className, b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title, Boolean(b.querySelector('.kv-icon_print'))]).toEqual(['Print day', 'tool kv-focus', null, null, 'The day on one page.', true]);
         expect(q(el, 'c-kvell-print-plan')).toBeNull();
         b.click();
         await flush();
@@ -70,7 +71,7 @@ describe('SETUP-96 Print day on Coverage', () => {
 
     test('SETUP-96 offered on the Day view only; on today it prints today\'s summary as Today does', async () => {
         const el = await renderDay(smallCenter({ absences: [absent('09:00', '11:00')] }), MONDAY);
-        expect(button(el).getAttribute('aria-disabled')).toBe('false');
+        expect(button(el).getAttribute('aria-disabled')).toBeNull();
         button(el).click();
         await flush();
         const sheet = q(el, 'c-kvell-print-plan').shadowRoot;
@@ -93,7 +94,7 @@ describe('SETUP-96 Print day on Coverage', () => {
 
         const closed = await renderDay(smallCenter());
         for (let i = 0; i < 4; i++) await goTo(closed, 'next'); // Sat, Dec 12
-        expect(button(closed).getAttribute('aria-disabled')).toBe('false');
+        expect(button(closed).getAttribute('aria-disabled')).toBeNull();
         button(closed).click();
         await flush();
         const sheet = q(closed, 'c-kvell-print-plan').shadowRoot;

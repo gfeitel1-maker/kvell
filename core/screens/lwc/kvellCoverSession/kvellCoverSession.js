@@ -14,11 +14,13 @@ import { notSavedWords } from 'c/kvellSaveTracker';
  * Both Coverage's grid and Today's phone sheet use it (SHOW-70); the frame holds the session,
  * decides where an answer is said, and moves focus.
  *
- * A session is { pending, status, next, also }, never changed in place:
+ * A session is { pending, status, board, next, also }, never changed in place:
  * - pending: the covers sent and not yet answered, by token: { home, removing?, teacher, teacherId?,
  *   room, roomId?, date, start, end }, or for a stand-in taken out (ACT-77) { home, removing, takeOut,
  *   teacher, absent, date } (home: sent from Today's sheet, answered on Today);
  * - status: what has been said about the covers chosen, sentence after sentence;
+ * - board: what the grid shows of it (D200): a change saved there is said in the frame's saved line
+ *   (SHOW-291), so only what that line doesn't say: a refusal, a message waiting;
  * - next: after a cover saved, { roomId, message } (the room covered; whether a message to its
  *   teacher waits in To send), for the ways on (U12);
  * - also: after a cover saved on the grid, { teacherId, teacher, roomId, date, sent }, to offer the
@@ -36,12 +38,12 @@ import { notSavedWords } from 'c/kvellSaveTracker';
  * @typedef {Adding | Removing | TakingOut} Pending
  * @typedef {{ roomId: Id, message: boolean }} Next
  * @typedef {{ teacherId: Id, teacher: string, roomId: Id, date: DateText, sent: Stretch[] }} Also
- * @typedef {{ pending: Readonly<Record<string, Pending>>, status: string, next: Next | null, also: Also | null }} Session
+ * @typedef {{ pending: Readonly<Record<string, Pending>>, status: string, board: string, next: Next | null, also: Also | null }} Session
  * @typedef {{ roomId: Id, start: TimeText, end: TimeText, assign?: boolean }} CoverRequest
  * @typedef {{ token: string, ok?: boolean, error?: unknown }} Saved an answer to a change
  */
 /** @type {Readonly<Session>} */
-export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '', next: null, also: null });
+export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '', board: '', next: null, also: null });
 
 /**
  * What Assign cover is given for `request` ({ roomId, start, end, assign? }): the teachers to choose
@@ -190,6 +192,7 @@ export function answer(session, saved, { data, date, where }) {
     const words = data?.words;
     const on = pending.date === date ? '' : ` on ${longDate(pending.date)}`;
     let said;
+    let waits = ''; // a message waiting for the teacher covering, which the saved line doesn't say
     /** @type {Next | null} */
     let next = null; // the ways on only after a cover saved
     let also = result.also;
@@ -205,7 +208,8 @@ export function answer(session, saved, { data, date, where }) {
         const theirs = (data?.messages ?? []).filter((m) => m.teacherId === pending.teacherId && m.date === pending.date && (m.status === 'draft' || m.status === 'failed'));
         const waiting = theirs.length > 0;
         const failed = waiting && theirs.every((m) => m.status === 'failed');
-        if (waiting) said += ` A ${word('message', words)} to ${pending.teacher} ${failed ? "didn't send" : 'is ready to send'}.`;
+        if (waiting) waits = `A ${word('message', words)} to ${pending.teacher} ${failed ? "didn't send" : 'is ready to send'}.`;
+        if (waits) said += ` ${waits}`;
         next = { roomId: pending.roomId, message: waiting };
         if (!pending.home) {
             const same = also?.teacherId === pending.teacherId && also?.roomId === pending.roomId && also?.date === pending.date;
@@ -217,7 +221,10 @@ export function answer(session, saved, { data, date, where }) {
         // An "Also cover" that didn't save is offered again.
         if (also) also = { ...also, sent: also.sent.filter((t) => t.start !== pending.start || t.end !== pending.end) };
     }
-    return { ...result, status: result.status ? `${result.status} ${said}` : said, next, also };
+    // On the grid a change saved is said in the frame's saved line, so the grid doesn't say it again (D200).
+    const board = where === 'grid' && saved.ok ? waits : said;
+    const join = (/** @type {string} */ before, /** @type {string} */ more) => [before, more].filter(Boolean).join(' ');
+    return { ...result, status: join(result.status, said), board: join(result.board, board), next, also };
 }
 
 /**
@@ -229,7 +236,7 @@ export function answer(session, saved, { data, date, where }) {
  */
 export function quiet(session, { ways = false } = {}) {
     if (!session.status && !(ways && session.next)) return session;
-    return { ...session, status: '', ...(ways ? { next: null } : {}) };
+    return { ...session, status: '', board: '', ...(ways ? { next: null } : {}) };
 }
 
 /**

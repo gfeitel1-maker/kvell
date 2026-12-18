@@ -63,6 +63,12 @@
     grid-row: 1 / span 2;
 }
 
+/* D194: wide, the list of screens runs down the window, History and Print day at its foot. */
+.app_wide .nav {
+    display: block;
+    height: calc(100vh - var(--kv-host-top, 0px) - 3 * var(--kv-space-4));
+}
+
 /*
  * A screen with no right column of its own (a room's or a teacher's week, All locations): the frame
  * gives it one, wide, holding the heading card, beside the screen's own padding.
@@ -80,8 +86,7 @@
 
 /* D151: the heading card first in the page, set by the grid atop the right column, the screen beside it. */
 /* SHOW-133: the heading card stays in view below the host's header. */
-.page_wide > .page-head,
-.coverage-page_wide > .coverage-head {
+.page_wide > .page-head {
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
@@ -90,8 +95,7 @@
     z-index: 1;
 }
 
-.page_wide > .page-main,
-.coverage-page_wide > .coverage-main {
+.page_wide > .page-main {
     grid-column: 1;
     grid-row: 1 / span 2;
 }
@@ -101,21 +105,23 @@
     min-width: 0;
 }
 
-.page-head,
+.page-head {
+    padding: var(--kv-space-4) var(--kv-space-4) 0 0;
+}
+
+/* D193: Coverage's bar across the top, level with the list of screens; the board under it takes the full width. */
 .coverage-head {
     padding: var(--kv-space-4) var(--kv-space-4) 0 0;
 }
 
-/* Coverage, wide (D151, D155): its right column holds only the heading card, so it is the narrow one at every width and the grid takes the rest. */
-.coverage-page {
-    min-width: 0;
+/* The views stay one row in the bar; short of room they go under the title as a whole. */
+.coverage-head .kv-tabs {
+    flex-wrap: nowrap;
 }
 
-.coverage-page_wide {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--kv-side-width);
-    grid-template-rows: auto 1fr;
-    align-items: start;
+/* Coverage (D193): the bar, then the view; no right column. */
+.coverage-page {
+    min-width: 0;
 }
 
 .coverage-main {
@@ -124,26 +130,94 @@
     min-width: 0;
 }
 
-/* Coverage's view switch in a card head at the top of the middle, level with the menu and the heading card. */
-.view-card {
-    margin: var(--kv-space-4) var(--kv-space-4) 0;
-    padding: var(--kv-space-2);
+/*
+ * D193: the date between two big square arrows, the date itself a button opening the month (D194),
+ * and on another day the mark that goes back to today after the forward arrow.
+ */
+.date-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-3);
 }
 
-/* The heading card's day buttons: Previous / Today / Next on one line, Print day under them. */
-.coverage-head .day-end {
-    display: grid;
-    justify-items: start;
+.step {
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--kv-target-touch);
+    height: var(--kv-target-touch);
+    padding: 0;
+    font-size: var(--kv-text-lg);
+}
+
+.date-pick {
+    position: relative;
+}
+
+.date-button {
+    padding: var(--kv-space-1) var(--kv-space-2);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: none;
+    font: inherit;
+    font-size: var(--kv-text-lg);
+    font-weight: 600;
+    color: var(--kv-ink);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--kv-motion);
+}
+
+.date-button:hover {
+    background-color: var(--kv-grey);
+}
+
+/* The month opens under the date, centred on it, over the board. */
+.month-pop {
+    position: absolute;
+    top: calc(100% + var(--kv-space-2));
+    left: 50%;
+    z-index: 7;
+    transform: translateX(-50%);
+}
+
+.today-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--kv-control);
+    height: var(--kv-control);
+    padding: 0;
+    border: 1px solid var(--kv-blue);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    font-size: var(--kv-text-md);
+    color: var(--kv-blue);
+    cursor: pointer;
+}
+
+.today-mark:hover {
+    background-color: var(--kv-blue-50);
+}
+
+/* D194, 900px and narrower: the saved line under the title row, Undo after what was done. */
+.saved-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--kv-space-2);
 }
 
-/* In the heading card the three day links keep to one line in the narrow right column. */
-.coverage-head .day-nav {
-    gap: var(--kv-space-2);
+.saved-mark {
+    margin-right: var(--kv-space-2);
+    color: var(--kv-blue);
+}
+
+.saved-line > .undo {
+    margin: var(--kv-space-3) var(--kv-space-4) 0 0;
 }
 
 /*
- * The title row: the screen's title and date, the search at the top (D94) and Undo. It sits over
+ * The title row: the screen's title and date and the search at the top (D94). It sits over
  * the screen below it, so the search's list of matches opens over the screen (z 6).
  */
 .toolbar {
@@ -245,18 +319,14 @@
     margin-left: auto;
 }
 
-.search + .undo {
-    margin-left: 0;
-}
-
 .date {
     flex: 1;
     color: var(--kv-muted);
 }
 
 /*
- * Coverage's bar under its title (D90): the view switch (the shared tabs) on the left, and one
- * Previous / Today / Next in the view's unit on the right; they wrap onto two lines when narrow.
+ * 900px and narrower, Coverage's bar under its title (D90): the view switch (the shared tabs) on the
+ * left, and the date between its arrows on the right; they wrap onto two lines when narrow.
  */
 .view-bar {
     display: flex;
@@ -265,21 +335,6 @@
     justify-content: space-between;
     gap: var(--kv-space-3) var(--kv-space-4);
     padding: var(--kv-space-3) var(--kv-space-4) 0;
-}
-
-/* Previous / Today / Next, with Print day after them on the day views (SETUP-96). */
-.day-end {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-3) var(--kv-space-4);
-}
-
-.day-nav {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-3);
 }
 
 /* The view chosen: Rooms, Teachers, Week or Month, below the bar. */
@@ -300,18 +355,9 @@
     font-weight: 600;
 }
 
-/* What the grid says about a cover once its save is answered. */
-/* The grid's status line, then its ways on (To send, the next room under) as links (U12). */
-.day-status-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--kv-space-4);
-    padding: 0 var(--kv-space-4);
-}
-
-.day-status-row:has(.day-status:not(:empty)) {
-    padding-top: var(--kv-space-2);
+/* D200: what the board says after a cover, and its ways on (To send, the next room under), in the saved line after Undo (U12). */
+.day-ways {
+    display: contents;
 }
 
 .day-status {
@@ -319,8 +365,18 @@
     color: var(--kv-ink);
 }
 
-.day-status-row > .kv-link {
+/* At 900px and narrower, said alone (a refusal) it keeps the line's inset. */
+.saved-line .day-status {
+    margin-left: var(--kv-space-4);
+}
+
+.day-ways > .kv-link {
     font-size: var(--kv-text-sm);
+}
+
+/* The board's offers after a cover (ACT-65), over the grid. */
+.day-status-row {
+    padding: var(--kv-space-2) var(--kv-space-4) 0;
 }
 
 /* After a cover saved: "Also cover …" with the same teacher, a row of small buttons on its own line (ACT-65). */
@@ -358,8 +414,7 @@
 
 /* Below 1180px the right column narrows as every screen's does (kv-split), leaving the grid room. */
 @media (max-width: 1179.98px) {
-    .page_wide,
-    .coverage-page_wide {
+    .page_wide {
         grid-template-columns: minmax(0, 1fr) var(--kv-side-width);
     }
 }
@@ -532,14 +587,6 @@
     .print-plan {
         display: none;
     }
-}
-
-/*
- * Undo sits at the end of the title row on every screen (R15), the same place each time, set apart
- * from the grid's day buttons so it never reads as one of them.
- */
-.undo {
-    margin-left: auto;
 }
 
 /* SHOW-185: never seen; keeps its scrollbar's room as the right column does (SHOW-167), so that room can be measured. */

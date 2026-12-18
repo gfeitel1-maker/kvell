@@ -104,7 +104,8 @@ describe('ACT-65 after a cover saves, the same teacher for the room\'s other tim
         el.data = { ...data, covers: [cover('c1', '09:00', '10:00'), cover('c2', '15:00', '16:00')] };
         el.saved = { token: again.token, ok: true, error: null };
         await flush();
-        expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM. Cara Float is now covering Toddlers, 3:00 PM to 4:00 PM.');
+        // D200: both said in the saved line, neither again on the board.
+        expect(q(el, '.day-status').textContent).toBe('');
         expect(q(el, '.also')).toBeNull();
     });
 

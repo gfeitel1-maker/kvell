@@ -247,7 +247,9 @@ describe('several locations', () => {
         await choose(el, 'maple');
         expect(app(el).undoable).toBeNull();
         const calls = applyChange.mock.calls.length;
-        inApp(el, '[data-action="undo"]').click();
+        // No Undo offered in the saved line here (SHOW-291); Ctrl+Z, and an undo sent anyway, take back nothing.
+        expect(inApp(el, '[data-action="undo"]')).toBeNull();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true }));
         save(el, { type: 'undo', token: 'undo-9' });
         await settle();
         expect(applyChange.mock.calls.length).toBe(calls);

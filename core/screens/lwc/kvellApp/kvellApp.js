@@ -74,7 +74,7 @@ const NARROW = '(max-width: 900px)';
  * @typedef {{ key: string, label: string, unit: 'day' | 'week' | 'month' }} View one of Coverage's views
  * @typedef {{ data: Records | undefined, today: DateText | undefined, date: DateText | undefined, request: CoverRequest | null,
  *   screen: string, view: string, focusRoom: Id | null, target: Target }} State
- * @typedef {'title' | 'tab' | 'menu' | 'search' | 'menu-button' | 'location' | { stretch: { roomId: Id, start?: TimeText, end?: TimeText }, also?: undefined }
+ * @typedef {'title' | 'date' | 'tab' | 'menu' | 'search' | 'menu-button' | 'location' | { stretch: { roomId: Id, start?: TimeText, end?: TimeText }, also?: undefined }
  *   | { also: Id, stretch?: undefined } | null} FocusNext where focus goes once the frame is next drawn
  * @typedef {{ id: Id, name: string }} Place a location the admin can open
  * @typedef {ReturnType<typeof assignCover>} Panel what the room's pop-up is given
@@ -166,9 +166,12 @@ export default class KvellApp extends LightningElement {
 
     /** @type {unknown} passed on to Setup's History, which reads it */
     @api history; // Setup's History entries, from whatever holds the records (R16)
-    /** @type {{ label?: string } | null | undefined} */
-    @api undoable; // what Undo would take back next: { label }, or null (R15)
-    frameNote = ''; // what Undo did, or whose changes just arrived (HIST-9, HIST-11)
+    /** @type {{ label?: string, entryId?: string } | null | undefined} */
+    _undoable; // what Undo would take back next: { label, entryId }, or null (R15)
+    frameNote = ''; // a change just saved, what Undo did, or whose changes just arrived (HIST-9, HIST-11, D194)
+    lineUndo = false; // D194: a change of this tab's was saved on the screen shown, so its line offers Undo
+    monthOpen = false; // D194: Coverage's month, opened from its date
+    focusMonth = false; // the month just opened: focus on the day shown once it is drawn
     /** @type {string | null} */
     undoToken = null; // the Undo waiting for its answer
     /** @type {{ text?: string } | null | undefined} */
@@ -576,15 +579,39 @@ export default class KvellApp extends LightningElement {
         if (value?.text) this.frameNote = value.text;
     }
 
+    /**
+     * What Undo would take back next, from whatever holds the records (R15). D194: a new one, not
+     * answering an Undo, is a change of this tab's just saved: the saved line says what was done,
+     * "Saved", with Undo, until the next change or another screen.
+     */
+    @api
+    get undoable() {
+        return this._undoable;
+    }
+    /** @param {{ label?: string, entryId?: string } | null | undefined} value */
+    set undoable(value) {
+        // A new change is a new entry: two changes can be worded the same (SHOW-291).
+        const before = this._undoable && (this._undoable.entryId ?? this._undoable.label);
+        this._undoable = value;
+        if (!value?.label || this.undoToken || (value.entryId ?? value.label) === before) return;
+        this.frameNote = `${value.label}. Saved.`;
+        this.lineUndo = true;
+    }
+
+    /** D194: Undo shows in the saved line while a change saved on this screen can still be taken back. */
+    get undoShown() {
+        return this.lineUndo && Boolean(this._undoable);
+    }
+
     /** Undo can't be used: nothing of this tab's to take back, or one Undo is still waiting. */
     get undoDisabled() {
-        return String(!this.undoable || Boolean(this.undoToken));
+        return String(!this._undoable || Boolean(this.undoToken));
     }
 
     /** What Undo would take back, said on hover and to a screen reader. */
     get undoTitle() {
         if (this.undoToken) return 'Undo: undoing…';
-        return this.undoable?.label ? `Undo: ${this.undoable.label}` : 'Undo: nothing to undo';
+        return this._undoable?.label ? `Undo: ${this._undoable.label}` : 'Undo: nothing to undo';
     }
 
     /**
@@ -593,7 +620,7 @@ export default class KvellApp extends LightningElement {
      */
     undo() {
         if (this.undoToken) return;
-        if (!this.undoable) {
+        if (!this._undoable) {
             this.frameNote = 'Nothing to undo.';
             return;
         }
@@ -659,9 +686,19 @@ export default class KvellApp extends LightningElement {
         this.cover = answer(this.cover, /** @type {Saved | null | undefined} */ (value), { data: this.state.data, date: /** @type {DateText} */ (this.state.date), where });
     }
 
-    /** What the grid says about the covers chosen, once each one's save is answered. */
+    /** What the grid says about the covers chosen, once each one's save is answered: only what the saved line doesn't (D200). */
     get coverStatus() {
+        return this.cover.board;
+    }
+
+    /** What the room's pop-up, still open, says about the covers chosen: all of it, the saved line being behind it. */
+    get popupSaid() {
         return this.cover.status;
+    }
+
+    /** D200: on Coverage's Day view the saved line carries the ways on after a cover (To send, the next room under). */
+    get lineWays() {
+        return this.isRoomsView && Boolean(this.cover.board || this.ways.toSend || this.ways.nextUnder);
     }
 
     /** After a cover saved: the message waiting, the next room under, "Also cover" (U12, ACT-65). */
@@ -850,16 +887,6 @@ export default class KvellApp extends LightningElement {
         return this.isDay && !this.isCalendarView;
     }
 
-    /** Print day can't be used until the day shown is loaded and planned; a closed day still prints. */
-    get printDayDisabled() {
-        return String(!this.plan);
-    }
-
-    /** Its name, with why it can't be used when it can't, so a keyboard or screen reader hears it too. */
-    get printDayLabel() {
-        return this.plan ? 'Print day' : `Print day. ${this.printDayTitle}`;
-    }
-
     /** The summary is drawn only while printing from a day view, so a print left unfinished never reaches another screen. */
     get printsDay() {
         return this.printing && this.isDayView;
@@ -968,16 +995,6 @@ export default class KvellApp extends LightningElement {
         this.focusNext = 'tab';
     }
 
-    /** Coverage's page: wide, the view beside its right column (D151). */
-    get coverageClass() {
-        return this.wide ? 'coverage-page coverage-page_wide' : 'coverage-page';
-    }
-
-    /** Coverage's view switch: wide, alone in a card head at the top of the middle (D151). */
-    get viewBarClass() {
-        return this.wide ? 'view-bar view-card kv-card kv-surface' : 'view-bar';
-    }
-
     get isRooms() {
         return this.screen === 'rooms';
     }
@@ -1010,6 +1027,26 @@ export default class KvellApp extends LightningElement {
      * The list of screens, with what's waiting beside them (from the home's round-up), each count on
      * the screen where it is dealt with: setup needs on Rooms or Teachers, where they are fixed.
      */
+    /** D194: History, and on Coverage's Day view Print day, at the foot of the list of screens. */
+    get navTools() {
+        /** @type {{ key: string, label: string, icon: string, disabled?: boolean, why?: string }[]} */
+        const tools = [{ key: 'history', label: 'History', icon: 'history' }];
+        if (this.isDayView) tools.push({ key: 'print', label: 'Print day', icon: 'print', disabled: !this.plan, why: this.printDayTitle });
+        return tools;
+    }
+
+    /** @param {CustomEvent<{ key: string }>} event a tool at the foot of the list */
+    useTool(event) {
+        if (event.detail.key === 'print') {
+            this.printDay();
+            return;
+        }
+        // As a screen chosen from the list: the phone's menu closes, an import still saving says so first (SHOW-35).
+        this.menuOpen = false;
+        if (this.mustStay('history', 'History')) return;
+        this.show({ screen: 'history' });
+    }
+
     get navItems() {
         const words = this.words;
         // With records and today the round-up is the full one, never the empty view (the cast).
@@ -1085,12 +1122,60 @@ export default class KvellApp extends LightningElement {
         return date === today;
     }
 
-    get todayCurrent() {
-        return this.todayInView ? 'date' : null;
+    /** The title row's date: Today's; Coverage says its own between its arrows (D193). */
+    get toolbarDate() {
+        return this.isDay ? '' : this.dateLabel;
     }
 
-    get todayClass() {
-        return `kv-button kv-button_secondary kv-button_small kv-focus${this.todayInView ? ' kv-selected' : ''}`;
+    /** D194: another day, week or month shown: the mark after the arrow goes back to today. */
+    get awayFromToday() {
+        return Boolean(this.state.date && this.state.today) && !this.todayInView;
+    }
+
+    get monthExpanded() {
+        return String(this.monthOpen);
+    }
+
+    /** The date, said with what choosing it does. */
+    get dateButtonLabel() {
+        return `${this.dateLabel}. Choose a day`;
+    }
+
+    /** D194: the date chosen opens a month with today marked; chosen again, it closes. */
+    toggleMonth() {
+        this.monthOpen = !this.monthOpen;
+        this.focusMonth = this.monthOpen;
+    }
+
+    /** Escape in the month: it closes, focus back on the date. */
+    closeMonth() {
+        this.monthOpen = false;
+        this.focusDate();
+    }
+
+    /**
+     * A day chosen in the month: Coverage moves to it, in the view shown (SHOW-41).
+     * @param {CustomEvent<{ value: DateText }>} event
+     */
+    pickDate(event) {
+        this.monthOpen = false;
+        this.goTo(event.detail.value);
+        this.focusDate();
+    }
+
+    /**
+     * Focus leaving the date and its month closes the month.
+     * @param {FocusEvent} event
+     */
+    leaveMonth(event) {
+        const to = /** @type {Node | null} */ (event.relatedTarget);
+        // The handler is on the date's own wrapper (the cast).
+        if (this.monthOpen && !(to && /** @type {HTMLElement} */ (event.currentTarget).contains(to))) this.monthOpen = false;
+    }
+
+    focusDate() {
+        // The template is this component's shadow root; the date is drawn on Coverage (the casts).
+        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-action="choose-date"]'))?.focus();
     }
 
     /** Previous and Next in the view's unit: "Previous day", "Next week", "Previous month". */
@@ -1227,6 +1312,8 @@ export default class KvellApp extends LightningElement {
         this.cover = quiet(this.cover);
         this.leaveNote = '';
         this.frameNote = '';
+        this.lineUndo = false;
+        this.monthOpen = false;
         this.leavingTo = null;
         // Each screen is given the navigation fields it takes (screens.js), and only those.
         this.update({ screen, request: null, focusRoom: null, target: targetOf(shown, detail) });
@@ -1428,11 +1515,12 @@ export default class KvellApp extends LightningElement {
         this.goTo(moveBy(/** @type {DateText} */ (this.state.date), this.coverageView.unit, 1));
     }
 
-    /** Today chosen on Coverage: it follows today again, as it does from the home. */
+    /** Back to today chosen on Coverage: it follows today again, as it does from the home; focus on the date, as the mark goes. */
     backToToday() {
         // Drawn only on Coverage, with records, so with today (the cast).
         if (this.state.date !== this.state.today) this.goTo(/** @type {DateText} */ (this.state.today));
         this.dayChosen = false;
+        this.focusNext = 'date';
     }
 
     /** @param {CustomEvent<CoverRequest>} event */
@@ -1540,6 +1628,11 @@ export default class KvellApp extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.focusMonth) {
+            this.focusMonth = false;
+            // The template is this component's shadow root; the month is drawn while open (the cast).
+            /** @type {(HTMLElement & { focusDay(): void }) | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-month'))?.focusDay();
+        }
         // The first setup is all there is until the center is set up (SETUP-180): nothing of the frame is drawn.
         if (this.settingUp) {
             this.wasSettingUp = true;
@@ -1587,6 +1680,7 @@ export default class KvellApp extends LightningElement {
         // Each is asked for only once it is drawn: the chosen tab after the arrow keys, the menu's title and
         // search once it opened, Menu once it closed; the others may be gone, and are asked for with ?. (the casts).
         if (to === 'title') this.focusTitle();
+        else if (to === 'date') this.focusDate();
         else if (to === 'tab') /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.kv-tab[aria-selected="true"]')).focus();
         else if (to === 'menu') /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-menu-title]')).focus();
         else if (to === 'search') /** @type {SearchBox} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-search="menu"]')).focusInput();

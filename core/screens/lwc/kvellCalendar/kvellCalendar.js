@@ -22,8 +22,8 @@ const ROOMS_LISTED = 3;
 /**
  * Coverage's Week and Month views (D58, D90): the week or the month holding `date`, each day in the
  * shared marks by its problems and in words (how many are out, how many rooms are under or "All
- * covered", special days named), so no legend is needed (D55). Coverage's own Previous / Today /
- * Next moves `date` (SHOW-41); choosing a day opens it.
+ * covered", special days named), so no legend is needed (D55). Coverage's own arrows and Back to
+ * today move `date` (SHOW-41); choosing a day opens it.
  *
  * A day with a special program running (D106) says so ("1 special program"); a closed day with one
  * is no longer just "Closed day": "Closed day", "1 special program" and, when it is short, "1 under",

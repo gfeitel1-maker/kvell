@@ -15,29 +15,46 @@ afterEach(() => {
 });
 
 describe('R15 HIST-7 HIST-9 Undo in the frame', () => {
-    test('Undo is on every screen, says what it would undo, and is unavailable with nothing to undo', async () => {
+    test('SHOW-291 D194 R15 HIST-7 a change saved on the screen shown is said in the saved line, "Saved", with Undo, until another screen', async () => {
         const el = render();
         await flush();
-        expect(undoButton(el).getAttribute('aria-disabled')).toBe('true');
-        expect(undoButton(el).getAttribute('title')).toBe('Undo: nothing to undo');
+        // Nothing done here yet: no Undo in the line; Ctrl+Z says there is nothing to undo.
+        expect([undoButton(el), note(el)]).toEqual([null, '']);
         const saves = jest.fn();
         el.addEventListener('save', saves);
-        undoButton(el).click();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true }));
         await flush();
-        expect(saves).not.toHaveBeenCalled();
-        expect(note(el)).toBe('Nothing to undo.');
+        expect([saves.mock.calls.length, note(el), undoButton(el)]).toEqual([0, 'Nothing to undo.', null]);
+        // A change saved: what was done, "Saved", with Undo saying what it would undo.
         el.undoable = { label: 'Added a cover, Ana Example in Pre-K' };
         await flush();
-        expect(undoButton(el).getAttribute('aria-disabled')).toBe('false');
-        expect(undoButton(el).getAttribute('aria-label')).toBe('Undo: Added a cover, Ana Example in Pre-K');
+        expect([note(el), undoButton(el).getAttribute('aria-label'), undoButton(el).getAttribute('aria-disabled')]).toEqual(['Added a cover, Ana Example in Pre-K. Saved.', 'Undo: Added a cover, Ana Example in Pre-K', 'false']);
+        // Another screen: the line goes, Undo with it, on every screen; the next change there brings them back.
         for (const screen of ['day', 'rooms', 'history', 'setup']) {
             go(el, screen);
             await flush();
-            expect([screen, Boolean(undoButton(el))]).toEqual([screen, true]);
+            expect([screen, note(el), undoButton(el)]).toEqual([screen, '', null]);
         }
+        el.undoable = { label: 'Changed Pre-K' };
+        await flush();
+        expect([note(el), Boolean(undoButton(el))]).toEqual(['Changed Pre-K. Saved.', true]);
+        // The same undoable handed again (a reload, a change refused) is no new change.
+        el.notice = { text: 'Updated by Jordan.' };
+        await flush();
+        el.undoable = { label: 'Changed Pre-K' };
+        await flush();
+        expect(note(el)).toBe('Updated by Jordan.');
+        // Two changes worded the same are two entries: the second is said again, after another screen too.
+        el.undoable = { label: 'Changed Pre-K', entryId: 'h-1' };
+        await flush();
+        go(el, 'rooms');
+        await flush();
+        el.undoable = { label: 'Changed Pre-K', entryId: 'h-2' };
+        await flush();
+        expect([note(el), Boolean(undoButton(el))]).toEqual(['Changed Pre-K. Saved.', true]);
     });
 
-    test('Undo sends one undo with its token, waits for its answer, then says what it undid or why not', async () => {
+    test('Undo sends one undo with its token, waits for its answer, then says what it undid or why not, offering Undo while there is more', async () => {
         const el = render();
         el.undoable = { label: 'Changed Pre-K' };
         await flush();
@@ -55,10 +72,11 @@ describe('R15 HIST-7 HIST-9 Undo in the frame', () => {
         el.saved = { token: 'cover-99', ok: true, error: null };
         await flush();
         expect(note(el)).toBe('');
+        // The holder says what Undo would take back next before it answers: that is no new change.
+        el.undoable = { label: 'Added Pre-K' };
         el.saved = { token: change.token, ok: true, error: null, said: 'Undone: changed Pre-K.' };
         await flush();
-        expect(note(el)).toBe('Undone: changed Pre-K.');
-        expect(undoButton(el).getAttribute('aria-disabled')).toBe('false');
+        expect([note(el), undoButton(el).getAttribute('aria-disabled'), undoButton(el).getAttribute('aria-label')]).toEqual(['Undone: changed Pre-K.', 'false', 'Undo: Added Pre-K']);
         undoButton(el).click();
         const second = saves.mock.calls[1][0].detail.change;
         el.saved = { token: second.token, ok: false, error: 'Jordan changed Pre-K at 9:20 AM after your change. Nothing was undone.' };
@@ -72,6 +90,10 @@ describe('R15 HIST-7 HIST-9 Undo in the frame', () => {
         el.saved = { token: saves.mock.calls[3][0].detail.change.token, ok: false, error: null };
         await flush();
         expect(note(el)).toBe("It couldn't be undone.");
+        // Nothing left to take back: the line says what Undo did, without Undo.
+        el.undoable = null;
+        await flush();
+        expect(undoButton(el)).toBeNull();
         // The note goes with the screen.
         go(el, 'rooms');
         await flush();
