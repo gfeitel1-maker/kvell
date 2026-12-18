@@ -173,16 +173,18 @@ export function cardsOf(data, today) {
 }
 
 /**
- * The first day from today the center is open (on its open days), for the preview of who is where.
+ * The first day from today the center is open (on its open days, not closed on the calendar), for the preview of who is where.
  * @param {Center | undefined} c
  * @param {DateText} today
  * @returns {DateText}
  */
 export function firstOpenDay(c, today) {
     const open = c?.openWeekdays ?? [];
-    for (let i = 0; i < 7; i++) {
+    // A day the center is closed for (a holiday on the calendar) is skipped too.
+    const closed = new Set((c?.specialDays ?? []).filter((d) => d.closed).map((d) => d.date));
+    for (let i = 0; i < 14; i++) {
         const day = addDays(today, i);
-        if (open.includes(weekdayOf(day))) return day;
+        if (open.includes(weekdayOf(day)) && !closed.has(day)) return day;
     }
     return today;
 }

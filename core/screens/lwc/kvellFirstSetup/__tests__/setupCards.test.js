@@ -67,6 +67,8 @@ describe('SETUP-172 the four cards', () => {
 describe('SETUP-179 who is where', () => {
     test('SETUP-179 each room with who is in it on the first open day, and the stretches it is short by the day Coverage plans', () => {
         expect(firstOpenDay(CENTER, SATURDAY)).toBe('2026-12-14');
+        // A day closed on the calendar is not the first open day.
+        expect(firstOpenDay({ ...CENTER, specialDays: [{ id: 's1', date: '2026-12-14', label: 'Closed', closed: true }] }, SATURDAY)).toBe('2026-12-15');
         const rooms = roomsPreview(set(), MONDAY);
         expect(rooms.map((r) => [r.name, r.unknown, r.gaps, r.people.map((p) => [p.name, p.times])])).toEqual([
             ['Toddlers', false, [], [['Ana Example', '7:00 AM to 6:00 PM'], ['Ben Sample', '7:00 AM to 6:00 PM']]],

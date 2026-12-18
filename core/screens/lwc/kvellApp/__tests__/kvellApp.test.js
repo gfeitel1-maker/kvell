@@ -1487,10 +1487,10 @@ describe('SETUP-180 MSG-60 the first setup takes Kvell\'s place until the center
         expect([first(el), q(el, '.title').textContent, q(el, 'c-kvell-setup').startSection]).toEqual([null, 'Setup', 'file']);
         const other = await render({ ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', setupDone: ['center'] } }, { onToday: false });
         await flush();
-        first(other).dispatchEvent(new CustomEvent('finished'));
+        // As the holders answer: the reload with all four marked comes first, the first setup gone before its save is answered.
         other.data = { ...other.data, center: { ...other.data.center, setupDone: ['center', 'ageGroups', 'rooms', 'teachers'] } };
         await flush();
-        expect([first(other), q(other, '.title').textContent]).toEqual([null, 'Coverage']);
+        expect([first(other), q(other, '.title').textContent, other.shadowRoot.activeElement === q(other, '.title')]).toEqual([null, 'Coverage', true]);
     });
 
     test('SETUP-180 a center with rooms and teachers that never marked anything opens as before', async () => {

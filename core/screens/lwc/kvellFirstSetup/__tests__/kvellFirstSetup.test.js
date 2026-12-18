@@ -49,6 +49,8 @@ describe('SETUP-170 SETUP-171 the box', () => {
         ]);
         expect($(el, 'input[type="file"]').accept).toBe('.xlsx,.csv');
         expect($(el, '.setup')).toBeNull();
+        // A dialog: focus starts inside it, on its one button.
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="choose"]'));
     });
 
     test('SETUP-170 FILE-9 Choose a file opens the file picker; Open a Kvell file asks for Back up or move', () => {

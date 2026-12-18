@@ -81,6 +81,9 @@ export default class KvellFirstSetup extends LightningElement {
     /** @type {'hand' | 'file' | null} */
     started = null; // how the admin left the box
     leavingBox = false; // the box fading away over setup
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    fading; // until the box has faded
+    boxFocused = false; // focus went into the box as it opened (a dialog, SETUP-170)
     /** @type {File[] | null} */
     toRead = null; // files chosen in the box, read once the import shows
     fileName = '';
@@ -236,7 +239,7 @@ export default class KvellFirstSetup extends LightningElement {
         if (still) return;
         this.leavingBox = true;
         // The box's own fade is the shared motion; it is gone when it ends.
-        setTimeout(() => {
+        this.fading = setTimeout(() => {
             this.leavingBox = false;
         }, 600);
     }
@@ -934,6 +937,10 @@ export default class KvellFirstSetup extends LightningElement {
         return this.failed ? 'kv-status kv-warning' : 'kv-status kv-label';
     }
 
+    disconnectedCallback() {
+        clearTimeout(this.fading);
+    }
+
     renderedCallback() {
         const root = /** @type {ShadowRoot} */ (this.template);
         if (this.toRead) {
@@ -943,6 +950,11 @@ export default class KvellFirstSetup extends LightningElement {
                 this.toRead = null;
                 importer.read(files);
             }
+        }
+        // The box is a dialog: focus starts on its one button, once.
+        if (this.boxShown && !this.leavingBox && !this.boxFocused) {
+            this.boxFocused = true;
+            /** @type {HTMLElement | null} */ (root.querySelector('[data-action="choose"]'))?.focus();
         }
         if (!this.focusAfter) return;
         const target = /** @type {HTMLElement | null} */ (root.querySelector(this.focusAfter));

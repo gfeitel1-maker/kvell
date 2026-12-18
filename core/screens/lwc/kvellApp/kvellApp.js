@@ -1354,6 +1354,7 @@ export default class KvellApp extends LightningElement {
     // ---------- the first setup (D190, SETUP-170 to SETUP-180) ----------
 
     setupAside = false; // "Open a Kvell file" from the box: Setup's Back up or move shows instead, for this tab
+    wasSettingUp = false; // the first setup was drawn last time: its end opens Coverage
 
     /** Until the center is set up, the first setup takes the place of every screen (SETUP-172). */
     get settingUp() {
@@ -1366,9 +1367,10 @@ export default class KvellApp extends LightningElement {
         this.show({ screen: 'setup', startSection: 'file' });
     }
 
-    /** Setting up finished: Kvell opens on Coverage (SHOW-240). */
+    /** Setting up finished, said by the first setup: Kvell opens on Coverage (SHOW-240). */
     setupFinished() {
         this.show({ screen: 'day' });
+        this.focusNext = 'title';
     }
 
     /**
@@ -1553,7 +1555,19 @@ export default class KvellApp extends LightningElement {
 
     renderedCallback() {
         // The first setup is all there is until the center is set up (SETUP-180): nothing of the frame is drawn.
-        if (this.settingUp) return;
+        if (this.settingUp) {
+            this.wasSettingUp = true;
+            return;
+        }
+        // Finished: the holders answer the last save only after its reload, by which time the first
+        // setup has gone, so the frame itself opens Coverage, focus on its title (SHOW-240).
+        if (this.wasSettingUp) {
+            this.wasSettingUp = false;
+            if (!this.setupAside) {
+                this.show({ screen: 'day' });
+                this.focusNext = 'title';
+            }
+        }
         // Words a screen left as it went (a Send it didn't make): said in the frame (SHOW-134).
         // Not on the way to another location: the frame there says them.
         const notes = this.leaving ? [] : takeFrameNotes();
