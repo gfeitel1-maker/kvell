@@ -13,7 +13,7 @@
  * Windows version can reuse it unchanged.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ id?: Id, original?: string, date: DateText | '', label: string, closed: boolean, openTime: TimeText | '', closeTime: TimeText | '', roomIds: Id[], repeats: boolean, repeatUntil: DateText | '', token?: unknown, opened?: string }} SpecialDayDraft a special day as its editor holds it (specialDayDraft), with the screen's token and what it held when opened (openedDraft)
+ * @typedef {{ id?: Id, original?: string, date: DateText | '', label: string, closed: boolean, openTime: TimeText | '', closeTime: TimeText | '', roomIds: Id[], repeats: boolean, repeatUntil: DateText | '', noNewTimeOff?: boolean, usual?: boolean, token?: unknown, opened?: string }} SpecialDayDraft a special day as its editor holds it (specialDayDraft), with the screen's token and what it held when opened (openedDraft)
  * @typedef {Omit<SpecialDay, 'id'> & { id?: Id }} SpecialDayRecord a special day's record as a save sends it (specialDayRecord): a new one has no id yet
  * @typedef {{ date?: string, label?: string, openTime?: string, closeTime?: string, change?: string, rooms?: string, repeatUntil?: string }} SpecialDayErrors a special day's errors, by field
  * @typedef {{ name?: string, where?: string, roomId?: string, place?: string, start?: string, end?: string, who?: string, ageGroupId?: string, childCount?: string, staffNeeded?: string }} ProgramErrors a program's errors, by field
@@ -114,12 +114,25 @@ export function closedLabel() {
  * What a special day changes, in words (D104): for the whole center the center's word ("Closed day")
  * or the hours ("Closes at 1:00 PM"); for chosen rooms, named once as the subject ("Pre-K 7 closes at
  * 1:00 PM", "Pre-K 6 and Pre-K 7 are closed"). `roomNames` are the chosen rooms' names, when known.
- * @param {Pick<SpecialDay, 'closed' | 'openTime' | 'closeTime'>} d
+ * A day that takes no new time off (R47) says so: "No new time off", or after its hours.
+ * @param {Pick<SpecialDay, 'closed' | 'openTime' | 'closeTime' | 'noNewTimeOff'>} d
  * @param {CenterWords | undefined} words
  * @param {string[]} [roomNames]
  * @returns {string}
  */
 export function specialDayWords(d, words, roomNames = []) {
+    const said = hoursWords(d, words, roomNames);
+    if (!d.noNewTimeOff || d.closed) return said;
+    return said === 'Changes nothing' ? `No new ${word('timeOff', words)}` : `${said}; no new ${word('timeOff', words)}`;
+}
+
+/**
+ * @param {Pick<SpecialDay, 'closed' | 'openTime' | 'closeTime'>} d
+ * @param {CenterWords | undefined} words
+ * @param {string[]} roomNames
+ * @returns {string}
+ */
+function hoursWords(d, words, roomNames) {
     const who = roomNames.length ? nameList(roomNames) : '';
     const many = roomNames.length > 1;
     if (d.closed) return who ? `${who} ${many ? 'are' : 'is'} closed` : Word('closedDay', words);
@@ -134,7 +147,7 @@ export function specialDayWords(d, words, roomNames = []) {
 /**
  * A special day in one line (D104): "Labor Day · Closed day", "Early release · Closes at 1:00 PM", or,
  * for chosen rooms, "Pre-K 7 field trip: Pre-K 7 closes at 1:00 PM", each room named once.
- * @param {Pick<SpecialDay, 'label' | 'closed' | 'openTime' | 'closeTime'>} d
+ * @param {Pick<SpecialDay, 'label' | 'closed' | 'openTime' | 'closeTime' | 'noNewTimeOff'>} d
  * @param {CenterWords | undefined} words
  * @param {string[]} [roomNames]
  * @returns {string}
@@ -331,12 +344,15 @@ export function specialDayProblems(d, { data, words, others }) {
     if (dateProblem) errors.date = dateProblem;
     if (!label) errors.label = 'Give it a name, such as Staff training.';
     else if (lengthOf(label) > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
-    if (!d.closed) Object.assign(errors, specialTimeProblems(d, data));
+    // SETUP-186 (R47): open as usual is a special day only when it takes no new time off.
+    if (!d.closed && d.usual) {
+        if (!d.noNewTimeOff) errors.change = 'Choose closed all day, or an opening or closing time.';
+    } else if (!d.closed) Object.assign(errors, specialTimeProblems(d, data));
     // SETUP-70: a repeat needs its last day, after its first.
     if (d.repeats && !isDate(d.repeatUntil)) errors.repeatUntil = 'Choose the last day it repeats.';
     else if (d.repeats && isDate(d.date) && d.repeatUntil <= d.date) errors.repeatUntil = `Choose a day after ${shortDateYear(d.date)}.`;
     // Times that are fine on their own may still change nothing, given the other special days that date.
-    if (!d.closed && !Object.keys(errors).length) {
+    if (!d.closed && !d.usual && !Object.keys(errors).length) {
         const same = alreadyShortened(d, data, others, words);
         if (same) errors.change = same;
     }
@@ -402,7 +418,10 @@ export function specialDayDraft(held, date = '') {
         closeTime: held.closeTime ?? '',
         roomIds: [...(held.roomIds ?? [])],
         repeats: repeats(held),
-        repeatUntil: held.repeatUntil ?? ''
+        repeatUntil: held.repeatUntil ?? '',
+        // SETUP-186 (R47): no new time off that day, and open as usual when it changes no hours; said only when so.
+        ...(held.noNewTimeOff === true ? { noNewTimeOff: true } : {}),
+        ...(!held.closed && !held.openTime && !held.closeTime ? { usual: true } : {})
     };
 }
 
@@ -412,7 +431,7 @@ export function specialDayDraft(held, date = '') {
  * @returns {string}
  */
 export function specialDaySnapshot(d) {
-    return JSON.stringify([d.date, d.label, d.closed, d.openTime, d.closeTime, [...(d.roomIds ?? [])].sort(), d.repeats, d.repeatUntil]);
+    return JSON.stringify([d.date, d.label, d.closed, d.openTime, d.closeTime, [...(d.roomIds ?? [])].sort(), d.repeats, d.repeatUntil, Boolean(d.noNewTimeOff), Boolean(d.usual)]);
 }
 
 /**
@@ -439,11 +458,13 @@ export function specialDayRecord(draft, held) {
         date: draft.date,
         label: draft.label.trim(),
         closed: draft.closed,
-        openTime: draft.closed ? null : draft.openTime || null,
-        closeTime: draft.closed ? null : draft.closeTime || null,
+        openTime: draft.closed || draft.usual ? null : draft.openTime || null,
+        closeTime: draft.closed || draft.usual ? null : draft.closeTime || null,
         roomIds: draft.roomIds,
         ...repeatFields(draft, held)
     };
+    // SETUP-186: sent when ticked, or to untick one held.
+    if (draft.noNewTimeOff || held?.noNewTimeOff) record.noNewTimeOff = Boolean(draft.noNewTimeOff);
     if (draft.id) record.id = draft.id;
     return record;
 }

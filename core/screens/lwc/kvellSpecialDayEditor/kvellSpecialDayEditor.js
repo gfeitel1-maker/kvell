@@ -151,7 +151,7 @@ function holds(data, about) {
     const record = about.record;
     return daysIn(data).some((x) => (record.id ? x.id === record.id : !about.known?.has(x.id))
         && x.date === record.date && (x.label ?? '').trim() === record.label && Boolean(x.closed) === record.closed
-        && (x.openTime ?? null) === record.openTime && (x.closeTime ?? null) === record.closeTime
+        && (x.openTime ?? null) === record.openTime && (x.closeTime ?? null) === record.closeTime && (x.noNewTimeOff === true) === Boolean(record.noNewTimeOff)
         && sameList(x.roomIds, record.roomIds) && (x.repeatUntil ?? null) === (record.repeatUntil ?? null));
 }
 
@@ -274,7 +274,7 @@ export function followSpecial(st, data) {
 export function clearsFor(field) {
     if (TIMES.includes(field)) return [...TIMES, 'change'];
     if (field === 'date') return ['date', 'change', 'repeatUntil'];
-    if (field === 'closed') return [...TIMES, 'change'];
+    if (field === 'closed' || field === 'noNewTimeOff') return [...TIMES, 'change'];
     if (field === 'repeats') return ['repeatUntil'];
     if (field === 'roomIds') return ['rooms', 'change', 'date'];
     return [field];
@@ -364,7 +364,16 @@ export default class KvellSpecialDayEditor extends LightningElement {
     }
 
     get hoursOpen() {
-        return !this.d.closed;
+        return !this.d.closed && !this.d.usual;
+    }
+
+    /** SETUP-186 (R47): "Open as usual" is offered once the day takes no new time off (or is held so). */
+    get offersUsual() {
+        return Boolean(this.d.noNewTimeOff || this.d.usual);
+    }
+
+    get usualChosen() {
+        return !this.d.closed && Boolean(this.d.usual);
     }
 
     get usualOpen() {
@@ -490,9 +499,16 @@ export default class KvellSpecialDayEditor extends LightningElement {
         this.finish();
     }
 
-    /** @param {{ target: { value: 'closed' | 'hours' } }} event closed, or other hours: kept as the choice moves (arrow keys step through it); saved once the choice is left */
+    /** @param {{ target: { value: 'closed' | 'hours' | 'usual' } }} event closed, other hours, or open as usual: kept as the choice moves (arrow keys step through it); saved once the choice is left */
     chooseClosed(event) {
-        this.edit('closed', event.target.value === 'closed');
+        const { value } = event.target;
+        this.dispatchEvent(new CustomEvent('draftchange', { detail: { draft: { ...this.d, closed: value === 'closed', usual: value === 'usual' }, clears: clearsFor('closed') } }));
+    }
+
+    /** @param {{ target: { checked: boolean } }} event SETUP-186 (R47): the "No new time off" tick */
+    toggleNoNewTimeOff(event) {
+        this.edit('noNewTimeOff', event.target.checked);
+        this.finish();
     }
 
     /** @param {{ currentTarget: Node, relatedTarget: Node | null }} event focus leaving the What changes choice, to an element or to nothing */

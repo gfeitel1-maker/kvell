@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellSpecialDayEditor, { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
-import { specialDayDraft } from 'c/kvellCalendarRules';
+import { specialDayDraft, specialDayLine, specialDayRecord } from 'c/kvellCalendarRules';
 import { typed } from 'c/kvellAutosave';
 import { keep, edit, edited } from 'c/kvellDraft';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
@@ -61,8 +61,8 @@ describe('SETUP-93 one special-day editor for Setup and the Calendar (D109)', ()
         expect($(setup, '[data-special="date"]')).not.toBeNull();
         expect($(calendar, '[data-special="date"]')).toBeNull();
         const words = (el) => [$(el, '.editor').getAttribute('aria-label'), ...$$(el, 'legend').map((l) => l.textContent), ...$$(el, '.kv-check').map((c) => c.textContent)];
-        expect(words(setup)).toEqual(['Add special day', 'What changes', 'Rooms', 'Closed all day', 'Opens late or closes early', 'Repeats every week', 'Toddlers', 'Pre-K']);
-        expect(words(calendar)).toEqual(['Add special day', 'What changes', 'Rooms', 'Closed all day', 'Opens late or closes early', 'Repeats every Tuesday', 'Toddlers', 'Pre-K']);
+        expect(words(setup)).toEqual(['Add special day', 'What changes', 'Rooms', 'Closed all day', 'Opens late or closes early', 'No new time off', 'Repeats every week', 'Toddlers', 'Pre-K']);
+        expect(words(calendar)).toEqual(['Add special day', 'What changes', 'Rooms', 'Closed all day', 'Opens late or closes early', 'No new time off', 'Repeats every Tuesday', 'Toddlers', 'Pre-K']);
         // SHOW-134: no Save to press; Close puts it away.
         expect([$(setup, '[data-save="special"]'), $(setup, '[data-action="close-special"]').textContent]).toEqual([null, 'Close']);
     });
@@ -220,5 +220,44 @@ describe('SETUP-93 SHOW-134 the host\'s side, the same on both screens', () => {
         expect(followed.ed.draft).toMatchObject({ label: '', roomIds: ['r-pre', 'r-tod'] });
         expect(followed.status).toBe('Pre-K trip was changed elsewhere. Please check it before saving.');
         expect(followSpecial(openSpecial(null, ''), data).ed.draft.id).toBeUndefined();
+    });
+});
+
+describe('SETUP-186 R47 a day that takes no new time off', () => {
+    test('SETUP-186 "No new time off" ticked offers "Open as usual"; such a day saves with no hours, and says so', async () => {
+        const { el } = render(specialDayDraft(null, '2026-12-08'), { dateFixed: true });
+        await flush();
+        expect($(el, 'input[value="usual"]')).toBeNull();
+        const tick = $(el, '[data-special="noNewTimeOff"]');
+        tick.checked = true;
+        tick.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        const usual = $(el, 'input[value="usual"]');
+        usual.checked = true;
+        usual.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        await type($(el, '[data-special="label"]'), 'Inspection');
+        el.dispatchEvent(new CustomEvent('finish'));
+        await flush();
+        expect(el.draft).toMatchObject({ closed: false, usual: true, noNewTimeOff: true });
+        const checked = checkSpecialDay(el.draft, { data: center(), sent: [] });
+        expect(checked.errors).toEqual({});
+        expect(checked.record).toMatchObject({ label: 'Inspection', closed: false, openTime: null, closeTime: null, noNewTimeOff: true });
+        expect(specialDayLine({ label: 'Inspection', closed: false, noNewTimeOff: true })).toBe('Inspection · No new time off');
+        expect(specialDayLine({ label: 'Early', closed: false, closeTime: '13:00', noNewTimeOff: true })).toBe('Early · Closes at 1:00 PM; no new time off');
+        expect(specialDayLine({ label: 'Snow', closed: true, noNewTimeOff: true })).toBe('Snow · Closed day');
+    });
+
+    test('SETUP-186 open as usual without the tick is refused; a held day opens as it is, and unticking it sends false', async () => {
+        const held = { id: 's-ins', date: '2026-12-08', label: 'Inspection', closed: false, openTime: null, closeTime: null, noNewTimeOff: true, roomIds: [] };
+        const draft = specialDayDraft(held);
+        expect(draft).toMatchObject({ usual: true, noNewTimeOff: true });
+        expect(checkSpecialDay({ ...draft, noNewTimeOff: false }, { data: center(), sent: [] }).errors).toEqual({ change: 'Choose closed all day, or an opening or closing time.' });
+        expect(specialDayRecord({ ...draft, noNewTimeOff: false, usual: false, closed: true }, held)).toMatchObject({ noNewTimeOff: false });
+        expect('noNewTimeOff' in specialDayRecord(specialDayDraft({ ...held, noNewTimeOff: false, closed: true }), { ...held, noNewTimeOff: false })).toBe(false);
+        const { el } = render(draft);
+        await flush();
+        expect([$(el, '[data-special="noNewTimeOff"]').checked, $(el, 'input[value="usual"]').checked]).toEqual([true, true]);
+        expect(clearsFor('noNewTimeOff')).toEqual(['openTime', 'closeTime', 'change']);
     });
 });
