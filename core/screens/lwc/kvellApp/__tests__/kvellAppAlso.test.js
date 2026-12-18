@@ -63,6 +63,9 @@ describe('ACT-65 after a cover saves, the same teacher for the room\'s other tim
         const group = q(el, '.also');
         expect([group.getAttribute('role'), group.getAttribute('aria-label'), offers(el)]).toEqual(['group', 'Also cover Toddlers with Cara Float', ['Also cover Toddlers 3:00 PM to 4:00 PM with Cara Float']]);
         expect(q(el, '[data-action="also-all"]')).toBeNull();
+        // The room's pop-up, still open (SHOW-209), says it and offers the same, and its button saves the same.
+        const popup = q(el, 'c-kvell-room-popup');
+        expect([popup.said, popup.also.rows.map((r) => r.label)]).toEqual(['Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM.', ['Also cover Toddlers 3:00 PM to 4:00 PM with Cara Float']]);
         q(el, '[data-action="also"]').click();
         await flush();
         const again = sent.at(-1);

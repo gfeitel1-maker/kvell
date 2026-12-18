@@ -92,7 +92,8 @@ describe('Kvell app shell', () => {
         expect(saved.mock.calls[0][0].detail).toEqual({
             change: { type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }, token: expect.any(String) }
         });
-        expect(el.shadowRoot.querySelector('c-kvell-room-popup')).toBeNull();
+        // It stays open on the room (SHOW-209), until Close.
+        expect(el.shadowRoot.querySelector('c-kvell-room-popup')).not.toBeNull();
     });
 
     test('ACT-17 choosing a screen tells whatever holds the records, so it can work out today again', async () => {
@@ -868,7 +869,7 @@ describe('Kvell app shell, home', () => {
         expect([el.shadowRoot.activeElement, title.textContent]).toEqual([title, 'Coverage']);
     });
 
-    test('SHOW-24 closing Assign cover puts focus back on its stretch; choosing a teacher puts it on the room\'s heading', async () => {
+    test('SHOW-24 SHOW-209 closing the room\'s pop-up puts focus back on its stretch; placing someone keeps it open, moved on to the room\'s next short time', async () => {
         const el = await renderDay(smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }] }));
         const stretch = () => view(el).shadowRoot.querySelector('button.seg[data-room-id="r-pre"]');
         stretch().click();
@@ -881,9 +882,12 @@ describe('Kvell app shell, home', () => {
         await flush();
         placeIn(panel(), 't-cara');
         await flush();
-        expect(view(el).shadowRoot.activeElement).toBe(view(el).shadowRoot.querySelector('.room-head[data-room-id="r-pre"]'));
-        // Records for another day arrive while Assign cover is open: it opened inside the grid, so it
-        // waits with the grid for the day's records, and comes back with them; closing it then works.
+        expect(panel()).not.toBeNull();
+        panel().dispatchEvent(new CustomEvent('close'));
+        await flush();
+        expect([panel(), view(el).shadowRoot.activeElement]).toEqual([null, stretch()]);
+        // Records for another day arrive while the pop-up is open: it waits for the day's records, and
+        // comes back with them; closing it then works.
         stretch().click();
         await flush();
         el.data = { ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } };
@@ -1111,7 +1115,7 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         const el = await renderDay(under());
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
         await flush();
-        expect(q(el, 'c-kvell-room-popup').shadowRoot.querySelector('.popup-sub').textContent).toBe('0 of 1 teacher, 9:00 AM to 10:00 AM');
+        expect(q(el, 'c-kvell-room-popup').shadowRoot.querySelector('.popup-sub').textContent).toBe('9:00 AM to 10:00 AM, 0 of 1 teacher');
         el.shadowRoot.querySelector('c-kvell-room-popup').dispatchEvent(new CustomEvent('close'));
         await flush();
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-gone', start: '09:00', end: '10:00' } }));

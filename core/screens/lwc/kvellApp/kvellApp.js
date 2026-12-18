@@ -669,6 +669,11 @@ export default class KvellApp extends LightningElement {
         return waysOn(this.cover, { data: /** @type {Records} */ (this.state.data), plan: this.plan, date: /** @type {DateText} */ (this.state.date) });
     }
 
+    /** Today's room under on a phone: the room's pop-up as a full-screen sheet over Today (SHOW-70). */
+    get coverSheet() {
+        return this.isHome && this.hasPanel;
+    }
+
     /** What Today's room pop-up (a phone's sheet) said, on Today (SHOW-70). */
     get homeCoverStatus() {
         return this.isHome ? this.cover.status : '';
@@ -676,11 +681,6 @@ export default class KvellApp extends LightningElement {
 
     get showHomeToSend() {
         return this.isHome && this.ways.toSend;
-    }
-
-    /** Today's room under on a phone: the room's pop-up as a full-screen sheet over Today (SHOW-70). */
-    get coverSheet() {
-        return this.isHome && this.hasPanel;
     }
 
     /** The way to the messages waiting, said the same as on Today: "Open in To send" (U19, D113, SHOW-182). */
@@ -696,6 +696,19 @@ export default class KvellApp extends LightningElement {
     openNextUnder() {
         // Offered only on the Day view (the daily view drawn) with a next room under (cover.next) (the casts).
         /** @type {DailyView} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-daily-view')).openNextUnder(/** @type {NonNullable<Session['next']>} */ (this.cover.next).roomId);
+    }
+
+    /** ACT-65 in the room's pop-up, while it is open: the same teacher's other times there, after a save. */
+    get popupAlso() {
+        return this.hasPanel ? this.ways.also ?? null : null;
+    }
+
+    /**
+     * One "Also cover" pressed in the room's pop-up.
+     * @param {CustomEvent<{ start: TimeText, end: TimeText }>} event
+     */
+    popupAlsoCover(event) {
+        this.sendAlso([{ start: event.detail.start, end: event.detail.end }]);
     }
 
     /** ACT-65: the same teacher offered for the room's other times under, on the Day view. */
@@ -1112,8 +1125,9 @@ export default class KvellApp extends LightningElement {
         return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day', { stopped: this.rulesStopped });
     }
 
+    /** The room's pop-up is drawn once its day is planned: never over "Loading…" or a day that can't be (SHOW-24). */
     get hasPanel() {
-        return Boolean(this.state.request);
+        return Boolean(this.state.request && this.plan);
     }
 
     /**
@@ -1454,8 +1468,7 @@ export default class KvellApp extends LightningElement {
 
     /**
      * Someone placed in the room's pop-up (SHOW-209): one cover for each of the times they give, each
-     * with its own token, so each is said saved only once its answer comes back (S1). The pop-up closes,
-     * and focus goes to the room on the board.
+     * with its own token, so each is said saved only once its answer comes back (S1).
      * @param {CustomEvent<{ teacherId: Id, times: { start: TimeText, end: TimeText }[] }>} event
      */
     placeCover(event) {
@@ -1470,9 +1483,13 @@ export default class KvellApp extends LightningElement {
             session = sent.session;
             changes.push(sent.change);
         }
+        // On Coverage the pop-up stays open: it says what was saved and moves on to the room's next short time
+        // (D191). Today's sheet closes, and Today says it (SHOW-70).
         this.cover = session;
-        this.focusNext = { stretch: { roomId } };
-        this.update({ request: null });
+        if (this.isHome) {
+            this.focusNext = { stretch: { roomId } };
+            this.update({ request: null });
+        }
         for (const change of changes) this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
     }
 

@@ -31,7 +31,7 @@ describe('ACT-18 who is covering, and removing a cover', () => {
         expect(q(el, '.covers-head').textContent).toBe('Covering here');
         const rows = all(el, '.cover-row');
         expect(rows.map((r) => r.querySelector('.card-name').textContent)).toEqual(['Cara Float', '(no name)']);
-        expect(said(all(rows[0], '.card-fact'))).toEqual(['9:00 AM to 9:30 AM']);
+        expect(said([...rows[0].querySelectorAll('.card-fact')])).toEqual(['9:00 AM to 9:30 AM']);
         expect(rows[0].querySelector('[data-action="ask-remove"]').getAttribute('aria-label')).toBe("Remove Cara Float's cover, 9:00 AM to 9:30 AM");
         // Who covers comes before the box to find someone to put in.
         const order = [...el.shadowRoot.querySelectorAll('.cover-row, input.search')].map((n) => n.tagName);

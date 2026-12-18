@@ -1,5 +1,5 @@
 import KvellRoomPopup from 'c/kvellRoomPopup';
-import { factText, timesFor } from 'c/kvellRoomPopup';
+import { factText, timesFor, shortTimes } from 'c/kvellRoomPopup';
 import { planDay } from 'kvell-test/testRules';
 import { placesById } from 'c/coveragePlaces';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
@@ -55,7 +55,7 @@ describe('SHOW-203 the pop-up: one room, Close back to the board', () => {
         const dialog = $(el, '[role="dialog"]');
         expect(dialog.getAttribute('aria-modal')).toBe('true');
         expect($(el, '.popup-title').textContent).toBe('Pre-K');
-        expect($(el, '.popup-sub').textContent).toBe('0 of 1 teacher, 9:00 AM to 10:00 AM');
+        expect($(el, '.popup-sub').textContent).toBe('9:00 AM to 10:00 AM, 0 of 1 teacher');
         const closed = jest.fn();
         el.addEventListener('close', closed);
         [...el.shadowRoot.querySelectorAll('button')].find((b) => b.textContent === 'Close').click();
@@ -87,11 +87,11 @@ describe('SHOW-207 the gaps: one empty row for each person missing, striped wher
         const el = render();
         await flush();
         const gaps = all(el, 'button.gap');
-        expect(gaps.map((g) => g.textContent.trim())).toEqual(['9:00 AM to 10:00 AM', '12:30 PM to 1:30 PM']);
+        expect(gaps.map((g) => g.textContent.trim())).toEqual(['9:00–10:00', '12:30–1:30']);
         expect(gaps.every((g) => g.className.includes('kv-mark-under'))).toBe(true);
         expect(gaps.map((g) => g.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
-        // 9:00 is two hours after a 7:00 open, at 72px an hour.
-        expect(gaps[0].style.left).toBe('144px');
+        // 9:00 is two hours after a 7:00 open, at 160px an hour, so a half hour's times fit their block.
+        expect(gaps[0].style.left).toBe('320px');
     });
 
     test('SHOW-207 choosing another gap makes the list about it', async () => {
@@ -249,6 +249,89 @@ describe('SHOW-210 dragging a card onto a gap, with a mouse or a finger', () => 
         pointer('pointerup', card, { x: 300, y: 110 });
         await flush();
         expect(placed).not.toHaveBeenCalled();
+        expect($(el, '.card_ghost')).toBeNull();
+    });
+});
+
+describe('D191 the pop-up on a computer: readable gaps, a line that keeps its place, and on to the next', () => {
+    test('SHOW-207 each row of gaps is labelled Short, its times said short, whole on hover; rows end where the day does', async () => {
+        const el = render();
+        await flush();
+        expect(texts(all(el, '.gap-label'))).toEqual(['Short']);
+        const gap = $(el, 'button.gap');
+        expect([gap.textContent.trim(), gap.title, gap.getAttribute('aria-label')]).toEqual(['9:00–10:00', '9:00 AM to 10:00 AM', 'Short 9:00 AM to 10:00 AM']);
+        expect([shortTimes('10:45', '11:15'), shortTimes('11:30', '12:30'), shortTimes('13:00', '13:30')]).toEqual(['10:45–11:15', '11:30 AM–12:30 PM', '1:00–1:30']);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRoomPopup.css'), 'utf8');
+        expect(css).toMatch(/\.track \{[^}]*overflow: hidden;/);
+    });
+
+    test('SHOW-203 SHOW-204 the gap\'s dots beside its times; someone absent then says so under their name; today\'s now line', async () => {
+        const el = render(center(), undefined, { now: '09:30' });
+        await flush();
+        expect(all(el, '.popup-sub .dot').map((d) => d.className)).toEqual(['dot']);
+        expect(texts(all(el, '.person-sub'))).toEqual(['Absent']);
+        // 9:30 is two and a half hours after a 7:00 open, past the 140px names, at 160px an hour.
+        expect($(el, '.now-line').style.left).toBe('540px');
+        clearPage();
+        const later = render(center(), undefined, { now: null });
+        await flush();
+        expect($(later, '.now-line')).toBeNull();
+    });
+
+    test('SHOW-208 a card chosen offers Put in for its times and Cancel; the line under the day keeps its space', async () => {
+        const el = render();
+        await flush();
+        expect($(el, '.preview-idle').textContent).toBe('Choose a striped time, then drag someone onto it or choose them.');
+        await type(el, 'cara');
+        $(el, 'button.card').click();
+        await flush();
+        const put = $(el, '[data-action="put-in"]');
+        expect(put.textContent).toBe('Put in, 9:00 AM to 10:00 AM');
+        $(el, '[data-action="unpick"]').click();
+        await flush();
+        expect([$(el, '[data-action="put-in"]'), $(el, 'button.card').getAttribute('aria-pressed')]).toEqual([null, 'false']);
+        $(el, 'button.card').click();
+        await flush();
+        const placed = jest.fn();
+        el.addEventListener('place', placed);
+        $(el, '[data-action="put-in"]').click();
+        expect(placed.mock.calls[0][0].detail).toEqual({ teacherId: 't-cara', times: [{ start: '09:00', end: '10:00' }] });
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRoomPopup.css'), 'utf8');
+        expect(css).toMatch(/\.preview \{[^}]*flex: none;\s*min-height:/);
+    });
+
+    test('SHOW-209 once placed it stays open, says what was saved, offers the same person\'s other times, and moves on to the next short time', async () => {
+        const el = render();
+        await flush();
+        await type(el, 'cara');
+        $(el, 'button.card').click();
+        await flush();
+        $(el, '[data-action="put-in"]').click();
+        await flush();
+        // Moved on to 12:30, and the search is cleared for the next person.
+        expect([$(el, '.popup-sub span').textContent, $(el, 'input.search').value, all(el, 'button.gap').map((g) => g.getAttribute('aria-pressed'))]).toEqual(['12:30 PM to 1:30 PM', '', ['false', 'true']]);
+        el.said = 'Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM.';
+        el.also = { label: 'Also cover Pre-K with Cara Float', rows: [{ key: '12:30', start: '12:30', end: '13:30', label: 'Also cover Pre-K 12:30 PM to 1:30 PM with Cara Float' }], allLabel: null };
+        await flush();
+        expect($(el, '.preview-idle').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM.');
+        const also = jest.fn();
+        el.addEventListener('also', also);
+        $(el, '[data-action="also"]').click();
+        expect(also.mock.calls[0][0].detail).toEqual({ start: '12:30', end: '13:30' });
+    });
+
+    test('SHOW-210 the dragged copy rides just above the pointer, so the gap under it and the line below stay in view', async () => {
+        const el = render();
+        await flush();
+        await type(el, 'cara');
+        const card = $(el, 'button.card');
+        at(card, 20, 400, 160, 80);
+        pointer('pointerdown', card, { x: 30, y: 410 });
+        pointer('pointermove', card, { x: 300, y: 110 });
+        const ghost = $(el, '.card_ghost');
+        // Its bottom 12px above the pointer, its left 12px before it.
+        expect(ghost.style.transform).toBe('translate(288px, 18px)');
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         expect($(el, '.card_ghost')).toBeNull();
     });
 });

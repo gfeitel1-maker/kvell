@@ -146,7 +146,7 @@ describe('ACT-71 SHOW-115 the room\'s pop-up for a special program', () => {
     test('ACT-71 headed by the program, offers no "It\'s fine: fewer children", and someone already there is said to be in the program, never "this room"', async () => {
         const el = render(programCenter(), gym, {}, SATURDAY);
         await flush();
-        expect([q(el, '.popup-title').textContent, q(el, '.popup-sub').textContent]).toEqual(['Saturday Family Gym', '0 of 2 teachers, 9:00 AM to 12:00 PM']);
+        expect([q(el, '.popup-title').textContent, q(el, '.popup-sub').textContent]).toEqual(['Saturday Family Gym', '9:00 AM to 12:00 PM, 0 of 2 teachers']);
         expect(q(el, '[data-action="mark-fine"]')).toBeNull();
         clearPage();
         const covered = render(programCenter({ covers: [{ id: 'c1', teacherId: 't-ana', programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00' }] }), gym, {}, SATURDAY);

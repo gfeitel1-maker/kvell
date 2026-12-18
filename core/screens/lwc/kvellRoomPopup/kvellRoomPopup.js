@@ -4,21 +4,23 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import { couldGoIn, coverFor, compareNames } from 'c/kvellRules';
-import { toMinutes, toTime } from 'c/kvellDateTime';
-import { checkTimes } from 'c/kvellDateTime';
+import { toMinutes, toTime, clock, checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 import { plain } from 'c/kvellSearch';
 import { lostTimes, availableText, absentText } from 'c/kvellWhere';
 import { lengthOf } from 'c/kvellFieldErrors';
 
 /**
- * The Coverage board's pop-up for one room (D184, D187, SHOW-203 to SHOW-215): the room's day on one
- * clock, people across it as rows, then one empty row for each person missing, striped exactly where
- * someone is needed (the gaps). People are put in by dragging a square card onto a gap with a mouse,
+ * The Coverage board's room view (D184, D187, D191, D192, SHOW-203 to SHOW-215): a pop-up over the board,
+ * the room's day on one clock, people across it as rows, then a "Short" row for each person missing,
+ * striped exactly where someone is needed (the gaps). Built for a computer; on a phone the same pop-up
+ * fills the screen, its day scrolling sideways (D192). People are put in by dragging a square card onto a gap with a mouse,
  * a finger or a pen (pointer events, never the browser's own drag and drop), or by choosing the card and
  * then the gap (a tap, a click or the keyboard). While a card is over a gap it shows what placing does,
  * before letting go: the time they would cover in this room, what it does to the room they leave, and
- * that a message to them is drafted. Close returns to the board (D180).
+ * that a message to them is drafted, in a line the dragged card never covers. Once placed it stays open,
+ * says what was saved (with "also cover" for the same person's other times, ACT-65) and moves on to the
+ * room's next short time. Close returns to the board (D180).
  *
  * Who to put in: one box whose only word is "Search" (D187). Typing shows every active person whose name
  * matches, A to Z, each with one plain fact for the gap chosen (R41); nobody is scored, starred or picked
@@ -32,25 +34,58 @@ import { lengthOf } from 'c/kvellFieldErrors';
  * Inputs: `data` (the records), `date`, `plan` (the day's plan), `request` { roomId, start, end, fine? } (the
  * stretch chosen on the board, with the mark over it as the plan has it), `covers` [{ id, name, start, end,
  * standIn? }] (the room's covers there), `rooms` (places, for names), `teachers` (for a phone number),
- * `words`, `sheet` (a phone's full screen).
+ * `words`, `sheet` (Today's room on a phone: the whole screen; on Coverage a narrow window does the same), `now` ("HH:MM" on today, for the line marking now), `said` (what
+ * the frame says about the covers placed, once saved), `also` ({ label, rows: [{ key, start, end, label }],
+ * allLabel } after a save, ACT-65).
  * Events: `place` { teacherId, times: [{ start, end }] }, `remove` { coverId }, `close`, `markfine`
- * { roomId, start, end, note }, `removefine` { overrideId }.
+ * { roomId, start, end, note }, `removefine` { overrideId }, `also` { start, end }, `alsoall`.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ id: Id, name?: string, kind?: string }} PopupPlace a room or special program, as the frame lists them
  * @typedef {{ id: Id, name?: string, mobile?: string | null }} PopupTeacher
  * @typedef {{ key: string, className: string, style: string, label: string, title: string }} Bar one stretch on a row
- * @typedef {{ key: string, name: string, className: string, bars: Bar[] }} PersonRow
- * @typedef {{ key: string, start: TimeText, end: TimeText, className: string, style: string, label: string, ariaLabel: string, chosen: boolean, preview: string }} GapBar
+ * @typedef {{ key: string, name: string, sub: string, className: string, bars: Bar[] }} PersonRow
+ * @typedef {{ key: string, start: TimeText, end: TimeText, className: string, style: string, label: string, title: string, ariaLabel: string, chosen: boolean, preview: string }} GapBar
+ * @typedef {{ key: string, className: string }} Dot one person needed: filled when there, hollow when missing
+ * @typedef {{ label: string, rows: { key: string, start: TimeText, end: TimeText, label: string }[], allLabel: string | null }} Also
  * @typedef {{ key: string, bars: GapBar[] }} GapRow
  * @typedef {{ teacherId: Id, key: string, name: string, fact: string, available: string, className: string, pressed: string, ariaLabel: string }} Card
  * @typedef {{ id: Id, name?: string, start: TimeText, end: TimeText, standIn?: string }} PopupCover
- * @typedef {{ teacherId: Id, x: number, y: number, left: number, top: number, moved: boolean, pointerId: number, rects: { key: string, rect: DOMRect }[], ghost: HTMLElement | null }} Drag
+ * @typedef {{ teacherId: Id, x: number, y: number, height: number, moved: boolean, pointerId: number, rects: { key: string, rect: DOMRect }[], ghost: HTMLElement | null }} Drag
  */
 
-const PX_PER_MINUTE = 1.2; // the pop-up's clock across: 72px an hour
-const LABEL_PX = 132; // the names down the left
+const PX_PER_MINUTE = 160 / 60; // the pop-up's clock across: 160px an hour, so a half hour's time fits its block
+const LABEL_PX = 140; // the names down the left
 const DRAG_PX = 4; // a press moved this far is a drag, not a tap
+const GHOST_GAP_PX = 12; // the dragged card rides this far above the pointer, clear of what it is over and of the lines below
+
+/**
+ * A stretch's times written short, for a block too small for the words: "10:45–11:15", or "11:30 AM–12:30 PM"
+ * across noon; the whole times are its label for a screen reader and on hover. SHOW-207.
+ * @param {TimeText} start
+ * @param {TimeText} end
+ * @returns {string}
+ */
+export function shortTimes(start, end) {
+    const a = clock(start);
+    const b = clock(end);
+    const half = (/** @type {string} */ t) => t.slice(-2);
+    const bare = (/** @type {string} */ t) => t.slice(0, -3);
+    return half(a) === half(b) ? `${bare(a)}–${bare(b)}` : `${bare(a)} ${half(a)}–${bare(b)} ${half(b)}`;
+}
+
+/**
+ * One dot for each person needed, filled for each there, hollow for each missing (SHOW-201), as on the board.
+ * @param {number | null | undefined} have
+ * @param {number | null | undefined} need
+ * @param {string} key
+ * @returns {Dot[]}
+ */
+function dotsOf(have, need, key) {
+    if (!Number.isInteger(need) || !Number.isInteger(have)) return [];
+    const n = Math.max(/** @type {number} */ (need), /** @type {number} */ (have));
+    return Array.from({ length: n }, (_, i) => ({ key: `${key}-${i}`, className: `dot${i < /** @type {number} */ (have) ? ' dot_there' : ''}` }));
+}
 
 /**
  * R41's fact, in plain words, for one person and the gap (SHOW-206). `spareSaid` holds the places whose
@@ -144,6 +179,12 @@ export default class KvellRoomPopup extends LightningElement {
     @api words;
     /** @type {boolean | string} */
     @api sheet = false;
+    /** @type {string | null | undefined} */
+    @api now;
+    /** @type {string | undefined} */
+    @api said;
+    /** @type {Also | null | undefined} */
+    @api also;
 
     search = ''; // what is typed in Search
     /** @type {Id | null} */
@@ -160,6 +201,8 @@ export default class KvellRoomPopup extends LightningElement {
     fineDraft = { start: '', end: '', note: '' };
     fineError = '';
     askingFine = false; // Remove the mark is being asked about
+    /** @type {TimeText | null} */
+    after = null; // once someone is placed: the end of that gap, so the room's next short time comes next
 
     connectedCallback() {
         this.onKey = (/** @type {KeyboardEvent} */ event) => this.key(event);
@@ -191,11 +234,16 @@ export default class KvellRoomPopup extends LightningElement {
         // Opening: focus goes to Search, so typing a name starts at once (SHOW-205), and the room's day is
         // scrolled sideways to the gap asked about, an hour before it in view (SHOW-207).
         /** @type {HTMLInputElement | null} */ (this.root.querySelector('input.search'))?.focus();
-        const clock = /** @type {HTMLElement | null} */ (this.root.querySelector('.clock'));
-        const gap = this.gap;
-        if (clock && gap) clock.scrollLeft = Math.max(0, (toMinutes(gap.start) - this.range.start - 60) * PX_PER_MINUTE);
+        this.showGap();
     }
     focused = false;
+
+    /** The room's day scrolled sideways to the gap the list is about, an hour before it in view (SHOW-207). */
+    showGap() {
+        const across = /** @type {HTMLElement | null} */ (this.root.querySelector('.clock'));
+        const gap = this.gap;
+        if (across && gap) across.scrollLeft = Math.max(0, (toMinutes(gap.start) - this.range.start - 60) * PX_PER_MINUTE);
+    }
     /** @type {string | null} */
     focusNext = null; // where focus goes once the pop-up is drawn again
 
@@ -230,25 +278,37 @@ export default class KvellRoomPopup extends LightningElement {
         return this.roomName;
     }
 
-    /** "Needs 2 · 1 of 2 at 9:00 AM to 10:00 AM" in words: what the gap asked for is. */
+    /** The gap the list is about, by its times: "10:45 AM to 11:15 AM", or that nothing here is short. */
     get subline() {
         const gap = this.gap;
-        if (!gap) return 'Fully staffed all day.';
+        return gap ? spoken(gap.start, gap.end) : 'Nothing short here.';
+    }
+
+    /** @param {{ start: TimeText }} gap where the room stands at the gap's start: { have, need } */
+    staffingAt(gap) {
         const at = this.placed?.staffing?.find((s) => s.start <= gap.start && s.end > gap.start);
-        const have = at?.have;
-        const need = at?.need;
-        const count = Number.isInteger(have) && Number.isInteger(need) ? `${have} of ${need} ${word(need === 1 ? 'teacher' : 'teachers', this.words)}, ` : '';
-        return `${count}${spoken(gap.start, gap.end)}`;
+        return { have: at?.have, need: at?.need };
+    }
+
+    /** The gap's staffing as dots beside its times (SHOW-201), with the words for a screen reader. */
+    get subDots() {
+        const gap = this.gap;
+        if (!gap) return [];
+        const { have, need } = this.staffingAt(gap);
+        return dotsOf(have, need, 'sub');
+    }
+
+    get subCount() {
+        const gap = this.gap;
+        if (!gap) return '';
+        const { have, need } = this.staffingAt(gap);
+        return Number.isInteger(have) && Number.isInteger(need) ? `${have} of ${need} ${word(need === 1 ? 'teacher' : 'teachers', this.words)}` : '';
     }
 
     get range() {
         const open = this.plan?.hours?.open ?? '07:00';
         const close = this.plan?.hours?.close ?? '18:00';
         return { start: toMinutes(open), end: toMinutes(close) };
-    }
-
-    get trackStyle() {
-        return `width:${(this.range.end - this.range.start) * PX_PER_MINUTE}px`;
     }
 
     get gridStyle() {
@@ -264,7 +324,7 @@ export default class KvellRoomPopup extends LightningElement {
     get hours() {
         const { start, end } = this.range;
         const out = [];
-        for (let m = Math.ceil(start / 60) * 60; m < end; m += 60) {
+        for (let m = Math.ceil(start / 60) * 60; m <= end; m += 60) {
             const h = m / 60;
             out.push({ key: `h-${m}`, label: `${((h + 11) % 12) + 1} ${h < 12 ? 'AM' : 'PM'}`, style: `left:${(m - start) * PX_PER_MINUTE}px` });
         }
@@ -276,6 +336,14 @@ export default class KvellRoomPopup extends LightningElement {
         const room = /** @type {{ napStart?: string | null, napEnd?: string | null } | undefined} */ (this.data?.rooms?.find((r) => r.id === this.roomId));
         if (!room?.napStart || !room?.napEnd) return '';
         return `left:${LABEL_PX + (toMinutes(room.napStart) - this.range.start) * PX_PER_MINUTE}px;width:${(toMinutes(room.napEnd) - toMinutes(room.napStart)) * PX_PER_MINUTE}px`;
+    }
+
+    /** Today: the line marking now down the room's day, as on the board. */
+    get nowStyle() {
+        if (!this.now) return '';
+        const m = toMinutes(this.now);
+        if (!(m >= this.range.start && m <= this.range.end)) return '';
+        return `left:${LABEL_PX + (m - this.range.start) * PX_PER_MINUTE}px`;
     }
 
     /**
@@ -307,7 +375,10 @@ export default class KvellRoomPopup extends LightningElement {
                     if (s.roomId) return [{ key: `${t.teacherId}-${s.start}`, className: 'bar bar_away', style: this.at(s.start, s.end), label: this.placeName(s.roomId), title: `${name(t.teacherId)}, ${when}: in ${this.placeName(s.roomId)}` }];
                     return [];
                 });
-                return { key: t.teacherId, name: name(t.teacherId), className: `row${home ? '' : ' row_guest'}`, bars };
+                // Away for the gap the list is about, said under their name (the clock shows when).
+                const gap = this.gap;
+                const away = home && gap ? t.segments.find((s) => s.place === 'absent' && s.start < gap.end && s.end > gap.start) : undefined;
+                return { key: t.teacherId, name: name(t.teacherId), sub: away ? Word('absent', this.words) : '', className: `row${home ? '' : ' row_guest'}`, bars };
             });
     }
 
@@ -316,16 +387,19 @@ export default class KvellRoomPopup extends LightningElement {
         return (this.placed?.under ?? []).map((u) => ({ key: `${u.start}-${u.end}`, start: u.start, end: u.end, short: u.short }));
     }
 
-    /** The gap the list is about: the one chosen in the pop-up, else the one asked for, else the first. */
+    /**
+     * The gap the list is about: the one chosen in the pop-up; once someone is placed, the room's next short
+     * time after it (else its first); else the one asked for, else the first.
+     * @returns {{ key: string, start: TimeText, end: TimeText, short: number } | null}
+     */
     get gap() {
         const gaps = this.gaps;
         const asked = this.request;
-        return (
-            gaps.find((g) => g.key === this.chosenGap) ??
-            gaps.find((g) => asked && toMinutes(g.start) < toMinutes(asked.end) && toMinutes(g.end) > toMinutes(asked.start)) ??
-            gaps[0] ??
-            null
-        );
+        const after = this.after;
+        const chosen = gaps.find((g) => g.key === this.chosenGap);
+        if (chosen) return chosen;
+        if (after) return gaps.find((g) => toMinutes(g.start) >= toMinutes(after)) ?? gaps[0] ?? null;
+        return gaps.find((g) => asked && toMinutes(g.start) < toMinutes(asked.end) && toMinutes(g.end) > toMinutes(asked.start)) ?? gaps[0] ?? null;
     }
 
     /**
@@ -348,14 +422,15 @@ export default class KvellRoomPopup extends LightningElement {
                     const picked = this.picked ? this.optionOf(this.picked) : undefined;
                     const who = this.over ? this.optionOf(this.over.teacherId) : undefined;
                     const label = spoken(g.start, g.end);
-                    const put = picked ? `Put ${picked.name} here: ${label}` : `${label}, ${word('teachers', this.words)} missing`;
+                    const put = picked ? `Put ${picked.name} here: ${label}` : `Short ${label}`;
                     return {
                         key,
                         start: g.start,
                         end: g.end,
                         className: `gap kv-mark-under kv-focus${chosen && chosen.key === g.key ? ' gap_chosen' : ''}${isOver ? ' gap_over' : ''}`,
                         style: this.at(g.start, g.end),
-                        label,
+                        label: shortTimes(g.start, g.end),
+                        title: label,
                         ariaLabel: put,
                         chosen: Boolean(chosen && chosen.key === g.key),
                         preview: isOver && who ? who.name : ''
@@ -369,6 +444,7 @@ export default class KvellRoomPopup extends LightningElement {
     get hasGaps() {
         return this.gaps.length > 0;
     }
+
 
     /** R41 for the gap the list is about; nobody when there is no gap or the rules refuse it. */
     get options() {
@@ -557,7 +633,8 @@ export default class KvellRoomPopup extends LightningElement {
                 const phone = o.fact.kind === 'notScheduled' ? this.teachers.find((t) => t.id === o.teacherId)?.mobile?.trim() ?? '' : '';
                 // SHOW-159 (D188): when they said they can be called in that day, its own line; never an order or a mark (D23).
                 let available = availableText(this.coverOption(o.teacherId)?.available);
-                let fact = factText(o, this.placeName, this.words, spareSaid, phone);
+                // "Already in" names this room or program when the fact names no other place (ACT-71).
+                let fact = factText(o, (id) => this.placeName(id ?? this.roomId), this.words, spareSaid, phone);
                 // SHOW-160: someone not scheduled who said when they can come reads just that, with their phone.
                 if (available && o.fact.kind === 'notScheduled' && o.whole) {
                     fact = phone ? `${available} · ${phone}` : available;
@@ -593,7 +670,7 @@ export default class KvellRoomPopup extends LightningElement {
      * SHOW-208: what placing the card held over a gap (or picked) does, before letting go: when they would
      * cover here, what it does to the room they leave (coverFor's effects, D36), and that a message to them
      * is drafted (the frame sends it to To send).
-     * @returns {{ lines: string[], message: string } | null}
+     * @returns {{ lines: string[], message: string, put: string } | null}
      */
     get preview() {
         const who = this.over?.teacherId ?? this.picked;
@@ -618,7 +695,42 @@ export default class KvellRoomPopup extends LightningElement {
         } else if (option.fact.kind === 'spare') {
             lines.push(`${this.placeName(option.fact.roomId)} keeps its ratio`);
         }
-        return { lines, message: `Drafts a message to ${option.name}` };
+        return { lines, message: `Drafts a message to ${option.name}`, put: this.over ? '' : `Put in, ${times.map((x) => spoken(x.start, x.end)).join(', ')}` };
+    }
+
+    /** A card chosen (not held): "Put in, 10:45 AM to 11:15 AM" places them on the gap the list is about. */
+    get putLabel() {
+        return this.preview?.put ?? '';
+    }
+
+    /** Nothing held or chosen: what was saved, else a word on what to do; the space is kept so nothing moves. */
+    get idleText() {
+        if (this.preview) return '';
+        if (this.said) return this.said;
+        return this.hasGaps ? 'Choose a striped time, then drag someone onto it or choose them.' : '';
+    }
+
+    get showAlso() {
+        return !this.preview && Boolean(this.also?.rows?.length);
+    }
+
+    /** @param {{ currentTarget: { dataset: { start: TimeText, end: TimeText } } }} event */
+    alsoCover(event) {
+        const { start, end } = event.currentTarget.dataset;
+        this.dispatchEvent(new CustomEvent('also', { detail: { start, end } }));
+    }
+
+    alsoCoverAll() {
+        this.dispatchEvent(new CustomEvent('alsoall'));
+    }
+
+    putIn() {
+        const gap = this.gap;
+        if (this.picked && gap) this.place(this.picked, gap.key);
+    }
+
+    unpick() {
+        this.picked = null;
     }
 
     get previewLines() {
@@ -672,6 +784,10 @@ export default class KvellRoomPopup extends LightningElement {
         const times = timesFor(this.optionOf(teacherId), gap);
         this.picked = null;
         this.over = null;
+        // It stays open and moves on to the room's next short time once this one is saved (D191, option A).
+        this.chosenGap = null;
+        this.after = gap.end;
+        this.search = '';
         this.dispatchEvent(new CustomEvent('place', { detail: { teacherId, times } }));
     }
 
@@ -712,7 +828,7 @@ export default class KvellRoomPopup extends LightningElement {
         const card = event.currentTarget;
         const rects = [...this.root.querySelectorAll('[data-gap]')].map((el) => ({ key: /** @type {HTMLElement} */ (el).dataset['key'] ?? '', rect: el.getBoundingClientRect() }));
         const at = card.getBoundingClientRect();
-        this.drag = { teacherId: card.dataset['teacherId'] ?? '', x: event.clientX, y: event.clientY, left: at.left, top: at.top, moved: false, pointerId: event.pointerId, rects, ghost: null };
+        this.drag = { teacherId: card.dataset['teacherId'] ?? '', x: event.clientX, y: event.clientY, height: at.height, moved: false, pointerId: event.pointerId, rects, ghost: null };
         card.setPointerCapture?.(event.pointerId);
     }
 
@@ -729,10 +845,11 @@ export default class KvellRoomPopup extends LightningElement {
             const ghost = /** @type {HTMLElement} */ (event.currentTarget.cloneNode(true));
             ghost.classList.add('card_ghost');
             ghost.setAttribute('aria-hidden', 'true');
-            /** @type {HTMLElement} */ (this.root.querySelector('.popup')).appendChild(ghost);
+            /** @type {HTMLElement} */ (this.root.querySelector('.ghost-layer')).appendChild(ghost);
             drag.ghost = ghost;
         }
-        if (drag.ghost) drag.ghost.style.transform = `translate(${drag.left + dx}px, ${drag.top + dy}px)`;
+        // The copy rides above the pointer, so the gap under it and the lines saying what placing does stay in view.
+        if (drag.ghost) drag.ghost.style.transform = `translate(${event.clientX - GHOST_GAP_PX}px, ${event.clientY - drag.height - GHOST_GAP_PX}px)`;
         const hit = drag.rects.find(({ rect: r }) => event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom);
         const next = hit ? { teacherId: drag.teacherId, gapKey: hit.key } : null;
         if (next?.gapKey !== this.over?.gapKey) this.over = next;

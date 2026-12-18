@@ -5,7 +5,11 @@
         <header class="popup-head">
             <div>
                 <h2 id="popup-title" class="popup-title">{heading}</h2>
-                <p class="popup-sub">{subline}</p>
+                <p class="popup-sub">
+                    <span>{subline}</span>
+                    <span lwc:if={subDots.length} class="dots" aria-hidden="true"><template for:each={subDots} for:item="dot"><i key={dot.key} class={dot.className}></i></template></span>
+                    <span lwc:if={subCount} class="sr">, {subCount}</span>
+                </p>
             </div>
             <button class="kv-button kv-button_secondary kv-focus" onclick={close}>Close</button>
         </header>
@@ -20,7 +24,7 @@
                 </div>
                 <template for:each={people} for:item="person">
                     <div key={person.key} class={person.className} role="presentation">
-                        <span class="label person-name">{person.name}</span>
+                        <span class="label"><span class="person-name">{person.name}</span><span lwc:if={person.sub} class="person-sub">{person.sub}</span></span>
                         <span class="track">
                             <template for:each={person.bars} for:item="bar">
                                 <span key={bar.key} class={bar.className} style={bar.style} title={bar.title}><span class="bar-label">{bar.label}</span><span class="sr">{bar.title}</span></span>
@@ -30,10 +34,10 @@
                 </template>
                 <template for:each={gapRows} for:item="gapRow">
                     <div key={gapRow.key} class="row">
-                        <span class="label gap-label" aria-hidden="true"><i class="dot"></i></span>
+                        <span class="label gap-label">Short</span>
                         <span class="track">
                             <template for:each={gapRow.bars} for:item="bar">
-                                <button key={bar.key} class={bar.className} style={bar.style} data-gap="true" data-key={bar.key} title={bar.label} aria-label={bar.ariaLabel} aria-pressed={bar.chosen} onclick={chooseGap}>
+                                <button key={bar.key} class={bar.className} style={bar.style} data-gap="true" data-key={bar.key} title={bar.title} aria-label={bar.ariaLabel} aria-pressed={bar.chosen} onclick={chooseGap}>
                                     <span lwc:if={bar.preview} class="gap-name">{bar.preview}</span>
                                     <span lwc:else class="gap-time">{bar.label}</span>
                                 </button>
@@ -43,14 +47,29 @@
                 </template>
             </div>
             <div lwc:if={napStyle} class="nap" style={napStyle} aria-hidden="true"></div>
+            <div lwc:if={nowStyle} class="now-line" style={nowStyle} aria-hidden="true"></div>
         </div>
-        <!-- What placing does, before letting go (SHOW-208): said as it changes. -->
+        <!-- What placing does, before letting go (SHOW-208), or what was saved: its space kept, under the
+             room's day, so the dragged card (which rides above the pointer) never covers it. -->
         <div class="preview" aria-live="polite">
             <template lwc:if={previewMessage}>
                 <template for:each={previewLines} for:item="line">
                     <p key={line.key} class="preview-line">{line.text}</p>
                 </template>
                 <p class="preview-message">{previewMessage}</p>
+                <div lwc:if={putLabel} class="kv-actions">
+                    <button class="kv-button kv-button_small kv-focus" data-action="put-in" onclick={putIn}>{putLabel}</button>
+                    <button class="kv-button kv-button_text kv-focus" data-action="unpick" onclick={unpick}>Cancel</button>
+                </div>
+            </template>
+            <template lwc:else>
+                <p lwc:if={idleText} class="preview-line preview-idle">{idleText}</p>
+                <div lwc:if={showAlso} class="kv-actions" role="group" aria-label={also.label}>
+                    <template for:each={also.rows} for:item="row">
+                        <button key={row.key} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="also" data-start={row.start} data-end={row.end} onclick={alsoCover}>{row.label}</button>
+                    </template>
+                    <button lwc:if={also.allLabel} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="also-all" onclick={alsoCoverAll}>{also.allLabel}</button>
+                </div>
             </template>
         </div>
         <div class="people">
@@ -139,5 +158,7 @@
                 </template>
             </ul>
         </div>
+        <!-- The copy of a card being dragged is put here. -->
+        <div class="ghost-layer" lwc:dom="manual"></div>
     </section>
 </template>
