@@ -49,9 +49,6 @@
             "c/kvellChoiceKeys": [
                 "./core/screens/lwc/kvellChoiceKeys/kvellChoiceKeys.js"
             ],
-            "c/kvellCoverPanel": [
-                "./core/screens/lwc/kvellCoverPanel/kvellCoverPanel.js"
-            ],
             "c/kvellCoverSession": [
                 "./core/screens/lwc/kvellCoverSession/kvellCoverSession.js"
             ],
@@ -295,7 +292,6 @@
         "core/screens/lwc/kvellStandInDay/kvellStandInDay.js",
         "core/screens/lwc/kvellCalendarRules/kvellCalendarRules.js",
         "core/screens/lwc/kvellSpecialDayEditor/kvellSpecialDayEditor.js",
-        "core/screens/lwc/kvellCoverPanel/kvellCoverPanel.js",
         "core/screens/lwc/kvellTimeField/kvellTimeField.js",
         "core/screens/lwc/kvellToSend/kvellToSend.js",
         "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js",

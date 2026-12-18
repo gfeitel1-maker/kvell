@@ -4,8 +4,8 @@ import { coverGroupOf, groupCoverOptions, COVER_GROUPS } from 'kvell-test/testRu
 const fact = (status, start, end, roomId) => ({ status, start, end, ...(roomId ? { roomId } : {}) });
 const option = (teacherId, name, facts, effects = []) => ({ teacherId, name, facts, effects });
 
-describe('R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too', () => {
-    test('SHOW-100 each fact kind belongs to one group', () => {
+describe('R14 SHOW-101 the grouping rules, plain JavaScript for the Windows version too', () => {
+    test('R14 each fact kind belongs to one group', () => {
         expect(['onShift', 'break', 'planning', 'inRoom', 'covering', 'doubleBooked', 'notScheduled', 'inThisRoom', 'absent', 'anythingElse'].map((status) => coverGroupOf([fact(status, '09:00', '10:00')]).group)).toEqual([
             'free',
             'away',
@@ -31,7 +31,7 @@ describe('R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Win
         expect(coverGroupOf(undefined)).toEqual({ group: 'off', partial: false });
     });
 
-    test('SHOW-100 groupCoverOptions sorts within a group by name (ignoring case and spaces), then by id, and leaves out empty groups', () => {
+    test('R14 groupCoverOptions sorts within a group by name (ignoring case and spaces), then by id, and leaves out empty groups', () => {
         const free = (id, name) => option(id, name, [fact('onShift', '09:00', '10:00')]);
         const grouped = groupCoverOptions([free('t2', 'bo'), free('t1', ' Bo '), free('t3', undefined), free('t0', 'Al')]);
         expect(grouped.map((g) => [g.key, g.options.map((o) => o.teacherId)])).toEqual([['free', ['t3', 't0', 't1', 't2']]]);
@@ -39,7 +39,7 @@ describe('R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Win
         expect(groupCoverOptions(null)).toEqual([]);
     });
 
-    test('R35 SHOW-100 names in a group are read as a person reads them: "Sub 2" before "Sub 10", letter case aside', () => {
+    test('R35 R14 names in a group are read as a person reads them: "Sub 2" before "Sub 10", letter case aside', () => {
         const free = (id, name) => option(id, name, [fact('onShift', '09:00', '10:00')]);
         const grouped = groupCoverOptions([free('t1', 'Sub 10'), free('t2', 'sub 2'), free('t3', 'Sub 1')]);
         expect(grouped[0].options.map((o) => o.name)).toEqual(['Sub 1', 'sub 2', 'Sub 10']);

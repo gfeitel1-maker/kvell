@@ -9,7 +9,7 @@ import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
-import { weekLabel, fullDate, monthYear, addDays, weekdayOf, shortDate } from 'c/kvellDateTime';
+import { weekLabel, fullDate, monthYear, addDays, weekdayOf } from 'c/kvellDateTime';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, chooseTakeOut, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
@@ -46,7 +46,7 @@ const NARROW = '(max-width: 900px)';
  *         (its week, its month and the 31 days after it) on every other screen but a room's week,
  *         which asks for its own dates, as the Time off screen does;
  *         `save` { change } when the admin makes a change:
- *         { type: 'addCover', cover: { teacherId, roomId, date, start, end }, token } (Assign cover;
+ *         { type: 'addCover', cover: { teacherId, roomId, date, start, end }, token } (the room's pop-up;
  *           the grid says it saved, or why not, once `saved` answers its token),
  *         { type: 'saveRecord', kind, record } (a record in the rules' shape; no id creates it; a
  *           room's ageGroupIds and a special day's roomIds set its links),
@@ -75,7 +75,7 @@ const NARROW = '(max-width: 900px)';
  * @typedef {'title' | 'tab' | 'menu' | 'search' | 'menu-button' | 'location' | { stretch: { roomId: Id, start?: TimeText, end?: TimeText }, also?: undefined }
  *   | { also: Id, stretch?: undefined } | null} FocusNext where focus goes once the frame is next drawn
  * @typedef {{ id: Id, name: string }} Place a location the admin can open
- * @typedef {ReturnType<typeof assignCover>} Panel what Assign cover is given
+ * @typedef {ReturnType<typeof assignCover>} Panel what the room's pop-up is given
  * @typedef {NonNullable<ReturnType<typeof heldDay>['plan']>} Plan the day shown, planned
  * @typedef {{ token?: string, ok?: boolean, error?: string, said?: string }} Answer an answer to a change sent with a token
  * @typedef {HTMLElement & { focusSearch(): void, clearSearch(): void, focusTitle(): void, focusLocationButton(): void }} HeadingCard kvellHeading, by its @api
@@ -97,8 +97,6 @@ export default class KvellApp extends LightningElement {
     state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, target: {} };
     /** @type {ReturnType<typeof heldDay>['plan'] | undefined} */
     plan;
-    /** @type {Panel['options']} */
-    options = [];
     /** @type {(Cover & { roomId: Id | null })[]} */
     dayCovers = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
     closedNote = ''; // a closed day shown on Coverage, in one sentence (D104)
@@ -107,33 +105,22 @@ export default class KvellApp extends LightningElement {
     /** @type {DateText | null} */
     nextOpen = null; // ... and the next day the center opens, for its "Next open day" link
     /** @type {Panel['covers']} */
-    panelCovers = []; // who is covering Assign cover's room in its stretch: [{ id, name, start, end }]
-    /** @type {Panel['staffing'] | null} */
-    staffing = null; // Assign cover's stretch: { have, need }, for its summary line
+    panelCovers = []; // who is covering the pop-up's room in its stretch: [{ id, name, start, end }]
     dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after Today or the home it follows today again
     /** @type {Session} */
-    cover = NEW_SESSION; // Assign cover's conversation (kvellCoverSession): the covers waiting, what was said, the ways on
+    cover = NEW_SESSION; // the pop-up's conversation (kvellCoverSession): the covers waiting, what was said, the ways on
     /**
      * Where focus goes once the frame is next drawn, or null: 'title' (the screen's title, after any
      * move to a screen), 'tab' (the chosen view's tab, after the arrow keys move it), 'menu' (the
      * menu's title), 'search' (the menu's search), 'menu-button' (Menu, once the menu has closed),
-     * { stretch: { roomId, start?, end? } } (back where Assign cover was opened, once it closes) or
+     * { stretch: { roomId, start?, end? } } (back where the room's pop-up was opened, once it closes) or
      * { also: roomId } (after an "Also cover": the next one, or the room once none is left).
      * @type {FocusNext}
      */
     focusNext = null;
     /** @type {(CoverRequest & { fine: Panel['fine'] }) | null} */
-    panelRequest = null; // the request Assign cover is given, with its mark as the plan has it now
-    awaitingCover = false; // arrived with a stretch chosen: Assign cover's opening is to take focus (SHOW-32)
-    fellBack = false; // that arrival put focus on the title instead (SHOW-24)
-    titleHeld = false; // and focus hasn't moved inside Kvell since
-    /**
-     * Whether Assign cover may take focus as it opens (SHOW-32): always, unless its arrival fell back
-     * to the title; then only while focus is still on the title or on the page itself, so it never
-     * takes focus from what the admin moved to while the records loaded ("Next day", say).
-     */
-    // The template is this component's shadow root (the cast).
-    mayTakeFocus = () => !this.fellBack || onThePage() || (this.titleHeld && Boolean(/** @type {ShadowRoot} */ (this.template).activeElement));
+    panelRequest = null; // the request the room's pop-up is given, with its mark as the plan has it now
+    awaitingCover = false; // arrived with a stretch chosen: the room's pop-up is to take focus as it opens (SHOW-32)
     minute = 0; // the minute now, moved on only while today shows on Coverage, so the now line follows the clock
     /** @type {number | null} */
     clockTimer = null;
@@ -189,11 +176,6 @@ export default class KvellApp extends LightningElement {
 
     connectedCallback() {
         if (this.arrived) this.focusNext = 'title';
-        // Anything inside Kvell taking focus after the title did means the admin moved on (mayTakeFocus).
-        // The template is this component's shadow root (the cast).
-        /** @type {ShadowRoot} */ (this.template).addEventListener('focusin', () => {
-            this.titleHeld = false;
-        });
         this.clockTimer = setInterval(() => {
             const minute = Math.floor(Date.now() / 60000);
             if (minute !== this.minute && this.isDay && this.state.date === this.state.today) this.minute = minute;
@@ -687,7 +669,7 @@ export default class KvellApp extends LightningElement {
         return waysOn(this.cover, { data: /** @type {Records} */ (this.state.data), plan: this.plan, date: /** @type {DateText} */ (this.state.date) });
     }
 
-    /** What Today's Assign cover (a phone's sheet) said, on Today (SHOW-70). */
+    /** What Today's room pop-up (a phone's sheet) said, on Today (SHOW-70). */
     get homeCoverStatus() {
         return this.isHome ? this.cover.status : '';
     }
@@ -696,14 +678,9 @@ export default class KvellApp extends LightningElement {
         return this.isHome && this.ways.toSend;
     }
 
-    /** Today's Assign cover on a phone: a full-screen sheet over Today (SHOW-70). */
+    /** Today's room under on a phone: the room's pop-up as a full-screen sheet over Today (SHOW-70). */
     get coverSheet() {
         return this.isHome && this.hasPanel;
-    }
-
-    get sheetLabel() {
-        // Drawn only with Assign cover's sheet open (coverSheet), so with a request (the cast).
-        return `Assign ${word('cover', this.words)}, ${this.roomName(/** @type {CoverRequest} */ (this.state.request).roomId)}`;
     }
 
     /** The way to the messages waiting, said the same as on Today: "Open in To send" (U19, D113, SHOW-182). */
@@ -1139,30 +1116,9 @@ export default class KvellApp extends LightningElement {
         return Boolean(this.state.request);
     }
 
-    /** Assign cover's day, said in its label when it isn't today (SHOW-32). */
-    get panelDay() {
-        const { date, today } = this.state;
-        return date && date !== today ? shortDate(date, today) : '';
-    }
-
     /**
-     * Assign cover's opening ended (SHOW-32). Arriving from another screen, focus was left for it to
-     * take; when it didn't, focus goes to the title, so it never stays on the page (SHOW-24).
-     * @param {CustomEvent} event
-     */
-    coverOpened(event) {
-        // The arrival's restriction (mayTakeFocus) was for that opening only: another stretch chosen
-        // later takes focus as usual.
-        this.fellBack = false;
-        this.titleHeld = false;
-        if (!this.awaitingCover) return;
-        this.awaitingCover = false;
-        if (!event.detail.landed) this.fallBackToTitle();
-    }
-
-    /**
-     * The title, in Assign cover's place, but only when focus is on the page itself: never taken from
-     * anything else. Says whether it moved focus.
+     * The title, in the room's pop-up's place, but only when focus is on the page itself: never taken
+     * from anything else. Says whether it moved focus.
      * @returns {boolean}
      */
     fallBackToTitle() {
@@ -1287,12 +1243,12 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
-     * Open a day on Coverage's Day view: the room chosen, and Assign cover if a stretch was chosen.
+     * Open a day on Coverage's Day view: the room chosen, and the room's pop-up if a stretch was chosen.
      * @param {CustomEvent<{ date: DateText, roomId?: Id, start?: TimeText, end?: TimeText }>} event
      */
     openDay(event) {
         const { date, roomId, start, end } = event.detail;
-        // A phone's Today: Assign cover opens over Today as a sheet, not on the grid (SHOW-70).
+        // A phone's Today: the room's pop-up opens over Today as a sheet, not on the grid (SHOW-70).
         if (this.phone && this.isHome && start && date === this.state.today) {
             this.cover = quiet(this.cover);
             // A stretch chosen (start) comes with its room and its end (the cast).
@@ -1300,7 +1256,7 @@ export default class KvellApp extends LightningElement {
             return;
         }
         this.update({ screen: 'day', view: 'rooms', focusRoom: roomId ?? null });
-        // SHOW-32: arriving to open Assign cover (a stretch chosen), focus goes there, not to the title,
+        // SHOW-32: arriving to open the room's pop-up (a stretch chosen), focus goes there, not to the title,
         // unless it isn't drawn or doesn't take it (SHOW-24).
         this.focusNext = start ? null : 'title';
         this.goTo(date);
@@ -1339,8 +1295,8 @@ export default class KvellApp extends LightningElement {
 
     /**
      * The day is planned only for the grid (other screens plan their own days), and only again when
-     * the data, the date or the screen changes; Assign cover's options only when its request does.
-     * When new records leave Assign cover's room inactive or gone, Assign cover closes and focus goes
+     * the data, the date or the screen changes; the pop-up's covers only when its request does.
+     * When new records leave the pop-up's room inactive or gone, the room's pop-up closes and focus goes
      * to the screen's title, so the frame keeps working (SHOW-26).
      * @param {Partial<State>} changes
      */
@@ -1350,7 +1306,7 @@ export default class KvellApp extends LightningElement {
         const { data, date, request, screen, view } = this.state;
         // Week and Month plan their own days (kvellCalendar), so only the day views plan here.
         const dayView = view === 'rooms';
-        // The day is planned on Coverage's day views, and on Today while a phone's Assign cover is open (SHOW-70).
+        // The day is planned on Coverage's day views, and on Today while the room's pop-up on a phone is open (SHOW-70).
         const planned = (screen === 'day' && dayView) || (screen === 'home' && Boolean(request));
         // ACT-2: planned only when its records are held; asked again only when what it depends on changed.
         const again = !this.plan || data !== before.data || date !== before.date || screen !== before.screen;
@@ -1379,13 +1335,11 @@ export default class KvellApp extends LightningElement {
         // A cover for a special program is shown in the program's column, whose id is its roomId in the plan (R29).
         // Held: planned from its records (the cast).
         else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (/** @type {Records} */ (data).covers ?? []).filter((c) => c.date === date).map((c) => ({ ...c, roomId: coverPlaceId(c) }));
-        // What Assign cover is given: the teachers to choose from, who covers there already, where the stretch stands.
-        // With no request or no plan Assign cover reads nothing else; a plan comes only from records on a date, so
+        // What the room's pop-up is given: the teachers to choose from, who covers there already, where the stretch stands.
+        // With no request or no plan the room's pop-up reads nothing else; a plan comes only from records on a date, so
         // then both are there (the cast).
         const panel = assignCover(/** @type {Parameters<typeof assignCover>[0]} */ ({ data, date, plan: held ? this.plan : null, dayCovers: this.dayCovers, request }));
-        this.options = panel.options;
         this.panelCovers = panel.covers;
-        this.staffing = panel.staffing;
         if (panel.refused) {
             this.state = { ...this.state, request: null };
             this.focusNext = 'title';
@@ -1393,12 +1347,8 @@ export default class KvellApp extends LightningElement {
         // The mark as the plan has it now, never a copy from when the stretch was chosen (ACT-60, ACT-61).
         const asked = this.state.request;
         this.panelRequest = asked ? { ...asked, fine: panel.fine } : null;
-        // Assign cover gone (another day, Close, a teacher chosen, SHOW-26): nothing is left to wait for.
-        if (!this.state.request) {
-            this.awaitingCover = false;
-            this.fellBack = false;
-            this.titleHeld = false;
-        }
+        // The room's pop-up gone (another day, Close, a teacher chosen, SHOW-26): nothing is left to wait for.
+        if (!this.state.request) this.awaitingCover = false;
     }
 
     /** @param {DateText} date */
@@ -1477,7 +1427,7 @@ export default class KvellApp extends LightningElement {
         if (!record) return;
         // ACT-77 (D163): a stand-in's cover takes that person out of the teacher's place for the day, on any date.
         const choose = record.standsInFor ? chooseTakeOut : chooseRemove;
-        // Remove is in Assign cover, drawn over the records with its request; a cover there has its place (the casts).
+        // Remove is in the room's pop-up, drawn over the records with its request; a cover there has its place (the casts).
         const { session, change } = choose(this.cover, /** @type {{ data: Records, record: Cover & { roomId: Id }, token: string, home: boolean }} */ ({ data: this.state.data, record, token: `cover-${++tokens}`, home: this.isHome }));
         this.cover = session;
         this.focusNext = { stretch: { roomId: /** @type {CoverRequest} */ (this.state.request).roomId } };
@@ -1485,7 +1435,7 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
     }
 
-    /** ACT-60 on a phone (SHOW-70): the sheet's Assign cover isn't in the grid, so its mark is saved here, for the sheet's day. */
+    /** ACT-60: a mark made in the room's pop-up, saved for the day shown, and the pop-up closes. */
     /** @param {CustomEvent<{ roomId: Id, start: TimeText, end: TimeText, note?: string }>} event */
     markFine(event) {
         event.stopPropagation();
@@ -1494,9 +1444,9 @@ export default class KvellApp extends LightningElement {
         this.closeCover();
     }
 
-    /** Assign cover closed without a choice: focus goes back to the stretch that opened it. */
+    /** The room's pop-up closed without a choice: focus goes back to the stretch that opened it. */
     closeCover() {
-        // Closed only from Assign cover, open with its request (the cast).
+        // Closed only from the room's pop-up, open with its request (the cast).
         const { roomId, start, end } = /** @type {CoverRequest} */ (this.state.request);
         this.focusNext = { stretch: { roomId, start, end } };
         this.update({ request: null });
@@ -1536,21 +1486,6 @@ export default class KvellApp extends LightningElement {
         this.closeCover();
     }
 
-    /**
-     * A teacher chosen: the stretch will change once the cover saves, so focus goes to its room. The
-     * cover goes with a token, so it is said saved only once its answer comes back (S1).
-     * @param {CustomEvent<{ teacherId: Id }>} event
-     */
-    chooseCover(event) {
-        // Chosen only in Assign cover, open with its request over the records on the date shown (the casts).
-        const request = /** @type {CoverRequest} */ (this.state.request);
-        const { session, change } = chooseTeacher(this.cover, { data: /** @type {Records} */ (this.state.data), date: /** @type {DateText} */ (this.state.date), request, teacherId: event.detail.teacherId, token: `cover-${++tokens}`, home: this.isHome });
-        this.cover = session;
-        this.focusNext = { stretch: { roomId: request.roomId } };
-        this.update({ request: null });
-        this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
-    }
-
     renderedCallback() {
         // Words a screen left as it went (a Send it didn't make): said in the frame (SHOW-134).
         // Not on the way to another location: the frame there says them.
@@ -1575,11 +1510,8 @@ export default class KvellApp extends LightningElement {
         if (this.focusNext || (this.awaitingCover && popup)) this.awaitingCover = false;
         else if (this.awaitingCover) {
             this.awaitingCover = false;
-            // Not drawn yet (the records loading): when it is, its opening takes focus only from the title or the page.
-            if (this.fallBackToTitle()) {
-                this.fellBack = true;
-                this.titleHeld = true;
-            }
+            // Not drawn yet (the records loading): the title, until it is (it then takes focus as it opens).
+            this.fallBackToTitle();
         }
         const to = this.focusNext;
         if (!to) return;
@@ -1597,7 +1529,7 @@ export default class KvellApp extends LightningElement {
         else if (to === 'menu-button') /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.menu-button')).focus();
         else if (to.stretch) {
             const home = /** @type {HomeScreen | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-home'));
-            // Today's sheet closed: back to that room's Assign cover, or the title once the room is covered.
+            // Today's sheet closed: back to that room on Today, or the title once the room is covered.
             if (home) {
                 if (!home.focusAssign(to.stretch.roomId)) this.focusTitle();
             } else {

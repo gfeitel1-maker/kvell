@@ -152,8 +152,8 @@ describe('SHOW-1 one visual system', () => {
     test('the frame\'s screens use only classes their own styles or the shared file define (or the shared marks)', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
         // Classes kept only as hooks for tests and code, with nothing to style.
-        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'cover', 'day', 'nav-label', 'print-plan', 'option-text', 'option', 'facts', 'effects']);
-        for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellCoverPanel']) {
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan']);
+        for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellRoomPopup']) {
             const html = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
             const own = fs.readFileSync(path.join(lwc, dir, `${dir}.css`), 'utf8');
             const used = [...html.matchAll(/class="([^"{]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/));
@@ -380,8 +380,9 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         // The public form's pair, choices and actions are the shared ones.
         expect(html('kvellTimeOffForm')).toMatch(/class="kv-pair pair_stack"[\s\S]*class="kv-actions"/);
         expect(html('kvellTimeOffForm')).toMatch(/<fieldset class="kv-fieldset"[\s\S]*class="kv-choices"/);
-        // Assign cover's fine is a shared box with a shared action row.
-        expect(html('kvellCoverPanel')).not.toMatch(/fine-actions/);
+        // The room's pop-up's fine is a shared box with a shared action row.
+        expect(html('kvellRoomPopup')).not.toMatch(/fine-actions/);
+        expect(html('kvellRoomPopup')).toMatch(/class="kv-box" data-fine>[\s\S]*class="kv-actions"/);
     });
 
     test('SHOW-189 a count beside a title is one look: "Title · N", quiet and regular, by the shared kv-title-count', () => {

@@ -343,14 +343,6 @@
     min-width: 0;
 }
 
-/* Assign cover fills the room the widened column gives it, with its own scroll. */
-.cover {
-    display: flex;
-    flex-direction: column;
-    flex: 0 1 auto;
-    min-height: 0;
-}
-
 /* Loading, or a frame that can't work: the shared whole-screen message (kv-notice), placed in the frame. */
 .loading {
     flex: 1;
@@ -397,24 +389,9 @@
     }
 }
 
-/* Today's way to To send after a phone's Assign cover saved (SHOW-70), under what it said. */
+/* Today's way to To send after a cover from the room's pop-up on a phone saved (SHOW-70), under what it said. */
 .home-ways {
     padding: var(--kv-space-2) var(--kv-space-4) 0;
-}
-
-/* Today's Assign cover on a phone (SHOW-70): a full-screen sheet on the overlay plane, its own scroll. */
-.cover-sheet {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    padding: var(--kv-space-2);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    background: var(--kv-grey);
-    animation: kv-drawer var(--kv-motion-panel);
 }
 
 /*
@@ -522,8 +499,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .side_open,
-    .cover-sheet {
+    .side_open {
         animation: none;
     }
 }

@@ -75,3 +75,16 @@ export function deepText(node) {
     for (const child of node.childNodes ?? []) out += deepText(child);
     return out;
 }
+
+/**
+ * Put someone in through the room's pop-up (`c-kvell-room-popup`) for the whole stretch it was opened on,
+ * as a card dropped on its gap sends it (SHOW-209).
+ */
+export function placeIn(popup, teacherId) {
+    popup.dispatchEvent(new CustomEvent('place', { detail: { teacherId, times: [{ start: popup.request.start, end: popup.request.end }] } }));
+}
+
+/** Escape pressed: the room's pop-up listens on the window, as a dialog over the screen does. */
+export function pressEscape() {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+}

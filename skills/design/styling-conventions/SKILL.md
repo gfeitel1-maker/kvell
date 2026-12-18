@@ -389,7 +389,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 **Time grids.** `kv-grid` (above), for the day by room (`kvellDailyView`), a room's week (`kvellRoomWeek`) and a teacher's week (`kvellTeacherWeek`). Above the grid there is the week bar `.bar`: the back link, the week label (`flex: 1`, 600) and `.week-nav`, which is a `role="group"` of a back link, a "This week" toggle and a forward link.
 
-**Details in place** (D79, D80). On the day grid, choosing a stretch widens its column (`column_wide`, `room-head_wide`, `--kv-col`) and slots `c-kvell-cover-panel` into `.expand` (absolutely placed, growing in over `--kv-motion-panel`). The stretch keeps its width; the rest of the column is the grey well. The cover panel is a `kv-card kv-surface` with `role="region"`, at most 560px tall, with its own scroll. Each option is a list item with its name (600), muted facts and `kv-warning` effects, and a small secondary Assign button.
+**The room's pop-up** (D184, D187, D188). On the Coverage board, choosing a room at a time opens `c-kvell-room-popup` over the board: a `kv-card kv-surface` dialog (`.popup`) on a scrim, centred, with its own scroll; on a phone's Today it is the whole screen (`.popup_sheet`). People are square-cornered cards (`.card`, never a pill); a gap is striped with `kv-mark-under`; who covers and "It's fine" are `kv-box` rows with a shared `kv-ask` before anything is removed.
 
 **Statuses.**
 - A line under a screen or panel: `kv-status` (always in the page, `role="status"`).
@@ -426,7 +426,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 5. No single-edge highlight: no `border-left/right/inline-start/inline-end` of 2px or more unless transparent, and no inset box-shadow that draws one side only (D73).
 6. The shared rules `.sr`, `.kv-row`, `.kv-row-what`, `.kv-tag`, `.kv-on-mark`, `.kv-grid`, `.kv-panel`, `.kv-tabs` and `.kv-tab` exist in the shared file. No other CSS file starts a rule with `.sr`, `.kv-row`, `.kv-tag`, `.kv-on-mark`, `.kv-grid`, `.kv-panel`, `.kv-tab(s)` or `.kv-button[disabled]`.
 7. A template using `class="sr"` has a CSS file that imports the shared file.
-8. The frame's screens (App, Nav, Home, Calendar, DailyView, CoverPanel) use only classes defined in their own CSS or the shared file, a hook in the test's list, or `kv-mark-*`.
+8. The frame's screens (App, Nav, Home, Calendar, DailyView, RoomPopup) use only classes defined in their own CSS or the shared file, a hook in the test's list, or `kv-mark-*`.
 
 SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other screens whose drift is being fixed apart; a file comes off its list when fixed, and none is ever added:
 

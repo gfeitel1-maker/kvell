@@ -15,7 +15,7 @@ import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
 const EXPAND_PX = 360; // the least room a widened column gives its details (Assign cover, who is covering)
 const EXPAND_NARROW_PX = 240; // ... in a window too narrow for that
 const SNUG_PX = 300; // the least the details take when one column fewer keeps the rooms before them in view (U4)
-const DETAILS_MAX_PX = 560; // the tallest the details get (kvellCoverPanel's own limit), for placing them
+const DETAILS_MAX_PX = 560; // the tallest the details get (the old Assign cover's limit; used only with `chosen`, which the frame no longer passes, D188), for placing them
 const GAP_PX = 8;
 const PROGRAMS_ONLY_PX = 2 * COLUMN_PX; // the widest a column gets on a closed day with only special programs running
 const PROGRAMS_ONLY_SPAN = 6 * 60; // the least of the day drawn then, in minutes

@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { programCenter, SATURDAY, MONDAY } from 'kvell-test/testCenters';
-import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
+import { flushTask as flush, clearPage, placeIn } from 'kvell-test/testSupport';
 
 // Coverage on a closed Saturday with the Saturday Family Gym running (D106, R30), nobody covering
 // it yet. Invented.
@@ -24,18 +24,18 @@ afterEach(() => {
 });
 
 describe('ACT-72 ACT-73 staffing a special program from Coverage', () => {
-    test('ACT-73 a short program stretch opens Assign cover for it, and choosing a teacher saves a cover naming the program, never a room', async () => {
+    test('ACT-73 a short program stretch opens the room\'s pop-up for it, and placing someone saves a cover naming the program, never a room', async () => {
         const el = await render();
         const day = q(el, 'c-kvell-daily-view');
         expect(day.shadowRoot.querySelector('.program-runs').textContent).toBe('Saturday Family Gym runs 9:00 AM to 12:00 PM.');
         day.shadowRoot.querySelector('button.seg[data-room-id="p-gym"][data-assign="true"]').click();
         await flush();
-        const panel = el.shadowRoot.querySelector('c-kvell-cover-panel');
+        const panel = el.shadowRoot.querySelector('c-kvell-room-popup');
         expect(panel.request).toMatchObject({ roomId: 'p-gym', start: '09:00', end: '12:00' });
-        expect(panel.options.length).toBeGreaterThan(0);
+        expect(panel.shadowRoot.querySelector('.popup-title').textContent).toBe('Saturday Family Gym');
         const sent = [];
         el.addEventListener('save', (e) => sent.push(e.detail.change));
-        panel.dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-ana' } }));
+        placeIn(panel, 't-ana');
         await flush();
         expect(sent).toHaveLength(1);
         expect(sent[0].type).toBe('addCover');
@@ -71,7 +71,7 @@ describe('SHOW-132 after a cover saves, the link to the next one under names a r
             el.addEventListener('save', (e) => (token = e.detail.change.token));
             q(el, 'c-kvell-daily-view').dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
             await flush();
-            q(el, 'c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
+            placeIn(q(el, 'c-kvell-room-popup'), 't-cara');
             await flush();
             el.data = { ...data, covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] };
             el.saved = { token, ok: true, error: null };

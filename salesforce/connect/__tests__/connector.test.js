@@ -190,7 +190,7 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         expect((await call('read_room_week', { room: 'Old Room' })).text).toContain('Old Room\'s week (not an active room)\n- Mon, Dec 7: Closed');
     });
 
-    test('R14 SHOW-100 SHOW-101 who could cover is every active teacher grouped by the facts and alphabetical within each group, with facts and effects as Assign cover, never ranked (D23, D98)', async () => {
+    test('R14 SHOW-101 who could cover is every active teacher grouped by the facts and alphabetical within each group, with facts and effects as Assign cover, never ranked (D23, D98)', async () => {
         const { org, call } = setup();
         org.records.absences.push({ Id: 'a-2', Teacher__c: 't-dov', Date__c: '2026-12-07', Start_Time__c: '13:00:00.000Z', End_Time__c: '14:00:00.000Z' });
         org.records.usualBlocks.push({ Id: 'bx', Teacher__c: 't-cara', Kind__c: 'Break', Weekday__c: 'Monday', Start_Time__c: '13:00:00.000Z', End_Time__c: '13:30:00.000Z' });
@@ -204,7 +204,7 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
             'Absent then · 1 teacher'
         ]);
         expect(rows.map((r) => r.slice(2).split(':')[0])).toEqual(['Cara Float', 'Dov Test', 'Ana Example', 'Ben Sample']);
-        // A partial fit is said part by part, as the panel says it (SHOW-101).
+        // A partial fit is said part by part, as the screens say it (SHOW-101).
         expect(rows[0]).toBe('- Cara Float: On break 1:00 PM to 1:30 PM, then free');
         expect(rows[1]).toBe('- Dov Test: Absent 1:00 PM to 2:00 PM, then in Infants 3. Infants 3 would be 1 under, 2:00 PM to 3:00 PM; Absent then, so this won\'t count');
         expect(rows[2]).toBe('- Ana Example: Already in this room, 1:00 PM to 3:00 PM');
