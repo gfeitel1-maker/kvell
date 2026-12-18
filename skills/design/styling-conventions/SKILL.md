@@ -55,7 +55,7 @@ The blue-50/100/200, deep and well values are mixed with `color-mix()` from the 
 | `--kv-radius-small` | 8px | Buttons, inputs, tabs, nav items, setup sections, inner boxes, combobox options, calendar day tiles. |
 | `--kv-radius-mark` | 4px | Small marks: the grid's stretches, a day in the Calendar's months, a link's focus rounding. |
 | (raw) 999px | | Pills: `kv-today`, `kv-tag`, `kv-count`, the now-time pill. |
-| `--kv-shadow-lift` | two layers, ink 10% and 16% | The one lifted plane: hover lift on `kv-card` and `kv-button`, the chosen tab, and on the grid an under stretch on hover, the chosen stretch, a tiny stretch's label shown. |
+| `--kv-shadow-lift` | two layers, ink 10% and 16% | The one lifted plane: hover lift on a card that opens something and on `kv-button`, the chosen tab, and on the grid an under stretch on hover, the chosen stretch, a tiny stretch's label shown. |
 | `--kv-shadow-overlay` | two layers, ink 8% and 28% | The drawer (`kv-panel-open` below 1180px) and `kv-popover`. Use it for anything floating. |
 
 Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for anything that floats over the page. There are no other shadows (styles.test.js fails any other value).
@@ -118,10 +118,11 @@ grid lines 0; grid column 1; a stretch button 1; an under stretch on hover 2; th
 Each class has a job. Use the class that matches the job. Don't restyle it locally to get a different look; if a job has no class, see the checklist.
 
 ### Surfaces
-**`kv-card`**: a white card with a thin line border and 12px corners. On hover it lifts (translateY -1px plus `--kv-shadow-lift`), so a card alone is something you can press.
-**`kv-surface`**: add it to every card that is a working surface (a list, a form, a panel, a message). It turns the hover lift off. In practice **every card in Kvell is `kv-card kv-surface`**. A bare `kv-card` lifts, so use one only on a card that is itself one big pressable thing (none exist today).
+**`kv-card`**: a white card with a thin line border and 12px corners. It lifts only when the whole card opens something (D46, D189, SHOW-280). **`kv-surface`**: add it to every card that is a working surface (a list, a form, a panel, a message). It stays flat: a lift would promise a click that does nothing.
+**A card that opens something** (a setup step, a place to go): make the card itself the `<button>` or `<a href>` (or give it `role="button"`/`"link"`), with `kv-card kv-focus` and never `kv-surface`. Pointed at or tabbed to, it rises 1px onto `--kv-shadow-lift` by `--kv-motion`, keeping the keyboard ring; with reduced motion it doesn't move, the shadow alone shows. The shared rule resets the button's font, colour and alignment and gives it the pointer. styles.test.js fails a plain card without `kv-surface`, and a card that opens something with it.
 ```html
 <section class="kv-card kv-surface list" aria-label="Rooms">…</section>
+<button class="kv-card kv-focus step" onclick={open}>…</button>
 ```
 Never put a card inside a card. For an inner grouping inside a card, use a bordered box (see "Inner boxes").
 

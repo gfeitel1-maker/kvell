@@ -207,7 +207,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
 - **Card (D46):**
   - White, headed by `kv-list-head` (the title on the left, the count or action on the right).
   - Never put a card inside a card.
-  - A card that is a working surface does not lift (`.kv-surface`).
+  - A card that is a working surface does not lift (`.kv-surface`); a card that opens something (the whole card a button or link) lifts on hover and keyboard focus, shadow only under reduced motion (D189, SHOW-280).
 - **Rows:**
   - One row component (`.kv-row`): name in bold, one secondary line in muted text, and at most one tag.
   - Secondary lines hold at most two facts. Long lists get a search and a group heading.

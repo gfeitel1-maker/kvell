@@ -443,11 +443,17 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         }
     });
 
-    test('every card is a working surface (kv-surface) and no card sits inside another', () => {
+    // SHOW-280 (D189): a card that opens something is itself a button or a link, and never a working surface.
+    const opensSomething = (tag) => /^<(button|a\s[^>]*\bhref=)/.test(tag) || /\brole="(button|link)"/.test(tag);
+    test('SHOW-280 every card that opens nothing is a working surface (kv-surface); a card that opens something is not, and no card sits inside another', () => {
         for (const file of htmlFiles.filter((f) => !PENDING.bareCards.includes(path.basename(f)))) {
             const html = fs.readFileSync(file, 'utf8');
-            const bare = [...html.matchAll(/class="([^"]*\bkv-card\b[^"]*)"/g)].map((m) => m[1]).filter((c) => !/\bkv-surface\b/.test(c));
+            const cards = [...html.matchAll(/<[a-z][\w-]*\s[^>]*class="([^"]*\bkv-card\b[^"]*)"[^>]*>/g)].map((m) => [m[0], m[1]]);
+            const bare = cards.filter(([tag, c]) => !opensSomething(tag) && !/\bkv-surface\b/.test(c)).map(([, c]) => c);
             expect([path.basename(file), bare]).toEqual([path.basename(file), []]);
+            // A card that opens something lifts, so it never carries kv-surface; it takes the keyboard ring.
+            const flat = cards.filter(([tag, c]) => opensSomething(tag) && (/\bkv-surface\b/.test(c) || !/\bkv-focus\b/.test(c))).map(([, c]) => c);
+            expect([path.basename(file), flat]).toEqual([path.basename(file), []]);
             // Walk the tags: a kv-card opened while another is open is a card in a card.
             const open = [];
             let nested = null;
@@ -464,6 +470,33 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             }
             expect([path.basename(file), nested]).toEqual([path.basename(file), null]);
         }
+    });
+
+    test('SHOW-280 a card that opens something lifts on hover and keyboard focus; a plain card never does; reduced motion keeps the shadow only (D46, D189)', () => {
+        const css = strip(fs.readFileSync(SHARED, 'utf8'));
+        const OPENS = ":is(button, a[href], [role='button'], [role='link']).kv-card";
+        const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const rule = (selector) => new RegExp(`(^|\\n)${esc(selector)} \\{([^}]*)\\}`).exec(css)?.[2] ?? '';
+        // The card moves gently, by the shared motion.
+        expect(rule('.kv-card')).toMatch(/transition: transform var\(--kv-motion\), box-shadow var\(--kv-motion\);/);
+        // Clickable: pointed at or tabbed to, it rises a pixel onto the shared lifted plane, keeping the keyboard ring.
+        expect(rule(`${OPENS}:is(:hover, :focus-visible)`)).toMatch(/^\s*transform: translateY\(-1px\);\s*box-shadow: var\(--kv-shadow-lift\);\s*$/);
+        expect(rule(`${OPENS}:focus-visible`)).toMatch(/^\s*box-shadow: var\(--kv-focus-ring\), var\(--kv-shadow-lift\);\s*$/);
+        expect(rule(OPENS)).toMatch(/cursor: pointer;/);
+        // Plain: no rule lifts a card that is not a button or a link, and a working surface never lifts.
+        const lifting = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /translateY\(-1px\)|--kv-shadow-lift/.test(m[2])).flatMap((m) => m[1].split(/,(?![^(]*\))/).map((x) => x.trim()));
+        expect(lifting.filter((sel) => /\.kv-card\b/.test(sel) && !sel.startsWith(OPENS))).toEqual([]);
+        expect(rule('.kv-surface:hover')).toMatch(/transform: none;\s*box-shadow: none;/);
+        // Reduced motion: no movement and no transition, the shadow alone shows the lift.
+        const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+        expect(reduced).toMatch(/\.kv-card,\s*\.kv-button,\s*\.kv-target \{\s*transition: none;/);
+        // The lift's own selector, so the stay-still rule is as specific and, coming later, wins.
+        expect(reduced).toContain(`${OPENS}:is(:hover, :focus-visible),\n    .kv-button:hover {\n        transform: none;\n    }`);
+        expect(reduced).not.toMatch(/\.kv-card[^{]*\{[^}]*box-shadow: none/);
+        // The check itself: a button card or a linked card opens something; a section card does not.
+        expect(opensSomething('<button class="kv-card kv-focus">')).toBe(true);
+        expect(opensSomething('<a href={url} class="kv-card kv-focus">')).toBe(true);
+        expect(opensSomething('<section class="kv-card kv-surface">')).toBe(false);
     });
 
     test('shadows are the shared lift and overlay, or a ring drawn inside', () => {
