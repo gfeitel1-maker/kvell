@@ -110,7 +110,7 @@ test('SHOW-179 a right-column action card holds at most one solid button, first,
             for (const b of fixed) if (classes(b).includes('kv-button_small') || classes(b).includes('kv-button_text')) wrong.push(`${dir}.html:${card.line}: "${b.text}" isn't a full-width button`);
         }
     }
-    expect(cards).toBeGreaterThanOrEqual(6);
+    expect(cards).toBeGreaterThanOrEqual(5);
     expect(wrong).toEqual([]);
 });
 
