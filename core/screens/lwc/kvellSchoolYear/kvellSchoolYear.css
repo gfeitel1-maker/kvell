@@ -66,7 +66,7 @@
 /* Twelve compact months, as many across as fit (three beside the panel at 1440). */
 .months {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--kv-field), 1fr));
     gap: var(--kv-space-5) var(--kv-space-4);
     padding: var(--kv-space-1) var(--kv-space-4) var(--kv-space-4);
 }
@@ -112,8 +112,8 @@
     align-items: center;
     justify-content: center;
     width: 100%;
-    max-width: 2rem;
-    min-height: 28px;
+    max-width: var(--kv-day-cell);
+    min-height: var(--kv-control);
     padding: 0;
     border: 0;
     border-radius: var(--kv-radius-mark);
@@ -129,9 +129,9 @@ button.day {
     transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
 }
 
-/* Hover: a tint, never a lift or a move (the admin runs across many days). */
+/* Hover: the grey tint, never a lift or a move (the admin runs across many days), never the chosen blue. */
 button.day:hover {
-    background: var(--kv-blue-tint);
+    background: var(--kv-grey);
 }
 
 .day_off {
@@ -158,10 +158,10 @@ button.day:hover {
 .day_late::after {
     content: '';
     position: absolute;
-    bottom: 3px;
+    bottom: var(--kv-space-1);
     left: 50%;
-    width: 4px;
-    height: 4px;
+    width: var(--kv-space-1);
+    height: var(--kv-space-1);
     margin-left: -2px;
     border-radius: 999px;
     background: var(--kv-blue);
@@ -175,9 +175,9 @@ button.day:hover {
 .day_program::before {
     content: '';
     position: absolute;
-    bottom: 4px;
-    left: calc(50% - 5px);
-    width: 10px;
+    bottom: calc(var(--kv-space-1) + 1px);
+    left: calc(50% - var(--kv-space-1));
+    width: var(--kv-space-2);
     height: 2px;
     border-radius: 999px;
     background: var(--kv-blue);
@@ -190,7 +190,7 @@ button.day:hover {
 .day_program.day_rooms::after,
 .day_program.day_early::after,
 .day_program.day_late::after {
-    left: calc(50% - 7px);
+    left: calc(50% - var(--kv-space-2) + 1px);
     margin-left: 0;
 }
 
@@ -386,7 +386,7 @@ button.day.kv-selected {
 }
 
 .staff-field {
-    max-width: 12rem;
+    max-width: var(--kv-field-short);
 }
 
 .active-hint,

@@ -31,7 +31,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    min-height: 9rem;
+    min-height: calc(2 * var(--kv-day-height));
     padding: var(--kv-space-2);
     border: 1px solid var(--kv-line);
     border-radius: var(--kv-radius-small);
@@ -167,7 +167,7 @@
     box-sizing: border-box;
     min-width: 0;
     /* Every cell one height; what doesn't fit is cut short, and the whole day is on hover. */
-    height: 72px;
+    height: var(--kv-day-height);
     overflow: hidden;
     padding: 2px var(--kv-space-1);
     border: 1px solid var(--kv-line);
@@ -184,7 +184,7 @@
 
 /* Set tight, so the date line and three facts fit the cell's one height without being cut (U18). */
 .cell-body {
-    line-height: 1.2;
+    line-height: var(--kv-leading-tight);
 }
 
 /* How many are out, how many rooms under, a special day's name: one line each on the one backing, cut short with the rest on hover. */

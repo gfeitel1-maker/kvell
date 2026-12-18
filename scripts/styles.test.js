@@ -242,17 +242,84 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect([...declared].filter((t) => !everywhere.includes(`var(${t}`))).toEqual([]);
     });
 
-    test('spacing, corners and type sizes in a screen\'s styles are tokens, never a raw number', () => {
-        // 0, a 1px line and a 2px ring or gap are allowed; 999px is a pill. Paper (the print plan) uses pt.
-        const RAW = /(?:^|[;{\s])(padding|margin|gap|row-gap|column-gap|border-radius|font-size)(?:-[a-z]+)?\s*:([^;}]*)/g;
-        const bad = (value) => (value.replace(/var\([^)]*\)/g, '').match(/-?\d*\.?\d+(px|rem|em)\b/g) ?? []).filter((n) => !['0px', '1px', '2px', '999px', '-1px', '-2px'].includes(n));
+    // D186: one set of sizes. A size is a token (or a sum or multiple of tokens); 0, a 1px line and a 2px ring or
+    // gap (and their negatives) are allowed, 999px is a pill, 1em follows the words, and shares of the window or
+    // the column (%, vh, vw, fr) are not sizes of their own. Paper (the print plan) uses pt. Media queries are the
+    // house widths (below). A line height is a token too, or 0 or 1 (a mark with no line of its own).
+    const RAW_OK = ['0px', '1px', '2px', '-1px', '-2px', '999px', '1em'];
+    const noVars = (value) => value.replace(/var\((?:[^()]|\([^()]*\))*\)/g, 'T');
+    const rawSizes = (value) => (noVars(value).match(/-?\d*\.?\d+(px|rem|em|ch|pt|ex)\b/g) ?? []).filter((n) => !RAW_OK.includes(n));
+    // A line height with its tokens read as T: only T, a calc of T and whole multipliers, 0, 1 or normal.
+    const leadingOk = (value) => {
+        const v = noVars(value).replace(/(?<![\w.])-?[12]px\b/g, 'T').trim();
+        return /^(0|1|normal)$/.test(v) || /^(T|calc\([\sT*+\-/\d()]*\))$/.test(v) && !/\d\.\d/.test(v);
+    };
+    // Every declaration, a media query's condition left out: [property, value].
+    const declarations = (css) => [...strip(css).replace(/@media[^{]*\{/g, '{').matchAll(/(?:^|[;{\s])([a-z-]+)\s*:\s*([^;{}]*)/g)].map((m) => [m[1], m[2].trim()]);
+    // Salesforce's own header (--kv-host-top) is the host's height, measured, not one of Kvell's sizes.
+    const UNSIZED = /^(--kv-host-top|z-index|order|opacity|font-weight|flex-grow|flex-shrink|grid-(?:column|row|area)(?:-[a-z]+)?|-webkit-line-clamp|line-clamp|animation[a-z-]*|transition[a-z-]*|content|font-family|font-variant[a-z-]*|filter)$/;
+    const rawIn = (css) => declarations(css).flatMap(([prop, value]) => {
+        if (UNSIZED.test(prop)) return [];
+        const bad = rawSizes(value).length > 0 || prop === 'line-height' && !leadingOk(value);
+        return bad ? [`${prop}: ${value}`] : [];
+    });
+
+    test('SHOW-80 SHOW-187 every size in a screen\'s styles is a token: spacing, corners, type, line heights, widths and heights, offsets', () => {
         for (const file of cssFiles.filter((f) => f !== SHARED && !/kvellPrintPlan/.test(f) && !PENDING.rawValues.includes(path.basename(f)))) {
-            const raw = [...strip(fs.readFileSync(file, 'utf8')).matchAll(RAW)].filter((m) => bad(m[2]).length).map((m) => `${m[1]}:${m[2].trim()}`);
-            expect([path.basename(file), raw]).toEqual([path.basename(file), []]);
+            expect([path.basename(file), rawIn(fs.readFileSync(file, 'utf8'))]).toEqual([path.basename(file), []]);
         }
-        expect(bad(' 9px')).toEqual(['9px']);
-        expect(bad(' var(--kv-space-2) 7px')).toEqual(['7px']);
-        expect(bad(' 0 calc(-1 * var(--kv-space-4))')).toEqual([]);
+        // It catches a raw size wherever it is written, and lets the tokens, their sums and the window's shares through.
+        expect(rawIn('a { padding: 9px; }')).toEqual(['padding: 9px']);
+        expect(rawIn('a { padding: var(--kv-space-2) 7px; }')).toEqual(['padding: var(--kv-space-2) 7px']);
+        expect(rawIn('a { margin: 0 calc(-1 * var(--kv-space-4)); }')).toEqual([]);
+        expect(rawIn('a { max-width: 22ch; width: 7.5rem; min-height: 44px; }')).toEqual(['max-width: 22ch', 'width: 7.5rem', 'min-height: 44px']);
+        expect(rawIn('a { grid-template-columns: minmax(0, 1fr) 260px; flex: 1 1 16rem; }')).toEqual(['grid-template-columns: minmax(0, 1fr) 260px', 'flex: 1 1 16rem']);
+        expect(rawIn('a { border-radius: 3px; line-height: 1.3; left: calc(50% - 5px); }')).toEqual(['border-radius: 3px', 'line-height: 1.3', 'left: calc(50% - 5px)']);
+        expect(rawIn('a { line-height: 28px; }')).toEqual(['line-height: 28px']);
+        expect(rawIn('a { line-height: var(--kv-leading-tight); max-height: calc(4 * var(--kv-leading) * 1em); }')).toEqual([]);
+        expect(rawIn('a { line-height: calc(4 * var(--kv-space-1) - 2px); line-height: 0; }')).toEqual([]);
+        expect(rawIn('a { max-height: min(var(--kv-popover-height), 60vh); width: 100%; border: 1px solid var(--kv-line); }')).toEqual([]);
+        expect(rawIn('@media (max-width: 599.98px) { a { gap: 2px; } }')).toEqual([]);
+        expect(rawIn('a { top: calc(var(--kv-host-top, 0px) + var(--kv-space-4)); }')).toEqual([]);
+    });
+
+    test('SHOW-187 the shared file\'s own rules use its tokens too: spacing, corners, type, line heights, widths and heights', () => {
+        // Its token list is where the numbers live; a mark's pattern (stripes, dots) and a ring's offset are drawings, not sizes.
+        const rules = shared.slice(shared.indexOf('\n}\n', shared.indexOf(':host {')));
+        const sized = /^(padding|margin|gap|row-gap|column-gap|border-radius|font-size|line-height|width|height|min-width|max-width|min-height|max-height|top|right|bottom|left|inset|grid-template-columns|flex-basis|transform)(-[a-z]+)?$/;
+        expect(rawIn(rules).filter((d) => sized.test(d.split(':')[0]))).toEqual([]);
+    });
+
+    const ruleBody = (css, sel) => new RegExp(`\\n${sel.replace(/[.()[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+
+    test('SHOW-187 one chosen shade: blue-50 with a full outline, never the see-through blue-tint, which only the coverage marks use', () => {
+        for (const sel of ['.kv-selected', '.kv-row.kv-selected', '.kv-table tbody tr.kv-selected']) {
+            expect([sel, ruleBody(shared, sel)]).toEqual([sel, expect.stringContaining('background-color: var(--kv-blue-50);')]);
+        }
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            expect([path.basename(file), /--kv-blue-tint/.test(fs.readFileSync(file, 'utf8'))]).toEqual([path.basename(file), false]);
+        }
+        // Pointing at something never draws the chosen outline (D73): not the shared target, not a screen's own hover.
+        expect(ruleBody(shared, '.kv-target:hover')).not.toMatch(/box-shadow/);
+        for (const file of cssFiles) {
+            const hovers = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]*:hover[^{}]*)\{([^}]*)\}/g)]
+                .filter(([, sel, b]) => !/kv-selected|chosen|aria-(checked|pressed|selected)/.test(sel) && /inset 0 0 0 2px var\(--kv-blue\)/.test(b));
+            expect([path.basename(file), hovers.map((m) => m[1].trim())]).toEqual([path.basename(file), []]);
+        }
+    });
+
+    test('SHOW-187 "Today" and the time now are tags, never solid blue like a button that can be pressed', () => {
+        for (const sel of ['.kv-today', '.kv-grid .now-time']) {
+            const b = ruleBody(shared, sel);
+            expect([sel, /background: var\(--kv-white\);/.test(b), /border: 1px solid var\(--kv-blue\);/.test(b), /color: var\(--kv-blue\);/.test(b)]).toEqual([sel, true, true, true]);
+        }
+        // Among a month's numbers today is a bold blue number, the same in the date picker as on the Calendar's year (never underlined).
+        for (const [c, sel] of [['kvellDateField', '.day.is-today'], ['kvellSchoolYear', '.day_today']]) {
+            const b = ruleBody(fs.readFileSync(path.join(lwc, c, `${c}.css`), 'utf8'), sel);
+            expect([c, /color: var\(--kv-blue\);/.test(b), /font-weight: 600;/.test(b), /underline/.test(b)]).toEqual([c, true, true, false]);
+        }
+        // The button's padding is on the spacing scale too (it was 8px by 14px).
+        expect(ruleBody(shared, '.kv-button')).toMatch(/padding: var\(--kv-space-2\) var\(--kv-space-3\);/);
     });
 
     test('no screen keeps its own copy of the tabs, the panel head, the quiet button or the shared layouts', () => {
@@ -387,7 +454,7 @@ describe('SHOW-93 SHOW-94 focus and the drawer, from the shared file', () => {
     const body = (selector) => rules.find(([s]) => s.split(/,\s*/).includes(selector))?.[1] ?? '';
     const shadow = (selector) => /box-shadow:\s*([^;]+);/.exec(body(selector))?.[1] ?? '';
 
-    test('SHOW-93 U1 keyboard focus never looks like chosen: a deep blue halo with a white gap, off the edge where a chosen outline sits', () => {
+    test('SHOW-93 SHOW-187 U1 keyboard focus never looks like chosen: a deep blue halo with a white gap, off the edge where a chosen outline sits', () => {
         const ring = /--kv-focus-ring:\s*([^;]+);/.exec(shared)[1];
         expect(ring).toBe('0 0 0 2px var(--kv-white), 0 0 0 5px var(--kv-blue-deep)');
         // Every control takes the halo, not a blue line; the outline stays only as a transparent one for high-contrast mode.
@@ -395,6 +462,10 @@ describe('SHOW-93 SHOW-94 focus and the drawer, from the shared file', () => {
             expect([selector, shadow(selector), /outline: 2px solid transparent;/.test(body(selector))]).toEqual([selector, 'var(--kv-focus-ring)', true]);
         }
         expect(shadow('.kv-row:focus-visible')).toBe('var(--kv-focus-ring-inside)');
+        // SHOW-187: a text box being typed in takes the same halo, never a blue line on its edge.
+        for (const selector of ['.kv-input:focus', '.kv-input:focus-within', '.kv-select:focus', '.kv-textarea:focus']) {
+            expect([selector, shadow(selector), /outline: 2px solid transparent;/.test(body(selector))]).toEqual([selector, 'var(--kv-focus-ring)', true]);
+        }
         // Chosen is the blue tint and a blue line inset on the edge; focus is never that, and chosen keeps it when focused.
         expect([shadow('.kv-selected'), shadow('.kv-focus:focus-visible') === shadow('.kv-selected')]).toEqual(['inset 0 0 0 2px var(--kv-blue)', false]);
         expect(shadow('.kv-selected:focus-visible')).toBe('inset 0 0 0 2px var(--kv-blue), var(--kv-focus-ring)');

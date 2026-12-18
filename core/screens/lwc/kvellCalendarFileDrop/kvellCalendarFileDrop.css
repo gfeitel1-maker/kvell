@@ -116,7 +116,7 @@
 }
 
 .review-title {
-    flex: 1 1 280px;
+    flex: 1 1 var(--kv-side-width);
 }
 
 .review-file {
@@ -176,7 +176,7 @@
 }
 
 .guess {
-    min-width: 220px;
+    min-width: var(--kv-field);
 }
 
 .guess-controls {

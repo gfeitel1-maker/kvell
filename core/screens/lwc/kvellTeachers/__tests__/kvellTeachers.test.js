@@ -1776,7 +1776,7 @@ describe('the editor beside the list (round 1 review)', () => {
         const shared = cssOf('kvellStyles');
         expect(shared).toMatch(/\.kv-split \{[^}]*grid-template-columns: minmax\(0, 1fr\) var\(--kv-panel-width\);/);
         // D151: narrower than 1180px the right column narrows but stays beside the list; 900px and narrower one column.
-        expect(shared).toMatch(/@media \(max-width: 1179\.98px\) \{[^@]*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\) 280px;/);
+        expect(shared).toMatch(/@media \(max-width: 1179\.98px\) \{[^@]*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\) var\(--kv-side-width\);/);
         expect(shared).toMatch(/@media \(max-width: 900px\) \{\s*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\);/);
         expect(shared).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*position: fixed;/);
         const el = render(center());

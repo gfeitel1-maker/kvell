@@ -67,7 +67,7 @@
 }
 
 .filter {
-    max-width: 320px;
+    max-width: var(--kv-field-wide);
 }
 
 .range-row {
@@ -108,7 +108,7 @@
 /* The message as it came, a quiet inner box (kv-box kv-box_quiet): only here (D25). */
 .message {
     margin: 0;
-    max-height: 240px;
+    max-height: var(--kv-list-height);
     overflow: auto;
     font: inherit;
     font-size: var(--kv-text-sm);
@@ -142,7 +142,7 @@
    The note wraps at a set width, so the other columns keep their words whole (a narrow screen scrolls
    the table sideways, .table-wrap). */
 .times .guess {
-    width: 14rem;
+    width: var(--kv-field);
     align-items: flex-start;
     margin: var(--kv-space-1) 0 0;
     font-weight: 400;

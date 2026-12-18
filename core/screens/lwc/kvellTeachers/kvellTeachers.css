@@ -39,7 +39,7 @@
 }
 
 .schedule-head .kv-title {
-    flex: 1 1 8rem;
+    flex: 1 1 var(--kv-field-short);
     min-width: 0;
     overflow-wrap: anywhere;
 }
@@ -47,7 +47,7 @@
 /* Name and Role on one row; email, the checkboxes and their hints each on a row of their own. */
 .fields {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 9rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--kv-field-short));
     gap: var(--kv-space-3);
 }
 
@@ -101,7 +101,7 @@
 }
 
 .block.kv-selected {
-    background-color: var(--kv-blue-tint);
+    background-color: var(--kv-blue-50);
 }
 
 .block-main {
@@ -141,8 +141,9 @@
 }
 .block-saved::before {
     content: '';
-    width: 0.85rem;
-    height: 0.85rem;
+    font-size: var(--kv-text-sm);
+    width: 1em;
+    height: 1em;
     background: currentColor;
     -webkit-mask: var(--kv-icon-tick) center / contain no-repeat;
     mask: var(--kv-icon-tick) center / contain no-repeat;
@@ -211,7 +212,7 @@
 
 .form-fields {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(var(--kv-field-short), 1fr));
     gap: var(--kv-space-3);
 }
 

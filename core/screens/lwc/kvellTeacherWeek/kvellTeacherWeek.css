@@ -90,7 +90,7 @@
 }
 
 .problem {
-    max-width: 22ch;
+    max-width: var(--kv-field);
     color: var(--kv-ink);
 }
 
@@ -183,7 +183,7 @@
 .move-fields {
     display: grid;
     /* Each field as wide as a day or a time needs, never stretched across a wide window. */
-    grid-template-columns: repeat(auto-fit, minmax(140px, 220px));
+    grid-template-columns: repeat(auto-fit, minmax(var(--kv-field-short), var(--kv-field)));
     gap: var(--kv-space-3);
 }
 

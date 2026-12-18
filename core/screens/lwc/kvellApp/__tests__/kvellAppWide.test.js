@@ -231,7 +231,7 @@ describe('SHOW-154 Coverage: the view switch alone in a card, the day\'s links a
         await flush();
         expect(q(el, '[data-panel="day-glance"]')).toBeNull();
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
-        expect(css).toMatch(/\.coverage-page_wide \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) 280px;/);
+        expect(css).toMatch(/\.coverage-page_wide \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) var\(--kv-side-width\);/);
     });
 });
 

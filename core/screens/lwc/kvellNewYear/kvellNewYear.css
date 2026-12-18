@@ -17,7 +17,7 @@
     list-style: none;
     margin: var(--kv-space-2) 0 0;
     padding: 0;
-    columns: 14rem;
+    columns: var(--kv-field);
     column-gap: var(--kv-space-5);
 }
 

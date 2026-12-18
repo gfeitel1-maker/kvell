@@ -209,8 +209,8 @@ describe('daily view', () => {
         const el = render(data({ absences: [absent('t-ben', '09:00', '09:05')] }));
         const short = segs(el, 'r-tod').find((s) => s.tagName === 'BUTTON');
         expect(short.style.height).toBe(`${5 * 1.5}px`);
-        expect(shared).toMatch(/\.kv-grid button\.seg \{\s*z-index: 1;\s*min-height: 6px;\s*overflow: visible;/);
-        expect(shared).toMatch(/\.kv-grid button\.seg::before \{\s*content: '';\s*position: absolute;\s*left: 0;\s*right: 0;\s*top: 50%;\s*height: max\(100%, 24px\);\s*transform: translateY\(-50%\);/);
+        expect(shared).toMatch(/\.kv-grid button\.seg \{\s*z-index: 1;\s*min-height: calc\(1\.5 \* var\(--kv-space-1\)\);\s*overflow: visible;/);
+        expect(shared).toMatch(/\.kv-grid button\.seg::before \{\s*content: '';\s*position: absolute;\s*left: 0;\s*right: 0;\s*top: 50%;\s*height: max\(100%, var\(--kv-target\)\);\s*transform: translateY\(-50%\);/);
         const long = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
         expect(segs(long, 'r-tod').find((s) => s.tagName === 'BUTTON').querySelector('.seg-label').className).toBe('seg-label kv-on-mark');
         const own = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellDailyView.css'), 'utf8');
@@ -607,7 +607,7 @@ describe('SHOW-33 whole columns, snapped, with a cue while more lie to the right
         await flush();
         expect(el.shadowRoot.querySelector('.head').style.gridTemplateColumns).toBe('64px 180px 180px');
         expect(frame().className).toBe('frame kv-scroll-cue kv-scroll-cue_right');
-        expect(shared).toMatch(/\.kv-grid \{[^}]*scroll-snap-type: x mandatory;\s*scroll-padding-left: 64px;/);
+        expect(shared).toMatch(/\.kv-grid \{[^}]*scroll-snap-type: x mandatory;\s*scroll-padding-left: var\(--kv-gutter\);/);
         expect(shared).toMatch(/\.kv-grid \.head > :not\(\.gutter\) \{\s*scroll-snap-align: start;/);
         expect(shared).toMatch(/\.kv-scroll-cue_right::after \{[^}]*linear-gradient\(to left/);
     });

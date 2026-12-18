@@ -44,7 +44,7 @@
 }
 
 .own-fields {
-    min-height: 4rem;
+    min-height: calc(var(--kv-message-height) / 3);
 }
 
 .preview {
