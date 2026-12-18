@@ -136,12 +136,20 @@
     text-decoration: none;
     cursor: pointer;
 }
-:is(button, a[href], [role='button'], [role='link']).kv-card:is(:hover, :focus-visible) {
+/* One that can't be used yet (disabled, as the first setup's cards until the center is saved) never rises. */
+:is(button, a[href], [role='button'], [role='link']).kv-card:not(:disabled, [aria-disabled='true']):is(:hover, :focus-visible) {
     transform: translateY(-1px);
     box-shadow: var(--kv-shadow-lift);
 }
 :is(button, a[href], [role='button'], [role='link']).kv-card:focus-visible {
     box-shadow: var(--kv-focus-ring), var(--kv-shadow-lift);
+}
+/* A chosen card (kv-selected, as the first setup's open card) keeps its outline as it rises. */
+:is(button, a[href], [role='button'], [role='link']).kv-card.kv-selected:not(:disabled, [aria-disabled='true']):hover {
+    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
+}
+:is(button, a[href], [role='button'], [role='link']).kv-card.kv-selected:focus-visible {
+    box-shadow: var(--kv-focus-ring), inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
 }
 
 /* D45: main actions solid blue with white text; secondary white with a thin blue outline. */
@@ -1020,7 +1028,7 @@ input[type='radio'] {
         transition: none;
     }
     /* A card or button that lifts keeps its shadow but doesn't move (the card's own selector, so it wins). */
-    :is(button, a[href], [role='button'], [role='link']).kv-card:is(:hover, :focus-visible),
+    :is(button, a[href], [role='button'], [role='link']).kv-card:not(:disabled, [aria-disabled='true']):is(:hover, :focus-visible),
     .kv-button:hover {
         transform: none;
     }

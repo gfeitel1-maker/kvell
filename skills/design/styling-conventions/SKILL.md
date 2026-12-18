@@ -76,8 +76,7 @@ Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for any
 | `--kv-font` | -apple-system, 'Segoe UI', system-ui, sans-serif | Set once on `:host`. Controls use `font: inherit`. |
 | `--kv-motion` | 160ms cubic-bezier(0.2,0.8,0.2,1) | Every routine transition: hover, colour, lift, `kv-enter`. |
 | `--kv-motion-panel` | 220ms, same curve | A panel, drawer or in-place expansion opening (`kv-drawer`, `.expand`'s `grow`). |
-| `--kv-motion-dissolve` | 600ms ease | The first setup's box fading away to setup beneath it (D190, SETUP-171). |
-| `--kv-motion-sway` | 4s, ease-in-out | The nap's moon on the board swaying back and forth (D182, D184); `animation: none` for reduced motion. |
+| `--kv-motion-sway`, `--kv-motion-dissolve` | 4s, ease-in-out; 600ms ease | The nap's moon on the board swaying back and forth (D182, D184; `animation: none` for reduced motion); the first setup's box fading away to setup beneath it (D190, SETUP-171). |
 | `--kv-focus-ring`, `--kv-focus-ring-inside` | 2px white gap, then deep blue to 5px | The keyboard focus ring (`kv-focus`); `-inside` for rows a card would clip (SHOW-93). |
 | `--kv-scrim` | the ink at a third | What an open drawer covers below 1180px (SHOW-94). |
 | `--kv-icon-warning`, `--kv-icon-tick` | drawn shapes (SVG masks) | The warning and tick icons, painted in the words' colour; never a text symbol. |
