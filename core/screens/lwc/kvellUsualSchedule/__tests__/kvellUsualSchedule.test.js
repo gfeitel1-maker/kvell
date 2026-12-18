@@ -357,6 +357,10 @@ describe('TEACH-68 TEACH-69 R45 blocks in some weeks of the center\'s cycle (D19
         ] } });
         // Copying week 2: the week 1 block is taken off (ended yesterday) and the week 2 one, not started yet, made every week in place.
         expect(plan({ action: 'copyWeek', teacherId: 't-ana', week: 2 }, cycled()).change.changes).toEqual([ended('m1'), save({ id: 'w2', weeks: [] })]);
+        // A block naming every week of the cycle is already every week's: nothing to send.
+        const named = { ...center(), center: { ...center().center, cycleWeeks: 2 } };
+        named.usualBlocks = named.usualBlocks.map((b) => (b.id === 'm1' ? { ...b, weeks: [1, 2] } : b));
+        expect(plan({ action: 'copyWeek', teacherId: 't-ana', week: 1 }, named)).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
         // Nothing in some weeks only: nothing to send.
         expect(plan({ action: 'copyWeek', teacherId: 't-ana', week: 1 }, { ...center(), center: { ...center().center, cycleWeeks: 2 } })).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
         // A week the cycle doesn't have, or a center that repeats every week: refused.

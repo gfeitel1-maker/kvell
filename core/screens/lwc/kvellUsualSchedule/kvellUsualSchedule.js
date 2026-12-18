@@ -406,7 +406,9 @@ function planCopyFirstDay(data, today, teacherId, when = 'from today on') {
 function planCopyWeek(data, today, teacherId, week, when = 'from today on') {
     const cycle = cycleWeeks(data?.center);
     if (cycle <= 1 || !(Number.isInteger(week) && week >= 1 && week <= cycle)) return { ok: false, why: 'Choose a week of the cycle first.', errors: {} };
-    const some = currentBlocks(data, teacherId, today).filter((b) => repeatOf(b) === 'weekly' && weeksOf(b).length);
+    // A block naming every week of the cycle is already every week's.
+    const everyWeek = (/** @type {UsualBlock} */ b) => Array.from({ length: cycle }, (_, i) => i + 1).every((w) => weeksOf(b).includes(w));
+    const some = currentBlocks(data, teacherId, today).filter((b) => repeatOf(b) === 'weekly' && weeksOf(b).length && !everyWeek(b));
     if (!some.length) return NOTHING;
     const created = [];
     const changed = [];

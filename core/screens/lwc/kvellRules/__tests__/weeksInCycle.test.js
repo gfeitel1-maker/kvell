@@ -57,6 +57,8 @@ describe('R45 weeks in a cycle', () => {
         // A week the cycle doesn't have: the block never applies.
         expect(blockAppliesOn({ ...oddWeek, weeks: [1, 3] }, MONDAY, cycle)).toBe(false);
         expect(blockAppliesOn({ ...oddWeek, weeks: ['x'] }, MONDAY, cycle)).toBe(false);
+        // Only plain digits are a week, as every keeper reads them.
+        expect(['1', ' 1 ', '01', '1.0', '+1', '1e0'].map((w) => blockAppliesOn({ ...oddWeek, weeks: w }, MONDAY, cycle))).toEqual([true, true, true, false, false, false]);
         // A block on chosen dates isn't read by its weeks.
         expect(blockAppliesOn({ ...oddWeek, weekday: null, repeats: 'dates', dates: [NEXT_MONDAY] }, NEXT_MONDAY, cycle)).toBe(true);
     });
@@ -67,7 +69,14 @@ describe('R45 weeks in a cycle', () => {
         expect(blocksMeet(a, { ...b, weeks: [1, 2] }, cycle)).toBe(true);
         expect(blocksMeet(a, { ...b, weeks: [] }, cycle)).toBe(true);
         // Without the center the weeks aren't read: they meet every week.
-        expect(blocksMeet(a, b)).toBe(true);
+        expect(blocksMeet(a, b)).toBe(true);        // A block on chosen dates meets a weekly one only on a date in one of its weeks.
+        const dated = { ...b, weekday: null, weeks: [], repeats: 'dates', dates: [NEXT_MONDAY] };
+        expect(blocksMeet(a, dated, cycle)).toBe(false);
+        expect(blocksMeet(a, { ...dated, dates: [NEXT_MONDAY, '2026-12-21'] }, cycle)).toBe(true);
+        // Two blocks in week 1 that are both live only from a week-2 Monday still meet, a week on.
+        expect(blocksMeet({ ...a, effectiveFrom: NEXT_MONDAY }, { ...b, weeks: [1], effectiveFrom: NEXT_MONDAY }, cycle)).toBe(true);
+        // ... but not when one of them ends before the next week 1.
+        expect(blocksMeet({ ...a, effectiveFrom: NEXT_MONDAY, effectiveUntil: '2026-12-18' }, { ...b, weeks: [1], effectiveFrom: NEXT_MONDAY }, cycle)).toBe(false);
     });
 
     test('R45 R36 a block\'s weeks are part of how it repeats, in order, each once', () => {

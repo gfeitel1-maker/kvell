@@ -1,5 +1,5 @@
 // @ts-check
-import { planDay, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability, activeOn, weekOfCycle } from 'c/kvellRules';
+import { planDay, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability, activeOn, weekOfCycle, cycleWeeks } from 'c/kvellRules';
 import { word, aWord } from 'c/kvellWords';
 import { toTeacher } from 'c/kvellWhere';
 import { isHeld } from 'c/coverageHeld';
@@ -180,15 +180,17 @@ export function touchedBy(change, before, today) {
         const days = (d) => (d?.date ? [d.date, ...specialDayDates(/** @type {import('kvell/types').SpecialDay} */ (d), today, addDays(today, USUAL_DAYS - 1))] : []);
         return [...new Set([...days(was), ...days(now && { ...was, ...now })])].map((date) => ({ teacherId: null, date }));
     }
-    // MSG-64 (D197, R45): the center's cycle changed, or a week numbered on the calendar, may move anyone on
-    // each day in the coming week whose week of the cycle it changes.
+    // MSG-64 (D197, R45): a week numbered on the calendar may move anyone on each day in the coming week whose
+    // week of the cycle it changes; the cycle's length changed may move anyone on any day (a block in a week
+    // the shorter cycle doesn't have stops counting even where the week's number stays).
     if (kind === 'center' && now && ('cycleWeeks' in now || 'weekMarks' in now)) {
         const was = before?.center ?? null;
-        const after = { ...was, ...now };
+        const after = /** @type {Center} */ ({ ...was, ...now });
+        const resized = cycleWeeks(was) !== cycleWeeks(after);
         const out = [];
         for (let i = 0; i < USUAL_DAYS; i++) {
             const date = addDays(today, i);
-            if (weekOfCycle(was, date) !== weekOfCycle(/** @type {Center} */ (after), date)) out.push({ teacherId: null, date });
+            if (resized || weekOfCycle(was, date) !== weekOfCycle(after, date)) out.push({ teacherId: null, date });
         }
         return out;
     }

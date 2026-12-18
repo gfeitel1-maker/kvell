@@ -142,11 +142,15 @@ pub fn weeks_of(block: &Value) -> Vec<Value> {
     split_dates(&block.get("weeks"))
         .into_iter()
         .map(|w| match &w {
-            Value::String(s) => s
-                .trim()
-                .parse::<f64>()
-                .map(Value::Number)
-                .unwrap_or(w.clone()),
+            // Only plain digits are a week, as every keeper reads them ("1.0" or "+1" are not).
+            Value::String(s)
+                if !s.trim().is_empty() && s.trim().bytes().all(|c| c.is_ascii_digit()) =>
+            {
+                s.trim()
+                    .parse::<f64>()
+                    .map(Value::Number)
+                    .unwrap_or(w.clone())
+            }
             _ => w,
         })
         .collect()
@@ -234,11 +238,6 @@ pub fn usual_block_refusal(block: &Value) -> Answer<Option<&'static str>> {
 /// and, by its repeat, every week on its weekday or on its chosen dates only. A block that can never
 /// apply applies on no date. Its kind isn't read. With the center (R45), a block in certain weeks
 /// applies only in those weeks of its cycle; without it, the weeks aren't read.
-pub fn block_applies_on(block: &Value, date: &Value) -> Answer<bool> {
-    block_applies_in(block, date, &Value::Undefined)
-}
-
-/// block_applies_on, the center's cycle read (R45) when a center is given.
 pub fn block_applies_in(block: &Value, date: &Value, center: &Value) -> Answer<bool> {
     if !block.truthy() || !is_date(date) || usual_block_refusal(block)?.is_some() {
         return Ok(false);
@@ -252,7 +251,7 @@ pub fn block_applies_in(block: &Value, date: &Value, center: &Value) -> Answer<b
     )
 }
 
-/// block_applies_on for a block already known to be usable, the date's weekday known.
+/// block_applies_in for a block already known to be usable, the date's weekday known.
 pub fn repeats_onto(block: &Value, date: &Value, weekday: i32) -> bool {
     let (from, until) = (block.get("effectiveFrom"), block.get("effectiveUntil"));
     if from.truthy() && date.lt(&from) {
@@ -333,7 +332,7 @@ pub fn blocks_meet_in(a: &Value, b: &Value, center: &Value) -> Answer<bool> {
     }
     if let Some(chosen) = [a, b].into_iter().find(|x| repeat_of(x).is("dates")) {
         for d in dates_of(chosen) {
-            if block_applies_on(a, &d)? && block_applies_on(b, &d)? {
+            if block_applies_in(a, &d, center)? && block_applies_in(b, &d, center)? {
                 return Ok(true);
             }
         }
@@ -350,11 +349,16 @@ pub fn blocks_meet_in(a: &Value, b: &Value, center: &Value) -> Answer<bool> {
     let starts = sort_as_text(&starts);
     let first = starts.last().cloned().unwrap_or_else(|| text("2001-01-01"));
     let day = day.as_number().unwrap_or(f64::NAN) as i64;
-    let date = Value::from(add_days(
-        &first,
-        (day - i64::from(weekday_of(&first)?) + 7) % 7,
-    )?);
-    Ok(block_applies_on(a, &date)? && block_applies_on(b, &date)?)
+    let date = add_days(&first, (day - i64::from(weekday_of(&first)?) + 7) % 7)?;
+    // R45: the first such date both are live, and each of the next weeks of one cycle, so a week both
+    // are in is found even when it isn't the first (each block's own dates still decide).
+    for k in 0..i64::from(weeks) {
+        let d = Value::from(add_days(&text(&date), 7 * k)?);
+        if block_applies_in(a, &d, center)? && block_applies_in(b, &d, center)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// R37 (D154): a usual block of kind "available": when a teacher can be called in. It places nobody.

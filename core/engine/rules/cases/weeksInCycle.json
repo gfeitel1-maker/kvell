@@ -1099,6 +1099,192 @@
      "teacherId": "t-ana",
      "kind": "room",
      "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "1"
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": " 1 "
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "01"
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "1.0"
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "+1"
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "1e0"
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
      "weekday": null,
      "start": "07:00",
      "end": "18:00",
@@ -1284,6 +1470,192 @@
     }
    ],
    "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": null,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [],
+     "repeats": "dates",
+     "dates": [
+      "2026-12-14"
+     ]
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": null,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [],
+     "repeats": "dates",
+     "dates": [
+      "2026-12-14",
+      "2026-12-21"
+     ]
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ],
+     "effectiveFrom": "2026-12-14"
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ],
+     "effectiveFrom": "2026-12-14"
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ],
+     "effectiveFrom": "2026-12-14",
+     "effectiveUntil": "2026-12-18"
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ],
+     "effectiveFrom": "2026-12-14"
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
   },
   {
    "name": "R45 weeks in a cycle R45 R36 a block's weeks are part of how it repeats, in order, each once",

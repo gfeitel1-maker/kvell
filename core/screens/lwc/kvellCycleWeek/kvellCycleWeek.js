@@ -101,9 +101,17 @@ export default class KvellCycleWeek extends LightningElement {
         const monday = this.monday;
         const center = this.data?.center;
         if (week !== this.week && center?.id) {
+            // A mark whose date isn't a date (typed in Salesforce) is kept as it is; the rules skip it.
+            const mondayOf = (/** @type {string} */ d) => {
+                try {
+                    return addDays(d, 1 - weekdayOf(d));
+                } catch {
+                    return null;
+                }
+            };
             /** @type {WeekMark[]} */
-            const weekMarks = [...(center.weekMarks ?? []).filter((m) => addDays(m.date, 1 - weekdayOf(m.date)) !== monday), { date: monday, week }]
-                .sort((a, b) => a.date.localeCompare(b.date));
+            const weekMarks = [...(center.weekMarks ?? []).filter((m) => mondayOf(m.date) !== monday), { date: monday, week }]
+                .sort((a, b) => String(a.date).localeCompare(String(b.date)));
             this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'center', record: { id: center.id, weekMarks } } } }));
         }
         this.close();

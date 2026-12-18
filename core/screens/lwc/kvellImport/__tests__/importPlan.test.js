@@ -929,7 +929,9 @@ describe('IMPORT-37 how a row repeats, and availability (D154, D163)', () => {
             'Usual week': [
                 WEEKS,
                 ['Ana Example', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', '', '', '1'],
-                ['Ben Sample', 'Tue', 'Room', 'Toddlers', '08:00', '12:00', '', '', 'Week 1 and 2'],
+                // As a block's row says them on Teachers.
+                ['Ben Sample', 'Tue', 'Room', 'Toddlers', '08:00', '12:00', '', '', 'Weeks 1 and 2'],
+                ['Ben Sample', 'Thu', 'Room', 'Toddlers', '08:00', '12:00', '', '', 'Week 2'],
                 ['Cara Float', 'Wed', 'Room', 'Toddlers', '08:00', '12:00', '', '', '3'],
                 ['Dov Test', null, 'Room', 'Pre-K', '13:00', '15:00', 'On chosen dates', '12/22/2026', '2']
             ]
@@ -937,11 +939,12 @@ describe('IMPORT-37 how a row repeats, and availability (D154, D163)', () => {
         expect(blocks(p).map((b) => [b.teacher.id, b.weekday, b.weeks])).toEqual([
             ['t-ana', 1, [1]],
             ['t-ben', 2, undefined],
+            ['t-ben', 4, [2]],
             ['t-dov', null, undefined]
         ]);
         expect(texts(section(p, 'usualWeek').problems)).toEqual([
-            'Row 4: Weeks "3" can\'t be read: write weeks from 1 to 2, such as 1, 3. The row was left out.',
-            'Row 5: Weeks aren\'t read for a block on chosen dates, so Kvell left out "2".'
+            'Row 5: Weeks "3" can\'t be read: write weeks from 1 to 2, such as 1, 3. The row was left out.',
+            'Row 6: Weeks aren\'t read for a block on chosen dates, so Kvell left out "2".'
         ]);
         expect(texts(section(p, 'usualWeek').adds)[0]).toBe("Row 2: add Ana Example's Monday, Toddlers 8:00 AM to 12:00 PM, in week 1.");
         // While the center repeats every week, Weeks would make the row every week: it is left out, and what to do said.

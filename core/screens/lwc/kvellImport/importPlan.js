@@ -1228,7 +1228,7 @@ function weeksOfRow(ctx, r) {
         problem(r.section, r.row, `Weeks ("${t}") are read only when schedules repeat over several weeks. Choose how many in Setup, The center, then import again. The row was left out.`);
         return null;
     }
-    const parts = t.split(/\s*(?:,|;|&|\band\b|\s)\s*/i).map((x) => x.replace(/^week\s*/i, '').trim()).filter(Boolean);
+    const parts = t.split(/\s*(?:,|;|&|\band\b|\s)\s*/i).map((x) => x.replace(/^weeks?\s*/i, '').trim()).filter(Boolean);
     const bad = parts.filter((x) => !/^\d+$/.test(x) || Number(x) < 1 || Number(x) > cycle);
     if (bad.length || !parts.length) {
         problem(r.section, r.row, `Weeks "${t}" can't be read: write weeks from 1 to ${cycle}, such as 1, 3. The row was left out.`);

@@ -381,7 +381,7 @@ describe('R36 R45: the keeper\'s own test of whether a usual block repeats onto 
     // R45 (D197): blocks in certain weeks, with their center's cycle as Salesforce holds it.
     const weekBlocks = [
         { Weekday__c: 'Tuesday', Weeks__c: '1' }, { Weekday__c: 'Tuesday', Weeks__c: '2, 3' }, { Weekday__c: 'Tuesday', Weeks__c: 'x' },
-        { Weekday__c: 'Tuesday', Weeks__c: '' }, { Repeats__c: 'On Chosen Dates', Dates__c: '2026-12-15', Weeks__c: '1' }
+        { Weekday__c: 'Tuesday', Weeks__c: '' }, { Weekday__c: 'Tuesday', Weeks__c: '1.0' }, { Weekday__c: 'Tuesday', Weeks__c: ' 01, +2' }, { Repeats__c: 'On Chosen Dates', Dates__c: '2026-12-15', Weeks__c: '1' }
     ].map(ruleBlock);
     const centers = [null, { Cycle_Weeks__c: 2, Week_Marks__c: '2026-12-09:1' }, { Cycle_Weeks__c: 3 }, { Cycle_Weeks__c: '2', Week_Marks__c: '2026-12-14:2, bad, 2026-12-21:4' }, { Cycle_Weeks__c: 2.5 }].map(ruleCenter);
     const cycled = weekBlocks.flatMap((b) => centers.flatMap((c) => days.map((d) => [b, d, c])));

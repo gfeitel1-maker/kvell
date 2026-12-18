@@ -44,6 +44,11 @@ describe('MSG-64 R45 renumbering the weeks drafts the messages of the days it ch
         // Numbering next week week 1 (it was week 2): next week's days change, this week's don't.
         const renumbered = days({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', weekMarks: [{ date: MONDAY, week: 1 }, { date: '2026-12-14', week: 1 }] } }, cycled);
         expect(renumbered).toEqual([[null, '2026-12-14'], [null, '2026-12-15'], [null, '2026-12-16']]);
+        // From 4 weeks to 2, this week staying week 1: every coming day, since a block in week 3 stops counting.
+        const four = { ...cycled, center: { ...cycled.center, cycleWeeks: 4 } };
+        expect(days({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', cycleWeeks: 2 } }, four)).toHaveLength(7);
+        // The same cycle sent again, with no week changed: nothing.
+        expect(days({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', cycleWeeks: 2 } }, cycled)).toEqual([]);
         expect(days({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', name: 'Elm' } }, cycled)).toEqual([]);
     });
 
