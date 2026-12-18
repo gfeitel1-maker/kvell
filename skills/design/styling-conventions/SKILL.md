@@ -38,7 +38,7 @@ All tokens are defined on `:host` at the top of kvellStyles.css. There are no ot
 | `--kv-muted` | #6b6862 | Secondary text, labels, placeholders, disabled button text, tab words when not chosen. AA on white, on grey and on the well. |
 | `--kv-line` | #dcd9d2 | Card borders, input borders, table head rule, hour lines, list-head rules. |
 | `--kv-line-faint` | #ecebe6 | Lines between rows, half-hour lines, column separators, time away (`kv-mark-away`). |
-| `--kv-blue-tint` | rgba(47,93,138,0.1) | The chosen fill (`kv-selected`), nav or section chosen, `kv-mark-cover`, `kv-mark-nolead` fill, the problem tag fill, the alert hatch. |
+| `--kv-blue-tint` | rgba(47,93,138,0.1) | `kv-mark-cover`, the `kv-mark-nolead` fill, the alert hatch; never a chosen fill (that is `--kv-blue-50`, SHOW-187). |
 | `--kv-blue-wash` | rgba(47,93,138,0.3) | The stripes of `kv-mark-under` outside the grid (home marks, calendar). |
 | `--kv-blue-50` | blue 8% into white (about #eef2f6) | The one chosen fill (SHOW-187): `kv-selected` (rows, nav, sections, blocks, table rows, a chosen location, a day), the chosen grid stretch, a chosen chip, the problem tag fill. |
 | `--kv-blue-100` | blue 16% into white (about #dee5ec) | The covered part of a room's day strip. |
@@ -130,7 +130,7 @@ Never put a card inside a card. For an inner grouping inside a card, use a borde
 ### Buttons (D45)
 | Class | Look | When |
 |---|---|---|
-| `kv-button` | solid blue, white words, 600, padding 8px 12px (`--kv-space-2` `--kv-space-3`, the same as a field's, so a button and a box beside it are one height), 8px corners, lifts on hover | the one main action of a card or panel (Save, Accept, Send, Make inactive, the yes of an ask-first) |
+| `kv-button` | solid blue, white words, 600, padding 8px 12px (`--kv-space-2` `--kv-space-3`, on the spacing scale, SHOW-187), 8px corners, lifts on hover | the one main action of a card or panel (Save, Accept, Send, Make inactive, the yes of an ask-first) |
 | `kv-button kv-button_secondary` | white, blue outline and words | every other action (Add, Cancel, Change, Choose a file, Close) |
 | `+ kv-button_small` | padding 4px 8px, `--kv-text-sm` | actions inside a row, a table cell, a panel head (Close), and toggles |
 | `kv-button kv-button_text` | blue words, no outline, no fill, underline on hover, at least 24px tall | a quiet action in a row: Remove, Don't send, "Add to Monday" |
