@@ -490,8 +490,7 @@ export default class KvellToSend extends LightningElement {
         return this.drafts.length > 0;
     }
 
-    /** The card's title, with the count beside it: "Waiting · 2". */
-    /** The list's name ("Waiting · 4"), as its head shows it. */
+    /** The list's name ("Waiting · 4"), as its head shows it (the section's label). */
     get listTitle() {
         const n = this.drafts.length;
         return n ? `Waiting · ${n}` : 'Waiting';
