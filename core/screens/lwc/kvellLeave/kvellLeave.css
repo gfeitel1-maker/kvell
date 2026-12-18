@@ -116,10 +116,6 @@
     overflow-wrap: anywhere;
 }
 
-.message-input {
-    min-height: 160px;
-}
-
 /* What a request asks for: a group of fields in an inner box (kv-fieldset kv-box). */
 .fields {
     gap: var(--kv-space-3);

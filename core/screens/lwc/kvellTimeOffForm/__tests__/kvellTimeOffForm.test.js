@@ -248,7 +248,7 @@ describe('FORM-4 the page checks each field and shows what to fix', () => {
         [{ wholeDay: false, start: '09:00', end: '' }, 'times', 'Enter both times, on a 5-minute mark, or choose whole day.'],
         [{ wholeDay: false, start: '09:02', end: '10:00' }, 'times', 'Enter both times, on a 5-minute mark, or choose whole day.'],
         [{ wholeDay: false, start: '10:00', end: '10:00' }, 'times', 'The end time must be after the start time.'],
-        [{ note: 'n'.repeat(1001) }, 'note', 'Keep the note to 1000 characters.']
+        [{ note: 'n'.repeat(1001) }, 'note', 'Use 1000 characters or fewer.']
     ])('checkForm %j', (change, field, message) => {
         const ok = { email: 'pat@example.invalid', kind: 'sick', firstDay: '2026-12-09', lastDay: '', wholeDay: true, start: '', end: '', note: '' };
         expect(checkForm(ok, TODAY)).toEqual({});

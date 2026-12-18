@@ -67,7 +67,7 @@ describe('checks before saving', () => {
         expect(checkRoom(room()).record).toEqual({ name: 'Garden', displayOrder: null, childCount: 4, napStart: null, napEnd: null, active: true, ageGroupIds: [] });
         expect(checkRoom(room({ id: 'r1', napStart: '12:00', napEnd: '12:05' })).record).toMatchObject({ id: 'r1', napStart: '12:00', napEnd: '12:05' });
         expect(checkRoom(room({ name: undefined, napStart: '9am', napEnd: '24:00' })).errors).toEqual({
-            name: 'Enter a name.', napStart: "Nap start isn't a time.", napEnd: "Nap end isn't a time."
+            name: 'Give the room a name.', napStart: "Nap start isn't a time.", napEnd: "Nap end isn't a time."
         });
         expect(checkRoom(room({ napStart: '12:00', napEnd: '11:55' }), { nap: 'rest' }).errors).toEqual({ napEnd: 'Rest end must be after rest start.' });
         expect(checkRoom(room({ napEnd: '12:01' })).errors).toEqual({ napEnd: 'Nap end must be on a 5-minute mark (for example 12:30 or 12:35).' });
@@ -77,7 +77,7 @@ describe('checks before saving', () => {
     test('ROOMS-5 an age group passes with its figures, or fails in words', () => {
         expect(checkAgeGroup({ id: 'g', name: ' Twos ', childrenPerTeacher: '8', napChildrenPerTeacher: '' }).record).toEqual({ id: 'g', name: 'Twos', childrenPerTeacher: 8, napChildrenPerTeacher: null });
         expect(checkAgeGroup({ name: '', childrenPerTeacher: 'x', napChildrenPerTeacher: '2.5' }, { teacher: 'educator', nap: 'rest' }).errors).toEqual({
-            name: 'Enter a name.',
+            name: 'Give the age group a name.',
             childrenPerTeacher: 'Children per educator must be a whole number from 1 to 999.',
             napChildrenPerTeacher: 'Rest children per educator must be a whole number from 1 to 999, or blank.'
         });

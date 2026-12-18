@@ -79,7 +79,7 @@ describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup
         }
         await type(el, `${'k'.repeat(250)}@a.invalid`);
         await save(el);
-        expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[1]).toBe('Keep the email address to 255 characters.');
+        expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[1]).toBe('Use 255 characters or fewer.');
         await type(el, '');
         expect(described(el, $(el, 'input[data-field="kvellEmail"]'))).toHaveLength(1);
         await save(el);

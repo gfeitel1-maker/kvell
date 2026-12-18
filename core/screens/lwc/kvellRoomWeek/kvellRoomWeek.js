@@ -95,6 +95,11 @@ export default class KvellRoomWeek extends LightningElement {
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
     }
 
+    /** The room's facts and Change, once the room is found (else a note says it is missing). */
+    get showWho() {
+        return Boolean(this.view.header) && !this.view.missing;
+    }
+
     /** This week is shown: "This week" is shown chosen (pressed, shaded with a full outline), never faded, as the grid's Today is. */
     get thisWeekShown() {
         return String(this.input.weeks === 0);

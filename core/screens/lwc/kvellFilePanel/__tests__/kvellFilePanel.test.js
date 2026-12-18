@@ -119,7 +119,7 @@ describe('FILE-9 opening a Kvell file', () => {
         };
         type('  ');
         await press(el, 'open-file');
-        expect([text(el, '.kv-error'), name.getAttribute('aria-invalid'), sent]).toEqual(['Type a name.', 'true', []]);
+        expect([text(el, '.kv-error'), name.getAttribute('aria-invalid'), sent]).toEqual(['Give the location a name.', 'true', []]);
         // SHOW-178: a location's name holds 80 characters, an emoji counted as two.
         type('\u{1F331}'.repeat(41));
         await press(el, 'open-file');

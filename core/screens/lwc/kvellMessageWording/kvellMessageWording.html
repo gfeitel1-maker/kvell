@@ -51,7 +51,7 @@
                 <span class="chips-label" id="wording-chips">{chipsLabel}</span>
                 <div class="chips" role="group" aria-labelledby="wording-chips">
                     <template for:each={chips} for:item="chip">
-                        <button key={chip.key} type="button" class="kv-chip" data-token={chip.token} aria-label={chip.aria} onclick={putField}>{chip.label}</button>
+                        <button key={chip.key} type="button" class="kv-button kv-button_secondary kv-button_small kv-focus" data-token={chip.token} aria-label={chip.aria} onclick={putField}>{chip.label}</button>
                     </template>
                 </div>
             </div>
@@ -65,7 +65,7 @@
 
             <div class="kv-field">
                 <label for="wording-body">Text (required)</label>
-                <textarea id="wording-body" class="kv-textarea body" rows="10" data-field="body" aria-required="true"
+                <textarea id="wording-body" class="kv-textarea kv-textarea_message body" rows="10" data-field="body" aria-required="true"
                     aria-invalid={bodyField.invalid} aria-describedby={bodyField.describedBy} oninput={edit} onchange={finishField} onfocusout={noteCaret}></textarea>
                 <span lwc:if={bodyField.error} id={bodyField.errorId} class="kv-error" data-error="body">{bodyField.error}</span>
             </div>

@@ -571,7 +571,7 @@ describe('SHOW-31 quiet until it matters, in the calendar\'s white (D80, D81)', 
         expect(strip('r-pre').getAttribute('aria-label')).toBe("Pre-K, whole day: Short 1:00 PM to 1:30 PM.");
         expect([...strip('r-pre').children].map((p) => p.className)).toEqual(['kv-strip-under', 'kv-strip-closed']);
         const calm = render(data());
-        expect(calm.shadowRoot.querySelector('.kv-strip').getAttribute('aria-label')).toBe("Toddlers, whole day: Covered all day.");
+        expect(calm.shadowRoot.querySelector('.kv-strip').getAttribute('aria-label')).toBe("Toddlers, whole day: Fully staffed all day.");
     });
 
     test('on today a line marks now across the rooms, with the time in the gutter in place of the hour label it would cover', async () => {

@@ -245,7 +245,7 @@ export default class KvellFilePanel extends LightningElement {
         if (this.busyNow) return;
         const name = this.name.trim();
         // SHOW-178: a location's name holds 80 characters, counted as Salesforce counts.
-        this.nameError = !name ? 'Type a name.' : lengthOf(name) > 80 ? 'Use 80 characters or fewer.' : '';
+        this.nameError = !name ? `Give the ${word('location', this.words)} a name.` : lengthOf(name) > 80 ? 'Use 80 characters or fewer.' : '';
         if (this.nameError) {
             // The template is this component's shadow root; the name box is an input, when shown.
             /** @type {HTMLInputElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('input.kv-input'))?.focus();

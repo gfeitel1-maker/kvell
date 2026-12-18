@@ -419,9 +419,9 @@ describe('a teacher\'s details', () => {
         await type(el, '[data-field="mobile"]', '5'.repeat(41));
         expect(saved).not.toHaveBeenCalled();
         const errorOf = (input) => [input.getAttribute('aria-invalid'), $(el, `[id="${input.getAttribute('aria-describedby')}"]`).textContent];
-        expect(errorOf(name)).toEqual(['true', 'Keep the name to 80 characters.']);
-        expect(errorOf(email)).toEqual(['true', 'Keep the email address to 80 characters.']);
-        expect(errorOf(mobile)).toEqual(['true', 'Keep the mobile number to 40 characters.']);
+        expect(errorOf(name)).toEqual(['true', 'Use 80 characters or fewer.']);
+        expect(errorOf(email)).toEqual(['true', 'Use 80 characters or fewer.']);
+        expect(errorOf(mobile)).toEqual(['true', 'Use 40 characters or fewer.']);
         expect($(el, '[data-panel="details"] [role="alert"]').textContent).toBe('3 things to fix before saving.');
         await type(el, '[data-field="name"]', `  ${'N'.repeat(80)}  `);
         await type(el, '[data-field="email"]', `${'e'.repeat(68)}@example.org`);

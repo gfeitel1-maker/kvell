@@ -302,7 +302,7 @@ export default class KvellCoverPanel extends LightningElement {
         const note = (this.fineDraft.note ?? '').trim();
         // SHOW-178: the mark's note holds 255 characters, counted as Salesforce counts.
         if (lengthOf(note) > 255) {
-            this.fineError = 'Keep the note to 255 characters.';
+            this.fineError = 'Use 255 characters or fewer.';
             this.focusNext = '[data-fine-field="note"]';
             return;
         }

@@ -93,7 +93,7 @@ describe('MSG-44 Kvell\'s drafts start from the center\'s wording, its fill-in f
         expect(oneLine('x'.repeat(300))).toHaveLength(255);
         // SHOW-178: a fill-in box in Write a message takes 200 characters, an emoji counted as two.
         const writing = (value) => checkWriting({ subject: 'Trip', body: 'Bring {Item}.', teacherIds: ['t1'], date: '', values: { Item: value } })['field:Item'];
-        expect([writing('\u{1F331}'.repeat(100)), writing('\u{1F331}'.repeat(101))]).toEqual([undefined, 'Keep Item to 200 characters.']);
+        expect([writing('\u{1F331}'.repeat(100)), writing('\u{1F331}'.repeat(101))]).toEqual([undefined, 'Use 200 characters or fewer.']);
         // SHOW-178: counted as Salesforce counts, and never cut through an emoji.
         expect(oneLine('\u{1F331}'.repeat(300))).toBe(`${'\u{1F331}'.repeat(127)}…`);
         // Defensive: a wording saved before this check still never makes a draft Salesforce refuses.
@@ -119,7 +119,7 @@ describe('MSG-46 MSG-47 a ready-made message: a name not another\'s, its own fie
     test('its own fields: one per line, each once, up to 10 and 40 characters, no braces, not one of Kvell\'s', () => {
         expect(ownFields(' Meeting time \n\nmeeting  time\nRoom')).toEqual(['Meeting time', 'Room']);
         expect(fieldsProblem(Array.from({ length: 11 }, (_, i) => `F${i}`).join('\n'))).toBe('Up to 10 fill-in fields.');
-        expect(fieldsProblem('x'.repeat(41))).toBe('Keep each fill-in field to 40 characters.');
+        expect(fieldsProblem('x'.repeat(41))).toBe('Use 40 characters or fewer in each fill-in field.');
         expect(fieldsProblem('{Time}')).toBe("Write a field's name without { and }: Time.");
         expect(fieldsProblem('day')).toBe('day is already a fill-in field.');
         expect(fieldsProblem('Where they are')).toBe("Where they are is already in use. Choose another name.");

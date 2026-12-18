@@ -196,6 +196,57 @@ test('SHOW-182 the same job, the same button and word: Try again, Cancel and Cha
     expect(wrong).toEqual([]);
 });
 
+test('SHOW-183 the same state in the same words: Fully staffed, "No … yet.", "Give the … a name.", "Use N characters or fewer."', () => {
+    const retired = /['"`](All covered|Covered all day|None yet\.|Enter a name\.|Type a name\.|A name can be at most)/g;
+    // Any too-long message in another form ("Keep the note to 255 characters.", "Keep each … to …"): every
+    // string saying "characters." must be "Use N characters or fewer." (with " in each …" at most).
+    const tooLong = /['"`]([^'"`\n]*\bcharacters\b[^'"`\n]*\.)['"`]/g;
+    const fine = /^(?:Use (?:\$\{[\w.]+\}|\d+) characters or fewer(?: in each [\w -]+)?\.| characters or fewer\.)$/;
+    const wrong = [];
+    let said = 0;
+    const apex = path.join(__dirname, '..', 'salesforce', 'force-app', 'main', 'default', 'classes');
+    const files = [
+        ...fs.readdirSync(lwc).flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(lwc, dir, f))),
+        ...fs.readdirSync(apex).filter((f) => f.endsWith('.cls') && !f.endsWith('Test.cls')).map((f) => path.join(apex, f))
+    ];
+    for (const file of files) {
+        const code = fs.readFileSync(file, 'utf8');
+        const where = path.relative(path.join(__dirname, '..'), file);
+        for (const m of code.matchAll(retired)) wrong.push(`${where}: ${m[1]}`);
+        for (const m of code.matchAll(/\bKeep\b[^'"`\n]*\bto\b[^'"`\n]*\bcharacters\b/g)) wrong.push(`${where}: ${m[0]}`);
+        for (const m of code.matchAll(tooLong)) {
+            if (/^\s*(?:\/\/|\*)/.test(code.slice(code.lastIndexOf('\n', m.index) + 1, m.index))) continue; // a comment
+            if (fine.test(m[1])) said += 1;
+            else if (/^(?:Use|Keep|Up to|At most|[A-Z]\w* can be)/.test(m[1])) wrong.push(`${where}: ${m[1]}`);
+        }
+    }
+    expect(said).toBeGreaterThan(8);
+    expect(wrong).toEqual([]);
+});
+
+test('SHOW-184 a message\'s text is one height wherever it is written, and its fill-in fields are small outlined buttons', () => {
+    const MESSAGE_SCREENS = ['kvellToSend', 'kvellWriteMessage', 'kvellMessageWording', 'kvellLeave'];
+    const boxes = screens
+        .filter((s) => MESSAGE_SCREENS.includes(s.dir))
+        .flatMap(({ dir, html }) => [...html.matchAll(/<textarea\b[^>]*data-field="(?:body|text)"[^>]*>/g)].map((m) => [dir, /\bkv-textarea_message\b/.test(m[0])]));
+    expect(boxes.length).toBe(4);
+    expect(boxes.filter(([, ok]) => !ok)).toEqual([]);
+    const tokens = screens.flatMap(({ dir, html }) => [...html.matchAll(/<button\b[^>]*\bdata-token=[^>]*>/g)].map((m) => [dir, /class="([^"]*)"/.exec(m[0])?.[1]]));
+    expect(tokens.length).toBe(2);
+    for (const [dir, cls] of tokens) expect([dir, cls]).toEqual([dir, 'kv-button kv-button_secondary kv-button_small kv-focus']);
+});
+
+test.each(['kvellRoomWeek', 'kvellTeacherWeek'])('SHOW-186 %s holds its head in one card: back, the week, moving between weeks, then its line', (dir) => {
+    const { html } = screens.find((s) => s.dir === dir);
+    const [head] = elements(html, /<div class="kv-card kv-surface week-head">/g);
+    expect(head).toBeDefined();
+    expect(['data-action="back"', 'data-nav="previous"', 'data-nav="this"', 'data-nav="next"', 'who-bar'].map((part) => [part, head.body.includes(part)])).toEqual(
+        ['data-action="back"', 'data-nav="previous"', 'data-nav="this"', 'data-nav="next"', 'who-bar'].map((part) => [part, true])
+    );
+    // Nothing of the week's moving is left outside the card.
+    expect(html.replace(head.body, '').includes('data-nav=')).toBe(false);
+});
+
 /** A handler's body with the bodies of the methods it calls on `this`, one step down. */
 function handlerWithCalls(code, name) {
     const own = bodyOf(code, name);

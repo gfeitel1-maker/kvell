@@ -112,7 +112,7 @@ export function isEmail(text) {
  */
 export function emailError(text, limit) {
     const email = String(text ?? '');
-    if (lengthOf(email) > limit) return `Keep the email address to ${limit} characters.`;
+    if (lengthOf(email) > limit) return `Use ${limit} characters or fewer.`;
     if (email && !isEmail(email)) return 'Enter an email address like name@example.org.';
     return '';
 }

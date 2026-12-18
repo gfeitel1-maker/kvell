@@ -149,11 +149,13 @@ export function readWhole(value) {
 /**
  * @param {unknown} name
  * @param {Errors} errors
+ * @param {string} what the thing named, in the center's words ("room")
  */
-function checkName(name, errors) {
+function checkName(name, errors, what) {
     const text = String(name ?? '').trim();
-    if (!text) errors.name = 'Enter a name.';
-    else if (lengthOf(text) > NAME_MAX) errors.name = `A name can be at most ${NAME_MAX} characters.`;
+    // Said as Teachers and Setup say it (SHOW-182).
+    if (!text) errors.name = `Give the ${what} a name.`;
+    else if (lengthOf(text) > NAME_MAX) errors.name = `Use ${NAME_MAX} characters or fewer.`;
 }
 
 /**
@@ -180,7 +182,7 @@ function checkTime(value, key, label, errors) {
 export function checkRoom(draft, words, center = {}) {
     /** @type {Errors} */
     const errors = {};
-    checkName(draft.name, errors);
+    checkName(draft.name, errors, word('room', words));
     const displayOrder = readWhole(draft.displayOrder);
     // null > COUNT_MAX is false, as JavaScript compares it.
     if (Number.isNaN(displayOrder) || /** @type {number} */ (displayOrder) > COUNT_MAX) errors.displayOrder = `Display order must be a whole number from 0 to ${COUNT_MAX}, or blank.`;
@@ -250,7 +252,7 @@ function hoursErrors(draft, center) {
 export function checkAgeGroup(draft, words) {
     /** @type {Errors} */
     const errors = {};
-    checkName(draft.name, errors);
+    checkName(draft.name, errors, word('ageGroup', words));
     const per = `per ${word('teacher', words)}`;
     const children = readWhole(draft.childrenPerTeacher);
     if (children === null) errors.childrenPerTeacher = `Enter children ${per} (1 or more).`;

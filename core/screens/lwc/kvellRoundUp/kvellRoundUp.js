@@ -715,7 +715,7 @@ function markOf(counts, heavy) {
 
 /**
  * One day of the week (D58), in words so no legend is needed (D55): how many are out, how many
- * rooms are under (or "All covered"), any with no lead, and a closed or special day's name; the
+ * rooms are under (or "Fully staffed"), any with no lead, and a closed or special day's name; the
  * day itself in the shared marks by its problems, as the month marks it.
  * @param {DateText} date
  * @param {HeldDay} held
@@ -760,7 +760,7 @@ function dayTile(date, held, special, today, words, counted) {
 /**
  * What a day's rooms need, in words, counted by room (D83): how many are under (or how many rooms'
  * need is unknown), any with no lead (said only when a room has none; the lead check is off by
- * default, D74), and "All covered" only when none of these is so. `short` drops "rooms" from the
+ * default, D74), and "Fully staffed" only when none of these is so. `short` drops "rooms" from the
  * count under ("3 under"), as a calendar day shows it.
  * @param {Counts} counts
  * @param {CenterWords} words
@@ -777,7 +777,7 @@ function roomFacts(counts, words, short = false) {
     if (counts.roomsUnder) facts.push(`${short ? counts.roomsUnder : n(counts.roomsUnder, counts.programsUnder)} ${w('under')}`);
     else if (counts.roomsUnknown) facts.push(`Needs ? in ${n(counts.roomsUnknown, counts.programsUnknown)}`);
     if (counts.roomsNoLead) facts.push(`${counts.roomsNoLead} with no ${w('lead')}`);
-    return facts.length ? facts : ['All covered'];
+    return facts.length ? facts : ['Fully staffed'];
 }
 
 /**
@@ -811,7 +811,7 @@ function monthCell(date, held, special, today, words, counted) {
     let className = 'cell kv-target kv-focus';
     /** @type {string[]} */
     const facts = [];
-    // The date said once ("Tuesday, December 1: All covered", U18); it holds the number shown, and Today.
+    // The date said once ("Tuesday, December 1: Fully staffed", U18); it holds the number shown, and Today.
     let label = `${longDate(date)}${base.today ? ', Today' : ''}`;
     if (held.status === 'unworkable') {
         // ACT-2: held, but the rules can't plan it; the cell says so briefly.

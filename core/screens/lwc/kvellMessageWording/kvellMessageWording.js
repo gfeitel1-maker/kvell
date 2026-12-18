@@ -318,7 +318,8 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get ownEmpty() {
-        return 'None yet.';
+        // Said as every empty list says it: "No … yet."
+        return `No ${readyMade(this.words)} yet.`;
     }
 
     get addOwnLabel() {

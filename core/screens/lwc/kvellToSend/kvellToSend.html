@@ -122,7 +122,7 @@
 
                                 <label class="kv-field">
                                     <span>{panel.textLabel}</span>
-                                    <textarea class="kv-textarea body" data-field="body" rows="12" aria-invalid={panel.textInvalid} aria-describedby="message-text-error" oninput={editText} onchange={textDone}>{panel.text}</textarea>
+                                    <textarea class="kv-textarea kv-textarea_message body" data-field="body" rows="12" aria-invalid={panel.textInvalid} aria-describedby="message-text-error" oninput={editText} onchange={textDone}>{panel.text}</textarea>
                                     <span id="message-text-error" class="kv-error">{panel.textError}</span>
                                 </label>
                                 <!-- The text saves itself when left (SHOW-134); only a text held unsent says "Not saved yet", with Cancel, and Try again after a refusal. -->

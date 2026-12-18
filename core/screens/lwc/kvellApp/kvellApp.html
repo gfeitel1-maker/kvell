@@ -10,6 +10,8 @@
             <c-kvell-nav class="nav" items={navItems} onnavigate={chooseScreen}></c-kvell-nav>
         </div>
         <main class={mainClass}>
+            <!-- SHOW-185: measures the room a scrolling column keeps for its scrollbar, so the heading card keeps the same. -->
+            <div lwc:if={wide} class="scrollbar-probe" aria-hidden="true"></div>
             <!-- Below 900px (D151): the title row over the screen; wider, each screen's heading card holds it (SHOW-149). -->
             <header lwc:if={showToolbar} class="toolbar">
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>

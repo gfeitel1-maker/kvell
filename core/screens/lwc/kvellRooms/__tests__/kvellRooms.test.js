@@ -733,7 +733,7 @@ describe('checks before saving', () => {
         expect(handler).not.toHaveBeenCalled();
         expect($(el, 'form p[aria-live]').textContent).toBe('4 things to fix before saving.');
         expect($(el, 'form [role="alert"]')).toBeNull();
-        expect(errorOf(el, 'name')).toEqual(['true', 'Enter a name.']);
+        expect(errorOf(el, 'name')).toEqual(['true', 'Give the room a name.']);
         expect(errorOf(el, 'childCount')).toEqual(['true', 'Child count must be a whole number from 0 to 9999.']);
         expect(errorOf(el, 'displayOrder')).toEqual(['true', 'Display order must be a whole number from 0 to 9999, or blank.']);
         expect(errorOf(el, 'napStart')).toEqual(['true', 'Nap start must be on a 5-minute mark (for example 12:30 or 12:35).']);
@@ -762,7 +762,7 @@ describe('checks before saving', () => {
         await submit(el);
         expect(errorOf(el, 'napStart')).toEqual(['false', '']);
         expect(errorOf(el, 'childCount')).toEqual(['true', 'Enter the child count (0 or more).']);
-        expect(errorOf(el, 'name')).toEqual(['true', 'A name can be at most 80 characters.']);
+        expect(errorOf(el, 'name')).toEqual(['true', 'Use 80 characters or fewer.']);
         expect(errorOf(el, 'displayOrder')[0]).toBe('true');
         await type(el, 'childCount', '10000');
         await submit(el);

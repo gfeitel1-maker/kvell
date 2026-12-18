@@ -114,7 +114,7 @@ describe('SHOW-178 the mark\'s note is checked on save', () => {
         type(q(el, '[data-fine-field="note"]'), '\u{1F331}'.repeat(128));
         q(el, '[data-action="save-fine"]').click();
         await flush();
-        expect([q(el, '[data-fine-error]').textContent, marked.mock.calls.length]).toEqual(['Keep the note to 255 characters.', 0]);
+        expect([q(el, '[data-fine-error]').textContent, marked.mock.calls.length]).toEqual(['Use 255 characters or fewer.', 0]);
         expect(el.shadowRoot.activeElement).toBe(q(el, '[data-fine-field="note"]'));
         type(q(el, '[data-fine-field="note"]'), '\u{1F331}'.repeat(127));
         q(el, '[data-action="save-fine"]').click();

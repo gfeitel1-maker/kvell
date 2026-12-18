@@ -41,7 +41,7 @@ describe('MSG-48 Write a message: a ready-made message or a blank one, teachers,
         expect($(el, '[data-field="body"]').value).toBe(staff.body);
         expect($$(el, '[data-fill]').map((b) => b.dataset.fill)).toEqual(['Meeting time']);
         expect($(el, 'c-kvell-date-field')).not.toBeNull();
-        expect($$(el, '.kv-chip').map((c) => c.textContent)).toEqual(['First name', 'Day', 'Center', 'Meeting time']);
+        expect($$(el, '[data-token]').map((c) => c.textContent)).toEqual(['First name', 'Day', 'Center', 'Meeting time']);
         // An example until a teacher is chosen; then the first one chosen, filled.
         expect(text(el, '.preview .kv-label')).toBe('Example');
         $$(el, '.who input')[2].click(); // Cara Float, by name
