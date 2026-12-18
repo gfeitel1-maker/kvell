@@ -77,7 +77,7 @@
                     <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                         aria-label={closeLabel} onclick={closePanel}>Close</button>
                 </div>
-                <p lwc:if={hasErrors} class="kv-error" aria-live="polite">{errorSummary}</p>
+                <p lwc:if={hasErrors} class="kv-error kv-error-summary" aria-live="polite">{errorSummary}</p>
                 <div class="kv-field">
                     <label for="field-name">{fields.name.label}</label>
                     <input id="field-name" class="kv-input" type="text" aria-required="true" data-field="name" value={fields.name.value}

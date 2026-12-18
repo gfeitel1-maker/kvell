@@ -22,7 +22,7 @@
         <!-- The import stays on the page while another section shows (it may still be saving, SHOW-35), so the form is only put out of sight for History. -->
         <section class={formClass} aria-label={sectionTitle} onkeydown={sectionKey}>
             <p class="kv-label kv-status status" role="status">{status}</p>
-            <p lwc:if={hasErrors} class="kv-error summary" role="alert">{errorSummary}</p>
+            <p lwc:if={hasErrors} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>
             <p lwc:if={errors.center} class="kv-error focus-error" tabindex="-1">{errors.center}</p>
 
             <template lwc:if={isCenter}>

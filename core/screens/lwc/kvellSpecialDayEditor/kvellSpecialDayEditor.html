@@ -5,7 +5,7 @@
             <h3 class="kv-title">{title}</h3>
             <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-special" aria-label={closeLabel} onclick={close}>Close</button>
         </div>
-        <p lwc:if={hasErrors} class="kv-error" role="alert">{errorSummary}</p>
+        <p lwc:if={hasErrors} class="kv-error kv-error-summary" role="alert">{errorSummary}</p>
         <p lwc:if={dateError} id="special-date-error" class="kv-error focus-error" tabindex="-1">{dateError}</p>
         <div class="fields">
             <c-kvell-date-field lwc:if={dateField} data-special="date" label="Date (required)" required value={d.date} today={today} error={errors.date} data-invalid={invalid.date} onchange={finishField}></c-kvell-date-field>

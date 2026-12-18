@@ -200,11 +200,15 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         await flush();
         expect([text($('.status')), $('textarea[data-field="body"]').value, held()])
             .toEqual(["The message to Ana Example wasn't saved.", 'New words', ['Try again', 'Cancel', 'Not saved yet']]);
+        // SHOW-190: a refused text in the warning's look, and quiet again once it is saved.
+        const look = () => [...$('.status').classList].sort();
+        expect(look()).toEqual(['kv-status', 'kv-warning', 'status']);
         await click(el, '[data-action="try-again"]');
         expect(sent()[1].record.body).toBe('New words');
         el.data = centerWith(standard().messages.map((m) => (m.id === 'm1' ? { ...m, body: 'New words', edited: true } : m)));
         el.saved = { token: sent()[1].token, ok: true };
         await flush();
+        expect([text($('.status')), look()]).toEqual(['Saved.', ['kv-label', 'kv-status', 'status']]);
         // Undo (in the frame) puts the old text back: its reload reaches the box.
         el.data = standard();
         await flush();
@@ -230,6 +234,8 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         el.saved = { token: sent()[0].token, ok: false, error: 'Salesforce said no' };
         await flush();
         expect(text($('.status'))).toBe('Not saved: Salesforce said no');
+        // SHOW-190: a failure in the warning's look, never the status line's small grey words.
+        expect([...$('.status').classList].sort()).toEqual(['kv-status', 'kv-warning', 'status']);
         await click(el, '[data-action="keep-mine"]');
         expect(sent().map((c) => c.record)).toEqual([
             { id: 'm4', body: 'Kvell words', edited: false, changedSinceEdit: false, editedBy: null },
@@ -360,6 +366,7 @@ describe('MSG-42 SHOW-134 a Send goes only after its own message\'s text is save
         el.saved = { token: sent()[1].token, ok: false, error: 'No.' };
         await flush();
         expect(text($('.status'))).toBe("The message to Ana Example wasn't saved. Open it again to finish.");
+        expect([...$('.status').classList].sort()).toEqual(['kv-status', 'kv-warning', 'status']);
         await choose(el, 'm1');
         expect([$('textarea[data-field="body"]').value, sent().length]).toEqual(['Second', 2]);
     });
@@ -375,6 +382,7 @@ describe('MSG-42 SHOW-134 a Send goes only after its own message\'s text is save
         el.saved = { token: sent()[0].token, ok: false, error: 'Changed since.' };
         await flush();
         expect(text($('.status'))).toBe("The message to Ben Sample was changed elsewhere, so it wasn't saved. Please check it.");
+        expect([...$('.status').classList].sort()).toEqual(['kv-status', 'kv-warning', 'status']);
         expect($('textarea[data-field="body"]').value).toBe('Mine');
         // Leaving the box again sends nothing; Try again is the admin's informed choice.
         $('textarea[data-field="body"]').dispatchEvent(new CustomEvent('change'));
@@ -721,6 +729,7 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
         expect(sent()).toMatchObject([{ type: 'saveRecord', kind: 'message', record: { id: 'm6', body: 'Hi Dov, my words' } }]);
         await click(el, '.history-row .retry[data-id="m8"]');
         expect(text($('.status'))).toBe("The message to Dov Test wasn't sent because it was still saving. Please send it again. Ben Sample has no email address.");
+        expect([...$('.status').classList].sort()).toEqual(['kv-status', 'kv-warning', 'status']);
         expect(sent()).toHaveLength(1);
     });
 

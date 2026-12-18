@@ -101,7 +101,7 @@
 
         <aside class={rightClass} aria-label="Actions">
             <!-- D113: what happened to the message sent (or not to be sent) from here, once its card has gone; also that Kvell is set up (SETUP-106). -->
-            <p class="kv-status kv-label" role="status" data-note="message-status">{messageStatus}</p>
+            <p class={messageStatusClass} role="status" data-note="message-status">{messageStatus}</p>
             <!-- D113: a message chosen is reviewed and sent here, in To send's own card for it (`single`), never copied. A card
                  put away while its Send or Don't send waits stays, out of sight, until the answer comes, which is said above. -->
             <template for:each={cards} for:item="card">
@@ -167,7 +167,7 @@
                         </template>
                     </div>
                     <p id="plan-hint" class="kv-label hint">{plan.note}</p>
-                    <p class="kv-status kv-label hint" role="status" data-note="plan-status">{planStatus}</p>
+                    <p class={planStatusClass} role="status" data-note="plan-status">{planStatus}</p>
                     <textarea lwc:if={fallback} class="kv-textarea" readonly aria-label="The plan, to copy">{fallback}</textarea>
                 </template>
             </div>

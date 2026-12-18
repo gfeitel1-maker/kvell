@@ -38,7 +38,7 @@
                 <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                     aria-label={closeLabel} onclick={closeEditor}>Close</button>
             </div>
-            <p lwc:if={hasErrorSummary} class="kv-error" aria-live="polite">{errorSummary}</p>
+            <p lwc:if={hasErrorSummary} class="kv-error kv-error-summary" aria-live="polite">{errorSummary}</p>
 
             <div lwc:if={isOwn} class="kv-field">
                 <label for="wording-name">Name (required)</label>

@@ -153,6 +153,8 @@ describe('R16 HIST-13 History\'s limits', () => {
         answer(el, { entries: [], error: "You don't have access to Kvell." });
         await flush();
         expect(q(el, '[role="alert"]').textContent).toBe("You don't have access to Kvell.");
+        // SHOW-190: a day that couldn't load says so in the warning's look, never as quiet as an empty day.
+        expect(q(el, '[role="alert"]').className).toBe('kv-empty kv-warning');
         expect(q(el, 'h2 .kv-title-count')).toBeNull();
     });
 

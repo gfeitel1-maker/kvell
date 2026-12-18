@@ -104,7 +104,8 @@ export function tabView(on) {
  * @returns {string}
  */
 export function panelClass(open) {
-    return `kv-card kv-surface kv-panel${open ? ' kv-panel-open' : ''}`;
+    // The panel holds its status line, then its card (kv-panel-card), as Rooms' does (SHOW-190).
+    return `kv-panel${open ? ' kv-panel-open' : ''}`;
 }
 
 /**

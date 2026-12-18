@@ -160,6 +160,7 @@ export default class KvellSetupItems extends LightningElement {
     /** @type {SetupKey[]} */
     confirmed = []; // items this card saw saved, kept only until the next records come
     status = '';
+    failed = false; // the status line says a failure (SHOW-190)
     focusHeading = false;
     /** @type {Answer | undefined} */
     _saved;
@@ -196,9 +197,11 @@ export default class KvellSetupItems extends LightningElement {
                 this.dispatchEvent(new CustomEvent('finished', { detail: { text: `${label} marked done. Kvell is set up; everything is in Setup now.` } }));
                 return;
             }
+            this.failed = false;
             this.status = `${label} marked done. It's in Setup now.`;
             this.focusHeading = true;
         } else {
+            this.failed = true;
             this.status = `${label} wasn't marked done. Please try again.`;
         }
     }
@@ -259,6 +262,11 @@ export default class KvellSetupItems extends LightningElement {
         return this.rows.length;
     }
 
+    /** SHOW-190: a failure is said in the warning's look, never in the status line's small grey words. */
+    get statusClassName() {
+        return `${this.failed && this.status ? 'kv-status kv-warning' : 'kv-status kv-label'} status`;
+    }
+
     /** "2 items", said in words in the heading's name as Today's other cards do. */
     get countText() {
         return `${this.leftCount} ${this.leftCount === 1 ? 'item' : 'items'}`;
@@ -295,6 +303,7 @@ export default class KvellSetupItems extends LightningElement {
         if (this.marking) {
             // Still marking (checked just above); its key is one of the items.
             const { label } = /** @type {SetupItem} */ (this.items.find((i) => i.key === /** @type {Marking} */ (this.marking).key));
+            this.failed = false;
             this.status = `Still saving ${label}…`;
             return;
         }

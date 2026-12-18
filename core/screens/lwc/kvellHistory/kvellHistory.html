@@ -25,7 +25,7 @@
                 </div>
             </div>
             <p lwc:if={isLoading} class="kv-empty" role="status">Loading…</p>
-            <p lwc:elseif={error} class="kv-empty" role="alert">{error}</p>
+            <p lwc:elseif={error} class="kv-empty kv-warning" role="alert">{error}</p>
             <template lwc:elseif={hasRows}>
                 <ol class="rows" aria-labelledby="history-title">
                     <template for:each={rows} for:item="row">

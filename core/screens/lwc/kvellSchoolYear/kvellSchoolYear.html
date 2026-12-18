@@ -204,7 +204,7 @@
                     <template lwc:else>
                         <p lwc:if={placing} class="kv-label program-summary">{programSummary}</p>
                         <div lwc:else class="program-form" role="group" aria-label={programTitle} onkeydown={programKey}>
-                            <p lwc:if={hasProgramErrors} class="kv-error" role="alert">{programErrorSummary}</p>
+                            <p lwc:if={hasProgramErrors} class="kv-error kv-error-summary" role="alert">{programErrorSummary}</p>
                             <div class="kv-field">
                                 <label for="program-name-field">Name (required)</label>
                                 <input id="program-name-field" class="kv-input" data-program="name" aria-required="true" value={program.name}
@@ -320,7 +320,7 @@
                             <h3 class="kv-title placing-title" tabindex="-1">{placingTitle}</h3>
                             <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-placing" aria-label={placingCloseLabel} onclick={closePlacingByHand}>Close</button>
                         </div>
-                        <p lwc:if={hasPlaceErrors} class="kv-error" role="alert">{placeErrorSummary}</p>
+                        <p lwc:if={hasPlaceErrors} class="kv-error kv-error-summary" role="alert">{placeErrorSummary}</p>
                         <div lwc:if={showPlacingSelect} class="kv-field">
                             <label for="place-program-field">{placingProgramLabel}</label>
                             <select id="place-program-field" class="kv-select" data-place="programId" aria-required="true" aria-invalid={placeInvalid.programId} aria-describedby={placeDescribed.programId} onchange={pickPlacing} onblur={leavePlacingChoice}>

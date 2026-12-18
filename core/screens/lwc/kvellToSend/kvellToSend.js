@@ -83,6 +83,22 @@ export default class KvellToSend extends LightningElement {
         this.session = say(this.session, value);
     }
 
+    failedText = ''; // the last status that said a failure; the line is a failure while it still says it (SHOW-190)
+
+    /** Say a failure: in the warning's look, never the status line's small grey words (SHOW-190). @param {string} text */
+    fail(text) {
+        this.status = text;
+        this.failedText = text;
+    }
+
+    get statusFailed() {
+        return Boolean(this.failedText) && this.status === this.failedText;
+    }
+
+    get statusClass() {
+        return `${this.statusFailed ? 'kv-status kv-warning' : 'kv-label kv-status'} status`;
+    }
+
     /** @type {Id | null} */
     chosenId = null;
     /** @type {Session} */
@@ -235,7 +251,7 @@ export default class KvellToSend extends LightningElement {
         // D113: Today's card says each answer to a decision (Send, Mark as sent, Don't send, a
         // channel), so Today can say it even once the admin has put the card away (MSG-43).
         if (this.onlyId && this.actions !== before) {
-            this.dispatchEvent(new CustomEvent('answer', { detail: { status: this.status, waiting: waiting(this.actions) } }));
+            this.dispatchEvent(new CustomEvent('answer', { detail: { status: this.status, failed: this.statusFailed, waiting: waiting(this.actions) } }));
         }
     }
 
@@ -246,6 +262,8 @@ export default class KvellToSend extends LightningElement {
         // An Undo makes "Saved." stale (SHOW-134).
         const heard = hearSave(this.session, value, () => (this.chosen ? { body: this.chosen.body } : undefined));
         this.session = heard.session;
+        // A text save refused (or not known to have saved): its words are a failure (SHOW-190).
+        if ((heard.away || heard.settled) && value && !value.ok && this.status) this.failedText = this.status;
         if (heard.away) {
             if (heard.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: heard.change } }));
             return;
@@ -265,8 +283,8 @@ export default class KvellToSend extends LightningElement {
             const why = (typeof /** @type {Answer} */ (value).error === 'string' ? /** @type {string} */ (/** @type {Answer} */ (value).error).trim() : '') || 'Salesforce said no.';
             // Whether it went can't be told (the call failed on its own): said in the host's words,
             // never as "Nothing was sent", and nothing is sent again by itself (MSG-42, SHOW-134).
-            if (outcomeUnknown(why)) this.status = why;
-            else this.status = p.what === 'send' && !why.startsWith(NOTHING_SENT) ? `Nothing was sent: ${why}` : p.what === 'send' ? why : `Not saved: ${why}`;
+            if (outcomeUnknown(why)) this.fail(why);
+            else this.fail(p.what === 'send' && !why.startsWith(NOTHING_SENT) ? `Nothing was sent: ${why}` : p.what === 'send' ? why : `Not saved: ${why}`);
             return;
         }
         if (p.what === 'save') {
@@ -286,7 +304,8 @@ export default class KvellToSend extends LightningElement {
         const parts = [];
         if (sent) parts.push(`${sent} sent.`);
         if (failed) parts.push(`${failed} didn't send; see Sent and failed for why.`);
-        this.status = parts.join(' ') || 'Nothing was sent.';
+        if (failed || !sent) this.fail(parts.join(' ') || 'Nothing was sent.');
+        else this.status = parts.join(' ');
         // Send and open next (MSG-30): the next draft opens, so a run of messages goes in one pass.
         const next = p.next ? this.drafts.find((m) => m.id === p.next) : null;
         if (next && this.chosen?.status === 'sent') {
@@ -644,7 +663,8 @@ export default class KvellToSend extends LightningElement {
         this.openText();
         this.asking = null;
         this.copied = '';
-        this.status = note;
+        if (note) this.fail(note);
+        else this.status = note;
         this.focusAfter = '[data-panel-title]';
     }
 
@@ -656,7 +676,7 @@ export default class KvellToSend extends LightningElement {
     close(reason = 'closed') {
         const id = this.chosenId;
         const note = this.leaveText();
-        if (note) this.status = note;
+        if (note) this.fail(note);
         this.chosenId = null;
         this.session = closeEditor(this.session);
         this.sendAfter = null;
@@ -667,7 +687,7 @@ export default class KvellToSend extends LightningElement {
         // card (out of sight) while a decision sent from it still waits for its answer.
         if (this.onlyId && id) {
             this.onlyClosed = true;
-            if (reason !== 'away') this.dispatchEvent(new CustomEvent('close', { detail: { status: this.status, reason, waiting: waiting(this.actions) } }));
+            if (reason !== 'away') this.dispatchEvent(new CustomEvent('close', { detail: { status: this.status, failed: this.statusFailed, reason, waiting: waiting(this.actions) } }));
         }
     }
 
@@ -684,7 +704,7 @@ export default class KvellToSend extends LightningElement {
         this.close('away');
         const decided = waiting(this.actions);
         const said = had && this.status !== before ? this.status : decided ? this.status : '';
-        return { status: said, waiting: decided };
+        return { status: said, failed: Boolean(said) && said === this.failedText, waiting: decided };
     }
 
     closePanel() {
@@ -810,14 +830,14 @@ export default class KvellToSend extends LightningElement {
         if (!after || after.id !== settled.id) return;
         if (!settled.ok) {
             this.sendAfter = null;
-            this.status = `${this.status} Nothing was sent.`;
+            this.fail(`${this.status} Nothing was sent.`);
             return;
         }
         // A change finished meanwhile is saving now: the Send waits for it too.
         if (isWaiting(this.text)) return;
         this.sendAfter = null;
         if (heldReason(this.text)) {
-            this.status = `${this.status} Nothing was sent: fix the text first.`;
+            this.fail(`${this.status} Nothing was sent: fix the text first.`);
             return;
         }
         this.send(after.ids, after.said, after.next);
@@ -1064,13 +1084,13 @@ export default class KvellToSend extends LightningElement {
         // The way to send it changed just before the click (the group left as Send was pressed): the
         // button pressed was for the old way, so nothing goes; it is said, never silent (MSG-42).
         if (waiting(this.actions, (about) => this.isOwnChannelSave(about))) {
-            this.status = "Not sent yet. Please check whether it's email or copy, then send again.";
+            this.fail("Not sent yet. Please check whether it's email or copy, then send again.");
             return;
         }
         if (waiting(this.actions)) return;
         this.finishText();
         if (heldReason(this.text)) {
-            this.status = 'Please fix the text first, or cancel your changes.';
+            this.fail('Please fix the text first, or cancel your changes.');
             return;
         }
         if (isWaiting(this.text)) {
@@ -1093,7 +1113,8 @@ export default class KvellToSend extends LightningElement {
             this.openMessage(id);
             // What leaving the one open said (a Send that never went, MSG-42) stays, before why this can't go.
             const note = this.status;
-            this.status = [note, m.changedSinceEdit ? this.chooseFirstText : this.route(m).problem].filter(Boolean).join(' ');
+            // Not sent again, and why: a failure, in the warning's look (SHOW-190).
+            this.fail([note, m.changedSinceEdit ? this.chooseFirstText : this.route(m).problem].filter(Boolean).join(' '));
             return;
         }
         this.send([id], `Sending the ${word('message', this.words)} to ${this.nameOf(m)} again…`);

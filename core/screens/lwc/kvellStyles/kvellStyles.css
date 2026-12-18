@@ -529,6 +529,22 @@ input[type='radio'] {
     gap: var(--kv-space-2);
     font-size: var(--kv-text-sm);
 }
+/*
+ * The one error summary (the screen audit's fix 6, SHOW-190): what is left to fix, counted in the shared
+ * words ("One thing to fix before saving.", kvellFieldErrors), right under the form's head, in every form
+ * that saves as the admin works. How it is announced stays each form's own (ROOMS-13: politely).
+ */
+.kv-error-summary {
+    margin: 0;
+}
+/*
+ * A list that couldn't load says so where the list would be, in the warning's look, never as quiet as
+ * an empty list (History's day, the screen audit's fix 6). A status line saying a failure is the same:
+ * kv-status kv-warning, never small grey words (Today, Set up Kvell, the stand-in, To send).
+ */
+.kv-empty.kv-warning {
+    color: var(--kv-blue);
+}
 .kv-error {
     font-size: var(--kv-text-xs);
     font-weight: 600;

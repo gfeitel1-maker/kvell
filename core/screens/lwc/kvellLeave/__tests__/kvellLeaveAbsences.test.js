@@ -243,7 +243,7 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         const el = render(data);
         const sent = saves(el);
         await showAbsences(el);
-        expect(text($(el, '[data-panel="record"] select[data-field="reason"] + *') ?? $$(el, '[data-panel="record"] p.kv-label')[0])).toBe('You can add reasons in Setup.');
+        expect(text($(el, '[data-panel="record"] select[data-field="reason"] + *') ?? $$(el, '[data-panel="record"] p.kv-label:not(.kv-status)')[0])).toBe('You can add reasons in Setup.');
         await pickTeacher(panel(el, 'record'), 't-dov');
         await click(el, '[data-action="save-absence"]');
         expect(sent()[0].record).toEqual({ teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null });

@@ -204,7 +204,7 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 ```
 **`kv-notice`**: a message that fills the screen (closed today, an unknown room, nobody working): `<p class="kv-card kv-surface kv-notice">`, `margin: 0`, `--kv-space-5` padding, `--kv-text-md`. Coverage's Teachers view and a room's week use it.
 
-**`kv-alert`**: a hatched blue box with a 2px dashed blue border and blue 600 words. It is kept for a blocking failure (Salesforce didn't answer, `kvellSalesforceApp`). Don't use it for warnings in a list (use `kv-warning`) or for a guess (a solid blue border, as in Leave's `fields_guessed`).
+**`kv-alert`**: a hatched blue box with a 2px dashed blue border and blue 600 words, kept for a problem that is a room under. A failure is never hatched (SHOW-190): Salesforce's blocking failure box is `kv-card kv-surface kv-warning`; a status line saying a failure is `kv-status kv-warning`, never `kv-label`, only while it still says it; a list that couldn't load is `kv-empty kv-warning`. A guess is neither (a solid blue border, Leave's `fields_guessed`).
 
 ### Chosen, pressable and coverage marks
 **`kv-selected`**: the item being worked on. A blue-50 fill (the one chosen shade, SHOW-187; never the see-through `--kv-blue-tint`) plus a 2px inset blue outline all round (D73). It works on rows, nav items, sections, blocks, table rows (drawn on the cells, since Safari won't draw it on a row), grid stretches (blue-50 fill, outline and lift) and buttons (see above). Never draw a bar on one edge. The test fails a 2px+ one-side border or a one-side inset shadow.
@@ -264,7 +264,7 @@ The hatch only ever means under. Every mark also carries words: a visible count 
 - A field whose hints or tags must not join the control's name is a `<div class="kv-field">` holding `<label for="…">Words</label>`, the control with that `id`, then the hints and error (Rooms, Setup, Calendar). A wrapping `<label class="kv-field">` reads everything inside it as the name.
 - Don't nest `kv-field` inside `kv-field`, and don't put `kv-field` on a `<legend>` (use `kv-fieldset`).
 - A required field says "(required)" in its label and has `aria-required="true"`.
-- A failed save puts a summary first: `<p class="kv-error" role="alert">Check the fields marked below.</p>`, or a `<ul class="errors" role="alert">` of `kv-error` items.
+- One error summary (SHOW-190): right under the form's head, `<p class="kv-error kv-error-summary">` (or Time off's `<ul class="errors kv-error-summary">` of `kv-error` items) with the shared words (`kvellFieldErrors`: "One thing to fix before saving."), announced as the form's own statements say. A side panel's one status line sits at its top, over its card.
 
 ### Tables
 **`kv-table`**: flat rows on a card. The head is xs, 600 and muted, with a line under it; cells have faint lines between them; rows tint grey on hover; a chosen row (`tr.kv-selected`) is shaded with its outline drawn on the cells. Give it a `<caption class="sr">` and a last actions column headed `<span class="sr">Actions</span>`. Wrap it in a `div` with `overflow-x: auto` (Leave's `.table-wrap`) so a narrow window scrolls it.
@@ -322,7 +322,7 @@ Each screen's own CSS styles only its own parts: `room-head` and `day-head` (wit
 
 ### Side panel and drawer: `kv-panel` (D72, the visual-design side-panel rule)
 - `kv-panel` goes on the right-hand `<aside>`. It is a one-column grid of its cards (16px apart, never wider than the column, U1). At 1180px and wider it sits beside the list: sticky at 16px, with its own scroll. Below that it is a 380px drawer fixed to the right, using `--kv-shadow-overlay` and sliding in over `--kv-motion-panel`, **only while `kv-panel-open` is on**. While closed, only its `kv-status` child shows, moved to the top of the screen.
-- Cards inside the drawer lose their border and corners, with a line between two cards.
+- Cards inside the drawer lose their border and corners, with a line between two cards. The card a panel opens is `kv-card kv-surface kv-panel-card` (16px in, its parts 12px apart); a foot that stays in view while it scrolls is `kv-panel-foot` (SHOW-188).
 - **`kv-panel-head`** is the head row. **`kv-panel-heading`** is a grid holding **`kv-panel-title`** (an h2 with `tabindex="-1"` and `kv-focus`, which takes focus on open), the optional **`kv-panel-kind`** (a muted sm kind line) and the optional `kv-panel-link`.
 - **`kv-panel-close`** is the Close button. It shows only in the drawer, unless you add **`kv-panel-close_always`**.
 - Escape closes the panel and focus returns to the row that opened it.
@@ -374,8 +374,8 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 **Filters that narrow a list** (History's areas). Each filter is a row with its label in view (`.filter-label`, sm 600). Its choices are a `role="radiogroup"` of `kv-chip`s that use `role="radio"`, `aria-checked` and roving tabindex. The chosen one shows the drawn tick from `aria-checked`; no tick is written in the template. Filters never open a panel, and they never look like tabs.
 
 **Forms.**
-- Fields are `kv-field`s in a grid. Two side by side go in `kv-pair`. Many go in an auto-fill grid (Setup `.fields`, minmax 200px). A field that spans the row is `.wide` (`grid-column: 1 / -1`).
-- A group of checkboxes or radios is a `<fieldset class="kv-fieldset">` with a plain `<legend>`.
+- Fields are `kv-field`s in a grid. Two side by side go in `kv-pair`. Many go in an auto-fill grid (Setup `.fields`, `minmax(var(--kv-column), 1fr)`). A field that spans the row is `.wide`. A form's parts one under another, 12px apart: `kv-form`.
+- A group of checkboxes or radios is a `<fieldset class="kv-fieldset">` with a plain `<legend>`; its row of choices, wrapping, is `kv-choices`.
 - The action row is `kv-actions`: the main button first, then Cancel, then the "Not saved yet" `kv-label`. An editor that saves as the admin works (SHOW-134) has no Save: its row shows only while changes are held unsaved, with Try again after a refusal; the saving status ("Saving…", "Saved.") goes in the screen's `role="status"` line.
 
 **Asking first, on the line** (never a modal: "Remove it?", "Send 5 messages?", "Make inactive?"). The question and its two answers appear where the admin acted.
@@ -432,7 +432,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 
 9. Every `var(--kv-…)` used in any CSS, JS or HTML, and every backticked `--kv-…` in this file (outside the "not defined" line), is declared on `:host`; every declared token is used. (`--kv-col`, set from code, is allowed.)
 10. Every size in a screen's CSS (not the print plan) is a token (SHOW-187): padding, margin, gap, corners, type, line heights, widths and heights, offsets, grid and flex sizes. A raw px, rem, em, ch or pt other than 0, 1px, 2px, 999px or 1em fails (media conditions are checked in 15). The shared file's own rules are held the same way outside its token list. No screen sets `--kv-blue-tint` (the chosen shade is blue-50), and no hover draws the chosen outline.
-11. No screen starts a rule with `.tab`/`.tabs`, `.panel-head`/`-title`/`-name`/`-kind`, `.quiet`, or one of the shared layout classes (`kv-split`, `kv-list-head`, `kv-group-head`, `kv-count`, `kv-actions`, `kv-pair`, `kv-box`, `kv-ask`, `kv-fieldset`, `kv-notice`, `kv-nowrap`, `kv-popover`); no screen resets a grid's `.column` list.
+11. No screen starts a rule with `.tab`/`.tabs`, `.panel-head`/`-title`/`-name`/`-kind`, `.quiet`, a shared piece's class or its bare name (`.panel`, `.lines`, `.part`, `.box`, `.ask`, `.actions`, `.pair`, `.fieldset`, `.notice`, `.count`, `.list-head`, `.group-head`, `.popover`, `.split`, `.side-card`: SHOW-188; a local variation takes a name of its own); no screen resets a grid's `.column` list.
 12. Every `role="tab"` gets `kv-tab` (in the template or its JS className), never with `kv-selected`.
 13. Every `kv-card` in a template also has `kv-surface`, and no `kv-card` sits inside another in the same template.
 14. Every box-shadow in a screen's CSS is `none`, a shadow token or an inset ring. A text box being typed in takes the focus halo (`--kv-focus-ring`), like every control.
@@ -455,7 +455,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 - Kvell's own words (D48), and the center's renamed words, come from `kvellWords`. Never hard-code a word a center can rename ("room", "absence", "reason", "lead"). Leave room for 30% longer words: wrap, don't truncate, except month cells (cut with an ellipsis, the whole day on hover).
 - Long names wrap anywhere (`overflow-wrap: anywhere`) in rows, panel titles, table name cells and facts. Times and dates don't wrap (`kv-nowrap`).
 - Hierarchy by weight: titles are 600 ink, labels xs muted, secondary lines sm muted. No all-caps, no letter-spacing, no eyebrows.
-- Counts: a count after a title is written in the title ("Requests · 3") or as a quiet `kv-label` with words in `.sr`. A count on a tab is the shared `kv-count` pill (`aria-hidden`), with the number said in the tab's name.
+- Counts (SHOW-189): a count after a title is `Title <span class="kv-title-count">· N</span>`, the title's size, regular and quiet (Today, Rooms, Set up Kvell, History). A count on a tab is the shared `kv-count` pill (`aria-hidden`), with the number said in the tab's name.
 - Problem words are blue (`kv-warning`, `kv-error`, `kv-tag_problem`), never another colour, and always have a symbol or pattern too.
 - Buttons are a verb plus an object. Links name where they go, with the arrow drawn by `kv-link_forward` or `kv-link_back`.
 - Words on a mark sit on `kv-on-mark`.

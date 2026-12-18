@@ -430,18 +430,22 @@ describe('home', () => {
         await flushTask();
         expect([writeText.mock.calls[0][0], order, go.mock.calls[0][0]]).toEqual([full.text, ['copied', 'opened'], email.getAttribute('href')]);
         expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe('Plan copied. Paste it into the email.');
+        expect([...plan.querySelector('[data-note="plan-status"]').classList].sort()).toEqual(['hint', 'kv-label', 'kv-status']);
         // The copy refused: the app doesn't open; the plan is shown to select and copy, and that is said.
         writeText.mockRejectedValue(new Error('blocked'));
         expect(press(text).defaultPrevented).toBe(true);
         await flushTask();
         expect(go).toHaveBeenCalledTimes(1);
         expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe("The plan couldn't be copied. Please copy it from below.");
+        // SHOW-190: a failure in the warning's look, never the status line's small grey words.
+        expect([...plan.querySelector('[data-note="plan-status"]').classList].sort()).toEqual(['hint', 'kv-status', 'kv-warning']);
         const box = plan.querySelector('textarea');
         expect([box.value, box.className, box.getAttribute('aria-label'), box.readOnly]).toEqual([full.text, 'kv-textarea', 'The plan, to copy', true]);
-        // Choosing again starts afresh.
+        // Choosing again starts afresh, the line quiet again.
         plan.querySelector('input[value="summary"]').dispatchEvent(new CustomEvent('change'));
         await flush();
         expect([plan.querySelector('textarea'), plan.querySelector('[data-note="plan-status"]').textContent]).toEqual([null, '']);
+        expect([...plan.querySelector('[data-note="plan-status"]').classList].sort()).toEqual(['hint', 'kv-label', 'kv-status']);
     });
 
     test('SETUP-94 on a day not loaded Email and Text are buttons that can\'t be used, as Print; a closed day offers none of them', async () => {
@@ -570,6 +574,9 @@ describe('home', () => {
             el.saved = { token: sent[0].token, ...answer };
             await flushTask();
             expect([status(), settling()]).toEqual([said, null]);
+            // SHOW-190: a send that failed (or can't be told) is in the warning's look; one sent is quiet.
+            const look = [...el.shadowRoot.querySelector('[data-note="message-status"]').classList].sort();
+            expect(look).toEqual(answer.ok ? ['kv-label', 'kv-status'] : ['kv-status', 'kv-warning']);
             // Nothing is sent again by itself.
             expect(sent.filter((c) => c.type === 'sendMessages')).toHaveLength(1);
         });
@@ -590,6 +597,8 @@ describe('home', () => {
             await flushTask();
             expect(el.shadowRoot.querySelector('[data-note="message-status"]').textContent)
                 .toBe("The message to Ana Example wasn't sent because it was still saving. Please send it again.");
+            // SHOW-190: said in the warning's look, never the small grey words of a status.
+            expect([...el.shadowRoot.querySelector('[data-note="message-status"]').classList].sort()).toEqual(['kv-status', 'kv-warning']);
             expect(el.shadowRoot.querySelector('[data-panel="message-settling"]')).toBeNull();
             expect(sent.map((c) => c.type)).toEqual(['saveRecord']);
         });
