@@ -31,8 +31,8 @@ const kindsOn = (data, date) => [...new Set(planDay(data, date).problems.map((p)
 const blocksOf = (data, teacherId) => data.usualBlocks.filter((b) => b.teacherId === teacherId);
 
 describe('the example centers', () => {
-    test('there are six, demo is the default, and an unknown key falls back to it', () => {
-        expect(KEYS).toEqual(['demo', 'small', 'split', 'large', 'messy', 'empty']);
+    test('there are seven, demo is the default, and an unknown key falls back to it', () => {
+        expect(KEYS).toEqual(['demo', 'small', 'split', 'large', 'messy', 'cycle', 'empty']);
         expect(DEFAULT_CENTER).toBe('demo');
         expect(centerKey('large')).toBe('large');
         expect(centerKey('nope')).toBe('demo');

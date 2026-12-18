@@ -21,6 +21,12 @@ export const SCREENS = [
     { name: 'today-shifts', center: 'split', wide: `${eden.replace('Eden Cedarline', 'Ira Sorrelby')}`, phone: `${edenPhone.replace('Eden Cedarline', 'Ira Sorrelby')}`,
         phoneTop: `return Math.round(sr('c-kvell-stand-in-day').querySelector('h3').getBoundingClientRect().top + scrollY - 100);` },
     { name: 'coverage-day', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
+    // R45 (D197): a center on a two-week schedule: the week label beside the date, the float's block with its
+    // Weeks ticks open, and a meeting in week 2 only with its Weeks ticks.
+    { name: 'coverage-day-cycle', center: 'cycle', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
+    { name: 'teachers-cycle', center: 'cycle', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Nico Pebblegate/); await settle();
+        sr('c-kvell-teachers').querySelector('[data-action=change][data-id=ub-0071]').click(); await settle(); blurAll();` },
+    { name: 'calendar-cycle', center: 'cycle', wide: `nav('Calendar'); await settle(); clickText('c-kvell-meetings', /^Lead check-in/); await settle(); blurAll();` },
     { name: 'coverage-week', wide: `nav('Coverage'); await settle(); view('week'); await settle();` },
     { name: 'calendar', wide: `nav('Calendar'); await settle();` },
     { name: 'rooms', wide: `nav('Rooms'); await settle();` },

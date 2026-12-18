@@ -277,6 +277,8 @@ export interface Meeting {
     effectiveUntil?: DateText | null;
     repeats?: 'weekly' | 'dates' | string;
     dates?: DateText[];
+    /** R45: a weekly meeting's weeks of the center's cycle (none: every week), as a usual block's. */
+    weeks?: WeekRead[];
 }
 
 export interface Program {

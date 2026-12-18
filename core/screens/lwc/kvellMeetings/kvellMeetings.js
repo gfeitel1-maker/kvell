@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * Meetings (D195, R44, SETUP-182): on the Calendar, the center's meetings, each with its name, when it
- * is (one day, or every week on a weekday), its times and the people in it. A meeting takes its people
+ * is (one day, or every week on a weekday, in certain weeks of a center's cycle, R45), its times and the people in it. A meeting takes its people
  * out of their rooms for its time, so a room may go under and need cover the usual way; Kvell never
  * suggests who (D23). It is not an absence: it has no reason and isn't on Time off.
  *
@@ -15,11 +15,11 @@
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @import { Records, Id, DateText, TimeText, Meeting } from 'kvell/types'
  * @import { Saves, Answer, Settled } from 'c/kvellSaveTracker'
- * @typedef {{ key: string, name: string, when: 'day' | 'week', date: DateText, dates: DateText[], weekday: string, start: TimeText, end: TimeText, people: Id[] }} Form a meeting's form; `dates` its chosen dates from today on when it has several, kept as they are
- * @typedef {{ key: string, name: string, repeats: string, weekday: number | null, dates: DateText[], start: TimeText, end: TimeText, records: Meeting[] }} Group
+ * @typedef {{ key: string, name: string, when: 'day' | 'week', date: DateText, dates: DateText[], weekday: string, start: TimeText, end: TimeText, people: Id[], weeks: string }} Form a meeting's form; `dates` its chosen dates from today on when it has several, kept as they are; `weeks` (R45) the weeks ticked, "1,3" ('' every week, 'none' none)
+ * @typedef {{ key: string, name: string, repeats: string, weekday: number | null, dates: DateText[], weeks: number[], start: TimeText, end: TimeText, records: Meeting[] }} Group
  */
 import { LightningElement, api } from 'lwc';
-import { activeOn } from 'c/kvellRules';
+import { activeOn, cycleWeeks } from 'c/kvellRules';
 import { spoken } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
 import { word, Word, aWord, Plural, plural, count } from 'c/kvellWords';
@@ -28,6 +28,16 @@ import { nameList } from 'c/kvellCalendarRules';
 import { NO_SAVES, send as track, settle } from 'c/kvellSaveTracker';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/**
+ * R45: a meeting's weeks of the cycle, as whole numbers in order, each once; none is every week.
+ * @param {{ weeks?: readonly (number | string)[] | string | null }} m
+ * @returns {number[]}
+ */
+export function meetingWeeks(m) {
+    const list = Array.isArray(m.weeks) ? m.weeks : typeof m.weeks === 'string' ? m.weeks.split(/[\s,;]+/) : [];
+    return [...new Set(list.map((w) => Number(String(w).trim())).filter((w) => Number.isInteger(w) && w > 0))].sort((a, b) => a - b);
+}
 
 /**
  * True when a meeting record still counts on `today` or later: not ended before it, and, on chosen dates,
@@ -70,7 +80,7 @@ export function meetingGroups(data, today) {
             const dates = [...(m.dates ?? [])].filter((d) => !today || d >= today).sort();
             groups.set(key, {
                 key, name: m.name?.trim() || Word('meeting', data?.words), repeats: m.repeats === 'dates' ? 'dates' : 'weekly',
-                weekday: m.weekday ?? null, dates, start: m.start, end: m.end, records: []
+                weekday: m.weekday ?? null, dates, weeks: m.repeats === 'dates' ? [] : meetingWeeks(m), start: m.start, end: m.end, records: []
             });
         }
         /** @type {Group} */ (groups.get(key)).records.push(m);
@@ -80,13 +90,18 @@ export function meetingGroups(data, today) {
 }
 
 /**
- * When a meeting is, in words: "Every Monday", or its dates ("Wed, Dec 9 and Thu, Dec 10").
- * @param {{ repeats: string, weekday: number | null, dates: DateText[] }} g
+ * When a meeting is, in words: "Every Monday", "Every Monday in weeks 1 and 3" (R45, while the center's
+ * schedules repeat over several weeks), or its dates ("Wed, Dec 9 and Thu, Dec 10").
+ * @param {{ repeats: string, weekday: number | null, dates: DateText[], weeks?: number[] }} g
+ * @param {Records | null | undefined} [data]
  * @returns {string}
  */
-export function meetingWhen(g) {
+export function meetingWhen(g, data) {
     if (g.repeats === 'dates') return nameList(g.dates.map((d) => longDate(d))) || 'No date';
-    return g.weekday ? `Every ${WEEKDAYS[g.weekday - 1]}` : 'No day';
+    if (!g.weekday) return 'No day';
+    const weeks = cycleWeeks(data?.center) > 1 ? g.weeks ?? [] : [];
+    const which = !weeks.length ? '' : weeks.length === 1 ? ` in week ${weeks[0]}` : ` in weeks ${nameList(weeks.map(String))}`;
+    return `Every ${WEEKDAYS[g.weekday - 1]}${which}`;
 }
 
 /**
@@ -102,7 +117,8 @@ export function meetingChanges(form, held, today) {
     const day = form.when === 'day';
     const fields = {
         name: form.name.trim(), key: form.key, start: form.start, end: form.end,
-        ...(day ? { repeats: 'dates', dates: form.dates.length > 1 ? form.dates : [form.date], weekday: null } : { repeats: 'weekly', dates: [], weekday: WEEKDAYS.indexOf(form.weekday) + 1 })
+        ...(day ? { repeats: 'dates', dates: form.dates.length > 1 ? form.dates : [form.date], weekday: null, weeks: [] }
+            : { repeats: 'weekly', dates: [], weekday: WEEKDAYS.indexOf(form.weekday) + 1, weeks: meetingWeeks(form) })
     };
     // A weekly meeting starts counting from today; one on chosen dates counts on them.
     const from = day ? {} : { effectiveFrom: today };
@@ -124,12 +140,13 @@ export function meetingChanges(form, held, today) {
 /**
  * A record already as the form asks.
  * @param {Meeting} m
- * @param {{ name: string, key: string, start: TimeText, end: TimeText, repeats: string, dates: DateText[], weekday: number | null }} f
+ * @param {{ name: string, key: string, start: TimeText, end: TimeText, repeats: string, dates: DateText[], weekday: number | null, weeks: number[] }} f
  */
 function sameMeeting(m, f) {
     const repeats = m.repeats === 'dates' ? 'dates' : 'weekly';
     return (m.name ?? '').trim() === f.name && m.key === f.key && m.start === f.start && m.end === f.end && repeats === f.repeats
-        && (repeats === 'dates' ? [...(m.dates ?? [])].sort().join() === [...f.dates].sort().join() : (m.weekday ?? null) === f.weekday);
+        && (repeats === 'dates' ? [...(m.dates ?? [])].sort().join() === [...f.dates].sort().join()
+            : (m.weekday ?? null) === f.weekday && meetingWeeks(m).join() === f.weeks.join());
 }
 
 /**
@@ -160,6 +177,7 @@ export function meetingError(form) {
     if (!form.name.trim()) return 'Give it a name.';
     if (form.when === 'day' && !isDate(form.date)) return 'Choose its day.';
     if (form.when === 'week' && !WEEKDAYS.includes(form.weekday)) return 'Choose its weekday.';
+    if (form.when === 'week' && form.weeks === 'none') return 'Tick at least one week.';
     const refused = !form.start || !form.end ? 'notATime' : checkTimes(form.start, form.end);
     if (refused) return refused === 'notOnFiveMinutes' ? 'Use times on 5-minute marks.' : refused === 'endNotAfterStart' ? 'The end must be after the start.' : 'Enter a start and an end.';
     if (!form.people.length) return 'Choose who is in it.';
@@ -175,6 +193,7 @@ function fieldOf(error) {
     if (error.startsWith('Give')) return 'name';
     if (error === 'Choose its day.') return 'date';
     if (error === 'Choose its weekday.') return 'weekday';
+    if (error === 'Tick at least one week.') return 'week';
     if (error === 'Choose who is in it.') return 'person';
     return 'start';
 }
@@ -264,7 +283,7 @@ export default class KvellMeetings extends LightningElement {
             return {
                 key: g.key,
                 name: g.name,
-                facts: `${meetingWhen(g)} · ${spoken(g.start, g.end)}`,
+                facts: `${meetingWhen(g, this.data)} · ${spoken(g.start, g.end)}`,
                 people: people.length > 3 ? `${people.slice(0, 3).join(', ')} and ${people.length - 3} more` : nameList(people)
             };
         });
@@ -284,6 +303,27 @@ export default class KvellMeetings extends LightningElement {
 
     get weekChosen() {
         return this.form?.when === 'week';
+    }
+
+    /** R45: how many weeks the center's schedules repeat over. */
+    get cycle() {
+        return cycleWeeks(this.data?.center);
+    }
+
+    /** R45: a weekly meeting's weeks, one tick a week of the cycle, shown while the cycle is longer than a week. */
+    get showWeeks() {
+        return this.form?.when === 'week' && this.cycle > 1;
+    }
+
+    get weekTicks() {
+        const form = this.form;
+        if (!form) return [];
+        const ticked = form.weeks === 'none' ? [] : form.weeks ? meetingWeeks(form) : null;
+        return Array.from({ length: this.cycle }, (_, i) => ({ key: `week-${i + 1}`, value: String(i + 1), label: `Week ${i + 1}`, checked: ticked === null || ticked.includes(i + 1) }));
+    }
+
+    get weeksError() {
+        return this.describedBy('week');
     }
 
     get weekdayOptions() {
@@ -357,8 +397,21 @@ export default class KvellMeetings extends LightningElement {
         this.error = '';
         this.editing = '';
         this.removing = false;
-        this.form = { key: newKey(), name: '', when: 'day', date: this.today, dates: [], weekday: 'Monday', start: '', end: '', people: [] };
+        this.form = { key: newKey(), name: '', when: 'day', date: this.today, dates: [], weekday: 'Monday', start: '', end: '', people: [], weeks: '' };
         this.focusNext = '[data-meeting-field="name"]';
+    }
+
+    /**
+     * R45: a meeting's weeks as the form holds them: only the weeks the cycle has, so a week it no longer
+     * has (the cycle shortened) is never kept hidden; none left is none ticked, for the admin to choose.
+     * While the center repeats every week no ticks are shown, and the meeting is every week.
+     * @param {number[]} weeks
+     * @returns {string}
+     */
+    formWeeks(weeks) {
+        if (this.cycle <= 1) return '';
+        const kept = weeks.filter((w) => w <= this.cycle);
+        return weeks.length && !kept.length ? 'none' : kept.join(',');
     }
 
     /** @param {{ currentTarget: { dataset: { key: string } } }} event */
@@ -372,7 +425,7 @@ export default class KvellMeetings extends LightningElement {
         this.form = {
             key: g.key.startsWith('record:') ? newKey() : g.key, name: g.name, when: g.repeats === 'dates' ? 'day' : 'week',
             date: g.dates[0] ?? this.today, dates: g.dates.length > 1 ? g.dates : [], weekday: g.weekday ? WEEKDAYS[g.weekday - 1] : 'Monday', start: g.start, end: g.end,
-            people: g.records.map((m) => m.teacherId)
+            people: g.records.map((m) => m.teacherId), weeks: this.formWeeks(g.weeks)
         };
         this.focusNext = '[data-meeting-field="name"]';
     }
@@ -394,13 +447,22 @@ export default class KvellMeetings extends LightningElement {
 
     /**
      * A field typed or chosen.
-     * @param {{ target: { dataset: { meetingField: string, teacherId?: Id }, value: string, checked: boolean } }} event
+     * @param {{ target: { dataset: { meetingField: string, teacherId?: Id, week?: string }, value: string, checked: boolean } }} event
      */
     edit(event) {
         const form = /** @type {Form} */ (this.form);
         const { meetingField, teacherId } = event.target.dataset;
         this.error = '';
         this.errorField = '';
+        if (meetingField === 'week') {
+            // TEACH-68's ticks: every week when all are ticked, 'none' when none is.
+            const all = Array.from({ length: this.cycle }, (_, i) => i + 1);
+            const was = form.weeks === '' ? all : form.weeks === 'none' ? [] : meetingWeeks(form);
+            const week = Number(event.target.dataset.week);
+            const ticked = new Set(event.target.checked ? [...was, week] : was.filter((w) => w !== week));
+            this.form = { ...form, weeks: ticked.size === 0 ? 'none' : all.every((w) => ticked.has(w)) ? '' : [...ticked].sort((a, b) => a - b).join(',') };
+            return;
+        }
         if (meetingField === 'person') {
             const id = /** @type {Id} */ (teacherId);
             const people = event.target.checked ? [...form.people.filter((p) => p !== id), id] : form.people.filter((p) => p !== id);
@@ -421,7 +483,7 @@ export default class KvellMeetings extends LightningElement {
         if (error) {
             this.error = error;
             this.errorField = fieldOf(error);
-            this.focusNext = this.errorField === 'person' ? '[data-meeting-field="person"]' : `[data-meeting-field="${this.errorField}"]`;
+            this.focusNext = `[data-meeting-field="${this.errorField}"]`;
             return;
         }
         const changes = meetingChanges(form, this.held, this.today);

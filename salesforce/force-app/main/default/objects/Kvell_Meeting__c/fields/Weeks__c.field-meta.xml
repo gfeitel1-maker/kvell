@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Weeks__c</fullName>
+    <description>For a center whose schedules repeat over several weeks (R45, R44): the weeks of the cycle a weekly meeting is in, such as 1,3. Blank is every week.</description>
+    <inlineHelpText>Weeks such as 1,3; blank is every week.</inlineHelpText>
+    <label>Weeks</label>
+    <length>40</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+</CustomField>

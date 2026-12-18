@@ -742,6 +742,22 @@ describe('FILE-12 R43 a Kvell file carries the days changed for one day only', (
     });
 });
 
+describe('FILE-16 R45 a Kvell file carries a meeting\'s weeks', () => {
+    test('FILE-16 DATA-52 a weekly meeting\'s weeks go in the file and come back; a week the file may not hold is refused', async () => {
+        const data = everything();
+        data.meetings = [{ id: 'mt1', teacherId: 't-ana', name: 'Staff meeting', key: 'k1', repeats: 'weekly', weekday: 1, dates: [], weeks: [1, 3], start: '13:00', end: '14:00' }];
+        const { file } = await saved(data);
+        expect(file.records.meetings[0].weeks).toEqual([1, 3]);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        expect(door.records.meetings[0].Weeks__c).toBe('1,3');
+        const bad = copy(file);
+        bad.records.meetings[0].weeks = [9];
+        expect(() => readFile(JSON.stringify(bad))).toThrow();
+    });
+});
+
 describe('FILE-15 R46 a Kvell file carries hours switched for one day', () => {
     test('FILE-15 DATA-51 the Hours kind and the switch key go in the file and come back', async () => {
         const data = everything();

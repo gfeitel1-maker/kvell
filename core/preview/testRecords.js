@@ -44,6 +44,7 @@ export function withRefIds(data) {
         absences: ids(data.absences.filter((a) => !a.requestId), ['id', 'teacherId']),
         covers: ids(data.covers, ['id', 'teacherId', 'roomId', 'programId']),
         programs: ids(data.programs ?? [], ['id', 'roomId', 'ageGroupId']),
-        programDays: ids(data.programDays ?? [], ['id', 'programId'])
+        programDays: ids(data.programDays ?? [], ['id', 'programId']),
+        meetings: ids(data.meetings ?? [], ['id', 'teacherId'])
     };
 }

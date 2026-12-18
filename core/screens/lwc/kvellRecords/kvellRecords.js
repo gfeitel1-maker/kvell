@@ -204,7 +204,7 @@ export function toCenterData(raw = {}) {
             ...(c.Stands_In_For__c ? { standsInFor: c.Stands_In_For__c } : {})
         })),
         // DATA-49 (D195, R44): one person in a meeting, one record a person, a meeting's people sharing its key;
-        // it repeats as a usual block does: every week on its weekday, or on chosen dates.
+        // it repeats as a usual block does: every week on its weekday (in certain weeks of the cycle, R45), or on chosen dates.
         meetings: list('meetings').map((m) => ({
             id: m.Id,
             teacherId: m.Teacher__c,
@@ -216,7 +216,8 @@ export function toCenterData(raw = {}) {
             effectiveFrom: m.Effective_From__c,
             effectiveUntil: m.Effective_Until__c,
             repeats: own(REPEATS, m.Repeats__c) ?? m.Repeats__c ?? 'weekly',
-            dates: datesOf(m.Dates__c)
+            dates: datesOf(m.Dates__c),
+            weeks: weeksOf(m.Weeks__c)
         })),
         // DATA-48 (D195, R43): a teacher's break or planning time changed for one date only: the usual one at
         // its usual times moved, its length changed or skipped (no times), or one added for the day (no usual times).
@@ -523,7 +524,8 @@ const FIELDS = {
         weekday: ['Weekday__c', (d) => own(WEEKDAY_NAMES, d) ?? d], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         effectiveFrom: ['Effective_From__c'], effectiveUntil: ['Effective_Until__c'],
         repeats: ['Repeats__c', (x) => own(REPEAT_NAMES, x) ?? x],
-        dates: ['Dates__c', (list) => (datesOf(Array.isArray(list) ? list.join(',') : list).join(',') || null)]
+        dates: ['Dates__c', (list) => (datesOf(Array.isArray(list) ? list.join(',') : list).join(',') || null)],
+        weeks: ['Weeks__c', (list) => (Array.isArray(list) ? list.join(',') : list) || null]
     },
     // DATA-48: a break or planning time changed for one date; blank times skip the usual one it names by its usual times.
     dayChange: {

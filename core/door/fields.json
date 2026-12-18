@@ -77,7 +77,8 @@
             "Repeats__c": {"type": "choice", "values": ["Every Week", "On Chosen Dates"]},
             "Start_Time__c": {"type": "time"},
             "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"},
-            "Weekday__c": {"type": "choice", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
+            "Weekday__c": {"type": "choice", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]},
+            "Weeks__c": {"type": "text", "length": 40}
         },
         "Kvell_Message_Template__c": {
             "Name": {"type": "text", "length": 80},
