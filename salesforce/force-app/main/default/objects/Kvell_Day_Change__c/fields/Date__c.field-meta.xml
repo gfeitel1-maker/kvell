@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Date__c</fullName>
+    <description>The one date the change applies to. It never reaches past its date or touches the usual week.</description>
+    <inlineHelpText>The date this applies to.</inlineHelpText>
+    <label>Date</label>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <type>Date</type>
+</CustomField>

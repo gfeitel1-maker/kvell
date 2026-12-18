@@ -1,0 +1,130 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/kvellRecords/__tests__/kvellRecordsDayChange.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
+ "centers": {
+  "dd627aef90": {
+   "center": {
+    "id": "$undefined",
+    "name": "$undefined",
+    "absenceReasons": [],
+    "openTime": null,
+    "closeTime": null,
+    "openWeekdays": "$undefined",
+    "timeZone": "$undefined",
+    "channels": [],
+    "defaultChannel": null,
+    "kvellEmail": "$undefined",
+    "draftsOff": false,
+    "setupDone": [],
+    "specialDays": []
+   },
+   "words": {},
+   "ageGroups": [],
+   "rooms": [],
+   "teachers": [
+    {
+     "id": "t1",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true,
+     "inactiveFrom": null,
+     "qualifiedLead": false,
+     "email": "$undefined",
+     "mobile": "$undefined",
+     "preferredChannel": null
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t1",
+     "kind": "onShift",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "08:00",
+     "end": "16:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
+     "repeats": "weekly",
+     "dates": []
+    },
+    {
+     "id": "b2",
+     "teacherId": "t1",
+     "kind": "break",
+     "roomId": "$undefined",
+     "weekday": 1,
+     "start": "12:30",
+     "end": "13:00",
+     "effectiveFrom": "$undefined",
+     "effectiveUntil": "$undefined",
+     "repeats": "weekly",
+     "dates": []
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "dayChanges": [
+    {
+     "id": "dc1",
+     "teacherId": "t1",
+     "date": "2026-12-07",
+     "kind": "break",
+     "usualStart": "12:30",
+     "usualEnd": "13:00",
+     "start": null,
+     "end": null
+    }
+   ],
+   "programs": [],
+   "programDays": [],
+   "overrides": [],
+   "requests": [],
+   "messages": [],
+   "messageTemplates": [],
+   "calendarEvents": [],
+   "links": {
+    "roomAgeGroups": [],
+    "specialDayRooms": []
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "DATA-48 a day change, read and written DATA-48 R43 what is loaded reaches the plan",
+   "rules": [
+    "R43"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "dd627aef90"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "00:00",
+     "close": "24:00"
+    },
+    "rooms": [],
+    "teachers": [
+     {
+      "teacherId": "t1",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ]
+     }
+    ],
+    "problems": []
+   }
+  }
+ ]
+}

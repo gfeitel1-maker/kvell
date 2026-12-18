@@ -19,6 +19,7 @@ public with sharing class KvellFile {
         'absences' => new List<String>{ 'Kvell_Absence__c', 'Teacher__c, Date__c, Start_Time__c, End_Time__c, Reason__c, Request__c' },
         'covers' => new List<String>{ 'Kvell_Cover__c', 'Teacher__c, Room__c, Program__c, Date__c, Start_Time__c, End_Time__c, Stands_In_For__c' },
         'overrides' => new List<String>{ 'Kvell_Override__c', 'Room__c, Date__c, Start_Time__c, End_Time__c, Note__c, CreatedDate, CreatedBy.FirstName, CreatedBy.Name' },
+        'dayChanges' => new List<String>{ 'Kvell_Day_Change__c', 'Teacher__c, Date__c, Kind__c, Usual_Start_Time__c, Usual_End_Time__c, Start_Time__c, End_Time__c' },
         'specialDays' => new List<String>{ 'Kvell_Special_Day__c', 'Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c, From_Calendar__c' },
         'specialDayRooms' => new List<String>{ 'Kvell_Special_Day_Room__c', 'Special_Day__c, Room__c' },
         'programs' => new List<String>{ 'Kvell_Program__c', 'Name, Active__c, Room__c, Place__c, Start_Time__c, End_Time__c, Age_Group__c, Child_Count__c, Staff_Needed__c' },

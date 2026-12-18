@@ -45,6 +45,10 @@ pub struct Room {
 struct UsualBlock {
     rec: Value,
     never_applies: bool,
+    /// R43: a break or planning time a one-day change lays over the day planned (its record the change's).
+    day_change: bool,
+    /// R43: a usual break or planning time a one-day change moves or skips, so it counts for nothing that day.
+    off: bool,
 }
 
 pub struct Cover {
@@ -143,6 +147,8 @@ pub struct Whereabouts {
     pub cover_ids: Option<Vec<Value>>,
     /// R13: where the teacher would be without the cover.
     pub usual: Option<Box<Whereabouts>>,
+    /// R43: the one-day change a break or planning time comes from, when it does.
+    pub day_change_id: Value,
 }
 
 impl Whereabouts {
@@ -154,6 +160,7 @@ impl Whereabouts {
             cover_id: Value::Undefined,
             cover_ids: None,
             usual: None,
+            day_change_id: Value::Undefined,
         }
     }
     fn in_place(place_id: Value) -> Whereabouts {
@@ -173,6 +180,8 @@ pub struct Segment {
     pub room_id: Option<Value>,
     pub cover_id: Option<Value>,
     pub room_ids: Option<Vec<Value>>,
+    /// R43: the one-day change a break or planning time comes from.
+    pub day_change_id: Option<Value>,
 }
 
 /// A room or running program as judged for the day.
@@ -407,7 +416,9 @@ impl Ctx {
     /// R1, R36: a usual block applies on the day planned when it repeats onto it.
     fn block_applies(&self, b: usize) -> bool {
         let block = &self.all_blocks[b];
-        !block.never_applies && repeats_onto(&block.rec, &self.date, self.weekday)
+        !block.never_applies
+            && !block.off
+            && (block.day_change || repeats_onto(&block.rec, &self.date, self.weekday))
     }
 }
 
@@ -469,6 +480,8 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         .map(|rec| UsualBlock {
             rec,
             never_applies: false,
+            day_change: false,
+            off: false,
         })
         .collect();
     let absences = on_date("absences")?;
@@ -492,6 +505,7 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         })
         .collect();
     let overrides = on_date("overrides")?;
+    let day_changes = on_date("dayChanges")?;
     let mut ctx = Ctx {
         // R2: a weekday the center isn't open (special days may close more, below).
         closed: !open_weekdays(&center).contains(&weekday),
@@ -550,6 +564,8 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
     }
     room_usual_hours(&mut ctx)?;
     apply_special_days(&mut ctx, &center.get("specialDays").or_else(list(vec![])))?;
+    // R43 after the special days, so a day they close changes nothing and flags nothing (D50).
+    apply_day_changes(&mut ctx, day_changes);
     prepare_program_days(&mut ctx, data, order)?;
     check_overrides(&mut ctx, overrides);
     Ok(ctx)
@@ -761,6 +777,108 @@ fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
         }
     }
     Ok(())
+}
+
+/// R43 (D195): a teacher's break or planning time changed for one date only, the usual week untouched.
+/// A change naming the usual times of the teacher's break (or planning time, by its kind) takes every
+/// such block that applies that day off that day; with times of its own, a break (or planning time) at
+/// those times is laid over their day as a usual one is (sliced out of room or on-shift time, R4 and R10
+/// as ever); with times and no usual times it is one added for the day (an early closure's, D198). Usual
+/// times and none of its own skip it: there is no break then, so the teacher counts wherever their other
+/// usual blocks place them, and a cover then loses nothing. A closed day changes nothing (D50). One that
+/// can't apply changes nothing and is shown: a kind that isn't a break or planning time, times that can't
+/// be used (R11), a teacher not on the list (R12), usual times no break or planning time of theirs has
+/// that day (one another change took off already included), or neither usual times nor its own.
+fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
+    if ctx.closed {
+        return;
+    }
+    for rec in changes {
+        let id = rec.get("id");
+        let teacher_id = rec.get("teacherId");
+        let kind = rec.get("kind");
+        let unusable = |ctx: &mut Ctx, rule: &str, why: &str| {
+            ctx.problem(vec![
+                ("rule", s(rule)),
+                ("kind", s(why)),
+                ("teacherId", teacher_id.clone()),
+                ("recordKind", s("dayChange")),
+                ("recordId", id.clone()),
+            ]);
+        };
+        if !ctx.teachers_by_id.has(&teacher_id) {
+            ctx.problem(vec![
+                ("rule", s("R12")),
+                ("kind", s("unknownTeacher")),
+                ("recordKind", s("dayChange")),
+                ("recordId", id.clone()),
+            ]);
+            continue;
+        }
+        if !(kind.is("break") || kind.is("planning")) {
+            unusable(ctx, "R43", "dayChangeKind");
+            continue;
+        }
+        let given = |a: &str, b: &str| !rec.get(a).is_nullish() || !rec.get(b).is_nullish();
+        let (usual, timed) = (given("usualStart", "usualEnd"), given("start", "end"));
+        let refused = [("usualStart", "usualEnd", usual), ("start", "end", timed)]
+            .iter()
+            .filter(|(_, _, on)| *on)
+            .find_map(|(a, b, _)| check_times(&rec.get(a), &rec.get(b)));
+        if let Some(refused) = refused {
+            unusable(ctx, "R11", refused);
+            continue;
+        }
+        if !usual && !timed {
+            unusable(ctx, "R43", "dayChangeNoBlock");
+            continue;
+        }
+        let named: Vec<usize> = if usual {
+            let (from, to) = (rec.get("usualStart"), rec.get("usualEnd"));
+            ctx.blocks_by_teacher
+                .get(&teacher_id)
+                .map(|bs| {
+                    bs.iter()
+                        .copied()
+                        .filter(|&b| {
+                            let block = &ctx.all_blocks[b];
+                            !block.day_change
+                                && block.rec.get("kind").same(&kind)
+                                && to_minutes(&block.rec.get("start")).ok()
+                                    == to_minutes(&from).ok()
+                                && to_minutes(&block.rec.get("end")).ok() == to_minutes(&to).ok()
+                                && ctx.block_applies(b)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        if usual && named.is_empty() {
+            unusable(ctx, "R43", "dayChangeNoBlock");
+            continue;
+        }
+        for b in named {
+            ctx.all_blocks[b].off = true;
+        }
+        if timed {
+            ctx.all_blocks.push(UsualBlock {
+                rec: record(vec![
+                    ("id", id.clone()),
+                    ("teacherId", teacher_id.clone()),
+                    ("kind", kind.clone()),
+                    ("start", rec.get("start")),
+                    ("end", rec.get("end")),
+                ]),
+                never_applies: false,
+                day_change: true,
+                off: false,
+            });
+            let i = ctx.all_blocks.len() - 1;
+            ctx.blocks_by_teacher.entry(&teacher_id, Vec::new).push(i);
+        }
+    }
 }
 
 /// R12: a usual block, absence or cover naming a teacher who isn't on the list is shown.
@@ -1534,7 +1652,12 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>> {
             } else {
                 ctx.span
             };
-            if !valid_record(ctx, &rec, "usualBlock", hours) {
+            let record_kind = if ctx.all_blocks[b].day_change {
+                "dayChange"
+            } else {
+                "usualBlock"
+            };
+            if !valid_record(ctx, &rec, record_kind, hours) {
                 continue;
             }
             if is_room && !ctx.room_active(&rec.get("roomId")) {
@@ -1735,13 +1858,24 @@ fn usual_place(ctx: &mut Ctx, teacher_id: &Value, blocks: &[usize], slot: usize)
     }
     // Breaks and planning are slices cut out of room time; they win where they overlap.
     for &b in blocks {
-        let kind = ctx.all_blocks[b].rec.get("kind");
-        if kind.is("break") {
-            return Whereabouts::of(WhereKind::Break);
-        }
-        if kind.is("planning") {
-            return Whereabouts::of(WhereKind::Planning);
-        }
+        let block = &ctx.all_blocks[b];
+        let kind = block.rec.get("kind");
+        let away = if kind.is("break") {
+            WhereKind::Break
+        } else if kind.is("planning") {
+            WhereKind::Planning
+        } else {
+            continue;
+        };
+        // R43: a break or planning time changed for the day says which change it comes from.
+        return Whereabouts {
+            day_change_id: if block.day_change {
+                block.rec.get("id")
+            } else {
+                Value::Undefined
+            },
+            ..Whereabouts::of(away)
+        };
     }
     let rooms: Vec<(Value, Value)> = blocks
         .iter()
@@ -2434,11 +2568,12 @@ fn segments_of(slots: &[Whereabouts]) -> Vec<Segment> {
             })
             .unwrap_or_default();
         Value::from(format!(
-            "{}|{}|{}|{}",
+            "{}|{}|{}|{}|{}",
             p.kind.name(),
             p.place_id.or_else(s("")).to_text(),
             p.cover_id.or_else(s("")).to_text(),
-            ids
+            ids,
+            p.day_change_id.or_else(s("")).to_text()
         ))
     };
     stretches(slots, key, |p| p.kind != WhereKind::None)
@@ -2456,6 +2591,7 @@ fn segments_of(slots: &[Whereabouts]) -> Vec<Segment> {
                 } else {
                     None
                 },
+                day_change_id: (!p.day_change_id.is_nullish()).then(|| p.day_change_id.clone()),
             }
         })
         .collect()
@@ -2475,6 +2611,9 @@ fn segment_value(seg: &Segment) -> Value {
     }
     if let Some(ids) = &seg.room_ids {
         fields.push(("roomIds", list(ids.clone())));
+    }
+    if let Some(d) = &seg.day_change_id {
+        fields.push(("dayChangeId", d.clone()));
     }
     record(fields)
 }
@@ -2535,11 +2674,12 @@ pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
     let from_record =
         |kind: &Value, id: &Value, teacher_ids: &mut KeySet, room_ids: &mut KeySet| -> Answer<()> {
             match kind.as_str().unwrap_or("") {
-                k @ ("usualBlock" | "absence" | "cover" | "override") => {
+                k @ ("usualBlock" | "absence" | "cover" | "override" | "dayChange") => {
                     let key = match k {
                         "usualBlock" => "usualBlocks",
                         "absence" => "absences",
                         "cover" => "covers",
+                        "dayChange" => "dayChanges",
                         _ => "overrides",
                     };
                     if let Some(r) = find(key, id)? {

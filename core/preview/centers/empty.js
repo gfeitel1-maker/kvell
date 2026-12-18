@@ -13,6 +13,7 @@ export function emptyExampleCenter() {
         usualBlocks: [],
         absences: [],
         covers: [],
+        dayChanges: [],
         programs: [],
         programDays: [],
         overrides: [],

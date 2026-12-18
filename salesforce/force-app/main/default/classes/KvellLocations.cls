@@ -16,7 +16,7 @@ public with sharing class KvellLocations {
         'Kvell_Calendar_Event__c' => 'Center__c',
         'Kvell_Room_Age_Group__c' => 'Room__r.Center__c', 'Kvell_Daily_Count__c' => 'Room__r.Center__c', 'Kvell_Override__c' => 'Room__r.Center__c',
         'Kvell_Usual_Block__c' => 'Teacher__r.Center__c', 'Kvell_Absence__c' => 'Teacher__r.Center__c',
-        'Kvell_Cover__c' => 'Teacher__r.Center__c', 'Kvell_Message__c' => 'Teacher__r.Center__c',
+        'Kvell_Cover__c' => 'Teacher__r.Center__c', 'Kvell_Message__c' => 'Teacher__r.Center__c', 'Kvell_Day_Change__c' => 'Teacher__r.Center__c',
         'Kvell_Special_Day_Room__c' => 'Special_Day__r.Center__c'
     };
     /** What someone is told when there are locations but none they can open (ACCESS-47). */
@@ -29,7 +29,7 @@ public with sharing class KvellLocations {
     private static Integer MOST_AT_ONCE = 2000; // records removed in one call
     /** What is in a location, each before anything it names (Salesforce won't remove a room while a cover names it). */
     private static final List<String> INSIDE = new List<String>{
-        'Kvell_Cover__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Message__c', 'Kvell_Absence__c',
+        'Kvell_Cover__c', 'Kvell_Day_Change__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Message__c', 'Kvell_Absence__c',
         'Kvell_Override__c', 'Kvell_Daily_Count__c', 'Kvell_Room_Age_Group__c', 'Kvell_Request__c', 'Kvell_Special_Day__c', 'Kvell_Teacher__c', 'Kvell_Room__c'
     };
 

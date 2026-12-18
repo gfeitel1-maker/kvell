@@ -74,8 +74,8 @@ const TEMPLATE_KINDS = { Change: 'change', Update: 'update', Back: 'back', Own: 
 /**
  * raw: the record lists as the Apex loader returns them:
  * { centers, ageGroups, rooms, roomAgeGroups, teachers, usualBlocks, absences, covers,
- *   specialDays, specialDayRooms, overrides, programs, programDays, messageTemplates, calendarEvents }. Any list may be missing.
- * Returns { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, overrides, programs,
+ *   specialDays, specialDayRooms, overrides, dayChanges, programs, programDays, messageTemplates, calendarEvents }. Any list may be missing.
+ * Returns { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, dayChanges, overrides, programs,
  * programDays, messageTemplates, calendarEvents, words }.
  * Daily child counts are never read (R26, D92): Salesforce keeps any there are, unused (DATA-26).
  * The records are one location's (DATA-39), so there is at most one center record.
@@ -191,6 +191,18 @@ export function toCenterData(raw = {}) {
             end: wallClock(c.End_Time__c),
             // R38, DATA-45 (D163): the absent teacher this cover puts its teacher in the place of, for the whole day.
             ...(c.Stands_In_For__c ? { standsInFor: c.Stands_In_For__c } : {})
+        })),
+        // DATA-48 (D195, R43): a teacher's break or planning time changed for one date only: the usual one at
+        // its usual times moved, its length changed or skipped (no times), or one added for the day (no usual times).
+        dayChanges: list('dayChanges').map((d) => ({
+            id: d.Id,
+            teacherId: d.Teacher__c,
+            date: d.Date__c,
+            kind: own(KINDS, d.Kind__c) ?? d.Kind__c,
+            usualStart: wallClock(d.Usual_Start_Time__c),
+            usualEnd: wallClock(d.Usual_End_Time__c),
+            start: wallClock(d.Start_Time__c),
+            end: wallClock(d.End_Time__c)
         })),
         // DATA-29: special programs (D106), set up once, and the days they are placed on (R27).
         programs: list('programs').map((p) => ({
@@ -356,6 +368,7 @@ const API_NAMES = {
     request: 'Kvell_Request__c',
     message: 'Kvell_Message__c',
     override: 'Kvell_Override__c',
+    dayChange: 'Kvell_Day_Change__c',
     program: 'Kvell_Program__c',
     programDay: 'Kvell_Program_Day__c',
     messageTemplate: 'Kvell_Message_Template__c',
@@ -450,6 +463,11 @@ const FIELDS = {
         startDate: ['Start_Date__c'], endDate: ['End_Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         checked: ['Checked__c'], replacesId: ['Replaces__c'], separate: ['Separate__c']
     },
+    // DATA-48: a break or planning time changed for one date; blank times skip the usual one it names by its usual times.
+    dayChange: {
+        teacherId: ['Teacher__c'], date: ['Date__c'], kind: ['Kind__c', (k) => own(KIND_NAMES, k) ?? k],
+        usualStart: ['Usual_Start_Time__c', toTime], usualEnd: ['Usual_End_Time__c', toTime], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime]
+    },
     // Who marked it fine and when are Salesforce's to record (CreatedBy, CreatedDate), never written here.
     override: { roomId: ['Room__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime], note: ['Note__c'] },
     // Who sent it and when are Salesforce's to record (KvellController.sendMessages), never written here.
@@ -523,8 +541,10 @@ export function toDoorSteps(change, data) {
         // An addCover change always carries its cover (kvellCoverSession, kvellTeacherWeek).
         const { teacherId, roomId, programId, date, start, end } = /** @type {Fields} */ (change.cover);
         // ACT-67: a cover for a special program names it instead of a room.
-        if (programId) return [{ op: 'cover', ref: 'cover', teacherId, programId, date, start, end }];
-        return [{ op: 'cover', ref: 'cover', teacherId, roomId, date, start, end }];
+        const cover = programId ? { op: 'cover', ref: 'cover', teacherId, programId, date, start, end } : { op: 'cover', ref: 'cover', teacherId, roomId, date, start, end };
+        // ACT-83 (D195, R43): a break or planning time the admin chose to skip for the cover goes with it, in one change.
+        const dayChanges = /** @type {Change[] | undefined} */ (change.dayChanges);
+        return dayChanges?.length ? [cover, ...toDoorSteps({ type: 'saveRecords', changes: dayChanges }, data)] : [cover];
     }
     if (change?.type === 'standIn') {
         // R38, ACT-76 (D163): one person put in an absent teacher's place for the whole day: a cover for each
@@ -566,7 +586,10 @@ export function toDoorSteps(change, data) {
 }
 
 /** @type {Record<string, [string, string]>} */
-const BACK = { Kvell_Cover__c: ['cover', 'covers'], Kvell_Usual_Block__c: ['usualBlock', 'usualBlocks'], Kvell_Absence__c: ['absence', 'absences'] };
+const BACK = {
+    Kvell_Cover__c: ['cover', 'covers'], Kvell_Usual_Block__c: ['usualBlock', 'usualBlocks'], Kvell_Absence__c: ['absence', 'absences'],
+    Kvell_Day_Change__c: ['dayChange', 'dayChanges']
+};
 
 /**
  * HIST-9: what an undo did (the door's `touched`: [{ o, id, op, after }]) as a change in the

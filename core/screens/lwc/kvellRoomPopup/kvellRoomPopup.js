@@ -3,7 +3,7 @@
 /** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
-import { couldGoIn, coverFor, compareNames } from 'c/kvellRules';
+import { couldGoIn, coverFor, compareNames, blockAppliesOn } from 'c/kvellRules';
 import { toMinutes, toTime, clock, checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 import { plain } from 'c/kvellSearch';
@@ -31,13 +31,19 @@ import { lengthOf } from 'c/kvellFieldErrors';
  * (ACT-60, ACT-61); a person's availability as its own line (SHOW-159); a break or planning time placing
  * would take, said before (SHOW-86). A special program is a place like a room (R29), never marked fine.
  *
+ * ACT-83 (D195, R43): putting in someone whose break or planning time falls in the times they would cover
+ * asks first: "Skip their break, 12:30 to 1:00 PM?". Skip it saves the skip and the cover as one change;
+ * Move it… asks for the break's times that day and saves them with the cover; Leave it places the cover
+ * over the break, which stays a problem (R10); Cancel places nobody. Only for that day: the usual week is
+ * never touched.
+ *
  * Inputs: `data` (the records), `date`, `plan` (the day's plan), `request` { roomId, start, end, fine? } (the
  * stretch chosen on the board, with the mark over it as the plan has it), `covers` [{ id, name, start, end,
  * standIn? }] (the room's covers there), `rooms` (places, for names), `teachers` (for a phone number),
  * `words`, `sheet` (Today's room on a phone: the whole screen; on Coverage a narrow window does the same), `now` ("HH:MM" on today, for the line marking now), `said` (what
  * the frame says about the covers placed, once saved), `also` ({ label, rows: [{ key, start, end, label }],
  * allLabel } after a save, ACT-65).
- * Events: `place` { teacherId, times: [{ start, end }] }, `remove` { coverId }, `close`, `markfine`
+ * Events: `place` { teacherId, times: [{ start, end }], dayChanges? (ACT-83) }, `remove` { coverId }, `close`, `markfine`
  * { roomId, start, end, note }, `removefine` { overrideId }, `also` { start, end }, `alsoall`.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -52,6 +58,10 @@ import { lengthOf } from 'c/kvellFieldErrors';
  * @typedef {{ teacherId: Id, key: string, name: string, fact: string, available: string, className: string, pressed: string, ariaLabel: string }} Card
  * @typedef {{ id: Id, name?: string, start: TimeText, end: TimeText, standIn?: string }} PopupCover
  * @typedef {{ teacherId: Id, x: number, y: number, height: number, moved: boolean, pointerId: number, rects: { key: string, rect: DOMRect }[], view: { left: number, right: number, top: number, bottom: number } | null, ghost: HTMLElement | null }} Drag
+ * @typedef {{ kind: string, start: TimeText, end: TimeText, usualStart: TimeText | null, usualEnd: TimeText | null, dayChangeId: Id | null }} Away
+ *   a break or planning time placing would take (ACT-83): its times that day, its usual times, and the one-day change it comes from
+ * @typedef {{ teacherId: Id, times: Stretch[], gapStart: TimeText, asked: string, away: Away[], moving: boolean, form: { start: TimeText, end: TimeText }, error: string }} SkipAsk
+ *   placing someone over their break or planning time, asked first (ACT-83)
  */
 
 const PX_PER_MINUTE = 160 / 60; // the pop-up's clock across: 160px an hour, so a half hour's time fits its block
@@ -201,6 +211,8 @@ export default class KvellRoomPopup extends LightningElement {
     fineDraft = { start: '', end: '', note: '' };
     fineError = '';
     askingFine = false; // Remove the mark is being asked about
+    /** @type {SkipAsk | null} */
+    skipAsk = null; // ACT-83: placing someone over their break or planning time, asked first
     /** @type {TimeText | null} */
     after = null; // once someone is placed: the start of that gap, so the room's next short time comes next (that one again while still short)
 
@@ -222,6 +234,8 @@ export default class KvellRoomPopup extends LightningElement {
         // under) is no longer asked, so Escape closes and nothing typed comes back (ACT-18, ACT-60, ACT-61).
         if (this.confirming && !(this.covers ?? []).some((c) => c.id === this.confirming)) this.confirming = null;
         if (this.askingFine && !this.fine) this.askingFine = false;
+        // ACT-83: a skip question about another room or stretch than the one shown is no longer asked.
+        if (this.skipAsk && this.skipAsk.asked !== this.askedKey) this.skipAsk = null;
         if (this.marking && !this.canMarkFine) this.marking = false;
         // Focus asked for by the last step, once it is drawn: never dropped to the page (SHOW-24, SHOW-135).
         const next = this.focusNext;
@@ -795,6 +809,8 @@ export default class KvellRoomPopup extends LightningElement {
      */
     chooseGap(event) {
         const key = event.currentTarget.dataset.key;
+        // ACT-83: choosing anything else lets the skip question go unanswered.
+        this.skipAsk = null;
         if (this.picked) {
             this.place(this.picked, key);
             return;
@@ -812,6 +828,7 @@ export default class KvellRoomPopup extends LightningElement {
             return;
         }
         const id = event.currentTarget.dataset.teacherId;
+        this.skipAsk = null;
         this.picked = this.picked === id ? null : id;
     }
     dragged = false;
@@ -825,15 +842,160 @@ export default class KvellRoomPopup extends LightningElement {
         const gap = this.gaps.find((g) => gapKey.startsWith(`${g.key}#`) || gapKey === g.key);
         if (!gap) return;
         const times = timesFor(this.optionOf(teacherId), gap);
+        // ACT-83: a break or planning time in those times is asked about first.
+        const away = this.awayIn(teacherId, times);
+        if (away.length) {
+            const first = away[0];
+            this.picked = null;
+            this.over = null;
+            this.skipAsk = { teacherId, times, gapStart: gap.start, asked: this.askedKey, away, moving: false, form: { start: first.start, end: first.end }, error: '' };
+            this.focusNext = '[data-action="skip-yes"]';
+            return;
+        }
+        this.send(teacherId, times, [], gap.start);
+    }
+
+    /**
+     * ACT-83: the breaks and planning times of a person that fall in the times they would cover, each with
+     * the usual times it has that day (from their usual block), or the one-day change it comes from.
+     * @param {Id} teacherId
+     * @param {readonly Stretch[]} times
+     * @returns {Away[]}
+     */
+    awayIn(teacherId, times) {
+        const t = this.plan?.teachers?.find((p) => p.teacherId === teacherId);
+        const date = this.date;
+        if (!t || !date) return [];
+        /** @type {Away[]} */
+        const found = [];
+        for (const s of t.segments) {
+            if (s.place !== 'break' && s.place !== 'planning') continue;
+            if (!times.some((x) => s.start < x.end && s.end > x.start)) continue;
+            if (s.dayChangeId) {
+                const d = (this.data?.dayChanges ?? []).find((x) => x.id === s.dayChangeId);
+                if (d?.start && d.end && !found.some((f) => f.dayChangeId === d.id)) found.push({ kind: s.place, start: d.start, end: d.end, usualStart: d.usualStart ?? null, usualEnd: d.usualEnd ?? null, dayChangeId: d.id });
+                continue;
+            }
+            const at = toMinutes(s.start);
+            const block = (this.data?.usualBlocks ?? []).find((b) => b.teacherId === teacherId && b.kind === s.place && blockAppliesOn(b, date)
+                && !checkTimes(b.start, b.end) && toMinutes(b.start) <= at && at < toMinutes(b.end));
+            if (block && !found.some((f) => f.usualStart === block.start && f.kind === block.kind)) {
+                found.push({ kind: s.place, start: block.start, end: block.end, usualStart: block.start, usualEnd: block.end, dayChangeId: null });
+            }
+        }
+        return found;
+    }
+
+    /** What the pop-up is about: its room, stretch and day, so a question about another is never answered here. */
+    get askedKey() {
+        const r = this.request;
+        return `${this.date}|${r?.roomId}|${r?.start}|${r?.end}`;
+    }
+
+    /** ACT-83: the question, in the center's words. */
+    get skipView() {
+        const ask = this.skipAsk;
+        if (!ask) return null;
+        const name = this.data?.teachers?.find((t) => t.id === ask.teacherId)?.name?.trim() || NO_NAME;
+        const list = ask.away.map((a) => `${word(a.kind === 'planning' ? 'planning' : 'break', this.words)}, ${spoken(a.start, a.end)}`);
+        const said = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0];
+        const one = ask.away.length === 1 ? word(ask.away[0].kind === 'planning' ? 'planning' : 'break', this.words) : '';
+        return {
+            question: `Skip their ${said}?`,
+            label: `${name}: skip their ${said}?`,
+            canMove: ask.away.length === 1,
+            moving: ask.moving,
+            moveTitle: `${one.charAt(0).toUpperCase()}${one.slice(1)} for ${name} on this day only`,
+            values: ask.form,
+            error: ask.error,
+            invalid: String(Boolean(ask.error))
+        };
+    }
+
+    /** Skip it: the skip and the cover saved as one change. */
+    skipYes() {
+        const ask = /** @type {SkipAsk} */ (this.skipAsk);
+        this.skipAsk = null;
+        this.send(ask.teacherId, ask.times, /** @type {object[]} */ (ask.away.map((a) => this.dayChangeOf(ask.teacherId, a, null, null))), ask.gapStart);
+    }
+
+    /** Leave it: the cover placed over the break, which stays a problem (R10). */
+    skipNo() {
+        const ask = /** @type {SkipAsk} */ (this.skipAsk);
+        this.skipAsk = null;
+        this.send(ask.teacherId, ask.times, [], ask.gapStart);
+    }
+
+    /** Move it…: the break's times that day. */
+    skipMove() {
+        this.skipAsk = { .../** @type {SkipAsk} */ (this.skipAsk), moving: true };
+        this.focusNext = '[data-skip-field="start"]';
+    }
+
+    /** @param {{ target: { dataset: { skipField: 'start' | 'end' }, value: string } }} event */
+    skipInput(event) {
+        const ask = /** @type {SkipAsk} */ (this.skipAsk);
+        this.skipAsk = { ...ask, form: { ...ask.form, [event.target.dataset.skipField]: event.target.value }, error: '' };
+    }
+
+    /** The moved break saved with the cover, refused in words when its times aren't times (R11). */
+    skipSaveMove() {
+        const ask = /** @type {SkipAsk} */ (this.skipAsk);
+        const { start, end } = ask.form;
+        const refused = !start || !end ? 'notATime' : checkTimes(start, end);
+        if (refused) {
+            this.skipAsk = { ...ask, error: refused === 'notOnFiveMinutes' ? 'Use times on 5-minute marks.' : refused === 'endNotAfterStart' ? 'The end must be after the start.' : 'Enter a start and an end.' };
+            this.focusNext = '[data-skip-field="start"]';
+            return;
+        }
+        this.skipAsk = null;
+        const change = this.dayChangeOf(ask.teacherId, ask.away[0], start, end);
+        this.send(ask.teacherId, ask.times, change ? [change] : [], ask.gapStart);
+    }
+
+    /** Cancel: nobody placed. */
+    skipCancel() {
+        this.skipAsk = null;
+        this.focusNext = 'input.search';
+    }
+
+    /**
+     * The one-day change for a break or planning time: new times, or skipped (null). One added for the day
+     * and skipped is removed.
+     * @param {Id} teacherId
+     * @param {Away} a
+     * @param {TimeText | null} start
+     * @param {TimeText | null} end
+     */
+    dayChangeOf(teacherId, a, start, end) {
+        if (a.dayChangeId && !a.usualStart && !start) return { type: 'removeRecord', kind: 'dayChange', id: a.dayChangeId };
+        // Its usual times again: nothing to keep for the day (as TEACH-65).
+        if (start && start === a.usualStart && end === a.usualEnd) return a.dayChangeId ? { type: 'removeRecord', kind: 'dayChange', id: a.dayChangeId } : null;
+        return {
+            type: 'saveRecord',
+            kind: 'dayChange',
+            record: { ...(a.dayChangeId ? { id: a.dayChangeId } : {}), teacherId, date: this.date, kind: a.kind, usualStart: a.usualStart, usualEnd: a.usualEnd, start, end }
+        };
+    }
+
+    /**
+     * The cover sent, with any one-day changes to go with it (ACT-83).
+     * @param {Id} teacherId
+     * @param {Stretch[]} times
+     * @param {object[]} dayChanges
+     * @param {TimeText} gapStart the gap's start, so the room's next short time comes next
+     */
+    send(teacherId, times, dayChanges, gapStart) {
+        this.skipAsk = null;
         this.picked = null;
         this.over = null;
         // It stays open and moves on to the room's next short time once this one is saved (D191, option A).
         this.chosenGap = null;
-        this.after = gap.start;
+        this.after = gapStart;
         this.search = '';
         // What was pressed goes once placed: focus to Search, for the next person (SHOW-24).
         this.focusNext = 'input.search';
-        this.dispatchEvent(new CustomEvent('place', { detail: { teacherId, times } }));
+        this.dispatchEvent(new CustomEvent('place', { detail: dayChanges.length ? { teacherId, times, dayChanges } : { teacherId, times } }));
     }
 
     close() {
@@ -852,6 +1014,10 @@ export default class KvellRoomPopup extends LightningElement {
         }
         if (this.picked) {
             this.picked = null;
+            return;
+        }
+        if (this.skipAsk) {
+            this.skipCancel();
             return;
         }
         // Only a question or form still drawn is answered by Escape; else it closes (ACT-18, ACT-61).

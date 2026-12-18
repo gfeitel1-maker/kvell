@@ -45,7 +45,7 @@ const NAMES_ONE: [&str; 15] = [
 ];
 const NAMES_MANY: [&str; 2] = ["wanted", "standInBlocks"];
 /// Lists read only in the dates asked for (covers: also a new year's month, DATA-43).
-const DATED: [&str; 3] = ["absences", "covers", "overrides"];
+const DATED: [&str; 4] = ["absences", "covers", "overrides", "dayChanges"];
 /// DATA-43: a new school year's covers are read from its first day to this many days after.
 const FIRST_DAY_COVERS: i64 = 31;
 

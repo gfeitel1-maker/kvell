@@ -696,6 +696,28 @@ describe('SETUP-150 SETUP-155 the school calendar\'s marks in a Kvell file', () 
     });
 });
 
+describe('FILE-12 R43 a Kvell file carries the days changed for one day only', () => {
+    test('FILE-12 DATA-48 a day change goes in the file naming its teacher in the file, and comes back so', async () => {
+        const data = everything();
+        data.dayChanges = [{ id: 'dc1', teacherId: 't-ana', date: '2026-12-07', kind: 'break', usualStart: '12:30', usualEnd: '13:00', start: null, end: null }];
+        const { file } = await saved(data);
+        expect(file.counts.dayChanges).toBe(1);
+        const inFile = file.records.dayChanges[0];
+        expect(inFile).toMatchObject({ date: '2026-12-07', kind: 'break', usualStart: '12:30', usualEnd: '13:00' });
+        expect(inFile.teacherId).toMatch(/^teachers-\d+$/);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        const [made] = door.records.dayChanges;
+        expect(made).toMatchObject({ Date__c: '2026-12-07', Kind__c: 'Break' });
+        expect(door.records.teachers.find((t) => t.Id === made.Teacher__c).Name).toBe(data.teachers.find((t) => t.id === 't-ana').name);
+        // A kind the file may not hold is refused with the file.
+        const bad = copy(file);
+        bad.records.dayChanges[0].kind = 'nap';
+        expect(() => readFile(JSON.stringify(bad))).toThrow();
+    });
+});
+
 describe('FILE-11 R38 a Kvell file and D163', () => {
     test('FILE-11 DATA-46 an older file\'s block every 2 weeks, with the first date it kept, opens as it was, its first date left out; the check finds nothing missing', async () => {
         const { door, location, file } = await saved(everything());

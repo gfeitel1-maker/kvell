@@ -121,8 +121,9 @@ export function touchedBy(change, before, today) {
     const kind = change.kind;
     const id = change.type === 'removeRecord' ? change.id : change.record?.id;
     const now = change.type === 'saveRecord' ? change.record : null;
-    if (kind === 'cover') {
-        const was = (before?.covers ?? []).find((c) => c.id === id);
+    // R43: a day change, like a cover, moves its teacher on its date only.
+    if (kind === 'cover' || kind === 'dayChange') {
+        const was = /** @type {{ id?: Id, teacherId?: Id, date?: DateText }[]} */ ((kind === 'cover' ? before?.covers : before?.dayChanges) ?? []).find((c) => c.id === id);
         // Kept only those with a teacher and a date.
         return [was, now && { ...was, ...now }].filter((c) => c?.teacherId && c.date).map((c) => ({ teacherId: /** @type {Touched} */ (c).teacherId, date: /** @type {Touched} */ (c).date }));
     }

@@ -102,6 +102,20 @@ describe('Kvell app shell', () => {
         expect(el.shadowRoot.querySelector('c-kvell-room-popup')).not.toBeNull();
     });
 
+    test('ACT-83 a break skipped in the pop-up goes with the cover\'s first piece, as one change', async () => {
+        const el = await renderDay();
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await flush();
+        const skip = { type: 'saveRecord', kind: 'dayChange', record: { teacherId: 't-cara', date: MONDAY, kind: 'break', usualStart: '09:30', usualEnd: '10:00', start: null, end: null } };
+        el.shadowRoot.querySelector('c-kvell-room-popup').dispatchEvent(new CustomEvent('place', { detail: { teacherId: 't-cara', times: [{ start: '09:00', end: '09:30' }, { start: '09:45', end: '10:00' }], dayChanges: [skip] } }));
+        await flush();
+        const sent = saved.mock.calls.map((c) => c[0].detail.change);
+        expect(sent.map((c) => c.dayChanges)).toEqual([[skip], undefined]);
+        expect(sent.map((c) => c.cover.start)).toEqual(['09:00', '09:45']);
+    });
+
     test('ACT-17 choosing a screen tells whatever holds the records, so it can work out today again', async () => {
         const el = await render();
         const shown = jest.fn();

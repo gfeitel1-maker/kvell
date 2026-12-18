@@ -229,9 +229,13 @@ test('kvellRecords.toCenterData is typed with exactly the fields it gives, of th
         }
     };
     // Every example center, as Salesforce's lists and as Windows' memoryDoor keeps them (a blank count as
-    // ''), and the two lists none of them hold, with every field filled.
+    // ''), and the three lists none of them hold, with every field filled.
     const extra = {
         overrides: [{ Id: 'o1', Room__c: 'r1', Date__c: '2026-12-07', Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z', Note__c: 'Fine', CreatedBy: { FirstName: 'Dana' }, CreatedById: 'u1', CreatedDate: '2026-12-06T10:00:00.000Z' }],
+        dayChanges: [
+            { Id: 'dc1', Teacher__c: 't1', Date__c: '2026-12-07', Kind__c: 'Break', Usual_Start_Time__c: '12:30:00.000Z', Usual_End_Time__c: '13:00:00.000Z', Start_Time__c: '13:30:00.000Z', End_Time__c: '14:00:00.000Z' },
+            { Id: 'dc2', Teacher__c: 't1', Date__c: '2026-12-07', Kind__c: 'Planning', Start_Time__c: '15:00:00.000Z', End_Time__c: '15:30:00.000Z' }
+        ],
         calendarEvents: [{ Id: 'e1', Name: 'Winter break', Event_Key__c: 'uid:a', First_Day__c: '2026-12-21', Last_Day__c: '2026-12-25', Event_Print__c: 'p', Dates_Print__c: 'd' }]
     };
     const centers = [...['demo', 'small', 'split', 'messy'].map((k) => exampleCenter(k)), programCenter()];

@@ -1,5 +1,5 @@
 // @ts-check
-/** @import { Records, Id, DateText, TimeText, Hours, Segment, Cover, Problem, UsualBlock, Message, DayPlan, PlannedTeacher, Frozen } from 'kvell/types' */
+/** @import { Records, Id, DateText, TimeText, Hours, Segment, Cover, Problem, UsualBlock, Message, DayPlan, PlannedTeacher, Frozen, DayChange } from 'kvell/types' */
 /** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
 /** @import { Asking } from 'c/kvellAskFirst' */
 /** @import { CenterWords } from 'c/kvellWords' */
@@ -58,6 +58,12 @@ const SNAP_MINUTES = 5;
  * Choosing the block instead offers Move… and Copy…, the same small form as on the Teachers screen
  * (TEACH-43). Covers and absences are dated records, never dragged.
  *
+ * A break or planning time, on today or a later day, can also be changed for that day only (D195, R43,
+ * TEACH-65): its block's menu offers "Change for this day only…" (new times, the day kept) and "Skip for
+ * this day"; one already changed for the day offers the same, and "Back to usual". The usual week is never
+ * touched. The week's one-day changes are listed under it, each with "Back to usual" (TEACH-66), so a
+ * skipped break, which shows no block, can be put back too.
+ *
  * Events: `navigate` { screen: 'leave' | 'teachers' | 'tosend', teacherId?, messageId? }; `openday` { date } when a day's
  * heading is chosen; `needdata` { date }, once per date, with the first day of the week shown that
  * the records don't cover (the frame passes it on); `save` { change: { type: 'saveRecord', kind:
@@ -75,7 +81,7 @@ const SNAP_MINUTES = 5;
  *   held?: HeldDay, programs?: boolean, problems?: string[] }} Day
  *   a day of the week shown: open, closed, not loaded or unworkable (its held day), with the teacher's stretches
  * @typedef {{ key: string, className: string, style: string, label: string, said?: string, title?: string, hidden?: boolean,
- *   coverId?: Id, removeHint?: string, blockId?: Id, moveHint?: string }} Bar a stretch drawn in a day's column
+ *   coverId?: Id, removeHint?: string, blockId?: Id, moveHint?: string, dayChangeId?: Id, dayBlockId?: Id }} Bar a stretch drawn in a day's column
  * @typedef {{ className: string, labelClass: string, style: string, label: string }} Preview where a dragged block would land
  * @typedef {{ key: string, date: DateText, name: string, isToday: boolean, ariaCurrent: string | null, headClass: string,
  *   headHint: string, listLabel: string, state: string, hours: Hours | Frozen<Hours> | null, problemsLabel: string,
@@ -86,6 +92,11 @@ const SNAP_MINUTES = 5;
  * @typedef {{ weekday: string, start: TimeText, end: TimeText }} MoveValues Move… or Copy…'s day and times
  * @typedef {{ blockId: Id, segKey: string, mode: null | 'move' | 'copy', form: MoveValues, errors: MoveErrors }} Menu a block chosen
  * @typedef {{ date: DateText, placeId: Id | '', start: TimeText, end: TimeText, errors: AssignErrors }} Assigning Assign as cover open
+ * @typedef {{ segKey: string, date: DateText, kind: string, usualStart: TimeText | null, usualEnd: TimeText | null, id: Id | null,
+ *   mode: null | 'times', form: { start: TimeText, end: TimeText }, error: string }} DayEdit
+ *   a break or planning time being changed for one day only (TEACH-65): its usual times (none for one added
+ *   for the day), the day change already saved for it, if any, and the times typed
+ * @typedef {{ id: Id, key: string, text: string, button: string, label: string, canAct: boolean }} DayChangeRow a one-day change listed under the week (TEACH-66)
  * @typedef {{ date?: string, placeId?: string, times?: string }} AssignErrors each of Assign as cover's fields' refusal, in words
  * @typedef {{ teacher: string, room: string, on: string, start: TimeText, end: TimeText }} RemovePending a cover being removed, for its words
  * @typedef {{ teacher: string, absent: string, on: string }} TakeOutPending a stand-in being taken out, for its words
@@ -131,6 +142,8 @@ export default class KvellTeacherWeek extends LightningElement {
     menu = null; // a block chosen: { blockId, segKey, date, mode: null | 'move' | 'copy', form: { weekday, start, end }, errors }
     /** @type {Assigning | null} */
     assigning = null; // Assign as cover open: { date, placeId, start, end, errors }
+    /** @type {DayEdit | null} */
+    dayEdit = null; // a break or planning time being changed for one day (TEACH-65)
     clickAfterDrag = false; // the click a drop sends is not a choice
     /** @type {Answer | undefined} */
     _saved;
@@ -254,6 +267,7 @@ export default class KvellTeacherWeek extends LightningElement {
         this.saves = NO_SAVES;
         this.removing = NOT_ASKING;
         this.menu = null;
+        this.dayEdit = null;
         this.drag = null;
         this.change({ teacherId: value, offset: 0 });
     }
@@ -294,6 +308,7 @@ export default class KvellTeacherWeek extends LightningElement {
         this.assigning = null;
         this.removing = NOT_ASKING;
         this.menu = null;
+        this.dayEdit = null;
         this.drag = null;
     }
 
@@ -303,7 +318,7 @@ export default class KvellTeacherWeek extends LightningElement {
      */
     get columns() {
         // A cover's Remove is asked with what askRemoveCover gave it (the cast).
-        const chosen = /** @type {Removing | null} */ (this.removing)?.segKey ?? this.menu?.segKey;
+        const chosen = /** @type {Removing | null} */ (this.removing)?.segKey ?? this.menu?.segKey ?? this.dayEdit?.segKey;
         const drag = this.drag?.dragging ? this.drag : null;
         if (!chosen && !drag) return this.view.columns;
         // A cover or block is chosen, or dragged, only on a week shown, which has its columns (the cast).
@@ -503,9 +518,11 @@ export default class KvellTeacherWeek extends LightningElement {
         this.removing = NOT_ASKING;
         this.asking = false;
         this.assigning = null;
+        this.dayEdit = null;
         this.status = '';
         this.menu = { blockId, segKey, mode: null, form: { weekday: String(b.weekday), start: b.start, end: b.end }, errors: {} };
-        this.focusNext = '[data-action="block-move"]';
+        // A block that can't be moved (TEACH-65: a break on chosen dates) offers its day's changes only.
+        this.focusNext = ['[data-action="block-move"]', '[data-action="block-day-times"]'];
     }
 
     /** What the block's actions and its form show. */
@@ -521,7 +538,13 @@ export default class KvellTeacherWeek extends LightningElement {
         const form = menu.mode ? moveForm({ ...b, weekday: menu.form.weekday, mode: menu.mode }, data, openWeekdays(data.center)) : null;
         /** @type {(field: keyof MoveErrors) => string} */
         const error = (field) => menu.errors[field] ?? '';
+        const date = menu.segKey.slice(0, 10);
         return {
+            movable: canMove(b, /** @type {DateText} */ (this.input.today)),
+            // TEACH-65: a break or planning time on today or a later day can be changed for that day only.
+            dayOnly: (b.kind === 'break' || b.kind === 'planning') && date >= /** @type {DateText} */ (this.input.today),
+            dayTimesLabel: `Change ${word(b.kind === 'planning' ? 'planning' : 'break', data.words)} for ${longDate(date)} only`,
+            daySkipLabel: `Skip ${word(b.kind === 'planning' ? 'planning' : 'break', data.words)} on ${longDate(date)}`,
             label: `${what}, ${day}`,
             question: `${what}, ${day}, ${spoken(b.start, b.end)}`,
             moveLabel: `Move ${what}, ${day}`,
@@ -589,6 +612,205 @@ export default class KvellTeacherWeek extends LightningElement {
         if (event.key === 'Escape') this.closeMenu();
     }
 
+    // ---------- a break or planning time for one day only (TEACH-65, TEACH-66; D195, R43) ----------
+
+    /**
+     * The one-day change already saved for this teacher's break or planning time at these usual times on a date.
+     * @param {DateText} date
+     * @param {string} kind
+     * @param {TimeText | null} usualStart
+     * @param {TimeText | null} usualEnd
+     * @returns {DayChange | undefined}
+     */
+    dayChangeFor(date, kind, usualStart, usualEnd) {
+        return (this.input.data?.dayChanges ?? []).find((d) => d.teacherId === this.input.teacherId && d.date === date && d.kind === kind
+            && (d.usualStart ?? null) === usualStart && (d.usualEnd ?? null) === usualEnd);
+    }
+
+    /**
+     * From a usual block's menu: what is changed for its day.
+     * @returns {DayEdit}
+     */
+    dayEditFromMenu() {
+        // Offered only in a break or planning block's menu, closed when its block goes (the casts).
+        const { blockId, segKey } = /** @type {Menu} */ (this.menu);
+        const b = /** @type {UsualBlock} */ (this.blockById(blockId));
+        const date = segKey.slice(0, 10);
+        const kind = /** @type {string} */ (b.kind);
+        const held = this.dayChangeFor(date, kind, b.start, b.end);
+        return { segKey, date, kind, usualStart: b.start, usualEnd: b.end, id: held?.id ?? null, mode: null, form: { start: b.start, end: b.end }, error: '' };
+    }
+
+    /** "Change for this day only…" in a block's menu: its times for that day. */
+    dayTimesFromMenu() {
+        this.dayEdit = { ...this.dayEditFromMenu(), mode: 'times' };
+        this.menu = null;
+        this.focusNext = '[data-day-field="start"]';
+    }
+
+    /** "Skip for this day" in a block's menu: saved at once; Undo takes it back. */
+    daySkipFromMenu() {
+        const edit = this.dayEditFromMenu();
+        this.menu = null;
+        this.saveDay(edit, null, null);
+    }
+
+    /**
+     * A break or planning time already changed for its day, chosen: its own menu.
+     * @param {{ currentTarget: { dataset: { dayChangeId: Id, segKey: string } } }} event (data-day-change-id, data-seg-key)
+     */
+    chooseDayChange(event) {
+        const { dayChangeId, segKey } = event.currentTarget.dataset;
+        const d = (this.input.data?.dayChanges ?? []).find((x) => x.id === dayChangeId);
+        if (!d) return;
+        this.removing = NOT_ASKING;
+        this.asking = false;
+        this.assigning = null;
+        this.menu = null;
+        this.status = '';
+        const times = { start: /** @type {TimeText} */ (d.start), end: /** @type {TimeText} */ (d.end) };
+        this.dayEdit = { segKey, date: d.date, kind: d.kind, usualStart: d.usualStart ?? null, usualEnd: d.usualEnd ?? null, id: d.id, mode: null, form: times, error: '' };
+        this.focusNext = '[data-action="day-times"]';
+    }
+
+    /** What the one-day menu and its form show. */
+    get dayView() {
+        const edit = this.dayEdit;
+        if (!edit) return null;
+        const words = this.input.data?.words;
+        const away = word(edit.kind === 'planning' ? 'planning' : 'break', words);
+        const day = longDate(edit.date);
+        const usual = edit.usualStart && edit.usualEnd ? `, usually ${spoken(edit.usualStart, edit.usualEnd)}` : '';
+        return {
+            label: `${Word(edit.kind === 'planning' ? 'planning' : 'break', words)}, ${day}`,
+            question: `${Word(edit.kind === 'planning' ? 'planning' : 'break', words)} on ${day}, ${spoken(edit.form.start, edit.form.end)}, for this day only${usual}.`,
+            closeLabel: `Close ${away}, ${day}`,
+            timesLabel: `Change ${away} for ${day} only`,
+            // A skip keeps the usual times it names; one added for the day is removed instead.
+            skipText: edit.usualStart ? 'Skip for this day' : 'Remove',
+            skipLabel: edit.usualStart ? `Skip ${away} on ${day}` : `Remove the ${away} added on ${day}`,
+            canGoBack: Boolean(edit.usualStart && edit.id),
+            backLabel: `Put ${away} on ${day} back to usual`,
+            form: edit.mode === 'times' && {
+                title: `${Word(edit.kind === 'planning' ? 'planning' : 'break', words)} on ${day} only`,
+                values: edit.form,
+                error: edit.error,
+                invalid: String(Boolean(edit.error)),
+                saveLabel: `Save for ${shortDate(edit.date)}`
+            }
+        };
+    }
+
+    /** "Change for this day only…" on a break already changed for its day. */
+    dayTimes() {
+        // Shown only in the one-day menu (the cast).
+        this.dayEdit = { .../** @type {DayEdit} */ (this.dayEdit), mode: 'times', error: '' };
+        this.focusNext = '[data-day-field="start"]';
+    }
+
+    /**
+     * A time typed in the one-day form: its error goes.
+     * @param {{ target: { dataset: { dayField: 'start' | 'end' }, value: string } }} event (data-day-field)
+     */
+    editDay(event) {
+        // The form is shown only while a day is edited (the casts).
+        const edit = /** @type {DayEdit} */ (this.dayEdit);
+        this.dayEdit = { ...edit, form: { ...edit.form, [event.target.dataset.dayField]: event.target.value }, error: '' };
+    }
+
+    /** The form's Save: times refused in words (R11), else sent for that day only. */
+    saveDayTimes() {
+        // Save is shown only in the one-day form (the cast).
+        const edit = /** @type {DayEdit} */ (this.dayEdit);
+        const { start, end } = edit.form;
+        const refused = !start || !end ? 'notATime' : checkTimes(start, end);
+        if (refused) {
+            this.dayEdit = { ...edit, error: refused === 'notOnFiveMinutes' ? 'Use times on 5-minute marks.' : refused === 'endNotAfterStart' ? 'The end must be after the start.' : 'Enter a start and an end.' };
+            this.focusNext = '[data-day-field="start"]';
+            return;
+        }
+        this.saveDay(edit, start, end);
+    }
+
+    /** "Skip for this day" (or Remove, for one added for the day) on a break already changed for its day. */
+    daySkip() {
+        // Shown only in the one-day menu (the cast).
+        this.saveDay(/** @type {DayEdit} */ (this.dayEdit), null, null);
+    }
+
+    /** "Back to usual": the one-day change removed. */
+    dayBack() {
+        // Shown only in the one-day menu, for a saved change (the casts).
+        const edit = /** @type {DayEdit} */ (this.dayEdit);
+        this.dayEdit = null;
+        this.sendDayRemove(/** @type {Id} */ (edit.id), edit.kind, edit.date);
+    }
+
+    /**
+     * TEACH-66: "Back to usual" on a one-day change listed under the week.
+     * @param {{ currentTarget: { dataset: { dayChangeId: Id } } }} event (data-day-change-id)
+     */
+    backToUsual(event) {
+        const d = (this.input.data?.dayChanges ?? []).find((x) => x.id === event.currentTarget.dataset.dayChangeId);
+        if (d) this.sendDayRemove(d.id, d.kind, d.date);
+    }
+
+    /**
+     * @param {Id} id
+     * @param {string} kind
+     * @param {DateText} date
+     */
+    sendDayRemove(id, kind, date) {
+        const away = word(kind === 'planning' ? 'planning' : 'break', this.input.data?.words);
+        this.focusNext = `.day-head[data-date="${date}"]`;
+        this.status = `Putting ${this.view.name}'s ${away} back to usual.`;
+        this.send({ type: 'removeRecord', kind: 'dayChange', id }, { what: 'move', done: `${this.view.name}'s ${away} on ${longDate(date)} is back to usual.`, failed: `${away} on ${longDate(date)}` });
+    }
+
+    /**
+     * One day's break or planning time saved: new times, or skipped (null times). One added for the day
+     * (no usual times) and skipped is removed. The usual week is never touched (R43).
+     * @param {DayEdit} edit
+     * @param {TimeText | null} start
+     * @param {TimeText | null} end
+     */
+    saveDay(edit, start, end) {
+        const words = this.input.data?.words;
+        const away = word(edit.kind === 'planning' ? 'planning' : 'break', words);
+        const day = longDate(edit.date);
+        this.dayEdit = null;
+        this.focusNext = `.day-head[data-date="${edit.date}"]`;
+        if (!start && !edit.usualStart) {
+            if (edit.id) this.sendDayRemove(edit.id, edit.kind, edit.date);
+            return;
+        }
+        // The usual times again: nothing to keep for the day.
+        if (start && start === edit.usualStart && end === edit.usualEnd) {
+            if (edit.id) this.sendDayRemove(edit.id, edit.kind, edit.date);
+            else this.status = `That is the usual time of ${this.view.name}'s ${away}.`;
+            return;
+        }
+        const record = {
+            ...(edit.id ? { id: edit.id } : {}),
+            teacherId: this.input.teacherId, date: edit.date, kind: edit.kind, usualStart: edit.usualStart, usualEnd: edit.usualEnd, start, end
+        };
+        const done = start && end ? `${this.view.name}'s ${away} on ${day} is now ${spoken(start, end)}, for that day only.` : `${this.view.name} skips their ${away} on ${day}.`;
+        this.status = start ? `Changing ${this.view.name}'s ${away}.` : `Skipping ${this.view.name}'s ${away}.`;
+        this.send({ type: 'saveRecord', kind: 'dayChange', record }, { what: 'move', done, failed: `${away} on ${day}` });
+    }
+
+    /** Close, Cancel or Escape in the one-day menu: nothing is sent, and focus goes back to the block. */
+    closeDay() {
+        // Shown only while a day is edited (the cast).
+        this.focusNext = `[data-seg-key="${/** @type {DayEdit} */ (this.dayEdit).segKey}"]`;
+        this.dayEdit = null;
+    }
+
+    /** @param {KeyboardEvent} event */
+    dayKey(event) {
+        if (event.key === 'Escape') this.closeDay();
+    }
+
     /**
      * A cover block chosen: Remove asks first, above the week (ACT-18).
      * @param {{ currentTarget: { dataset: { coverId: Id, segKey: string } } }} event a cover block (data-cover-id, data-seg-key)
@@ -604,6 +826,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const day = longDate(cover.date);
         const what = word('cover', words);
         this.menu = null;
+        this.dayEdit = null;
         this.assigning = null;
         // ACT-77 (D163): a stand-in's cover takes that person out of the teacher's place for the day, on any date.
         if (cover.standsInFor) {
@@ -698,6 +921,7 @@ export default class KvellTeacherWeek extends LightningElement {
             return;
         }
         this.menu = null;
+        this.dayEdit = null;
         this.asking = false;
         this.removing = NOT_ASKING;
         this.status = '';
@@ -871,6 +1095,10 @@ export default class KvellTeacherWeek extends LightningElement {
             }));
     }
 
+    get hasDayChanges() {
+        return Boolean(this.view.dayChanges?.length);
+    }
+
     get hasMessages() {
         return this.messages.length > 0;
     }
@@ -982,7 +1210,8 @@ function placeOf(seg, words, roomsById) {
  * @returns {UsualBlock | null}
  */
 function usualBlockOf(seg, data, teacherId, date) {
-    if (seg.coverId || !USUAL_PLACES.includes(seg.place)) return null;
+    // R43: a break or planning time changed for the day is that change's, not a usual block's.
+    if (seg.coverId || seg.dayChangeId || !USUAL_PLACES.includes(seg.place)) return null;
     const at = toMinutes(seg.start);
     return (data.usualBlocks ?? []).find((b) => b.teacherId === teacherId && b.kind === seg.place
         && (seg.place !== 'room' || b.roomId === seg.roomId) && blockAppliesOn(b, date)
@@ -1017,6 +1246,13 @@ function problemText(p, data, words, roomsById) {
         const block = /** @type {UsualBlock} */ ((data.usualBlocks ?? []).find((b) => b.id === p.recordId));
         const every = everyFewWeeks(block);
         return every ? `A block of their ${schedule} repeats every ${every} weeks, which Kvell no longer does, so it isn't counted. Change it to every week or chosen dates in ${Word('teachers', words)}.` : null;
+    }
+    // TEACH-66 (R43): a change for one day that no longer matches their usual week counts for nothing.
+    if (p.kind === 'dayChangeKind') return `A change for this day only isn't to a ${word('break', words)} or ${word('planning', words)}, so it doesn't count. Remove it below.`;
+    if (p.kind === 'dayChangeNoBlock') {
+        const d = (data.dayChanges ?? []).find((x) => x.id === p.recordId);
+        const away = word(d?.kind === 'planning' ? 'planning' : 'break', words);
+        return `A change to their ${away} for this day only no longer matches their ${schedule}, so it doesn't count. Put it back to usual below, then change it again.`;
     }
     if (p.kind !== 'inactiveRoom') return null;
     // The rules found the record the problem names in the list it names, so the list and the record are
@@ -1157,13 +1393,18 @@ export function buildWeek({ data, today, teacherId, offset }) {
                 // A stretch from a usual block still on the schedule can be dragged or chosen to move (TEACH-40, TEACH-43).
                 const usual = usualBlockOf(s, data, teacherId, day.date);
                 const movable = usual && canMove(usual, today) ? usual : null;
+                // TEACH-65: a break or planning time changed for this day only, on today or later, opens its own menu.
+                const dayChangeId = s.dayChangeId && day.date >= today ? s.dayChangeId : undefined;
+                // TEACH-65: a break or planning time from a block that can't be moved, on today or later, can still be changed for its day.
+                const away = s.place === 'break' || s.place === 'planning';
+                const dayBlockId = usual && !movable && away && day.date >= today ? usual.id : undefined;
                 // A stretch from midnight to midnight (a whole-day absence) is read as all day (SHOW-10).
                 const when = s.start === '00:00' && s.end === '24:00' ? 'all day' : spoken(s.start, s.end);
                 const said = `${fullDate}, ${when}: ${place.said}.`;
                 const cover = place.kind === 'cover';
                 column.segments.push({
                     key: `${day.date}-${s.start}`,
-                    className: `seg seg_${place.kind} ${place.mark}${cover || movable ? ' kv-target kv-focus' : ''}${movable ? ' seg_movable' : ''}`,
+                    className: `seg seg_${place.kind} ${place.mark}${cover || movable || dayChangeId || dayBlockId ? ' kv-target kv-focus' : ''}${movable ? ' seg_movable' : ''}`,
                     style: at(from, to),
                     label: (to - from) * PX_PER_MINUTE >= LABEL_MIN_PX ? place.label : '',
                     said,
@@ -1172,7 +1413,10 @@ export function buildWeek({ data, today, teacherId, offset }) {
                     coverId: cover ? s.coverId : undefined,
                     removeHint: cover ? removeHintOf(data, s.coverId, words) : undefined,
                     blockId: movable?.id,
-                    moveHint: movable ? ` Move or copy this block of the ${word('usualSchedule', words)}.` : undefined
+                    moveHint: movable ? ` Move or copy this block of the ${word('usualSchedule', words)}${away && day.date >= today ? ', or change it for this day only' : ''}.` : dayBlockId ? ' Change it for this day only.' : undefined,
+                    dayChangeId,
+                    dayBlockId,
+                    ...(dayChangeId ? { moveHint: ' Changed for this day only. Change it, skip it or put it back to usual.' } : {})
                 });
             }
             if (!column.segments.some((s) => !s.hidden) && !column.problems.length) column.note = 'Not scheduled';
@@ -1180,6 +1424,21 @@ export function buildWeek({ data, today, teacherId, offset }) {
         return column;
     });
 
+    // TEACH-66: the week's one-day changes to this teacher's breaks and planning time, each with Back to usual.
+    const shown = new Set(days.map((d) => d.date));
+    /** @type {DayChangeRow[]} */
+    const dayChanges = (data.dayChanges ?? [])
+        .filter((d) => d.teacherId === teacherId && shown.has(d.date))
+        .sort((a, b) => (a.date + (a.usualStart ?? a.start ?? '')).localeCompare(b.date + (b.usualStart ?? b.start ?? '')))
+        .map((d) => {
+            const away = word(d.kind === 'planning' ? 'planning' : 'break', words);
+            const usual = d.usualStart && d.usualEnd ? spoken(d.usualStart, d.usualEnd) : '';
+            const now = d.start && d.end ? spoken(d.start, d.end) : '';
+            const text = `${shortDate(d.date, today)}: ${!now ? `${away} skipped (usually ${usual})` : usual ? `${away} ${now}, for this day only (usually ${usual})` : `${away} added, ${now}`}`;
+            const button = usual ? 'Back to usual' : 'Remove';
+            // A day gone by is said, not changed.
+            return { id: d.id, key: d.id, text, button, label: `${button}: ${text}`, canAct: d.date >= today };
+        });
     const marks = hourMarks(range);
     // The headings and the days are two grids: the same least width keeps them in line when they scroll.
     const columnsTemplate = `grid-template-columns:64px repeat(${columns.length}, minmax(120px, 1fr));min-width:${64 + columns.length * 120}px`;
@@ -1217,6 +1476,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
         canRecordAbsence: active,
         absenceLabel: `Record ${word('absence', words)}`,
         columns,
+        dayChanges,
+        dayChangesTitle: `Changed for one day only`,
         rangeStart: range.start,
         rangeEnd: range.end,
         hourLabels: marks.labels,

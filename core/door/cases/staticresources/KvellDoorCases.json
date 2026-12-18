@@ -522,6 +522,40 @@
             "change": { "undo": "$first" },
             "answer": { "ok": false, "kind": "refused", "message": "That was removed by someone else. Nothing was saved." },
             "counts": { "programDays": 1 }
+        },
+        {
+            "name": "ACT-83 DATA-48 a cover and the break it skips save as one change",
+            "change": {
+                "label": "Added a cover, Cara Float in Toddlers 1 on Mon, Dec 7, 12:30 PM to 1:00 PM, skipping their break", "area": "Covers", "action": "Added",
+                "steps": [
+                    { "op": "cover", "ref": "cover", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "12:30", "end": "13:00" },
+                    { "op": "create", "o": "Kvell_Day_Change__c", "ref": "r0", "name": "Cara Float's break on Mon, Dec 7", "fields": { "Teacher__c": "t2", "Date__c": "2026-12-07", "Kind__c": "Break", "Usual_Start_Time__c": "12:30:00.000Z", "Usual_End_Time__c": "13:00:00.000Z", "Start_Time__c": null, "End_Time__c": null } }
+                ]
+            },
+            "answer": { "ok": true },
+            "counts": { "covers": 3, "dayChanges": 1 }
+        },
+        {
+            "name": "ACT-83 DATA-48 one Undo takes back the cover and the break it skipped together",
+            "earlier": [
+                { "by": "u1", "change": {
+                    "label": "Added a cover, Cara Float in Toddlers 1 on Mon, Dec 7, 12:30 PM to 1:00 PM, skipping their break", "area": "Covers", "action": "Added",
+                    "steps": [
+                    { "op": "cover", "ref": "cover", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "12:30", "end": "13:00" },
+                    { "op": "create", "o": "Kvell_Day_Change__c", "ref": "r0", "name": "Cara Float's break on Mon, Dec 7", "fields": { "Teacher__c": "t2", "Date__c": "2026-12-07", "Kind__c": "Break", "Usual_Start_Time__c": "12:30:00.000Z", "Usual_End_Time__c": "13:00:00.000Z", "Start_Time__c": null, "End_Time__c": null } }
+                ]
+                } }
+            ],
+            "change": { "undo": "$last" },
+            "answer": { "ok": true },
+            "counts": { "covers": 2, "dayChanges": 0 }
+        },
+        {
+            "name": "DATA-48 HIST-21 refused: a day change for another location's teacher",
+            "also": true,
+            "change": { "location": "c1", "label": "A change", "steps": [{ "op": "create", "o": "Kvell_Day_Change__c", "fields": { "Teacher__c": "xt", "Date__c": "2026-12-07", "Kind__c": "Break", "Start_Time__c": "11:00:00.000Z", "End_Time__c": "11:30:00.000Z" } }] },
+            "answer": { "ok": false, "kind": "refused", "message": "That belongs to another location. Nothing was saved." },
+            "counts": { "dayChanges": 0 }
         }
     ],
     "fieldCases": [

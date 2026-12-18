@@ -28,7 +28,7 @@
  *   to those; nobody else is answered anything of it, and only an overseer changes who (ACCESS-42 to
  *   ACCESS-47); only an empty location is removed (ACCESS-48);
  * Not modelled: field types and validation rules, any other sharing and field access, support codes, and the
- * loader's date limits other than absences, covers and marked-fine rooms in range.
+ * loader's date limits other than absences, covers, marked-fine rooms and day changes in range.
  *
  * Time is a clock that moves one second with each change, so `seen` from a read is never before a
  * save made earlier. Every name in any example is invented. Plain JavaScript with no import: whether a
@@ -41,9 +41,9 @@ const LISTS = {
     Kvell_Daily_Count__c: 'dailyCounts', Kvell_Teacher__c: 'teachers', Kvell_Usual_Block__c: 'usualBlocks', Kvell_Absence__c: 'absences',
     Kvell_Cover__c: 'covers', Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms', Kvell_Request__c: 'requests',
     Kvell_Message__c: 'messages', Kvell_Override__c: 'overrides', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays',
-    Kvell_Message_Template__c: 'messageTemplates', Kvell_Calendar_Event__c: 'calendarEvents'
+    Kvell_Message_Template__c: 'messageTemplates', Kvell_Calendar_Event__c: 'calendarEvents', Kvell_Day_Change__c: 'dayChanges'
 };
-const DATED = ['absences', 'covers', 'overrides']; // read only in the dates asked for (covers: also a new year's month, DATA-43)
+const DATED = ['absences', 'covers', 'overrides', 'dayChanges']; // read only in the dates asked for (covers: also a new year's month, DATA-43)
 const FIRST_DAY_COVERS = 31; // DATA-43: a new school year's covers are read from its first day to this many days after
 const plusDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 // The records that say their location themselves; every other hangs off a teacher, a room or a special day (docs/data.md).
@@ -924,7 +924,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         },
         /**
          * HIST-3, as KvellController.loadCenter answers: Salesforce's time first, then the records
-         * (absences, covers and marked-fine rooms only in the dates asked for, when given, and covers in the month from
+         * (absences, covers, marked-fine rooms and day changes only in the dates asked for, when given, and covers in the month from
          * `firstDay`, a new school year's first day, DATA-43), of one
          * location: the one asked for, else the first by name (DATA-39).
          */

@@ -21,14 +21,15 @@ private class KvellDoorCasesTest {
     /** The table's lists, in the order their records can be made, and the object each holds. */
     private static final List<String> LISTS = new List<String>{
         'centers', 'ageGroups', 'rooms', 'roomAgeGroups', 'teachers', 'programs', 'programDays', 'specialDays',
-        'specialDayRooms', 'usualBlocks', 'absences', 'covers', 'requests', 'messages', 'overrides'
+        'specialDayRooms', 'usualBlocks', 'absences', 'covers', 'requests', 'messages', 'overrides', 'dayChanges'
     };
     private static final Map<String, String> OBJECT_OF = new Map<String, String>{
         'centers' => 'Kvell_Center__c', 'ageGroups' => 'Kvell_Age_Group__c', 'rooms' => 'Kvell_Room__c',
         'roomAgeGroups' => 'Kvell_Room_Age_Group__c', 'teachers' => 'Kvell_Teacher__c', 'programs' => 'Kvell_Program__c',
         'programDays' => 'Kvell_Program_Day__c', 'specialDays' => 'Kvell_Special_Day__c', 'specialDayRooms' => 'Kvell_Special_Day_Room__c',
         'usualBlocks' => 'Kvell_Usual_Block__c', 'absences' => 'Kvell_Absence__c', 'covers' => 'Kvell_Cover__c',
-        'requests' => 'Kvell_Request__c', 'messages' => 'Kvell_Message__c', 'overrides' => 'Kvell_Override__c'
+        'requests' => 'Kvell_Request__c', 'messages' => 'Kvell_Message__c', 'overrides' => 'Kvell_Override__c',
+        'dayChanges' => 'Kvell_Day_Change__c'
     };
     /** The lists whose records belong to a location by their own Center__c. */
     private static final Set<String> AT_LOCATION = new Set<String>{ 'ageGroups', 'rooms', 'teachers', 'programs', 'programDays', 'specialDays' };
@@ -291,7 +292,7 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(63, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(66, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
         Assert.areEqual(36, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
@@ -608,6 +609,24 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case63() {
         play(62);
+    }
+
+    // ACT-83 DATA-48
+    @IsTest
+    static void case64() {
+        play(63);
+    }
+
+    // ACT-83 DATA-48
+    @IsTest
+    static void case65() {
+        play(64);
+    }
+
+    // DATA-48 HIST-21
+    @IsTest
+    static void case66() {
+        play(65);
     }
 
     // DATA-47

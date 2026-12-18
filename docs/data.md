@@ -14,6 +14,7 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 | `Kvell_Usual_Block__c` | Kind (room, break, planning, on shift, available), room, weekday, start, end, effective from and until, repeats (every week or on chosen dates; every 2, 3 or 4 weeks kept only as no longer used, D163), dates | Teacher |
 | `Kvell_Absence__c` | Date, start and end (both blank = whole day), reason | Teacher |
 | `Kvell_Cover__c` | Room or special program (exactly one), date, start, end, stands in for (a teacher, for a whole-day stand-in, R38, or one shift of it, R40) | Teacher |
+| `Kvell_Day_Change__c` | A break or planning time changed for one day only (D195, R43, DATA-48): date, kind (break or planning), the usual start and end of the block it changes (blank for one added for that day), and its start and end that day (blank when skipped) | Teacher |
 | `Kvell_Special_Day__c` | Date, closed all day, opens, closes, the school-calendar event it came from (D158) | Location |
 | `Kvell_Special_Day_Room__c` | A room the special day applies to (none = whole center) | Special day |
 | `Kvell_Program__c` | A special program (D106): active, room or place, usual start and end, age group with child count or staff needed | Location |
@@ -51,7 +52,7 @@ keep the same limits.
   channel (email, outlook, vonage, teams, copy), and a message's only email or copy; a request's source
   (email, paste, upload, form) and status (new, accepted, setAside, replaced); a usual block's kind
   (room, break, planning, onShift, available) and repeat (weekly, dates, and every2 to every4, kept
-  only as no longer used); a message's status (draft, sent, failed, discarded) and kind (new, update,
+  only as no longer used); a day change's kind (break, planning); a message's status (draft, sent, failed, discarded) and kind (new, update,
   written); message wording's kind (change, update, back, own). Weekdays are 1 to 7.
 - **Times** "HH:MM" within the day; **dates** real dates, "YYYY-MM-DD"; a message's sent time a date
   and time as Salesforce sends one ("2026-12-07T10:00:00.000+0000", or ending in Z), its offset at most
@@ -78,11 +79,14 @@ object's required fields and validation rules here). A file breaking any is refu
 - **Required:** the center's open and close times, open weekdays and time zone; an age group's
   children per teacher; a room's child count; a teacher's role; a request's source and status; a usual
   block's teacher, kind, start and end; an absence's teacher and date; a special program's start and
-  end; a program day's program and date; a cover's teacher, date, start and end; a special day's date;
+  end; a program day's program and date; a cover's teacher, date, start and end; a day change's
+  teacher, date and kind; a special day's date;
   a room marked fine's room, date, start and end; a message's teacher and status.
 - **Times** on five minutes, and an end after its start, wherever a record has both (the center's and
   a room's hours, a room's nap, a block, an absence, a special program and its days, a cover, a special
-  day's hours, a room marked fine). An absence's times, and a room's nap, both or neither.
+  day's hours, a room marked fine, a day change's usual and new times). An absence's times, a room's
+  nap, and each of a day change's two pairs, both or neither; a day change has usual times or new
+  times.
 - **Ratios** at least 1 child per teacher (and at nap time, when set); a room's child count not below 0.
 - **A usual block:** a room block names a room, another kind none; weekly (or with no repeat, Salesforce's
   default) it has a weekday, on chosen dates it has dates; its until not before its from.
@@ -217,6 +221,7 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 | `usualBlocks` | `{ id, teacherId, kind: 'room' / 'break' / 'planning' / 'onShift' / 'available', roomId, weekday (null on chosen dates), start, end, effectiveFrom, effectiveUntil, repeats: 'weekly' / 'dates', dates }` (R36, R37; a block saved under D154 may still read 'every2' / 'every3' / 'every4', which never applies, DATA-46) |
 | `absences` | `{ id, teacherId, date, start, end, reason, requestId }` (both times blank = whole day; the rules never read the reason; `requestId`: the request whose Accept recorded it, LEAVE-27, not read by the rules) |
 | `covers` | `{ id, teacherId, roomId, date, start, end }`, or `programId` in place of `roomId` for a cover of a special program (R29); `standsInFor`, the absent teacher whose place a whole-day stand-in takes (R38) |
+| `dayChanges` | `{ id, teacherId, date, kind: 'break' / 'planning', usualStart, usualEnd, start, end }`: a break or planning time changed for one day only (R43): usual times and new times move or resize the usual block with those times, usual times alone skip it, new times alone add one for that day |
 | `programs` | `{ id, name, active, roomId, place, start, end, ageGroupId, childCount, staffNeeded }`: a special program (D106); either `ageGroupId` with `childCount`, or `staffNeeded` (R28); a blank count is null (Windows' in-memory door still keeps `''`, D177) |
 | `programDays` | `{ id, programId, date, repeatUntil, skippedDates, start, end }`: a program placed on a date, repeating weekly as a special day does (R27); blank times are the program's usual ones |
 | `words` | the center's renamed words (not read by the rules; for the screens) |

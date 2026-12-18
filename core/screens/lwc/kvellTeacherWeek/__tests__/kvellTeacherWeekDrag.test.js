@@ -76,7 +76,7 @@ describe('dragging a usual block on a teacher\'s week', () => {
         // The Toddlers block, split by its break, is three stretches of one block; the break is its own.
         expect($$(el, 'button[data-block-id]').map((b) => b.dataset.blockId)).toEqual(['m1', 'm2', 'm1', 'm3']);
         expect(block(el, 'm2').className).toBe('seg seg_break kv-mark-break kv-target kv-focus seg_movable');
-        expect(block(el, 'm2').querySelectorAll('.sr')[1].textContent).toBe(' Move or copy this block of the usual schedule.');
+        expect(block(el, 'm2').querySelectorAll('.sr')[1].textContent).toBe(' Move or copy this block of the usual schedule, or change it for this day only.');
         const awkward = render(awkwardCenter(), 'a');
         // An absence is a dated record: never a button to drag.
         expect($$(awkward, '.seg_absent').map((s) => s.tagName)).toEqual(['LI']);
