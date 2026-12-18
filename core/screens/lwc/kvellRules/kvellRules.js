@@ -40,11 +40,12 @@
  * - coverFor(data, date, placeId, start, end): cover for a stretch, { refused, options } (R14, R11);
  * - standInFor(data, date, teacherId): someone in an absent teacher's place, { allDay, covers,
  *   pieces, blockIds, options, shifts, byShift } (R38, R40), all but the first two worked out only when read;
+ * - couldGoIn(data, date, placeId, start, end): who could go in to a gap, everyone with their facts (R41);
  * - and for screens looking about a day: nextOpenDay, usualDay, usualRoomBlocks, teachersAsOf,
  *   problemSubjects, programWhere.
  * The small calls:
- * - an answer's: dayStatus(plan), and the cover and stand-in lists in Assign cover's groups
- *   (groupCoverOptions, groupStandInOptions);
+ * - an answer's: dayStatus(plan), the cover and stand-in lists in Assign cover's groups
+ *   (groupCoverOptions, groupStandInOptions), and the list of who could go in (groupCouldGoIn, R41);
  * - one record's: activeOn, blockAppliesOn, isAvailability, blocksMeet, repeatOf, REPEATS, datesOf,
  *   everyFewWeeks, repeatLanding, specialDaysOn, specialDayDates, programDayOccurs, programDayDates,
  *   openWeekdays, isOpenOn, whyClosed, isUsableRatio, compareNames, coverPlaceId.
@@ -56,7 +57,7 @@
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  */
 // @ts-check
-/** @import { Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, UsualRoomBlock, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, DateText, Id } from 'kvell/types' */
+/** @import { CouldGoIn, CouldGoInGroup, Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, UsualRoomBlock, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, DateText, Id } from 'kvell/types' */
 import RULES from '@salesforce/resourceUrl/kvellRules';
 import { startEngine, startEngineNow, compareNames } from 'c/kvellEngine';
 
@@ -418,6 +419,23 @@ export function coverFor(data, date, placeId, start, end) {
 }
 
 /**
+ * R41 (D187): who could go in to a place for a gap: every active teacher of any role in name order, each
+ * with `can`, `whole`, the times they could give (`gives`), their group by role and the one plain fact
+ * the pop-up says of them. A stretch the rules refuse throws a CoverRefused, as coverOptions does (the
+ * pop-up asks it only for a stretch coverFor answered). Kept per data set, date and stretch, shared and
+ * frozen all through.
+ * @param {Records} data
+ * @param {DateText} date
+ * @param {Id} placeId
+ * @param {string} start
+ * @param {string} end
+ * @returns {Frozen<CouldGoIn[]>}
+ */
+export function couldGoIn(data, date, placeId, start, end) {
+    return kept(data, 'couldGoIn', [date, placeId, start, end], () => frozen(/** @type {CouldGoIn[]} */ (askAbout('couldGoIn', data, date, placeId, start, end))));
+}
+
+/**
  * R38 (D163), R40 (D175): everything about putting someone in an absent teacher's place on a date, in
  * one call: { allDay (absentAllDay), covers (standInCovers), pieces, options, shifts and byShift
  * (standInOptions, asked once for all four), blockIds (standInBlockIds) }. Asked again for the same data set, date and teacher it is the
@@ -547,6 +565,9 @@ export function dayStatus(plan) {
 // R14: with no order the rules use the usual one (cover.rs, order_or), as Assign cover and a teacher's week ask.
 /** @type {(options: readonly (CoverOption | Frozen<CoverOption>)[], order?: readonly Id[]) => Grouped<CoverOption>[]} */
 export const groupCoverOptions = (options, order) => ask('groupCoverOptions', options, order);
+/** R41: only those who could go in, by group (subs, teachers, admins), whole gap first, then by name. */
+/** @type {(options: readonly (CouldGoIn | Frozen<CouldGoIn>)[]) => CouldGoInGroup[]} */
+export const groupCouldGoIn = (options) => ask('groupCouldGoIn', options);
 /** @type {(options: readonly (StandInOption | Frozen<StandInOption>)[]) => Grouped<StandInOption>[]} */
 export const groupStandInOptions = (options) => ask('groupStandInOptions', options);
 // R5: a missing date leaves only Active to go by (the rules check inactiveFrom only against a date);

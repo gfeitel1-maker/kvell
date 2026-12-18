@@ -15,6 +15,8 @@ import { planDay, specialDaysOn } from 'c/kvellRules';
 export {
     planDay,
     coverFor,
+    couldGoIn,
+    groupCouldGoIn,
     standInFor,
     nextOpenDay,
     usualDay,
