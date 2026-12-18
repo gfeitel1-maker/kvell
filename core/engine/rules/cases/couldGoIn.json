@@ -1,0 +1,1697 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/kvellRules/__tests__/couldGoIn.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
+ "centers": {
+  "61fe086692": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab1",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "09:00",
+     "end": "10:00",
+     "reason": "Dentist"
+    },
+    {
+     "id": "ab2",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "12:30",
+     "end": "13:30",
+     "reason": "Dentist"
+    }
+   ],
+   "covers": []
+  },
+  "ee414d3ba7": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b5",
+     "teacherId": "t-cara",
+     "kind": "break",
+     "weekday": 1,
+     "start": "09:30",
+     "end": "10:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab1",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "09:00",
+     "end": "10:00",
+     "reason": "Dentist"
+    },
+    {
+     "id": "ab2",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "12:30",
+     "end": "13:30",
+     "reason": "Dentist"
+    }
+   ],
+   "covers": []
+  },
+  "155b53bc58": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b5",
+     "teacherId": "t-cara",
+     "kind": "break",
+     "weekday": 1,
+     "start": "09:10",
+     "end": "10:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab1",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "09:00",
+     "end": "10:00",
+     "reason": "Dentist"
+    },
+    {
+     "id": "ab2",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "12:30",
+     "end": "13:30",
+     "reason": "Dentist"
+    }
+   ],
+   "covers": []
+  },
+  "fd9364e4d1": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-eve",
+     "name": "Eve Sub",
+     "role": "substitute",
+     "active": true
+    },
+    {
+     "id": "t-fin",
+     "name": "Fin Office",
+     "role": "admin",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab1",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "09:00",
+     "end": "10:00",
+     "reason": "Dentist"
+    },
+    {
+     "id": "ab2",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "12:30",
+     "end": "13:30",
+     "reason": "Dentist"
+    }
+   ],
+   "covers": []
+  },
+  "e078e8889b": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-eve",
+     "name": "Eve Sub",
+     "role": "substitute",
+     "active": true
+    },
+    {
+     "id": "t-fin",
+     "name": "Fin Office",
+     "role": "admin",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b5",
+     "teacherId": "t-cara",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab1",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "09:00",
+     "end": "10:00",
+     "reason": "Dentist"
+    },
+    {
+     "id": "ab2",
+     "teacherId": "t-dov",
+     "date": "2026-12-07",
+     "start": "12:30",
+     "end": "13:30",
+     "reason": "Dentist"
+    }
+   ],
+   "covers": []
+  }
+ },
+ "cases": [
+  {
+   "name": "R41 who could go in R41 everyone active is answered, in name order, with one plain fact each",
+   "rules": [
+    "R41"
+   ],
+   "ask": "couldGoIn",
+   "with": [
+    {
+     "$center": "61fe086692"
+    },
+    "2026-12-07",
+    "r-pre",
+    "09:00",
+    "10:00"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "short",
+      "roomId": "r-tod",
+      "short": 1
+     }
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "short",
+      "roomId": "r-tod",
+      "short": 1
+     }
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "group": "subs",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "fact": {
+      "kind": "free"
+     }
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "absent"
+     }
+    }
+   ]
+  },
+  {
+   "name": "R41 who could go in R41 a room with one to spare at nap gives its teachers then, saying it is during nap",
+   "rules": [
+    "R41"
+   ],
+   "ask": "couldGoIn",
+   "with": [
+    {
+     "$center": "61fe086692"
+    },
+    "2026-12-07",
+    "r-pre",
+    "12:30",
+    "13:30"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "group": "teachers",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "12:30",
+       "end": "13:30"
+      }
+     ],
+     "fact": {
+      "kind": "spare",
+      "roomId": "r-tod",
+      "spare": 1,
+      "nap": true
+     }
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "group": "teachers",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "12:30",
+       "end": "13:30"
+      }
+     ],
+     "fact": {
+      "kind": "spare",
+      "roomId": "r-tod",
+      "spare": 1,
+      "nap": true
+     }
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "group": "subs",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "12:30",
+       "end": "13:30"
+      }
+     ],
+     "fact": {
+      "kind": "free"
+     }
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "absent"
+     }
+    }
+   ]
+  },
+  {
+   "name": "R41 who could go in R41 someone on a break is left out, and able to give part of the gap gives only that part",
+   "rules": [
+    "R41"
+   ],
+   "ask": "couldGoIn",
+   "with": [
+    {
+     "$center": "ee414d3ba7"
+    },
+    "2026-12-07",
+    "r-pre",
+    "09:00",
+    "10:00"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "short",
+      "roomId": "r-tod",
+      "short": 1
+     }
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "short",
+      "roomId": "r-tod",
+      "short": 1
+     }
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "group": "subs",
+     "can": true,
+     "whole": false,
+     "gives": [
+      {
+       "start": "09:00",
+       "end": "09:30"
+      }
+     ],
+     "fact": {
+      "kind": "free"
+     }
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "absent"
+     }
+    }
+   ]
+  },
+  {
+   "name": "R41 who could go in R41 someone on a break is left out, and able to give part of the gap gives only that part",
+   "rules": [
+    "R41"
+   ],
+   "ask": "couldGoIn",
+   "with": [
+    {
+     "$center": "ee414d3ba7"
+    },
+    "2026-12-07",
+    "r-pre",
+    "09:30",
+    "10:00"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "short",
+      "roomId": "r-tod",
+      "short": 1
+     }
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "short",
+      "roomId": "r-tod",
+      "short": 1
+     }
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "group": "subs",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "break"
+     }
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "absent"
+     }
+    }
+   ]
+  },
+  {
+   "name": "R41 who could go in R41 less than 15 minutes to give is not enough",
+   "rules": [
+    "R41"
+   ],
+   "ask": "couldGoIn",
+   "with": [
+    {
+     "$center": "155b53bc58"
+    },
+    "2026-12-07",
+    "r-pre",
+    "09:00",
+    "10:00"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "short",
+      "roomId": "r-tod",
+      "short": 1
+     }
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "short",
+      "roomId": "r-tod",
+      "short": 1
+     }
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "group": "subs",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "break"
+     }
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "absent"
+     }
+    }
+   ]
+  },
+  {
+   "name": "R41 who could go in R41 a substitute or admin not scheduled could go in, each in their group",
+   "rules": [
+    "R41"
+   ],
+   "ask": "couldGoIn",
+   "with": [
+    {
+     "$center": "fd9364e4d1"
+    },
+    "2026-12-07",
+    "r-pre",
+    "09:00",
+    "10:00"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "short",
+      "roomId": "r-tod",
+      "short": 1
+     }
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "short",
+      "roomId": "r-tod",
+      "short": 1
+     }
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "group": "subs",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "fact": {
+      "kind": "free"
+     }
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "absent"
+     }
+    },
+    {
+     "teacherId": "t-eve",
+     "name": "Eve Sub",
+     "role": "substitute",
+     "group": "subs",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "fact": {
+      "kind": "notScheduled"
+     }
+    },
+    {
+     "teacherId": "t-fin",
+     "name": "Fin Office",
+     "role": "admin",
+     "group": "admins",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "09:00",
+       "end": "10:00"
+      }
+     ],
+     "fact": {
+      "kind": "notScheduled"
+     }
+    }
+   ]
+  },
+  {
+   "name": "R41 who could go in R41 a place the rules refuse is refused as Assign cover refuses it",
+   "rules": [
+    "R41"
+   ],
+   "ask": "couldGoIn",
+   "with": [
+    {
+     "$center": "61fe086692"
+    },
+    "2026-12-07",
+    "r-gone",
+    "09:00",
+    "10:00"
+   ],
+   "throws": {
+    "name": "CoverRefused",
+    "kind": "noSuchRoom",
+    "message": "Refused: noSuchRoom"
+   }
+  },
+  {
+   "name": "R41 the list a center can turn on R41 only those who could go in, in three groups, whole gap first, then A to Z, never ranked otherwise",
+   "rules": [
+    "R41"
+   ],
+   "ask": "couldGoIn",
+   "with": [
+    {
+     "$center": "e078e8889b"
+    },
+    "2026-12-07",
+    "r-pre",
+    "12:30",
+    "13:30"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "group": "teachers",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "12:30",
+       "end": "13:30"
+      }
+     ],
+     "fact": {
+      "kind": "spare",
+      "roomId": "r-tod",
+      "spare": 1,
+      "nap": true
+     }
+    },
+    {
+     "teacherId": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "group": "teachers",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "12:30",
+       "end": "13:30"
+      }
+     ],
+     "fact": {
+      "kind": "spare",
+      "roomId": "r-tod",
+      "spare": 1,
+      "nap": true
+     }
+    },
+    {
+     "teacherId": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "group": "subs",
+     "can": true,
+     "whole": false,
+     "gives": [
+      {
+       "start": "12:30",
+       "end": "13:00"
+      }
+     ],
+     "fact": {
+      "kind": "free"
+     }
+    },
+    {
+     "teacherId": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "group": "teachers",
+     "can": false,
+     "whole": false,
+     "gives": [],
+     "fact": {
+      "kind": "absent"
+     }
+    },
+    {
+     "teacherId": "t-eve",
+     "name": "Eve Sub",
+     "role": "substitute",
+     "group": "subs",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "12:30",
+       "end": "13:30"
+      }
+     ],
+     "fact": {
+      "kind": "notScheduled"
+     }
+    },
+    {
+     "teacherId": "t-fin",
+     "name": "Fin Office",
+     "role": "admin",
+     "group": "admins",
+     "can": true,
+     "whole": true,
+     "gives": [
+      {
+       "start": "12:30",
+       "end": "13:30"
+      }
+     ],
+     "fact": {
+      "kind": "notScheduled"
+     }
+    }
+   ]
+  },
+  {
+   "name": "R41 the list a center can turn on R41 only those who could go in, in three groups, whole gap first, then A to Z, never ranked otherwise",
+   "rules": [
+    "R41"
+   ],
+   "ask": "groupCouldGoIn",
+   "with": [
+    [
+     {
+      "teacherId": "t-ana",
+      "name": "Ana Example",
+      "role": "lead",
+      "group": "teachers",
+      "can": true,
+      "whole": true,
+      "gives": [
+       {
+        "start": "12:30",
+        "end": "13:30"
+       }
+      ],
+      "fact": {
+       "kind": "spare",
+       "roomId": "r-tod",
+       "spare": 1,
+       "nap": true
+      }
+     },
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "group": "teachers",
+      "can": true,
+      "whole": true,
+      "gives": [
+       {
+        "start": "12:30",
+        "end": "13:30"
+       }
+      ],
+      "fact": {
+       "kind": "spare",
+       "roomId": "r-tod",
+       "spare": 1,
+       "nap": true
+      }
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "group": "subs",
+      "can": true,
+      "whole": false,
+      "gives": [
+       {
+        "start": "12:30",
+        "end": "13:00"
+       }
+      ],
+      "fact": {
+       "kind": "free"
+      }
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "group": "teachers",
+      "can": false,
+      "whole": false,
+      "gives": [],
+      "fact": {
+       "kind": "absent"
+      }
+     },
+     {
+      "teacherId": "t-eve",
+      "name": "Eve Sub",
+      "role": "substitute",
+      "group": "subs",
+      "can": true,
+      "whole": true,
+      "gives": [
+       {
+        "start": "12:30",
+        "end": "13:30"
+       }
+      ],
+      "fact": {
+       "kind": "notScheduled"
+      }
+     },
+     {
+      "teacherId": "t-fin",
+      "name": "Fin Office",
+      "role": "admin",
+      "group": "admins",
+      "can": true,
+      "whole": true,
+      "gives": [
+       {
+        "start": "12:30",
+        "end": "13:30"
+       }
+      ],
+      "fact": {
+       "kind": "notScheduled"
+      }
+     }
+    ]
+   ],
+   "answer": [
+    {
+     "key": "subs",
+     "options": [
+      {
+       "teacherId": "t-eve",
+       "name": "Eve Sub",
+       "role": "substitute",
+       "group": "subs",
+       "can": true,
+       "whole": true,
+       "gives": [
+        {
+         "start": "12:30",
+         "end": "13:30"
+        }
+       ],
+       "fact": {
+        "kind": "notScheduled"
+       }
+      },
+      {
+       "teacherId": "t-cara",
+       "name": "Cara Float",
+       "role": "float",
+       "group": "subs",
+       "can": true,
+       "whole": false,
+       "gives": [
+        {
+         "start": "12:30",
+         "end": "13:00"
+        }
+       ],
+       "fact": {
+        "kind": "free"
+       }
+      }
+     ]
+    },
+    {
+     "key": "teachers",
+     "options": [
+      {
+       "teacherId": "t-ana",
+       "name": "Ana Example",
+       "role": "lead",
+       "group": "teachers",
+       "can": true,
+       "whole": true,
+       "gives": [
+        {
+         "start": "12:30",
+         "end": "13:30"
+        }
+       ],
+       "fact": {
+        "kind": "spare",
+        "roomId": "r-tod",
+        "spare": 1,
+        "nap": true
+       }
+      },
+      {
+       "teacherId": "t-ben",
+       "name": "Ben Sample",
+       "role": "assistant",
+       "group": "teachers",
+       "can": true,
+       "whole": true,
+       "gives": [
+        {
+         "start": "12:30",
+         "end": "13:30"
+        }
+       ],
+       "fact": {
+        "kind": "spare",
+        "roomId": "r-tod",
+        "spare": 1,
+        "nap": true
+       }
+      }
+     ]
+    },
+    {
+     "key": "admins",
+     "options": [
+      {
+       "teacherId": "t-fin",
+       "name": "Fin Office",
+       "role": "admin",
+       "group": "admins",
+       "can": true,
+       "whole": true,
+       "gives": [
+        {
+         "start": "12:30",
+         "end": "13:30"
+        }
+       ],
+       "fact": {
+        "kind": "notScheduled"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "R41 the list a center can turn on R41 an empty group is left out, and nobody who could not go in is listed",
+   "rules": [
+    "R41"
+   ],
+   "ask": "groupCouldGoIn",
+   "with": [
+    [
+     {
+      "teacherId": "t-ana",
+      "name": "Ana Example",
+      "role": "lead",
+      "group": "teachers",
+      "can": false,
+      "whole": false,
+      "gives": [],
+      "fact": {
+       "kind": "short",
+       "roomId": "r-tod",
+       "short": 1
+      }
+     },
+     {
+      "teacherId": "t-ben",
+      "name": "Ben Sample",
+      "role": "assistant",
+      "group": "teachers",
+      "can": false,
+      "whole": false,
+      "gives": [],
+      "fact": {
+       "kind": "short",
+       "roomId": "r-tod",
+       "short": 1
+      }
+     },
+     {
+      "teacherId": "t-cara",
+      "name": "Cara Float",
+      "role": "float",
+      "group": "subs",
+      "can": true,
+      "whole": true,
+      "gives": [
+       {
+        "start": "09:00",
+        "end": "10:00"
+       }
+      ],
+      "fact": {
+       "kind": "free"
+      }
+     },
+     {
+      "teacherId": "t-dov",
+      "name": "Dov Test",
+      "role": "lead",
+      "group": "teachers",
+      "can": false,
+      "whole": false,
+      "gives": [],
+      "fact": {
+       "kind": "absent"
+      }
+     }
+    ]
+   ],
+   "answer": [
+    {
+     "key": "subs",
+     "options": [
+      {
+       "teacherId": "t-cara",
+       "name": "Cara Float",
+       "role": "float",
+       "group": "subs",
+       "can": true,
+       "whole": true,
+       "gives": [
+        {
+         "start": "09:00",
+         "end": "10:00"
+        }
+       ],
+       "fact": {
+        "kind": "free"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

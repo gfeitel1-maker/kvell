@@ -94,9 +94,9 @@ describe('the rules have one doorway', () => {
     // The doorway's calls (kvellRules.js says what each copies): a few large ones given the records,
     // and small ones given one record, a center's settings or an answer's fields. A call added here is
     // a call into the rules built as WebAssembly: give a screen's whole question one large call.
-    const LARGE = ['planDay', 'coverFor', 'standInFor', 'nextOpenDay', 'usualDay', 'usualRoomBlocks', 'teachersAsOf', 'problemSubjects', 'programWhere'];
+    const LARGE = ['planDay', 'coverFor', 'couldGoIn', 'standInFor', 'nextOpenDay', 'usualDay', 'usualRoomBlocks', 'teachersAsOf', 'problemSubjects', 'programWhere'];
     const SMALL = [
-        'dayStatus', 'groupCoverOptions', 'groupStandInOptions', 'activeOn', 'blockAppliesOn', 'isAvailability', 'blocksMeet', 'repeatOf', 'REPEATS',
+        'dayStatus', 'groupCoverOptions', 'groupStandInOptions', 'groupCouldGoIn', 'activeOn', 'blockAppliesOn', 'isAvailability', 'blocksMeet', 'repeatOf', 'REPEATS',
         'datesOf', 'everyFewWeeks', 'repeatLanding', 'specialDaysOn', 'specialDayDates', 'programDayOccurs', 'programDayDates', 'openWeekdays',
         'isOpenOn', 'whyClosed', 'isUsableRatio', 'compareNames', 'coverPlaceId'
     ];
