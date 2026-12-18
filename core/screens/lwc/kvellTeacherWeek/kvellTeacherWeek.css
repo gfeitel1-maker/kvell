@@ -17,6 +17,13 @@
     margin: 0;
 }
 
+/* SHOW-186: the week's head (its bar, then what they are and the everyday actions) in one card, as one room's week has. */
+.week-head {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+
 /* Back, the week shown and moving between weeks: the same bar as one room's week. */
 .bar,
 .who-bar {

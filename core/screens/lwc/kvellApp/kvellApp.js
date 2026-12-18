@@ -261,8 +261,12 @@ export default class KvellApp extends LightningElement {
         if (!head || typeof ResizeObserver !== 'function') return;
         // The frame's main is always drawn (the cast).
         const main = /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.main'));
+        // SHOW-185: the room the column under the card keeps for its scrollbar (none where scrollbars
+        // float over, as on a Mac), so the card keeps the same and their right edges line up.
+        const probe = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.scrollbar-probe'));
+        const gutter = probe ? Math.max(0, probe.offsetWidth - probe.clientWidth) : 0;
         // The frame's main holds no other inline style. Measured at once, then on every change.
-        const measure = () => main.setAttribute('style', `--kv-head-height:${Math.ceil(head.getBoundingClientRect().height)}px`);
+        const measure = () => main.setAttribute('style', `--kv-head-height:${Math.ceil(head.getBoundingClientRect().height)}px;--kv-scrollbar:${gutter}px`);
         measure();
         this.headObserver = new ResizeObserver(measure);
         this.headObserver.observe(head);

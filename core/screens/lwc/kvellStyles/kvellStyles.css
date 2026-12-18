@@ -461,6 +461,11 @@ h3[tabindex='-1']:focus-visible {
     min-height: 96px;
     resize: vertical;
 }
+/* A message's text, one height wherever it is written or pasted (To send, Write a message, Message wording, Time off's request). */
+.kv-textarea_message {
+    min-height: 12rem;
+    line-height: var(--kv-leading);
+}
 /* Checkboxes and radios in Kvell's blue, never the browser's own (D15, D20; the skill's Forms). */
 input[type='checkbox'],
 input[type='radio'] {
@@ -1258,6 +1263,8 @@ input[type='radio'] {
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
+    /* SHOW-185: the room the column under it keeps for its scrollbar (the frame measures it), so their right edges line up. */
+    padding-right: var(--kv-scrollbar, 0px);
     position: sticky;
     top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
     z-index: 1;

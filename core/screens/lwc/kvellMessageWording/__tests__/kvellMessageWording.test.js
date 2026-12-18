@@ -47,7 +47,7 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
         expect(text(el, '[data-editor-title]')).toBe('A change to a day');
         expect(text(el, '.kv-panel-kind')).toBe("Kvell's wording");
         expect($(el, '[data-field="body"]').value).toBe(KVELL_WORDING.change.body);
-        expect($$(el, '.kv-chip').map((c) => c.textContent)).toEqual(['First name', 'Day', 'What changed', 'Where they are', 'Center']);
+        expect($$(el, '[data-token]').map((c) => c.textContent)).toEqual(['First name', 'Day', 'What changed', 'Where they are', 'Center']);
         expect(text(el, '[data-preview="subject"]')).toBe('A change to your day on Mon, Dec 7');
         expect(text(el, '[data-preview="body"]')).toMatch(/^Hi Ana,\n\nThere's a change to your day on Mon, Dec 7\.\n\nWhat changed:\n- 9:00 AM to 12:00 PM: now covering Toddlers/);
         expect(text(el, '[data-preview="body"]')).toMatch(/Thank you,\nSample Center$/);
@@ -56,7 +56,7 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
         $$(el, '[data-list="kinds"] .kv-row')[2].click();
         await flush();
         expect($(el, '[data-field="subject"]')).toBeNull();
-        expect($$(el, '.kv-chip').map((c) => c.textContent)).toEqual(['First name', 'Day', 'Center']);
+        expect($$(el, '[data-token]').map((c) => c.textContent)).toEqual(['First name', 'Day', 'Center']);
     });
 
     test('a change saves itself when the box is left: the center\'s wording is made once, tagged Changed, and later edits change it', async () => {
@@ -92,7 +92,7 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
         const subject = $(el, '[data-field="subject"]');
         subject.setSelectionRange(0, 0);
         subject.dispatchEvent(new CustomEvent('focusout'));
-        $$(el, '.kv-chip')[0].click();
+        $$(el, '[data-token]')[0].click();
         await flush();
         expect(host.sent[0].record.subject).toBe('{First name}A change to your day on {Day}');
         await host.settle();
@@ -156,7 +156,7 @@ describe('MSG-46 MSG-47 ready-made messages: made by a press, then saved as the 
     test('a new one is made only by Add message, once; its edits then save themselves', async () => {
         const { el, host } = setUp();
         await flush();
-        expect(text(el, '[data-list="own"] .kv-empty')).toMatch(/^None yet/);
+        expect(text(el, '[data-list="own"] .kv-empty')).toBe('No ready-made messages yet.');
         $(el, '[data-action="add-own"]').click();
         await flush();
         expect(text(el, '[data-editor-title]')).toBe('New ready-made message');
@@ -169,7 +169,7 @@ describe('MSG-46 MSG-47 ready-made messages: made by a press, then saved as the 
         expect(text(el, '[data-error="body"]')).toBe("{Meeting time} isn't a fill-in field. Add it to the fill-in fields below, or change it.");
         expect(host.sent).toEqual([]);
         await type(el, 'fields', 'Meeting time');
-        expect($$(el, '.kv-chip').map((c) => c.textContent)).toEqual(['First name', 'Day', 'Center', 'Meeting time']);
+        expect($$(el, '[data-token]').map((c) => c.textContent)).toEqual(['First name', 'Day', 'Center', 'Meeting time']);
         expect(host.sent).toEqual([]);
         $(el, '[data-action="add-new"]').click();
         await host.settle();

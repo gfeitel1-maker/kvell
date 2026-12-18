@@ -159,7 +159,7 @@ describe('SHOW-33 whole columns and SHOW-31 the day strip and now', () => {
         });
         expect(dayStrip([seg(420, 1080, 'closed')], range).words).toBe('Closed today.');
         expect(dayStrip([seg(420, 1080, 'unknown')], range).words).toBe('Need unknown.');
-        expect(dayStrip([seg(420, 1080, 'ok')], range).words).toBe('Covered all day.');
+        expect(dayStrip([seg(420, 1080, 'ok')], range).words).toBe('Fully staffed all day.');
         expect(dayStrip([seg(420, 500, 'under'), seg(600, 700, 'under')], range).words).toBe('Under 7:00 AM to 8:20 AM and 10:00 AM to 11:40 AM.');
     });
 

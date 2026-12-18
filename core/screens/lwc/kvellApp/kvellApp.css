@@ -563,3 +563,14 @@
 .undo {
     margin-left: auto;
 }
+
+/* SHOW-185: never seen; scrolls as the right column does, so its scrollbar's room can be measured. */
+.scrollbar-probe {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    width: var(--kv-space-5);
+    height: var(--kv-space-5);
+    overflow-y: scroll;
+    scrollbar-width: thin;
+}

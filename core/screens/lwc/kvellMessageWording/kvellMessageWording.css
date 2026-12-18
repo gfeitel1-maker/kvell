@@ -43,11 +43,6 @@
     gap: var(--kv-space-1);
 }
 
-.body {
-    min-height: 12rem;
-    line-height: var(--kv-leading);
-}
-
 .own-fields {
     min-height: 4rem;
 }

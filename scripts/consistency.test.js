@@ -145,3 +145,38 @@ test('SHOW-182 the same job, the same button and word: Try again, Cancel and Cha
     }
     expect(wrong).toEqual([]);
 });
+
+test('SHOW-183 the same state in the same words: Fully staffed, "No … yet.", "Give the … a name.", "Use N characters or fewer."', () => {
+    const retired = /['"`](All covered|Covered all day|None yet\.|Enter a name\.|Type a name\.|A name can be at most)/g;
+    const wrong = [];
+    for (const dir of fs.readdirSync(lwc)) {
+        for (const file of fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html)$/.test(f))) {
+            const code = fs.readFileSync(path.join(lwc, dir, file), 'utf8');
+            for (const m of code.matchAll(retired)) wrong.push(`${dir}/${file}: ${m[1]}`);
+        }
+    }
+    expect(wrong).toEqual([]);
+});
+
+test('SHOW-184 a message\'s text is one height wherever it is written, and its fill-in fields are small outlined buttons', () => {
+    const MESSAGE_SCREENS = ['kvellToSend', 'kvellWriteMessage', 'kvellMessageWording', 'kvellLeave'];
+    const boxes = screens
+        .filter((s) => MESSAGE_SCREENS.includes(s.dir))
+        .flatMap(({ dir, html }) => [...html.matchAll(/<textarea\b[^>]*data-field="(?:body|text)"[^>]*>/g)].map((m) => [dir, /\bkv-textarea_message\b/.test(m[0])]));
+    expect(boxes.length).toBe(4);
+    expect(boxes.filter(([, ok]) => !ok)).toEqual([]);
+    const tokens = screens.flatMap(({ dir, html }) => [...html.matchAll(/<button\b[^>]*\bdata-token=[^>]*>/g)].map((m) => [dir, /class="([^"]*)"/.exec(m[0])?.[1]]));
+    expect(tokens.length).toBe(2);
+    for (const [dir, cls] of tokens) expect([dir, cls]).toEqual([dir, 'kv-button kv-button_secondary kv-button_small kv-focus']);
+});
+
+test.each(['kvellRoomWeek', 'kvellTeacherWeek'])('SHOW-186 %s holds its head in one card: back, the week, moving between weeks, then its line', (dir) => {
+    const { html } = screens.find((s) => s.dir === dir);
+    const [head] = elements(html, /<div class="kv-card kv-surface week-head">/g);
+    expect(head).toBeDefined();
+    expect(['data-action="back"', 'data-nav="previous"', 'data-nav="this"', 'data-nav="next"', 'who-bar'].map((part) => [part, head.body.includes(part)])).toEqual(
+        ['data-action="back"', 'data-nav="previous"', 'data-nav="this"', 'data-nav="next"', 'who-bar'].map((part) => [part, true])
+    );
+    // Nothing of the week's moving is left outside the card.
+    expect(html.replace(head.body, '').includes('data-nav=')).toBe(false);
+});

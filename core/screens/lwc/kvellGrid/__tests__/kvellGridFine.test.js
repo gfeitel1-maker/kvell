@@ -46,7 +46,7 @@ describe('SHOW-60 a stretch marked fine is calm, with a small mark and words, ne
         expect(col.strip.parts.map((p) => p.key)).toEqual(['under-615']);
         const all = column([{ ...mark, end: '11:00' }]).col;
         expect(all.strip.words).toBe('Marked fine 9:00 AM to 11:00 AM.');
-        expect(dayStrip([], range, {}).words).toBe('Covered all day.');
+        expect(dayStrip([], range, {}).words).toBe('Fully staffed all day.');
     });
 
     test('SHOW-60 nobody named, the words still read; the mark lasts until the time given', () => {

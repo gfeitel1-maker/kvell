@@ -6,6 +6,13 @@
     padding: var(--kv-space-4);
 }
 
+/* SHOW-186: the week's head (its bar, then the room's facts) in one card, as every screen's heads are. */
+.week-head {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+
 .bar {
     display: flex;
     flex-wrap: wrap;
@@ -32,7 +39,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--kv-space-2) var(--kv-space-3);
-    margin-top: calc(-1 * var(--kv-space-2));
 }
 
 .facts {

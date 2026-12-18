@@ -7,28 +7,30 @@
             </div>
         </template>
         <template lwc:else>
-            <!-- The same bar as one room's week: back, the week, and moving between weeks (U13). -->
-            <div class="bar">
-                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
-                <span class="week-label" aria-live="polite">{view.weekLabel}</span>
-                <span class="week-nav" role="group" aria-label="Choose a week">
-                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
-                    <button class={view.thisWeekClass} data-nav="this" aria-pressed={view.thisWeekShown} onclick={thisWeek}>This week</button>
-                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
-                </span>
-            </div>
-            <!-- What they are in one muted line, as a room's week has, then the everyday actions; Make inactive, rare, a quiet text action set apart at the far right (U13). -->
-            <div class="who-bar">
-                <div class="who">
-                    <span class="kv-label facts">{view.facts}</span>
-                    <span lwc:if={view.inactiveNote} class="kv-label inactive">{view.inactiveNote}</span>
+            <!-- The same head as one room's week, in a card of its own (SHOW-186): back, the week, and moving between weeks (U13). -->
+            <div class="kv-card kv-surface week-head">
+                <div class="bar">
+                    <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
+                    <span class="week-label" aria-live="polite">{view.weekLabel}</span>
+                    <span class="week-nav" role="group" aria-label="Choose a week">
+                        <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
+                        <button class={view.thisWeekClass} data-nav="this" aria-pressed={view.thisWeekShown} onclick={thisWeek}>This week</button>
+                        <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
+                    </span>
                 </div>
-                <span class="actions" role="group" aria-label={view.actionsLabel}>
-                    <button lwc:if={view.canRecordAbsence} class="kv-button kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
-                    <button lwc:if={canAssign} class="kv-button kv-button_secondary kv-focus" data-action="assign" onclick={openAssign}>{assignLabel}</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="schedule" onclick={changeSchedule}>{view.scheduleLabel}</button>
-                    <button lwc:if={view.canDeactivate} class="kv-button kv-button_text kv-focus apart" data-action="inactive" onclick={askInactive}>Make inactive</button>
-                </span>
+                <!-- What they are in one muted line, as a room's week has, then the everyday actions; Make inactive, rare, a quiet text action set apart at the far right (U13). -->
+                <div class="who-bar">
+                    <div class="who">
+                        <span class="kv-label facts">{view.facts}</span>
+                        <span lwc:if={view.inactiveNote} class="kv-label inactive">{view.inactiveNote}</span>
+                    </div>
+                    <span class="actions" role="group" aria-label={view.actionsLabel}>
+                        <button lwc:if={view.canRecordAbsence} class="kv-button kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
+                        <button lwc:if={canAssign} class="kv-button kv-button_secondary kv-focus" data-action="assign" onclick={openAssign}>{assignLabel}</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="schedule" onclick={changeSchedule}>{view.scheduleLabel}</button>
+                        <button lwc:if={view.canDeactivate} class="kv-button kv-button_text kv-focus apart" data-action="inactive" onclick={askInactive}>Make inactive</button>
+                    </span>
+                </div>
             </div>
             <p lwc:if={newYearNote} class="kv-box kv-box_quiet new-year" role="note" data-new-year>{newYearNote}</p>
             <div lwc:if={asking} class="kv-ask" role="group" aria-label="Make inactive" onkeydown={inactiveKey}>

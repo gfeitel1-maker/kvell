@@ -49,11 +49,6 @@
     gap: var(--kv-space-1);
 }
 
-.body {
-    min-height: 10rem;
-    line-height: var(--kv-leading);
-}
-
 .preview {
     display: grid;
     gap: var(--kv-space-1);

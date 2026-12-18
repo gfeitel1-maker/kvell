@@ -38,7 +38,7 @@ describe('SHOW-119 a day with a special program on the Week and Month', () => {
         expect(facts(sat)).toEqual(['Closed day', '1 special program']);
         expect(sat.className).toContain('kv-mark-closed');
         expect(sat.querySelector('.day-room')).toBeNull();
-        expect(sat.getAttribute('aria-label')).toMatch(/: closed day\. 1 special program, All covered$/);
+        expect(sat.getAttribute('aria-label')).toMatch(/: closed day\. 1 special program, Fully staffed$/);
         const sunday = tile(render(), '2026-12-13');
         expect(facts(sunday)).toEqual(['Closed day']);
     });

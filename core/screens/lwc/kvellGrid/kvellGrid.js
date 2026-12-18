@@ -300,7 +300,7 @@ export function dayStrip(segments, range, words) {
     if (runs.length === 1 && runs[0].kind === 'closed' && runs[0].from === range.start && runs[0].to === range.end) said = 'Closed today.';
     else if (unders.length) said = `${Word('under', words)} ${unders.join(' and ')}.${fine}`;
     else if (segments.some((s) => s.className.includes('kv-mark-unknown'))) said = `Need unknown.${fine}`;
-    else said = fine ? fine.trim() : 'Covered all day.';
+    else said = fine ? fine.trim() : 'Fully staffed all day.';
     return { parts, words: said };
 }
 

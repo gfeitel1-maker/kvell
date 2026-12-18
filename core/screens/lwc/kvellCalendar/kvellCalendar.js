@@ -262,7 +262,7 @@ export default class KvellCalendar extends LightningElement {
         const after = isWeek ? [] : day.facts.map((f) => f.text);
         const facts = [...before, counted, short ? `${short} ${word('under', words)}` : '', ...after].filter(Boolean).map(line);
         const className = short ? day.className.replace(' kv-mark-closed', ' kv-mark-under') : day.className;
-        const status = short ? `${short} ${word('under', words)}` : 'All covered';
+        const status = short ? `${short} ${word('under', words)}` : 'Fully staffed';
         // The label keeps the date and "closed day" it starts with, then the programs, then any special day's name.
         const [head, ...rest] = day.label.split('. ');
         return { ...day, className, facts, label: [`${head}. ${counted}, ${status}`, ...rest].join('. ') };

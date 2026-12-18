@@ -160,7 +160,7 @@ describe('calendar', () => {
         expect([facts(byDate(TUESDAY), '.cell-fact'), facts(byDate('2026-12-10'), '.cell-fact')]).toEqual([['Pajama day'], []]);
         // Today in the month is the shared kv-today pill too, named in words.
         expect([byDate(MONDAY).querySelector('.kv-today').textContent, byDate(TUESDAY).querySelector('.kv-today')]).toEqual(['Today', null]);
-        expect(byDate(TUESDAY).getAttribute('aria-label')).toBe('Tue, Dec 8: All covered. Pajama day');
+        expect(byDate(TUESDAY).getAttribute('aria-label')).toBe('Tue, Dec 8: Fully staffed. Pajama day');
         expect(byDate('2026-12-09').className).toBe('cell kv-target kv-focus kv-mark-nolead');
         expect(byDate('2026-12-09').getAttribute('aria-label')).toBe('Wed, Dec 9: 1 with no lead. Special day');
         // The week marks special days as the month does, with their name, and says no lead only when there is some.
@@ -168,7 +168,7 @@ describe('calendar', () => {
         expect(weekEl.shadowRoot.querySelector('[data-card="week"]').getAttribute('aria-label')).toBe('Week, Dec 7 to 13, 2026');
         const weekDays = all(weekEl, '.week .day');
         expect([weekDays[1].className, weekDays[1].querySelector('.day-special').textContent]).toEqual(['day kv-target kv-focus', 'Pajama day']);
-        expect(weekDays[1].getAttribute('aria-label')).toBe('Tue, Dec 8: All covered. Pajama day');
+        expect(weekDays[1].getAttribute('aria-label')).toBe('Tue, Dec 8: Fully staffed. Pajama day');
         expect([weekDays[2].className, weekDays[2].querySelector('.day-special').textContent, facts(weekDays[2], '.day-fact')]).toEqual(['day kv-target kv-focus kv-mark-nolead', 'Special day', ['1 with no lead']]);
         expect(weekDays[2].getAttribute('aria-label')).toBe('Wed, Dec 9: 1 with no lead. Special day');
         expect(weekDays[0].querySelector('.day-special')).toBeNull();
@@ -186,7 +186,7 @@ describe('calendar', () => {
         expect(css).toMatch(/:where\(\.day, \.cell\) \{\s*background: transparent;/);
     });
 
-    test('SHOW-19 D83 a day\'s counts are rooms: a room short twice counts once, and a day with nothing wrong is said "All covered"', async () => {
+    test('SHOW-19 D83 a day\'s counts are rooms: a room short twice counts once, and a day with nothing wrong is said "Fully staffed"', async () => {
         const data = smallCenter({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-ben', '15:00', '16:00')] });
         // Wednesday has everyone's usual Monday, so nothing is wrong that day.
         data.usualBlocks = [...data.usualBlocks, ...data.usualBlocks.map((b) => ({ ...b, id: `${b.id}-3`, weekday: 3 }))];
@@ -201,7 +201,7 @@ describe('calendar', () => {
         const cell = all(month(data), '.month .cell').find((c) => c.dataset.date === MONDAY);
         expect(facts(cell, '.cell-fact')).toEqual(['1 absent', '1 under']);
         const wednesday = all(el, '.week .day')[2];
-        expect([facts(wednesday, '.day-fact'), wednesday.querySelector('.day-room'), wednesday.getAttribute('aria-label')]).toEqual([['All covered'], null, 'Wed, Dec 9: All covered']);
+        expect([facts(wednesday, '.day-fact'), wednesday.querySelector('.day-room'), wednesday.getAttribute('aria-label')]).toEqual([['Fully staffed'], null, 'Wed, Dec 9: Fully staffed']);
     });
 
     test('SHOW-19 the calendar is right across months and years, on a Sunday, and with three or more rooms under', async () => {
@@ -266,7 +266,7 @@ describe('calendar', () => {
         expect(empty.shadowRoot.querySelector('.calendar')).toBeNull();
         expect([empty.data, empty.today]).toEqual([undefined, undefined]);
         const data = smallCenter({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: MONDAY, closed: true, roomIds: ['r-pre'] }] } });
-        expect(facts(all(render(data), '.week .day')[0], '.day-fact')).toEqual(['All covered']);
+        expect(facts(all(render(data), '.week .day')[0], '.day-fact')).toEqual(['Fully staffed']);
         // A closed special day in the week is dashed and named, as the month names it.
         const snow = smallCenter({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's2', date: TUESDAY, closed: true, label: 'Snow day' }] } });
         const tuesday = all(render(snow), '.week .day')[1];
@@ -274,7 +274,7 @@ describe('calendar', () => {
         expect(tuesday.getAttribute('aria-label')).toBe('Tue, Dec 8: closed day. Snow day');
     });
 
-    test('SHOW-19 a room\'s need unknown is said in the week, not "All covered"', () => {
+    test('SHOW-19 a room\'s need unknown is said in the week, not "Fully staffed"', () => {
         const data = smallCenter();
         data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -1 } : r));
         expect(facts(all(render(data), '.week .day')[0], '.day-fact')).toEqual(['Needs ? in 1 room']);
