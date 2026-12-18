@@ -685,10 +685,10 @@ function layOut({ plan, rooms, ageGroups, words, covers, chosen, now, width, vie
             program,
             needs: where ? `${where}. ${column.needs}` : column.needs,
             // What it needs and its day, on hover over its head (D103, D184: shown in its stretches, never in the head).
-            needsTitle: `${said}: ${column.needs}. ${column.strip.words}`,
+            needsTitle: `${said}: ${dayWords(column)}`,
             weekLabel: program ? `${said}: open the Calendar` : `${name}: open its week`,
             segments,
-            listLabel: `${said}, ${column.needs}. ${column.strip.words}`,
+            listLabel: `${said}, ${dayWords(column)}`,
             group,
             groupStart,
             nap: program ? null : napBand(record, range),
@@ -783,6 +783,16 @@ function staffing(seg, columnPx) {
     const shown = Math.max(have, need);
     if (shown * DOT_PX + DOTS_PAD_PX > columnPx) return { label: `${have} of ${need}`, dots: [] };
     return { label: '', dots: Array.from({ length: shown }, (_, i) => ({ key: `dot-${i}`, className: i < have ? 'dot dot_there' : 'dot' })) };
+}
+
+/**
+ * What a column needs, then its day in words, said once when they are the same ("Closed today.").
+ * @param {{ needs: string, strip: { words: string } }} column
+ * @returns {string}
+ */
+function dayWords({ needs, strip }) {
+    const said = needs.endsWith('.') ? needs : `${needs}.`;
+    return strip.words && strip.words !== needs && strip.words !== said ? `${said} ${strip.words}` : said;
 }
 
 /**

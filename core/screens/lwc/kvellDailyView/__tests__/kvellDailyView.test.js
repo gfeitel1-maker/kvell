@@ -130,6 +130,9 @@ describe('daily view', () => {
             specialDays: [{ id: 's1', date: MONDAY, closed: true, roomIds: ['r-pre'] }, { id: 's2', date: MONDAY, openTime: '09:00', roomIds: ['r-tod'] }] } }));
         expect(column(el, 'r-pre').previousSibling).toBeTruthy();
         expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .sr').textContent).toBe('Closed today');
+        // Its day is said once, not twice, on hover and as its list's name.
+        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"]').title).toBe('Pre-K: Closed today.');
+        expect(column(el, 'r-pre').getAttribute('aria-label')).toBe('Pre-K, Closed today.');
         expect(segs(el, 'r-pre').map((s) => [marks(s), s.getAttribute('title')])).toEqual([[['kv-mark-closed'], 'Pre-K, 7:00 AM to 6:00 PM: closed today.']]);
         expect(segs(el, 'r-tod')[0].getAttribute('title')).toBe('Toddlers, 7:00 AM to 9:00 AM: not open yet.');
         const early = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's3', date: MONDAY, closeTime: '15:00', roomIds: ['r-pre'] }] } }));

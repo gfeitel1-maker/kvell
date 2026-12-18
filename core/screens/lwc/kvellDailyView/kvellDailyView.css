@@ -31,6 +31,8 @@
     font-size: var(--kv-text-sm);
     font-weight: 600;
     white-space: nowrap;
+    /* A long name is cut at its rooms' edge (said whole on hover), never over the next group; clip keeps its name sticky. */
+    overflow: clip;
 }
 
 /* A group's name stays in view beside the time while its rooms scroll under it sideways. */
@@ -65,6 +67,9 @@ ul.column_first {
     gap: var(--kv-space-1);
     align-items: center;
     min-height: calc(4 * var(--kv-space-1));
+    padding: 0 calc(1.5 * var(--kv-space-1));
+    border-radius: var(--kv-radius-mark);
+    background: var(--kv-white);
 }
 
 .dot {

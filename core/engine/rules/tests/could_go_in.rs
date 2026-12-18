@@ -258,3 +258,28 @@ fn r41_a_gap_shorter_than_fifteen_minutes_is_enough_when_all_of_it_is_given() {
     assert!(one(&all, "t-eli").get("can").same(&Value::Bool(true)));
     assert!(one(&all, "t-eli").get("whole").same(&Value::Bool(true)));
 }
+
+#[test]
+fn r41_someone_moving_between_rooms_in_the_gap_names_the_one_with_least_to_spare() {
+    // Dee is in Robins (3 there, needs 1: two to spare) until 10:00, then Threes 2 (3 there, needs 2: one
+    // to spare). Over 9:00 to 11:00 the room said is Threes 2, judged on its own times only.
+    let center = parse(&CENTER.replace(
+        r#"{ "id": "b4", "teacherId": "t-dee", "kind": "room", "roomId": "r-threes", "weekday": 2, "start": "07:00", "end": "17:00" }"#,
+        r#"{ "id": "b4", "teacherId": "t-dee", "kind": "room", "roomId": "r-robins", "weekday": 2, "start": "07:00", "end": "10:00" },
+    { "id": "b4b", "teacherId": "t-dee", "kind": "room", "roomId": "r-threes", "weekday": 2, "start": "10:00", "end": "17:00" }"#,
+    ))
+    .unwrap();
+    let args = [
+        center,
+        Value::from("2026-12-08"),
+        Value::from("r-twos"),
+        Value::from("09:00"),
+        Value::from("11:00"),
+    ];
+    let all = ask("couldGoIn", &args, &PlainOrder).unwrap();
+    assert!(one(&all, "t-dee").get("whole").same(&Value::Bool(true)));
+    assert_eq!(
+        fact(&all, "t-dee"),
+        r#"{"kind":"spare","roomId":"r-threes","spare":1,"nap":false}"#
+    );
+}
