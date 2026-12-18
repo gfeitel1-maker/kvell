@@ -57,7 +57,7 @@
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  */
 // @ts-check
-/** @import { CouldGoIn, CouldGoInGroup, Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, UsualRoomBlock, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, DateText, Id } from 'kvell/types' */
+/** @import { CouldGoIn, CouldGoInGroup, Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, UsualRoomBlock, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, DateText, TimeText, Id } from 'kvell/types' */
 import RULES from '@salesforce/resourceUrl/kvellRules';
 import { startEngine, startEngineNow, compareNames } from 'c/kvellEngine';
 
