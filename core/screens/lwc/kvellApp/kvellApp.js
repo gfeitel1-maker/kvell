@@ -1563,7 +1563,8 @@ export default class KvellApp extends LightningElement {
         // setup has gone, so the frame itself opens Coverage, focus on its title (SHOW-240).
         if (this.wasSettingUp) {
             this.wasSettingUp = false;
-            if (!this.setupAside) {
+            // Not on the way to another location, which opens its own frame.
+            if (!this.setupAside && !this.leaving) {
                 this.show({ screen: 'day' });
                 this.focusNext = 'title';
             }
