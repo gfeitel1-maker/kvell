@@ -8,7 +8,7 @@ import { toMinutes, toTime } from 'c/kvellDateTime';
 import { checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 import { plain } from 'c/kvellSearch';
-import { lostTimes, availableText } from 'c/kvellWhere';
+import { lostTimes, availableText, absentText } from 'c/kvellWhere';
 import { lengthOf } from 'c/kvellFieldErrors';
 
 /**
@@ -175,12 +175,29 @@ export default class KvellRoomPopup extends LightningElement {
     onKey = () => {};
 
     renderedCallback() {
+        // A question or form whose subject a reload took away (a cover or a mark gone, the room no longer
+        // under) is no longer asked, so Escape closes and nothing typed comes back (ACT-18, ACT-60, ACT-61).
+        if (this.confirming && !(this.covers ?? []).some((c) => c.id === this.confirming)) this.confirming = null;
+        if (this.askingFine && !this.fine) this.askingFine = false;
+        if (this.marking && !this.canMarkFine) this.marking = false;
+        // Focus asked for by the last step, once it is drawn: never dropped to the page (SHOW-24, SHOW-135).
+        const next = this.focusNext;
+        if (next) {
+            this.focusNext = null;
+            /** @type {HTMLElement | null} */ (this.root.querySelector(next) ?? this.root.querySelector('input.search'))?.focus();
+        }
         if (this.focused) return;
         this.focused = true;
-        // Opening: focus goes to Search, so typing a name starts at once (SHOW-205).
+        // Opening: focus goes to Search, so typing a name starts at once (SHOW-205), and the room's day is
+        // scrolled sideways to the gap asked about, an hour before it in view (SHOW-207).
         /** @type {HTMLInputElement | null} */ (this.root.querySelector('input.search'))?.focus();
+        const clock = /** @type {HTMLElement | null} */ (this.root.querySelector('.clock'));
+        const gap = this.gap;
+        if (clock && gap) clock.scrollLeft = Math.max(0, (toMinutes(gap.start) - this.range.start - 60) * PX_PER_MINUTE);
     }
     focused = false;
+    /** @type {string | null} */
+    focusNext = null; // where focus goes once the pop-up is drawn again
 
     /** The pop-up's own part of the page (LWC gives every component one). */
     get root() {
@@ -411,16 +428,19 @@ export default class KvellRoomPopup extends LightningElement {
     /** @param {{ currentTarget: { dataset: { coverId: Id } } }} event */
     askRemove(event) {
         this.confirming = event.currentTarget.dataset.coverId;
+        this.focusNext = `[data-action="remove"][data-cover-id="${this.confirming}"]`;
     }
 
-    /** Keep sends nothing. */
+    /** Keep sends nothing, and puts focus back on the Remove asked (SHOW-135). */
     keep() {
+        if (this.confirming) this.focusNext = `[data-action="ask-remove"][data-cover-id="${this.confirming}"]`;
         this.confirming = null;
     }
 
     /** @param {{ currentTarget: { dataset: { coverId: Id } } }} event */
     remove(event) {
         this.confirming = null;
+        this.focusNext = 'input.search';
         this.dispatchEvent(new CustomEvent('remove', { detail: { coverId: event.currentTarget.dataset.coverId } }));
     }
 
@@ -461,6 +481,7 @@ export default class KvellRoomPopup extends LightningElement {
         this.fineDraft = { start: gap?.start ?? '', end: gap?.end ?? '', note: '' };
         this.fineError = '';
         this.marking = true;
+        this.focusNext = '[data-fine-field="start"]';
     }
 
     /** @param {{ target: { dataset: { fineField: 'start' | 'end' | 'note' }, value: string } }} event */
@@ -471,6 +492,7 @@ export default class KvellRoomPopup extends LightningElement {
     cancelFine() {
         this.marking = false;
         this.fineError = '';
+        this.focusNext = '[data-action="mark-fine"]';
     }
 
     /**
@@ -488,12 +510,14 @@ export default class KvellRoomPopup extends LightningElement {
                 notOnFiveMinutes: 'Use times on 5-minute marks, such as 9:05 AM.',
                 endNotAfterStart: 'Until must be after From.'
             }[refused];
+            this.focusNext = '[data-fine-field="start"]';
             return;
         }
         const note = (this.fineDraft.note ?? '').trim();
         // SHOW-178: the mark's note holds 255 characters, counted as Salesforce counts.
         if (lengthOf(note) > 255) {
             this.fineError = 'Use 255 characters or fewer.';
+            this.focusNext = '[data-fine-field="note"]';
             return;
         }
         this.marking = false;
@@ -503,14 +527,17 @@ export default class KvellRoomPopup extends LightningElement {
 
     askRemoveFine() {
         this.askingFine = true;
+        this.focusNext = '[data-action="remove-fine"]';
     }
 
     keepFine() {
         this.askingFine = false;
+        this.focusNext = '[data-action="ask-remove-fine"]';
     }
 
     removeFine() {
         this.askingFine = false;
+        this.focusNext = 'input.search';
         const fine = this.fine;
         if (fine) this.dispatchEvent(new CustomEvent('removefine', { detail: { overrideId: fine.overrideId } }));
     }
@@ -528,9 +555,14 @@ export default class KvellRoomPopup extends LightningElement {
             .filter((o) => plain(o.name ?? '').includes(query))
             .map((o) => {
                 const phone = o.fact.kind === 'notScheduled' ? this.teachers.find((t) => t.id === o.teacherId)?.mobile?.trim() ?? '' : '';
-                const fact = factText(o, this.placeName, this.words, spareSaid, phone);
                 // SHOW-159 (D188): when they said they can be called in that day, its own line; never an order or a mark (D23).
-                const available = availableText(this.coverOption(o.teacherId)?.available);
+                let available = availableText(this.coverOption(o.teacherId)?.available);
+                let fact = factText(o, this.placeName, this.words, spareSaid, phone);
+                // SHOW-160: someone not scheduled who said when they can come reads just that, with their phone.
+                if (available && o.fact.kind === 'notScheduled' && o.whole) {
+                    fact = phone ? `${available} · ${phone}` : available;
+                    available = '';
+                }
                 const picked = this.picked === o.teacherId;
                 return {
                     teacherId: o.teacherId,
@@ -580,6 +612,9 @@ export default class KvellRoomPopup extends LightningElement {
                 lines.push(e.kind === 'noLead' ? `${this.placeName(e.roomId)} has no lead ${spoken(e.start, e.end)}` : `${this.placeName(e.roomId)} goes ${e.short} short ${spoken(e.start, e.end)}`);
             }
             for (const l of lostTimes(cover?.facts, /** @type {CenterWords} */ (this.words))) lines.push(`${l.text}${l.when}${l.after}`);
+            // SHOW-27: someone absent then fills nothing (R3).
+            const absent = absentText(cover?.facts, /** @type {CenterWords} */ (this.words));
+            if (absent) lines.push(absent);
         } else if (option.fact.kind === 'spare') {
             lines.push(`${this.placeName(option.fact.roomId)} keeps its ratio`);
         }
@@ -656,7 +691,9 @@ export default class KvellRoomPopup extends LightningElement {
             this.picked = null;
             return;
         }
-        if (this.confirming || this.askingFine || this.marking) {
+        // Only a question or form still drawn is answered by Escape; else it closes (ACT-18, ACT-61).
+        const covered = (this.covers ?? []).some((c) => c.id === this.confirming);
+        if (covered || (this.askingFine && this.fine) || (this.marking && this.canMarkFine)) {
             this.confirming = null;
             this.askingFine = false;
             this.marking = false;
