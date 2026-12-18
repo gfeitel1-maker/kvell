@@ -136,8 +136,9 @@
     text-decoration: none;
     cursor: pointer;
 }
-/* One that can't be used yet (disabled, as the first setup's cards until the center is saved) never rises. */
-:is(button, a[href], [role='button'], [role='link']).kv-card:not(:disabled, [aria-disabled='true']):is(:hover, :focus-visible) {
+/* One that can't be used yet (disabled, as the first setup's cards until the center is saved) never rises; :where adds no
+   weight, so the keyboard ring's rules below still win. */
+:is(button, a[href], [role='button'], [role='link']).kv-card:where(:not(:disabled, [aria-disabled='true'])):is(:hover, :focus-visible) {
     transform: translateY(-1px);
     box-shadow: var(--kv-shadow-lift);
 }
@@ -145,7 +146,7 @@
     box-shadow: var(--kv-focus-ring), var(--kv-shadow-lift);
 }
 /* A chosen card (kv-selected, as the first setup's open card) keeps its outline as it rises. */
-:is(button, a[href], [role='button'], [role='link']).kv-card.kv-selected:not(:disabled, [aria-disabled='true']):hover {
+:is(button, a[href], [role='button'], [role='link']).kv-card.kv-selected:where(:not(:disabled, [aria-disabled='true'])):hover {
     box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
 }
 :is(button, a[href], [role='button'], [role='link']).kv-card.kv-selected:focus-visible {
@@ -1028,7 +1029,7 @@ input[type='radio'] {
         transition: none;
     }
     /* A card or button that lifts keeps its shadow but doesn't move (the card's own selector, so it wins). */
-    :is(button, a[href], [role='button'], [role='link']).kv-card:not(:disabled, [aria-disabled='true']):is(:hover, :focus-visible),
+    :is(button, a[href], [role='button'], [role='link']).kv-card:where(:not(:disabled, [aria-disabled='true'])):is(:hover, :focus-visible),
     .kv-button:hover {
         transform: none;
     }

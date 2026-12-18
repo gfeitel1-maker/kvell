@@ -482,10 +482,13 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(rule('.kv-card')).toMatch(/transition: transform var\(--kv-motion\), box-shadow var\(--kv-motion\);/);
         // Clickable: pointed at or tabbed to, it rises a pixel onto the shared lifted plane, keeping the keyboard ring.
         // One that can't be used yet never rises (SHOW-280).
-        const LIFTS = `${OPENS}:not(:disabled, [aria-disabled='true'])`;
+        const LIFTS = `${OPENS}:where(:not(:disabled, [aria-disabled='true']))`;
         expect(rule(`${LIFTS}:is(:hover, :focus-visible)`)).toMatch(/^\s*transform: translateY\(-1px\);\s*box-shadow: var\(--kv-shadow-lift\);\s*$/);
+        // The exclusion adds no weight: the keyboard ring's rule, as specific and later, still wins over the lift.
+        expect(css.indexOf(`${OPENS}:focus-visible {`)).toBeGreaterThan(css.indexOf(`${LIFTS}:is(:hover, :focus-visible) {`));
+        expect(LIFTS.replace(/:where\([^]*\)$/, '')).toBe(OPENS);
         // A chosen card keeps its outline as it rises.
-        expect(rule(`${OPENS}.kv-selected:not(:disabled, [aria-disabled='true']):hover`)).toMatch(/box-shadow: inset 0 0 0 2px var\(--kv-blue\), var\(--kv-shadow-lift\);/);
+        expect(rule(`${OPENS}.kv-selected:where(:not(:disabled, [aria-disabled='true'])):hover`)).toMatch(/box-shadow: inset 0 0 0 2px var\(--kv-blue\), var\(--kv-shadow-lift\);/);
         expect(rule(`${OPENS}:focus-visible`)).toMatch(/^\s*box-shadow: var\(--kv-focus-ring\), var\(--kv-shadow-lift\);\s*$/);
         expect(rule(OPENS.replace(':is(', ':where('))).toMatch(/^\s*display: block;[\s\S]*cursor: pointer;/);
         // Plain: no rule lifts a card that is not a button or a link, and a working surface never lifts.
