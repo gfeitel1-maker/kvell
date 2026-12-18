@@ -24,13 +24,13 @@ afterEach(() => {
 });
 
 describe('SHOW-60 SHOW-61 a stretch marked fine on the grid', () => {
-    test('SHOW-60 calm white like covered, its count alone with no tick, its words on hover and for a screen reader', () => {
+    test('SHOW-60 calm white like covered, showing nothing (no count, no tick), its words on hover and for a screen reader', () => {
         const el = render();
         const fine = segs(el, 'r-tod').find((s) => s.dataset.start === '09:00');
         expect(fine.tagName).toBe('BUTTON');
         expect(fine.className).toContain('kv-mark-ok');
         expect(fine.className).not.toContain('kv-mark-under');
-        expect(fine.querySelector('.seg-label').textContent).toBe('1 of 2');
+        expect(fine.querySelector('.seg-label')).toBeNull();
         expect([fine.querySelector('svg'), fine.className.includes('seg_fine')]).toEqual([null, false]);
         expect(fine.title).toBe('Toddlers, 9:00 AM to 10:15 AM: 1 teacher, needs 2. Marked fine by Dana until 10:15 AM: fewer children.');
         expect(fine.getAttribute('aria-label')).toBe(`${fine.title} Remove the mark, or assign cover.`);
@@ -43,7 +43,7 @@ describe('SHOW-60 SHOW-61 a stretch marked fine on the grid', () => {
         expect([after.dataset.assign, after.className.includes('kv-mark-under')]).toEqual(['true', true]);
         const whole = render([{ ...mark, end: '11:00' }]);
         expect(segs(whole, 'r-tod').some((s) => s.dataset.assign === 'true')).toBe(false);
-        expect(whole.shadowRoot.querySelector('.kv-strip').getAttribute('aria-label')).toBe('Toddlers, whole day: Marked fine 9:00 AM to 11:00 AM.');
+        expect(whole.shadowRoot.querySelector('.room-head').title).toBe('Toddlers: Needs 2, 1 at nap. Marked fine 9:00 AM to 11:00 AM.');
     });
 
     test('ACT-61 choosing it opens Assign cover (the frame gives it the mark, as the records have it now); choosing an under stretch opens it as before', () => {

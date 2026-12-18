@@ -13,10 +13,10 @@ import { failedWords } from 'c/kvellSaveTracker';
  * @typedef {PlannedPlace | Frozen<PlannedPlace>} Planned a room's or program's entry in the plan
  * @typedef {{ key: string, start: TimeText, end: TimeText, actionable: boolean, hasCovers: boolean, button: boolean,
  *   fine: Override | Frozen<Override> | null, hidden: boolean, assign: string, label: string, under: boolean, closed: boolean,
- *   from: number, to: number, className: string, style: string, title: string, ariaLabel: string }} GridStretch
+ *   from: number, to: number, className: string, style: string, title: string, ariaLabel: string, have: number | null, need: number | null }} GridStretch
  *   one stretch of a room's column, ready for the template
  * @typedef {{ under?: boolean, closed?: boolean, from: number, to: number, fine?: unknown, className: string }} StripStretch
- *   what a day strip reads of a stretch
+ *   what a room's whole day in words reads of a stretch
  * @typedef {{ start: TimeText, end: TimeText, short: number, uniform: boolean, noLead: boolean, unknown: boolean,
  *   have: number | null, need: number | null }} ProblemStretch
  * @typedef {{ id?: Id, napStart?: TimeText | null, napEnd?: TimeText | null }} NapTimes a room or other place, with its nap window if it has one
@@ -121,9 +121,9 @@ export function needsAttention(planned) {
  * covering there and remove one (ACT-18). room: the room's record, for its nap window ("Needs 2, 1 at nap").
  * Returns { needs, segments, strip }, ready for a template: needs is said on hover and to a screen
  * reader only, since a room's head shows its name alone and each stretch's count says what it needs
- * (D103), and strip is the room's whole day in a thin line (D80), from dayStrip.
+ * (D103), and strip is the room's whole day in words, from dayStrip.
  * @param {{ planned: Planned | ClosedPlace, roomName: string, range: Range, words?: CenterWords, covers?: readonly { start?: unknown, end?: unknown }[], room?: NapTimes | null }} column
- * @returns {{ needs: string, segments: GridStretch[], strip: { parts: { key: string, className: string, style: string }[], words: string } }}
+ * @returns {{ needs: string, segments: GridStretch[], strip: { words: string } }}
  */
 export function coverageColumn({ planned, roomName, range, words, covers = [], room }) {
     // A special program (D106, R27) isn't open or closed: outside its hours it isn't running.
@@ -136,8 +136,8 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     const timed = /** @type {Stretch[]} */ (covers.filter((c) => typeof c.start === 'string' && typeof c.end === 'string'));
     /** @type {GridStretch[]} */
     const segments = [];
-    /** @type {(from: number, to: number, kinds: string[], said: string, actionable: boolean, count?: string, fine?: Override | Frozen<Override> | null) => void} */
-    const add = (from, to, kinds, said, actionable, count = '', fine = null) => {
+    /** @type {(from: number, to: number, kinds: string[], said: string, actionable: boolean, count?: string, fine?: Override | Frozen<Override> | null, have?: number | null, need?: number | null) => void} */
+    const add = (from, to, kinds, said, actionable, count = '', fine = null, have = null, need = null) => {
         const start = toTime(from);
         const end = toTime(to);
         const title = `${roomName}, ${spoken(start, end)}: ${said}.`;
@@ -169,7 +169,10 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
             className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${sizeClass((to - from) * PX_PER_MINUTE)}${actionable || hasCovers || fine ? ' kv-target kv-focus' : ''}`,
             style: at(from, to),
             title,
-            ariaLabel
+            ariaLabel,
+            // Who is there and how many are needed, for the board's dots (D184); null where it isn't open or the need is unknown.
+            have,
+            need
         });
     };
     if (!planned.hours) {
@@ -236,7 +239,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         const shown = n === null ? `${h} of ?` : n === 0 && h === 0 ? '' : `${h} of ${n}`;
         // R20: marked fine by the admin, said as such after the count, never as covered (SHOW-60).
         const said = fine ? `${parts.join(', ')}. ${fineWords(fine)}` : parts.join(', ');
-        add(open + i * STEP, open + j * STEP, kinds, said, kinds.includes('under') || kinds.includes('nolead'), shown, fine);
+        add(open + i * STEP, open + j * STEP, kinds, said, kinds.includes('under') || kinds.includes('nolead'), shown, fine, h, n);
         i = j;
     }
     if (close < range.end) add(close, range.end, ['closed'], program ? 'finished' : 'closed', false);
@@ -263,16 +266,15 @@ function sizeClass(px) {
 }
 
 /**
- * A room's whole day as a thin strip (D80): its stretches under (joined where they meet) and its
- * closed hours, placed by percent of the drawn span, with the day in words for hover and screen
- * readers ("Under 9:00 AM to 11:00 AM and 1:00 PM to 1:30 PM."). Returns { parts, words }.
+ * A room's whole day in words, for hover and screen readers (D184: no strip drawn under its name):
+ * its stretches under, joined where they meet ("Under 9:00 AM to 11:00 AM and 1:00 PM to 1:30 PM.").
+ * Returns { words }.
  * @param {readonly StripStretch[]} segments
  * @param {Range} range
  * @param {CenterWords} [words]
- * @returns {{ parts: { key: string, className: string, style: string }[], words: string }}
+ * @returns {{ words: string }}
  */
 export function dayStrip(segments, range, words) {
-    const span = range.end - range.start;
     /** @type {{ kind: string, from: number, to: number }[]} */
     const runs = [];
     for (const s of segments) {
@@ -282,9 +284,6 @@ export function dayStrip(segments, range, words) {
         if (last && last.kind === kind && last.to === s.from) last.to = s.to;
         else runs.push({ kind, from: s.from, to: s.to });
     }
-    /** @type {(m: number) => string} */
-    const pct = (m) => `${Math.round(((m - range.start) / span) * 1000) / 10}%`;
-    const parts = runs.map((r) => ({ key: `${r.kind}-${r.from}`, className: `kv-strip-${r.kind}`, style: `left:${pct(r.from)};width:${pct(r.to - r.from + range.start)}` }));
     const unders = runs.filter((r) => r.kind === 'under').map((r) => spoken(toTime(r.from), toTime(r.to)));
     // Stretches marked fine (R20) aren't under, and aren't said as covered either (SHOW-60).
     /** @type {{ from: number, to: number }[]} */
@@ -301,7 +300,7 @@ export function dayStrip(segments, range, words) {
     else if (unders.length) said = `${Word('under', words)} ${unders.join(' and ')}.${fine}`;
     else if (segments.some((s) => s.className.includes('kv-mark-unknown'))) said = `Need unknown.${fine}`;
     else said = fine ? fine.trim() : 'Fully staffed all day.';
-    return { parts, words: said };
+    return { words: said };
 }
 
 /**

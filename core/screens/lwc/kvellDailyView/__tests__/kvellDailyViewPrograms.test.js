@@ -36,20 +36,20 @@ describe('SHOW-113 a special program is its own column after the rooms', () => {
         expect(all.slice(0, -1).every((h) => !h.className.includes('room-head_program'))).toBe(true);
         expect(last.className).toContain('room-head_program');
         expect(last.querySelector('.room-name').textContent).toBe('After-School Club');
-        expect(last.title).toBe('After-School Club, Pre-K: Needs 2');
+        expect(last.title).toBe('After-School Club, Pre-K: Needs 2. Under 3:30 PM to 6:00 PM.');
         expect(last.querySelector('.sr').textContent).toBe('Pre-K. Needs 2');
         const list = el.shadowRoot.querySelector('ul.column[data-room-id="p-club"]');
-        expect(list.getAttribute('aria-label')).toBe('After-School Club, Pre-K, Needs 2');
+        expect(list.getAttribute('aria-label')).toBe('After-School Club, Pre-K, Needs 2. Under 3:30 PM to 6:00 PM.');
         expect(list.className).toContain('column_program');
         // A typed place, not a room, is said the same way.
         const gym = render(SATURDAY);
-        expect(heads(gym)[0].title).toBe('Saturday Family Gym, Gym: Needs 2');
+        expect(heads(gym)[0].title).toBe('Saturday Family Gym, Gym: Needs 2. Under 9:00 AM to 12:00 PM.');
     });
 
-    test('SHOW-113 its stretches show numbers only ("0 of 2"), with the rest on hover; its name is a link to the Calendar', () => {
+    test('SHOW-113 SHOW-201 its stretches show their staffing as a room\'s do, with the rest on hover; its name is a link to the Calendar', () => {
         const el = render(MONDAY);
         const under = segs(el, 'p-club').find((s) => s.dataset.start === '15:30');
-        expect(under.querySelector('.seg-label').textContent).toBe('0 of 2');
+        expect([...under.querySelectorAll('.dot')].map((d) => d.className)).toEqual(['dot', 'dot']);
         expect(under.title).toBe('After-School Club, 3:30 PM to 6:00 PM: 0 teachers, needs 2, 2 under.');
         const name = heads(el).at(-1).querySelector('.room-name');
         expect(name.getAttribute('aria-label')).toBe('After-School Club, Pre-K: open the Calendar');
@@ -87,15 +87,15 @@ describe('SHOW-115 a short program stretch works as a room\'s', () => {
         expect(assign.mock.calls[0][0].detail).toEqual({ roomId: 'p-gym', start: '09:00', end: '12:00' });
     });
 
-    test('SHOW-115 a cover naming the program counts in its column ("1 of 2") and opens who is covering there', () => {
+    test('SHOW-115 a cover naming the program counts in its column (one of two dots filled) and opens who is covering there', () => {
         const cover = { id: 'c1', teacherId: 't-ana', programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00' };
         const el = render(SATURDAY, { covers: [cover] });
         const seg = segs(el, 'p-gym').find((s) => s.dataset.start === '09:00');
-        expect(seg.querySelector('.seg-label').textContent).toBe('1 of 2');
+        expect([...seg.querySelectorAll('.dot')].map((d) => d.className)).toEqual(['dot dot_there', 'dot']);
         expect(seg.getAttribute('aria-label')).toMatch(/Assign cover, or see who is covering\.$/);
         const covered = render(SATURDAY, { covers: [cover, { ...cover, id: 'c2', teacherId: 't-ben' }] });
         const full = segs(covered, 'p-gym').find((s) => s.dataset.start === '09:00');
-        expect([full.querySelector('.seg-label').textContent, full.className.includes('kv-mark-ok')]).toEqual(['2 of 2', true]);
+        expect([full.querySelector('.seg-label'), full.className.includes('kv-mark-ok')]).toEqual([null, true]);
         const show = jest.fn();
         covered.addEventListener('showcovers', show);
         full.click();

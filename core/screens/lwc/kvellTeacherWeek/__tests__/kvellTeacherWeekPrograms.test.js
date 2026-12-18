@@ -1,12 +1,9 @@
 import { createElement } from 'lwc';
 import KvellTeacherWeek, { buildWeek } from 'c/kvellTeacherWeek';
-import KvellTeacherDay from 'c/kvellTeacherDay';
-import { planDay } from 'kvell-test/testRules';
-import { placesById } from 'c/coveragePlaces';
 import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 import { flush, clearPage } from 'kvell-test/testSupport';
 
-// A teacher's time in a special program (D106), on their week and on Coverage's Teachers view.
+// A teacher's time in a special program (D106), on their week.
 
 const data = () =>
     programCenter({
@@ -21,31 +18,13 @@ afterEach(() => {
 });
 
 describe('special programs on a teacher\'s days', () => {
-    test('TEACH-54 time in a special program is named for it, and said as one; a closed day with a program shows its teachers under the closed-day sentence', async () => {
+    test('TEACH-54 time in a special program is named for it on their week, and said as one', async () => {
         const week = buildWeek({ data: data(), today: MONDAY, teacherId: 't-cara', offset: 0 });
         const monday = week.columns.find((c) => c.date === MONDAY);
         const club = monday.segments.find((s) => s.coverId === 'c1');
         expect(club.label).toBe('Covering After-School Club');
         expect(club.said).toBe('Mon, Dec 7, 3:30 PM to 6:00 PM: covering After-School Club, a special program.');
 
-        const d = data();
-        const day = createElement('c-kvell-teacher-day', { is: KvellTeacherDay });
-        Object.assign(day, { plan: planDay(d, SATURDAY), teachers: d.teachers, rooms: [...placesById(d).values()], words: d.words, closedText: "Not open today." });
-        document.body.appendChild(day);
-        await flush();
-        expect(day.shadowRoot.querySelector('.closed-day .closed').textContent).toBe("Not open today.");
-        const columns = [...day.shadowRoot.querySelectorAll('ul.column')];
-        expect(columns.map((c) => c.dataset.teacherId)).toEqual(['t-ana']);
-        expect(columns[0].querySelector('.sr').textContent).toBe('Ana Example, 9:00 AM to 12:00 PM: covering Saturday Family Gym, a special program.');
-        expect(day.shadowRoot.querySelector('.group-name').textContent).toBe('Special programs');
-
-        // A closed day with no program stays one sentence, no grid.
-        const shut = programCenter({ programDays: [] });
-        const none = createElement('c-kvell-teacher-day', { is: KvellTeacherDay });
-        Object.assign(none, { plan: planDay(shut, SATURDAY), teachers: shut.teachers, rooms: shut.rooms, words: shut.words });
-        document.body.appendChild(none);
-        await flush();
-        expect(none.shadowRoot.querySelector('.scroller')).toBeNull();
     });
 
     test('TEACH-55 a teacher\'s week shows a Saturday they cover a special program on, marked as a closed day, and refuses moving blocks there', async () => {

@@ -665,7 +665,7 @@ describe('TEACH-14 SHOW-31 one meaning for grey on every week (U13)', () => {
         expect(closedBands(late, MONDAY).map((b) => b.textContent.trim())).toEqual(['']);
         // A day with no usual blocks still shows its closed time, and still says Not scheduled.
         expect([closedBands(el, TUESDAY).length, column(el, TUESDAY).querySelector('.note').textContent]).toEqual([2, 'Not scheduled']);
-        // A break is the shared break mark: white with a line all round, its words muted (U13, as Coverage's Teachers view).
+        // A break is the shared break mark: white with a line all round, its words muted (U13).
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
         expect(shared).toMatch(/\.kv-mark-shift,\s*\.kv-mark-break \{\s*background: var\(--kv-white\);\s*box-shadow: inset 0 0 0 1px var\(--kv-line\);/);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellTeacherWeek.css'), 'utf8');

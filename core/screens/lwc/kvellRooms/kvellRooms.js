@@ -14,7 +14,7 @@ import { roomsSummary } from 'c/kvellSummary';
 import { plain } from 'c/kvellSearch';
 import { word, Word, count } from 'c/kvellWords';
 import {
-    nameOf, youngestFirst, ratioOf, childText, checkRoom, checkAgeGroup
+    nameOf, youngestFirst, groupNames, ratioOf, childText, checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
 import { clock, checkTimes } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
@@ -1113,21 +1113,6 @@ const rowOf = ({ kind, id }) => `[data-list="${kind === 'room' ? 'rooms' : 'ageG
 
 /** @type {(chosen: boolean) => string} */
 const rowClass = (chosen) => `kv-row kv-focus${chosen ? ' kv-selected' : ''}`;
-
-/**
- * A room's age group names, youngest first: "Infants", "Toddlers, Twos"; none says so.
- * @param {Room} room
- * @param {AgeGroup[]} groups
- * @param {CenterWords} words
- * @returns {string}
- */
-function groupNames(room, groups, words) {
-    const ids = room.ageGroupIds ?? [];
-    if (ids.length === 0) return `No ${word('ageGroup', words)}`;
-    const known = groups.filter((g) => ids.includes(g.id)).map(nameOf);
-    const missing = ids.filter((id) => !groups.some((g) => g.id === id)).map(() => `(missing ${word('ageGroup', words)})`);
-    return [...known, ...missing].join(', ');
-}
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
