@@ -639,7 +639,7 @@ export interface CouldGoIn {
     can: boolean;
     whole: boolean;
     gives: Stretch[];
-    fact: { kind: 'free' | 'notScheduled' | 'spare' | 'short' | 'break' | 'absent' | 'here' | 'doubleBooked' | 'inRoom'; roomId?: Id; spare?: number; nap?: boolean; short?: number };
+    fact: { kind: 'free' | 'notScheduled' | 'spare' | 'short' | 'onlyLead' | 'break' | 'absent' | 'here' | 'doubleBooked' | 'inRoom'; roomId?: Id; spare?: number; nap?: boolean; short?: number };
 }
 
 /** R41: the list a center can turn on, one group at a time. */

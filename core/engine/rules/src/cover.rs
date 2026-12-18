@@ -770,6 +770,7 @@ enum Slot {
     Off,
     Spare,
     Short,
+    OnlyLead,
     Unknown,
     DoubleBooked,
 }
@@ -833,7 +834,9 @@ pub fn could_go_in(
         // For a place they are in: the place, how many it has to spare (or is short) and whether it naps then.
         let mut spare: Option<(Value, f64, bool, bool)> = None; // (place, least spare, all at nap, any not at nap)
         let mut short: Option<(Value, f64)> = None;
+        let mut only_lead: Option<Value> = None;
         let mut unknown: Option<Value> = None;
+        let lead = is_lead(&teacher.rec);
         for i in from..to {
             let place = &work.whereabouts[t][i];
             let slot = match place.kind {
@@ -852,7 +855,16 @@ pub fn could_go_in(
                         }
                         Some((r, need)) => {
                             let left = f64::from(r.present[i] - 1);
-                            if left >= need {
+                            // R33: the only lead leaving a room that needs one leaves it without a lead (an effect, D36).
+                            let last_lead = work.ctx.lead_required
+                                && r.entry.is_none()
+                                && lead
+                                && need >= 1.0
+                                && r.leads[i] == 1;
+                            if left >= need && last_lead {
+                                only_lead.get_or_insert_with(|| r.id.clone());
+                                Slot::OnlyLead
+                            } else if left >= need {
                                 let minute = i as i32 * SLOT_MINUTES;
                                 let napping = nap_window(&work, &r.id)
                                     .is_some_and(|(a, b)| minute >= a && minute < b);
@@ -863,6 +875,10 @@ pub fn could_go_in(
                                         s.2 = s.2 && napping;
                                         s.3 = s.3 || !napping;
                                     }
+                                    // Moved to another place with less to spare: that place is the one said.
+                                    Some(s) if extra < s.1 => {
+                                        *s = (r.id.clone(), extra, napping, !napping)
+                                    }
                                     Some(_) => {}
                                     None => spare = Some((r.id.clone(), extra, napping, !napping)),
                                 }
@@ -871,6 +887,8 @@ pub fn could_go_in(
                                 let by = need - left;
                                 match &mut short {
                                     Some(s) if s.0.same(&r.id) => s.1 = s.1.max(by),
+                                    // Moved to another place left shorter: that place is the one said.
+                                    Some(s) if by > s.1 => *s = (r.id.clone(), by),
                                     Some(_) => {}
                                     None => short = Some((r.id.clone(), by)),
                                 }
@@ -883,7 +901,9 @@ pub fn could_go_in(
             slots.push(slot);
         }
         let given = slots.iter().filter(|s| s.gives()).count() as i32 * SLOT_MINUTES;
-        let can = given >= COULD_GO_IN_MINUTES;
+        // A gap shorter than the least is enough when all of it is given.
+        let least = COULD_GO_IN_MINUTES.min(slots.len() as i32 * SLOT_MINUTES);
+        let can = !slots.is_empty() && given >= least;
         let whole = can && slots.iter().all(|s| s.gives());
         let gives: Vec<Value> = if can {
             stretches(&slots, |_| Value::Bool(true), |s| s.gives())
@@ -926,6 +946,9 @@ pub fn could_go_in(
             fact.push(("roomId", room.clone()));
             fact.push(("short", Value::Number(*by)));
             "short"
+        } else if let Some(room) = &only_lead {
+            fact.push(("roomId", room.clone()));
+            "onlyLead"
         } else if has(Slot::Away) {
             "break"
         } else if has(Slot::Absent) {

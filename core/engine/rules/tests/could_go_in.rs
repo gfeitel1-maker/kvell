@@ -220,3 +220,41 @@ fn r41_a_place_the_rules_refuse_is_refused_as_cover_options_refuses_it() {
         ("CoverRefused", Some("noSuchRoom"))
     );
 }
+
+#[test]
+fn r41_the_only_lead_of_a_room_that_needs_one_is_not_could_go_in() {
+    // R33: with a lead required, Ben (Threes 2's only lead) leaving would leave it without a lead, an
+    // effect (D36), so he can't go in; Cy and Dee, assistants, still leave it one to spare.
+    let center = parse(&CENTER.replace(
+        r#""closeTime": "17:00" }"#,
+        r#""closeTime": "17:00", "leadRequired": true }"#,
+    ))
+    .unwrap();
+    let args = [
+        center,
+        Value::from("2026-12-08"),
+        Value::from("r-twos"),
+        Value::from("10:00"),
+        Value::from("11:00"),
+    ];
+    let all = ask("couldGoIn", &args, &PlainOrder).unwrap();
+    assert!(one(&all, "t-ben").get("can").same(&Value::Bool(false)));
+    assert_eq!(
+        fact(&all, "t-ben"),
+        r#"{"kind":"onlyLead","roomId":"r-threes"}"#
+    );
+    assert!(one(&all, "t-cy").get("can").same(&Value::Bool(true)));
+    // Without the setting, Ben is one to spare like the others.
+    assert!(
+        one(&could_go_in("10:00", "11:00"), "t-ben")
+            .get("can")
+            .same(&Value::Bool(true))
+    );
+}
+
+#[test]
+fn r41_a_gap_shorter_than_fifteen_minutes_is_enough_when_all_of_it_is_given() {
+    let all = could_go_in("10:00", "10:10");
+    assert!(one(&all, "t-eli").get("can").same(&Value::Bool(true)));
+    assert!(one(&all, "t-eli").get("whole").same(&Value::Bool(true)));
+}
