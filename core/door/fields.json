@@ -37,6 +37,7 @@
             "Open_Time__c": {"type": "time"},
             "Open_Weekdays__c": {"type": "choices", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]},
             "Setup_Done__c": {"type": "text", "length": 255},
+            "Tell_Room__c": {"type": "yesNo"},
             "Time_Zone__c": {"type": "text", "length": 60},
             "Week_Marks__c": {"type": "text", "length": 32768},
             "Words__c": {"type": "text", "length": 32768}
@@ -83,7 +84,7 @@
             "Body__c": {"type": "text", "length": 32768},
             "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
             "Fields__c": {"type": "text", "length": 1000},
-            "Kind__c": {"type": "choice", "values": ["Change", "Update", "Back", "Own"]},
+            "Kind__c": {"type": "choice", "values": ["Change", "Update", "Back", "Room", "Own"]},
             "Subject__c": {"type": "text", "length": 255}
         },
         "Kvell_Message__c": {
@@ -94,7 +95,7 @@
             "Date__c": {"type": "date"},
             "Edited_By__c": {"type": "lookup", "to": "User"},
             "Edited__c": {"type": "yesNo"},
-            "Kind__c": {"type": "choice", "values": ["New", "Update", "Written"]},
+            "Kind__c": {"type": "choice", "values": ["New", "Update", "Written", "Room"]},
             "Kvell_Text__c": {"type": "text", "length": 32768},
             "Result__c": {"type": "text", "length": 255},
             "Sent_At__c": {"type": "moment"},

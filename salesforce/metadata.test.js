@@ -284,11 +284,11 @@ describe('Salesforce files', () => {
         for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c', 'Kvell_Room_Age_Group__c']) expect(allowed).toContain(api);
     });
 
-    test('DATA-38 ACCESS-39 the center\'s message wording is one object for both kinds, the center\'s (any admin changes or removes it), written only through the door; a message may be about no day', () => {
+    test('DATA-38 ACCESS-39 MSG-501 MSG-502 the center\'s message wording is one object for both kinds, the center\'s (any admin changes or removes it), written only through the door; a message may be about no day', () => {
         const o = objects.find((x) => x.api === 'Kvell_Message_Template__c');
         expect(o.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['Body__c', 'Center__c', 'Fields__c', 'Kind__c', 'Subject__c']);
         const kind = o.fields.find((f) => f.file === 'Kind__c.field-meta.xml').doc;
-        expect([...kind.getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Change', 'Update', 'Back', 'Own']);
+        expect([...kind.getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Change', 'Update', 'Back', 'Room', 'Own']);
         expect(text(kind, 'restricted')).toBe('true');
         expect([text(o.doc, 'sharingModel'), text(o.doc, 'externalSharingModel')]).toEqual(['ControlledByParent', 'ControlledByParent']);
         expect(text(o.fields.find((f) => f.file === 'Body__c.field-meta.xml').doc, 'type')).toBe('LongTextArea');
@@ -298,7 +298,8 @@ describe('Salesforce files', () => {
         const message = objects.find((x) => x.api === 'Kvell_Message__c');
         expect(text(message.fields.find((f) => f.file === 'Date__c.field-meta.xml').doc, 'required')).toBe('false');
         const kinds = [...message.fields.find((f) => f.file === 'Kind__c.field-meta.xml').doc.getElementsByTagName('value')].map((v) => text(v, 'fullName'));
-        expect(kinds).toEqual(['New', 'Update', 'Written']);
+        // MSG-501: a room message is its own kind, apart from the teacher's own day's.
+        expect(kinds).toEqual(['New', 'Update', 'Written', 'Room']);
     });
 
     test('SETUP-150 a special day keeps the mark of the school-calendar event it came from: a text field the admin may write, read with the records and kept in a Kvell file', () => {

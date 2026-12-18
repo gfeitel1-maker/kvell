@@ -40,7 +40,8 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
         expect(rows.map((r) => r.textContent)).toEqual([
             "A change to a dayThere's a change to your day on {Day}.",
             'Another change, after one was sentAnother change to your day on {Day}.',
-            'A day back to how it wasYour day on {Day} is back to how it was. Nothing has changed after all.'
+            'A day back to how it wasYour day on {Day} is back to how it was. Nothing has changed after all.',
+            "A cover in their roomThere's a change to who's in your room on {Day}."
         ]);
         rows[0].click();
         await flush();

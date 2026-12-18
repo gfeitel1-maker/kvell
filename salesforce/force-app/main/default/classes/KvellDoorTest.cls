@@ -772,6 +772,30 @@ private class KvellDoorTest {
         Assert.areEqual(false, [SELECT Drafts_Off__c FROM Kvell_Center__c WHERE Id = :center].Drafts_Off__c, 'Undo turns drafting back on');
     }
 
+    // MSG-500
+    @IsTest
+    static void tellingTheRoomIsSavedOnTheCenterThroughTheDoorReadBackAndUndone() {
+        User dana = admin('Dana');
+        Id center = KvellTestLocations.here();
+        Map<String, Object> on;
+        Map<String, Object> undone;
+        Map<String, List<SObject>> loaded;
+        System.runAs(dana) {
+            on = send(new Map<String, Object>{
+                'label' => 'Turned on telling a room\'s other teachers about a cover', 'area' => 'Setup', 'action' => 'Changed', 'seen' => fresh(),
+                'steps' => new List<Object>{ new Map<String, Object>{
+                    'op' => 'update', 'o' => 'Kvell_Center__c', 'id' => center, 'name' => 'Test Center', 'fields' => new Map<String, Object>{ 'Tell_Room__c' => true }
+                } }
+            });
+            loaded = (Map<String, List<SObject>>) KvellController.loadCenter(MONDAY, MONDAY, null, null).get('records');
+            undone = send(new Map<String, Object>{ 'undo' => on.get('entryId') });
+        }
+        Assert.areEqual(true, on.get('ok'), String.valueOf(on));
+        Assert.areEqual(true, loaded.get('centers')[0].get('Tell_Room__c'), 'the loader reads that the room is told');
+        Assert.areEqual(true, undone.get('ok'), String.valueOf(undone));
+        Assert.areEqual(false, [SELECT Tell_Room__c FROM Kvell_Center__c WHERE Id = :center].Tell_Room__c, 'Undo turns it back off');
+    }
+
     // HIST-8
     @IsTest
     static void undoNeverWritesOverANewerChangeAndOnlyTheAdminWhoMadeItCanUndo() {

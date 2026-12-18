@@ -214,6 +214,14 @@
                     </label>
                     <span id="drafts-hint" class="kv-label">{draftsHint}</span>
                 </div>
+                <!-- D198, MSG-500: whether a cover also drafts a message to the room's other teachers; off unless turned on. -->
+                <div class="kv-field">
+                    <label class="kv-check">
+                        <input type="checkbox" class="kv-focus" data-field="tellRoom" checked={tellRoomOn} aria-describedby="tellRoom-hint" onchange={toggleTellRoom} />
+                        <span>{tellRoomLabel}</span>
+                    </label>
+                    <span id="tellRoom-hint" class="kv-label">{tellRoomHint}</span>
+                </div>
                 <div class="kv-actions">
                     <template lwc:if={sectionUnsaved}>
                         <button lwc:if={sectionRefused} class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>

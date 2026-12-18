@@ -27,14 +27,15 @@ import { activeOn } from 'c/kvellRules';
 const KIND_TITLES = {
     change: 'A change to a day',
     update: 'Another change, after one was sent',
-    back: 'A day back to how it was'
+    back: 'A day back to how it was',
+    room: 'A cover in their room'
 };
 /**
  * The name a kind's wording is kept under in Salesforce (its Name), never shown as the center's.
  * Looked up only by a kind of Kvell's drafts, as KIND_TITLES is.
  * @type {Readonly<Record<string, string>>}
  */
-const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back to how it was' };
+const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back to how it was', room: 'A cover in their room' };
 
 /**
  * The center's message wording, with fill-in fields (D116; docs/protocol/messages.md MSG-44 to
@@ -60,7 +61,7 @@ const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back t
  * { type: 'removeRecord', kind: 'messageTemplate', id, token }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {'change' | 'update' | 'back' | 'own'} Kind a kind of Kvell's drafts (WORDING_KINDS), or a ready-made message (own)
+ * @typedef {'change' | 'update' | 'back' | 'room' | 'own'} Kind a kind of Kvell's drafts (WORDING_KINDS), or a ready-made message (own)
  * @typedef {{ kind: Kind, id: Id | null }} Chosen the wording open: id null for Kvell's wording, or a new message
  * @typedef {{ name: string, subject: string, body: string, fields: string }} Draft
  *   a wording in the editor's shape (draftOf), its own fill-in fields one per line
