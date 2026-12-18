@@ -47,7 +47,7 @@
      *   nav-width      the frame's list of screens beside the screen
      *   measure        a readable line of words, and a form of one column (the public time-off form)
      *   field-wide     a choice of long names (a location list, a time zone), a filter, a part of a row that grows
-     *   field          a date, a short choice, the narrowest a card of fields or a month may get
+     *   field          a date, a short choice, a location button
      *   field-short    a time, a number, a column of times
      *   list-height    a list or a quoted text that scrolls inside a form (rooms to tick, teachers to choose)
      *   popover-height the most a list floating over the page shows before it scrolls (with 60vh)

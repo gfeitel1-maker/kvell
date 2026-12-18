@@ -283,6 +283,17 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(rawIn('a { top: calc(var(--kv-host-top, 0px) + var(--kv-space-4)); }')).toEqual([]);
     });
 
+    test('SHOW-187 motion comes from the motion tokens: no screen and no shared rule writes its own duration', () => {
+        // Durations and easings are --kv-motion or --kv-motion-panel (or none at all, for reduced motion).
+        const timed = (css) => declarations(css).filter(([prop, value]) => /^(transition|animation)(-duration|-delay)?$/.test(prop) && /(^|[\s,(])\d*\.?\d+m?s\b/.test(noVars(value)));
+        for (const file of cssFiles) {
+            const css = fs.readFileSync(file, 'utf8');
+            expect([path.basename(file), timed(file === SHARED ? css.replace(/:host \{[^}]*\}/, '') : css)]).toEqual([path.basename(file), []]);
+        }
+        expect(timed('.a { transition: opacity 300ms; }')).toHaveLength(1);
+        expect(timed('.a { transition: opacity var(--kv-motion); animation: none; }')).toHaveLength(0);
+    });
+
     test('SHOW-187 the shared file\'s own rules use its tokens too: spacing, corners, type, line heights, widths and heights', () => {
         // Its token list is where the numbers live; a mark's pattern (stripes, dots) and a ring's offset are drawings, not sizes.
         const rules = shared.slice(shared.indexOf('\n}\n', shared.indexOf(':host {')));

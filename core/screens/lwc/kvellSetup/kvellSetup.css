@@ -178,7 +178,7 @@
     grid-column: 1 / -1;
 }
 
-/* A name or a time zone needs no more than about 28rem, however wide the form (U25). */
+/* A name or a time zone needs no more than the wide field (20rem), however wide the form (U25). */
 .wide .kv-input,
 .wide .kv-select {
     max-width: var(--kv-field-wide);
