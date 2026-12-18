@@ -65,8 +65,11 @@ describe('Salesforce records to rules input', () => {
             setupDone: [],
             draftsOff: false,
             cycleWeeks: 1,
+            noticeHours: null,
+            formWords: null,
+            noteRoomOut: false,
             weekMarks: [],
-            specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], fromCalendar: null, roomIds: ['r1'] }]
+            specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, noNewTimeOff: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], fromCalendar: null, roomIds: ['r1'] }]
         });
         expect(data.words).toEqual({ room: 'classroom' });
         expect(data.rooms[0]).toEqual({ id: 'r1', name: 'Toddlers 1', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', openTime: null, closeTime: null, ageGroupIds: ['g1'] });

@@ -10,7 +10,7 @@ public with sharing class KvellFile {
 
     /** Each list of a file: the object, and the fields kvellRecords reads (salesforce/metadata.test.js checks them). */
     private static final Map<String, List<String>> LISTS = new Map<String, List<String>>{
-        'centers' => new List<String>{ 'Kvell_Center__c', 'Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c, Absence_Reasons__c, Channels__c, Default_Channel__c, Setup_Done__c, Drafts_Off__c, Cycle_Weeks__c, Week_Marks__c' },
+        'centers' => new List<String>{ 'Kvell_Center__c', 'Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c, Absence_Reasons__c, Channels__c, Default_Channel__c, Setup_Done__c, Drafts_Off__c, Cycle_Weeks__c, Week_Marks__c, Notice_Needed__c, Form_Words__c, Note_Room_Out__c' },
         'ageGroups' => new List<String>{ 'Kvell_Age_Group__c', 'Name, Children_Per_Teacher__c, Nap_Children_Per_Teacher__c' },
         'rooms' => new List<String>{ 'Kvell_Room__c', 'Name, Display_Order__c, Active__c, Child_Count__c, Nap_Start__c, Nap_End__c, Open_Time__c, Close_Time__c' },
         'roomAgeGroups' => new List<String>{ 'Kvell_Room_Age_Group__c', 'Room__c, Age_Group__c' },
@@ -21,7 +21,7 @@ public with sharing class KvellFile {
         'overrides' => new List<String>{ 'Kvell_Override__c', 'Room__c, Date__c, Start_Time__c, End_Time__c, Note__c, CreatedDate, CreatedBy.FirstName, CreatedBy.Name' },
         'meetings' => new List<String>{ 'Kvell_Meeting__c', 'Teacher__c, Label__c, Meeting_Key__c, Repeats__c, Weekday__c, Dates__c, Weeks__c, Start_Time__c, End_Time__c, Effective_From__c, Effective_Until__c' },
         'dayChanges' => new List<String>{ 'Kvell_Day_Change__c', 'Teacher__c, Date__c, Kind__c, Usual_Start_Time__c, Usual_End_Time__c, Start_Time__c, End_Time__c, Switch_Key__c' },
-        'specialDays' => new List<String>{ 'Kvell_Special_Day__c', 'Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c, From_Calendar__c' },
+        'specialDays' => new List<String>{ 'Kvell_Special_Day__c', 'Name, Date__c, Closed__c, No_New_Time_Off__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c, From_Calendar__c' },
         'specialDayRooms' => new List<String>{ 'Kvell_Special_Day_Room__c', 'Special_Day__c, Room__c' },
         'programs' => new List<String>{ 'Kvell_Program__c', 'Name, Active__c, Room__c, Place__c, Start_Time__c, End_Time__c, Age_Group__c, Child_Count__c, Staff_Needed__c' },
         'programDays' => new List<String>{ 'Kvell_Program_Day__c', 'Program__c, Date__c, Repeat_Until__c, Skipped_Dates__c, Start_Time__c, End_Time__c' },

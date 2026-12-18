@@ -754,9 +754,9 @@ export default class KvellLeave extends LightningElement {
 
     // ---------- requests (their views and checks: leaveRequests.js) ----------
 
-    /** What the requests' views read: { teachers, words, reasonNames, requests, timeZone }. */
+    /** What the requests' views read: { teachers, words, reasonNames, requests, timeZone, data }. */
     get requestCtx() {
-        return { teachers: this.teachers, words: this.words, reasonNames: this.reasonNames, requests: this.requests, timeZone: this._data?.center?.timeZone };
+        return { teachers: this.teachers, words: this.words, reasonNames: this.reasonNames, requests: this.requests, timeZone: this._data?.center?.timeZone, data: this._data };
     }
 
     /** The center's absence reasons once each, trimmed, in its order: what a request's reason is chosen from (D99). */

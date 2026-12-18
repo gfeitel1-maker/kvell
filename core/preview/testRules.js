@@ -21,6 +21,7 @@ export {
     nextOpenDay,
     usualDay,
     usualHours,
+    requestChecks,
     usualRoomBlocks,
     teachersAsOf,
     problemSubjects,

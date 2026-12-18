@@ -3,9 +3,9 @@
 /** @import { CenterWords } from 'c/kvellWords' */
 /** @import { RequestDraft } from 'c/kvellAcceptPlan' */
 /** @import { Editor } from 'c/kvellAutosave' */
-import { openWeekdays, activeOn } from 'c/kvellRules';
+import { openWeekdays, activeOn, requestChecks } from 'c/kvellRules';
 import { word, Word } from 'c/kvellWords';
-import { readRequest, requestReason } from 'c/kvellDates';
+import { readRequest, requestReason, isSickReason } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';
 import { isDate } from 'c/kvellDateTime';
 import { checkDraft, draftRecord, isNew, shortDate, timesText, timesPhrase, datesText } from 'c/kvellAcceptPlan';
@@ -22,7 +22,7 @@ import { STATUSES, sourceLabel, statusLabel, errorsOf, teacherName, errorView, h
  * `ctx` is what most of them read: { teachers, words, reasonNames, requests, timeZone }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ teachers: readonly Teacher[], words: CenterWords, reasonNames: readonly string[], requests: LeaveRequest[], timeZone?: string }} Ctx
+ * @typedef {{ teachers: readonly Teacher[], words: CenterWords, reasonNames: readonly string[], requests: LeaveRequest[], timeZone?: string, data?: Records | null }} Ctx
  * @typedef {'new' | 'setAside' | 'done'} Tab a tab of the list
  * @typedef {{ record: { id: Id, [field: string]: unknown }, about: { saying: string, refusal: string } }} Decision
  *   a change the admin's choice sends, with what is said once it is answered (or refused)
@@ -123,6 +123,60 @@ export function isUnread(r) {
     const unread = r.source === 'email' && r.checked !== true && (r.status === 'new' || r.status === 'setAside');
     return unread && !(r.teacherId || r.startDate || r.endDate || r.start || r.end || r.reason || r.kind);
 }
+
+/**
+ * R47: when a request came, on the center's clock ({ date, time }), or null when it isn't known.
+ * @param {LeaveRequest} r
+ * @param {string | null | undefined} timeZone
+ * @returns {{ date: DateText, time: string } | null}
+ */
+export function sentClock(r, timeZone) {
+    if (typeof r.added !== 'string' || isDate(r.added)) return null;
+    const at = new Date(r.added);
+    if (Number.isNaN(at.getTime())) return null;
+    /** @type {(zone: string) => { date: DateText, time: string }} */
+    const clock = (zone) => {
+        const parts = /** @type {Record<string, string>} */ (Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at).map((p) => [p.type, p.value])));
+        return { date: `${parts['year']}-${parts['month']}-${parts['day']}`, time: `${parts['hour']}:${parts['minute']}` };
+    };
+    try {
+        return clock(timeZone || 'UTC');
+    } catch {
+        return clock('UTC'); // a time zone Kvell can't read
+    }
+}
+
+/**
+ * R47 (D197, D204): what the admin is told about a request still to decide, as Kvell has it now (its form as the
+ * admin has it): every day closed, its no-new-time-off days, too little notice, another teacher in its room out
+ * then. Notes only: the admin decides.
+ * @param {LeaveRequest} r
+ * @param {RequestDraft} d
+ * @param {Ctx} ctx
+ * @returns {{ key: string, text: string }[]}
+ */
+export function requestNotes(r, d, ctx) {
+    if (!ctx.data || !d.startDate) return [];
+    const sick = isSickReason(d.reason) || isSickReason(r.reason ?? r.kind);
+    const asked = { teacherId: d.teacherId || null, startDate: d.startDate, endDate: d.endDate || null, start: d.start || null, end: d.end || null, sick };
+    const rooms = ctx.data.rooms ?? [];
+    const words = ctx.words;
+    return requestChecks(ctx.data, asked, sentClock(r, ctx.timeZone)).map((c) => {
+        if (c.check === 'closed') return { key: c.check, text: `Every day it asks for is a ${word('closedDay', words)}.` };
+        if (c.check === 'noNewTimeOff') return { key: c.check, text: `No new ${word('timeOff', words)} on ${listed((c.dates ?? []).map((/** @type {DateText} */ x) => shortDate(x)))}.` };
+        if (c.check === 'notice') {
+            const needs = Number(ctx.data?.center?.noticeHours);
+            return { key: c.check, text: `Sent with ${hours(c.hours ?? 0)}' notice; the center asks for ${hours(needs)}.` };
+        }
+        const names = (c.roomIds ?? []).map((/** @type {Id} */ id) => rooms.find((x) => x.id === id)?.name?.trim() || `a ${word('room', words)}`);
+        return { key: c.check, text: `Another ${word('teacher', words)} in ${listed(names)} is out then.` };
+    });
+}
+
+/** @type {(n: number) => string} */
+const hours = (n) => `${n} hour${n === 1 ? '' : 's'}`;
+/** @type {(items: string[]) => string} */
+const listed = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
 /**
  * The day a request's words ("tomorrow") count from when its email gives no date: for a forwarded
@@ -398,6 +452,7 @@ export function requestDetail(r, d, ctx, { req, plan, checked, teacher, saving, 
         replaced: status === 'replaced',
         replacedText: replacedText(r, ctx.requests),
         related: editable && !plan ? relatedView(r, d, ctx) : null,
+        notes: editable ? requestNotes(r, d, ctx) : [],
         plan: plan?.id === r.id ? plan : null,
         planHasLines: plan?.id === r.id && plan.lines.length > 0,
         showActions: editable && plan?.id !== r.id,

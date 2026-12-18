@@ -38,6 +38,8 @@ export interface SpecialDay {
     date: DateText;
     label?: string;
     closed?: boolean;
+    /** R47: no new time off is taken for it (the teacher form refuses, except sick time). */
+    noNewTimeOff?: boolean;
     openTime?: TimeText | null;
     closeTime?: TimeText | null;
     repeatUntil?: DateText | null;
@@ -72,6 +74,12 @@ export interface Center {
     cycleWeeks?: number | null;
     /** R45: the weeks the admin numbered on the calendar; Kvell counts on from the last one before a date. */
     weekMarks?: WeekMark[];
+    /** R47: the hours' notice time off other than sick time needs; null or missing for none. */
+    noticeHours?: number | null;
+    /** R47: the center's own words the teacher form says after a refusal; null says "Please contact the office." */
+    formWords?: string | null;
+    /** R47: Time off notes when another teacher in the room is out then; off by default. */
+    noteRoomOut?: boolean;
 }
 
 /** R45: a week numbered on the calendar ("This is week 2"): the week's Monday and its number. */
@@ -352,8 +360,9 @@ export type AgeGroupRead = Omit<AgeGroup, never>;
 export type MessageRead = Omit<Message, never>;
 export type MessageTemplateRead = Omit<MessageTemplate, never>;
 
-export type SpecialDayRead = Omit<SpecialDay, 'openTime' | 'closeTime' | 'skippedDates' | 'roomIds' | 'closed'> & {
+export type SpecialDayRead = Omit<SpecialDay, 'openTime' | 'closeTime' | 'skippedDates' | 'roomIds' | 'closed' | 'noNewTimeOff'> & {
     closed: boolean;
+    noNewTimeOff: boolean;
     openTime: TimeRead;
     closeTime: TimeRead;
     repeatUntil: DateText | null;
@@ -362,7 +371,7 @@ export type SpecialDayRead = Omit<SpecialDay, 'openTime' | 'closeTime' | 'skippe
     roomIds: Id[];
 };
 
-export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'cycleWeeks' | 'weekMarks'> & {
+export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'cycleWeeks' | 'weekMarks' | 'noticeHours' | 'formWords' | 'noteRoomOut'> & {
     absenceReasons: string[];
     openTime: TimeRead;
     closeTime: TimeRead;
@@ -374,6 +383,9 @@ export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' 
     draftsOff: boolean;
     cycleWeeks: number;
     weekMarks: WeekMark[];
+    noticeHours: number | null;
+    formWords: string | null;
+    noteRoomOut: boolean;
     specialDays: SpecialDayRead[];
 };
 
@@ -694,6 +706,18 @@ export interface StandInAnswer {
     shifts: StandInShift[];
     /** R40: nobody can take the whole day, so one person is put in for each shift. */
     byShift: boolean;
+}
+
+/** R47: one thing a time-off request runs into; `refuses` says whether the teacher form turns it away. */
+export interface RequestCheck {
+    check: 'closed' | 'noNewTimeOff' | 'notice' | 'roomOut';
+    refuses: boolean;
+    /** noNewTimeOff: its open days that are no-new-time-off days. */
+    dates?: DateText[];
+    /** notice: the whole hours' notice it gave. */
+    hours?: number;
+    /** roomOut: the rooms another teacher is out of then. */
+    roomIds?: Id[];
 }
 
 export interface UsualDay {

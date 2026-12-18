@@ -41,7 +41,7 @@
  * - standInFor(data, date, teacherId): someone in an absent teacher's place, { allDay, covers,
  *   pieces, blockIds, options, shifts, byShift } (R38, R40), all but the first two worked out only when read;
  * - couldGoIn(data, date, placeId, start, end): who could go in to a gap, everyone with their facts (R41);
- * - and for screens looking about a day: nextOpenDay, usualDay, usualHours, usualRoomBlocks, teachersAsOf,
+ * - and for screens looking about a day: nextOpenDay, usualDay, usualHours, usualRoomBlocks, teachersAsOf, requestChecks (R47),
  *   problemSubjects, programWhere.
  * The small calls:
  * - an answer's: dayStatus(plan), the cover and stand-in lists in Assign cover's groups
@@ -57,7 +57,7 @@
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  */
 // @ts-check
-/** @import { CouldGoIn, CouldGoInGroup, Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, UsualRoomBlock, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, DateText, TimeText, Id } from 'kvell/types' */
+/** @import { CouldGoIn, CouldGoInGroup, Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, UsualRoomBlock, RequestCheck, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, DateText, TimeText, Id } from 'kvell/types' */
 import RULES from '@salesforce/resourceUrl/kvellRules';
 import { startEngine, startEngineNow, compareNames } from 'c/kvellEngine';
 
@@ -373,6 +373,22 @@ export function usualDay(data, date) {
  */
 export function usualHours(data, teacherId, date) {
     return kept(data, 'usualHours', [teacherId, date], () => frozen(/** @type {{ start: TimeText, end: TimeText } | null} */ (askAbout('usualHours', data, teacherId, date))));
+}
+
+/**
+ * R47 (D195, D197, D204): what a time-off request runs into, each { check, refuses, ... }: `closed` (every day
+ * it asks for), `noNewTimeOff` with `dates`, `notice` with `hours`, and `roomOut` with `roomIds` (when the
+ * center notes it). `sent` is when it came, { date, time } on the center's clock, or null when unknown.
+ * @param {Records} data
+ * @param {{ teacherId?: Id | null, startDate?: DateText | null, endDate?: DateText | null, start?: TimeText | null, end?: TimeText | null, sick?: boolean }} request
+ * @param {{ date: DateText, time: TimeText } | null} sent
+ * @returns {Frozen<RequestCheck[]>}
+ */
+export function requestChecks(data, request, sent) {
+    const r = request ?? {};
+    const asked = { teacherId: r.teacherId ?? null, startDate: r.startDate ?? null, endDate: r.endDate ?? null, start: r.start ?? null, end: r.end ?? null, sick: r.sick === true };
+    return kept(data, 'requestChecks', [asked, sent ?? null], () =>
+        frozen(/** @type {RequestCheck[]} */ (askAbout('requestChecks', data, asked, sent ?? null))));
 }
 
 /**

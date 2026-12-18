@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Note_Room_Out__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Ticked, Time off notes when another teacher in the requesting teacher's room is already out then (D197, R47); unticked, the default, it doesn't. Never a refusal. Set in Kvell's Setup, Time off.</description>
+    <inlineHelpText>Ticked, Time off notes when another teacher in the room is out then. Change it in Kvell's Setup, not here.</inlineHelpText>
+    <label>Note Room Out</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

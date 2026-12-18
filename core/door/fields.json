@@ -32,7 +32,10 @@
             "Cycle_Weeks__c": {"type": "number", "digits": 1, "decimals": 0},
             "Default_Channel__c": {"type": "choice", "values": ["Salesforce Email", "Outlook", "Vonage", "Teams", "Copy"]},
             "Drafts_Off__c": {"type": "yesNo"},
+            "Form_Words__c": {"type": "text", "length": 255},
             "Kvell_Email__c": {"type": "text", "length": 255},
+            "Note_Room_Out__c": {"type": "yesNo"},
+            "Notice_Needed__c": {"type": "number", "digits": 4, "decimals": 0},
             "Only_People_Chosen__c": {"type": "yesNo"},
             "Open_Time__c": {"type": "time"},
             "Open_Weekdays__c": {"type": "choices", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]},
@@ -176,6 +179,7 @@
             "Closed__c": {"type": "yesNo"},
             "Date__c": {"type": "date"},
             "From_Calendar__c": {"type": "text", "length": 255},
+            "No_New_Time_Off__c": {"type": "yesNo"},
             "Open_Time__c": {"type": "time"},
             "Repeat_Until__c": {"type": "date"},
             "Skipped_Dates__c": {"type": "text", "length": 32768}
