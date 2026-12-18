@@ -66,7 +66,7 @@
 /* Twelve compact months, as many across as fit (three beside the panel at 1440). */
 .months {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--kv-field), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--kv-column), 1fr));
     gap: var(--kv-space-5) var(--kv-space-4);
     padding: var(--kv-space-1) var(--kv-space-4) var(--kv-space-4);
 }
