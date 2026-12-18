@@ -6,7 +6,7 @@
                 <h2 class="kv-panel-title">{roomTitle}</h2>
                 <p class="kv-panel-kind">{kindLine}</p>
             </div>
-            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-close onclick={handleClose}>Close</button>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-close aria-label={closeLabel} onclick={handleClose}>Close</button>
         </header>
         <div class="body" onscroll={measure}>
             <p lwc:if={summaryShown} class="summary" data-summary>{summary}</p>

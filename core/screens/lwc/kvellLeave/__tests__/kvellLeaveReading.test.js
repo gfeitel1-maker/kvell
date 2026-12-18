@@ -119,7 +119,8 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         const add = panel(el, 'add');
         expect([text(add.querySelector('h2')), text(add.querySelector('[data-action="save-request"]')), add.querySelector('[data-action="close-panel"]').getAttribute('aria-label'), add.querySelector('[data-action="cancel"]')])
             .toEqual(['New request', 'Save request', 'Close New request', null]);
-        expect($$(el, 'button').filter((b) => text(b) === 'Save request').length).toBe(1);
+        // One Add request (the action card's, which opened it) and one Save request (the panel's).
+        expect(['Add request', 'Save request'].map((w) => $$(el, 'button').filter((b) => text(b) === w).length)).toEqual([1, 1]);
     });
 
     test('pasted text is saved as a new request with what was read from it', async () => {

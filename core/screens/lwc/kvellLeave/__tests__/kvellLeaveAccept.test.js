@@ -438,6 +438,12 @@ describe('LEAVE-27 accepting a change shows what will happen and waits for a yes
         expect(sent()).toEqual([]);
         expect(plan(el)).toBeNull();
         expect(text($(el, '.note span'))).toBe('Nothing was changed.');
+        // SHOW-181: Keep puts focus back on the button that asked; Escape does the same, the panel staying open.
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="accept"]'));
+        await click(el, '[data-action="accept"]');
+        plan(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flush();
+        expect([plan(el), sent(), el.shadowRoot.activeElement]).toEqual([null, [], $(el, '[data-action="accept"]')]);
         await click(el, '[data-action="accept"]');
         expect(text($(el, '[data-action="confirm-plan"]'))).toBe('Accept');
         await click(el, '[data-action="confirm-plan"]');

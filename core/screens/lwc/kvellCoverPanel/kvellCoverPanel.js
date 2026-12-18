@@ -130,6 +130,11 @@ export default class KvellCoverPanel extends LightningElement {
         return this.request?.assign !== false;
     }
 
+    /** SHOW-180: Close is named with what it closes. */
+    get closeLabel() {
+        return `Close ${this.heading}`;
+    }
+
     get heading() {
         const { roomId, start, end } = this.request ?? {};
         const when = [this.day, start && end ? spoken(start, end) : ''].filter(Boolean).join(', ');

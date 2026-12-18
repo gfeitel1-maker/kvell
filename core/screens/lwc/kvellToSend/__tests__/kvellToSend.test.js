@@ -919,6 +919,15 @@ describe('MSG-53 MSG-15 SHOW-179 D155 To send: the tabs alone in a card, the act
         expect([...$$('[data-panel="actions"] > button')].map((b) => [b.dataset.action, b.classList.contains('kv-button_secondary')])).toEqual([['send-all', false], ['write', true]]);
         // Nothing to send from the list's head any more: it is the action card's.
         expect($('[data-list="drafts"] .kv-list-head button')).toBeNull();
+        // Email N belongs to the Waiting tab: on Sent and failed it isn't offered, nor its question.
+        $('[data-action="send-all"]').click();
+        await flush();
+        $('[data-section="history"]').click();
+        await flush();
+        expect([$('[data-action="send-all"]'), $('[data-action="send-all-yes"]'), Boolean($('[data-action="write"]'))]).toEqual([null, null, true]);
+        $('[data-section="drafts"]').click();
+        await flush();
+        expect(Boolean($('[data-action="send-all"]'))).toBe(true);
         await choose(el, 'm1');
         expect([$('[data-panel="summary"]'), Boolean($('[data-panel="message"]'))]).toEqual([null, true]);
     });

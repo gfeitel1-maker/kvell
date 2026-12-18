@@ -569,12 +569,13 @@ export default class KvellToSend extends LightningElement {
         return parts.join(' ');
     }
 
+    // MSG-15: Email N belongs to the Waiting tab only, as it did in its list head.
     get showSendAll() {
-        return this.hasDrafts && !this.askingAll;
+        return this.hasDrafts && this.draftsShown && !this.askingAll;
     }
 
     get askingAll() {
-        return this.asking === 'all';
+        return this.asking === 'all' && this.draftsShown;
     }
 
     get askAllText() {

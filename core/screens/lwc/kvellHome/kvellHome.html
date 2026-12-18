@@ -111,7 +111,7 @@
             <!-- D102, SHOW-144: the item picked in the middle, its detail and actions, with Close at the top right, as every panel (D180). -->
             <div lwc:if={chosenShown} class="kv-card kv-surface panel" data-panel="chosen">
                 <div class="kv-list-head">
-                    <span class="chosen-title"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></span>
+                    <div class="chosen-title"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></div>
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="back" aria-label={closeLabel} onclick={backToDay}>Close</button>
                 </div>
                 <p lwc:if={view.chosen.detail} class="kv-label detail">{view.chosen.detail}</p>
