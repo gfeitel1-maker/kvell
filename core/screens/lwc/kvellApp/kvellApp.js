@@ -686,9 +686,19 @@ export default class KvellApp extends LightningElement {
         this.cover = answer(this.cover, /** @type {Saved | null | undefined} */ (value), { data: this.state.data, date: /** @type {DateText} */ (this.state.date), where });
     }
 
-    /** What the grid says about the covers chosen, once each one's save is answered. */
+    /** What the grid says about the covers chosen, once each one's save is answered: only what the saved line doesn't (D200). */
     get coverStatus() {
+        return this.cover.board;
+    }
+
+    /** What the room's pop-up, still open, says about the covers chosen: all of it, the saved line being behind it. */
+    get popupSaid() {
         return this.cover.status;
+    }
+
+    /** D200: on Coverage's Day view the saved line carries the ways on after a cover (To send, the next room under). */
+    get lineWays() {
+        return this.isRoomsView && Boolean(this.cover.board || this.ways.toSend || this.ways.nextUnder);
     }
 
     /** After a cover saved: the message waiting, the next room under, "Also cover" (U12, ACT-65). */

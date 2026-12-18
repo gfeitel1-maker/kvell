@@ -112,7 +112,7 @@ describe('Kvell app shell', () => {
         expect(shown.mock.calls.map((c) => c[0].detail)).toEqual([{ screen: 'calendar' }]);
     });
 
-    test('ACT-16 once a cover is answered, the grid says who now covers which room and when, in the center\'s words; a refusal in its own words', async () => {
+    test('ACT-16 D200 once a cover is answered, the saved line says it and the board doesn\'t again; a refusal in its own words', async () => {
         const data = smallCenter({ words: { covering: 'subbing in' }, rooms: smallCenter().rooms.map((r) => (r.id === 'r-pre' ? { ...r, name: ' Pre-K 2 ' } : r)) });
         const el = await renderDay(data);
         const sent = [];
@@ -136,7 +136,9 @@ describe('Kvell app shell', () => {
         expect(status().textContent).toBe('');
         el.saved = { token, ok: true, error: null };
         await flush();
-        expect(status().textContent).toBe('Cara Float is now subbing in Pre-K 2, 10:45 AM to 11:15 AM.');
+        // D200: saved, it is said in the saved line (the holder's words), never again on the board.
+        expect(status().textContent).toBe('');
+        expect(el.shadowRoot.querySelector('.saved-line .day-status')).toBe(status());
         // A second answer to the same token says nothing new; opening Assign cover again clears it.
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
         await flush();
@@ -162,7 +164,7 @@ describe('Kvell app shell', () => {
         const gone = await choose('t-gone');
         el.saved = { token: gone, ok: true, error: null };
         await flush();
-        expect(status().textContent).toBe('(no name) is now subbing in Pre-K 2, 9:00 AM to 10:00 AM.');
+        expect(status().textContent).toBe('');
         go(el, 'home');
         await flush();
         go(el, 'day');
@@ -191,7 +193,7 @@ describe('Kvell app shell', () => {
         el.saved = { token: first, ok: false, error: 'This teacher is already covering then.' };
         el.saved = { token: second, ok: true, error: null };
         await flush();
-        expect(status().textContent).toBe("Cover for Dov Test in Pre-K wasn't saved: This teacher is already covering then. Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM.");
+        expect(status().textContent).toBe("Cover for Dov Test in Pre-K wasn't saved: This teacher is already covering then.");
         // An answer arriving after the admin moved to another day names the cover's own day.
         const late = await choose('t-ana');
         nav(el, 'next').click();
@@ -1057,7 +1059,8 @@ describe('ACT-18 removing a cover on the grid', () => {
         expect(status(el).textContent).toBe('');
         el.saved = { token: change.token, ok: true, error: null };
         await flush();
-        expect(status(el).textContent).toBe('Removed: Cara Float is no longer subbing in Pre-K, 1:00 PM to 2:00 PM.');
+        // D200: a removal saved is said in the saved line, not again on the board.
+        expect(status(el).textContent).toBe('');
         expect(view(el).covers.map((c) => c.id)).toEqual(['c2', 'c3', 'c5']);
         // Refused: Salesforce's own words.
         const refused = await remove('c2');
@@ -1133,7 +1136,8 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         // The reload after the save holds the cover and the draft the save sequence made for Cara (kvellMessages).
         await host.settle();
         expect(host.data().messages.map((m) => [m.teacherId, m.status])).toEqual([['t-cara', 'draft']]);
-        expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM. A message to Cara Float is ready to send.');
+        // D200: after Undo in the saved line, only what it doesn't say: the message waiting, with the ways on.
+        expect([q(el, '.day-status').textContent, q(el, '.saved-line [data-action="to-send"]') === q(el, '[data-action="to-send"]')]).toEqual(['A message to Cara Float is ready to send.', true]);
         const toSend = q(el, '[data-action="to-send"]');
         const next = q(el, '[data-action="next-under"]');
         expect([toSend.textContent, toSend.className.includes('kv-link_forward'), next.textContent]).toEqual(['Open in To send', true, 'Next room under']);
@@ -1155,7 +1159,7 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         el.data = { ...data, covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] };
         el.saved = { token, ok: true, error: null };
         await flush();
-        expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM.');
+        expect(q(el, '.day-status').textContent).toBe('');
         expect([q(el, '[data-action="to-send"]'), q(el, '[data-action="next-under"]')]).toEqual([null, null]);
         const refusedEl = await renderDay(under());
         const refused = await choose(refusedEl, 't-cara');

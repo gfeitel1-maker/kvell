@@ -44,5 +44,7 @@
         <span lwc:if={undoShown} class="kv-icon kv-icon_tick saved-mark" aria-hidden="true"></span>
         <p class="kv-status kv-label note" role="status" data-note="frame">{note}</p>
         <button lwc:if={undoShown} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="undo" aria-disabled={undoDisabled} aria-label={undoTitle} title={undoTitle} onclick={undo}>Undo</button>
+        <!-- D200: on Coverage, after Undo, the board's ways on (To send, the next room under). -->
+        <slot name="ways"></slot>
     </div>
 </template>

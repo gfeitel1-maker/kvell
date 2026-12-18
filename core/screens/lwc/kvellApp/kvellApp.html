@@ -46,6 +46,12 @@
                 <div class="saved-line">
                     <p class="kv-card kv-surface kv-status leave-status" data-note="frame" role="status"><span lwc:if={undoShown} class="kv-icon kv-icon_tick saved-mark" aria-hidden="true"></span>{frameNote}</p>
                     <button lwc:if={undoShown} class="kv-button kv-button_secondary kv-button_small kv-focus undo" data-action="undo" aria-disabled={undoDisabled} aria-label={undoTitle} title={undoTitle} onclick={undo}>Undo</button>
+                    <!-- D200: on Coverage's Day view, after Undo: what the saved line doesn't say, and the ways on (U12). -->
+                    <span lwc:if={isRoomsView} class="day-ways">
+                        <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
+                        <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
+                        <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
+                    </span>
                 </div>
             </template>
             <p class="sr" data-note="location" role="status">{announced}</p>
@@ -67,7 +73,13 @@
                      the date between its arrows, the search; the board takes the full width under it. -->
                 <div lwc:if={isDay} class="coverage-page">
                     <div lwc:if={wide} class="coverage-head">
-                        <c-kvell-heading bar heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}>
+                        <c-kvell-heading bar ways={lineWays} heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}>
+                            <!-- D200: the saved line, after Undo: what it doesn't say, and the ways on (U12). -->
+                            <span lwc:if={isRoomsView} slot="ways" class="day-ways">
+                                <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
+                                <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
+                                <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
+                            </span>
                             <div slot="start" class="kv-tabs" role="tablist" aria-label="Coverage view" onkeydown={moveView}>
                                 <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.rooms.selected} aria-controls="coverage-view" tabindex={viewTabs.rooms.tabIndex} data-view="rooms" onclick={chooseView}>{viewTabs.rooms.label}</button>
                                 <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.week.selected} aria-controls="coverage-view" tabindex={viewTabs.week.tabIndex} data-view="week" onclick={chooseView}>Week</button>
@@ -107,11 +119,8 @@
                             </span>
                         </div>
                     <div id="coverage-view" class="coverage" role="tabpanel" aria-label={panelLabel}>
-                        <!-- What the Day view says about covers chosen, with the way on: the message waiting, the next room under (U12). -->
-                        <div lwc:if={isRoomsView} class="day-status-row">
-                            <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
-                            <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
-                            <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
+                        <!-- What the board says after a cover is in the saved line (D200); only its offers stay here. -->
+                        <div lwc:if={showAlso} class="day-status-row">
                             <!-- After a cover saved: the same teacher for the room's other times under, when the facts show them free (ACT-65). -->
                             <div lwc:if={showAlso} class="also" role="group" aria-label={ways.also.label}>
                                 <template for:each={ways.also.rows} for:item="row">
@@ -187,7 +196,7 @@
             lwc:if={hasPanel}
             sheet={coverSheet}
             now={nowClock}
-            said={coverStatus}
+            said={popupSaid}
             also={popupAlso}
             data={data}
             date={date}

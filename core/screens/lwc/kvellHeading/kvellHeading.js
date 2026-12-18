@@ -69,6 +69,8 @@ export default class KvellHeading extends LightningElement {
     @api narrow = false;
     /** @type {boolean} */
     @api bar = false;
+    /** D200: the saved line holds the board's ways on (its `ways` slot), so it takes room even with nothing said. */
+    @api ways = false;
     locationsOpen = false;
     pressed = false;
     focusLocation = false;
@@ -83,7 +85,7 @@ export default class KvellHeading extends LightningElement {
 
     /** The saved line takes no room while it has nothing to say. */
     get lineClass() {
-        return this.note || this.undoShown ? 'line' : 'line line_empty';
+        return this.note || this.undoShown || this.ways ? 'line' : 'line line_empty';
     }
 
     connectedCallback() {
