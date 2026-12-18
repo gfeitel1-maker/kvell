@@ -90,6 +90,16 @@ describe('SHOW-27 someone absent then', () => {
 });
 
 describe('SHOW-86 a break or planning time placing someone would take', () => {
+    test('SHOW-206 someone on planning time then is said to be, not on a break', async () => {
+        const data = center({
+            usualBlocks: [...smallCenter().usualBlocks, { id: 'k1', teacherId: 't-cara', kind: 'planning', weekday: 1, start: '09:00', end: '10:00' }]
+        });
+        const el = render(data);
+        await flush();
+        await type(el, 'cara');
+        expect(factsOf(el, 't-cara')).toEqual(['On planning time then']);
+    });
+
     test('SHOW-86 said in what placing does, as a calm line, in the center\'s words', async () => {
         const data = center({
             usualBlocks: [

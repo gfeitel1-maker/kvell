@@ -974,12 +974,13 @@ describe('ACT-18 removing a cover on the grid', () => {
         expect(panel(el).request).toEqual({ roomId: 'r-pre', start: '13:00', end: '14:00', assign: false, fine: null });
         expect(panel(el).covers).toEqual([
             { id: 'c2', name: '(no name)', start: '12:00', end: '13:30' },
-            { id: 'c1', name: 'Cara Float', start: '13:00', end: '14:00' }
+            { id: 'c1', name: 'Cara Float', start: '13:00', end: '14:00' },
+            { id: 'c5', name: 'Cara Float', start: '15:00', end: '16:00' }
         ]);
-        // An under stretch opens the room's pop-up with its covers listed as well.
+        // An under stretch opens the room's pop-up with the room's covers that day listed as well (D191).
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '12:00', end: '13:00' } }));
         await flush();
-        expect(panel(el).covers.map((c) => c.id)).toEqual(['c2']);
+        expect(panel(el).covers.map((c) => c.id)).toEqual(['c2', 'c1', 'c5']);
     });
 
     test('Remove sends one removeRecord with a token; only its answer says it was removed, or why not', async () => {

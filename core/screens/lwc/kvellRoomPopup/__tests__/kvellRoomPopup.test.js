@@ -278,7 +278,7 @@ describe('D191 the pop-up on a computer: readable gaps, a line that keeps its pl
         expect($(later, '.now-line')).toBeNull();
     });
 
-    test('SHOW-208 a card chosen offers Put in for its times and Cancel; the line under the day keeps its space', async () => {
+    test('SHOW-208 a card chosen offers Put in for its times and Cancel; the line under the day is under the gaps', async () => {
         const el = render();
         await flush();
         expect($(el, '.preview-idle').textContent).toBe('Choose a striped time, then drag someone onto it or choose them.');
@@ -296,8 +296,8 @@ describe('D191 the pop-up on a computer: readable gaps, a line that keeps its pl
         el.addEventListener('place', placed);
         $(el, '[data-action="put-in"]').click();
         expect(placed.mock.calls[0][0].detail).toEqual({ teacherId: 't-cara', times: [{ start: '09:00', end: '10:00' }] });
-        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRoomPopup.css'), 'utf8');
-        expect(css).toMatch(/\.preview \{[^}]*flex: none;\s*min-height:/);
+        const order = all(el, '.clock, .preview, input.search').map((n) => n.className.split(' ')[0]);
+        expect(order).toEqual(['clock', 'preview', 'search']);
     });
 
     test('SHOW-209 once placed it stays open, says what was saved, offers the same person\'s other times, and moves on to the next short time', async () => {

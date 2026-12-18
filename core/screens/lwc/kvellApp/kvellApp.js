@@ -105,7 +105,7 @@ export default class KvellApp extends LightningElement {
     /** @type {DateText | null} */
     nextOpen = null; // ... and the next day the center opens, for its "Next open day" link
     /** @type {Panel['covers']} */
-    panelCovers = []; // who is covering the pop-up's room in its stretch: [{ id, name, start, end }]
+    panelCovers = []; // who is covering the pop-up's room that day: [{ id, name, start, end }]
     dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after Today or the home it follows today again
     /** @type {Session} */
     cover = NEW_SESSION; // the pop-up's conversation (kvellCoverSession): the covers waiting, what was said, the ways on

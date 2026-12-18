@@ -229,6 +229,10 @@ export default class KvellRoomPopup extends LightningElement {
             this.focusNext = null;
             /** @type {HTMLElement | null} */ (this.root.querySelector(next) ?? this.root.querySelector('input.search'))?.focus();
         }
+        // Moved on to the next short time (SHOW-209): the day scrolls to it, as it did on opening.
+        const key = this.gap?.key ?? null;
+        if (this.focused && key !== this.shownGap) this.showGap();
+        this.shownGap = key;
         if (this.focused) return;
         this.focused = true;
         // Opening: focus goes to Search, so typing a name starts at once (SHOW-205), and the room's day is
@@ -237,6 +241,8 @@ export default class KvellRoomPopup extends LightningElement {
         this.showGap();
     }
     focused = false;
+    /** @type {string | null} */
+    shownGap = null; // the gap the day was last scrolled to
 
     /** The room's day scrolled sideways to the gap the list is about, an hour before it in view (SHOW-207). */
     showGap() {
@@ -272,6 +278,10 @@ export default class KvellRoomPopup extends LightningElement {
 
     get dialogClass() {
         return `popup kv-card kv-surface${this.sheet ? ' popup_sheet' : ''}`;
+    }
+
+    get closeLabel() {
+        return `Close ${this.roomName}`;
     }
 
     get heading() {
@@ -635,6 +645,8 @@ export default class KvellRoomPopup extends LightningElement {
                 let available = availableText(this.coverOption(o.teacherId)?.available);
                 // "Already in" names this room or program when the fact names no other place (ACT-71).
                 let fact = factText(o, (id) => this.placeName(id ?? this.roomId), this.words, spareSaid, phone);
+                // R41 says "break" for a break or planning time: the plan says which, so planning time is named.
+                if (o.fact.kind === 'break' && this.awayOnlyPlanning(o.teacherId)) fact = `On ${word('planning', this.words)} then`;
                 // SHOW-160: someone not scheduled who said when they can come reads just that, with their phone.
                 if (available && o.fact.kind === 'notScheduled' && o.whole) {
                     fact = phone ? `${available} · ${phone}` : available;
@@ -652,6 +664,18 @@ export default class KvellRoomPopup extends LightningElement {
                     ariaLabel: `${o.name?.trim() || NO_NAME}: ${fact}.${available ? ` ${available}.` : ''} ${picked ? 'Chosen: now choose a gap.' : 'Choose, then choose a gap, or drag onto a gap.'}`
                 };
             });
+    }
+
+    /**
+     * Whether a person's time away during the gap is all planning time, no break (the plan's segments).
+     * @param {Id} teacherId
+     */
+    awayOnlyPlanning(teacherId) {
+        const gap = this.gap;
+        const t = this.plan?.teachers?.find((p) => p.teacherId === teacherId);
+        if (!gap || !t) return false;
+        const away = t.segments.filter((/** @type {Segment | Frozen<Segment>} */ s) => (s.place === 'break' || s.place === 'planning') && s.start < gap.end && s.end > gap.start);
+        return away.length > 0 && away.every((s) => s.place === 'planning');
     }
 
     get hasCards() {

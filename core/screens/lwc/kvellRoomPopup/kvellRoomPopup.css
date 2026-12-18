@@ -259,13 +259,16 @@
     pointer-events: none;
 }
 
-/* Its space kept, so nothing under it moves while a card is held. */
+/* Under the room's day, so saying something never moves the gaps a card is dropped on. */
 .preview {
     flex: none;
-    min-height: calc(3 * var(--kv-space-5));
     padding: 0 var(--kv-space-4) var(--kv-space-2);
     border-top: 1px solid var(--kv-line-faint);
     font-size: var(--kv-text-sm);
+}
+
+.preview .kv-actions {
+    margin-top: var(--kv-space-2);
 }
 
 .preview-idle {

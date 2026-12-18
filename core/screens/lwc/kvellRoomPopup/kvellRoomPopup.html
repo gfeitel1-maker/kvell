@@ -11,7 +11,7 @@
                     <span lwc:if={subCount} class="sr">, {subCount}</span>
                 </p>
             </div>
-            <button class="kv-button kv-button_secondary kv-focus" onclick={close}>Close</button>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close" aria-label={closeLabel} onclick={close}>Close</button>
         </header>
         <!-- The room's day on one clock: its people, then one empty row for each person missing (SHOW-204, SHOW-207). -->
         <div class="clock">
@@ -49,8 +49,8 @@
             <div lwc:if={napStyle} class="nap" style={napStyle} aria-hidden="true"></div>
             <div lwc:if={nowStyle} class="now-line" style={nowStyle} aria-hidden="true"></div>
         </div>
-        <!-- What placing does, before letting go (SHOW-208), or what was saved: its space kept, under the
-             room's day, so the dragged card (which rides above the pointer) never covers it. -->
+        <!-- What placing does, before letting go (SHOW-208), or what was saved: under the room's day, so
+             the gaps never move, and the dragged card (which rides above the pointer) never covers it. -->
         <div class="preview" aria-live="polite">
             <template lwc:if={previewMessage}>
                 <template for:each={previewLines} for:item="line">
@@ -59,7 +59,7 @@
                 <p class="preview-message">{previewMessage}</p>
                 <div lwc:if={putLabel} class="kv-actions">
                     <button class="kv-button kv-button_small kv-focus" data-action="put-in" onclick={putIn}>{putLabel}</button>
-                    <button class="kv-button kv-button_text kv-focus" data-action="unpick" onclick={unpick}>Cancel</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="unpick" onclick={unpick}>Cancel</button>
                 </div>
             </template>
             <template lwc:else>

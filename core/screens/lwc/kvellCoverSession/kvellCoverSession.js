@@ -46,7 +46,8 @@ export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '
 /**
  * What Assign cover is given for `request` ({ roomId, start, end, assign? }): the teachers to choose
  * from (`options`; none when the stretch was opened only for its covers, assign false), who is
- * covering there already (`covers`: [{ id, name, start, end }], ACT-18) and where the stretch
+ * covering the room that day (`covers`: [{ id, name, start, end }], ACT-18: the room's pop-up shows its
+ * whole day and moves on from one short time to the next, D191) and where the stretch
  * stands (`staffing`: { have, need }, SHOW-32), and the mark that makes it fine as the plan has it
  * now (`fine`: the override, or null; ACT-60, ACT-61), so a reload or an arrival from another screen
  * shows the mark the records hold. A stretch now split between marked and unmarked times (a mark
@@ -68,7 +69,7 @@ export function assignCover({ data, date, plan, dayCovers = [], request }) {
     /** @type {Override | null} */
     const fine = (at?.overrideId && room?.overrides?.find((o) => o.overrideId === at.overrideId)) || null;
     const covers = dayCovers
-        .filter((c) => c.roomId === request.roomId && typeof c.start === 'string' && typeof c.end === 'string' && c.start < request.end && c.end > request.start)
+        .filter((c) => c.roomId === request.roomId && typeof c.start === 'string' && typeof c.end === 'string')
         .map((c) => ({ id: c.id, name: teacherName(data, c.teacherId), start: c.start, end: c.end, ...(c.standsInFor ? { standIn: teacherName(data, c.standsInFor) } : {}) }))
         .sort((a, b) => a.start.localeCompare(b.start) || compareNames(a.name, b.name));
     if (request.assign === false) return { options: [], covers, staffing, fine, refused: false };
