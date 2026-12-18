@@ -41,5 +41,7 @@ module.exports = Object.freeze([
     'isOpenOn',
     'whyClosed',
     'isUsableRatio',
-    'compareNames'
+    'compareNames',
+    'couldGoIn',
+    'groupCouldGoIn'
 ]);

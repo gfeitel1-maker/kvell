@@ -625,6 +625,29 @@ export interface UsualRoomBlock extends Stretch {
 /** R34, R30. */
 export type DayStatus = 'open' | 'closed' | 'programsOnly';
 
+/**
+ * R41 (D187): one person's facts for a gap in the pop-up. `fact.kind`: free (on shift in no place),
+ * notScheduled, spare (in `roomId`, which keeps its need without them; `spare` how many it has to spare,
+ * `nap` when all of that is during its nap), short (in `roomId`, which would be `short` under), break,
+ * absent, here (already counted in this place), doubleBooked, inRoom (in `roomId`, whose need can't be judged).
+ */
+export interface CouldGoIn {
+    teacherId: Id;
+    name: string;
+    role?: Role | string;
+    group: 'subs' | 'teachers' | 'admins';
+    can: boolean;
+    whole: boolean;
+    gives: Stretch[];
+    fact: { kind: 'free' | 'notScheduled' | 'spare' | 'short' | 'onlyLead' | 'break' | 'absent' | 'here' | 'doubleBooked' | 'inRoom'; roomId?: Id; spare?: number; nap?: boolean; short?: number };
+}
+
+/** R41: the list a center can turn on, one group at a time. */
+export interface CouldGoInGroup {
+    key: 'subs' | 'teachers' | 'admins';
+    options: CouldGoIn[];
+}
+
 export interface Grouped<T> {
     key: string;
     options: (T & { partial: boolean })[];
