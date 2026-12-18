@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Drafts_Off__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Ticked, Kvell drafts no message to a teacher when their day changes (D185, MSG-61); unticked, the default, it drafts them for the admin to review. Set in Kvell's Setup, Messages.</description>
+    <inlineHelpText>Ticked, Kvell doesn't draft messages about changes. Change it in Kvell's Setup, not here.</inlineHelpText>
+    <label>Drafts Off</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

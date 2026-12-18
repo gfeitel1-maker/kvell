@@ -196,6 +196,14 @@
                     </select>
                     <span lwc:if={errors.defaultChannel} id="defaultChannel-error" class="kv-error">{errors.defaultChannel}</span>
                 </div>
+                <!-- D185, MSG-61: whether Kvell drafts a message when a teacher's day changes; on unless turned off. -->
+                <div class="kv-field">
+                    <label class="kv-check">
+                        <input type="checkbox" class="kv-focus" data-field="drafts" checked={draftsOn} aria-describedby="drafts-hint" onchange={toggleDrafts} />
+                        <span>{draftsLabel}</span>
+                    </label>
+                    <span id="drafts-hint" class="kv-label">{draftsHint}</span>
+                </div>
                 <div class="kv-actions">
                     <template lwc:if={sectionUnsaved}>
                         <button lwc:if={sectionRefused} class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>

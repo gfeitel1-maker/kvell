@@ -495,7 +495,8 @@ export default class KvellImport extends LightningElement {
         const unknown = this.results.some((r) => outcomeUnknown(r.error));
         this.status = unknown ? 'Some of the import may not have saved.' : refused ? "Some of the import wasn't saved." : 'Saved.';
         this.focusAfter = '.report-title';
-        this.dispatchEvent(new CustomEvent('imported'));
+        // saved: every row saved, nothing to read in the report (the first setup then closes it, SETUP-178).
+        this.dispatchEvent(new CustomEvent('imported', { detail: { saved: !refused && !unknown } }));
     }
 
     get progress() {

@@ -22,7 +22,7 @@ import { placeName, coverPlaceId } from 'c/coveragePlaces';
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ file: string, sheet?: string, row: number }} From the sheet and row an imported record came from (IMPORT-15)
  * @typedef {{ id?: Id, name?: string, teacherId?: Id, standsInFor?: Id, programId?: Id, roomId?: Id, date?: DateText, start?: TimeText, end?: TimeText,
- *   label?: string, kind?: string, status?: string | null, repeatUntil?: DateText | null, skippedDates?: DateText[], active?: boolean, setupDone?: string[],
+ *   label?: string, kind?: string, status?: string | null, repeatUntil?: DateText | null, skippedDates?: DateText[], active?: boolean, setupDone?: string[], draftsOff?: boolean,
  *   [field: string]: unknown }} Fields a record's fields, as sent or as held
  * @typedef {{ type?: string, kind: string, id?: Id, record?: Fields, from?: From }} Part one saveRecord or removeRecord (recordName is also asked of a bare { kind })
  * @typedef {{ type?: string, changes?: Change[], how?: string, kind?: string, id?: Id, record?: Fields, from?: From, cover?: Fields, standIn?: Fields,
@@ -224,6 +224,10 @@ function partLabel(part, data) {
                 const names = { center: 'the center', ageGroups: word('ageGroups', words), rooms: word('rooms', words), teachers: `${word('teachers', words)} and their week` };
                 if (added.length && ['center', 'ageGroups', 'rooms', 'teachers'].every((k) => (record.setupDone ?? []).includes(k))) return 'Finished setting up Kvell';
                 if (added.length) return `Marked ${added.map((k) => names[k] ?? k).join(' and ')} done in setting up Kvell`;
+            }
+            // MSG-61: drafting turned off or on again says so.
+            if (typeof record.draftsOff === 'boolean' && record.draftsOff !== Boolean(data?.center?.draftsOff)) {
+                return `Turned ${record.draftsOff ? 'off' : 'on'} drafting ${word('messages', words)} about changes`;
             }
             return "Changed the center's settings";
         }

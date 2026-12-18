@@ -138,7 +138,7 @@ export const FIELD_LIMITS = (() => {
         center: {
             name: NAME, openTime: TIME, closeTime: TIME, openWeekdays: { kind: 'weekdays' }, timeZone: text(60),
             absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
-            setupDone: { kind: 'texts', max: 255 }
+            setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO
         },
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
         rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },

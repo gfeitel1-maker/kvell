@@ -208,7 +208,7 @@
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close-import" aria-label={closeImportName} onclick={closeImport}>Close</button>
                     </div>
                     <p lwc:if={importWaits} class="kv-label" data-import-waits>{importWaits}</p>
-                    <c-kvell-import data={data} today={today} saved={saved} wait-for-center onsave={passImportSave}></c-kvell-import>
+                    <c-kvell-import data={data} today={today} saved={saved} wait-for-center onsave={passImportSave} onimported={importDone}></c-kvell-import>
                 </section>
 
                 <!-- SETUP-179: once all four are done, who is where, then Coverage. -->

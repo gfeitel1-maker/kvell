@@ -66,6 +66,8 @@ export interface Center {
     defaultChannel?: string | null;
     /** Kvell's own email address, where time-off emails are forwarded (ACCESS-36, LEAVE-61; screens only). */
     kvellEmail?: string | null;
+    /** True: Kvell drafts no message to a teacher about a change (D185, MSG-61; screens only). */
+    draftsOff?: boolean;
 }
 
 export interface AgeGroup {
@@ -302,7 +304,7 @@ export type SpecialDayRead = Omit<SpecialDay, 'openTime' | 'closeTime' | 'skippe
     roomIds: Id[];
 };
 
-export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel'> & {
+export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff'> & {
     absenceReasons: string[];
     openTime: TimeRead;
     closeTime: TimeRead;
@@ -311,6 +313,7 @@ export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' 
     channels: string[];
     defaultChannel: string | null;
     setupDone: string[];
+    draftsOff: boolean;
     specialDays: SpecialDayRead[];
 };
 
