@@ -49,6 +49,7 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 | `kvellRoomPopup` | The Coverage board's pop-up for one room: its people on one clock, its gaps, Search for who to put in (each with one plain fact), placing by dragging or choosing; who covers there, and "It's fine: fewer children" |
 | `kvellStandIn` | A whole-day stand-in on Today: the day the person would take, everyone who could, with plain facts and never ranked, Put in and Take out (R38); or one shift of it (R40) |
 | `kvellEarlyBreaks` | On Coverage, a day that closes early: its breaks, one line per usual time, each changed or skipped for that day only (D198, D201; R43) |
+| `kvellShiftSwitch` | On Coverage's day: Switch hours, two or three people's hours set for that day only, each keeping their own room, and each switch's Put back (D203; R46) |
 | `kvellCycleWeek` | Beside Coverage's date, where the center's schedules repeat over several weeks: which week of the cycle it is ("Week 2 of 4"), and numbering that week another (D197; R45) |
 | `kvellMeetings` | On the Calendar, the center's meetings: each one's name, day or weekday, times and people, who are out of their rooms for its time (D195, R44) |
 | `kvellStandInDay` | Who is in an absent teacher's place on Today: one stand-in for the day or, when nobody can take the whole day, one for each shift (R40) |

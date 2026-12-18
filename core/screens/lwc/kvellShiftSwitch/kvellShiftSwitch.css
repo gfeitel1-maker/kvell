@@ -45,3 +45,8 @@
     align-items: end;
     gap: var(--kv-space-2);
 }
+
+.switch-help {
+    margin: 0;
+    max-width: 40rem;
+}

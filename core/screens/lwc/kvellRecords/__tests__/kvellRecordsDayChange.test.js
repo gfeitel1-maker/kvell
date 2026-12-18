@@ -21,8 +21,8 @@ describe('DATA-48 a day change, read and written', () => {
             ]
         });
         expect(data.dayChanges).toEqual([
-            { id: 'dc1', teacherId: 't1', date: MONDAY, kind: 'break', usualStart: '12:30', usualEnd: '13:00', start: '13:30', end: '14:00' },
-            { id: 'dc2', teacherId: 't1', date: MONDAY, kind: 'planning', usualStart: '15:00', usualEnd: '15:30', start: null, end: null }
+            { id: 'dc1', teacherId: 't1', date: MONDAY, kind: 'break', usualStart: '12:30', usualEnd: '13:00', start: '13:30', end: '14:00', switchKey: null },
+            { id: 'dc2', teacherId: 't1', date: MONDAY, kind: 'planning', usualStart: '15:00', usualEnd: '15:30', start: null, end: null, switchKey: null }
         ]);
         expect(toCenterData({}).dayChanges).toEqual([]);
     });
@@ -73,5 +73,19 @@ describe('ACT-83 a cover with the break it skips', () => {
         expect(describeChange({ ...change, dayChanges: [move] }, DATA).label).toBe('Added a cover, Ana Example in Infants 3 on Mon, Dec 7, 12:30 PM to 1:00 PM, moving their break to 1:30 PM to 2:00 PM');
         // Without one, as before.
         expect(toDoorSteps({ ...change, dayChanges: undefined }, DATA)).toHaveLength(1);
+    });
+});
+
+describe('DATA-51 R46 a person\'s hours set for one day, read and written', () => {
+    test('DATA-51 the Hours kind and the switch\'s key are read and written; one without a key reads as none', () => {
+        const data = toCenterData({
+            dayChanges: [
+                { Id: 'h1', Teacher__c: 't1', Date__c: MONDAY, Kind__c: 'Hours', Switch_Key__c: 's1', Usual_Start_Time__c: '07:00:00.000Z', Usual_End_Time__c: '15:00:00.000Z', Start_Time__c: '10:00:00.000Z', End_Time__c: '18:00:00.000Z' },
+                { Id: 'dc2', Teacher__c: 't1', Date__c: MONDAY, Kind__c: 'Break', Usual_Start_Time__c: '12:30:00.000Z', Usual_End_Time__c: '13:00:00.000Z' }
+            ]
+        });
+        expect(data.dayChanges.map((d) => [d.kind, d.switchKey])).toEqual([['hours', 's1'], ['break', null]]);
+        expect(toRecordFields('dayChange', { teacherId: 't1', date: MONDAY, kind: 'hours', switchKey: 's1', usualStart: '07:00', usualEnd: '15:00', start: '10:00', end: '18:00' }).fields)
+            .toMatchObject({ Kind__c: 'Hours', Switch_Key__c: 's1', Start_Time__c: '10:00:00.000Z' });
     });
 });

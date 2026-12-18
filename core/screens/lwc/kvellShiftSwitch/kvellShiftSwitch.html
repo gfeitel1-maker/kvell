@@ -12,19 +12,19 @@
         </div>
         <div lwc:if={open} class="kv-card kv-surface switch-form" role="group" aria-label={title} onkeydown={keydown}>
             <h3 class="kv-title">{title}</h3>
-            <p class="kv-hint">Each person starts with the next one's usual hours. Change the times to switch only some hours. Each keeps their own room, and their break moves with their hours.</p>
+            <p class="kv-muted switch-help">Each person starts with the next one's usual hours. Change the times to switch only some hours. Each keeps their own room, and their break moves with their hours.</p>
             <template for:each={rows} for:item="row">
                 <div key={row.key} class="switch-row" data-row={row.row}>
                     <label class="kv-field">
                         <span>{row.label}</span>
-                        <select class="kv-input" data-switch-field="who" data-row={row.row} onchange={choose}>
+                        <select class="kv-select kv-focus" data-switch-field="who" data-row={row.row} onchange={choose}>
                             <template for:each={row.options} for:item="o">
                                 <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
                             </template>
                         </select>
                     </label>
                     <template lwc:if={row.chosen}>
-                        <p class="kv-hint switch-usual">{row.usual}</p>
+                        <p class="kv-muted switch-usual">{row.usual}</p>
                         <div class="switch-fields">
                             <label class="kv-field">
                                 <span>Start</span>

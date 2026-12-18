@@ -17,6 +17,7 @@ import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
 import { whereWords, factLines, effectText, lostTimes, absentText } from 'c/kvellWhere';
 import { oneTimeAbsenceText } from 'c/kvellAcceptPlan';
+import { nameList } from 'c/kvellCalendarRules';
 import { weekLabel, longDate, shortDate, timeWords, addDays, weekdayOf, toMinutes, toTime, checkTimes, todayIn, isDate } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, waiting, failedWords, notSavedWords } from 'c/kvellSaveTracker';
 import { ask, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
@@ -1262,6 +1263,8 @@ function problemText(p, data, words, roomsById) {
     if (p.kind === 'dayChangeKind') return `A change for this day only isn't to a ${word('break', words)} or ${word('planning', words)}, so it doesn't count. Remove it below.`;
     if (p.kind === 'dayChangeNoBlock') {
         const d = (data.dayChanges ?? []).find((x) => x.id === p.recordId);
+        // R46: hours switched for the day that are no longer theirs count for nothing.
+        if (d?.kind === 'hours') return `Their hours switched for this day no longer match their ${schedule}, so the switch doesn't count. Put it back on Coverage, then switch again.`;
         const away = word(d?.kind === 'planning' ? 'planning' : 'break', words);
         return `A change to their ${away} for this day only no longer matches their ${schedule}, so it doesn't count. Put it back to usual below, then change it again.`;
     }
@@ -1405,7 +1408,9 @@ export function buildWeek({ data, today, teacherId, offset }) {
                 const usual = usualBlockOf(s, data, teacherId, day.date);
                 const movable = usual && canMove(usual, today) ? usual : null;
                 // TEACH-65: a break or planning time changed for this day only, on today or later, opens its own menu.
-                const dayChangeId = s.dayChangeId && day.date >= today ? s.dayChangeId : undefined;
+                // A break moved by a shift switch (R46) is the switch's, put back on Coverage: not opened here.
+                const fromSwitch = (data.dayChanges ?? []).some((d) => d.id === s.dayChangeId && d.kind === 'hours');
+                const dayChangeId = s.dayChangeId && day.date >= today && !fromSwitch ? s.dayChangeId : undefined;
                 // TEACH-65: a break or planning time from a block that can't be moved, on today or later, can still be changed for its day.
                 const away = s.place === 'break' || s.place === 'planning';
                 const dayBlockId = usual && !movable && away && day.date >= today ? usual.id : undefined;
@@ -1442,6 +1447,14 @@ export function buildWeek({ data, today, teacherId, offset }) {
         .filter((d) => d.teacherId === teacherId && shown.has(d.date))
         .sort((a, b) => (a.date + (a.usualStart ?? a.start ?? '')).localeCompare(b.date + (b.usualStart ?? b.start ?? '')))
         .map((d) => {
+            // TEACH-70 (R46): their hours switched for the day, with whom; put back on Coverage, as one switch.
+            if (d.kind === 'hours') {
+                const others = (data.dayChanges ?? []).filter((x) => x.kind === 'hours' && x.switchKey && x.switchKey === d.switchKey && x.id !== d.id)
+                    .map((x) => (data.teachers ?? []).find((t) => t.id === x.teacherId)?.name?.trim() || 'someone');
+                const usual = d.usualStart && d.usualEnd ? ` (usually ${spoken(d.usualStart, d.usualEnd)})` : '';
+                const text = `${shortDate(d.date, today)}: hours ${d.start && d.end ? spoken(d.start, d.end) : ''}${others.length ? `, switched with ${nameList(others)}` : ''}${usual}. Put back on Coverage.`;
+                return { id: d.id, key: d.id, text, button: '', label: text, canAct: false };
+            }
             const away = word(d.kind === 'planning' ? 'planning' : 'break', words);
             const usual = d.usualStart && d.usualEnd ? spoken(d.usualStart, d.usualEnd) : '';
             const now = d.start && d.end ? spoken(d.start, d.end) : '';

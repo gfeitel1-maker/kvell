@@ -38,20 +38,14 @@ async function pick(el, row, id) {
     select.dispatchEvent(new CustomEvent('change'));
     await flush();
 }
-async function type(el, row, field, value) {
-    const input = $(el, `input[data-switch-field="${field}"][data-row="${row}"]`);
-    input.value = value;
-    input.dispatchEvent(new CustomEvent('change'));
-    await flush();
-}
 const hoursOf = (c) => [c.record.teacherId, c.record.start, c.record.end];
 
 afterEach(() => {
     clearPage();
 });
 
-describe('TEACH-70 R46 switching hours for one day', () => {
-    test('TEACH-70 the button on a day the center opens, today or later; the form offers the people scheduled that day, A to Z', async () => {
+describe('SHOW-297 R46 switching hours for one day', () => {
+    test('SHOW-297 the button on a day the center opens, today or later; the form offers the people scheduled that day, A to Z', async () => {
         expect($(render(center(), MONDAY, '2026-12-08'), '[data-action="switch-hours"]')).toBeNull();
         clearPage();
         expect($(render(center(), '2026-12-12'), '[data-action="switch-hours"]')).toBeNull(); // a Saturday, closed
@@ -64,7 +58,7 @@ describe('TEACH-70 R46 switching hours for one day', () => {
         expect($(el, 'select[data-row="2"]').options[0].textContent).toBe('No one');
     });
 
-    test('TEACH-70 two people chosen: each starts with the other\'s usual hours; Save sends one change for both, sharing a key', async () => {
+    test('SHOW-297 two people chosen: each starts with the other\'s usual hours; Save sends one change for both, sharing a key', async () => {
         const el = render();
         const saved = listen(el, 'save');
         $(el, '[data-action="switch-hours"]').click();
@@ -85,7 +79,7 @@ describe('TEACH-70 R46 switching hours for one day', () => {
         expect(toDoorSteps(change, center())[0].fields).toMatchObject({ Kind__c: 'Hours', Switch_Key__c: change.changes[0].record.switchKey });
     });
 
-    test('TEACH-70 three people trade round: each the next one\'s hours; some hours only, by changing a time', () => {
+    test('SHOW-297 three people trade round: each the next one\'s hours; some hours only, by changing a time', () => {
         expect(traded([{ id: 'a', start: '07:00', end: '15:00' }, { id: 'b', start: '09:00', end: '17:00' }, { id: 'c', start: '10:00', end: '18:00' }]))
             .toEqual([{ teacherId: 'a', start: '09:00', end: '17:00' }, { teacherId: 'b', start: '10:00', end: '18:00' }, { teacherId: 'c', start: '07:00', end: '15:00' }]);
         // Ana stays till 4 instead of 3; Dov comes at 11 instead of 10.
@@ -93,7 +87,7 @@ describe('TEACH-70 R46 switching hours for one day', () => {
         expect(some.ok && some.changes.map(hoursOf)).toEqual([['t-ana', '07:00', '16:00'], ['t-dov', '11:00', '18:00']]);
     });
 
-    test('TEACH-70 refused in words: fewer than two, someone twice, bad times, someone already switched; nothing changed', () => {
+    test('SHOW-297 refused in words: fewer than two, someone twice, bad times, someone already switched; nothing changed', () => {
         const plan = (picks, data = center()) => switchPlan(data, MONDAY, picks, 'k');
         expect(plan([{ teacherId: 't-ana', start: '10:00', end: '18:00' }]).why).toBe('Choose two or three people.');
         expect(plan([{ teacherId: 't-ana', start: '10:00', end: '18:00' }, { teacherId: 't-ana', start: '07:00', end: '15:00' }]).why).toBe('Choose each person once.');
@@ -104,7 +98,7 @@ describe('TEACH-70 R46 switching hours for one day', () => {
             .toEqual({ 0: 'Ana Example already has new hours this day. Put that switch back first.' });
     });
 
-    test('TEACH-70 a switch made is said with its new hours, and Put back removes all of it as one change; Escape closes the form', async () => {
+    test('SHOW-297 a switch made is said with its new hours, and Put back removes all of it as one change; Escape closes the form', async () => {
         const made = [
             { id: 'h1', teacherId: 't-ana', date: MONDAY, kind: 'hours', switchKey: 'k0', usualStart: '07:00', usualEnd: '15:00', start: '10:00', end: '18:00' },
             { id: 'h2', teacherId: 't-dov', date: MONDAY, kind: 'hours', switchKey: 'k0', usualStart: '10:00', usualEnd: '18:00', start: '07:00', end: '15:00' }
