@@ -1702,14 +1702,38 @@ describe('setup after the round 2 review', () => {
         expect(boxes()[2].closest('.channel').querySelector('.kv-label').textContent).toBe('Not set up yet');
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.textContent, o.selected])).toEqual([['email', 'Email', true]]);
         await tick(boxes()[1], true);
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'email' } }]);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'email', draftsOff: false } }]);
         await host.answer();
         await choose(field(el, 'defaultChannel'), 'copy');
-        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'copy' } });
+        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'copy', draftsOff: false } });
         // Saved only once the records hold it.
         await host.answer();
         expect(host.data().center).toMatchObject({ channels: ['email', 'copy'], defaultChannel: 'copy' });
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
+    });
+
+    test('MSG-61 Messages offers whether Kvell drafts a message when a teacher\'s day changes: on by default, unticked saved as drafts off', async () => {
+        const { el, host } = hosted(center({ channels: ['email'], defaultChannel: 'email' }));
+        const sent = tokenedSaves(el, TOKEN);
+        await open(el, 'channels');
+        const drafts = () => $(el, '[data-field="drafts"]');
+        expect([drafts().checked, drafts().closest('label').textContent.trim(), drafts().closest('.kv-field').querySelector('.kv-label').textContent]).toEqual([
+            true, "Draft a message when a teacher's day changes", 'Turned off, Kvell starts no new messages; any already waiting are kept up to date, and you can still write one yourself.'
+        ]);
+        await tick(drafts(), false);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email'], defaultChannel: 'email', draftsOff: true } }]);
+        await host.answer();
+        expect([host.data().center.draftsOff, drafts().checked]).toEqual([true, false]);
+        await tick(drafts(), true);
+        expect(sent()[1].record.draftsOff).toBe(false);
+    });
+
+    test('MSG-61 a center with no way to send yet can still turn drafting off', async () => {
+        const { el } = hosted(center({ channels: [], defaultChannel: null }));
+        const sent = tokenedSaves(el, TOKEN);
+        await open(el, 'channels');
+        await tick($(el, '[data-field="drafts"]'), false);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', draftsOff: true } }]);
     });
 
     test('SETUP-12 no way ticked, or a default not among them, is refused in words; one way left becomes the default', async () => {

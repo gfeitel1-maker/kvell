@@ -193,6 +193,27 @@ describe('MSG-6 a change undone before sending leaves nothing to tell', () => {
     });
 });
 
+describe('MSG-61 drafting turned off', () => {
+    const off = (data) => ({ ...data, center: { ...data.center, draftsOff: true } });
+    test('starts no new message', () => {
+        const before = off(center());
+        expect(draftsFor({ before, after: withCover(before), change: { type: 'addCover', cover }, today: SUNDAY })).toEqual([]);
+    });
+
+    test('a message of Kvell\'s already waiting is still kept true: discarded when the day is back, rewritten when it changes again', () => {
+        const before = center();
+        const after = withCover(before);
+        const [m] = records(draftsFor({ before, after, change: { type: 'addCover', cover }, today: SUNDAY }));
+        const held = off({ ...after, messages: [{ ...m, id: 'm1' }] });
+        const undone = { ...held, covers: [] };
+        expect(records(draftsFor({ before: held, after: undone, change: { type: 'removeRecord', kind: 'cover', id: 'v1' }, today: SUNDAY }))).toEqual([{ id: 'm1', status: 'discarded' }]);
+        const later = { ...cover, start: '10:00', end: '11:00' };
+        const moved = { ...held, covers: [later] };
+        const [again] = records(draftsFor({ before: held, after: moved, change: { type: 'saveRecord', kind: 'cover', record: later }, today: SUNDAY }));
+        expect([again.id, again.body.includes('10:00')]).toEqual(['m1', true]);
+    });
+});
+
 describe('MSG-7 after a message has gone, a further change is an update', () => {
     test('a sent message about the date makes the new draft an update', () => {
         const before = { ...center(), messages: [{ id: 'm0', teacherId: 't-cara', date: MONDAY, status: 'sent' }] };

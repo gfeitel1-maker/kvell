@@ -5,7 +5,7 @@
  */
 export function emptyExampleCenter() {
     return {
-        center: { absenceReasons: [], openTime: null, closeTime: null, channels: [], defaultChannel: null, setupDone: [], specialDays: [] },
+        center: { absenceReasons: [], openTime: null, closeTime: null, channels: [], defaultChannel: null, setupDone: [], draftsOff: false, specialDays: [] },
         words: {},
         ageGroups: [],
         rooms: [],

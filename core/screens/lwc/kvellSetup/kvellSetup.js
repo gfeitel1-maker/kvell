@@ -121,7 +121,7 @@ function storedOf(section, data) {
     }
     if (section === 'words') return Object.fromEntries(Object.keys(DEFAULT_WORDS).map((k) => [k, data?.words?.[k] ?? '']));
     if (section === 'reasons') return { reasons: JSON.stringify(center.absenceReasons ?? []) };
-    return { channels: [...(center.channels ?? [])], defaultChannel: center.defaultChannel ?? '' };
+    return { channels: [...(center.channels ?? [])], defaultChannel: center.defaultChannel ?? '', drafts: !center.draftsOff };
 }
 
 /** @type {(a: unknown, b: unknown) => boolean} */
@@ -164,7 +164,8 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  * @typedef {Record<string, string>} WordsValues the words' draft: each of Kvell's words (DEFAULT_WORDS) and the center's
  *   own, or '' (storedOf)
  * @typedef {{ reasons: string }} ReasonsValues the reasons' draft: the list as one text, so it keeps its order (storedOf)
- * @typedef {{ channels: string[], defaultChannel: string }} ChannelsValues the channels' draft (storedOf)
+ * @typedef {{ channels: string[], defaultChannel: string, drafts?: boolean }} ChannelsValues the channels' draft (storedOf): drafts,
+ *   whether Kvell drafts messages about changes (MSG-61; a draft kept from before it was asked has none: on)
  * @typedef {Checked & { errors: FieldErrors, matches?: (data: Records) => boolean }} Made a section's check:
  *   its errors, the record it sends, and how the records show it saved
  * @typedef {{ id: Id, name?: string, limited?: boolean }} Location a location the admin can open
@@ -1400,6 +1401,14 @@ export default class KvellSetup extends LightningElement {
         return `No ${word('reasons', this.words)} yet.`;
     }
 
+    get draftsLabel() {
+        return `Draft a ${word('message', this.words)} when a ${word('teacher', this.words)}'s day changes`;
+    }
+
+    get draftsHint() {
+        return `Turned off, Kvell starts no new ${word('messages', this.words)}; any already waiting are kept up to date, and you can still write one yourself.`;
+    }
+
     get channelsNote() {
         return `You review every ${word('message', this.words)} before it's sent.`;
     }
@@ -1458,6 +1467,17 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('channels');
     }
 
+    /** Whether Kvell drafts a message to a teacher when their day changes (D185, MSG-61): on unless turned off. */
+    get draftsOn() {
+        return this.channelsDraft.drafts !== false;
+    }
+
+    /** @param {{ target: { checked: boolean } }} event the drafts' tick */
+    toggleDrafts(event) {
+        this.typeIn('channels', 'drafts', event.target.checked);
+        this.finishSection('channels');
+    }
+
     /** The time zone list left: its choice is finished (SHOW-134), not each step through it. */
     leaveTimeZone() {
         this.finishSection('center');
@@ -1468,15 +1488,27 @@ export default class KvellSetup extends LightningElement {
         const missing = this.needsCenter();
         if (missing) return missing;
         const { channels, defaultChannel } = this.channelsDraft;
+        const draftsOff = this.channelsDraft.drafts === false;
         /** @type {Record<string, string> & { channels?: string, defaultChannel?: string }} */
         const errors = {};
         if (!channels.length) errors.channels = `Choose at least one way to send ${word('messages', this.words)}.`;
         else if (!channels.includes(defaultChannel)) errors.defaultChannel = 'Choose one of the ways ticked above.';
+        // MSG-61: the drafts tick, changed, saves on its own while the ways to send are as saved, even
+        // unfinished (a new center has none yet).
+        const stored = /** @type {ChannelsValues} */ (storedOf('channels', this.source));
+        const waysAsSaved = sameList(stored.channels, channels) && stored.defaultChannel === defaultChannel;
+        if (hasErrors(errors) && waysAsSaved && (stored.drafts === false) !== draftsOff) {
+            return {
+                errors: NO_ERRORS,
+                record: { id: this.centerId, draftsOff },
+                matches: (/** @type {Records} */ data) => Boolean(data.center?.draftsOff) === draftsOff
+            };
+        }
         if (hasErrors(errors)) return { errors, record: null };
         return {
             errors: NO_ERRORS,
-            record: { id: this.centerId, channels, defaultChannel },
-            matches: (/** @type {Records} */ data) => sameList([...(data.center?.channels ?? [])].sort(), [...channels].sort()) && data.center?.defaultChannel === defaultChannel
+            record: { id: this.centerId, channels, defaultChannel, draftsOff },
+            matches: (/** @type {Records} */ data) => sameList([...(data.center?.channels ?? [])].sort(), [...channels].sort()) && data.center?.defaultChannel === defaultChannel && Boolean(data.center?.draftsOff) === draftsOff
         };
     }
 

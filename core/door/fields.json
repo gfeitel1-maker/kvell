@@ -30,6 +30,7 @@
             "Channels__c": {"type": "choices", "values": ["Salesforce Email", "Outlook", "Vonage", "Teams", "Copy"]},
             "Close_Time__c": {"type": "time"},
             "Default_Channel__c": {"type": "choice", "values": ["Salesforce Email", "Outlook", "Vonage", "Teams", "Copy"]},
+            "Drafts_Off__c": {"type": "yesNo"},
             "Kvell_Email__c": {"type": "text", "length": 255},
             "Only_People_Chosen__c": {"type": "yesNo"},
             "Open_Time__c": {"type": "time"},
