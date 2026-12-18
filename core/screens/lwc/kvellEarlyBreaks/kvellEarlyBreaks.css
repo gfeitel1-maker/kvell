@@ -1,0 +1,46 @@
+@import 'c/kvellStyles';
+
+/* Breaks on a day that closes early (D198): one quiet line above the board, its form under it. */
+.early {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin-bottom: var(--kv-space-3);
+    min-width: 0;
+}
+
+.early-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.early-day,
+.early-status,
+.early-who {
+    margin: 0;
+}
+
+.early-form {
+    display: grid;
+    gap: var(--kv-space-3);
+    justify-self: start;
+}
+
+.early-line {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+.early-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--kv-space-2);
+}
+
+.early-skip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+}

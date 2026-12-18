@@ -48,6 +48,7 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 | `kvellGrid` | One room's day laid out as a column, and how time is shown and read aloud |
 | `kvellRoomPopup` | The Coverage board's pop-up for one room: its people on one clock, its gaps, Search for who to put in (each with one plain fact), placing by dragging or choosing; who covers there, and "It's fine: fewer children" |
 | `kvellStandIn` | A whole-day stand-in on Today: the day the person would take, everyone who could, with plain facts and never ranked, Put in and Take out (R38); or one shift of it (R40) |
+| `kvellEarlyBreaks` | On Coverage, a day that closes early: its breaks, one line per usual time, each changed or skipped for that day only (D198, D201; R43) |
 | `kvellStandInDay` | Who is in an absent teacher's place on Today: one stand-in for the day or, when nobody can take the whole day, one for each shift (R40) |
 | `kvellCoverSession` | Putting in a cover, as a conversation without a screen: the change sent, what each answer says, what is offered next (grid and Today's phone sheet) |
 | `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain JavaScript on top of `kvellRules`, reused by the Windows version |

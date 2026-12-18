@@ -1,0 +1,39 @@
+<template>
+    <!-- D198, D201: a day that closes early offers its breaks, one line per usual time. -->
+    <section lwc:if={shown} class="early" data-early-breaks aria-label={dayLine}>
+        <div class="early-head">
+            <p class="kv-label early-day">{dayLine}</p>
+            <button lwc:if={hasLines} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="early-breaks" aria-expanded={open} onclick={toggle}>{buttonLabel}</button>
+            <p lwc:if={status} class="kv-status early-status" role="status">{status}</p>
+        </div>
+        <div lwc:if={open} class="kv-card kv-surface early-form" role="group" aria-label={title} onkeydown={key}>
+            <h3 class="kv-title">{title}</h3>
+            <template for:each={lines} for:item="line">
+                <div key={line.key} class="early-line" data-line={line.key}>
+                    <p class="early-who"><span class="kv-label">{line.heading}</span> {line.names}</p>
+                    <div class="early-fields">
+                        <label class="kv-field">
+                            <span>Start</span>
+                            <input class="kv-input" type="time" step="300" data-early-field="start" data-key={line.key} value={line.start} disabled={line.timesOff}
+                                aria-invalid={line.invalid} aria-describedby={line.errorId} onchange={edit} />
+                        </label>
+                        <label class="kv-field">
+                            <span>End</span>
+                            <input class="kv-input" type="time" step="300" data-early-field="end" data-key={line.key} value={line.end} disabled={line.timesOff}
+                                aria-invalid={line.invalid} aria-describedby={line.errorId} onchange={edit} />
+                        </label>
+                        <label class="early-skip">
+                            <input type="checkbox" class="kv-focus" data-early-field="skip" data-key={line.key} checked={line.skip} onchange={edit} />
+                            <span>{line.skipLabel}</span>
+                        </label>
+                    </div>
+                    <span lwc:if={line.error} id={line.errorId} class="kv-error">{line.error}</span>
+                </div>
+            </template>
+            <div class="kv-actions">
+                <button class="kv-button kv-focus" data-action="early-save" disabled={sending} onclick={save}>Save for this day</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="early-cancel" onclick={cancel}>Cancel</button>
+            </div>
+        </div>
+    </section>
+</template>

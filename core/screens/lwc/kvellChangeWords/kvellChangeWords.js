@@ -330,6 +330,12 @@ export function describeChange(change, data) {
         const recorded = n ? `, ${count(n, 'absence', words)} recorded` : '';
         return { label: `Accepted ${nameOf(data?.teachers, heldRecord(accepted, data).teacherId)}'s ${word('request', words)}${recorded}`, area: 'Requests', action: 'Changed' };
     }
+    if (change.how === 'earlyBreaks') {
+        // D198, D201 (R43): a day that closes early, its breaks changed for that day only, as one change.
+        const people = new Set(parts.map((p) => heldRecord(p, data).teacherId).filter(Boolean));
+        const n = people.size;
+        return { label: `Changed ${word('break', words)}s${onDay(change.date)} only, for ${n === 1 ? '1 person' : `${n} people`}`, area: 'Schedules', action: 'Changed' };
+    }
     if (change.how === 'notReturning') {
         // SETUP-110 (D153): "Not returning from Tuesday, September 1: Ana Example and Ben Example".
         const names = (change.teacherIds ?? []).map((id) => nameOf(data?.teachers, id));
