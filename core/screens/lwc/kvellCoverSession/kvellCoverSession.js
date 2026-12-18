@@ -170,7 +170,7 @@ export function chooseTakeOut(session, { data, record, token, home = false }) {
 /**
  * The answer `saved` ({ token, ok, error }) to a change: when it answers a cover of this session,
  * the cover is no longer waited for and, where it is said (`where`: 'home' for Today, 'grid' for
- * Coverage's Rooms view, else null), its sentence is added to what was said, in the center's
+ * Coverage's Day view, else null), its sentence is added to what was said, in the center's
  * words: that it saved, that a message to its teacher waits in To send, or why it didn't (ACT-16,
  * SHOW-70). A cover for a day other than `date` names its day. Any other answer leaves the session
  * as it is (the same object).

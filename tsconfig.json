@@ -190,9 +190,6 @@
             "c/kvellSummary": [
                 "./core/screens/lwc/kvellSummary/kvellSummary.js"
             ],
-            "c/kvellTeacherDay": [
-                "./core/screens/lwc/kvellTeacherDay/kvellTeacherDay.js"
-            ],
             "c/kvellTeacherPicker": [
                 "./core/screens/lwc/kvellTeacherPicker/kvellTeacherPicker.js"
             ],
@@ -269,7 +266,6 @@
         "core/screens/lwc/kvellAcceptPlan/kvellAcceptPlan.js",
         "core/screens/lwc/kvellTimeOffForm/kvellTimeOffForm.js",
         "core/screens/lwc/kvellCoverSession/kvellCoverSession.js",
-        "core/screens/lwc/kvellTeacherDay/kvellTeacherDay.js",
         "core/screens/lwc/kvellTeacherWeek/kvellTeacherWeek.js",
         "core/screens/lwc/kvellTeachers/kvellTeachers.js",
         "core/screens/lwc/kvellSearch/kvellSearch.js",

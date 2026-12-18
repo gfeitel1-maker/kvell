@@ -21,8 +21,7 @@ let tokens = 0; // each change's own token (a cover added or removed, an Undo), 
 // Coverage's views (D90), in the order of its view switch; each moves its date by its own unit.
 /** @type {readonly View[]} */
 const VIEWS = [
-    { key: 'rooms', unit: 'day' },
-    { key: 'teachers', unit: 'day' },
+    { key: 'rooms', label: 'Day', unit: 'day' },
     { key: 'week', label: 'Week', unit: 'week' },
     { key: 'month', label: 'Month', unit: 'month' }
 ];
@@ -72,7 +71,7 @@ const NARROW = '(max-width: 900px)';
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ key: string, label?: string, unit: 'day' | 'week' | 'month' }} View one of Coverage's views
+ * @typedef {{ key: string, label: string, unit: 'day' | 'week' | 'month' }} View one of Coverage's views
  * @typedef {{ data: Records | undefined, today: DateText | undefined, date: DateText | undefined, request: CoverRequest | null,
  *   screen: string, view: string, focusRoom: Id | null, target: Target }} State
  * @typedef {'title' | 'tab' | 'menu' | 'search' | 'menu-button' | 'location' | { stretch: { roomId: Id, start?: TimeText, end?: TimeText }, also?: undefined }
@@ -645,7 +644,7 @@ export default class KvellApp extends LightningElement {
     /**
      * The answer to the last change sent with a token: { token, ok, error } (the Time off screen's
      * Accept, a cover, Undo). Each cover waited for is answered where it was chosen, in the center's
-     * words (kvellCoverSession's answer): on Coverage's Rooms view, or on Today for a phone's sheet;
+     * words (kvellCoverSession's answer): on Coverage's Day view, or on Today for a phone's sheet;
      * an answer arriving while another screen is shown is not said (the line clears there anyway).
      */
     @api
@@ -685,7 +684,7 @@ export default class KvellApp extends LightningElement {
 
     /** After a cover saved: the message waiting, the next room under, "Also cover" (U12, ACT-65). */
     get ways() {
-        // Runs on every draw of the Rooms view, but waysOn reads the records and the date only once a cover's answer
+        // Runs on every draw of the Day view, but waysOn reads the records and the date only once a cover's answer
         // was said (it guards on the session's status), and that answer comes over the records on the date shown (the casts).
         return waysOn(this.cover, { data: /** @type {Records} */ (this.state.data), plan: this.plan, date: /** @type {DateText} */ (this.state.date) });
     }
@@ -720,11 +719,11 @@ export default class KvellApp extends LightningElement {
 
     /** The next stretch under after the room just covered opens in place, as if chosen on the grid. */
     openNextUnder() {
-        // Offered only on the Rooms view (the daily view drawn) with a next room under (cover.next) (the casts).
+        // Offered only on the Day view (the daily view drawn) with a next room under (cover.next) (the casts).
         /** @type {DailyView} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-daily-view')).openNextUnder(/** @type {NonNullable<Session['next']>} */ (this.cover.next).roomId);
     }
 
-    /** ACT-65: the same teacher offered for the room's other times under, on the Rooms view. */
+    /** ACT-65: the same teacher offered for the room's other times under, on the Day view. */
     get showAlso() {
         return this.isRoomsView && Boolean(this.ways.also);
     }
@@ -803,6 +802,11 @@ export default class KvellApp extends LightningElement {
         return this.state.data ? [...placesById(this.state.data).values()] : [];
     }
 
+    /** The age groups, for the board's groups of rooms (D184, ROOMS-1's order). */
+    get ageGroups() {
+        return this.state.data?.ageGroups ?? [];
+    }
+
     get screen() {
         return this.state.screen;
     }
@@ -833,7 +837,7 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
-     * Coverage's view now (D90): the day by room, the day by teacher, the week or the month.
+     * Coverage's view now (D90, D184): the day's board, the week or the month.
      * @returns {View}
      */
     get coverageView() {
@@ -845,16 +849,12 @@ export default class KvellApp extends LightningElement {
         return this.isDay && this.state.view === 'rooms';
     }
 
-    get isTeachersView() {
-        return this.isDay && this.state.view === 'teachers';
-    }
-
     /** The Week or Month view: the calendar's days (D58), moved here from Calendar. */
     get isCalendarView() {
         return this.isDay && this.coverageView.unit !== 'day';
     }
 
-    /** Coverage's Rooms or Teachers view: the day views, where Print day is offered (SETUP-96). */
+    /** Coverage's Day view (the board, D184): where Print day is offered (SETUP-96). */
     get isDayView() {
         return this.isDay && !this.isCalendarView;
     }
@@ -907,7 +907,7 @@ export default class KvellApp extends LightningElement {
         return this.state.date;
     }
 
-    /** R5 (D153): the teachers as held, for what is about one date (Coverage's Teachers view, a cover's panel), which judges that date. */
+    /** R5 (D153): the teachers as held, for what is about one date (a cover's panel), which judges that date. */
     get allTeachers() {
         return this.state.data?.teachers ?? [];
     }
@@ -934,16 +934,15 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
-     * A view's name: Rooms and Teachers in the center's words.
+     * A view's name: Day, Week or Month (D184: one board for the day, no view by teacher).
      * @param {View} v
      * @returns {string}
      */
     viewName(v) {
-        // Only Week and Month are named by their own label; the day views by their key (the cast).
-        return v.unit === 'day' ? Word(v.key, this.words) : /** @type {string} */ (v.label);
+        return v.label;
     }
 
-    /** The view's panel is named by its tab: "Rooms view". */
+    /** The view's panel is named by its tab: "Day view". */
     get panelLabel() {
         return `${this.viewName(this.coverageView)} view`;
     }
@@ -986,14 +985,6 @@ export default class KvellApp extends LightningElement {
     /** Coverage's view switch: wide, alone in a card head at the top of the middle (D151). */
     get viewBarClass() {
         return this.wide ? 'view-bar view-card kv-card kv-surface' : 'view-bar';
-    }
-
-    /**
-     * A teacher's name on the Teachers view: their week.
-     * @param {CustomEvent<{ teacherId: Id }>} event
-     */
-    openTeacher(event) {
-        this.show({ screen: 'teacher', teacherId: event.detail.teacherId });
     }
 
     get isRooms() {
@@ -1298,7 +1289,7 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
-     * Open a day on Coverage's Rooms view: the room chosen, and Assign cover if a stretch was chosen.
+     * Open a day on Coverage's Day view: the room chosen, and Assign cover if a stretch was chosen.
      * @param {CustomEvent<{ date: DateText, roomId?: Id, start?: TimeText, end?: TimeText }>} event
      */
     openDay(event) {
@@ -1390,7 +1381,7 @@ export default class KvellApp extends LightningElement {
         this.state = { ...this.state, ...changes };
         const { data, date, request, screen, view } = this.state;
         // Week and Month plan their own days (kvellCalendar), so only the day views plan here.
-        const dayView = view === 'rooms' || view === 'teachers';
+        const dayView = view === 'rooms';
         // The day is planned on Coverage's day views, and on Today while a phone's Assign cover is open (SHOW-70).
         const planned = (screen === 'day' && dayView) || (screen === 'home' && Boolean(request));
         // ACT-2: planned only when its records are held; asked again only when what it depends on changed.

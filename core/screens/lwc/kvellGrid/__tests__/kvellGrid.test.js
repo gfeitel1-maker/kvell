@@ -135,7 +135,7 @@ describe('SHOW-3 what a room needs, and SHOW-29 which rooms are in view', () => 
     });
 });
 
-describe('SHOW-33 whole columns and SHOW-31 the day strip and now', () => {
+describe('SHOW-33 whole columns and SHOW-31 a room\'s whole day in words', () => {
     test('columns fill the width as whole columns; the rooms in view follow columns of any width', () => {
         expect(fillColumns(0, 5)).toBe(104);
         expect(fillColumns(64 + 100, 5)).toBe(104);
@@ -146,17 +146,11 @@ describe('SHOW-33 whole columns and SHOW-31 the day strip and now', () => {
         expect(shownColumns({ scrollLeft: 520, width: 64 + 208, count: 3, widths: [520, 104, 104] })).toEqual({ first: 2, last: 3, count: 3 });
     });
 
-    test('a day strip joins stretches under that meet, marks closed hours, and says the day in words', () => {
+    test('a room\'s whole day joins stretches under that meet and says the day in words, with no strip drawn (D184)', () => {
         const range = { start: 420, end: 1080 };
         const seg = (from, to, kind) => ({ from, to, under: kind === 'under', closed: kind === 'closed', className: `seg kv-mark-${kind}` });
         const day = dayStrip([seg(420, 450, 'closed'), seg(450, 540, 'ok'), seg(540, 600, 'under'), seg(600, 630, 'under'), seg(630, 1080, 'ok')], range, { under: 'short' });
-        expect(day).toEqual({
-            parts: [
-                { key: 'closed-420', className: 'kv-strip-closed', style: 'left:0%;width:4.5%' },
-                { key: 'under-540', className: 'kv-strip-under', style: 'left:18.2%;width:13.6%' }
-            ],
-            words: 'Short 9:00 AM to 10:30 AM.'
-        });
+        expect(day).toEqual({ words: 'Short 9:00 AM to 10:30 AM.' });
         expect(dayStrip([seg(420, 1080, 'closed')], range).words).toBe('Closed today.');
         expect(dayStrip([seg(420, 1080, 'unknown')], range).words).toBe('Need unknown.');
         expect(dayStrip([seg(420, 1080, 'ok')], range).words).toBe('Fully staffed all day.');

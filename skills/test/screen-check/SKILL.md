@@ -14,7 +14,7 @@ What it takes is listed in `screens.mjs`:
 
 - Today, and Today with a stand-in list open
 - Today in the split-shift center, with a split-shift teacher's stand-in open: nobody can take their whole day, so one list for each shift (R40)
-- Coverage by room, by week and by teacher
+- Coverage's day board and its week
 - Calendar and Rooms
 - Teachers with a person open
 - Time off and To send

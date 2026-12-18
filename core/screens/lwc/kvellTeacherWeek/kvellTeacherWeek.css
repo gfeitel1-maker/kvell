@@ -132,7 +132,7 @@
 
 /*
  * Where the teacher is for a stretch: the shared teacher marks (kv-mark-shift, kv-mark-break,
- * kv-mark-absent, kv-mark-double), the same as Coverage's Teachers view, always with its words. Asking
+ * kv-mark-absent, kv-mark-double), always with its words. Asking
  * first (Make inactive, Remove a cover, a block's Move… and Copy…) is the shared kv-ask, on the line.
  */
 .seg.seg_whole {

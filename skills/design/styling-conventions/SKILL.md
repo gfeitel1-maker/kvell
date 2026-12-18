@@ -21,7 +21,7 @@ If this file disagrees with kvellStyles.css, the CSS is the truth. Fix this file
 - Kvell is Lightning Web Components. Each component's CSS is scoped to that component (shadow DOM), so a class defined in one component's CSS does nothing in another.
 - Every component CSS file starts with `@import 'c/kvellStyles';`. That brings in the tokens (set on `:host`) and every `kv-*` class. styles.test.js fails a file that leaves it out.
 - Tokens are CSS custom properties on `:host`. They are written as `var(--kv-…)`. `:host` also sets `font-family: var(--kv-font)` and `color: var(--kv-ink)`.
-- Classes are often built in JS, not only in templates (`className: \`kv-row kv-focus${chosen ? ' kv-selected' : ''}\``). When you change a shared class name, search the `.js` files too. The coverage marks (`kv-mark-*`, `kv-strip-*`) and the stretch size classes are built in JS in several places (kvellGrid, kvellRoundUp, kvellDailyView, kvellRoomWeek, kvellTeacherWeek, kvellTeacherDay, kvellWhere, kvellCalendar): search all `.js`.
+- Classes are often built in JS, not only in templates (`className: \`kv-row kv-focus${chosen ? ' kv-selected' : ''}\``). When you change a shared class name, search the `.js` files too. The coverage marks (`kv-mark-*`) and the stretch size classes are built in JS in several places (kvellGrid, kvellRoundUp, kvellDailyView, kvellRoomWeek, kvellTeacherWeek, kvellWhere, kvellCalendar): search all `.js`.
 - Colours never appear outside kvellStyles.css: no hex, `rgb()`, `hsl()` or colour name in any other CSS, JS or HTML file (the test enforces this).
 
 ## Tokens
@@ -41,9 +41,8 @@ All tokens are defined on `:host` at the top of kvellStyles.css. There are no ot
 | `--kv-blue-tint` | rgba(47,93,138,0.1) | `kv-mark-cover`, the `kv-mark-nolead` fill, the alert hatch; never a chosen fill (that is `--kv-blue-50`, SHOW-187). |
 | `--kv-blue-wash` | rgba(47,93,138,0.3) | The stripes of `kv-mark-under` outside the grid (home marks, calendar). |
 | `--kv-blue-50` | blue 8% into white (about #eef2f6) | The one chosen fill (SHOW-187): `kv-selected` (rows, nav, sections, blocks, table rows, a chosen location, a day), the chosen grid stretch, a chosen chip, the problem tag fill. |
-| `--kv-blue-100` | blue 16% into white (about #dee5ec) | The covered part of a room's day strip. |
 | `--kv-blue-200` | blue 30% into white (about #c1cedc) | The stripes of a stretch under, on the grid. |
-| `--kv-blue-deep` | blue 70% into ink (about #2e4e6c) | The outline and words of a stretch under on the grid; the under part of the day strip. |
+| `--kv-blue-deep` | blue 70% into ink (about #2e4e6c) | The outline and words of a stretch under on the grid; the board's staffing dots (D184). |
 | `--kv-well` | line 25% into grey (about #efeeea) | The sunken well: the tabs' track, a closed day on the calendar, the Calendar's drop zone. |
 
 The blue-50/100/200, deep and well values are mixed with `color-mix()` from the three colours, so they are never a fourth colour (D20, D59, D62). The hex values given here are approximate.
@@ -78,6 +77,7 @@ Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for any
 | `--kv-motion` | 160ms cubic-bezier(0.2,0.8,0.2,1) | Every routine transition: hover, colour, lift, `kv-enter`. |
 | `--kv-motion-panel` | 220ms, same curve | A panel, drawer or in-place expansion opening (`kv-drawer`, `.expand`'s `grow`). |
 | `--kv-motion-dissolve` | 600ms ease | The first setup's box fading away to setup beneath it (D190, SETUP-171). |
+| `--kv-motion-sway` | 4s, ease-in-out | The nap's moon on the board swaying back and forth (D182, D184); `animation: none` for reduced motion. |
 | `--kv-focus-ring`, `--kv-focus-ring-inside` | 2px white gap, then deep blue to 5px | The keyboard focus ring (`kv-focus`); `-inside` for rows a card would clip (SHOW-93). |
 | `--kv-scrim` | the ink at a third | What an open drawer covers below 1180px (SHOW-94). |
 | `--kv-icon-warning`, `--kv-icon-tick` | drawn shapes (SVG masks) | The warning and tick icons, painted in the words' colour; never a text symbol. |
@@ -203,7 +203,7 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 ```html
 <p lwc:else class="kv-empty" role="status">{emptyText}</p>
 ```
-**`kv-notice`**: a message that fills the screen (closed today, an unknown room, nobody working): `<p class="kv-card kv-surface kv-notice">`, `margin: 0`, `--kv-space-5` padding, `--kv-text-md`. Coverage's Teachers view and a room's week use it.
+**`kv-notice`**: a message that fills the screen (closed today, an unknown room, nobody working): `<p class="kv-card kv-surface kv-notice">`, `margin: 0`, `--kv-space-5` padding, `--kv-text-md`. A room's week uses it.
 
 **`kv-alert`**: a hatched blue box with a 2px dashed blue border and blue 600 words, kept for a problem that is a room under. A failure is never hatched (SHOW-190): Salesforce's blocking failure box is `kv-card kv-surface kv-warning`; a status line saying a failure is `kv-status kv-warning`, never `kv-label`, only while it still says it; a list that couldn't load is `kv-empty kv-warning`. A guess is neither (a solid blue border, Leave's `fields_guessed`).
 
@@ -224,7 +224,7 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 | `kv-mark-away` | time away (break, planning) | faint line grey |
 | `kv-mark-cover` | a cover placed | blue tint plus a 1px blue ring |
 
-Where a teacher is, on a teacher's time grid (Coverage's Teachers view; U13), with `kv-mark-ok` (in a room) and `kv-mark-cover` (covering):
+Where a teacher is, on a teacher's time grid (a teacher's week; U13), with `kv-mark-ok` (in a room) and `kv-mark-cover` (covering):
 
 | Class | Means | Look |
 |---|---|---|
@@ -233,7 +233,7 @@ Where a teacher is, on a teacher's time grid (Coverage's Teachers view; U13), wi
 | `kv-mark-absent` | absent (never the reason, D25) | grey with a 1px muted ring, its words muted |
 | `kv-mark-double` | double-booked: a problem | white, a 2px deep blue ring, deep blue words and the drawn warning icon before them (D59, D62) |
 
-The words go on `<span class="seg-label kv-on-mark">`. Coverage's Teachers view and a teacher's week (`kvellTeacherWeek`) both use these marks.
+The words go on `<span class="seg-label kv-on-mark">`. A teacher's week (`kvellTeacherWeek`) uses these marks.
 
 The hatch only ever means under. Every mark also carries words: a visible count on `kv-on-mark`, a `title` for hover, and screen-reader text (`.sr` or `aria-label`), so colour is never the only sign (D55, D61).
 
@@ -316,7 +316,7 @@ Put `kv-card kv-surface kv-grid` on the scrolling element (class `scroller` is a
 - Sideways scrolling snaps to whole columns.
 
 Also:
-- `kv-strip` holds `kv-strip-under` and `kv-strip-closed`: a room's whole day as a 6px strip under its name. Covered is blue-100, under is blue-deep, closed is line grey. Give it `role="img"` with `aria-label` and `title`.
+- No line under a room's name on the board (D184): its whole day is said on hover (`title`) and to a screen reader (the column's `aria-label`).
 - `kv-scroll-cue` and `kv-scroll-cue_right` (on the frame around the grid, added from JS when more columns lie to the right): a soft shade at the right edge.
 
 Each screen's own CSS styles only its own parts: `room-head` and `day-head` (with a faint left line and sm text), and `column_wide` / `room-head_wide` (the in-place widening, which uses `--kv-col` set from JS).
@@ -411,9 +411,9 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 ## Naming rules
 - Shared classes start with **`kv-`** and live only in kvellStyles.css. A component never defines a `kv-` class. Today it may write `.its-own-thing .kv-x { … }` to place one; for anything more, see the checklist.
 - A **variant** is the base name plus **`_word`**: `kv-button_secondary`, `kv-button_small`, `kv-button_text`, `kv-row_still`, `kv-tag_problem`, `kv-link_back`, `kv-panel-close_always`, `kv-scroll-cue_right`, `kv-box_quiet`; locally `seg_tiny`, `group-head_empty`, `room-head_wide`, `fields_guessed`, `hour_hidden`.
-- A **part** is the base name plus **`-word`**: `kv-row-what`, `kv-panel-head`, `kv-panel-title`, `kv-strip-under`, `kv-list-head`, `kv-group-head`; locally `seg-label`, `day-name`, `block-actions`.
+- A **part** is the base name plus **`-word`**: `kv-row-what`, `kv-panel-head`, `kv-panel-title`, `kv-mark-under`, `kv-list-head`, `kv-group-head`; locally `seg-label`, `day-name`, `block-actions`.
 - A **state** is a separate class: `kv-selected` (chosen) or `kv-panel-open` (open). Also use ARIA (`aria-selected`, `aria-pressed`, `aria-current`, `aria-expanded`, `[disabled]`, `[hidden]`). Style ARIA state where the shared file does (tabs, disabled). Don't invent `is-*` classes.
-- A coverage mark is `kv-mark-<kind>` and a strip part is `kv-strip-<kind>`, built from data.
+- A coverage mark is `kv-mark-<kind>`, built from data.
 - Local class names describe the job in plain words (`list`, `panel`, `editor`, `facts`), are lowercase with hyphens, and use camelCase only when built from data (`seg_onShift`). Don't give one name two meanings across screens: `.wide` already means two things (see drift).
 - Classes kept only as hooks for JS or tests (`scroller`, `seg`, `nav-label`, `option-text`) may have no rule. List them in the styles test's hook set when the test covers that component.
 
@@ -445,7 +445,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 20. No component uses a class name Salesforce itself styles on the Kvell page.
 
 **House rules not yet enforced (follow them anyway):**
-- Motion uses `var(--kv-motion)`, `var(--kv-motion-panel)` or, for the first setup's box only, `var(--kv-motion-dissolve)`. It animates transform, opacity, background-color, box-shadow or filter only.
+- Motion uses `var(--kv-motion)` or `var(--kv-motion-panel)` (the nap's moon alone `var(--kv-motion-sway)`, the first setup's box alone `var(--kv-motion-dissolve)`). It animates transform, opacity, background-color, box-shadow or filter only.
 - A component never restyles the look of a shared class: no new colour, border, padding or weight on `.kv-button`, `.kv-tab`, `.kv-tag`, `.kv-error` and the rest. It may place one: margin, flex, `justify-self`, `grid-column`, `display: none` for its own responsive switch. Write such a rule under the screen's own class (`.end > .kv-button_text`), never starting with `.kv-`.
 - Don't set `position` or `display` on a `kv-panel` element.
 - Remove in a row is `kv-button kv-button_text kv-focus` (never a small outlined button); its question's answers are a small `kv-button` "Remove" and a small secondary "Keep".
@@ -476,7 +476,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
   - teacher type-ahead: `role="combobox"` with `aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, and options `role="option"` with `aria-selected`;
   - fields: `aria-invalid`, `aria-required`, `aria-describedby` pointing at hint and error ids;
   - groups of buttons: `role="group"` with `aria-label`.
-- Grid columns are `ul role="list"` with `aria-label`, and each stretch's meaning is in `aria-label` or `.sr`. The day strip is `role="img"` with `aria-label`.
+- Grid columns are `ul role="list"` with `aria-label`, and each stretch's meaning is in `aria-label` or `.sr`.
 - Targets are at least 24px (WCAG 2.2, 2.5.8): `kv-link`, `kv-button_text`, and grid stretch buttons through `::before`.
 - Contrast: muted on white, grey and well is AA. Words on stripes use `kv-on-mark`.
 - Reduced motion: lifts, `kv-enter`, the drawer and `.expand` animations are off.

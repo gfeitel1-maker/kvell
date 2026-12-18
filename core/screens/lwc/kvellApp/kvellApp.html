@@ -81,7 +81,6 @@
                         <div class={viewBarClass}>
                             <div class="kv-tabs" role="tablist" aria-label="Coverage view" onkeydown={moveView}>
                                 <button id="view-rooms" role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.rooms.selected} aria-controls="coverage-view" tabindex={viewTabs.rooms.tabIndex} data-view="rooms" onclick={chooseView}>{viewTabs.rooms.label}</button>
-                                <button id="view-teachers" role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.teachers.selected} aria-controls="coverage-view" tabindex={viewTabs.teachers.tabIndex} data-view="teachers" onclick={chooseView}>{viewTabs.teachers.label}</button>
                                 <button id="view-week" role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.week.selected} aria-controls="coverage-view" tabindex={viewTabs.week.tabIndex} data-view="week" onclick={chooseView}>Week</button>
                                 <button id="view-month" role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.month.selected} aria-controls="coverage-view" tabindex={viewTabs.month.tabIndex} data-view="month" onclick={chooseView}>Month</button>
                             </div>
@@ -98,7 +97,7 @@
                             </template>
                         </div>
                     <div id="coverage-view" class="coverage" role="tabpanel" aria-label={panelLabel}>
-                        <!-- What the Rooms view says about covers chosen, with the way on: the message waiting, the next room under (U12). -->
+                        <!-- What the Day view says about covers chosen, with the way on: the message waiting, the next room under (U12). -->
                         <div lwc:if={isRoomsView} class="day-status-row">
                             <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
                             <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
@@ -114,12 +113,12 @@
                         <c-kvell-calendar lwc:if={isCalendarView} data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
                         <p lwc:elseif={isLoading} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
                         <p lwc:elseif={isUnworkable} class="loading kv-card kv-surface kv-notice" role="status">{unworkableNote}</p>
-                        <c-kvell-teacher-day lwc:elseif={isTeachersView} plan={plan} teachers={allTeachers} rooms={places} words={words} now={nowClock} closed-text={closedNote} next-open-day={nextOpen} onopenteacher={openTeacher} onopennextday={openNextOpenDay}></c-kvell-teacher-day>
                         <div lwc:else class="body">
                             <c-kvell-daily-view
                                 class="day"
                                 plan={plan}
                                 rooms={places}
+                                age-groups={ageGroups}
                                 words={words}
                                 focus-room={focusRoom}
                                 covers={dayCovers}

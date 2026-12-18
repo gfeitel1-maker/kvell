@@ -251,6 +251,10 @@ for (const seed of seeds) {
                         }
                         askAbout('groupCoverOptions', [options]);
                         for (const o of options.slice(0, 3)) askAbout('coverGroupOf', [o.facts]);
+                        // R41: who could go in, asked only of a stretch the rules answered (so it is asked about an
+                        // answer, and what each center was asked stays as recorded before it was added).
+                        const could = askAbout('couldGoIn', [data, date, place, start, end], withData(0));
+                        if (could) askAbout('groupCouldGoIn', [could]);
                     }
                 }
                 const absent = list('absences').filter((a) => a.date === date).map((a) => a.teacherId);
@@ -320,7 +324,8 @@ if (broken) console.log(`${broken} questions stopped the engine.`);
 if (js) console.log(`${checkedAgainstJs} answers checked against the rules in JavaScript (${path.basename(againstPath)}): ${differences.length} differences; lists sent as text that Rust refused (allowed): ${Object.entries(allowed).map(([q, k]) => `${q} ${k}`).join(', ') || 'none'}.`);
 const recordedSeeds = seeds.filter((seed) => recorded.seeds[seed]);
 if (recordedSeeds.length) console.log(`${checkedCenters} centers of seeds ${recordedSeeds.join(', ')} compared with the recorded answers.`);
-if (recordedSeeds.length && JSON.stringify(recorded.questions) !== JSON.stringify(QUESTIONS)) drifted.push('the list of questions');
+// A question added at the end of the list (R41's couldGoIn) is a new answer at every center, not other questions asked.
+if (recordedSeeds.length && JSON.stringify(recorded.questions) !== JSON.stringify(QUESTIONS.slice(0, recorded.questions.length))) drifted.push('the list of questions');
 // Every center and question whose answers changed, and every center asked otherwise, in full.
 if (changed.length) {
     console.log(`\nAnswers that differ from the recording: ${changed.length}`);
