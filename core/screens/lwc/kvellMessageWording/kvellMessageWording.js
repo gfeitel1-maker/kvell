@@ -474,7 +474,9 @@ export default class KvellMessageWording extends LightningElement {
         const values = {
             ...standardValues(data, teacher, date),
             [FIELDS.changes]: `What changed:\n- 9:00 AM to 12:00 PM: now covering ${a}, instead of in ${b}`,
-            [FIELDS.where]: `Where you are that day:\n- 7:30 AM to 9:00 AM: in ${b}\n- 9:00 AM to 12:00 PM: covering ${a}\n- 12:00 PM to 4:00 PM: in ${b}`
+            [FIELDS.where]: `Where you are that day:\n- 7:30 AM to 9:00 AM: in ${b}\n- 9:00 AM to 12:00 PM: covering ${a}\n- 12:00 PM to 4:00 PM: in ${b}`,
+            // MSG-502: a room message's people, made up (every name invented).
+            [FIELDS.company]: `Sam Example will be in ${a} from 9:00 to 11:00 AM.`
         };
         return { subject: this.hasSubject ? fillLine(d.subject, values) : '', body: fill(d.body, values), who: `For ${String(teacher.name).trim()}, ${longDate(date)}` };
     }

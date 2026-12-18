@@ -150,6 +150,8 @@ describe('MSG-501 a room message waits in To send with the others', () => {
         const el = render(centerWith([msg('m1', 't-ana'), msg('n1', 't-dov', { kind: 'room', subject: "Who's in your room on Mon, Dec 7" })]));
         await flush();
         expect($$(el, '.kv-row[data-id]').map((row) => row.dataset.id)).toEqual(['m1', 'n1']);
+        // Tagged, so it is told apart from a message about the teacher's own day in the list.
+        expect($$(el, '.kv-row[data-id]').map((row) => text(row.querySelector('.kv-tag')) ?? '')).toEqual(['', 'Their room']);
         await choose(el, 'n1');
         expect(text($('.kv-panel-kind'))).toBe('Message for Mon, Dec 7, about a cover in their room');
     });

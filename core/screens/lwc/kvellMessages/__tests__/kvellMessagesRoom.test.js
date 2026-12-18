@@ -79,7 +79,7 @@ describe('MSG-501 a cover drafts a message to the room\'s other teachers that da
         expect(rooms(draftsFor({ before: held, after: gone, change: { type: 'removeRecord', kind: 'cover', id: 'v1' }, today: SUNDAY }))).toEqual([{ id: 'n1', status: 'discarded' }]);
         const edited = { ...held, messages: [{ ...held.messages[0], edited: true }] };
         const [back] = rooms(draftsFor({ before: edited, after: { ...edited, covers: [] }, change: { type: 'removeRecord', kind: 'cover', id: 'v1' }, today: SUNDAY }));
-        expect([back.id, back.changedSinceEdit, back.kvellText]).toEqual(['n1', true, expect.stringContaining('is back to how it was')]);
+        expect([back.id, back.changedSinceEdit, back.kvellText]).toEqual(['n1', true, "Hi Dov,\n\nWho's in your room on Mon, Dec 7 is back to how it was. Nothing has changed after all.\n\nThank you,\nSample Center"]);
     });
 
     test('MSG-501 after one has gone, a cover taken off starts a new one saying who won\'t be there', () => {
@@ -99,6 +99,32 @@ describe('MSG-501 a cover drafts a message to the room\'s other teachers that da
         expect(dov.id).toBeUndefined();
         // Ana and Ben, in Toddlers, each get a room message about Dov.
         expect(out.filter((m) => m.kind === 'room').map((m) => m.teacherId)).toEqual(['t-ana', 't-ben']);
+    });
+
+    test('MSG-501 someone moved out of the room is not told who will be there, and the one a cover places is not told about those already there', () => {
+        const data = withCover(center());
+        // Dov is moved out of Pre-K for the day: nothing about Cara, who is still coming, is said to him.
+        const dovOut = { id: 'v2', teacherId: 't-dov', roomId: 'r-tod', date: MONDAY, start: '07:00', end: '18:00' };
+        const out = records(draftsFor({ before: data, after: withCover(data, dovOut), change: { type: 'addCover', cover: dovOut }, today: SUNDAY }));
+        expect(out.filter((m) => m.teacherId === 't-dov').map((m) => m.kind)).toEqual(['new']);
+        expect(out.filter((m) => m.kind === 'room').map((m) => m.teacherId)).toEqual(['t-ana', 't-ben']);
+        // Ana is placed in Pre-K 10 to 12: she isn't told about Cara; Cara and Dov, already there, are told about Ana.
+        const anaIn = { id: 'v3', teacherId: 't-ana', roomId: 'r-pre', date: MONDAY, start: '10:00', end: '12:00' };
+        const told = records(draftsFor({ before: data, after: withCover(data, anaIn), change: { type: 'addCover', cover: anaIn }, today: SUNDAY })).filter((m) => m.kind === 'room');
+        expect(told.map((m) => m.teacherId)).toEqual(['t-cara', 't-dov']);
+        expect(told.find((m) => m.teacherId === 't-dov').body).toContain('Ana Example will be in Pre-K from 10:00 AM to 12:00 PM.');
+        expect(told.find((m) => m.teacherId === 't-dov').body).not.toContain('Cara');
+    });
+
+    test('MSG-501 a waiting one is kept true by any change to the day: the center closed, or the teacher moved out of the room, discards it; nothing but a cover starts one', () => {
+        const held = { ...withCover(center()), messages: [{ id: 'n1', teacherId: 't-dov', date: MONDAY, kind: 'room', status: 'draft', before: '[]' }] };
+        const closed = { ...held, center: { ...held.center, specialDays: [{ id: 's9', date: MONDAY, closed: true, roomIds: [] }] } };
+        expect(rooms(draftsFor({ before: held, after: closed, change: { type: 'saveRecord', kind: 'specialDay', record: { id: 's9', date: MONDAY, closed: true } }, today: SUNDAY }))).toEqual([{ id: 'n1', status: 'discarded' }]);
+        const block = held.usualBlocks.find((b) => b.teacherId === 't-dov');
+        const moved = { ...held, usualBlocks: held.usualBlocks.map((b) => (b === block ? { ...b, roomId: 'r-tod' } : b)) };
+        const out = records(draftsFor({ before: held, after: moved, change: { type: 'saveRecord', kind: 'usualBlock', record: { id: block.id, roomId: 'r-tod' } }, today: SUNDAY }));
+        expect(out.filter((m) => m.id === 'n1')).toEqual([{ id: 'n1', status: 'discarded' }]);
+        expect(out.filter((m) => m.kind === 'room')).toEqual([]);
     });
 
     test('MSG-501 drafting turned off (MSG-61) starts none; one already waiting is still kept true', () => {

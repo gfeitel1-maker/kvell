@@ -447,7 +447,8 @@ export default class KvellToSend extends LightningElement {
     /** @param {Message} m */
     row(m) {
         const chosen = m.id === this.chosenId;
-        const tag = m.changedSinceEdit ? `Changed since ${this.editedBy(m)}` : m.kind === 'update' ? 'Update' : '';
+        // MSG-501: a room message is told apart from the one about the teacher's own day.
+        const tag = m.changedSinceEdit ? `Changed since ${this.editedBy(m)}` : m.kind === 'update' ? 'Update' : m.kind === 'room' ? `Their ${word('room', this.words)}` : '';
         return {
             id: m.id,
             name: this.nameOf(m),
