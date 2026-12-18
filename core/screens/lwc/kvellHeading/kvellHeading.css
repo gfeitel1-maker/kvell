@@ -53,18 +53,18 @@
 
 /*
  * D193: Coverage's one white bar: the title and its views on the left, the date between its arrows in
- * the middle, the search at the far right; the middle stays centred unless the title and views need
- * more, which never wrap (the search gives way first).
+ * the middle, the search at the far right; the middle stays centred. Short of room, the views go under
+ * the title rather than breaking a word, and the search keeps a usable width (--kv-field-short).
  */
 .heading_bar {
-    grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
     align-items: center;
     gap: var(--kv-space-4);
     padding: var(--kv-space-3) var(--kv-space-4);
 }
 
 .heading_bar .head-row {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     white-space: nowrap;
     align-items: center;
     justify-content: flex-start;
@@ -84,14 +84,14 @@
 }
 
 .heading_bar .search {
-    width: var(--kv-side-width);
-    min-width: 0;
+    flex: 0 1 var(--kv-side-width);
+    min-width: var(--kv-field-short);
 }
 
 /* A window too narrow for one line: the date moves under the title and the search, which share the first. */
 @media (max-width: 1179.98px) {
     .heading_bar {
-        grid-template-columns: max-content minmax(0, 1fr);
+        grid-template-columns: minmax(min-content, 1fr) minmax(min-content, auto);
     }
 
     .heading_bar .middle {

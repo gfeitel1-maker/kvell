@@ -114,6 +114,11 @@
     padding: var(--kv-space-4) var(--kv-space-4) 0 0;
 }
 
+/* The views stay one row in the bar; short of room they go under the title as a whole. */
+.coverage-head .kv-tabs {
+    flex-wrap: nowrap;
+}
+
 /* Coverage (D193): the bar, then the view; no right column. */
 .coverage-page {
     min-width: 0;
