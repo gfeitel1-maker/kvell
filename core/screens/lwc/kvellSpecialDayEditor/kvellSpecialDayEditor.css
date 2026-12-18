@@ -9,7 +9,7 @@
 /* Its fields side by side where there is room (Setup), one under another in the panel (the Calendar). */
 .fields {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--kv-field), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--kv-column), 1fr));
     gap: var(--kv-space-4);
 }
 

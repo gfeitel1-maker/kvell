@@ -95,7 +95,8 @@ Line heights: body is the browser default. Titles, quiet lines under a link and 
 | `--kv-nav-width` | 220px | The frame's screens list beside the screen. |
 | `--kv-measure` | 36rem | A readable line of words (Setup's intro, Import's summary), a one-column form (the public time-off form, Setup's add row). |
 | `--kv-field-wide` | 20rem | A choice of long names (the location list, a time zone), a filter, the growing part of a row, the date picker. |
-| `--kv-field` | 14rem | A date, a short choice, the narrowest a card of fields or a month may get (`minmax(var(--kv-field), 1fr)`), a location button. |
+| `--kv-field` | 14rem | A date, a short choice, a location button. |
+| `--kv-column` | 12.5rem | The narrowest a column of fields, cards or months may get (`minmax(var(--kv-column), 1fr)`); a list's names, so its facts line up. |
 | `--kv-field-short` | 9rem | A time, a number, a column of times (History). |
 | `--kv-list-height` | 240px | A list or a quoted text that scrolls inside a form (rooms to tick, teachers to choose, a request's message). |
 | `--kv-popover-height` | 360px | The most a floating list shows before it scrolls, written `min(var(--kv-popover-height), 60vh)`. |

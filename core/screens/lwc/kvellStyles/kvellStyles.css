@@ -52,6 +52,7 @@
      *   list-height    a list or a quoted text that scrolls inside a form (rooms to tick, teachers to choose)
      *   popover-height the most a list floating over the page shows before it scrolls (with 60vh)
      *   message-height the message box (SHOW-184); a plain text box is half of it
+     *   column         the narrowest a column in a grid of cards, fields or months may get; a list's names
      *   day-height     a day in Coverage's month; a day in its week is two of them
      *   day-cell       a day's number in a month of days (the Calendar's year, the date picker)
      *   control        one small control's height: a chip, a row's mark, a day in the year
@@ -64,6 +65,7 @@
     --kv-measure: 36rem;
     --kv-field-wide: 20rem;
     --kv-field: 14rem;
+    --kv-column: 12.5rem;
     --kv-field-short: 9rem;
     --kv-list-height: 240px;
     --kv-popover-height: 360px;

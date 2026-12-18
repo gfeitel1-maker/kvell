@@ -99,7 +99,7 @@
 
 /* The names take one width, so each line of facts starts at the same place down the list. */
 .option-text > .name-line {
-    flex: 0 0 var(--kv-field);
+    flex: 0 0 var(--kv-column);
     max-width: 100%;
 }
 
