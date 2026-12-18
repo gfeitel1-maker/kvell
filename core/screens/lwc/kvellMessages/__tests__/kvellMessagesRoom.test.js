@@ -116,6 +116,14 @@ describe('MSG-501 a cover drafts a message to the room\'s other teachers that da
         expect(told.find((m) => m.teacherId === 't-dov').body).not.toContain('Cara');
     });
 
+    test('MSG-501 with a room message waiting, a cover moving the teacher into another room does not tell them about those already there', () => {
+        const toddlers = { id: 'v4', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '15:00', end: '16:00' };
+        const held = { ...withCover(withCover(center()), toddlers), messages: [{ id: 'n1', teacherId: 't-dov', date: MONDAY, kind: 'room', status: 'draft', before: '[]' }] };
+        const dovOut = { id: 'v2', teacherId: 't-dov', roomId: 'r-tod', date: MONDAY, start: '07:00', end: '18:00' };
+        const out = records(draftsFor({ before: held, after: withCover(held, dovOut), change: { type: 'addCover', cover: dovOut }, today: SUNDAY }));
+        expect(out.filter((m) => m.id === 'n1')).toEqual([{ id: 'n1', status: 'discarded' }]);
+    });
+
     test('MSG-501 a waiting one is kept true by any change to the day: the center closed, or the teacher moved out of the room, discards it; nothing but a cover starts one', () => {
         const held = { ...withCover(center()), messages: [{ id: 'n1', teacherId: 't-dov', date: MONDAY, kind: 'room', status: 'draft', before: '[]' }] };
         const closed = { ...held, center: { ...held.center, specialDays: [{ id: 's9', date: MONDAY, closed: true, roomIds: [] }] } };

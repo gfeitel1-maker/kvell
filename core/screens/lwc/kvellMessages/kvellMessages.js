@@ -395,7 +395,12 @@ function roomDraftsFor({ before, after, change, today }) {
         const ctx = { data: after, teacher, date };
         const open = notes.find((m) => m.teacherId === teacherId && m.date === date && unsent(m));
         if (open) {
-            const baseline = /** @type {Company[]} */ (/** @type {unknown} */ (parseDay(open.before))).filter((c) => rooms.has(c.roomId));
+            // As it began for rooms they were already in; as just before for a room they just entered, so
+            // the one a cover places isn't told about those already there.
+            const roomsBefore = roomsOf(before, teacherId, planBefore);
+            const kept = /** @type {Company[]} */ (/** @type {unknown} */ (parseDay(open.before))).filter((c) => rooms.has(c.roomId) && roomsBefore.has(c.roomId));
+            const baseline = [...kept, ...was.filter((c) => !roomsBefore.has(c.roomId))]
+                .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name) || a.end.localeCompare(b.end));
             if (sameCompany(baseline, now)) {
                 if (open.edited) out.push(message({ id: open.id, kvellText: roomBackText(ctx), changedSinceEdit: true }));
                 else out.push(message({ id: open.id, status: 'discarded' }));
