@@ -39,7 +39,7 @@ describe('HIST-12 D151 History is Setup\'s last section', () => {
         $(el, '.sections [data-section="history"]').click();
         await flush();
         const history = $(el, 'c-kvell-history');
-        expect([Boolean(history), history.history.day, $(el, 'section.form').className, $(el, '.sections [data-section="history"]').getAttribute('aria-current')]).toEqual([true, MONDAY, 'form kv-card kv-surface form_away', 'true']);
+        expect([Boolean(history), history.history.day, $(el, 'section.form').className, $(el, '.sections [data-section="history"]').getAttribute('aria-current')]).toEqual([true, MONDAY, 'form kv-main kv-card kv-surface form_away', 'true']);
         history.dispatchEvent(new CustomEvent('needhistory', { detail: { day: MONDAY, area: null } }));
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ day: MONDAY, area: null });
         // Asked for by another screen, Setup opens on it.

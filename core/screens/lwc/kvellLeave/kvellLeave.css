@@ -84,13 +84,7 @@
     gap: var(--kv-space-2);
 }
 
-/* Inside the panel card: its head (the shared kv-panel-head, Close shown at every width), then its parts. */
-.panel {
-    display: grid;
-    gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
-    min-width: 0;
-}
+/* Inside the panel card (the shared kv-panel-card): its head (kv-panel-head, Close shown at every width), then its parts. */
 
 /* A file chosen: the button and the file's name beside it (U16). */
 .file-row {
@@ -100,8 +94,8 @@
     gap: var(--kv-space-2) var(--kv-space-3);
 }
 
-.panel p,
-.panel h3 {
+.leave-card p,
+.leave-card h3 {
     margin: 0;
 }
 

@@ -562,8 +562,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
 
     test.each([
         ['kvellStyles', '.kv-split:has(> .kv-head) > .kv-side'],
-        ['kvellHome', '.home_framed > .right'],
-        ['kvellSetup', '.setup > .kv-side']
+        ['kvellHome', '.home_framed > .right']
     ])('SHOW-167 %s: %s is capped to the window under the card and scrolls on its own', (file, sel) => {
         const own = rule(read(file), sel);
         expect([own.includes(UNDER_TOP), own.includes(UNDER_MAX)]).toEqual([true, true]);
@@ -612,7 +611,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
             return /<slot name="head">/.test(html) && /class="kv-side"|class={rightClass}/.test(html);
         });
         expect(pinned.sort()).toEqual(['kvellHome', 'kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeachers']);
-        for (const c of pinned.filter((n) => !['kvellHome', 'kvellSetup'].includes(n))) {
+        for (const c of pinned.filter((n) => n !== 'kvellHome')) {
             expect([c, /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
         }
     });

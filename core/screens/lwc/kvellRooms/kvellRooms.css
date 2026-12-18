@@ -22,12 +22,6 @@
     overflow-wrap: anywhere;
 }
 
-.editor {
-    display: grid;
-    gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
-}
-
 .note {
     margin: 0;
 }

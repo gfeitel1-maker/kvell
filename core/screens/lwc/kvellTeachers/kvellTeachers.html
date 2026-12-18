@@ -57,7 +57,7 @@
         <aside class={view.panelClass} aria-label={view.panelLabel} onkeydown={panelKey}>
             <p class="kv-label kv-status status" role="status">{view.status}</p>
             <template lwc:if={view.editor}>
-                <section class="kv-card kv-surface panel" data-panel="details" aria-label={view.editor.title}>
+                <section class="kv-card kv-surface kv-panel-card" data-panel="details" aria-label={view.editor.title}>
                     <div class="kv-panel-head">
                         <div class="kv-panel-heading">
                             <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>
@@ -133,7 +133,7 @@
                     </div>
                 </section>
 
-                <section lwc:if={view.schedule} class="kv-card kv-surface panel" data-panel="schedule" aria-label={view.schedule.title}>
+                <section lwc:if={view.schedule} class="kv-card kv-surface kv-panel-card" data-panel="schedule" aria-label={view.schedule.title}>
                     <div class="schedule-head">
                         <h2 class="kv-title">{view.schedule.title}</h2>
                         <button lwc:if={view.schedule.copy.shown} class="kv-button kv-button_secondary kv-focus" data-action="copy"

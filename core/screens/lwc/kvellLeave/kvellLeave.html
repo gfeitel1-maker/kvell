@@ -110,7 +110,7 @@
             <template lwc:if={isRequests}>
 
                 <div lwc:if={adding} class={openPanelClass} data-panel="add" onkeydown={addKey}>
-                    <div class="panel">
+                    <div class="kv-panel-card leave-card">
                         <div class="kv-panel-head">
                             <div class="kv-panel-heading">
                                 <h2 class="kv-panel-title kv-focus" tabindex="-1">New request</h2>
@@ -147,7 +147,7 @@
                 </div>
 
                 <div lwc:if={showDetail} class={openPanelClass} data-panel="request" onkeydown={panelKey}>
-                    <div class="panel">
+                    <div class="kv-panel-card leave-card">
                         <!-- One panel head everywhere (U7): the thing's name, a quiet kind line, Close at top right. -->
                         <div class="kv-panel-head">
                             <div class="kv-panel-heading">
@@ -251,7 +251,7 @@
             <template lwc:if={isAbsences}>
 
                 <div lwc:if={recording} class={openPanelClass} data-panel="record" onkeydown={panelKey}>
-                    <div class="panel">
+                    <div class="kv-panel-card leave-card">
                         <div class="kv-panel-head">
                             <div class="kv-panel-heading">
                                 <h2 class="kv-panel-title kv-focus" tabindex="-1">{recordHead.title}</h2>

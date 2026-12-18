@@ -197,7 +197,7 @@ export default class KvellCoverPanel extends LightningElement {
 
     /** The panel, with the fade over its bottom edge while more of the list lies below. */
     get panelClass() {
-        return `panel kv-card kv-surface${this.isSheet ? ' panel_sheet' : ''}${this.more ? ' panel_more' : ''}`;
+        return `assign-panel kv-card kv-surface${this.isSheet ? ' assign-panel_sheet' : ''}${this.more ? ' assign-panel_more' : ''}`;
     }
 
     /** In a phone's full-screen sheet (SHOW-88), not in place on the grid. */

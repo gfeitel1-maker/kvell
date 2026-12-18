@@ -32,11 +32,6 @@
     overflow-wrap: anywhere;
 }
 
-.panel {
-    display: grid;
-    gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
-}
 
 .schedule-head .kv-title {
     flex: 1 1 var(--kv-field-short);

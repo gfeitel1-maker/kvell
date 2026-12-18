@@ -5,12 +5,6 @@
  * skill's one rule: details open in the side panel beside the list). One main button, Create, in a
  * footer at its foot; the preview reads as To send's text does.
  */
-.write {
-    display: grid;
-    gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
-}
-
 .teachers {
     gap: var(--kv-space-2);
 }
@@ -27,15 +21,12 @@
     max-width: 100%;
 }
 
-/* Every teacher, in a box that scrolls on its own so the form stays in reach. */
+/* Every teacher, in the shared inner box (kv-box), scrolling on its own so the form stays in reach. */
 .who {
     display: grid;
     gap: var(--kv-space-1);
     max-height: var(--kv-list-height);
     overflow-y: auto;
-    padding: var(--kv-space-2);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
 }
 
 .chips-label {
@@ -67,9 +58,4 @@
     line-height: var(--kv-leading);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-}
-
-.panel-foot {
-    display: grid;
-    gap: var(--kv-space-1);
 }

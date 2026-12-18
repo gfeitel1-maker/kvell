@@ -80,7 +80,7 @@
                     <c-kvell-write-message lwc:if={writeShown} data={data} today={today} saved={saved}
                         onsave={passWriteSave} ondone={writeDone} onclose={writeClosed}></c-kvell-write-message>
                     <template lwc:if={panel}>
-                        <section class="kv-card kv-surface panel" data-panel="message" aria-label={panel.title}>
+                        <section class="kv-card kv-surface kv-panel-card" data-panel="message" aria-label={panel.title}>
                             <div class="kv-panel-head">
                                 <div class="kv-panel-heading">
                                     <h2 class="kv-panel-title kv-focus" tabindex="-1" data-panel-title>{panel.title}</h2>
@@ -133,7 +133,7 @@
                                 </div>
 
                                 <!-- The panel's actions stay in a footer at its bottom, in view however long the texts are (U9). -->
-                                <div class="panel-foot" data-panel="footer">
+                                <div class="kv-panel-foot" data-panel="footer">
                                     <div class="kv-actions">
                                         <template lwc:if={panel.isEmail}>
                                             <button class="kv-button kv-focus" data-action="send" aria-label={panel.sendName} disabled={panel.sendDisabled} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendOne}>{panel.sendLabel}</button>
