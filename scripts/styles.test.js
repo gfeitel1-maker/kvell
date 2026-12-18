@@ -444,11 +444,13 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
     });
 
     // SHOW-280 (D189): a card that opens something is itself a button or a link, and never a working surface.
-    const opensSomething = (tag) => /^<(button|a\s[^>]*\bhref=)/.test(tag) || /\brole="(button|link)"/.test(tag);
+    const opensSomething = (tag) => /^<button[\s>]/.test(tag) || (/^<a\s/.test(tag) && /\shref=/.test(tag)) || /\srole=(["'])(button|link)\1/.test(tag);
+    // A tag's opening, read past a > inside a quoted attribute ("Rooms > Pre-K").
+    const cardTags = (html) => [...html.matchAll(/<[a-z][\w-]*(?:"[^"]*"|'[^']*'|[^>"'])*>/g)].map((m) => [m[0], /\sclass="([^"]*)"/.exec(m[0])?.[1] ?? '']).filter(([, c]) => /\bkv-card\b/.test(c));
     test('SHOW-280 every card that opens nothing is a working surface (kv-surface); a card that opens something is not, and no card sits inside another', () => {
         for (const file of htmlFiles.filter((f) => !PENDING.bareCards.includes(path.basename(f)))) {
             const html = fs.readFileSync(file, 'utf8');
-            const cards = [...html.matchAll(/<[a-z][\w-]*\s[^>]*class="([^"]*\bkv-card\b[^"]*)"[^>]*>/g)].map((m) => [m[0], m[1]]);
+            const cards = cardTags(html);
             const bare = cards.filter(([tag, c]) => !opensSomething(tag) && !/\bkv-surface\b/.test(c)).map(([, c]) => c);
             expect([path.basename(file), bare]).toEqual([path.basename(file), []]);
             // A card that opens something lifts, so it never carries kv-surface; it takes the keyboard ring.
@@ -497,6 +499,10 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(opensSomething('<button class="kv-card kv-focus">')).toBe(true);
         expect(opensSomething('<a href={url} class="kv-card kv-focus">')).toBe(true);
         expect(opensSomething('<section class="kv-card kv-surface">')).toBe(false);
+        expect(opensSomething(`<div role='button' class="kv-card kv-focus">`)).toBe(true);
+        expect(opensSomething('<div data-href="x" class="kv-card kv-surface">')).toBe(false);
+        expect(opensSomething('<button-like class="kv-card kv-surface">')).toBe(false);
+        expect(cardTags('<section aria-label="Rooms > Pre-K" class="kv-card">').map(([, c]) => c)).toEqual(['kv-card']);
     });
 
     test('shadows are the shared lift and overlay, or a ring drawn inside', () => {
