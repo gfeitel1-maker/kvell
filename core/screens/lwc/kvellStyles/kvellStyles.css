@@ -35,6 +35,8 @@
     --kv-motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
     /* A panel or popover opening, or a room's column widening in place (D79, D80): a little slower. */
     --kv-motion-panel: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* The first setup's box fading away with setup already under it (D190, SETUP-171): slow enough to be seen. */
+    --kv-motion-dissolve: 600ms ease;
     /* Line heights (the skill's Type): titles set tight, long message text set open for reading. */
     --kv-leading-tight: 1.25;
     --kv-leading: 1.45;
@@ -540,7 +542,7 @@ input[type='radio'] {
 /*
  * A list that couldn't load says so where the list would be, in the warning's look, never as quiet as
  * an empty list (History's day, the screen audit's fix 6). A status line saying a failure is the same:
- * kv-status kv-warning, never small grey words (Today, Set up Kvell, the stand-in, To send).
+ * kv-status kv-warning, never small grey words (Today, the first setup, the stand-in, To send).
  */
 .kv-empty.kv-warning {
     color: var(--kv-blue);
@@ -1206,7 +1208,7 @@ input[type='radio'] {
 }
 /*
  * A count beside a title, "Title · N" (the screen audit's fix 10): the same size as the title, regular
- * weight and quiet, the dot in its words. One way on every list head (Today, Rooms, Set up Kvell,
+ * weight and quiet, the dot in its words. One way on every list head (Today, Rooms,
  * History); a pill (kv-count) is only for a tab or the screens list.
  */
 .kv-title-count {

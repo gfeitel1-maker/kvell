@@ -213,13 +213,15 @@ function partLabel(part, data) {
             return verb === 'Changed' ? `Changed ${recordName(part, data)}${onDay(r.date)}` : `${verb} a special day, ${recordName(part, data)}${onDay(r.date)}`;
         }
         case 'center': {
-            // SETUP-106: an item of the first setup marked done on Today: "Marked Rooms done".
+            // SETUP-181: setting up marked finished, "Finished setting up Kvell"; a center that marked
+            // items one by one before D190 still says which.
             const record = part.record ?? {};
             if (Array.isArray(record.setupDone) && Object.keys(record).every((k) => k === 'id' || k === 'setupDone')) {
                 const was = data?.center?.setupDone ?? [];
                 const added = record.setupDone.filter((k) => !was.includes(k));
                 /** @type {Record<string, string>} */
                 const names = { center: 'the center', ageGroups: word('ageGroups', words), rooms: word('rooms', words), teachers: `${word('teachers', words)} and their week` };
+                if (added.length && ['center', 'ageGroups', 'rooms', 'teachers'].every((k) => (record.setupDone ?? []).includes(k))) return 'Finished setting up Kvell';
                 if (added.length) return `Marked ${added.map((k) => names[k] ?? k).join(' and ')} done in setting up Kvell`;
             }
             return "Changed the center's settings";

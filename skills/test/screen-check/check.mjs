@@ -197,7 +197,9 @@ try {
             const steps = size.phone && screen.phone !== undefined ? screen.phone : screen.wide;
             const errorsBefore = pageErrors.length;
             await send('Page.navigate', { url: `${base}${screen.center ? `?center=${screen.center}` : ''}` });
-            const loaded = await js(`for (let i = 0; i < 100 && !deep(document, 'c-kvell-nav').length; i++) await wait(100); return deep(document, 'c-kvell-nav').length > 0;`);
+            // Kvell's frame, or the first setup in its place (SETUP-180).
+            const loaded = await js(`const up = () => deep(document, 'c-kvell-nav').length + deep(document, 'c-kvell-first-setup').length > 0;
+                for (let i = 0; i < 100 && !up(); i++) await wait(100); return up();`);
             if (!loaded) throw new Error(`${where}: the preview didn't load`);
             await sleep(800);
             try {

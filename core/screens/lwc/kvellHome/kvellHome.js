@@ -4,7 +4,6 @@ import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView, sickReason } from 'c/kvellRoundUp';
 import { planText } from 'c/kvellPrintDay';
 import { word } from 'c/kvellWords';
-import { setupUnfinished } from 'c/kvellSetupItems';
 import { onRulesBack } from 'c/kvellRules';
 
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
@@ -39,15 +38,12 @@ export const openApp = {
  * than a few are one row for To send. Today's plan is All rooms or Daily summary, to print, email or
  * text (D111): Email and Text open the admin's own apps with the plan filled in; Kvell sends nothing.
  *
- * While the center is being set up, "Set up Kvell" (kvellSetupItems) heads what needs attention, on a
- * phone too, until its items are marked done (D148, SETUP-104).
- *
  * On a phone (`phone`, SHOW-69) it is one column of what needs the admin now: Record absence (the
  * search being inside Menu there), the rooms under today, the messages, the time-off requests, who is out and updates, each
  * item with its actions right under it, a thumb's height.
  *
  * Inputs: `data` (the rules input with its `range`), `today`, `phone`, `saved` (the answer to a change
- * sent with a token, for the message being sent here, and Set up Kvell's Mark done), `locations`.
+ * sent with a token, for the message being sent here), `locations`.
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
  * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId?, messageId?, recordAbsence?, teacherId? }:
  * a time-off request opens on the Time off screen; "Open in To send"
@@ -73,10 +69,10 @@ export default class KvellHome extends LightningElement {
     input = { data: undefined, today: undefined, chosen: null };
     @api phone = false;
     @api framed = false; // D151: the frame's heading card heads the actions column, holding the day at a glance (SHOW-149)
-    /** @type {unknown} passed on to the message card and Set up Kvell, which read it */
+    /** @type {unknown} passed on to the message card, which reads it */
     @api saved;
     /** @type {unknown[]} */
-    @api locations = []; // every location the admin can open; with several, "Set up Kvell" names this one
+    @api locations = []; // every location the admin can open (the frame passes it to every screen)
     planStatus = '';
     planFailed = ''; // the plan's status while it says a failure (SHOW-190)
     fallback = '';
@@ -265,9 +261,9 @@ export default class KvellHome extends LightningElement {
         return !this.phone;
     }
 
-    /** SHOW-157 (D155): nothing in the middle needs the admin (and Set up Kvell isn't there), said once. */
+    /** SHOW-157 (D155): nothing in the middle needs the admin, said once. */
     get allClear() {
-        return this.view.allClear && !this.settingUp;
+        return this.view.allClear;
     }
 
     /** SHOW-146: the day at a glance, on a wide screen while nothing is picked. */
@@ -355,16 +351,6 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
-     * Set up Kvell's last item was marked done and its card has gone (SETUP-106): said in the actions
-     * column's status line, focus on Today's first heading.
-     * @param {CustomEvent<{ text: string }>} event Set up Kvell's `finished`
-     */
-    setupFinished(event) {
-        this.messageStatus = event.detail.text;
-        this.focusHeading = '*';
-    }
-
-    /**
      * SHOW-147: Record absence opens Time off's Record absence dated today, focus on its teacher field
      * (SHOW-92), the center's own "Sick" reason handed on when its list has one (never shown, D25).
      */
@@ -389,11 +375,6 @@ export default class KvellHome extends LightningElement {
 
     get hasData() {
         return Boolean(this.input.data && this.input.today);
-    }
-
-    /** SETUP-104, SETUP-108: "Set up Kvell" heads the column while setting up the center isn't finished. */
-    get settingUp() {
-        return setupUnfinished(this.input.data);
     }
 
     /**
@@ -625,11 +606,10 @@ export default class KvellHome extends LightningElement {
         if (this.focusHeading) {
             const key = this.focusHeading;
             this.focusHeading = null;
-            // '*': Today's first heading, once Set up Kvell has gone (SETUP-106); a group no longer drawn
-            // (its last message sent, SHOW-157) gives focus to the first heading, or to "Nothing needs you right now."
+            // A group no longer drawn (its last message sent, SHOW-157) gives focus to the first heading, or to "Nothing needs you right now."
             const first = '[data-heading], [data-note="all-clear"]';
             // The template is this component's shadow root, and each is an element that takes focus (the casts).
-            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(key === '*' ? first : `[data-heading="${key}"]`) ?? /** @type {ShadowRoot} */ (this.template).querySelector(first))?.focus();
+            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-heading="${key}"]`) ?? /** @type {ShadowRoot} */ (this.template).querySelector(first))?.focus();
         }
         if (!this.toPrint) return;
         this.toPrint = false;

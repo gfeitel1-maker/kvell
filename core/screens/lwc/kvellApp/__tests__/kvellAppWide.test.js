@@ -13,11 +13,15 @@ function mockWide(wide = true) {
     window.matchMedia = jest.fn((query) => (query.includes('900px') ? narrow : { matches: false, addEventListener: jest.fn(), removeEventListener: jest.fn() }));
 }
 
-function render(data = busy()) {
+async function render(data = busy()) {
     const el = createElement('c-kvell-app', { is: KvellApp });
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
+    // Kvell opens on Coverage (SHOW-240); these start on Today.
+    el.shadowRoot.querySelector('c-kvell-nav')?.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
+    await Promise.resolve();
+    el.shadowRoot.activeElement?.blur(); // as Kvell opens, focus on the page itself
     return el;
 }
 
@@ -33,7 +37,7 @@ afterEach(() => {
 
 describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no title row, the heading card at the top of the right column', () => {
     test('each screen, and a room\'s and a teacher\'s week, has one heading card with its title; the day only where it has one', async () => {
-        const el = render();
+        const el = await render();
         await flush();
         expect([q(el, '.toolbar'), q(el, '.app').className]).toEqual([null, 'app app_wide']);
         const screens = [
@@ -61,7 +65,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
     });
 
     test('the heading card comes first in the page, before the middle, so its title, search, Undo and day links come first when tabbing and reading headings; on Today it is not inside Actions', async () => {
-        const el = render();
+        const el = await render();
         await flush();
         const home = q(el, 'c-kvell-home');
         const homeHead = home.shadowRoot.querySelector('.home > .head');
@@ -94,7 +98,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         const sizes = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function () { return this.className === 'scrollbar-probe' ? outer : 0; });
         const inner = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return this.className === 'scrollbar-probe' ? 14 : 0; });
         try {
-            const el = render();
+            const el = await render();
             await flush();
             expect([q(el, '.scrollbar-probe').getAttribute('aria-hidden'), q(el, '.main').style.getPropertyValue('--kv-scrollbar')]).toEqual(['true', '10px']);
             // Zoomed out, the scrollbar takes less of the page's room: measured again as the window's size changes.
@@ -127,14 +131,15 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
             disconnect() {}
         };
         try {
-            const el = render();
+            const el = await render();
             await flush();
             // The frame's own watch on the heading card.
+            // Once for Coverage, where Kvell opens (SHOW-240), once for Today, then once a screen.
             const frames = () => watched.filter((w) => w.tagName === 'C-KVELL-HEADING');
-            expect([frames().length, q(el, '.main').style.getPropertyValue('--kv-head-height')]).toEqual([1, '121px']);
+            expect([frames().length, q(el, '.main').style.getPropertyValue('--kv-head-height')]).toEqual([2, '121px']);
             go(el, 'rooms');
             await flush();
-            expect(frames().length).toBe(2);
+            expect(frames().length).toBe(3);
         } finally {
             global.ResizeObserver = saved;
         }
@@ -160,7 +165,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
     });
 
     test('while loading or moving to another location the heading card stays, with its notices', async () => {
-        const el = render(null);
+        const el = await render(null);
         await flush();
         expect([q(el, '.loading').textContent, q(el, '.page_wide > .page-head c-kvell-heading').heading, q(el, '.toolbar')]).toEqual(['Loading…', 'Today', null]);
         el.data = busy();
@@ -169,7 +174,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
     });
 
     test('SHOW-67 Ctrl+K goes to the heading card\'s search; focus on a new screen starts on its title there', async () => {
-        const el = render();
+        const el = await render();
         await flush();
         go(el, 'rooms');
         await flush();
@@ -182,7 +187,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
     });
 
     test('900px and narrower the title row comes back over the screen, the heading card goes', async () => {
-        const el = render();
+        const el = await render();
         await flush();
         narrow.listeners.forEach((fn) => fn({ matches: true }));
         await flush();
@@ -192,7 +197,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
     });
 
     test('SHOW-146 on Today the day at a glance is in the heading card, one line leading to Coverage today (D155)', async () => {
-        const el = render();
+        const el = await render();
         await flush();
         const head = q(el, 'c-kvell-heading');
         expect([head.lines.map((l) => l.key), q(el, 'c-kvell-home').framed]).toEqual([['rooms'], true]);
@@ -203,7 +208,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
     });
 
     test('SHOW-136 the heading card\'s location choice is the frame\'s', async () => {
-        const el = render();
+        const el = await render();
         el.locations = [{ id: 'l1', name: 'North' }, { id: 'l2', name: 'South' }];
         el.location = 'l1';
         await flush();
@@ -219,7 +224,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
 
 describe('SHOW-154 Coverage: the view switch alone in a card, the day\'s links and Print day in the heading card, nothing else in the right column', () => {
     test('no day at a glance under the heading card (D155): the grid and Today say its counts, and the grid takes the width', async () => {
-        const el = render();
+        const el = await render();
         await flush();
         go(el, 'day');
         await flush();
@@ -236,7 +241,7 @@ describe('SHOW-154 Coverage: the view switch alone in a card, the day\'s links a
 
 describe('SHOW-65 ROOMS-15 TEACH-3 D155 the screen\'s one search narrows Rooms and Teachers, and starts empty on every screen shown', () => {
     test('what the heading card\'s search holds is handed to Rooms; another screen shown empties it', async () => {
-        const el = render();
+        const el = await render();
         await flush();
         go(el, 'rooms');
         await flush();

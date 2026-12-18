@@ -59,7 +59,7 @@ export interface Center {
     leadRequired?: boolean;
     /** The center's own absence reasons, for Record absence (screens only; the rules don't read them). */
     absenceReasons?: unknown[];
-    /** The first setup's items marked done, by key (SETUP-106; screens only; the rules don't read them). */
+    /** The first setup's items marked done, by key (SETUP-181; screens only; the rules don't read them). */
     setupDone?: string[];
     /** How the center sends messages to teachers, and the one used when a teacher's own isn't set up (D29, R19; screens only). */
     channels?: string[];

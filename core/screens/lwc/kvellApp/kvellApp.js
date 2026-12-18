@@ -13,6 +13,8 @@ import { weekLabel, fullDate, monthYear, addDays, weekdayOf, shortDate } from 'c
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, chooseTakeOut, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
+import { setupUnfinished } from 'c/kvellFirstSetup';
+
 import { SCREENS, screenOf, labelOf, targetOf } from './screens';
 
 let tokens = 0; // each change's own token (a cover added or removed, an Undo), so only the answer to it says whether it saved
@@ -95,7 +97,7 @@ function onThePage() {
 export default class KvellApp extends LightningElement {
     // target: the navigation fields the screen shown takes (screens.js), e.g. { roomId, ageGroupId } on Rooms.
     /** @type {State} */
-    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, target: {} };
+    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'day', view: 'rooms', focusRoom: null, target: {} };
     /** @type {ReturnType<typeof heldDay>['plan'] | undefined} */
     plan;
     /** @type {Panel['options']} */
@@ -488,7 +490,7 @@ export default class KvellApp extends LightningElement {
         const label = this.locations.find((l) => l.id === id)?.name ?? '';
         if (id === this.location && this.isOverview) {
             this.locationsOpen = false;
-            this.show({ screen: 'home' });
+            this.show({ screen: 'day' }); // where Kvell opens (SHOW-240)
             return;
         }
         if (id === this.location || this.mustStay(`location:${id}`, label)) {
@@ -527,12 +529,12 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
-     * One chosen there: shown on Today, as from the list.
+     * One chosen there: shown on Coverage, where Kvell opens (SHOW-240), as from the list.
      * @param {CustomEvent<{ id: Id }>} event
      */
     openLocation(event) {
         const { id } = event.detail;
-        if (id === this.location) this.show({ screen: 'home' });
+        if (id === this.location) this.show({ screen: 'day' });
         else this.dispatchEvent(new CustomEvent('switchlocation', { detail: { id } }));
     }
 
@@ -1343,7 +1345,30 @@ export default class KvellApp extends LightningElement {
      * @param {CustomEvent<{ change: unknown }>} event
      */
     passSave(event) {
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: event.detail.change } }));
+        const change = /** @type {Record<string, unknown> | null | undefined} */ (event.detail.change);
+        // MSG-60 (D185): nothing done while the center is being set up drafts a message to a teacher.
+        const quiet = change && typeof change === 'object' && setupUnfinished(this.state.data);
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: quiet ? { ...change, firstSetup: true } : change } }));
+    }
+
+    // ---------- the first setup (D190, SETUP-170 to SETUP-180) ----------
+
+    setupAside = false; // "Open a Kvell file" from the box: Setup's Back up or move shows instead, for this tab
+
+    /** Until the center is set up, the first setup takes the place of every screen (SETUP-172). */
+    get settingUp() {
+        return !this.setupAside && !this.leaving && setupUnfinished(this.state.data);
+    }
+
+    /** The box's "Open a Kvell file": Setup's Back up or move (FILE-9). */
+    openKvellFile() {
+        this.setupAside = true;
+        this.show({ screen: 'setup', startSection: 'file' });
+    }
+
+    /** Setting up finished: Kvell opens on Coverage (SHOW-240). */
+    setupFinished() {
+        this.show({ screen: 'day' });
     }
 
     /**
@@ -1527,6 +1552,8 @@ export default class KvellApp extends LightningElement {
     }
 
     renderedCallback() {
+        // The first setup is all there is until the center is set up (SETUP-180): nothing of the frame is drawn.
+        if (this.settingUp) return;
         // Words a screen left as it went (a Send it didn't make): said in the frame (SHOW-134).
         // Not on the way to another location: the frame there says them.
         const notes = this.leaving ? [] : takeFrameNotes();

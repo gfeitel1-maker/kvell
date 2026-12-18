@@ -41,6 +41,19 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
  */
 const PLACES = { setup: 'import:setup' };
 
+/**
+ * The template workbook, made here (no file is kept anywhere), saved by the browser as a download
+ * (IMPORT-4); the first setup's box offers it too (SETUP-170).
+ * @param {Record<string, string> | undefined} words the center's words
+ */
+export function downloadTemplate(words) {
+    const bytes = writeWorkbook(templateSheets(words));
+    const link = document.createElement('a');
+    link.href = `data:${XLSX};base64,${toBase64(bytes)}`;
+    link.download = 'Kvell import template.xlsx';
+    link.click();
+}
+
 /** Every held review gone (a test's fresh start). */
 export function forgetHeldImports() {
     Object.values(PLACES).forEach(letGo);
@@ -61,12 +74,14 @@ export function forgetHeldImports() {
  *
  * Inputs: `data` (the rules input), `today`, `saved` { token, ok, error }, and `from`: the first day of a
  * new school year, when one is being prepared (IMPORT-39, D153), from which every usual block it
- * changes takes effect instead of today.
+ * changes takes effect instead of today; `waitForCenter` (the first setup's, SETUP-178): Save waits
+ * while the location has no center yet.
  * Events: `save` { change: { type: 'saveRecords', changes, token, firstSetup? } }; `imported` once a save ends.
  */
 export default class KvellImport extends LightningElement {
     /** @type {DateText | undefined} */
     @api today;
+    @api waitForCenter = false;
     /** @type {DateText} */
     _from = '';
     quiet = false; // this import's changes draft no messages: decided when Save is pressed
@@ -208,11 +223,7 @@ export default class KvellImport extends LightningElement {
 
     /** The template workbook, made here (no file is kept anywhere), saved by the browser as a download. */
     downloadTemplate() {
-        const bytes = writeWorkbook(templateSheets(this.words));
-        const link = document.createElement('a');
-        link.href = `data:${XLSX};base64,${toBase64(bytes)}`;
-        link.download = 'Kvell import template.xlsx';
-        link.click();
+        downloadTemplate(this.words);
         this.status = 'The template is downloading.';
     }
 
@@ -224,9 +235,18 @@ export default class KvellImport extends LightningElement {
     }
 
     /** @param {{ target: HTMLInputElement }} event the file input's change */
-    async readFiles(event) {
+    readFiles(event) {
         const chosen = [...(event.target.files ?? [])];
         event.target.value = '';
+        return this.read(chosen);
+    }
+
+    /**
+     * Files chosen elsewhere (the first setup's box, SETUP-178), read as if chosen here.
+     * @param {File[]} chosen
+     */
+    @api
+    async read(chosen) {
         if (!chosen.length) return;
         this.stage = 'reading';
         this.status = `Reading ${chosen.map((f) => f.name).join(', ')}…`;
@@ -379,14 +399,21 @@ export default class KvellImport extends LightningElement {
     }
 
     get saveDisabled() {
-        return !this.plan || this.plan.unanswered > 0 || this.plan.toSave === 0 ? 'true' : null;
+        return !this.plan || this.plan.unanswered > 0 || this.plan.toSave === 0 || this.centerMissing ? 'true' : null;
     }
 
     get saveHint() {
         if (!this.plan) return '';
         if (this.plan.unanswered) return `Answer the ${this.plan.unanswered === 1 ? 'question' : `${this.plan.unanswered} questions`} above first.`;
         if (!this.plan.toSave) return 'There is nothing to add or change.';
+        // HIST-22: nothing saves before the center does, so the import says so before, never at the end (SETUP-178).
+        if (this.centerMissing) return 'Save your center first.';
         return 'Not saved yet';
+    }
+
+    /** SETUP-178: in the first setup, nothing saves before the center does (HIST-22). */
+    get centerMissing() {
+        return this.waitForCenter && !this.source?.center?.id;
     }
 
     /** Whether saving now would be quiet: while the center has no rooms or no teachers (IMPORT-32). */

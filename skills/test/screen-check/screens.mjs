@@ -4,13 +4,15 @@
 // top picture when the page's own top would only repeat another screen's. A long page is taken at its top,
 // middle and bottom; the names say which. Where a panel opens over the page and scrolls by itself (a
 // person's card on a phone), that panel is what is scrolled.
-const eden = `const r = sr('c-kvell-home'); [...r.querySelectorAll('button[data-id]')].find((b) => b.textContent.includes('Eden Cedarline')).click(); await settle();`;
-const edenPhone = `const r = sr('c-kvell-home'); [...r.querySelectorAll('[data-item]')].find((d) => d.textContent.includes('Eden Cedarline')).querySelector('[data-action=stand-in]').click(); await settle();`;
+// Kvell opens on Coverage (SHOW-240): Today is chosen first.
+const today = `nav('Today'); await settle();`;
+const eden = `${today} const r = sr('c-kvell-home'); [...r.querySelectorAll('button[data-id]')].find((b) => b.textContent.includes('Eden Cedarline')).click(); await settle();`;
+const edenPhone = `${today} const r = sr('c-kvell-home'); [...r.querySelectorAll('[data-item]')].find((d) => d.textContent.includes('Eden Cedarline')).querySelector('[data-action=stand-in]').click(); await settle();`;
 // Every group of the stand-in list opened: the longest it gets.
 const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;
 
 export const SCREENS = [
-    { name: 'today', wide: '', phone: '' },
+    { name: 'today', wide: today, phone: today },
     // SHOW-161: the stand-in list, every group open; on a phone its top picture starts at the list.
     { name: 'today-stand-in', wide: `${eden} ${allOfThem}`, phone: `${edenPhone} ${allOfThem}`,
         phoneTop: `return Math.round(sr('c-kvell-stand-in').querySelector('h3').getBoundingClientRect().top + scrollY - 100);` },
@@ -26,6 +28,9 @@ export const SCREENS = [
     { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();` },
     { name: 'time-off', wide: `nav('Time off'); await settle();` },
     { name: 'to-send', wide: `nav('To send'); await settle();` },
+    // SETUP-170, SETUP-172: a new Kvell opens on the box; "Start by hand" leaves the four cards, the center's open.
+    { name: 'first-setup', center: 'empty', wide: '' },
+    { name: 'first-setup-cards', center: 'empty', wide: `clickText('c-kvell-first-setup', /^Start by hand/); await settle();` },
     { name: 'setup', wide: `nav('Setup'); await settle();` },
     // With its first day chosen, so who returns shows (SHOW-162).
     { name: 'setup-new-year', wide: `nav('Setup'); await settle(); clickText('c-kvell-setup', /^New school year/); await settle();

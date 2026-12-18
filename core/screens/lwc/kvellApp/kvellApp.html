@@ -1,5 +1,7 @@
 <template>
-    <div class={appClass}>
+    <!-- SETUP-170 to SETUP-180 (D190): until the center is set up, the first setup in place of every screen. -->
+    <c-kvell-first-setup lwc:if={settingUp} data={data} today={today} saved={saved} locations={locations} location={location} onsave={passSave} onopenfile={openKvellFile} onlocation={pickLocation} onfinished={setupFinished}></c-kvell-first-setup>
+    <div lwc:else class={appClass}>
         <!-- The list of screens: on the left, or on a phone a full-screen menu with the search above it (SHOW-68). -->
         <div class={sideClass} role={menuRole} aria-modal={menuModal} aria-labelledby={menuLabelledBy} onkeydown={menuKey}>
             <div lwc:if={menuOpen} class="menu-head">

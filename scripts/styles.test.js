@@ -388,7 +388,6 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(fs.readFileSync(SHARED, 'utf8')).toMatch(/\n\.kv-title-count \{\s*font-weight: 400;\s*color: var\(--kv-muted\);/);
         const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
         expect(html('kvellHome').match(/class="kv-title-count"/g)).toHaveLength(2);
-        expect(html('kvellSetupItems')).toMatch(/Set up Kvell <span class="kv-title-count" aria-hidden="true">· \{countText\}<\/span>/);
         expect(html('kvellHistory')).toMatch(/class="kv-title-count"> · \{countLabel\}/);
         expect(html('kvellRooms').match(/<span class="kv-title-count">· \{(group|summary)\.count\}<\/span>/g)).toHaveLength(2);
         // No title in any screen writes its count in the title's own look ("Rooms · 4" all bold).
@@ -422,7 +421,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         const afterHead = [...html('kvellLeave').matchAll(/kv-panel-close[^>]*>[^<]*<\/button>\s*<\/div>\s*<(ul|p) lwc:if=\{(\w+)\.(hasErrors|hasError)\} class="([^"]*)"/g)].map((m) => [m[2], m[4]]);
         expect(afterHead).toEqual([['addView', 'kv-error kv-error-summary'], ['detail', 'errors kv-error-summary'], ['formView', 'errors kv-error-summary']]);
         // A failure in a status line: the warning's look, by each screen's status class.
-        for (const c of ['kvellHome', 'kvellSetupItems', 'kvellStandIn', 'kvellToSend']) {
+        for (const c of ['kvellHome', 'kvellFirstSetup', 'kvellStandIn', 'kvellToSend']) {
             const js = fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8');
             expect([c, js.includes("'kv-status kv-warning'")]).toEqual([c, true]);
         }

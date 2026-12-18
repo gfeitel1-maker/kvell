@@ -19,8 +19,9 @@ What it takes is listed in `screens.mjs`:
 - Teachers with a person open
 - Time off and To send
 - Setup, and Setup's New school year
+- The first setup in the empty center: its box, and its four cards after "Start by hand"
 
-All of them are taken with the demo center (the split-shift one with the split-shift center) at three sizes:
+All of them are taken with the demo center (the split-shift one with the split-shift center, the first setup with the empty one), Today chosen first since Kvell opens on Coverage, at three sizes:
 - 1440 by 900 (a computer);
 - 1280 by 720 (a short laptop);
 - 375 by 812 (a phone).
