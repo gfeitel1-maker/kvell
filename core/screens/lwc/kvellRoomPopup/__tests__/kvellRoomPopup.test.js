@@ -224,10 +224,16 @@ describe('SHOW-210 dragging a card onto a gap, with a mouse or a finger', () => 
             await flush();
             expect(placed.mock.calls[0][0].detail).toEqual({ teacherId: 't-cara', times: [{ start: '09:00', end: '10:00' }] });
             expect($(el, '.card_ghost')).toBeNull();
-            // The click a browser sends after the drag doesn't pick the card.
-            card.click();
+            // Placed, Search is cleared, so the card is gone before the browser's click after the drag; the
+            // next real tap on a card is a tap.
+            expect($(el, 'button.card')).toBeNull();
+            await type(el, 'cara');
+            const next = $(el, 'button.card');
+            pointer('pointerdown', next, { x: 30, y: 410, kind });
+            pointer('pointerup', next, { x: 30, y: 410, kind });
+            next.click();
             await flush();
-            expect(card.getAttribute('aria-pressed')).toBe('false');
+            expect(next.getAttribute('aria-pressed')).toBe('true');
         });
     }
 
@@ -247,9 +253,43 @@ describe('SHOW-210 dragging a card onto a gap, with a mouse or a finger', () => 
         pointer('pointermove', card, { x: 300, y: 110 });
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         pointer('pointerup', card, { x: 300, y: 110 });
+        // The click after letting go of a drag Escape ended doesn't pick the card.
+        card.click();
         await flush();
         expect(placed).not.toHaveBeenCalled();
-        expect($(el, '.card_ghost')).toBeNull();
+        expect([$(el, '.card_ghost'), card.getAttribute('aria-pressed')]).toEqual([null, 'false']);
+        // The browser taking the pointer back over a gap places nobody either.
+        pointer('pointerdown', card, { x: 30, y: 410 });
+        pointer('pointermove', card, { x: 300, y: 110 });
+        pointer('pointercancel', card, { x: 300, y: 110 });
+        await flush();
+        expect(placed).not.toHaveBeenCalled();
+    });
+
+    test('SHOW-210 only a gap in view counts: not one scrolled under the names or out of the day shown', async () => {
+        const el = render();
+        await flush();
+        await type(el, 'cara');
+        const card = $(el, 'button.card');
+        at(card, 20, 400, 150, 48);
+        at($(el, '.clock'), 0, 50, 700, 200);
+        // The first gap scrolled sideways under the names (the first 140px), the second in view.
+        const [hidden, shown] = all(el, 'button.gap');
+        at(hidden, 60, 100, 72, 36);
+        at(shown, 400, 100, 72, 36);
+        const placed = jest.fn();
+        el.addEventListener('place', placed);
+        pointer('pointerdown', card, { x: 30, y: 410 });
+        pointer('pointermove', card, { x: 80, y: 110 });
+        pointer('pointerup', card, { x: 80, y: 110 });
+        await flush();
+        expect(placed).not.toHaveBeenCalled();
+        pointer('pointerdown', card, { x: 30, y: 410 });
+        pointer('pointermove', card, { x: 420, y: 110 });
+        pointer('pointerup', card, { x: 420, y: 110 });
+        // Placed on the 12:30 gap (for the times Cara can give of it).
+        expect(placed).toHaveBeenCalledTimes(1);
+        expect(placed.mock.calls[0][0].detail.times.every((x) => x.start >= '12:30' && x.end <= '13:30')).toBe(true);
     });
 });
 
@@ -308,8 +348,14 @@ describe('D191 the pop-up on a computer: readable gaps, a line that keeps its pl
         await flush();
         $(el, '[data-action="put-in"]').click();
         await flush();
-        // Moved on to 12:30, and the search is cleared for the next person.
-        expect([$(el, '.popup-sub span').textContent, $(el, 'input.search').value, all(el, 'button.gap').map((g) => g.getAttribute('aria-pressed'))]).toEqual(['12:30 PM to 1:30 PM', '', ['false', 'true']]);
+        // Until the save comes back the 9:00 gap is still short, so it stays on it; Search is cleared.
+        expect([$(el, '.popup-sub span').textContent, $(el, 'input.search').value]).toEqual(['9:00 AM to 10:00 AM', '']);
+        // Saved and reloaded: 9:00 is covered, so it moves on to 12:30.
+        const data = center({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] });
+        el.data = data;
+        el.plan = planDay(data, MONDAY);
+        await flush();
+        expect([$(el, '.popup-sub span').textContent, $(el, 'input.search').value, all(el, 'button.gap').map((g) => g.getAttribute('aria-pressed'))]).toEqual(['12:30 PM to 1:30 PM', '', ['true']]);
         el.said = 'Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM.';
         el.also = { label: 'Also cover Pre-K with Cara Float', rows: [{ key: '12:30', start: '12:30', end: '13:30', label: 'Also cover Pre-K 12:30 PM to 1:30 PM with Cara Float' }], allLabel: null };
         await flush();
@@ -333,5 +379,26 @@ describe('D191 the pop-up on a computer: readable gaps, a line that keeps its pl
         expect(ghost.style.transform).toBe('translate(288px, 18px)');
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         expect($(el, '.card_ghost')).toBeNull();
+    });
+});
+
+describe('D191 moving on, and what a stretch first chosen keeps', () => {
+    test('SHOW-207 a stretch with no lead (R13a) is a gap too, so there is somewhere to put a lead', async () => {
+        const data = center();
+        const plan = planDay(data, MONDAY);
+        const noLead = { ...plan, rooms: plan.rooms.map((r) => (r.roomId === 'r-pre' ? { ...r, under: [], noLead: [{ start: '15:00', end: '16:00' }] } : r)) };
+        const el = render(data, { roomId: 'r-pre', start: '15:00', end: '16:00' }, { plan: noLead });
+        await flush();
+        expect(all(el, 'button.gap').map((g) => g.title)).toEqual(['3:00 PM to 4:00 PM']);
+    });
+
+    test('ACT-61 the mark over the stretch first chosen shows only while the pop-up is on it; moved on, "It\'s fine" is offered for the gap', async () => {
+        const fine = { overrideId: 'o1', roomId: 'r-pre', date: MONDAY, start: '11:00', end: '12:00', note: '', by: 'Dana' };
+        const el = render(center(), { roomId: 'r-pre', start: '09:00', end: '10:00', fine });
+        await flush();
+        expect([$(el, '[data-fine]') !== null, $(el, '[data-action="mark-fine"]')]).toEqual([true, null]);
+        all(el, 'button.gap')[1].click();
+        await flush();
+        expect([$(el, '[data-fine]'), $(el, '[data-action="mark-fine"]') !== null]).toEqual([null, true]);
     });
 });

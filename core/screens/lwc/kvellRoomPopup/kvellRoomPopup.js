@@ -51,7 +51,7 @@ import { lengthOf } from 'c/kvellFieldErrors';
  * @typedef {{ key: string, bars: GapBar[] }} GapRow
  * @typedef {{ teacherId: Id, key: string, name: string, fact: string, available: string, className: string, pressed: string, ariaLabel: string }} Card
  * @typedef {{ id: Id, name?: string, start: TimeText, end: TimeText, standIn?: string }} PopupCover
- * @typedef {{ teacherId: Id, x: number, y: number, height: number, moved: boolean, pointerId: number, rects: { key: string, rect: DOMRect }[], ghost: HTMLElement | null }} Drag
+ * @typedef {{ teacherId: Id, x: number, y: number, height: number, moved: boolean, pointerId: number, rects: { key: string, rect: DOMRect }[], view: { left: number, right: number, top: number, bottom: number } | null, ghost: HTMLElement | null }} Drag
  */
 
 const PX_PER_MINUTE = 160 / 60; // the pop-up's clock across: 160px an hour, so a half hour's time fits its block
@@ -202,7 +202,7 @@ export default class KvellRoomPopup extends LightningElement {
     fineError = '';
     askingFine = false; // Remove the mark is being asked about
     /** @type {TimeText | null} */
-    after = null; // once someone is placed: the end of that gap, so the room's next short time comes next
+    after = null; // once someone is placed: the start of that gap, so the room's next short time comes next (that one again while still short)
 
     connectedCallback() {
         this.onKey = (/** @type {KeyboardEvent} */ event) => this.key(event);
@@ -393,8 +393,13 @@ export default class KvellRoomPopup extends LightningElement {
     }
 
     /** The gaps: the room's stretches under, each with how many it is short. */
+    /** The gaps: the room's stretches under, each with how many it is short, and any with no lead (R13a), in time order. */
     get gaps() {
-        return (this.placed?.under ?? []).map((u) => ({ key: `${u.start}-${u.end}`, start: u.start, end: u.end, short: u.short }));
+        const under = (this.placed?.under ?? []).map((u) => ({ key: `${u.start}-${u.end}`, start: u.start, end: u.end, short: u.short }));
+        const noLead = (this.placed?.noLead ?? [])
+            .filter((n) => !under.some((u) => u.start < n.end && u.end > n.start))
+            .map((n) => ({ key: `${n.start}-${n.end}`, start: n.start, end: n.end, short: 1 }));
+        return [...under, ...noLead].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
     }
 
     /**
@@ -532,8 +537,9 @@ export default class KvellRoomPopup extends LightningElement {
 
     // ---------- marking the room fine (D92, ACT-60, ACT-61) ----------
 
+    /** The mark over the stretch first chosen, while the pop-up is still on it (not moved on to another gap). */
     get fine() {
-        return this.request?.fine ?? null;
+        return this.after || this.chosenGap ? null : this.request?.fine ?? null;
     }
 
     /** "Marked fine by Dana until 10:15 AM." */
@@ -741,10 +747,13 @@ export default class KvellRoomPopup extends LightningElement {
     /** @param {{ currentTarget: { dataset: { start: TimeText, end: TimeText } } }} event */
     alsoCover(event) {
         const { start, end } = event.currentTarget.dataset;
+        // The button pressed goes once sent: focus to the next one offered, else Search (SHOW-24).
+        this.focusNext = `[data-action="also"]:not([data-start="${start}"])`;
         this.dispatchEvent(new CustomEvent('also', { detail: { start, end } }));
     }
 
     alsoCoverAll() {
+        this.focusNext = 'input.search';
         this.dispatchEvent(new CustomEvent('alsoall'));
     }
 
@@ -810,8 +819,10 @@ export default class KvellRoomPopup extends LightningElement {
         this.over = null;
         // It stays open and moves on to the room's next short time once this one is saved (D191, option A).
         this.chosenGap = null;
-        this.after = gap.end;
+        this.after = gap.start;
         this.search = '';
+        // What was pressed goes once placed: focus to Search, for the next person (SHOW-24).
+        this.focusNext = 'input.search';
         this.dispatchEvent(new CustomEvent('place', { detail: { teacherId, times } }));
     }
 
@@ -824,6 +835,8 @@ export default class KvellRoomPopup extends LightningElement {
         if (event.key !== 'Escape') return;
         // Escape lets go of a card being dragged, then of one picked, then closes.
         if (this.drag) {
+            // The click that follows letting go is not a tap.
+            if (this.drag.moved) this.dragged = true;
             this.endDrag();
             return;
         }
@@ -849,10 +862,15 @@ export default class KvellRoomPopup extends LightningElement {
      */
     pressCard(event) {
         if (event.button !== 0 && event.pointerType === 'mouse') return;
+        // A drop that took its card away leaves the click that follows it nowhere to land: a new press starts afresh.
+        this.dragged = false;
         const card = event.currentTarget;
         const rects = [...this.root.querySelectorAll('[data-gap]')].map((el) => ({ key: /** @type {HTMLElement} */ (el).dataset['key'] ?? '', rect: el.getBoundingClientRect() }));
         const at = card.getBoundingClientRect();
-        this.drag = { teacherId: card.dataset['teacherId'] ?? '', x: event.clientX, y: event.clientY, height: at.height, moved: false, pointerId: event.pointerId, rects, ghost: null };
+        // Only the part of the day in view counts: not under the names, not scrolled out of sight.
+        const clockRect = /** @type {HTMLElement | null} */ (this.root.querySelector('.clock'))?.getBoundingClientRect();
+        const view = clockRect && clockRect.width > 0 ? { left: clockRect.left + LABEL_PX, right: clockRect.right, top: clockRect.top, bottom: clockRect.bottom } : null;
+        this.drag = { teacherId: card.dataset['teacherId'] ?? '', x: event.clientX, y: event.clientY, height: at.height, moved: false, pointerId: event.pointerId, rects, view, ghost: null };
         card.setPointerCapture?.(event.pointerId);
     }
 
@@ -874,7 +892,9 @@ export default class KvellRoomPopup extends LightningElement {
         }
         // The copy rides above the pointer, so the gap under it and the lines saying what placing does stay in view.
         if (drag.ghost) drag.ghost.style.transform = `translate(${event.clientX - GHOST_GAP_PX}px, ${event.clientY - drag.height - GHOST_GAP_PX}px)`;
-        const hit = drag.rects.find(({ rect: r }) => event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom);
+        const v = drag.view;
+        const inView = !v || (event.clientX >= v.left && event.clientX <= v.right && event.clientY >= v.top && event.clientY <= v.bottom);
+        const hit = inView && drag.rects.find(({ rect: r }) => event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom);
         const next = hit ? { teacherId: drag.teacherId, gapKey: hit.key } : null;
         if (next?.gapKey !== this.over?.gapKey) this.over = next;
     }
@@ -890,6 +910,12 @@ export default class KvellRoomPopup extends LightningElement {
         // The click that follows a drag is not a tap.
         this.dragged = true;
         if (over) this.place(over.teacherId, over.gapKey);
+    }
+
+    /** The browser took the pointer back (a scroll, a system gesture): nobody is placed. */
+    cancelCard() {
+        if (this.drag?.moved) this.dragged = true;
+        this.endDrag();
     }
 
     endDrag() {

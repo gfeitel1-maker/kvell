@@ -736,7 +736,8 @@ export default class KvellApp extends LightningElement {
         // Pressed only with Also cover offered (waysOn), over the records held, so the session holds its also (the casts).
         const { session, changes } = chooseAlso(/** @type {Session & { also: NonNullable<Session['also']> }} */ (this.cover), { data: /** @type {Records} */ (this.state.data), times, newToken: () => `cover-${++tokens}` });
         this.cover = session;
-        this.focusNext = { also: /** @type {NonNullable<Session['also']>} */ (session.also).roomId };
+        // With the room's pop-up open, it keeps focus itself; the board behind it is out of reach.
+        if (!this.hasPanel) this.focusNext = { also: /** @type {NonNullable<Session['also']>} */ (session.also).roomId };
         for (const change of changes) this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
     }
 

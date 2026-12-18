@@ -34,12 +34,19 @@ function saves(el) {
     return sent;
 }
 
-/** The room's pop-up on Toddlers for the time given, with Cara placed; returns the change sent. */
-async function chooseCara(el, sent, start, end) {
+/**
+ * The room's pop-up on Toddlers for the time given, with Cara placed; returns the change sent. The pop-up
+ * stays open once someone is placed (SHOW-209); `close` closes it, for what the board offers behind it.
+ */
+async function chooseCara(el, sent, start, end, close = true) {
     view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-tod', start, end } }));
     await flush();
     placeIn(q(el, 'c-kvell-room-popup'), 't-cara');
     await flush();
+    if (close) {
+        q(el, 'c-kvell-room-popup').dispatchEvent(new CustomEvent('close'));
+        await flush();
+    }
     return sent.at(-1);
 }
 
@@ -50,6 +57,30 @@ afterEach(() => {
 });
 
 describe('ACT-65 after a cover saves, the same teacher for the room\'s other times under', () => {
+    test('ACT-65 SHOW-209 SHOW-24 in the room\'s pop-up, still open: offered there, saved from there, focus kept in it', async () => {
+        const data = center(['09:00', '10:00'], ['11:00', '11:30'], ['15:00', '16:00']);
+        const el = await renderDay(data);
+        const sent = saves(el);
+        const first = await chooseCara(el, sent, '09:00', '10:00', false);
+        const popup = q(el, 'c-kvell-room-popup');
+        const inside = (s) => popup.shadowRoot.querySelector(s);
+        // Placed: focus is on its Search, for the next person.
+        expect(popup.shadowRoot.activeElement).toBe(inside('input.search'));
+        el.data = { ...data, covers: [cover('c1', '09:00', '10:00')] };
+        el.saved = { token: first.token, ok: true, error: null };
+        await flush();
+        expect(inside('.preview-idle').textContent).toBe('Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM.');
+        const here = () => [...popup.shadowRoot.querySelectorAll('.preview [data-action^="also"]')].map((b) => b.textContent);
+        expect(here()).toEqual(['Also cover Toddlers 11:00 AM to 11:30 AM with Cara Float', 'Also cover Toddlers 3:00 PM to 4:00 PM with Cara Float', 'Cover all 2 with Cara Float']);
+        inside('[data-action="also"][data-start="11:00"]').click();
+        await flush();
+        const again = sent.at(-1);
+        expect([again.type, again.cover.start, again.cover.end]).toEqual(['addCover', '11:00', '11:30']);
+        // Sent, so no longer offered; focus moves on to what is left, in the pop-up.
+        expect(here()).toEqual(['Also cover Toddlers 3:00 PM to 4:00 PM with Cara Float']);
+        expect(popup.shadowRoot.activeElement).toBe(inside('[data-action="also"][data-start="15:00"]'));
+    });
+
     test('ACT-65 offered only once the cover saved, for the times the facts show them free; one click saves it through the door like any cover', async () => {
         const data = center(['09:00', '10:00'], ['15:00', '16:00']);
         const el = await renderDay(data);
@@ -63,9 +94,6 @@ describe('ACT-65 after a cover saves, the same teacher for the room\'s other tim
         const group = q(el, '.also');
         expect([group.getAttribute('role'), group.getAttribute('aria-label'), offers(el)]).toEqual(['group', 'Also cover Toddlers with Cara Float', ['Also cover Toddlers 3:00 PM to 4:00 PM with Cara Float']]);
         expect(q(el, '[data-action="also-all"]')).toBeNull();
-        // The room's pop-up, still open (SHOW-209), says it and offers the same, and its button saves the same.
-        const popup = q(el, 'c-kvell-room-popup');
-        expect([popup.said, popup.also.rows.map((r) => r.label)]).toEqual(['Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM.', ['Also cover Toddlers 3:00 PM to 4:00 PM with Cara Float']]);
         q(el, '[data-action="also"]').click();
         await flush();
         const again = sent.at(-1);
