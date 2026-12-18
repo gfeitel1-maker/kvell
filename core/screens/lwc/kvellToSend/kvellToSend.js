@@ -1113,7 +1113,8 @@ export default class KvellToSend extends LightningElement {
             this.openMessage(id);
             // What leaving the one open said (a Send that never went, MSG-42) stays, before why this can't go.
             const note = this.status;
-            this.status = [note, m.changedSinceEdit ? this.chooseFirstText : this.route(m).problem].filter(Boolean).join(' ');
+            // Not sent again, and why: a failure, in the warning's look (SHOW-190).
+            this.fail([note, m.changedSinceEdit ? this.chooseFirstText : this.route(m).problem].filter(Boolean).join(' '));
             return;
         }
         this.send([id], `Sending the ${word('message', this.words)} to ${this.nameOf(m)} again…`);

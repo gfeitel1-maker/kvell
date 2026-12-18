@@ -729,6 +729,7 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
         expect(sent()).toMatchObject([{ type: 'saveRecord', kind: 'message', record: { id: 'm6', body: 'Hi Dov, my words' } }]);
         await click(el, '.history-row .retry[data-id="m8"]');
         expect(text($('.status'))).toBe("The message to Dov Test wasn't sent because it was still saving. Please send it again. Ben Sample has no email address.");
+        expect([...$('.status').classList].sort()).toEqual(['kv-status', 'kv-warning', 'status']);
         expect(sent()).toHaveLength(1);
     });
 
