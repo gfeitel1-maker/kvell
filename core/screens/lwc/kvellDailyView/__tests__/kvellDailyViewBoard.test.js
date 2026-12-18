@@ -27,17 +27,19 @@ afterEach(() => {
 });
 
 describe('SHOW-200 one board: rooms under their age groups, frozen names and times, opening on now', () => {
-    test('SHOW-200 the rooms are gathered under their age groups, each named once over its rooms, as the Rooms screen gathers them', () => {
+    test('SHOW-200 the rooms keep the center\'s order, each run of rooms sharing their age groups named once over them', () => {
         const input = smallCenter();
-        // A third room for toddlers, after Pre-K in the center's order: it joins the Toddlers group.
-        input.rooms = [...input.rooms, { id: 'r-rob', name: 'Robins', displayOrder: 3, active: true, childCount: 0, ageGroupIds: ['tod'] }];
+        // Two more toddler rooms: Robins right after Toddlers, and Wrens after Pre-K in the center's order.
+        input.rooms = [...input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, displayOrder: 3 } : r)),
+            { id: 'r-rob', name: 'Robins', displayOrder: 2, active: true, childCount: 0, ageGroupIds: ['tod'] },
+            { id: 'r-wren', name: 'Wrens', displayOrder: 4, active: true, childCount: 0, ageGroupIds: ['tod'] }];
         const el = render(input);
-        expect(texts(all(el, '.room-group'))).toEqual(['Toddlers', 'Pre-K']);
-        expect(all(el, '.room-group').map((g) => g.style.gridColumn)).toEqual(['span 2', 'span 1']);
-        expect(texts(all(el, '.room-name'))).toEqual(['Toddlers', 'Robins', 'Pre-K']);
+        expect(texts(all(el, '.room-name'))).toEqual(['Toddlers', 'Robins', 'Pre-K', 'Wrens']);
+        expect(texts(all(el, '.room-group'))).toEqual(['Toddlers', 'Pre-K', 'Toddlers']);
+        expect(all(el, '.room-group').map((g) => g.style.gridColumn)).toEqual(['span 2', 'span 1', 'span 1']);
         // A group's first room starts on a full line; its others on a faint one.
-        expect(all(el, '.room-head').map((h) => h.className.includes('room-head_first'))).toEqual([true, false, true]);
-        expect(all(el, 'ul.column').map((c) => c.className.includes('column_first'))).toEqual([true, false, true]);
+        expect(all(el, '.room-head').map((h) => h.className.includes('room-head_first'))).toEqual([true, false, true, true]);
+        expect(all(el, 'ul.column').map((c) => c.className.includes('column_first'))).toEqual([true, false, true, true]);
         expect(own).toMatch(/\.room-head_first,\s*ul\.column_first \{\s*border-left-color: var\(--kv-line\);/);
         expect(own).toMatch(/\.room-group \{[^}]*background: var\(--kv-grey\);/);
     });
@@ -50,12 +52,17 @@ describe('SHOW-200 one board: rooms under their age groups, frozen names and tim
         expect(texts(all(render(input, { words: { ageGroup: 'class' } }), '.room-group'))).toEqual(['Pre-K, Toddlers', 'No class']);
     });
 
-    test('SHOW-200 the special programs come after the rooms, together under one group in the center\'s words', () => {
+    test('SHOW-200 the special programs come after the rooms, together under one group in the center\'s words, never joined to a room\'s group', () => {
         const input = programCenter({ covers: [] });
         const el = render(input);
         const groups = texts(all(el, '.room-group'));
         expect(groups.at(-1)).toBe('Special programs');
         expect(all(el, '.room-head').at(-1).className).toContain('room-head_program');
+        // An age group named like the programs' heading stays its own group.
+        const same = programCenter({ covers: [] });
+        same.ageGroups = same.ageGroups.map((g) => ({ ...g, name: 'Special programs' }));
+        const named = texts(all(render(same), '.room-group'));
+        expect(named.slice(-2)).toEqual(['Special programs', 'Special programs']);
     });
 
     test('SHOW-200 the group and room names stay at the top and the time at the left while the board scrolls', () => {
@@ -122,14 +129,16 @@ describe('SHOW-201 staffing shows only where it is a problem, as dots', () => {
 });
 
 describe('SHOW-202 a room\'s nap as a pale band with a small moon', () => {
-    test('SHOW-202 the nap window is a pale band down the room\'s column, said on hover, seen only', () => {
+    test('SHOW-202 the nap window is a pale band down the room\'s column, seen only, its need at nap said with the room\'s', () => {
         const el = render(smallCenter());
         const nap = el.shadowRoot.querySelector('.column[data-room-id="r-tod"] .nap');
         // 12:30 PM is 330 minutes into a 7 AM day; two hours of nap.
-        expect([nap.style.top, nap.style.height, nap.getAttribute('title'), nap.getAttribute('aria-hidden')]).toEqual([`${330 * 1.5}px`, `${120 * 1.5}px`, 'Nap 12:30 PM to 2:30 PM', 'true']);
+        expect([nap.style.top, nap.style.height, nap.getAttribute('aria-hidden')]).toEqual([`${330 * 1.5}px`, `${120 * 1.5}px`, 'true']);
         expect(nap.querySelector('svg.nap-moon')).not.toBeNull();
+        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-tod"] .sr').textContent).toBe('Needs 2, 1 at nap');
         expect(el.shadowRoot.querySelector('.column[data-room-id="r-pre"] .nap')).toBeNull();
-        expect(render(smallCenter(), { words: { nap: 'rest' } }).shadowRoot.querySelector('.nap').getAttribute('title')).toBe('Rest 12:30 PM to 2:30 PM');
+        // In a widened column the band keeps the room's own width, as its stretches do.
+        expect(own).toMatch(/\.column_wide \.seg,\s*\.column_wide \.nap \{\s*right: auto;\s*width: calc\(var\(--kv-col\) - 2 \* var\(--kv-space-1\)\);/);
         expect(own).toMatch(/\.nap \{[^}]*background: var\(--kv-blue-50\);[^}]*mix-blend-mode: multiply;\s*pointer-events: none;/);
     });
 

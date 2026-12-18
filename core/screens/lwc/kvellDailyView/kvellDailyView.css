@@ -168,7 +168,8 @@ ul.column_first {
     z-index: 3;
 }
 
-.column_wide .seg {
+.column_wide .seg,
+.column_wide .nap {
     right: auto;
     width: calc(var(--kv-col) - 2 * var(--kv-space-1));
 }
@@ -202,7 +203,8 @@ ul.column_first {
 /* A stretch scrolled into view clears the sticky head; the one focused sits above its neighbours,
    so its ring shows whole (SHOW-96). */
 .seg {
-    scroll-margin-top: calc(5 * var(--kv-space-4));
+    /* Clear of the frozen head: its group row and a two-line room name (D184). */
+    scroll-margin-top: calc(8 * var(--kv-space-4));
 }
 
 .seg:focus-visible {

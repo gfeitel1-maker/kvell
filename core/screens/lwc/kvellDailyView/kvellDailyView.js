@@ -20,7 +20,7 @@ const GAP_PX = 8;
 const PROGRAMS_ONLY_PX = 2 * COLUMN_PX; // the widest a column gets on a closed day with only special programs running
 const PROGRAMS_ONLY_SPAN = 6 * 60; // the least of the day drawn then, in minutes
 const DOT_PX = 12; // one staffing dot and the gap after it (D184): a stretch shows dots while they fit, else "1 of 2"
-const DOTS_PAD_PX = 28; // the stretch's inset and the dots' backing, either side
+const DOTS_PAD_PX = 42; // the column's line, the stretch's inset, padding and dashed edge, and the dots' backing, either side
 const BEFORE_NOW = 30; // minutes shown above now when today opens on it (D184)
 
 /**
@@ -35,7 +35,7 @@ const BEFORE_NOW = 30; // minutes shown above now when today opens on it (D184)
  * @typedef {{ id: Id, name: string, program: boolean, needs: string, needsTitle: string, weekLabel: string, segments: Seg[],
  *   listLabel: string, widthPx: number, headNav: string,
  *   wideLabel: string, headClass: string, columnClass: string, columnStyle: string, headTabIndex?: string, group: string,
- *   nap: { style: string, title: string } | null }} Column a room's or program's column
+ *   groupStart: boolean, nap: { style: string } | null }} Column a room's or program's column
  * @typedef {{ key: string, name: string, className: string, style: string }} Group a group of rooms over their names (D184)
  * @typedef {Column & { before: Seg[], after: Seg[] }} ChosenColumn the chosen room's column, split around its details
  * @typedef {{ roomId: Id, start: TimeText, left: number, right: number, stretchTop: number, top: number, style: string }} Expand
@@ -55,8 +55,8 @@ const BEFORE_NOW = 30; // minutes shown above now when today opens on it (D184)
  * make it (D61). Time runs down the left, rooms across the top (D31), with faint lines at each hour
  * and half hour like a spreadsheet (D56). Each room is one column of its coverage, no teachers
  * (D67), in the shared marks: quiet until it matters (D80), in the calendar's white (D81). It is the
- * Coverage board (D184): the rooms gathered under their age groups, the group named once over its
- * rooms; colour only where a room is short or marked fine, where its staffing shows as dots (filled
+ * Coverage board (D184): the rooms in the center's order, each run sharing their age groups named
+ * once over them; colour only where a room is short or marked fine, where its staffing shows as dots (filled
  * for each there, hollow for each missing; "1 of 2" where they don't fit), and on a room's nap, a pale
  * band with a small moon (D182). The rest is on hover and for screen readers, and on today a line
  * marks now. It only shows what the coverage rules worked out (`plan` from planDay) and never
@@ -138,7 +138,7 @@ export default class KvellDailyView extends LightningElement {
         this.change('rooms', value);
     }
 
-    /** The age groups, so the rooms are gathered under them as the Rooms screen gathers them (D184, ROOMS-1). */
+    /** The age groups, so each run of rooms is named by its age groups as the Rooms screen names a group (D184, ROOMS-1). */
     @api
     get ageGroups() {
         return this.input.ageGroups;
@@ -612,19 +612,15 @@ function layOut({ plan, rooms, ageGroups, words, covers, chosen, now, width, vie
     // R35: the rooms in their order, then the special programs in the plan's own (by start time, R27).
     /** @type {(planned: Planned) => boolean} */
     const isProgram = (planned) => planned.kind === 'program';
-    // D184: the rooms gathered under their age groups as the Rooms screen gathers them (ROOMS-1): the groups in
-    // the order their first room comes, the rooms in their own order inside each; the special programs after, together.
+    // D184: the rooms in the center's order (R35), each run of rooms sharing their age groups named once over
+    // them, as the Rooms screen names a group (ROOMS-1); the special programs after, together. A group is told
+    // by its kind and name, so a group named like the programs' heading never joins it.
     const youngest = youngestFirst(ageGroups ?? [], /** @type {import('kvell/types').Room[]} */ ((rooms ?? []).filter((r) => r.kind !== 'program')));
-    /** @type {Map<string, { planned: Planned, room: DayPlace, name: string, group: string }[]>} */
-    const gathered = new Map();
-    for (const planned of inPlaceOrder(plan.rooms, byId)) {
+    const sorted = inPlaceOrder(plan.rooms, byId).map((planned) => {
         const room = byId.get(planned.roomId) ?? { id: planned.roomId, name: planned.name };
         const group = isProgram(planned) ? Word('programs', words) : groupNames(room, youngest, words);
-        if (!gathered.has(group)) gathered.set(group, []);
-        // Set just above when it wasn't there (the cast).
-        /** @type {{ planned: Planned, room: DayPlace, name: string, group: string }[]} */ (gathered.get(group)).push({ planned, room, name: room.name?.trim() || NO_NAME, group });
-    }
-    const sorted = [...gathered.values()].flat();
+        return { planned, room, name: room.name?.trim() || NO_NAME, group, groupKey: `${isProgram(planned) ? 'program' : 'room'}|${group}` };
+    });
 
     // Whole columns that fill the width; the chosen room's column widens by whole columns too.
     // On a closed day with only special programs, a column or two doesn't stretch across the whole width.
@@ -646,7 +642,7 @@ function layOut({ plan, rooms, ageGroups, words, covers, chosen, now, width, vie
     let at = 0;
     // Set inside the columns' map below, which the checker doesn't follow.
     let expand = /** @type {Expand | null} */ (null);
-    const columns = sorted.map(({ planned, room: record, name, group }, index) => {
+    const columns = sorted.map(({ planned, room: record, name, group, groupKey }, index) => {
         const column = coverageColumn({ planned, room: record, roomName: name, range, words, covers: (covers ?? []).filter((c) => coverPlaceId(c) === planned.roomId) });
         let opened = false;
         const segments = column.segments.map((seg) => {
@@ -678,7 +674,7 @@ function layOut({ plan, rooms, ageGroups, words, covers, chosen, now, width, vie
             };
         }
         at += widthPx;
-        const groupStart = index === 0 || sorted[index - 1].group !== group;
+        const groupStart = index === 0 || sorted[index - 1].groupKey !== groupKey;
         // SHOW-113: a special program's head is its name only; where it is joins what it needs, on hover and to a screen reader.
         const program = isProgram(planned);
         const where = program ? planned.place?.trim() || record.place?.trim() || '' : '';
@@ -694,7 +690,8 @@ function layOut({ plan, rooms, ageGroups, words, covers, chosen, now, width, vie
             segments,
             listLabel: `${said}, ${column.needs}. ${column.strip.words}`,
             group,
-            nap: program ? null : napBand(record, range, words),
+            groupStart,
+            nap: program ? null : napBand(record, range),
             widthPx,
             headNav: `${record.id}|head`,
             // The widened part of the head names what is open beside the stretch (U4): "Infants 3 · Cover".
@@ -710,7 +707,7 @@ function layOut({ plan, rooms, ageGroups, words, covers, chosen, now, width, vie
     const runs = [];
     for (const c of columns) {
         const last = runs.at(-1);
-        if (last && last.name === c.group) last.span += 1;
+        if (last && !c.groupStart) last.span += 1;
         else runs.push({ key: `group-${c.id}`, name: c.group, span: 1 });
     }
     /** @type {Group[]} */
@@ -790,18 +787,18 @@ function staffing(seg, columnPx) {
 
 /**
  * D182, D184, SHOW-202: a room's nap, seen on the board as a pale band down its column with a small moon,
- * where its nap window falls in the hours drawn; none without one. Seen only: it opens nothing.
+ * where its nap window falls in the hours drawn; none without one. Seen only: it opens nothing, and its
+ * need at nap is said with the room's (SHOW-3).
  * @param {DayPlace} room
  * @param {{ start: number, end: number }} range
- * @param {CenterWords} [words]
- * @returns {{ style: string, title: string } | null}
+ * @returns {{ style: string } | null}
  */
-function napBand(room, range, words) {
+function napBand(room, range) {
     if (!room.napStart || !room.napEnd || !TIME.test(room.napStart) || !TIME.test(room.napEnd)) return null;
     const from = Math.max(toMinutes(room.napStart), range.start);
     const to = Math.min(toMinutes(room.napEnd), range.end);
     if (to <= from) return null;
-    return { style: `top:${px((from - range.start) * PX_PER_MINUTE)};height:${px((to - from) * PX_PER_MINUTE)}`, title: `${Word('nap', words)} ${spoken(room.napStart, room.napEnd)}` };
+    return { style: `top:${px((from - range.start) * PX_PER_MINUTE)};height:${px((to - from) * PX_PER_MINUTE)}` };
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
