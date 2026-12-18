@@ -68,11 +68,8 @@ describe('SETUP-96 Print day on Coverage', () => {
         expect(css).toMatch(/@media print \{[\s\S]*\.side,\s*\.toolbar \{\s*display: none;/);
     });
 
-    test('SETUP-96 offered on the Rooms and Teachers views only; on today it prints today\'s summary as Today does', async () => {
+    test('SETUP-96 offered on the Day view only; on today it prints today\'s summary as Today does', async () => {
         const el = await renderDay(smallCenter({ absences: [absent('09:00', '11:00')] }), MONDAY);
-        expect(button(el)).not.toBeNull();
-        q(el, '[data-view="teachers"]').click();
-        await flush();
         expect(button(el).getAttribute('aria-disabled')).toBe('false');
         button(el).click();
         await flush();

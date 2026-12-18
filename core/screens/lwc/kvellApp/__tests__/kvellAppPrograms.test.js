@@ -57,7 +57,7 @@ describe('ACT-69 every screen draws with special programs among the day\'s rooms
                 await go(el, detail);
                 expect([detail.screen, Boolean(el.shadowRoot.querySelector('main, [role="main"], h1'))]).toEqual([detail.screen, true]);
             }
-            for (const view of ['teachers', 'week', 'month', 'rooms']) {
+            for (const view of ['week', 'month', 'rooms']) {
                 q(el, `[data-view="${view}"]`).click();
                 await flush();
             }

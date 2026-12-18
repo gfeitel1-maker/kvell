@@ -57,6 +57,22 @@ export function youngestFirst(ageGroups, rooms) {
     return sortAgeGroups(ageGroups).sort((a, b) => rank(a) - rank(b));
 }
 
+/**
+ * A room's age group names, youngest first (give `groups` in youngestFirst's order): "Infants",
+ * "Toddlers, Twos"; none says so. The Rooms screen's headings (ROOMS-1) and the board's groups of rooms (D184).
+ * @param {{ ageGroupIds?: readonly Id[] | null }} room
+ * @param {readonly AgeGroup[]} groups
+ * @param {CenterWords} [words]
+ * @returns {string}
+ */
+export function groupNames(room, groups, words) {
+    const ids = room.ageGroupIds ?? [];
+    if (ids.length === 0) return `No ${word('ageGroup', words)}`;
+    const known = groups.filter((g) => ids.includes(g.id)).map(nameOf);
+    const missing = ids.filter((id) => !groups.some((g) => g.id === id)).map(() => `(missing ${word('ageGroup', words)})`);
+    return [...known, ...missing].join(', ');
+}
+
 /** @type {(n: unknown) => string} */
 // isInteger has said n is a number before it is compared.
 const figure = (n) => (Number.isInteger(n) && /** @type {number} */ (n) >= 1 ? String(n) : '?');

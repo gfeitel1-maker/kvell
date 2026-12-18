@@ -20,7 +20,6 @@ export const SCREENS = [
         phoneTop: `return Math.round(sr('c-kvell-stand-in-day').querySelector('h3').getBoundingClientRect().top + scrollY - 100);` },
     { name: 'coverage-day', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
     { name: 'coverage-week', wide: `nav('Coverage'); await settle(); view('week'); await settle();` },
-    { name: 'coverage-teachers', wide: `nav('Coverage'); await settle(); view('teachers'); await settle();` },
     { name: 'calendar', wide: `nav('Calendar'); await settle();` },
     { name: 'rooms', wide: `nav('Rooms'); await settle();` },
     { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();` },
