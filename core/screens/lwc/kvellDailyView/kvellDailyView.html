@@ -24,7 +24,7 @@
                             <div class="gutter corner"></div>
                             <!-- D184: the rooms gathered under their age groups, each group named once over its rooms (SHOW-200). -->
                             <template for:each={layout.groups} for:item="group">
-                                <div key={group.key} class={group.className} style={group.style}><span class="room-group-name">{group.name}</span></div>
+                                <div key={group.key} class={group.className} style={group.style} title={group.name}><span class="room-group-name">{group.name}</span></div>
                             </template>
                             <template for:each={layout.columns} for:item="column">
                                 <div key={column.id} class={column.headClass} style={column.columnStyle} data-room-id={column.id} title={column.needsTitle} tabindex="-1">

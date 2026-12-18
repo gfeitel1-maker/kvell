@@ -36,6 +36,9 @@ describe('SHOW-200 one board: rooms under their age groups, frozen names and tim
         const el = render(input);
         expect(texts(all(el, '.room-name'))).toEqual(['Toddlers', 'Robins', 'Pre-K', 'Wrens']);
         expect(texts(all(el, '.room-group'))).toEqual(['Toddlers', 'Pre-K', 'Toddlers']);
+        // A long name is cut at its rooms' edge, never drawn over the next group's, and said whole on hover.
+        expect(all(el, '.room-group').map((g) => g.title)).toEqual(['Toddlers', 'Pre-K', 'Toddlers']);
+        expect(own.match(/\.room-group \{([^}]*)\}/)[1]).toContain('overflow: clip');
         expect(all(el, '.room-group').map((g) => g.style.gridColumn)).toEqual(['span 2', 'span 1', 'span 1']);
         // A group's first room starts on a full line; its others on a faint one.
         expect(all(el, '.room-head').map((h) => h.className.includes('room-head_first'))).toEqual([true, false, true, true]);
@@ -125,6 +128,11 @@ describe('SHOW-201 staffing shows only where it is a problem, as dots', () => {
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] }));
         const nolead = segs(el, 'r-tod').find((s) => s.className.includes('kv-mark-nolead'));
         expect(dots(nolead)).toEqual(['there', 'there']);
+    });
+
+    test('SHOW-201 the dots sit on a white backing, as a short stretch\'s count does, whatever the stretch\'s mark', () => {
+        const rule = own.match(/\.column \.seg > \.seg-dots \{([^}]*)\}/)[1];
+        expect(rule).toContain('background: var(--kv-white)');
     });
 });
 
