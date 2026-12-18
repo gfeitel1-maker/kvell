@@ -31,7 +31,7 @@
                     <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} tabindex={cell.tabIndex} data-date={cell.date} onclick={openDay}>
                         <!-- The date and the facts on one white backing (U18). -->
                         <span class="cell-body kv-on-mark">
-                            <span class="cell-head"><span class="cell-number">{cell.number}</span><span lwc:if={cell.today} class="kv-today">Today</span></span>
+                            <span class="cell-head"><span class="cell-number">{cell.number}</span><span lwc:if={cell.today} class="kv-today">Today</span><span lwc:if={cell.week} class="cell-week kv-label" aria-hidden="true">{cell.week}</span></span>
                             <template for:each={cell.facts} for:item="fact"><span key={fact.key} class="cell-fact">{fact.text}</span></template>
                         </span>
                     </button>

@@ -70,8 +70,14 @@ export function ruleBlock(b) {
         effectiveFrom: b.Effective_From__c,
         effectiveUntil: b.Effective_Until__c,
         repeats: REPEATS[b.Repeats__c] ?? b.Repeats__c ?? 'weekly',
-        dates: b.Dates__c ?? ''
+        dates: b.Dates__c ?? '',
+        weeks: b.Weeks__c ?? ''
     };
+}
+
+/** A center as Salesforce holds it, in the rules' words, for blockAppliesOn's cycle (R45). */
+export function ruleCenter(c) {
+    return c ? { cycleWeeks: c.Cycle_Weeks__c, weekMarks: c.Week_Marks__c ?? '' } : null;
 }
 
 // ---------- R36: whether a usual block repeats onto a date (the keeper's own) ----------
@@ -108,14 +114,50 @@ function usable(block) {
     return !(block.effectiveFrom && block.effectiveUntil && block.effectiveUntil < block.effectiveFrom);
 }
 
-/** R1, R36: whether a usual block (in the rules' words, ruleBlock) applies on a date: within its effective dates, every week on its weekday or on its chosen dates. */
-export function blockAppliesOn(block, date) {
+// R45 (D197): the center's cycle of weeks, as the rules count it (records.rs, week_of_cycle).
+const mondayOf = (date) => Date.parse(`${date}T00:00:00Z`) / 86400000 - (weekdayOfDate(date) - 1);
+const textList = (value) => (Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[\s,;]+/).filter(Boolean) : []);
+/** R45: the center's cycleWeeks, a whole number from 1 to 8; anything else is 1. */
+function cycleWeeks(center) {
+    const n = wholeNumber(center?.cycleWeeks);
+    return Number.isInteger(n) && n >= 1 && n <= 8 ? n : 1;
+}
+/** R45: a date's week in the cycle (1 to cycleWeeks), or null when schedules repeat every week. */
+export function weekOfCycle(center, date) {
+    const weeks = cycleWeeks(center);
+    if (weeks <= 1 || !isDateText(date)) return null;
+    const marks = textList(center.weekMarks)
+        .map((m) => (typeof m === 'string' ? (([d, w]) => ({ date: d, week: w }))(m.split(':')) : m ?? {}))
+        .map((m) => ({ date: m.date, week: wholeNumber(m.week) }))
+        .filter((m) => isDateText(m.date) && Number.isInteger(m.week) && m.week >= 1 && m.week <= weeks)
+        .map((m) => ({ monday: mondayOf(m.date), week: m.week }))
+        .sort((a, b) => a.monday - b.monday || a.week - b.week);
+    const monday = mondayOf(date);
+    const mark = [...marks].reverse().find((m) => m.monday <= monday) ?? marks[0] ?? { monday: mondayOf('2024-01-01'), week: 1 };
+    const n = Math.floor((monday - mark.monday) / 7);
+    return ((((mark.week - 1 + n) % weeks) + weeks) % weeks) + 1;
+}
+const weeksOfBlock = (block) => textList(block.weeks).map(wholeNumber);
+/** R45: a block's weeks can't be used: one that isn't a week of the cycle (only read when the cycle is longer than a week). */
+function badWeeks(block, weeks) {
+    return weeks > 1 && repeatOf(block) !== 'dates' && weeksOfBlock(block).some((w) => !(Number.isInteger(w) && w >= 1 && w <= weeks));
+}
+
+/**
+ * R1, R36: whether a usual block (in the rules' words, ruleBlock) applies on a date: within its effective dates, every week on its weekday or on its chosen dates.
+ * R45: with the center (ruleCenter), a block in certain weeks applies only in those weeks of its cycle.
+ */
+export function blockAppliesOn(block, date, center = null) {
     const weekday = weekdayOfDate(date);
     if (!block || weekday === null || !usable(block)) return false;
+    if (badWeeks(block, cycleWeeks(center))) return false;
     if (block.effectiveFrom && date < block.effectiveFrom) return false;
     if (block.effectiveUntil && date > block.effectiveUntil) return false;
     if (repeatOf(block) === 'dates') return datesOf(block).includes(date);
-    return wholeNumber(block.weekday) === weekday;
+    if (wholeNumber(block.weekday) !== weekday) return false;
+    const week = weekOfCycle(center, date);
+    const weeks = weeksOfBlock(block);
+    return week === null || !weeks.length || weeks.includes(week);
 }
 
 class Answer extends Error {
@@ -195,6 +237,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const now = () => new Date(time).toISOString();
     const listOf = (o) => records[LISTS[o]];
     const find = (o, id) => listOf(o).find((r) => r.Id === id);
+    // R45: a teacher's center, in the rules' words, for the weeks of its cycle.
+    const centerOf = (teacherId) => ruleCenter(find('Kvell_Center__c', find('Kvell_Teacher__c', teacherId)?.Center__c) ?? find('Kvell_Center__c', here));
     const modified = (r) => touchedAt.get(r?.Id)?.at ?? 0;
     const word = (key, fallback) => (typeof words[key] === 'string' && words[key].trim() ? words[key].trim() : fallback);
     // A name saved as a number reads as its digits, as the Rust keeper holds it (as text).
@@ -507,7 +551,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         // R36, R37: a block that repeats onto the date; availability places nobody.
         for (const b of records.usualBlocks) {
-            if (b.Teacher__c !== teacherId || b.Kind__c === 'Available' || !blockAppliesOn(ruleBlock(b), date) || !overlaps(b.Start_Time__c, b.End_Time__c) || modified(b) <= seen) continue;
+            if (b.Teacher__c !== teacherId || b.Kind__c === 'Available' || !blockAppliesOn(ruleBlock(b), date, centerOf(teacherId)) || !overlaps(b.Start_Time__c, b.End_Time__c) || modified(b) <= seen) continue;
             const at = b.Kind__c === 'Room' && b.Room__c ? `in ${nameOf('Kvell_Room__c', b.Room__c)}` : `on ${b.Kind__c === 'Break' ? word('break', 'break') : b.Kind__c === 'Planning' ? word('planning', 'planning time') : 'shift'}`;
             throw changed(`${who(b)} changed ${teacher.Name}'s ${word('usualSchedule', 'usual schedule')} ${when(modified(b))}. ${teacher.Name} is now ${at} at that time. Nothing was saved.`);
         }
@@ -592,11 +636,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             throw refused(`${absentName} isn't ${word('absent', 'absent')} the whole day on ${dayWords} any more, so nobody can be put in their place. Nothing was saved.`);
         }
         // A block the screen worked their day out from that is no longer there for that day (removed since).
-        const held = new Set(records.usualBlocks.filter((b) => b.Teacher__c === absentId && blockAppliesOn(ruleBlock(b), date)).map((b) => b.Id));
+        const held = new Set(records.usualBlocks.filter((b) => b.Teacher__c === absentId && blockAppliesOn(ruleBlock(b), date, centerOf(absentId))).map((b) => b.Id));
         if (Array.isArray(blocksUsed) && blocksUsed.some((id) => !held.has(id))) {
             throw changed(`Part of ${absentName}'s ${word('usualSchedule', 'usual schedule')} for ${dayWords} was removed or moved since you opened it. Nobody was put in their place. Nothing was saved.`);
         }
-        const block = records.usualBlocks.find((b) => b.Teacher__c === absentId && blockAppliesOn(ruleBlock(b), date) && modified(b) > seen);
+        const block = records.usualBlocks.find((b) => b.Teacher__c === absentId && blockAppliesOn(ruleBlock(b), date, centerOf(absentId)) && modified(b) > seen);
         if (block) {
             throw changed(`${who(block)} changed ${absentName}'s ${word('usualSchedule', 'usual schedule')} ${when(modified(block))} since you opened it. Nobody was put in their place. Nothing was saved.`);
         }

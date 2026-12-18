@@ -1,0 +1,2685 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/kvellRules/__tests__/weeksInCycle.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
+ "centers": {
+  "f29db50dfa": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": [],
+    "cycleWeeks": 2,
+    "weekMarks": [
+     {
+      "date": "2026-12-09",
+      "week": 1
+     }
+    ]
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "2"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "794e1a849a": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": [],
+    "cycleWeeks": 2,
+    "weekMarks": [
+     {
+      "date": "2026-12-09",
+      "week": 1
+     }
+    ]
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      2,
+      5
+     ]
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "50111cc4ab": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": [],
+    "cycleWeeks": 1
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "b2",
+     "teacherId": "t-ben",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b3",
+     "teacherId": "t-cara",
+     "kind": "onShift",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b4",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      2,
+      5
+     ]
+    }
+   ],
+   "absences": [],
+   "covers": []
+  }
+ },
+ "cases": [
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    },
+    "2026-12-07"
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    },
+    "2026-12-13"
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    },
+    "2026-12-14"
+   ],
+   "answer": 2
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    },
+    "2026-12-21"
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    },
+    "2026-12-06"
+   ],
+   "answer": 2
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      },
+      {
+       "date": "2027-01-04",
+       "week": 1
+      }
+     ]
+    },
+    "2026-12-28"
+   ],
+   "answer": 2
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      },
+      {
+       "date": "2027-01-04",
+       "week": 1
+      }
+     ]
+    },
+    "2027-01-04"
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      },
+      {
+       "date": "2027-01-04",
+       "week": 1
+      }
+     ]
+    },
+    "2027-01-11"
+   ],
+   "answer": 2
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 2,
+     "weekMarks": "2026-12-09:1,2027-01-04:1"
+    },
+    "2027-01-04"
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      },
+      {
+       "date": "2026-12-14",
+       "week": 3
+      },
+      {
+       "date": "soon",
+       "week": 2
+      }
+     ]
+    },
+    "2026-12-14"
+   ],
+   "answer": 2
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 4
+    },
+    "2024-01-07"
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 4
+    },
+    "2024-01-08"
+   ],
+   "answer": 2
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a date's week of the cycle counts on from the last week numbered, and back before the first",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 4
+    },
+    "2023-12-31"
+   ],
+   "answer": 4
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": "$undefined"
+    }
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": null
+    }
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": 1
+    }
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": 0
+    }
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": 9
+    }
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": 2.5
+    }
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": "two"
+    }
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": 2
+    }
+   ],
+   "answer": 2
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": 4
+    }
+   ],
+   "answer": 4
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": 8
+    }
+   ],
+   "answer": 8
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    {
+     "cycleWeeks": "3"
+    }
+   ],
+   "answer": 3
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "cycleWeeks",
+   "with": [
+    null
+   ],
+   "answer": 1
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    {
+     "cycleWeeks": 1
+    },
+    "2026-12-07"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R45 weeks in a cycle R45 schedules repeat every week unless the center says 2 to 8 weeks",
+   "rules": [
+    "R45"
+   ],
+   "ask": "weekOfCycle",
+   "with": [
+    null,
+    "2026-12-07"
+   ],
+   "answer": null
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    "2026-12-14",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    "2026-12-21",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    "2026-12-14"
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    "2026-12-14",
+    {
+     "cycleWeeks": 1
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1,
+      3
+     ]
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      "x"
+     ]
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "1"
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": " 1 "
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "01"
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "1.0"
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "+1"
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "1e0"
+    },
+    "2026-12-07",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block in certain weeks applies only in those weeks of its center's cycle; every week without the center",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": null,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ],
+     "repeats": "dates",
+     "dates": [
+      "2026-12-14"
+     ]
+    },
+    "2026-12-14",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "2"
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1,
+      2
+     ]
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": []
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "2"
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": null,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [],
+     "repeats": "dates",
+     "dates": [
+      "2026-12-14"
+     ]
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ]
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": null,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [],
+     "repeats": "dates",
+     "dates": [
+      "2026-12-14",
+      "2026-12-21"
+     ]
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ],
+     "effectiveFrom": "2026-12-14"
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ],
+     "effectiveFrom": "2026-12-14"
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 two weekly blocks in no week in common never meet",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blocksMeet",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ],
+     "effectiveFrom": "2026-12-14",
+     "effectiveUntil": "2026-12-18"
+    },
+    {
+     "id": "b1b",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": [
+      1
+     ],
+     "effectiveFrom": "2026-12-14"
+    },
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block's weeks are part of how it repeats, in order, each once",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "repeatLanding",
+   "with": [
+    {
+     "weekday": 1,
+     "weeks": [
+      3,
+      1,
+      1
+     ]
+    }
+   ],
+   "answer": "weeks:1,3"
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block's weeks are part of how it repeats, in order, each once",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "repeatLanding",
+   "with": [
+    {
+     "weekday": 1,
+     "weeks": "3; 1"
+    }
+   ],
+   "answer": "weeks:1,3"
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block's weeks are part of how it repeats, in order, each once",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "repeatLanding",
+   "with": [
+    {
+     "weekday": 1,
+     "weeks": []
+    }
+   ],
+   "answer": "weekly"
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a block's weeks are part of how it repeats, in order, each once",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "repeatLanding",
+   "with": [
+    {
+     "weekday": 1
+    }
+   ],
+   "answer": "weekly"
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R1 the day's plan puts each teacher where their block for that week of the cycle says",
+   "rules": [
+    "R45",
+    "R1"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "f29db50dfa"
+    },
+    "2026-12-07"
+   ],
+   "answer": {
+    "date": "2026-12-07",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 2,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 2,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R1 the day's plan puts each teacher where their block for that week of the cycle says",
+   "rules": [
+    "R45",
+    "R1"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "f29db50dfa"
+    },
+    "2026-12-14"
+   ],
+   "answer": {
+    "date": "2026-12-14",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 2,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 1,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 1,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 1,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "short": 1,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R1 the day's plan puts each teacher where their block for that week of the cycle says",
+   "rules": [
+    "R45",
+    "R1"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "f29db50dfa"
+    },
+    "2026-12-21"
+   ],
+   "answer": {
+    "date": "2026-12-21",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 2,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 2,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     }
+    ],
+    "problems": []
+   }
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R1 the day's plan puts each teacher where their block for that week of the cycle says",
+   "rules": [
+    "R45",
+    "R1"
+   ],
+   "ask": "usualRoomBlocks",
+   "with": [
+    {
+     "$center": "f29db50dfa"
+    },
+    "2026-12-14"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "roomId": "r-pre",
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "teacherId": "t-ben",
+     "roomId": "r-tod",
+     "start": "07:00",
+     "end": "18:00"
+    },
+    {
+     "teacherId": "t-dov",
+     "roomId": "r-pre",
+     "start": "07:00",
+     "end": "18:00"
+    }
+   ]
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a block in a week the cycle doesn't have is flagged and applies on no day",
+   "rules": [
+    "R45"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "794e1a849a"
+    },
+    "2026-12-14"
+   ],
+   "answer": {
+    "date": "2026-12-14",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 1,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 1,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 1,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "short": 1,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": false,
+      "homeRoomId": null,
+      "segments": []
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     }
+    ],
+    "problems": [
+     {
+      "rule": "R45",
+      "kind": "badWeeks",
+      "recordKind": "usualBlock",
+      "recordId": "b1b"
+     }
+    ]
+   }
+  },
+  {
+   "name": "R45 weeks in a cycle R45 a block in a week the cycle doesn't have is flagged and applies on no day",
+   "rules": [
+    "R45"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "50111cc4ab"
+    },
+    "2026-12-14"
+   ],
+   "answer": {
+    "date": "2026-12-14",
+    "closed": false,
+    "hours": {
+     "open": "07:00",
+     "close": "18:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r-pre",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 10,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 1,
+        "start": "07:00",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 1,
+        "have": 1,
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     },
+     {
+      "roomId": "r-tod",
+      "kind": "room",
+      "hours": {
+       "open": "07:00",
+       "close": "18:00"
+      },
+      "children": 8,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "07:00"
+       },
+       {
+        "need": 2,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "start": "14:30",
+        "end": "18:00"
+       },
+       {
+        "need": 0,
+        "start": "18:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 1,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "need": 1,
+        "have": 1,
+        "start": "12:30",
+        "end": "14:30"
+       },
+       {
+        "need": 2,
+        "have": 1,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 1,
+        "start": "07:00",
+        "end": "12:30"
+       },
+       {
+        "short": 1,
+        "start": "14:30",
+        "end": "18:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [
+     {
+      "teacherId": "t-ana",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "conflict",
+        "start": "07:00",
+        "end": "18:00",
+        "roomIds": [
+         "r-pre",
+         "r-tod"
+        ]
+       }
+      ]
+     },
+     {
+      "teacherId": "t-ben",
+      "scheduled": true,
+      "homeRoomId": "r-tod",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-tod"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-cara",
+      "scheduled": true,
+      "homeRoomId": null,
+      "segments": [
+       {
+        "place": "onShift",
+        "start": "07:00",
+        "end": "18:00"
+       }
+      ]
+     },
+     {
+      "teacherId": "t-dov",
+      "scheduled": true,
+      "homeRoomId": "r-pre",
+      "segments": [
+       {
+        "place": "room",
+        "start": "07:00",
+        "end": "18:00",
+        "roomId": "r-pre"
+       }
+      ]
+     }
+    ],
+    "problems": [
+     {
+      "rule": "R10",
+      "kind": "doubleBooked",
+      "teacherId": "t-ana",
+      "recordKind": "usualBlock",
+      "recordIds": [
+       "b1",
+       "b1b"
+      ],
+      "start": "07:00",
+      "end": "18:00"
+     }
+    ]
+   }
+  }
+ ]
+}

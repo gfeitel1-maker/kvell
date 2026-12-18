@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { Records, Id, DateText, TimeText, UsualBlock, Room, Teacher } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
-import { openWeekdays, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, everyFewWeeks, activeOn } from 'c/kvellRules';
+import { openWeekdays, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, everyFewWeeks, activeOn, cycleWeeks } from 'c/kvellRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
 import { monthDay, shortDate, timeWords, addDays, checkTimes, checkKeptTimes, toMinutes, isDate } from 'c/kvellDateTime';
@@ -21,7 +21,8 @@ import { takeOut } from 'c/kvellMeetings';
  *   rules read it, every week or on chosen dates, `dates` a list or dates separated by commas;
  * - { action: 'move' | 'copy', blockId, to: { weekday, start, end } }: Move… / Copy… or a drop;
  * - { action: 'remove', blockId }: taking a block off the schedule;
- * - { action: 'copyFirstDay', teacherId }: the first shown weekday's blocks replacing every other's.
+ * - { action: 'copyFirstDay', teacherId }: the first shown weekday's blocks replacing every other's;
+ * - { action: 'copyWeek', teacherId, week }: TEACH-69 (D197), week `week` of the center's cycle made every week's.
  *
  * It answers
  * - refused: { ok: false, why, errors }: `errors` by form field (weekday, kind, roomId, times, repeats), `why`
@@ -34,6 +35,10 @@ import { takeOut } from 'c/kvellMeetings';
  *   answer only `change` and `said`.
  * copyFirstDay also always answers `source` and `targets`, the weekdays it copies from and to.
  *
+ * R45, TEACH-68 (D197): where the center's schedules repeat over several weeks, a weekly block may be in
+ * certain weeks of the cycle only (`weeks`, a list or "1,3"; none is every week), checked against the
+ * cycle and kept by every change to the block.
+ *
  * A block that already applied before today is never edited (TEACH-9): it ends the day before today
  * and the change starts today as a new block, sent as one change with the new block first, so a
  * refusal leaves the old one standing.
@@ -43,14 +48,14 @@ import { takeOut } from 'c/kvellMeetings';
  * ("from Sep 1" rather than "from today on").
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ id?: Id | null, weekday?: number | string | null, kind?: string, roomId?: Id | null, start?: TimeText, end?: TimeText, repeats?: string, dates?: DateText[] | string }} FormBlock
+ * @typedef {{ id?: Id | null, weekday?: number | string | null, kind?: string, roomId?: Id | null, start?: TimeText, end?: TimeText, repeats?: string, dates?: DateText[] | string, weeks?: (number | string)[] | string }} FormBlock
  *   a block form's fields as a screen sends them: the weekday as the form's text or a number, the dates a list or text separated by commas
  * @typedef {{ weekday: number | string, start: TimeText, end: TimeText }} Where where Move… or Copy… puts a block
- * @typedef {{ action: 'save', teacherId: Id, block: FormBlock } | { action: 'move' | 'copy', blockId: Id, to: Where } | { action: 'remove', blockId: Id } | { action: 'copyFirstDay', teacherId: Id }} Intent
+ * @typedef {{ action: 'save', teacherId: Id, block: FormBlock } | { action: 'move' | 'copy', blockId: Id, to: Where } | { action: 'remove', blockId: Id } | { action: 'copyFirstDay', teacherId: Id } | { action: 'copyWeek', teacherId: Id, week: number }} Intent
  * @typedef {{ type: string, [field: string]: unknown }} Change a change for Kvell's door
- * @typedef {{ weekday?: string, kind?: string, roomId?: string, times?: string, repeats?: string, dates?: string }} Errors each form field's refusal, in words
+ * @typedef {{ weekday?: string, kind?: string, roomId?: string, times?: string, repeats?: string, dates?: string, weeks?: string }} Errors each form field's refusal, in words
  * @typedef {{ id?: Id, teacherId?: Id, kind?: string, roomId?: Id | null, weekday?: number | string | null, start?: TimeText, end?: TimeText,
- *   effectiveFrom?: DateText, effectiveUntil?: DateText | null, repeats?: string, dates?: DateText[] }} Fields a block's fields, as saved or as they will stand
+ *   effectiveFrom?: DateText, effectiveUntil?: DateText | null, repeats?: string, dates?: DateText[], weeks?: number[] }} Fields a block's fields, as saved or as they will stand
  * @typedef {{ ok: false, why: string, errors: Errors }} Refused
  * @typedef {{ ok: true, change: Change | null, said: string, done?: string, failed?: string, lands?: Fields }} Planned
  *   what to send (`change` null: nothing), with `done`, `failed` and `lands` for save, move and copy
@@ -81,6 +86,8 @@ export function planChange(data, today, intent, realToday = today) {
             return planRemove(today, /** @type {UsualBlock} */ (blockOf(data, intent.blockId)), when);
         case 'copyFirstDay':
             return planCopyFirstDay(data, today, intent.teacherId, when);
+        case 'copyWeek':
+            return planCopyWeek(data, today, intent.teacherId, intent.week, when);
         default:
             // Every action Kvell's screens send is above; any other is said by name (the cast).
             throw new Error(`Unknown usual-schedule action: ${/** @type {{ action: string }} */ (intent).action}`);
@@ -118,14 +125,40 @@ export function onWords(on, realToday = on) {
 const chosenDates = (b) => [...new Set(datesOf(b))].sort();
 
 /**
+ * R45: a block's weeks of the cycle, as numbers, each once, in order; an entry that isn't a whole number
+ * is kept as typed, so the check refuses it. None is every week.
+ * @param {{ weeks?: readonly (number | string)[] | string | null }} b
+ * @returns {(number | string)[]}
+ */
+export function weeksOf(b) {
+    const list = Array.isArray(b.weeks) ? b.weeks : typeof b.weeks === 'string' ? b.weeks.split(/[\s,;]+/).filter(Boolean) : [];
+    const read = list.map((w) => (typeof w === 'string' && /^\d+$/.test(w.trim()) ? Number(w.trim()) : w));
+    return [...new Set(read)].sort((x, y) => (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))));
+}
+
+/**
+ * TEACH-68: a block's weeks in words, for its row: '' when it is in every week (or the center repeats
+ * every week), else "Weeks 1 and 3" or "Week 2".
+ * @param {UsualBlock} b
+ * @param {Records | null | undefined} data
+ */
+export function weekWords(b, data) {
+    const weeks = weeksOf(b);
+    if (cycleWeeks(data?.center) <= 1 || repeatOf(b) !== 'weekly' || !weeks.length) return '';
+    return weeks.length === 1 ? `Week ${weeks[0]}` : `Weeks ${weeks.slice(0, -1).join(', ')} and ${weeks[weeks.length - 1]}`;
+}
+
+/**
  * R36, TEACH-56: what a block's repeat writes. Nothing for every week, so a weekly block is saved as
  * before; chosen dates' repeat and dates; any other repeat as it is (blockErrors refuses it first).
+ * R45: a weekly block in certain weeks writes them.
  * @param {UsualBlock | FormBlock} b
  * @returns {Fields}
  */
 function repeatFields(b) {
     const repeat = repeatOf(b);
-    if (repeat === 'weekly') return {};
+    // Checked whole numbers (blockErrors) by the time a change is planned (the cast).
+    if (repeat === 'weekly') return weeksOf(b).length ? { weeks: /** @type {number[]} */ (weeksOf(b)) } : {};
     if (repeat === 'dates') return { repeats: 'dates', dates: chosenDates(b) };
     return { repeats: repeat };
 }
@@ -239,7 +272,7 @@ export function moveForm(block, data, open) {
  * @returns {Plan}
  */
 function planSave(data, today, teacherId, b, when = 'from today on') {
-    const errors = blockErrors(b, data?.words);
+    const errors = blockErrors(b, data?.words, data?.center);
     if (Object.keys(errors).length) return refusal(errors);
     const onDates = repeatOf(b) === 'dates';
     // R36: a block on chosen dates has no weekday.
@@ -252,8 +285,8 @@ function planSave(data, today, teacherId, b, when = 'from today on') {
     }
     if (sameBlock(original, fields)) return NOTHING;
     const failed = "Your change to the block wasn't saved";
-    // A block that repeated other than weekly has what it no longer needs cleared.
-    const cleared = repeatOf(original) === 'weekly' ? {} : WEEKLY;
+    // A block that repeated other than weekly, or in certain weeks, has what it no longer needs cleared.
+    const cleared = { ...(repeatOf(original) === 'weekly' ? {} : WEEKLY), ...(weeksOf(original).length && !fields.weeks ? { weeks: [] } : {}) };
     if (!startedBefore(original, today)) return sending(save({ id: original.id, ...cleared, ...fields }), 'Changing it.', 'Changing it.', failed, fields);
     // One save: the new block first, so if it is refused the old one still stands.
     const created = save(withUntil({ teacherId, ...fields, effectiveFrom: today }, original.effectiveUntil));
@@ -332,7 +365,7 @@ function planCopyFirstDay(data, today, teacherId, when = 'from today on') {
     const targets = shown.slice(1);
     const mine = currentBlocks(data, teacherId, today);
     const from = mine.filter((b) => repeatOf(b) !== 'dates' && weekdayNumber(b.weekday) === source);
-    const broken = from.map((b) => Object.values(blockErrors(b, words))[0]).find(Boolean);
+    const broken = from.map((b) => Object.values(blockErrors(b, words, data?.center))[0]).find(Boolean);
     // A Map answers false for a missing room id, and gives a room for one it has (the casts, here and below).
     const skipped = from.find((b) => b.kind === 'room' && (!roomsById.has(/** @type {Id} */ (b.roomId)) || /** @type {Room} */ (roomsById.get(/** @type {Id} */ (b.roomId))).active === false));
     let why = '';
@@ -354,6 +387,43 @@ function planCopyFirstDay(data, today, teacherId, when = 'from today on') {
     }
     const said = `Copying ${DAY_NAMES[source]} to the other weekdays ${when}.`;
     return { ok: true, change: { type: 'saveRecords', changes: [...created, ...retired] }, said, source, targets };
+}
+
+/**
+ * TEACH-69 (D197): "Copy week 2 to the other weeks": every week of the center's cycle becomes what week
+ * `week` is, from today on, in one save. A block in that week and others (not every week) becomes every
+ * week; a block only in other weeks is taken off; a block every week, or on chosen dates, is left as it is.
+ * By TEACH-9, a block already in use ends the day before today and a new one starts today. Refused, with
+ * nothing sent, when the center repeats every week or the week isn't one of its cycle; "Nothing changed."
+ * when every block is already every week's.
+ * @param {Records | null | undefined} data
+ * @param {DateText} today
+ * @param {Id} teacherId
+ * @param {number} week
+ * @param {string} [when]
+ * @returns {Plan}
+ */
+function planCopyWeek(data, today, teacherId, week, when = 'from today on') {
+    const cycle = cycleWeeks(data?.center);
+    if (cycle <= 1 || !(Number.isInteger(week) && week >= 1 && week <= cycle)) return { ok: false, why: 'Choose a week of the cycle first.', errors: {} };
+    // A block naming every week of the cycle is already every week's.
+    const everyWeek = (/** @type {UsualBlock} */ b) => Array.from({ length: cycle }, (_, i) => i + 1).every((w) => weeksOf(b).includes(w));
+    const some = currentBlocks(data, teacherId, today).filter((b) => repeatOf(b) === 'weekly' && weeksOf(b).length && !everyWeek(b));
+    if (!some.length) return NOTHING;
+    const created = [];
+    const changed = [];
+    for (const b of some) {
+        if (!weeksOf(b).includes(week)) {
+            changed.push(retireOf(b, today));
+        } else if (startedBefore(b, today)) {
+            const kept = { teacherId: b.teacherId, kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: b.weekday, start: b.start, end: b.end };
+            created.push(save(withUntil({ ...kept, weeks: [], effectiveFrom: today }, b.effectiveUntil)));
+            changed.push(retireOf(b, today));
+        } else {
+            changed.push(save({ id: b.id, weeks: [] }));
+        }
+    }
+    return { ok: true, change: { type: 'saveRecords', changes: [...created, ...changed] }, said: `Copying week ${week} to the other weeks ${when}.` };
 }
 
 // ---------- the pieces ----------
@@ -389,7 +459,7 @@ function refusal(errors) {
  */
 function moveRefusal(data, b, to, copy, today) {
     const words = data?.words;
-    const errors = blockErrors({ ...b, weekday: to.weekday, start: to.start, end: to.end }, words);
+    const errors = blockErrors({ ...b, weekday: to.weekday, start: to.start, end: to.end }, words, data?.center);
     if (errors.weekday) return { field: 'weekday', text: errors.weekday };
     if (errors.times) return { field: 'times', text: errors.times };
     const day = Number(to.weekday);
@@ -405,7 +475,7 @@ function moveRefusal(data, b, to, copy, today) {
     const moved = { ...b, weekday: day, effectiveFrom: b.effectiveFrom && b.effectiveFrom > today ? b.effectiveFrom : today };
     const clash = currentBlocks(data, b.teacherId, today)
         .filter((o) => (copy || o.id !== b.id) && !checkTimes(o.start, o.end) && layerOf(o.kind) === layerOf(b.kind))
-        .filter((o) => toMinutes(o.start) < end && start < toMinutes(o.end) && blocksMeet(o, moved))
+        .filter((o) => toMinutes(o.start) < end && start < toMinutes(o.end) && blocksMeet(o, moved, data?.center))
         .sort((x, y) => x.start.localeCompare(y.start))[0];
     if (clash) return { field: 'times', text: `That overlaps ${blockWhat(clash, data)}, ${spoken(clash.start, clash.end)}, on ${DAY_NAMES[day]}.` };
     return null;
@@ -416,11 +486,14 @@ function moveRefusal(data, b, to, copy, today) {
  * TEACH-56: how it repeats, under `repeats`: every week or on chosen dates (TEACH-62: a block once every
  * 2, 3 or 4 weeks is asked to choose one), and at least one chosen date, each a real date; a block on
  * chosen dates needs no day.
+ * R45, TEACH-68: in a center whose schedules repeat over several weeks, a weekly block's weeks, under
+ * `weeks`: at least one, each a week of the cycle.
  * @param {UsualBlock | FormBlock} b
  * @param {CenterWords | undefined} words
+ * @param {import('kvell/types').Center | null | undefined} [center]
  * @returns {Errors}
  */
-function blockErrors(b, words) {
+function blockErrors(b, words, center) {
     /** @type {Errors} */
     const errors = {};
     const repeat = repeatOf(b);
@@ -439,6 +512,12 @@ function blockErrors(b, words) {
     else if (!REPEATS.includes(repeat)) errors.repeats = 'Choose how it repeats.';
     else if (repeat === 'dates' && !datesOf(b).length) errors.dates = 'Choose at least one date.';
     else if (repeat === 'dates' && datesOf(b).some((d) => !isDate(d))) errors.dates = `"${datesOf(b).find((d) => !isDate(d))}" isn't a date.`;
+    const cycle = cycleWeeks(center);
+    if (repeat === 'weekly' && cycle > 1) {
+        const weeks = weeksOf(b);
+        if (weeks.includes('none')) errors.weeks = 'Tick at least one week.';
+        else if (weeks.some((w) => !(Number.isInteger(w) && /** @type {number} */ (w) >= 1 && /** @type {number} */ (w) <= cycle))) errors.weeks = `Weeks go from 1 to ${cycle}.`;
+    }
     return errors;
 }
 

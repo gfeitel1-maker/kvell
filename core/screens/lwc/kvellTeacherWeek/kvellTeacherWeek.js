@@ -1218,7 +1218,7 @@ function usualBlockOf(seg, data, teacherId, date) {
     if (seg.coverId || seg.dayChangeId || !USUAL_PLACES.includes(seg.place)) return null;
     const at = toMinutes(seg.start);
     return (data.usualBlocks ?? []).find((b) => b.teacherId === teacherId && b.kind === seg.place
-        && (seg.place !== 'room' || b.roomId === seg.roomId) && blockAppliesOn(b, date)
+        && (seg.place !== 'room' || b.roomId === seg.roomId) && blockAppliesOn(b, date, data.center)
         && !checkTimes(b.start, b.end) && toMinutes(b.start) <= at && at < toMinutes(b.end)) ?? null;
 }
 
@@ -1251,6 +1251,8 @@ function problemText(p, data, words, roomsById) {
         const every = everyFewWeeks(block);
         return every ? `A block of their ${schedule} repeats every ${every} weeks, which Kvell no longer does, so it isn't counted. Change it to every week or chosen dates in ${Word('teachers', words)}.` : null;
     }
+    // R45 (D197): a block in a week the center's cycle doesn't have counts on no day until it is changed.
+    if (p.kind === 'badWeeks') return `A block of their ${schedule} is in a week the center's schedules don't have, so it isn't counted. Change its weeks in ${Word('teachers', words)}.`;
     // R44 (D195): a cover during one of their meetings puts them in two places.
     if (p.kind === 'coverOverMeeting') {
         const name = (data.meetings ?? []).find((m) => m.id === p.meetingId)?.name?.trim();

@@ -371,7 +371,7 @@ describe('FILE-4 reading a Kvell file', () => {
                 const where = `${list}.${field} (${apiName}.${name}, ${type})`;
                 if (limit.kind === 'text') expect([where, limit.max]).toEqual([where, name === 'Name' ? 80 : type === 'Phone' ? 40 : Number(tag('length'))]);
                 if (limit.kind === 'email') expect([where, type, limit.max]).toEqual([where, 'Email', 80]);
-                if (limit.kind === 'texts' || limit.kind === 'dates') expect([where, limit.max]).toEqual([where, Number(tag('length'))]);
+                if (['texts', 'dates', 'weeks', 'weekMarks'].includes(limit.kind)) expect([where, limit.max]).toEqual([where, Number(tag('length'))]);
                 if (limit.kind === 'number') expect([where, limit.digits, tag('scale')]).toEqual([where, Number(tag('precision')), '0']);
                 if (limit.kind === 'choice' || limit.kind === 'choices') {
                     const values = [...xml.matchAll(/<fullName>([^<]+)<\/fullName>\s*<default>/g)].map((m) => m[1]);
@@ -770,5 +770,37 @@ describe('FILE-11 R38 a Kvell file and D163', () => {
         const cover = door.records.covers.find((c) => c.Stands_In_For__c);
         expect(door.records.teachers.find((t) => t.Id === cover.Stands_In_For__c).Name).toBe(data.teachers.find((t) => t.id === 't-ana').name);
         expect(door.records.teachers.find((t) => t.Id === cover.Teacher__c).Name).toBe(data.teachers.find((t) => t.id === 't-ben').name);
+    });
+});
+
+describe('FILE-14 R45 a Kvell file carries the center\'s cycle and each block\'s weeks', () => {
+    test('FILE-14 DATA-50 the cycle, the weeks numbered and a block\'s weeks go in the file and come back so; others are refused, an older file opens with every week', async () => {
+        const data = everything();
+        data.center = { ...data.center, cycleWeeks: 2, weekMarks: [{ date: '2026-12-07', week: 1 }] };
+        data.usualBlocks = data.usualBlocks.map((b, i) => (i === 0 ? { ...b, weeks: [2] } : b));
+        const { file } = await saved(data);
+        expect(file.records.center).toMatchObject({ cycleWeeks: 2, weekMarks: [{ date: '2026-12-07', week: 1 }] });
+        expect(file.records.usualBlocks[0].weeks).toEqual([2]);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        expect(door.records.centers[0]).toMatchObject({ Cycle_Weeks__c: 2, Week_Marks__c: '2026-12-07:1' });
+        expect(door.records.usualBlocks.map((b) => b.Weeks__c).filter(Boolean)).toEqual(['2']);
+        for (const spoil of [
+            (f) => (f.records.center.cycleWeeks = 12),
+            (f) => (f.records.center.weekMarks = [{ date: '2026-02-30', week: 1 }]),
+            (f) => (f.records.center.weekMarks = [{ date: '2026-12-07', week: 9 }]),
+            (f) => (f.records.usualBlocks[0].weeks = [0]),
+            (f) => (f.records.usualBlocks[0].weeks = 'every')
+        ]) {
+            const bad = copy(file);
+            spoil(bad);
+            expect(() => readFile(JSON.stringify(bad))).toThrow();
+        }
+        const older = copy(file);
+        delete older.records.center.cycleWeeks;
+        delete older.records.center.weekMarks;
+        delete older.records.usualBlocks[0].weeks;
+        expect(() => readFile(JSON.stringify(older))).not.toThrow();
     });
 });

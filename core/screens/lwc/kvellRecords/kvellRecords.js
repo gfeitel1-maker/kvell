@@ -2,7 +2,7 @@
 import { parseWords } from 'c/kvellWords';
 import { splitDates } from 'c/kvellDateTime';
 import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
-/** @import { Records, Id, CenterData } from 'kvell/types' */
+/** @import { Records, Id, CenterData, WeekMark } from 'kvell/types' */
 /** @import { Change, Fields } from 'c/kvellChangeWords' */
 
 /**
@@ -107,6 +107,10 @@ export function toCenterData(raw = {}) {
             // The first setup's items marked done, all four once setting up is finished (SETUP-181).
             // Kvell drafts no message about a change when ticked (D185, MSG-61); off unless ticked.
             draftsOff: Boolean(center.Drafts_Off__c),
+            // R45, DATA-50 (D197): how many weeks the usual schedules repeat over (1, every week, when blank),
+            // and the weeks numbered on the calendar.
+            cycleWeeks: center.Cycle_Weeks__c ?? 1,
+            weekMarks: weekMarksOf(center.Week_Marks__c),
             setupDone: (center.Setup_Done__c ?? '').split(';').map((/** @type {string} */ k) => k.trim()).filter(Boolean),
             specialDays: list('specialDays').map((d) => ({
                 id: d.Id,
@@ -167,7 +171,9 @@ export function toCenterData(raw = {}) {
             effectiveUntil: b.Effective_Until__c,
             // R36, DATA-42 (D154, D163): how it repeats (blank is every week) and the chosen dates.
             repeats: own(REPEATS, b.Repeats__c) ?? own(RETIRED_REPEATS, b.Repeats__c) ?? b.Repeats__c ?? 'weekly',
-            dates: datesOf(b.Dates__c)
+            dates: datesOf(b.Dates__c),
+            // R45, DATA-50: the weeks of the cycle it is in; none is every week.
+            weeks: weeksOf(b.Weeks__c)
         })),
         // The reason travels only for the absences table; the rules never read it (D25).
         absences: list('absences').map((a) => ({
@@ -351,6 +357,26 @@ function datesOf(value) {
 }
 
 /**
+ * R45, DATA-50: a block's weeks, held as one text ("1,3"), as numbers; an entry that isn't a whole
+ * number passes through as typed, so the rules flag the block.
+ * @param {unknown} value
+ * @returns {(number | string)[]}
+ */
+function weeksOf(value) {
+    return datesOf(value).map((w) => (/^\d+$/.test(w) ? Number(w) : w));
+}
+
+/**
+ * R45, DATA-50: the weeks numbered on the calendar, held as one text ("2026-12-14:2,2027-01-04:1"), as
+ * { date, week }; one that can't be read is left out (the rules would skip it).
+ * @param {unknown} value
+ * @returns {WeekMark[]}
+ */
+function weekMarksOf(value) {
+    return datesOf(value).map((m) => m.split(':')).filter((m) => m.length === 2 && /^\d+$/.test(m[1])).map(([date, week]) => ({ date, week: Number(week) }));
+}
+
+/**
  * A Salesforce Time as "HH:MM". It may arrive as "07:30:00.000Z" (no time zone is meant: a Time
  * field has none), "07:30:00", "07:30", or milliseconds after midnight. Blank stays null. A time
  * with seconds isn't trimmed to fit: it passes through so the rules refuse it (R11).
@@ -430,7 +456,9 @@ const FIELDS = {
         channels: ['Channels__c', (list) => list.map(channelName).join(';')], defaultChannel: ['Default_Channel__c', channelName],
         kvellEmail: ['Kvell_Email__c', (v) => v || null],
         setupDone: ['Setup_Done__c', (list) => list.join(';') || null],
-        draftsOff: ['Drafts_Off__c', (v) => Boolean(v)]
+        draftsOff: ['Drafts_Off__c', (v) => Boolean(v)],
+        cycleWeeks: ['Cycle_Weeks__c'],
+        weekMarks: ['Week_Marks__c', (list) => list.map((/** @type {WeekMark} */ m) => `${m.date}:${m.week}`).join(',') || null]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
     room: {
@@ -447,7 +475,8 @@ const FIELDS = {
         weekday: ['Weekday__c', (d) => own(WEEKDAY_NAMES, d) ?? d], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         effectiveFrom: ['Effective_From__c'], effectiveUntil: ['Effective_Until__c'],
         repeats: ['Repeats__c', (r) => own(REPEAT_NAMES, r) ?? r],
-        dates: ['Dates__c', (list) => (datesOf(Array.isArray(list) ? list.join(',') : list).join(',') || null)]
+        dates: ['Dates__c', (list) => (datesOf(Array.isArray(list) ? list.join(',') : list).join(',') || null)],
+        weeks: ['Weeks__c', (list) => (Array.isArray(list) ? list.join(',') : list) || null]
     },
     absence: {
         teacherId: ['Teacher__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime], reason: ['Reason__c'],

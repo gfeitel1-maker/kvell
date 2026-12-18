@@ -45,7 +45,9 @@ export {
     whyClosed,
     isUsableRatio,
     compareNames,
-    coverPlaceId
+    coverPlaceId,
+    weekOfCycle,
+    cycleWeeks
 } from 'c/kvellRules';
 export { CoverRefused } from 'c/kvellEngine';
 export { addDays, toMinutes, toTime, weekdayOf, checkTimes, splitDates, isDate, todayIn } from 'c/kvellDateTime';

@@ -67,6 +67,122 @@ pub fn every_few_weeks(block: &Value) -> Value {
     }
 }
 
+/// R45 (D197): the weeks a center's usual schedules repeat over: its `cycleWeeks`, a whole number from 1
+/// to 8; anything else is 1, every week.
+pub fn cycle_weeks(center: &Value) -> i32 {
+    match whole_number(&center.get("cycleWeeks")) {
+        Value::Number(n) if n.fract() == 0.0 && (1.0..=8.0).contains(&n) => n as i32,
+        _ => 1,
+    }
+}
+
+/// R45: the week marks a center has set ("this is week 2"), as (Monday, week) pairs, earliest first. A
+/// mark is `{ date, week }` (or "date:week" in one text); one whose date isn't a date or whose week isn't one of the cycle's is left out.
+fn week_marks(center: &Value, weeks: i32) -> Answer<Vec<(String, i32)>> {
+    let mut out = Vec::new();
+    // A list of { date, week }, or the one text Salesforce holds ("2026-12-14:2,2027-01-04:1").
+    for m in split_dates(&center.get("weekMarks")) {
+        let (date, week) = match &m {
+            Value::String(t) => match t.split_once(':') {
+                Some((d, w)) => (Value::from(d), whole_number(&Value::from(w))),
+                None => continue,
+            },
+            _ => (m.get("date"), whole_number(&m.get("week"))),
+        };
+        let Value::Number(w) = week else { continue };
+        if !is_date(&date) || !(1.0..=f64::from(weeks)).contains(&w) {
+            continue;
+        }
+        out.push((monday_of(&date)?, w as i32));
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// The Monday of a date's week.
+fn monday_of(date: &Value) -> Answer<String> {
+    add_days(date, -i64::from(weekday_of(date)? - 1))
+}
+
+/// Whole weeks from one Monday to another (negative when the second is earlier).
+fn weeks_between(from: &str, to: &str) -> Answer<i64> {
+    let (a, b) = (days_from_epoch(from)?, days_from_epoch(to)?);
+    Ok((b - a).div_euclid(7))
+}
+
+fn days_from_epoch(date: &str) -> Answer<i64> {
+    crate::dates::day_number(date).ok_or_else(|| Thrown::type_error("a date that isn't one"))
+}
+
+/// R45 (D197): a date's week in the center's cycle, 1 to its `cycleWeeks`; None when schedules repeat every
+/// week. It counts on from the last week mark on or before the date's week, or back from the first mark
+/// after it; with no mark, the week of Monday, January 1, 2024 is week 1.
+pub fn week_of_cycle(center: &Value, date: &Value) -> Answer<Option<i32>> {
+    let weeks = cycle_weeks(center);
+    if weeks <= 1 || !is_date(date) {
+        return Ok(None);
+    }
+    let monday = monday_of(date)?;
+    let marks = week_marks(center, weeks)?;
+    let (from, week) = marks
+        .iter()
+        .rev()
+        .find(|(d, _)| d.as_str() <= monday.as_str())
+        .or_else(|| marks.first())
+        .cloned()
+        .unwrap_or_else(|| ("2024-01-01".to_string(), 1));
+    let n = i64::from(weeks);
+    let at = (i64::from(week) - 1 + weeks_between(&from, &monday)?).rem_euclid(n) + 1;
+    Ok(Some(at as i32))
+}
+
+/// R45: the weeks a usual block is in, as whole numbers, from a list or one text ("1, 3" or "1;3"); empty
+/// for every week. An entry that isn't a whole number is kept, so the rules flag it.
+pub fn weeks_of(block: &Value) -> Vec<Value> {
+    split_dates(&block.get("weeks"))
+        .into_iter()
+        .map(|w| match &w {
+            // Only plain digits are a week, as every keeper reads them ("1.0" or "+1" are not).
+            Value::String(s)
+                if !s.trim().is_empty() && s.trim().bytes().all(|c| c.is_ascii_digit()) =>
+            {
+                s.trim()
+                    .parse::<f64>()
+                    .map(Value::Number)
+                    .unwrap_or(w.clone())
+            }
+            _ => w,
+        })
+        .collect()
+}
+
+/// R45: whether a block in certain weeks is in a date's week of the cycle. Every week when it names
+/// none, when the center repeats every week, or when the block is on chosen dates.
+pub fn in_week(block: &Value, week: Option<i32>) -> bool {
+    let Some(week) = week else { return true };
+    if repeat_of(block).is("dates") {
+        return true;
+    }
+    let weeks = weeks_of(block);
+    weeks.is_empty()
+        || weeks
+            .iter()
+            .any(|w| whole_number(w).same(&Value::Number(f64::from(week))))
+}
+
+/// R45: why a block's weeks can't be used, when the center's cycle is longer than a week: a week that
+/// isn't a whole number from 1 to the cycle's length.
+pub fn weeks_refusal(block: &Value, weeks: i32) -> Option<&'static str> {
+    if weeks <= 1 || repeat_of(block).is("dates") {
+        return None;
+    }
+    let bad = weeks_of(block).iter().any(|w| match whole_number(w) {
+        Value::Number(n) => !(1.0..=f64::from(weeks)).contains(&n),
+        _ => true,
+    });
+    bad.then_some("badWeeks")
+}
+
 /// R36: a list of dates however it arrives: a list, or one text with the dates separated by commas,
 /// semicolons, spaces or line breaks. An entry that isn't a date is kept, so the rules flag it.
 pub fn split_dates(value: &Value) -> Vec<Value> {
@@ -120,15 +236,22 @@ pub fn usual_block_refusal(block: &Value) -> Answer<Option<&'static str>> {
 
 /// R1, R36: whether a usual block applies on a date: within its effective dates (both ends included)
 /// and, by its repeat, every week on its weekday or on its chosen dates only. A block that can never
-/// apply applies on no date. Its kind isn't read.
-pub fn block_applies_on(block: &Value, date: &Value) -> Answer<bool> {
+/// apply applies on no date. Its kind isn't read. With the center (R45), a block in certain weeks
+/// applies only in those weeks of its cycle; without it, the weeks aren't read.
+pub fn block_applies_in(block: &Value, date: &Value, center: &Value) -> Answer<bool> {
     if !block.truthy() || !is_date(date) || usual_block_refusal(block)?.is_some() {
         return Ok(false);
     }
-    Ok(repeats_onto(block, date, weekday_of(date)?))
+    if weeks_refusal(block, cycle_weeks(center)).is_some() {
+        return Ok(false);
+    }
+    Ok(
+        repeats_onto(block, date, weekday_of(date)?)
+            && in_week(block, week_of_cycle(center, date)?),
+    )
 }
 
-/// block_applies_on for a block already known to be usable, the date's weekday known.
+/// block_applies_in for a block already known to be usable, the date's weekday known.
 pub fn repeats_onto(block: &Value, date: &Value, weekday: i32) -> bool {
     let (from, until) = (block.get("effectiveFrom"), block.get("effectiveUntil"));
     if from.truthy() && date.lt(&from) {
@@ -144,9 +267,32 @@ pub fn repeats_onto(block: &Value, date: &Value, weekday: i32) -> bool {
 }
 
 /// R36: how a block repeats, as the dates it lands on: 'weekly', or 'dates:' and its chosen dates,
-/// sorted, each once. A repeat Kvell doesn't know is kept as typed.
+/// sorted, each once. A repeat Kvell doesn't know is kept as typed. R45: a weekly block in certain weeks
+/// is 'weeks:' and its weeks, in order, each once.
 pub fn repeat_landing(block: &Value) -> Value {
     let repeat = repeat_of(block);
+    if repeat.is("weekly") {
+        let mut weeks: Vec<String> = weeks_of(block)
+            .iter()
+            .map(|w| match whole_number(w) {
+                Value::Number(n) => format!("{n:03}"),
+                other => other.to_text(),
+            })
+            .collect();
+        weeks.sort();
+        weeks.dedup();
+        if weeks.is_empty() {
+            return repeat;
+        }
+        let shown: Vec<String> = weeks
+            .iter()
+            .map(|w| match w.trim_start_matches('0') {
+                "" => "0".to_string(),
+                t => t.to_string(),
+            })
+            .collect();
+        return Value::from(format!("weeks:{}", shown.join(",")));
+    }
     if !repeat.is("dates") {
         return repeat;
     }
@@ -168,14 +314,25 @@ pub fn repeat_landing(block: &Value) -> Value {
     Value::from(format!("dates:{}", joined.join(",")))
 }
 
-/// R36: whether two usual blocks can ever fall on the same date (their times aside).
-pub fn blocks_meet(a: &Value, b: &Value) -> Answer<bool> {
+/// R36: whether two usual blocks can ever fall on the same date (their times aside). With the center
+/// (R45), two weekly blocks in no week in common never meet.
+pub fn blocks_meet_in(a: &Value, b: &Value, center: &Value) -> Answer<bool> {
     if usual_block_refusal(a)?.is_some() || usual_block_refusal(b)?.is_some() {
         return Ok(false);
     }
+    let weeks = cycle_weeks(center);
+    if weeks_refusal(a, weeks).is_some() || weeks_refusal(b, weeks).is_some() {
+        return Ok(false);
+    }
+    if weeks > 1 && !repeat_of(a).is("dates") && !repeat_of(b).is("dates") {
+        let shared = (1..=weeks).any(|w| in_week(a, Some(w)) && in_week(b, Some(w)));
+        if !shared {
+            return Ok(false);
+        }
+    }
     if let Some(chosen) = [a, b].into_iter().find(|x| repeat_of(x).is("dates")) {
         for d in dates_of(chosen) {
-            if block_applies_on(a, &d)? && block_applies_on(b, &d)? {
+            if block_applies_in(a, &d, center)? && block_applies_in(b, &d, center)? {
                 return Ok(true);
             }
         }
@@ -192,11 +349,16 @@ pub fn blocks_meet(a: &Value, b: &Value) -> Answer<bool> {
     let starts = sort_as_text(&starts);
     let first = starts.last().cloned().unwrap_or_else(|| text("2001-01-01"));
     let day = day.as_number().unwrap_or(f64::NAN) as i64;
-    let date = Value::from(add_days(
-        &first,
-        (day - i64::from(weekday_of(&first)?) + 7) % 7,
-    )?);
-    Ok(block_applies_on(a, &date)? && block_applies_on(b, &date)?)
+    let date = add_days(&first, (day - i64::from(weekday_of(&first)?) + 7) % 7)?;
+    // R45: the first such date both are live, and each of the next weeks of one cycle, so a week both
+    // are in is found even when it isn't the first (each block's own dates still decide).
+    for k in 0..i64::from(weeks) {
+        let d = Value::from(add_days(&text(&date), 7 * k)?);
+        if block_applies_in(a, &d, center)? && block_applies_in(b, &d, center)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// R37 (D154): a usual block of kind "available": when a teacher can be called in. It places nobody.
@@ -422,7 +584,9 @@ pub fn stand_in_block_ids(data: &Value, date: &Value, teacher_id: &Value) -> Ans
     let blocks = data.get("usualBlocks").or_else(list(vec![]));
     let mut ids = Vec::new();
     for b in items(&blocks)? {
-        if field(b, "teacherId")?.same(teacher_id) && block_applies_on(b, date)? {
+        if field(b, "teacherId")?.same(teacher_id)
+            && block_applies_in(b, date, &data.get("center"))?
+        {
             ids.push(b.get("id"));
         }
     }

@@ -346,7 +346,8 @@ function valueFor(c, spec) {
             return spec.values.filter(() => r.chance(0.4)).join(';') || spec.values[0];
         case 'number': {
             const n = r.int(0, Math.min(12, 10 ** spec.digits - 1));
-            return r.pick([n, n, n, n, '', String(n), '1e1']);
+            // A number written with an exponent, that fits the field (10 doesn't fit one digit, R45's Cycle Weeks).
+            return r.pick([n, n, n, n, '', String(n), spec.digits > 1 ? '1e1' : '1e0']);
         }
         case 'date':
             return date(r);

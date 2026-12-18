@@ -31,6 +31,25 @@ function records() {
 }
 
 describe('Salesforce records to rules input', () => {
+    test('DATA-50 R45 a center\'s weeks of the cycle and the weeks numbered, and a block\'s weeks, read and written as Salesforce holds them', () => {
+        const raw = records();
+        raw.centers[0] = { ...raw.centers[0], Cycle_Weeks__c: 4, Week_Marks__c: '2026-12-07:2,2027-01-04:1, soon' };
+        raw.usualBlocks[0] = { ...raw.usualBlocks[0], Weeks__c: '1,3' };
+        raw.usualBlocks[1] = { ...raw.usualBlocks[1], Weeks__c: '2, x' };
+        const data = toCenterData(raw);
+        expect(data.center.cycleWeeks).toBe(4);
+        // A mark that can't be read is left out; the rules skip one whose date isn't a date anyway.
+        expect(data.center.weekMarks).toEqual([{ date: '2026-12-07', week: 2 }, { date: '2027-01-04', week: 1 }]);
+        // A week that isn't a whole number passes through as typed, so the rules flag the block.
+        expect(data.usualBlocks.map((b) => b.weeks)).toEqual([[1, 3], [2, 'x'], [], []]);
+        expect(toRecordFields('center', { id: 'c1', cycleWeeks: 2, weekMarks: [{ date: '2026-12-07', week: 2 }, { date: '2027-01-04', week: 1 }] }).fields)
+            .toEqual({ Id: 'c1', Cycle_Weeks__c: 2, Week_Marks__c: '2026-12-07:2,2027-01-04:1' });
+        expect(toRecordFields('center', { weekMarks: [] }).fields).toEqual({ Week_Marks__c: null });
+        expect(toRecordFields('usualBlock', { weeks: [1, 3] }).fields).toEqual({ Weeks__c: '1,3' });
+        // Every week again: the field is cleared.
+        expect(toRecordFields('usualBlock', { weeks: [] }).fields).toEqual({ Weeks__c: null });
+    });
+
     test('DATA-1 names, picklists, times and links become what the rules take', () => {
         const data = toCenterData(records());
         expect(data.center).toEqual({
@@ -45,6 +64,8 @@ describe('Salesforce records to rules input', () => {
             defaultChannel: null,
             setupDone: [],
             draftsOff: false,
+            cycleWeeks: 1,
+            weekMarks: [],
             specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], fromCalendar: null, roomIds: ['r1'] }]
         });
         expect(data.words).toEqual({ room: 'classroom' });

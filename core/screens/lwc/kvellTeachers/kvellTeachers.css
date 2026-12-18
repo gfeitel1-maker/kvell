@@ -27,6 +27,25 @@
     flex: none;
 }
 
+/* TEACH-68: the week switch, then Copy week at the right, wrapping under when too narrow. */
+.week-switch {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+/* The block form's weeks: a tick each, on one line while they fit. */
+.block-weeks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2) var(--kv-space-4);
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
 /* A row is the shared list row (kv-row); a long name wraps rather than spills. */
 .teacher {
     overflow-wrap: anywhere;

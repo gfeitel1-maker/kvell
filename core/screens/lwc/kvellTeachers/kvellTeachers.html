@@ -139,6 +139,20 @@
                         <button lwc:if={view.schedule.copy.shown} class="kv-button kv-button_secondary kv-focus" data-action="copy"
                             onclick={askCopy}>{view.schedule.copy.label}</button>
                     </div>
+                    <!-- TEACH-68, TEACH-69 (R45): with schedules over several weeks, one week shown at a time, and copying it to the others. -->
+                    <div lwc:if={view.schedule.weeks.any} class="week-switch" data-weeks>
+                        <div class="kv-tabs" role="tablist" aria-label="Week of the cycle shown" onkeydown={moveWeek}>
+                            <template for:each={view.schedule.weeks.choices} for:item="w">
+                                <button key={w.key} role="tab" class="kv-tab kv-focus" data-week={w.value} aria-selected={w.pressed} tabindex={w.tabIndex} onclick={chooseWeek}>{w.name}</button>
+                            </template>
+                        </div>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="copy-week" onclick={askCopyWeek}>{view.schedule.weeks.copyLabel}</button>
+                    </div>
+                    <div lwc:if={view.schedule.weeks.asking} class="kv-ask confirm" role="group" aria-label={view.schedule.weeks.copyLabel} onkeydown={copyWeekKey}>
+                        <p>{view.schedule.weeks.question}</p>
+                        <button class="kv-button kv-button_small kv-focus" data-action="copy-week-yes" onclick={copyWeek}>Copy</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-week-no" onclick={cancelCopyWeek}>Keep</button>
+                    </div>
                     <div lwc:if={view.schedule.copy.asking} class="kv-ask confirm" role="group" aria-label={view.schedule.copy.label} onkeydown={copyKey}>
                         <p>{view.schedule.copy.question}</p>
                         <button class="kv-button kv-button_small kv-focus" data-action="copy-yes" onclick={copyFirstDay}>Copy</button>
@@ -207,6 +221,14 @@
                                                     </select>
                                                     <span lwc:if={view.schedule.form.repeatsError} id={view.schedule.form.repeatsErrorId} class="kv-error">{view.schedule.form.repeatsError}</span>
                                                 </label>
+                                                <!-- TEACH-68 (R45): the weeks of the cycle it is in; all ticked is every week. -->
+                                                <fieldset lwc:if={view.schedule.form.showWeeks} class="kv-fieldset block-weeks" data-weeks-field aria-describedby={view.schedule.form.weeksErrorId}>
+                                                    <legend>Weeks</legend>
+                                                    <template for:each={view.schedule.form.weekTicks} for:item="w">
+                                                        <label key={w.key} class="kv-check"><input type="checkbox" class="kv-focus" data-field="weeks" data-week={w.value} checked={w.checked} onchange={tickBlockWeek}>{w.label}</label>
+                                                    </template>
+                                                    <span lwc:if={view.schedule.form.weeksError} id={view.schedule.form.weeksErrorId} class="kv-error">{view.schedule.form.weeksError}</span>
+                                                </fieldset>
                                                 <div lwc:if={view.schedule.form.showDates} class="block-dates" data-dates>
                                                     <ul lwc:if={view.schedule.form.hasChosenDates} class="chosen-dates" aria-label="Dates chosen">
                                                         <template for:each={view.schedule.form.chosenDates} for:item="d">

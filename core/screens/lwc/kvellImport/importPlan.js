@@ -17,7 +17,7 @@
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, readDate, clock, shortDate, splitDates, isDate } from 'c/kvellDateTime';
 import { emailError, lengthOf } from 'c/kvellFieldErrors';
-import { openWeekdays, blocksMeet, repeatLanding, activeOn, everyFewWeeks } from 'c/kvellRules';
+import { openWeekdays, blocksMeet, repeatLanding, activeOn, everyFewWeeks, cycleWeeks } from 'c/kvellRules';
 /** @import { Records, Id, DateText, TimeText, AgeGroup, Room, Teacher, UsualBlock } from 'kvell/types' */
 /** @import { Cell, Row, Sheet, Spreadsheet, WriteCell, WriteSheet } from 'c/kvellSheets' */
 /** @import { CenterWords } from 'c/kvellWords' */
@@ -58,9 +58,9 @@ import { openWeekdays, blocksMeet, repeatLanding, activeOn, everyFewWeeks } from
  *   roomId?: Id | null, weekday?: number | null, start?: TimeText, end?: TimeText, effectiveFrom?: DateText,
  *   effectiveUntil?: DateText | null, repeats?: string, dates?: DateText[], [field: string]: unknown }} Fields
  *   a record's fields as a step saves them: a new record's, or a change's with its id
- * @typedef {{ repeats: string, dates?: DateText[] }} Repeat how a row repeats (IMPORT-37)
+ * @typedef {{ repeats: string, dates?: DateText[], weeks?: number[] }} Repeat how a row repeats (IMPORT-37), and in which weeks of the cycle (IMPORT-43)
  * @typedef {{ teacher: Ref, kind: string, room: Ref | null, weekday: number | null, start: TimeText, end: TimeText,
- *   repeats?: string, dates?: DateText[] }} FileBlock a usual block as the file gives it (weekday null on chosen dates)
+ *   repeats?: string, dates?: DateText[], weeks?: number[] }} FileBlock a usual block as the file gives it (weekday null on chosen dates; weeks, IMPORT-43)
  * @typedef {{ row: number, from: From, record: Fields, groups?: Ref[] }} RecordStep a record to add or change (a room's with its age groups)
  * @typedef {{ row: number, from: From, block: FileBlock }} BlockStep a usual block to add
  * @typedef {{ row: number, from: From, block: UsualBlock }} EndStep a usual block Kvell holds, to end
@@ -332,11 +332,13 @@ function sheetDefinitions(words) {
                 // IMPORT-37 (D154, D163): how a row repeats, each column optional; blank is every week.
                 { key: 'repeats', header: 'Repeats', aliases: ['repeats', 'repeat', 'how often', 'frequency', 'rotation', 'pattern'], width: 16 },
                 { key: 'dates', header: 'Dates', aliases: ['dates', 'chosen dates', 'on dates', 'which dates'], width: 24 },
+                // IMPORT-43 (D197, R45): the weeks of the cycle a row is in ("1, 3"); blank is every week.
+                { key: 'weeks', header: 'Weeks', aliases: ['weeks', 'which weeks', 'weeks of the cycle', 'cycle weeks'], width: 10 },
                 // IMPORT-42 (D163): an older sheet's rotation start is still recognised, so a filled one is never
                 // passed over and made weekly; not in the template.
                 { key: 'firstDate', header: 'First date', aliases: ['first date', 'first week', 'rotation start', 'cycle start'], width: 14, inTemplate: false }
             ],
-            example: ['Ana Example (example)', 'Monday to Friday', w('room'), 'Toddlers 1 (example)', { time: '07:30' }, { time: '15:30' }, 'Every week', '']
+            example: ['Ana Example (example)', 'Monday to Friday', w('room'), 'Toddlers 1 (example)', { time: '07:30' }, { time: '15:30' }, 'Every week', '', '']
         }
     });
     // A roster (D153, IMPORT-33): one sheet naming each teacher and their room, with the Teachers
@@ -1186,8 +1188,11 @@ function repeatOfRow(ctx, r) {
     const readOne = (v) => readDate(v, { today: ctx.today, date1904: r.date1904 });
     if (repeats !== 'dates') {
         if (r.text('dates')) problem(r.section, r.row, `Dates are only read for a block on chosen dates, so Kvell left out "${r.text('dates')}".`);
-        return { repeats };
+        const weeks = weeksOfRow(ctx, r);
+        if (weeks === null) return null;
+        return weeks.length ? { repeats, weeks } : { repeats };
     }
+    if (r.text('weeks')) problem(r.section, r.row, `Weeks aren't read for a block on chosen dates, so Kvell left out "${r.text('weeks')}".`);
     const cell = r.get('dates');
     /** @type {Cell[]} */
     const parts = typeof cell === 'number' ? [cell] : datesInCell(r.text('dates'));
@@ -1204,6 +1209,34 @@ function repeatOfRow(ctx, r) {
     if (r.text('days')) problem(r.section, r.row, `Days aren't read for a block on chosen dates, so Kvell left out "${r.text('days')}".`);
     // Every one was read as a date: none is bad.
     return { repeats, dates: /** @type {DateText[]} */ ([...new Set(dates)].sort()) };
+}
+
+/**
+ * IMPORT-43 (D197, R45): a row's Weeks, the weeks of the center's cycle it is in ("1, 3", "1 and 3"),
+ * as numbers in order; none (blank) is every week. null when they can't be used, said for the row, which
+ * is left out: weeks while the center's schedules repeat every week (set the weeks in Setup first, or the
+ * row would be every week), or a week the cycle doesn't have.
+ * @param {Ctx} ctx
+ * @param {RowReader} r
+ * @returns {number[] | null}
+ */
+function weeksOfRow(ctx, r) {
+    const t = r.text('weeks');
+    if (!t) return [];
+    const cycle = cycleWeeks(ctx.data.center);
+    if (cycle <= 1) {
+        problem(r.section, r.row, `Weeks ("${t}") are read only when schedules repeat over several weeks. Choose how many in Setup, The center, then import again. The row was left out.`);
+        return null;
+    }
+    const parts = t.split(/\s*(?:,|;|&|\band\b|\s)\s*/i).map((x) => x.replace(/^weeks?\s*/i, '').trim()).filter(Boolean);
+    const bad = parts.filter((x) => !/^\d+$/.test(x) || Number(x) < 1 || Number(x) > cycle);
+    if (bad.length || !parts.length) {
+        problem(r.section, r.row, `Weeks "${t}" can't be read: write weeks from 1 to ${cycle}, such as 1, 3. The row was left out.`);
+        return null;
+    }
+    const weeks = [...new Set(parts.map(Number))].sort((a, b) => a - b);
+    // Every week of the cycle is every week.
+    return weeks.length === cycle ? [] : weeks;
 }
 
 /**
@@ -1232,6 +1265,9 @@ function datesInCell(text) {
  * @returns {string}
  */
 function repeatWords(block, today) {
+    // IMPORT-43: a weekly block in some weeks of the cycle says which.
+    const weeks = repeatPart(block).weeks ?? [];
+    if (weeks.length) return `, in ${weeks.length === 1 ? 'week' : 'weeks'} ${andList(weeks.map(String))}`;
     if (!block.repeats || block.repeats === 'weekly') return '';
     /** @type {(d: DateText) => string} */
     const day = (d) => (isDate(d) ? shortDate(d, today) : d);
@@ -1550,12 +1586,12 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
     /** @type {(ref: Ref | null) => string} */
     const refKey = (ref) => ref?.id ?? `name:${nameKey(ref?.name)}`;
     // Two placements fall on one date (R36): the same weekday, every week, or the weeks or dates they share.
-    /** @type {(x: Placement) => { weekday: number | null, repeats?: string, dates?: DateText[] }} */
+    /** @type {(x: Placement) => { weekday: number | null, repeats?: string, dates?: DateText[], weeks?: number[] }} */
     const asBlock = (x) => ({ weekday: x.weekday, ...repeatPart(x.repeat) });
     // blocksMeet reads only a block's weekday, repeat, dates and effective dates (records.rs, blocks_meet): asBlock
     // gives the first three, and a placement has no effective dates.
     /** @type {(a: Placement, b: Placement) => boolean} */
-    const meet = (a, b) => (a.weekday === b.weekday && repeatKey(asBlock(a)) === repeatKey(asBlock(b))) || blocksMeet(/** @type {UsualBlock} */ (asBlock(a)), /** @type {UsualBlock} */ (asBlock(b)));
+    const meet = (a, b) => (a.weekday === b.weekday && repeatKey(asBlock(a)) === repeatKey(asBlock(b))) || blocksMeet(/** @type {UsualBlock} */ (asBlock(a)), /** @type {UsualBlock} */ (asBlock(b)), ctx.data.center);
     for (const [key, list] of candidates) {
         // The usual week's room blocks for this teacher, each row as one item.
         /** @type {Map<string, WeekItem>} */
@@ -1853,11 +1889,15 @@ function dayOf(b) {
 
 /**
  * IMPORT-37: what a repeat adds to a block: nothing for every week; the chosen dates; any other repeat as it is.
- * @param {{ repeats?: string | null, dates?: unknown } | null | undefined} x
- * @returns {{ repeats?: string, dates?: DateText[] }}
+ * IMPORT-43 (R45): a weekly block in some weeks of the cycle, its weeks.
+ * @param {{ repeats?: string | null, dates?: unknown, weeks?: unknown } | null | undefined} x
+ * @returns {{ repeats?: string, dates?: DateText[], weeks?: number[] }}
  */
 function repeatPart(x) {
-    if (!x?.repeats || x.repeats === 'weekly') return {};
+    if (!x?.repeats || x.repeats === 'weekly') {
+        const weeks = Array.isArray(x?.weeks) ? x.weeks : typeof x?.weeks === 'string' ? x.weeks.split(/[\s,;]+/).filter(Boolean) : [];
+        return weeks.length ? { weeks: /** @type {number[]} */ ([...new Set(weeks.map(Number))].sort((a, b) => a - b)) } : {};
+    }
     // A block's dates are text: read from the file as dates, or as Kvell holds them (R36).
     if (x.repeats === 'dates') return { repeats: 'dates', dates: /** @type {DateText[]} */ ([...new Set(splitDates(x.dates))].sort()) };
     return { repeats: x.repeats };

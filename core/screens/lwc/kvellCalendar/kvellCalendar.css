@@ -70,6 +70,12 @@
     white-space: nowrap;
 }
 
+/* SHOW-296: a row's week of the cycle, quiet, at the date line's end. */
+.cell-week {
+    margin-left: auto;
+    font-size: var(--kv-text-xs);
+}
+
 /* A narrow week's day (1024px) puts the pill under the date rather than past the tile's edge; the date itself never breaks. */
 .day-head {
     flex-wrap: wrap;

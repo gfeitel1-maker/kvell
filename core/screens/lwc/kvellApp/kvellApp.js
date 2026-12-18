@@ -1127,6 +1127,11 @@ export default class KvellApp extends LightningElement {
         return this.isDay ? '' : this.dateLabel;
     }
 
+    /** SHOW-295: the week of the cycle beside the date, on Coverage's day and week (the month shows it on each week). */
+    get showCycleWeek() {
+        return this.isDay && this.coverageView.unit !== 'month';
+    }
+
     /** D194: another day, week or month shown: the mark after the arrow goes back to today. */
     get awayFromToday() {
         return Boolean(this.state.date && this.state.today) && !this.todayInView;

@@ -21,7 +21,7 @@
 //! - **Place**: where staff are put and the need judged: a room, or a special program running that day
 //!   (`cover_place_id`, R29; the plan's `JudgedPlace`s; a teacher's `Whereabouts` in each slot).
 //! - **Usual schedule**: someone's usual places and times, repeating, made of usual blocks (D48;
-//!   `usualBlocks`, `repeat_of`, `block_applies_on`, `plan::UsualBlock`). A **shift** is one stretch of
+//!   `usualBlocks`, `repeat_of`, `block_applies_in`, `plan::UsualBlock`). A **shift** is one stretch of
 //!   a day, usual blocks joined where they meet (D174; `plan::shifts`).
 //! - **Need**: how many staff a place needs in each 5-minute slot: a number set on the place
 //!   (`staffNeeded`), or its children by ratio (`early_childhood::ratio_need`). Fewer present than the
@@ -86,7 +86,7 @@ impl Thrown {
 pub type Answer<T> = Result<T, Thrown>;
 
 /// The rules' questions, by their names in the rules (scripts/coverCases/questions.js).
-pub const QUESTIONS: [&str; 38] = [
+pub const QUESTIONS: [&str; 40] = [
     "planDay",
     "dayStatus",
     "problemSubjects",
@@ -108,6 +108,8 @@ pub const QUESTIONS: [&str; 38] = [
     "activeOn",
     "teachersAsOf",
     "blockAppliesOn",
+    "weekOfCycle",
+    "cycleWeeks",
     "isAvailability",
     "blocksMeet",
     "repeatOf",
@@ -162,9 +164,11 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
         "absentAllDay" => yes(records::absent_all_day(&a, &b, &c)?),
         "activeOn" => yes(records::active_on(&a, &b)),
         "teachersAsOf" => records::teachers_as_of(&a, &b)?,
-        "blockAppliesOn" => yes(records::block_applies_on(&a, &b)?),
+        "blockAppliesOn" => yes(records::block_applies_in(&a, &b, &c)?),
+        "cycleWeeks" => Value::from(records::cycle_weeks(&a)),
+        "weekOfCycle" => records::week_of_cycle(&a, &b)?.map_or(Value::Null, Value::from),
         "isAvailability" => yes(records::is_availability(&a)),
-        "blocksMeet" => yes(records::blocks_meet(&a, &b)?),
+        "blocksMeet" => yes(records::blocks_meet_in(&a, &b, &c)?),
         "repeatOf" => records::repeat_of(&a),
         "datesOf" => list(records::dates_of(&a)),
         "everyFewWeeks" => records::every_few_weeks(&a),

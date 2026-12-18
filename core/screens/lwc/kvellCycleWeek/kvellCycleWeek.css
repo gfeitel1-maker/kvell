@@ -1,0 +1,26 @@
+@import 'c/kvellStyles';
+
+/* SHOW-295: the week beside the date; its choices float under it, on the overlay plane. */
+.cycle {
+    position: relative;
+    display: inline-flex;
+}
+
+.cycle-pop {
+    position: absolute;
+    top: calc(100% + var(--kv-space-1));
+    left: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    width: max-content;
+    max-width: var(--kv-field-wide);
+    padding: var(--kv-space-3);
+}
+
+.cycle-pop .kv-label {
+    flex-basis: 100%;
+}
+

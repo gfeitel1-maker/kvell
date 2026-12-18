@@ -68,6 +68,16 @@ export interface Center {
     kvellEmail?: string | null;
     /** True: Kvell drafts no message to a teacher about a change (D185, MSG-61; screens only). */
     draftsOff?: boolean;
+    /** R45 (D197): how many weeks the usual schedules repeat over, 1 to 8; missing or 1 is every week. */
+    cycleWeeks?: number | null;
+    /** R45: the weeks the admin numbered on the calendar; Kvell counts on from the last one before a date. */
+    weekMarks?: WeekMark[];
+}
+
+/** R45: a week numbered on the calendar ("This is week 2"): the week's Monday and its number. */
+export interface WeekMark {
+    date: DateText;
+    week: number;
 }
 
 export interface AgeGroup {
@@ -140,6 +150,8 @@ export interface UsualBlock {
      * door's ruleBlock passes them.
      */
     dates?: DateText[];
+    /** R45: the weeks of the center's cycle it is in (none: every week); read as a list or one text ("1,3"). */
+    weeks?: WeekRead[];
     note?: string;
 }
 
@@ -327,6 +339,8 @@ export interface Records {
 export type TimeRead = TimeText | number | null;
 /** A weekday as read: 1 (Monday) to 7; a value Kvell doesn't know as it came. */
 export type WeekdayRead = number | string;
+/** R45: a week of the cycle as read; an entry that isn't a whole number passes through as typed, so the rules flag it. */
+export type WeekRead = number | string;
 
 /** Read as the rules' own records; an alias (Omit of nothing) so it fits where any fields may be. */
 export type AgeGroupRead = Omit<AgeGroup, never>;
@@ -343,7 +357,7 @@ export type SpecialDayRead = Omit<SpecialDay, 'openTime' | 'closeTime' | 'skippe
     roomIds: Id[];
 };
 
-export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff'> & {
+export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'cycleWeeks' | 'weekMarks'> & {
     absenceReasons: string[];
     openTime: TimeRead;
     closeTime: TimeRead;
@@ -353,6 +367,8 @@ export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' 
     defaultChannel: string | null;
     setupDone: string[];
     draftsOff: boolean;
+    cycleWeeks: number;
+    weekMarks: WeekMark[];
     specialDays: SpecialDayRead[];
 };
 
@@ -370,7 +386,7 @@ export type TeacherRead = Omit<Teacher, 'inactiveFrom' | 'qualifiedLead' | 'pref
     preferredChannel: string | null;
 };
 
-export type UsualBlockRead = Omit<UsualBlock, 'kind' | 'weekday' | 'start' | 'end' | 'repeats' | 'dates'> & {
+export type UsualBlockRead = Omit<UsualBlock, 'kind' | 'weekday' | 'start' | 'end' | 'repeats' | 'dates' | 'weeks'> & {
     /** A kind Kvell doesn't know passes through as it came. */
     kind: BlockKind | string;
     /** None on chosen dates: null in memory, missing from Salesforce. */
@@ -379,6 +395,7 @@ export type UsualBlockRead = Omit<UsualBlock, 'kind' | 'weekday' | 'start' | 'en
     end: TimeRead;
     repeats: string;
     dates: DateText[];
+    weeks: WeekRead[];
 };
 
 export type AbsenceRead = Omit<Absence, 'start' | 'end'> & {

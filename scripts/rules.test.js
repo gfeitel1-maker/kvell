@@ -98,7 +98,7 @@ describe('the rules have one doorway', () => {
     const SMALL = [
         'dayStatus', 'groupCoverOptions', 'groupStandInOptions', 'groupCouldGoIn', 'activeOn', 'blockAppliesOn', 'isAvailability', 'blocksMeet', 'repeatOf', 'REPEATS',
         'datesOf', 'everyFewWeeks', 'repeatLanding', 'specialDaysOn', 'specialDayDates', 'programDayOccurs', 'programDayDates', 'openWeekdays',
-        'isOpenOn', 'whyClosed', 'isUsableRatio', 'compareNames', 'coverPlaceId'
+        'isOpenOn', 'whyClosed', 'isUsableRatio', 'compareNames', 'coverPlaceId', 'weekOfCycle', 'cycleWeeks'
     ];
 
     // Each call is the rules' question of the same name (kvellRules.test.js asks every case of the rules

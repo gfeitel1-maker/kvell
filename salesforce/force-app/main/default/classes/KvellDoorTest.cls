@@ -1172,4 +1172,33 @@ private class KvellDoorTest {
         Assert.isTrue(KvellDoor.isDateText('2026-12-07'));
         Assert.isFalse(KvellDoor.isDateText('2026-2-07'));
     }
+
+    // DATA-50 R45
+    @IsTest
+    static void theCoverCheckReadsABlocksWeeksAsTheRulesDo() {
+        // A cycle of 2 weeks, the week of Wed, Dec 9 numbered week 1: Kvell counts on from it, and back before it.
+        String marks = '2026-12-09:1';
+        Assert.areEqual(1, KvellDoor.weekOfCycle(2, marks, MONDAY));
+        Assert.areEqual(1, KvellDoor.weekOfCycle(2, marks, MONDAY.addDays(6)));
+        Assert.areEqual(2, KvellDoor.weekOfCycle(2, marks, MONDAY.addDays(7)));
+        Assert.areEqual(2, KvellDoor.weekOfCycle(2, marks, MONDAY.addDays(-1)));
+        // The last week numbered on or before the date wins; one the cycle doesn't have, or unreadable, is skipped.
+        Assert.areEqual(1, KvellDoor.weekOfCycle(2, marks + ',2026-12-21:1', MONDAY.addDays(14)));
+        Assert.areEqual(1, KvellDoor.weekOfCycle(2, marks + ',2026-12-21:5, soon:2', MONDAY.addDays(14)));
+        // With no week numbered, the week of Monday, January 1, 2024 is week 1.
+        Assert.areEqual(1, KvellDoor.weekOfCycle(4, null, Date.newInstance(2024, 1, 7)));
+        Assert.areEqual(2, KvellDoor.weekOfCycle(4, '', Date.newInstance(2024, 1, 8)));
+        Assert.areEqual(4, KvellDoor.weekOfCycle(4, '', Date.newInstance(2023, 12, 31)));
+        Kvell_Usual_Block__c oddWeeks = new Kvell_Usual_Block__c(Weeks__c = '1, 3');
+        Assert.isTrue(KvellDoor.repeatsOnto(oddWeeks, MONDAY, 4, marks));
+        Assert.isFalse(KvellDoor.repeatsOnto(oddWeeks, MONDAY.addDays(7), 4, marks));
+        Assert.isTrue(KvellDoor.repeatsOnto(oddWeeks, MONDAY.addDays(14), 4, marks));
+        // Every week when the center repeats every week; never with a week the cycle doesn't have.
+        Assert.isTrue(KvellDoor.repeatsOnto(oddWeeks, MONDAY.addDays(7), 1, marks));
+        Assert.isTrue(KvellDoor.repeatsOnto(oddWeeks, MONDAY.addDays(7), null, marks));
+        Assert.isFalse(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Weeks__c = '1,5'), MONDAY, 4, marks));
+        Assert.isFalse(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Weeks__c = 'one'), MONDAY, 4, marks));
+        // A block on chosen dates isn't read by its weeks.
+        Assert.isTrue(KvellDoor.repeatsOnto(new Kvell_Usual_Block__c(Repeats__c = 'On Chosen Dates', Dates__c = '2026-12-14', Weeks__c = '1'), MONDAY.addDays(7), 2, marks));
+    }
 }

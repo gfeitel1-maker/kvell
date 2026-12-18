@@ -43,5 +43,7 @@ module.exports = Object.freeze([
     'isUsableRatio',
     'compareNames',
     'couldGoIn',
-    'groupCouldGoIn'
+    'groupCouldGoIn',
+    'weekOfCycle',
+    'cycleWeeks'
 ]);

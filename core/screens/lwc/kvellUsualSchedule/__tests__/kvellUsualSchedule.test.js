@@ -302,3 +302,75 @@ describe('SETUP-110 R44 who isn\'t returning, and their meetings', () => {
         ]);
     });
 });
+
+describe('TEACH-68 TEACH-69 R45 blocks in some weeks of the center\'s cycle (D197)', () => {
+    // A center whose schedules repeat over 2 weeks; Ana's Monday Toddlers block is in week 1 only, her break every week,
+    // a Pre-K block of hers in week 2 only (not started yet), and Wednesday planning in both weeks named.
+    const cycled = (extra = []) => {
+        const data = center([
+            { id: 'w2', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 1, start: '13:00', end: '17:00', weeks: [2], effectiveFrom: LATER },
+            ...extra
+        ]);
+        data.usualBlocks = data.usualBlocks.map((b) => (b.id === 'm1' ? { ...b, weeks: [1] } : b));
+        data.center = { ...data.center, cycleWeeks: 2 };
+        return data;
+    };
+
+    test('TEACH-68 a block form\'s weeks: at least one, each a week of the cycle; saved with the block', () => {
+        expect(plan(form({ weeks: 'none' }), cycled())).toEqual({ ok: false, why: 'Tick at least one week.', errors: { weeks: 'Tick at least one week.' } });
+        expect(plan(form({ weeks: [1, 3] }), cycled()).errors).toEqual({ weeks: 'Weeks go from 1 to 2.' });
+        const added = plan(form({ weeks: '2' }), cycled());
+        expect(added.change).toEqual(save({ teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 2, start: '08:00', end: '12:00', weeks: [2], effectiveFrom: MONDAY }));
+        // A center that repeats every week reads no weeks, and refuses none.
+        expect(plan(form({ weeks: [1, 3] })).ok).toBe(true);
+    });
+
+    test('TEACH-68 TEACH-9 a block in use, changed to every week, ends yesterday and starts again today with its weeks cleared', () => {
+        const changed = plan(form({ id: 'm1', weekday: '1', weeks: '' }), cycled());
+        expect(changed.change).toEqual({ type: 'saveRecords', changes: [
+            save({ teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:00', end: '12:00', effectiveFrom: MONDAY }),
+            ended('m1')
+        ] });
+        // The same weeks again: nothing changed.
+        expect(plan(form({ id: 'm1', weekday: '1', weeks: [1] }), cycled())).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
+        // One not started yet is changed in place, its weeks cleared.
+        expect(plan(form({ id: 'w2', weekday: '1', roomId: 'r-pre', start: '13:00', end: '17:00', weeks: '' }), cycled()).change)
+            .toEqual(save({ id: 'w2', weeks: [], kind: 'room', roomId: 'r-pre', weekday: 1, start: '13:00', end: '17:00' }));
+    });
+
+    test('TEACH-68 Move… keeps a block\'s weeks, and a block in another week never clashes', () => {
+        // Moving the week 2 block over Monday morning: Toddlers there is week 1 only, so no clash.
+        const moved = plan({ action: 'move', blockId: 'w2', to: { weekday: 1, start: '08:00', end: '12:00' } }, cycled());
+        expect(moved.ok).toBe(true);
+        expect(moved.lands).toMatchObject({ weeks: [2] });
+        // In the same week it clashes.
+        const clash = plan({ action: 'move', blockId: 'w2', to: { weekday: 1, start: '08:00', end: '12:00' } }, cycled([{ id: 'x2', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '09:00', end: '10:00', weeks: [2] }]));
+        expect(clash.ok).toBe(false);
+    });
+
+    test('TEACH-69 copy week 1 to the other weeks: a block in week 1 becomes every week, one only in other weeks is taken off, every-week blocks stay', () => {
+        const copied = plan({ action: 'copyWeek', teacherId: 't-ana', week: 1 }, cycled());
+        expect(copied).toEqual({ ok: true, said: 'Copying week 1 to the other weeks from today on.', change: { type: 'saveRecords', changes: [
+            save({ teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:00', end: '12:00', weeks: [], effectiveFrom: MONDAY }),
+            ended('m1'),
+            { type: 'removeRecord', kind: 'usualBlock', id: 'w2' }
+        ] } });
+        // Copying week 2: the week 1 block is taken off (ended yesterday) and the week 2 one, not started yet, made every week in place.
+        expect(plan({ action: 'copyWeek', teacherId: 't-ana', week: 2 }, cycled()).change.changes).toEqual([ended('m1'), save({ id: 'w2', weeks: [] })]);
+        // A block naming every week of the cycle is already every week's: nothing to send.
+        const named = { ...center(), center: { ...center().center, cycleWeeks: 2 } };
+        named.usualBlocks = named.usualBlocks.map((b) => (b.id === 'm1' ? { ...b, weeks: [1, 2] } : b));
+        expect(plan({ action: 'copyWeek', teacherId: 't-ana', week: 1 }, named)).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
+        // Nothing in some weeks only: nothing to send.
+        expect(plan({ action: 'copyWeek', teacherId: 't-ana', week: 1 }, { ...center(), center: { ...center().center, cycleWeeks: 2 } })).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
+        // A week the cycle doesn't have, or a center that repeats every week: refused.
+        expect(plan({ action: 'copyWeek', teacherId: 't-ana', week: 3 }, cycled()).ok).toBe(false);
+        expect(plan({ action: 'copyWeek', teacherId: 't-ana', week: 1 }).ok).toBe(false);
+    });
+
+    test('TEACH-68 copying Monday to the other weekdays keeps each block\'s weeks', () => {
+        const copied = plan({ action: 'copyFirstDay', teacherId: 't-ana' }, cycled());
+        const made = copied.change.changes.filter((c) => c.type === 'saveRecord' && !c.record.id && c.record.weekday === 2);
+        expect(made.map((c) => [c.record.kind, c.record.weeks])).toEqual([['room', [1]], ['break', undefined], ['room', [2]]]);
+    });
+});

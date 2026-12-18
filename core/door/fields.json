@@ -29,6 +29,7 @@
             "Absence_Reasons__c": {"type": "text", "length": 32768},
             "Channels__c": {"type": "choices", "values": ["Salesforce Email", "Outlook", "Vonage", "Teams", "Copy"]},
             "Close_Time__c": {"type": "time"},
+            "Cycle_Weeks__c": {"type": "number", "digits": 1, "decimals": 0},
             "Default_Channel__c": {"type": "choice", "values": ["Salesforce Email", "Outlook", "Vonage", "Teams", "Copy"]},
             "Drafts_Off__c": {"type": "yesNo"},
             "Kvell_Email__c": {"type": "text", "length": 255},
@@ -37,6 +38,7 @@
             "Open_Weekdays__c": {"type": "choices", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]},
             "Setup_Done__c": {"type": "text", "length": 255},
             "Time_Zone__c": {"type": "text", "length": 60},
+            "Week_Marks__c": {"type": "text", "length": 32768},
             "Words__c": {"type": "text", "length": 32768}
         },
         "Kvell_Cover__c": {
@@ -197,7 +199,8 @@
             "Room__c": {"type": "lookup", "to": "Kvell_Room__c"},
             "Start_Time__c": {"type": "time"},
             "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"},
-            "Weekday__c": {"type": "choice", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
+            "Weekday__c": {"type": "choice", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]},
+            "Weeks__c": {"type": "text", "length": 40}
         }
     }
 }

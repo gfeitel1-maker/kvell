@@ -883,7 +883,7 @@ export default class KvellRoomPopup extends LightningElement {
                 continue;
             }
             const at = toMinutes(s.start);
-            const block = (this.data?.usualBlocks ?? []).find((b) => b.teacherId === teacherId && b.kind === s.place && blockAppliesOn(b, date)
+            const block = (this.data?.usualBlocks ?? []).find((b) => b.teacherId === teacherId && b.kind === s.place && blockAppliesOn(b, date, this.data?.center)
                 && !checkTimes(b.start, b.end) && toMinutes(b.start) <= at && at < toMinutes(b.end));
             if (block && !found.some((f) => f.usualStart === block.start && f.kind === block.kind)) {
                 found.push({ kind: s.place, start: block.start, end: block.end, usualStart: block.start, usualEnd: block.end, dayChangeId: null });

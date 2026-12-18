@@ -8,7 +8,7 @@
 /** @import { SpecialDayDraft } from 'c/kvellCalendarRules' */
 /** @import { FieldErrors } from 'c/kvellFieldErrors' */
 import { LightningElement, api } from 'lwc';
-import { specialDayDates, openWeekdays as openWeekdaysOf } from 'c/kvellRules';
+import { specialDayDates, openWeekdays as openWeekdaysOf, cycleWeeks } from 'c/kvellRules';
 import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
@@ -117,7 +117,9 @@ function storedOf(section, data) {
             closeTime: center.closeTime ?? '',
             openWeekdays: openWeekdaysOf(center),
             timeZone: center.timeZone ?? '',
-            kvellEmail: center.kvellEmail ?? ''
+            kvellEmail: center.kvellEmail ?? '',
+            // SETUP-183 (D197, R45): how many weeks the usual schedules repeat over; 1 is every week.
+            cycleWeeks: String(cycleWeeks(center))
         };
     }
     if (section === 'words') return Object.fromEntries(Object.keys(DEFAULT_WORDS).map((k) => [k, data?.words?.[k] ?? '']));
@@ -161,7 +163,8 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  * @typedef {SectionKey | 'special' | 'whoOpens' | 'import' | 'newYear' | 'file' | 'history'} Section
  *   a section in the list
  * @typedef {{ name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string,
- *   kvellEmail: string }} CenterValues the center's draft (storedOf)
+ *   kvellEmail: string, cycleWeeks?: string }} CenterValues the center's draft (storedOf); cycleWeeks as its list holds it
+ *   (a draft kept from before it was asked has none: as saved)
  * @typedef {Record<string, string>} WordsValues the words' draft: each of Kvell's words (DEFAULT_WORDS) and the center's
  *   own, or '' (storedOf)
  * @typedef {{ reasons: string }} ReasonsValues the reasons' draft: the list as one text, so it keeps its order (storedOf)
@@ -925,6 +928,37 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('center');
     }
 
+    /**
+     * SETUP-183 (D197): "Schedules repeat every" 1 to 8 weeks, 1 (every week) first.
+     */
+    get cycleChoices() {
+        const chosen = this.centerDraft.cycleWeeks ?? String(cycleWeeks(this.source?.center));
+        return Array.from({ length: 8 }, (_, i) => ({
+            value: String(i + 1),
+            label: i === 0 ? 'Every week' : `${i + 1} weeks`,
+            selected: String(i + 1) === chosen
+        }));
+    }
+
+    /** SETUP-183: what a longer cycle means, said under the list while it is longer than a week. */
+    get cycleHint() {
+        const weeks = Number(this.centerDraft.cycleWeeks ?? cycleWeeks(this.source?.center));
+        return weeks > 1 ? `Coverage shows which week of the ${weeks} each date is; set it there. A usual block can then be in some weeks only.` : '';
+    }
+
+    get cycleDescribed() {
+        return this.cycleHint ? 'cycle-hint' : null;
+    }
+
+    /**
+     * The repeat list chosen: the center's change is finished.
+     * @param {{ target: { value: string } }} event the list's change
+     */
+    chooseCycle(event) {
+        this.typeIn('center', 'cycleWeeks', event.target.value);
+        this.finishSection('center');
+    }
+
     // ---------- adding a location (SETUP-98) ----------
 
     get canAddLocation() {
@@ -1043,8 +1077,12 @@ export default class KvellSetup extends LightningElement {
         if (kvellEmail !== held && emailError(kvellEmail, KVELL_EMAIL_LENGTH)) errors.kvellEmail = emailError(kvellEmail, KVELL_EMAIL_LENGTH);
         if (hasErrors(errors)) return { errors, record: null };
         // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
-        /** @type {{ id?: Id, name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string | null, kvellEmail?: string }} */
+        // SETUP-183: sent when changed, so a center that never chose keeps none (every week).
+        const heldWeeks = cycleWeeks(this.source?.center);
+        const weeks = d.cycleWeeks ? Number(d.cycleWeeks) : heldWeeks;
+        /** @type {{ id?: Id, name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string | null, kvellEmail?: string, cycleWeeks?: number }} */
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
+        if (weeks !== heldWeeks) record.cycleWeeks = weeks;
         // Sent when typed, or to clear one held; a center that never had one sends nothing for it.
         if (kvellEmail || this.source?.center?.kvellEmail) record.kvellEmail = kvellEmail;
         if (this.centerId) record.id = this.centerId;
@@ -1053,7 +1091,7 @@ export default class KvellSetup extends LightningElement {
             /** @type {Center} */
             const c = data.center ?? {};
             return (c.name ?? '') === name && c.openTime === d.openTime && c.closeTime === d.closeTime && c.timeZone === timeZone && (c.kvellEmail ?? '') === kvellEmail
-                && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays);
+                && cycleWeeks(c) === weeks && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays);
         };
         return { errors: NO_ERRORS, record, matches };
     }
