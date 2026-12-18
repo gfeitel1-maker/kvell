@@ -54,6 +54,13 @@
                     <input class="kv-input" type="time" step="300" data-meeting-field="end" value={form.end} aria-describedby={startError} onchange={edit} />
                 </label>
             </div>
+            <!-- R45: a weekly meeting's weeks of the cycle; all ticked is every week. -->
+            <fieldset lwc:if={showWeeks} class="kv-fieldset" data-meeting-weeks aria-describedby={weeksError}>
+                <legend>Weeks</legend>
+                <template for:each={weekTicks} for:item="w">
+                    <label key={w.key} class="kv-check"><input type="checkbox" class="kv-focus" data-meeting-field="week" data-week={w.value} checked={w.checked} onchange={edit} />{w.label}</label>
+                </template>
+            </fieldset>
             <fieldset class="meeting-people" aria-describedby={peopleError}>
                 <legend>Who is in it · {peopleCount}</legend>
                 <template for:each={peopleOptions} for:item="p">

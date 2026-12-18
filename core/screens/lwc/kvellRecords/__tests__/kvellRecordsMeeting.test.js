@@ -46,3 +46,17 @@ describe('DATA-49 a meeting, read and written', () => {
         expect(recordName({ kind: 'meeting', type: 'removeRecord', id: 'm1' }, DATA)).toBe('Ana Example in Staff meeting');
     });
 });
+
+describe('DATA-52 R45 a meeting\'s weeks, read and written', () => {
+    test('DATA-52 a weekly meeting\'s weeks are read as numbers and written as one text; none is blank', () => {
+        const data = toCenterData({
+            meetings: [
+                { Id: 'm1', Teacher__c: 't1', Label__c: 'Staff meeting', Meeting_Key__c: 'k1', Repeats__c: 'Every Week', Weekday__c: 'Monday', Weeks__c: '1,3', Start_Time__c: '13:00:00.000Z', End_Time__c: '14:00:00.000Z' },
+                { Id: 'm2', Teacher__c: 't1', Label__c: 'Staff meeting', Meeting_Key__c: 'k2', Repeats__c: 'Every Week', Weekday__c: 'Tuesday', Start_Time__c: '13:00:00.000Z', End_Time__c: '14:00:00.000Z' }
+            ]
+        });
+        expect(data.meetings.map((m) => m.weeks)).toEqual([[1, 3], []]);
+        expect(toRecordFields('meeting', { teacherId: 't1', weeks: [1, 3] }).fields.Weeks__c).toBe('1,3');
+        expect(toRecordFields('meeting', { teacherId: 't1', weeks: [] }).fields.Weeks__c).toBeNull();
+    });
+});

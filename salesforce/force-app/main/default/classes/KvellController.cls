@@ -91,7 +91,7 @@ public with sharing class KvellController {
         ]);
         // The meetings people are in (D195, R44, DATA-49), one record a person, every one still in force.
         result.put('meetings', [
-            SELECT Id, Teacher__c, Label__c, Meeting_Key__c, Repeats__c, Weekday__c, Dates__c, Start_Time__c, End_Time__c, Effective_From__c, Effective_Until__c FROM Kvell_Meeting__c
+            SELECT Id, Teacher__c, Label__c, Meeting_Key__c, Repeats__c, Weekday__c, Dates__c, Weeks__c, Start_Time__c, End_Time__c, Effective_From__c, Effective_Until__c FROM Kvell_Meeting__c
             WHERE Teacher__r.Center__c = :here AND (Effective_Until__c = null OR Effective_Until__c >= :fromDate)
             WITH USER_MODE ORDER BY Id
         ]);

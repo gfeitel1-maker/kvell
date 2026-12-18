@@ -937,6 +937,7 @@ fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
                 ("weekday", m.get("weekday")),
                 ("repeats", m.get("repeats")),
                 ("dates", m.get("dates")),
+                ("weeks", m.get("weeks")),
                 ("start", m.get("start")),
                 ("end", m.get("end")),
                 ("effectiveFrom", m.get("effectiveFrom")),

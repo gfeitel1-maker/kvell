@@ -222,3 +222,76 @@ describe('meetings on the Calendar (D195, R44)', () => {
         expect(meetingError({ key: 'k', name: 'A', when: 'day', date: '', dates: [], weekday: 'Monday', start: '09:00', end: '10:00', people: ['t'] })).toBe('Choose its day.');
     });
 });
+
+describe('SETUP-184 a weekly meeting in certain weeks (R44, R45)', () => {
+    const cycled = (meetings, cycleWeeks = 4) => {
+        const data = smallCenter({ meetings });
+        return { ...data, center: { ...data.center, cycleWeeks } };
+    };
+    function renderCycled(meetings, cycleWeeks) {
+        const el = createElement('c-kvell-meetings', { is: KvellMeetings });
+        el.data = cycled(meetings, cycleWeeks);
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        return el;
+    }
+
+    test('SETUP-184 the weeks are ticks, all ticked for every week, shown for a weekly meeting only while the cycle is longer than a week', async () => {
+        const el = renderCycled(STAFF);
+        await flush();
+        $(el, '[data-action="meeting-add"]').click();
+        await flush();
+        expect($(el, '[data-meeting-weeks]')).toBeNull();
+        tick($(el, '[data-meeting-field="when"][value="week"]'));
+        await flush();
+        expect($$(el, '[data-meeting-weeks] label').map((l) => [l.textContent, l.querySelector('input').checked])).toEqual([['Week 1', true], ['Week 2', true], ['Week 3', true], ['Week 4', true]]);
+        clearPage();
+        const one = renderCycled(STAFF, 1);
+        await flush();
+        $(one, '[data-action="meeting-add"]').click();
+        await flush();
+        tick($(one, '[data-meeting-field="when"][value="week"]'));
+        await flush();
+        expect($(one, '[data-meeting-weeks]')).toBeNull();
+    });
+
+    test('SETUP-184 weeks 1 and 3 save on every record and are said in the list; none ticked is refused; all ticked again is every week', async () => {
+        const el = renderCycled(STAFF);
+        const saves = listen(el, 'save');
+        await flush();
+        $(el, '.meeting-row').click();
+        await flush();
+        const week = (n) => $(el, `[data-meeting-field="week"][data-week="${n}"]`);
+        tick(week(2), false);
+        await flush();
+        tick(week(4), false);
+        await flush();
+        $(el, '[data-action="meeting-save"]').click();
+        await flush();
+        const [change] = changes(saves);
+        expect(change.changes.filter((c) => c.type === 'saveRecord' && c.record.teacherId).map((c) => c.record.weeks)).toEqual([[1, 3], [1, 3]]);
+        expect(toDoorSteps(change, cycled(STAFF)).find((s) => s.op === 'create').fields.Weeks__c).toBe('1,3');
+        // Not saved after all, so the form stays; then none ticked: refused in words, focus on the first tick.
+        el.saved = { token: change.token, ok: false, error: 'Something went wrong.' };
+        await flush();
+        for (const n of [1, 3]) {
+            tick(week(n), false);
+            await flush();
+        }
+        $(el, '[data-action="meeting-save"]').click();
+        await flush();
+        expect($(el, '[role="alert"]').textContent).toBe('Tick at least one week.');
+        expect($(el, '[data-meeting-weeks]').getAttribute('aria-describedby')).toBe($(el, '[role="alert"]').id);
+        expect(el.shadowRoot.activeElement).toBe(week(1));
+        // Said in the list.
+        const held = STAFF.map((m) => (m.repeats === 'weekly' ? { ...m, weeks: [1, 3] } : m));
+        expect(meetingWhen(meetingGroups(cycled(held), MONDAY)[0], cycled(held))).toBe('Every Monday in weeks 1 and 3');
+        expect(meetingWhen({ repeats: 'weekly', weekday: 1, dates: [], weeks: [2] }, cycled([]))).toBe('Every Monday in week 2');
+        // While the center repeats every week, the weeks aren't said.
+        expect(meetingWhen(meetingGroups(cycled(held, 1), MONDAY)[0], cycled(held, 1))).toBe('Every Monday');
+        // All ticked again: every week, the weeks cleared.
+        const form = { key: 'k1', name: 'Staff meeting', when: 'week', date: MONDAY, dates: [], weekday: 'Monday', start: '13:00', end: '14:00', people: ['t-ana'], weeks: '' };
+        expect(meetingChanges(form, [held[0]], MONDAY).map((c) => c.record.weeks ?? null)).toEqual([null, []]);
+        expect(meetingError({ ...form, weeks: 'none' })).toBe('Tick at least one week.');
+    });
+});

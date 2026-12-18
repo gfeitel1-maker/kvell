@@ -15,7 +15,7 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 | `Kvell_Absence__c` | Date, start and end (both blank = whole day), reason | Teacher |
 | `Kvell_Cover__c` | Room or special program (exactly one), date, start, end, stands in for (a teacher, for a whole-day stand-in, R38, or one shift of it, R40) | Teacher |
 | `Kvell_Day_Change__c` | A break or planning time changed for one day only (D195, R43, DATA-48): date, kind (break or planning), the usual start and end of the block it changes (blank for one added for that day), and its start and end that day (blank when skipped) | Teacher |
-| `Kvell_Meeting__c` | One person in a meeting (D195, R44, DATA-49): its name, a key the meeting's people share, how it repeats (every week on a weekday, or on chosen dates), its start and end, and when it takes effect and ends. Master-detail to the teacher |
+| `Kvell_Meeting__c` | One person in a meeting (D195, R44, DATA-49): its name, a key the meeting's people share, how it repeats (every week on a weekday, in certain weeks of the cycle (DATA-52), or on chosen dates), its start and end, and when it takes effect and ends. Master-detail to the teacher |
 | `Kvell_Special_Day__c` | Date, closed all day, opens, closes, the school-calendar event it came from (D158) | Location |
 | `Kvell_Special_Day_Room__c` | A room the special day applies to (none = whole center) | Special day |
 | `Kvell_Program__c` | A special program (D106): active, room or place, usual start and end, age group with child count or staff needed | Location |
@@ -225,7 +225,7 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 | `absences` | `{ id, teacherId, date, start, end, reason, requestId }` (both times blank = whole day; the rules never read the reason; `requestId`: the request whose Accept recorded it, LEAVE-27, not read by the rules) |
 | `covers` | `{ id, teacherId, roomId, date, start, end }`, or `programId` in place of `roomId` for a cover of a special program (R29); `standsInFor`, the absent teacher whose place a whole-day stand-in takes (R38) |
 | `dayChanges` | `{ id, teacherId, date, kind: 'break' / 'planning', usualStart, usualEnd, start, end }`: a break or planning time changed for one day only (R43): usual times and new times move or resize the usual block with those times, usual times alone skip it, new times alone add one for that day |
-| `meetings` | `{ id, teacherId, name, key, repeats: 'weekly' / 'dates', weekday, dates, start, end, effectiveFrom, effectiveUntil }`: one person in a meeting (R44); a meeting's people share its `key` |
+| `meetings` | `{ id, teacherId, name, key, repeats: 'weekly' / 'dates', weekday, dates, weeks, start, end, effectiveFrom, effectiveUntil }`: one person in a meeting (R44); a meeting's people share its `key`; a weekly one's `weeks` are the weeks of the cycle it is in (R45, none: every week) |
 | `programs` | `{ id, name, active, roomId, place, start, end, ageGroupId, childCount, staffNeeded }`: a special program (D106); either `ageGroupId` with `childCount`, or `staffNeeded` (R28); a blank count is null (Windows' in-memory door still keeps `''`, D177) |
 | `programDays` | `{ id, programId, date, repeatUntil, skippedDates, start, end }`: a program placed on a date, repeating weekly as a special day does (R27); blank times are the program's usual ones |
 | `words` | the center's renamed words (not read by the rules; for the screens) |
