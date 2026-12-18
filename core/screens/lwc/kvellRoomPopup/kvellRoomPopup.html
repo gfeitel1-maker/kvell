@@ -1,0 +1,82 @@
+<template>
+    <div class="scrim" onclick={close}></div>
+    <section class={dialogClass} role="dialog" aria-modal="true" aria-labelledby="popup-title">
+        <!-- The room and where the gap stands, with Close (D180). -->
+        <header class="popup-head">
+            <div>
+                <h2 id="popup-title" class="popup-title">{heading}</h2>
+                <p class="popup-sub">{subline}</p>
+            </div>
+            <button class="kv-button kv-button_secondary kv-focus" onclick={close}>Close</button>
+        </header>
+        <!-- The room's day on one clock: its people, then one empty row for each person missing (SHOW-204, SHOW-207). -->
+        <div class="clock">
+            <div class="clock-grid" style={gridStyle}>
+                <div class="label"></div>
+                <div class="track track_hours" aria-hidden="true">
+                    <template for:each={hours} for:item="hour">
+                        <span key={hour.key} class="hour" style={hour.style}>{hour.label}</span>
+                    </template>
+                </div>
+                <template for:each={people} for:item="person">
+                    <div key={person.key} class={person.className} role="presentation">
+                        <span class="label person-name">{person.name}</span>
+                        <span class="track">
+                            <template for:each={person.bars} for:item="bar">
+                                <span key={bar.key} class={bar.className} style={bar.style} title={bar.title}><span class="bar-label">{bar.label}</span><span class="sr">{bar.title}</span></span>
+                            </template>
+                        </span>
+                    </div>
+                </template>
+                <template for:each={gapRows} for:item="gapRow">
+                    <div key={gapRow.key} class="row">
+                        <span class="label gap-label" aria-hidden="true"><i class="dot"></i></span>
+                        <span class="track">
+                            <template for:each={gapRow.bars} for:item="bar">
+                                <button key={bar.key} class={bar.className} style={bar.style} data-gap="true" data-key={bar.key} aria-label={bar.ariaLabel} aria-pressed={bar.chosen} onclick={chooseGap}>
+                                    <span lwc:if={bar.preview} class="gap-name">{bar.preview}</span>
+                                    <span lwc:else class="gap-time">{bar.label}</span>
+                                </button>
+                            </template>
+                        </span>
+                    </div>
+                </template>
+            </div>
+            <div lwc:if={napStyle} class="nap" style={napStyle} aria-hidden="true"></div>
+        </div>
+        <!-- What placing does, before letting go (SHOW-208): said as it changes. -->
+        <div class="preview" aria-live="polite">
+            <template lwc:if={previewMessage}>
+                <template for:each={previewLines} for:item="line">
+                    <p key={line.key} class="preview-line">{line.text}</p>
+                </template>
+                <p class="preview-message">{previewMessage}</p>
+            </template>
+        </div>
+        <!-- Who to put in: one box whose only word is Search (D187, SHOW-205). -->
+        <div class="people">
+            <input class="search kv-input" type="search" placeholder="Search" aria-label="Search" value={search} oninput={typed} />
+            <p lwc:if={noMatch} class="no-match">{noMatchText}</p>
+            <ul lwc:if={hasCards} class="cards" role="list">
+                <template for:each={cards} for:item="card">
+                    <li key={card.key}>
+                        <button
+                            class={card.className}
+                            data-teacher-id={card.teacherId}
+                            aria-pressed={card.pressed}
+                            aria-label={card.ariaLabel}
+                            onclick={chooseCard}
+                            onpointerdown={pressCard}
+                            onpointermove={moveCard}
+                            onpointerup={releaseCard}
+                            onpointercancel={releaseCard}
+                        >
+                            <span class="card-name">{card.name}</span>
+                            <span class="card-fact">{card.fact}</span>
+                        </button>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </section>
+</template>

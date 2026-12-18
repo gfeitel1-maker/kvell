@@ -1,0 +1,308 @@
+@import 'c/kvellStyles';
+
+/*
+ * The board's pop-up for one room (D184, D187): over the board on the ink scrim, centred without a
+ * transform (so a card dragged inside it follows the pointer exactly), the whole screen on a phone.
+ * People and gaps are Kvell's square-cornered cards and marks, never pills.
+ */
+.scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: var(--kv-scrim);
+}
+
+.popup {
+    position: fixed;
+    inset: 0;
+    z-index: 101;
+    margin: auto;
+    width: fit-content;
+    max-width: calc(100vw - 2 * var(--kv-space-4));
+    height: fit-content;
+    max-height: calc(100vh - 2 * var(--kv-space-5));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: var(--kv-shadow-overlay);
+}
+
+.popup_sheet {
+    max-width: none;
+    max-height: none;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+}
+
+.popup-head {
+    display: flex;
+    gap: var(--kv-space-3);
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-bottom: 1px solid var(--kv-line-faint);
+}
+
+.popup-title {
+    margin: 0;
+    font-size: var(--kv-text-lg);
+    line-height: var(--kv-leading-tight);
+}
+
+.popup-sub {
+    margin: var(--kv-space-1) 0 0;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+/* The room's day across, its names frozen at the left while it scrolls sideways. */
+.clock {
+    position: relative;
+    overflow: auto;
+    flex: 0 1 auto;
+    background: var(--kv-white);
+}
+
+.clock-grid {
+    display: grid;
+    min-width: max-content;
+}
+
+.row {
+    display: contents;
+}
+
+.label {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
+    border-right: 1px solid var(--kv-line-faint);
+    background: var(--kv-white);
+    font-size: var(--kv-text-sm);
+}
+
+.row_guest .person-name {
+    font-weight: 600;
+    color: var(--kv-blue-deep);
+}
+
+.track {
+    position: relative;
+    height: var(--kv-target-touch);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.track_hours {
+    height: var(--kv-control);
+}
+
+.hour {
+    position: absolute;
+    top: var(--kv-space-1);
+    padding-left: var(--kv-space-1);
+    font-size: var(--kv-text-xs);
+    color: var(--kv-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.bar {
+    position: absolute;
+    top: var(--kv-space-2);
+    bottom: var(--kv-space-2);
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--kv-space-1);
+    overflow: hidden;
+    border-radius: var(--kv-radius-mark);
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.bar_here {
+    background: var(--kv-white);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
+}
+
+.bar_cover {
+    background: var(--kv-white);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+    color: var(--kv-blue-deep);
+}
+
+.bar_away {
+    background: var(--kv-well);
+    color: var(--kv-muted);
+    font-weight: 400;
+}
+
+.bar-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* An empty place: striped exactly where someone is needed, with the time on a white backing. */
+.gap-label {
+    justify-content: center;
+}
+
+.dot {
+    width: var(--kv-space-2);
+    height: var(--kv-space-2);
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+}
+
+.gap {
+    position: absolute;
+    top: var(--kv-space-1);
+    bottom: var(--kv-space-1);
+    z-index: 1;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 var(--kv-space-1);
+    border: 0;
+    border-radius: var(--kv-radius-mark);
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+    color: var(--kv-blue-deep);
+    font: inherit;
+    font-size: var(--kv-text-xs);
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    transition: box-shadow var(--kv-motion);
+}
+
+.gap:hover,
+.gap_chosen {
+    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
+}
+
+/* A card held over it: the person's name fills it, so what placing does shows before letting go. */
+.gap_over {
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+.gap-time,
+.gap-name {
+    padding: 0 var(--kv-space-1);
+    border-radius: var(--kv-radius-mark);
+    background: var(--kv-white);
+}
+
+.nap {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 2;
+    background: var(--kv-blue-50);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+}
+
+.preview {
+    padding: 0 var(--kv-space-4);
+    font-size: var(--kv-text-sm);
+}
+
+.preview-line,
+.preview-message {
+    margin: var(--kv-space-2) 0 0;
+}
+
+.preview-message {
+    color: var(--kv-muted);
+}
+
+.people {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
+    overflow: auto;
+}
+
+.search {
+    max-width: var(--kv-field-wide);
+}
+
+.no-match {
+    margin: 0;
+    color: var(--kv-muted);
+    font-size: var(--kv-text-sm);
+}
+
+.cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A person: Kvell's square-cornered card (D184), picked up by dragging or chosen by a tap. */
+.card {
+    display: grid;
+    gap: var(--kv-space-1);
+    min-width: var(--kv-field-short);
+    min-height: var(--kv-target-touch);
+    margin: 0;
+    padding: var(--kv-space-2) var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    color: var(--kv-ink);
+    font: inherit;
+    text-align: left;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    transition: box-shadow var(--kv-motion);
+}
+
+.card:hover {
+    box-shadow: var(--kv-shadow-lift);
+}
+
+.card_picked {
+    border-color: var(--kv-blue);
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 1px var(--kv-blue);
+}
+
+.card-name {
+    font-weight: 600;
+    font-size: var(--kv-text-sm);
+}
+
+.card-fact {
+    font-size: var(--kv-text-xs);
+    color: var(--kv-muted);
+}
+
+/* The copy that follows the pointer while a card is dragged. */
+.card_ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 102;
+    pointer-events: none;
+    box-shadow: var(--kv-shadow-overlay);
+    cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gap,
+    .card {
+        transition: none;
+    }
+}

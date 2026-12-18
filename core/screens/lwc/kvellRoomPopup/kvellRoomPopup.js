@@ -1,0 +1,550 @@
+// @ts-check
+/** @import { Id, TimeText, DateText, Records, DayPlan, PlannedPlace, PlannedTeacher, Segment, Stretch, CouldGoIn, Frozen } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
+import { LightningElement, api } from 'lwc';
+import { word, Word } from 'c/kvellWords';
+import { couldGoIn, coverFor, compareNames } from 'c/kvellRules';
+import { toMinutes, toTime } from 'c/kvellDateTime';
+import { spoken, NO_NAME } from 'c/kvellGrid';
+import { plain } from 'c/kvellSearch';
+
+/**
+ * The Coverage board's pop-up for one room (D184, D187, SHOW-203 to SHOW-215): the room's day on one
+ * clock, people across it as rows, then one empty row for each person missing, striped exactly where
+ * someone is needed (the gaps). People are put in by dragging a square card onto a gap with a mouse,
+ * a finger or a pen (pointer events, never the browser's own drag and drop), or by choosing the card and
+ * then the gap (a tap, a click or the keyboard). While a card is over a gap it shows what placing does,
+ * before letting go: the time they would cover in this room, what it does to the room they leave, and
+ * that a message to them is drafted. Close returns to the board (D180).
+ *
+ * Who to put in: one box whose only word is "Search" (D187). Typing shows every active person whose name
+ * matches, A to Z, each with one plain fact for the gap chosen (R41); nobody is scored, starred or picked
+ * (D23). A center may turn on the short list (a later setting): then the empty box offers it.
+ *
+ * Inputs: `data` (the records), `date`, `plan` (the day's plan), `request` { roomId, start, end } (the gap
+ * chosen on the board), `rooms` (places, for names), `teachers` (for a phone number), `words`, `sheet`
+ * (a phone's full screen).
+ * Events: `place` { teacherId, times: [{ start, end }] }, `close`.
+ *
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {{ id: Id, name?: string, kind?: string }} PopupPlace a room or special program, as the frame lists them
+ * @typedef {{ id: Id, name?: string, mobile?: string | null }} PopupTeacher
+ * @typedef {{ key: string, className: string, style: string, label: string, title: string }} Bar one stretch on a row
+ * @typedef {{ key: string, name: string, className: string, bars: Bar[] }} PersonRow
+ * @typedef {{ key: string, start: TimeText, end: TimeText, className: string, style: string, label: string, ariaLabel: string, chosen: boolean, preview: string }} GapBar
+ * @typedef {{ key: string, bars: GapBar[] }} GapRow
+ * @typedef {{ teacherId: Id, key: string, name: string, fact: string, className: string, pressed: string, ariaLabel: string }} Card
+ * @typedef {{ teacherId: Id, x: number, y: number, left: number, top: number, moved: boolean, pointerId: number, rects: { key: string, rect: DOMRect }[], ghost: HTMLElement | null }} Drag
+ */
+
+const PX_PER_MINUTE = 1.2; // the pop-up's clock across: 72px an hour
+const LABEL_PX = 132; // the names down the left
+const DRAG_PX = 4; // a press moved this far is a drag, not a tap
+
+/**
+ * R41's fact, in plain words, for one person and the gap (SHOW-206). `spareSaid` holds the places whose
+ * "to spare" was said already, so it is said once for each place, not on every teacher from it.
+ * @param {CouldGoIn | Frozen<CouldGoIn>} option
+ * @param {(id: Id | undefined) => string} placeName
+ * @param {CenterWords | undefined} words
+ * @param {Set<Id>} spareSaid
+ * @param {string} [phone]
+ * @returns {string}
+ */
+export function factText(option, placeName, words, spareSaid, phone = '') {
+    const { fact } = option;
+    const room = placeName(fact.roomId);
+    /** @type {string} */
+    let said;
+    switch (fact.kind) {
+        case 'spare': {
+            const first = !spareSaid.has(/** @type {Id} */ (fact.roomId));
+            spareSaid.add(/** @type {Id} */ (fact.roomId));
+            said = first ? `In ${room}, ${fact.spare === 1 ? 'one' : fact.spare} to spare${fact.nap ? ` during ${word('nap', words)}` : ''}` : `In ${room}`;
+            break;
+        }
+        case 'free':
+            said = 'Free';
+            break;
+        case 'notScheduled':
+            said = phone ? `Not scheduled · ${phone}` : 'Not scheduled';
+            break;
+        case 'absent':
+            said = 'Absent';
+            break;
+        case 'here':
+            said = `Already in ${room || 'this room'}`;
+            break;
+        case 'short':
+            said = `${room} would be ${fact.short} short`;
+            break;
+        case 'onlyLead':
+            said = `${room}'s only lead`;
+            break;
+        case 'break':
+            said = 'On a break then';
+            break;
+        case 'doubleBooked':
+            said = 'Double-booked then';
+            break;
+        case 'inRoom':
+            said = `In ${room}`;
+            break;
+        default:
+            said = '';
+    }
+    // Who can go in for part of the gap says when (the settled call: the times, never "Free then").
+    if (option.can && !option.whole) said = `${said} · ${option.gives.map((g) => spoken(g.start, g.end)).join(', ')}`;
+    return said;
+}
+
+/**
+ * The times a person placed on a gap covers (SHOW-209): what they can give of it, or, when they can't go in
+ * at all, the whole gap, so its effect is shown and the admin decides.
+ * @param {CouldGoIn | Frozen<CouldGoIn> | undefined} option
+ * @param {Stretch} gap
+ * @returns {Stretch[]}
+ */
+export function timesFor(option, gap) {
+    if (!option?.can) return [{ start: gap.start, end: gap.end }];
+    const from = toMinutes(gap.start);
+    const to = toMinutes(gap.end);
+    return option.gives
+        .map((g) => ({ start: toTime(Math.max(from, toMinutes(g.start))), end: toTime(Math.min(to, toMinutes(g.end))) }))
+        .filter((g) => toMinutes(g.start) < toMinutes(g.end));
+}
+
+export default class KvellRoomPopup extends LightningElement {
+    /** @type {Records | undefined} */
+    @api data;
+    /** @type {DateText | undefined} */
+    @api date;
+    /** @type {DayPlan | Frozen<DayPlan> | undefined} */
+    @api plan;
+    /** @type {{ roomId: Id, start: TimeText, end: TimeText } | undefined} */
+    @api request;
+    /** @type {readonly PopupPlace[]} */
+    @api rooms = [];
+    /** @type {readonly PopupTeacher[]} */
+    @api teachers = [];
+    /** @type {CenterWords | undefined} */
+    @api words;
+    /** @type {boolean | string} */
+    @api sheet = false;
+
+    search = ''; // what is typed in Search
+    /** @type {Id | null} */
+    picked = null; // the card chosen by a tap or the keyboard, to put on a gap next
+    /** @type {{ teacherId: Id, gapKey: string } | null} */
+    over = null; // a card held over a gap, so the gap shows what placing does
+    /** @type {Drag | null} */
+    drag = null;
+    /** @type {string | null} */
+    chosenGap = null; // the gap the list is about: the one asked for, or one chosen in the pop-up
+
+    connectedCallback() {
+        this.onKey = (/** @type {KeyboardEvent} */ event) => this.key(event);
+        window.addEventListener('keydown', this.onKey);
+    }
+
+    disconnectedCallback() {
+        window.removeEventListener('keydown', this.onKey);
+        this.endDrag();
+    }
+
+    /** @type {(event: KeyboardEvent) => void} */
+    onKey = () => {};
+
+    renderedCallback() {
+        if (this.focused) return;
+        this.focused = true;
+        // Opening: focus goes to Search, so typing a name starts at once (SHOW-205).
+        /** @type {HTMLInputElement | null} */ (this.root.querySelector('input.search'))?.focus();
+    }
+    focused = false;
+
+    /** The pop-up's own part of the page (LWC gives every component one). */
+    get root() {
+        return /** @type {ShadowRoot} */ (this.template);
+    }
+
+    /** @param {Id | undefined} id */
+    placeName = (id) => {
+        if (!id) return '';
+        return this.rooms.find((r) => r.id === id)?.name?.trim() || NO_NAME;
+    };
+
+    get roomId() {
+        return this.request?.roomId;
+    }
+
+    get placed() {
+        return /** @type {PlannedPlace | undefined} */ (this.plan?.rooms?.find((r) => r.roomId === this.roomId));
+    }
+
+    get roomName() {
+        return this.placeName(this.roomId);
+    }
+
+    get dialogClass() {
+        return `popup kv-card kv-surface${this.sheet ? ' popup_sheet' : ''}`;
+    }
+
+    get heading() {
+        return this.roomName;
+    }
+
+    /** "Needs 2 · 1 of 2 at 9:00 AM to 10:00 AM" in words: what the gap asked for is. */
+    get subline() {
+        const gap = this.gap;
+        if (!gap) return 'Fully staffed all day.';
+        const at = this.placed?.staffing?.find((s) => s.start <= gap.start && s.end > gap.start);
+        const have = at?.have;
+        const need = at?.need;
+        const count = Number.isInteger(have) && Number.isInteger(need) ? `${have} of ${need} ${word(need === 1 ? 'teacher' : 'teachers', this.words)}, ` : '';
+        return `${count}${spoken(gap.start, gap.end)}`;
+    }
+
+    get range() {
+        const open = this.plan?.hours?.open ?? '07:00';
+        const close = this.plan?.hours?.close ?? '18:00';
+        return { start: toMinutes(open), end: toMinutes(close) };
+    }
+
+    get trackStyle() {
+        return `width:${(this.range.end - this.range.start) * PX_PER_MINUTE}px`;
+    }
+
+    get gridStyle() {
+        return `grid-template-columns:${LABEL_PX}px ${(this.range.end - this.range.start) * PX_PER_MINUTE}px`;
+    }
+
+    /** @param {string} from @param {string} to */
+    at(from, to) {
+        const { start } = this.range;
+        return `left:${(toMinutes(from) - start) * PX_PER_MINUTE}px;width:${(toMinutes(to) - toMinutes(from)) * PX_PER_MINUTE}px`;
+    }
+
+    get hours() {
+        const { start, end } = this.range;
+        const out = [];
+        for (let m = Math.ceil(start / 60) * 60; m < end; m += 60) {
+            const h = m / 60;
+            out.push({ key: `h-${m}`, label: `${((h + 11) % 12) + 1} ${h < 12 ? 'AM' : 'PM'}`, style: `left:${(m - start) * PX_PER_MINUTE}px` });
+        }
+        return out;
+    }
+
+    /** The room's nap, a pale band across every row (D182), as on the board. */
+    get napStyle() {
+        const room = /** @type {{ napStart?: string | null, napEnd?: string | null } | undefined} */ (this.data?.rooms?.find((r) => r.id === this.roomId));
+        if (!room?.napStart || !room?.napEnd) return '';
+        return `left:${LABEL_PX + (toMinutes(room.napStart) - this.range.start) * PX_PER_MINUTE}px;width:${(toMinutes(room.napEnd) - toMinutes(room.napStart)) * PX_PER_MINUTE}px`;
+    }
+
+    /**
+     * SHOW-204: the people in this room on the day, each a row: those whose usual room it is first, then
+     * anyone covering or placed in it, each by name; their time here, covering here, and, for those whose
+     * room it is, their breaks and absence, in words on hover.
+     * @returns {PersonRow[]}
+     */
+    get people() {
+        const id = this.roomId;
+        /** @type {(PlannedTeacher | Frozen<PlannedTeacher>)[]} */
+        const here = (this.plan?.teachers ?? []).filter((t) => t.homeRoomId === id || t.segments.some((s) => s.roomId === id));
+        const name = (/** @type {Id} */ teacherId) => this.data?.teachers?.find((t) => t.id === teacherId)?.name?.trim() || NO_NAME;
+        return [...here]
+            .sort((a, b) => Number(b.homeRoomId === id) - Number(a.homeRoomId === id) || compareNames(name(a.teacherId), name(b.teacherId)))
+            .map((t) => {
+                const home = t.homeRoomId === id;
+                const bars = t.segments.flatMap((/** @type {Segment | Frozen<Segment>} */ s) => {
+                    const when = spoken(s.start, s.end);
+                    if (s.roomId === id) {
+                        const covering = Boolean(s.coverId);
+                        return [{ key: `${t.teacherId}-${s.start}`, className: `bar ${covering ? 'bar_cover' : 'bar_here'}`, style: this.at(s.start, s.end), label: covering ? Word('covering', this.words) : '', title: `${name(t.teacherId)}, ${when}: ${covering ? word('covering', this.words) : 'here'}` }];
+                    }
+                    if (!home) return [];
+                    if (s.place === 'absent' || s.place === 'break' || s.place === 'planning') {
+                        const what = s.place === 'absent' ? 'absent' : s.place === 'break' ? word('break', this.words) : word('planning', this.words);
+                        return [{ key: `${t.teacherId}-${s.start}`, className: `bar bar_away${s.place === 'absent' ? ' bar_absent' : ''}`, style: this.at(s.start, s.end), label: what, title: `${name(t.teacherId)}, ${when}: ${what}` }];
+                    }
+                    if (s.roomId) return [{ key: `${t.teacherId}-${s.start}`, className: 'bar bar_away', style: this.at(s.start, s.end), label: this.placeName(s.roomId), title: `${name(t.teacherId)}, ${when}: in ${this.placeName(s.roomId)}` }];
+                    return [];
+                });
+                return { key: t.teacherId, name: name(t.teacherId), className: `row${home ? '' : ' row_guest'}`, bars };
+            });
+    }
+
+    /** The gaps: the room's stretches under, each with how many it is short. */
+    get gaps() {
+        return (this.placed?.under ?? []).map((u) => ({ key: `${u.start}-${u.end}`, start: u.start, end: u.end, short: u.short }));
+    }
+
+    /** The gap the list is about: the one chosen in the pop-up, else the one asked for, else the first. */
+    get gap() {
+        const gaps = this.gaps;
+        const asked = this.request;
+        return (
+            gaps.find((g) => g.key === this.chosenGap) ??
+            gaps.find((g) => asked && toMinutes(g.start) < toMinutes(asked.end) && toMinutes(g.end) > toMinutes(asked.start)) ??
+            gaps[0] ??
+            null
+        );
+    }
+
+    /**
+     * SHOW-207: one row for each person missing, striped exactly where someone is needed: row k holds the
+     * gaps short by more than k. Each gap is a button (choose it; with a card picked, put that person
+     * there) and a place to drop a card. Over one, it shows what placing does.
+     * @returns {GapRow[]}
+     */
+    get gapRows() {
+        const most = Math.max(0, ...this.gaps.map((g) => g.short));
+        const chosen = this.gap;
+        /** @type {GapRow[]} */
+        const rows = [];
+        for (let k = 0; k < most; k++) {
+            const bars = this.gaps
+                .filter((g) => g.short > k)
+                .map((g) => {
+                    const key = `${g.key}#${k}`;
+                    const isOver = this.over?.gapKey === key;
+                    const picked = this.picked ? this.optionOf(this.picked) : undefined;
+                    const who = this.over ? this.optionOf(this.over.teacherId) : undefined;
+                    const label = spoken(g.start, g.end);
+                    const put = picked ? `Put ${picked.name} here: ${label}` : `${label}, ${word('teachers', this.words)} missing`;
+                    return {
+                        key,
+                        start: g.start,
+                        end: g.end,
+                        className: `gap kv-mark-under kv-focus${chosen && chosen.key === g.key ? ' gap_chosen' : ''}${isOver ? ' gap_over' : ''}`,
+                        style: this.at(g.start, g.end),
+                        label,
+                        ariaLabel: put,
+                        chosen: Boolean(chosen && chosen.key === g.key),
+                        preview: isOver && who ? who.name : ''
+                    };
+                });
+            rows.push({ key: `gaps-${k}`, bars });
+        }
+        return rows;
+    }
+
+    get hasGaps() {
+        return this.gaps.length > 0;
+    }
+
+    /** R41 for the gap the list is about; nobody when there is no gap or the rules refuse it. */
+    get options() {
+        const gap = this.gap;
+        if (!gap || !this.data || !this.date || !this.roomId) return [];
+        try {
+            return couldGoIn(this.data, this.date, this.roomId, gap.start, gap.end);
+        } catch {
+            return [];
+        }
+    }
+
+    /** @param {Id} teacherId */
+    optionOf(teacherId) {
+        return this.options.find((o) => o.teacherId === teacherId);
+    }
+
+    /**
+     * SHOW-205, SHOW-206: the cards. Nothing until something is typed (default, D187: type a name); typed,
+     * every active person whose name matches, A to Z, each with one plain fact.
+     * @returns {Card[]}
+     */
+    get cards() {
+        const query = plain(this.search);
+        if (!query) return [];
+        const spareSaid = new Set();
+        return this.options
+            .filter((o) => plain(o.name ?? '').includes(query))
+            .map((o) => {
+                const phone = o.fact.kind === 'notScheduled' ? this.teachers.find((t) => t.id === o.teacherId)?.mobile?.trim() ?? '' : '';
+                const fact = factText(o, this.placeName, this.words, spareSaid, phone);
+                const picked = this.picked === o.teacherId;
+                return {
+                    teacherId: o.teacherId,
+                    key: o.teacherId,
+                    name: o.name?.trim() || NO_NAME,
+                    fact,
+                    className: `card kv-focus${picked ? ' card_picked' : ''}`,
+                    pressed: String(picked),
+                    ariaLabel: `${o.name?.trim() || NO_NAME}: ${fact}. ${picked ? 'Chosen: now choose a gap.' : 'Choose, then choose a gap, or drag onto a gap.'}`
+                };
+            });
+    }
+
+    get hasCards() {
+        return this.cards.length > 0;
+    }
+
+    get noMatch() {
+        return Boolean(plain(this.search)) && !this.hasCards;
+    }
+
+    get noMatchText() {
+        return `No ${word('teachers', this.words)} match.`;
+    }
+
+    /**
+     * SHOW-208: what placing the card held over a gap (or picked) does, before letting go: when they would
+     * cover here, what it does to the room they leave (coverFor's effects, D36), and that a message to them
+     * is drafted (the frame sends it to To send).
+     * @returns {{ lines: string[], message: string } | null}
+     */
+    get preview() {
+        const who = this.over?.teacherId ?? this.picked;
+        if (!who) return null;
+        const option = this.optionOf(who);
+        const gapKey = this.over?.gapKey;
+        const gap = gapKey ? this.gaps.find((g) => gapKey.startsWith(`${g.key}#`)) : this.gap;
+        if (!option || !gap) return null;
+        const times = timesFor(option, gap);
+        const lines = [`${option.name} covers ${this.roomName} ${times.map((t) => spoken(t.start, t.end)).join(', ')}`];
+        if (!option.can && this.data && this.date && this.roomId) {
+            try {
+                const answer = coverFor(this.data, this.date, this.roomId, gap.start, gap.end);
+                const effects = answer.options.find((o) => o.teacherId === who)?.effects ?? [];
+                for (const e of effects) {
+                    lines.push(e.kind === 'noLead' ? `${this.placeName(e.roomId)} has no lead ${spoken(e.start, e.end)}` : `${this.placeName(e.roomId)} goes ${e.short} short ${spoken(e.start, e.end)}`);
+                }
+            } catch {
+                // A stretch the rules refuse says nothing more.
+            }
+        } else if (option.fact.kind === 'spare') {
+            lines.push(`${this.placeName(option.fact.roomId)} keeps its ratio`);
+        }
+        return { lines, message: `Drafts a message to ${option.name}` };
+    }
+
+    get previewLines() {
+        return (this.preview?.lines ?? []).map((text, i) => ({ key: `p-${i}`, text }));
+    }
+
+    get previewMessage() {
+        return this.preview?.message ?? '';
+    }
+
+    /** @param {Event & { target: HTMLInputElement }} event */
+    typed(event) {
+        this.search = event.target.value;
+    }
+
+    /**
+     * A gap chosen: with a card picked, that person is put there; else the list is about this gap.
+     * @param {{ currentTarget: { dataset: { key: string } } }} event
+     */
+    chooseGap(event) {
+        const key = event.currentTarget.dataset.key;
+        if (this.picked) {
+            this.place(this.picked, key);
+            return;
+        }
+        this.chosenGap = key.split('#')[0];
+    }
+
+    /**
+     * A card chosen by a click, a tap or the keyboard (not a drag): picked, or let go when chosen again.
+     * @param {{ currentTarget: { dataset: { teacherId: Id } } }} event
+     */
+    chooseCard(event) {
+        if (this.dragged) {
+            this.dragged = false;
+            return;
+        }
+        const id = event.currentTarget.dataset.teacherId;
+        this.picked = this.picked === id ? null : id;
+    }
+    dragged = false;
+
+    /**
+     * Put a person on a gap: `place` with the times they cover (SHOW-209).
+     * @param {Id} teacherId
+     * @param {string} gapKey
+     */
+    place(teacherId, gapKey) {
+        const gap = this.gaps.find((g) => gapKey.startsWith(`${g.key}#`) || gapKey === g.key);
+        if (!gap) return;
+        const times = timesFor(this.optionOf(teacherId), gap);
+        this.picked = null;
+        this.over = null;
+        this.dispatchEvent(new CustomEvent('place', { detail: { teacherId, times } }));
+    }
+
+    close() {
+        this.dispatchEvent(new CustomEvent('close'));
+    }
+
+    /** @param {KeyboardEvent} event */
+    key(event) {
+        if (event.key !== 'Escape') return;
+        // Escape lets go of a card being dragged, then of one picked, then closes.
+        if (this.drag) {
+            this.endDrag();
+            return;
+        }
+        if (this.picked) {
+            this.picked = null;
+            return;
+        }
+        this.close();
+    }
+
+    /**
+     * SHOW-210: a card pressed with a mouse, a finger or a pen. Moved past a few pixels it is a drag: a copy
+     * follows the pointer and each gap under it shows what placing does; let go over a gap, it is placed.
+     * @param {PointerEvent & { currentTarget: HTMLElement }} event
+     */
+    pressCard(event) {
+        if (event.button !== 0 && event.pointerType === 'mouse') return;
+        const card = event.currentTarget;
+        const rects = [...this.root.querySelectorAll('[data-gap]')].map((el) => ({ key: /** @type {HTMLElement} */ (el).dataset['key'] ?? '', rect: el.getBoundingClientRect() }));
+        const at = card.getBoundingClientRect();
+        this.drag = { teacherId: card.dataset['teacherId'] ?? '', x: event.clientX, y: event.clientY, left: at.left, top: at.top, moved: false, pointerId: event.pointerId, rects, ghost: null };
+        card.setPointerCapture?.(event.pointerId);
+    }
+
+    /** @param {PointerEvent & { currentTarget: HTMLElement }} event */
+    moveCard(event) {
+        const drag = this.drag;
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < DRAG_PX) return;
+        event.preventDefault();
+        if (!drag.moved) {
+            drag.moved = true;
+            const ghost = /** @type {HTMLElement} */ (event.currentTarget.cloneNode(true));
+            ghost.classList.add('card_ghost');
+            ghost.setAttribute('aria-hidden', 'true');
+            /** @type {HTMLElement} */ (this.root.querySelector('.popup')).appendChild(ghost);
+            drag.ghost = ghost;
+        }
+        if (drag.ghost) drag.ghost.style.transform = `translate(${drag.left + dx}px, ${drag.top + dy}px)`;
+        const hit = drag.rects.find(({ rect: r }) => event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom);
+        const next = hit ? { teacherId: drag.teacherId, gapKey: hit.key } : null;
+        if (next?.gapKey !== this.over?.gapKey) this.over = next;
+    }
+
+    /** @param {PointerEvent} event */
+    releaseCard(event) {
+        const drag = this.drag;
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        const over = this.over;
+        const moved = drag.moved;
+        this.endDrag();
+        if (!moved) return;
+        // The click that follows a drag is not a tap.
+        this.dragged = true;
+        if (over) this.place(over.teacherId, over.gapKey);
+    }
+
+    endDrag() {
+        this.drag?.ghost?.remove();
+        this.drag = null;
+        this.over = null;
+    }
+}
