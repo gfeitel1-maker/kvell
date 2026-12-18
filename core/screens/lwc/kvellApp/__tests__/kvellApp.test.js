@@ -1285,25 +1285,25 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
     };
     const navWords = (el) => ['previous', 'today', 'next'].map((n) => nav(el, n).textContent);
 
-    test('SHOW-40 four views in one shared tab list, Rooms and Teachers in the center\'s words; the chosen tab is the one Tab stop', async () => {
+    test('SHOW-40 three views in one shared tab list, Day, Week and Month, with no view by teacher (D184); the chosen tab is the one Tab stop', async () => {
         const el = await renderDay(smallCenter({ words: { rooms: 'classes', teachers: 'educators' } }));
         const list = $(el, '[role="tablist"]');
         expect([list.className, list.getAttribute('aria-label')]).toEqual(['kv-tabs', 'Coverage view']);
         const panel = $(el, '[role="tabpanel"]');
         expect(tabs(el).map((t) => [t.textContent, t.className, t.getAttribute('aria-selected'), t.getAttribute('tabindex'), t.getAttribute('aria-controls') === panel.id])).toEqual([
-            ['Classes', 'kv-tab kv-focus', 'true', '0', true],
-            ['Educators', 'kv-tab kv-focus', 'false', '-1', true],
+            ['Day', 'kv-tab kv-focus', 'true', '0', true],
             ['Week', 'kv-tab kv-focus', 'false', '-1', true],
             ['Month', 'kv-tab kv-focus', 'false', '-1', true]
         ]);
-        expect([panel.id.startsWith('coverage-view'), panel.getAttribute('aria-label'), Boolean(view(el))]).toEqual([true, 'Classes view', true]);
+        expect([panel.id.startsWith('coverage-view'), panel.getAttribute('aria-label'), Boolean(view(el))]).toEqual([true, 'Day view', true]);
+        expect([$(el, '[data-view="teachers"]'), $(el, 'c-kvell-teacher-day')]).toEqual([null, null]);
         // Arrow keys, Home and End move between the views, choosing as they go, and focus follows.
         const key = async (k) => {
             list.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
             await flush();
         };
         await key('ArrowRight');
-        expect([tabs(el)[1].getAttribute('aria-selected'), el.shadowRoot.activeElement, Boolean($(el, 'c-kvell-teacher-day')), view(el)]).toEqual(['true', tabs(el)[1], true, null]);
+        expect([tabs(el)[1].getAttribute('aria-selected'), el.shadowRoot.activeElement, $(el, 'c-kvell-calendar').kind, view(el)]).toEqual(['true', tabs(el)[1], 'week', null]);
         await key('End');
         expect([el.shadowRoot.activeElement.dataset.view, $(el, 'c-kvell-calendar').kind]).toEqual(['month', 'month']);
         await key('ArrowRight');
@@ -1319,16 +1319,14 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         expect(Boolean(view(el))).toBe(true);
     });
 
-    test('SHOW-40 changing view keeps the date and closes Assign cover; a day opened from Week, Month or the home shows on Rooms', async () => {
+    test('SHOW-40 changing view keeps the date and closes Assign cover; a day opened from Week, Month or the home shows on Day', async () => {
         const el = await renderDay();
         nav(el, 'next').click();
         await flush();
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
         await flush();
         expect(Boolean($(el, 'c-kvell-cover-panel'))).toBe(true);
-        await pick(el, 'teachers');
-        const day = $(el, 'c-kvell-teacher-day');
-        expect([day.plan.date, day.teachers.map((t) => t.id), day.rooms.length, day.now]).toEqual([TUESDAY, ['t-ana', 't-ben', 't-cara', 't-dov'], 2, null]);
+        await pick(el, 'week');
         await pick(el, 'rooms');
         expect([view(el).plan.date, $(el, 'c-kvell-cover-panel')]).toEqual([TUESDAY, null]);
         await pick(el, 'month');
@@ -1336,15 +1334,13 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         $(el, 'c-kvell-calendar').dispatchEvent(new CustomEvent('openday', { detail: { date: '2026-12-10' } }));
         await flush();
         expect([tabs(el)[0].getAttribute('aria-selected'), view(el).plan.date]).toEqual(['true', '2026-12-10']);
-        // A teacher's name on the Teachers view opens their week.
-        await pick(el, 'teachers');
-        $(el, 'c-kvell-teacher-day').dispatchEvent(new CustomEvent('openteacher', { detail: { teacherId: 't-ben' } }));
-        await flush();
-        expect([$(el, 'c-kvell-teacher-week').teacherId, $(el, '.title').textContent]).toEqual(['t-ben', 'Ben Sample']);
         // Coming back from the list of screens keeps the view chosen last.
+        await pick(el, 'week');
+        go(el, 'teachers');
+        await flush();
         go(el, 'day');
         await flush();
-        expect(Boolean($(el, 'c-kvell-teacher-day'))).toBe(true);
+        expect($(el, 'c-kvell-calendar').kind).toBe('week');
     });
 
     test('SHOW-41 one Previous / Today / Next moves the shared date by the view\'s unit, with the date shown beside the title', async () => {
@@ -1376,14 +1372,14 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         nav(el, 'today').click();
         await flush();
         expect([date(), $(el, 'c-kvell-calendar').date]).toEqual(['December 2026', MONDAY]);
-        // The new date carries to the day views: a month on, then Rooms, shows that day.
+        // The new date carries to the day view: a month on, then Day, shows that day.
         nav(el, 'next').click();
         await flush();
-        await pick(el, 'teachers');
-        expect([date(), $(el, 'c-kvell-teacher-day').plan.date]).toEqual(['Thu, Jan 7, 2027', '2027-01-07']);
+        await pick(el, 'rooms');
+        expect([date(), view(el).plan.date]).toEqual(['Thu, Jan 7, 2027', '2027-01-07']);
     });
 
-    test('ACT-16 a cover answered while another Coverage view shows is not said there or on Rooms', async () => {
+    test('ACT-16 a cover answered while another Coverage view shows is not said there or on Day', async () => {
         const el = await renderDay();
         const sent = jest.fn();
         el.addEventListener('save', sent);
@@ -1391,7 +1387,7 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         await flush();
         $(el, 'c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
         await flush();
-        await pick(el, 'teachers');
+        await pick(el, 'week');
         el.saved = { token: sent.mock.calls[0][0].detail.change.token, ok: true, error: null };
         await flush();
         expect($(el, '.day-status')).toBeNull();
@@ -1487,7 +1483,7 @@ describe('SETUP-104 Today is always Today, Set up Kvell on it while the center i
 });
 
 describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
-    test('the Rooms and Teachers views say why in one sentence and offer the next open day, which Coverage moves to', async () => {
+    test('the Day view says why in one sentence and offers the next open day, which Coverage moves to', async () => {
         const data = smallCenter({ center: { ...smallCenter().center, openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: '2026-12-14', label: 'Staff training', closed: true }] } });
         const el = await renderDay(data);
         expect([view(el).closedText, view(el).nextOpenDay]).toEqual(['', null]);
@@ -1498,16 +1494,11 @@ describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
         view(el).dispatchEvent(new CustomEvent('opennextday', { detail: { date: view(el).nextOpenDay } }));
         await flush();
         expect([view(el).plan.date, view(el).closedText, el.shadowRoot.querySelector('.date').textContent]).toEqual(['2026-12-15', '', 'Tue, Dec 15, 2026']);
-        // The Teachers view gets the same sentence, "Today" on today.
+        // "Today" on today, with the closed special day's name.
         el.today = '2026-12-14';
-        el.shadowRoot.querySelector('[data-view="teachers"]').click();
         el.shadowRoot.querySelector('[data-nav="today"]').click();
         await flush();
-        const day = el.shadowRoot.querySelector('c-kvell-teacher-day');
-        expect([day.closedText, day.nextOpenDay]).toEqual(['Not open today. Staff training.', '2026-12-15']);
-        day.dispatchEvent(new CustomEvent('opennextday', { detail: { date: '2026-12-15' } }));
-        await flush();
-        expect(el.shadowRoot.querySelector('c-kvell-teacher-day').plan.date).toBe('2026-12-15');
+        expect([view(el).closedText, view(el).nextOpenDay]).toEqual(['Not open today. Staff training.', '2026-12-15']);
     });
 });
 
@@ -1534,26 +1525,11 @@ describe('Kvell app shell, links between screens', () => {
 });
 
 describe('R5 a leaver on the days before they stopped (D153)', () => {
-    const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-    const pick = async (el, key) => {
-        $(el, `[data-view="${key}"]`).click();
-        await flush();
-    };
 
-    test('R5 SHOW-42 Coverage\'s Teachers view shows one inactive from today on a day before it, as the rooms do; the search, a plain list, leaves them out', async () => {
+    test('R5 the search, a plain list, leaves out one inactive from today', async () => {
         const data = smallCenter();
         data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: MONDAY } : t));
-        data.usualBlocks = [...data.usualBlocks, { id: 'b-fri', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 5, start: '07:00', end: '18:00' }];
         const el = await renderDay(data);
-        await pick(el, 'teachers');
-        const names = () => [...$(el, 'c-kvell-teacher-day').shadowRoot.querySelectorAll('.teacher-name')].map((b) => b.textContent);
-        expect(names()).not.toContain('Ben Sample');
-        for (let i = 0; i < 3; i++) {
-            nav(el, 'previous').click();
-            await flush();
-        }
-        expect($(el, 'c-kvell-teacher-day').plan.date).toBe('2026-12-04');
-        expect(names()).toContain('Ben Sample');
         // The search finds active ones only: as of today, Ben is not.
         expect(el.shadowRoot.querySelector('c-kvell-search.search').teachers.find((t) => t.id === 't-ben').active).toBe(false);
     });

@@ -16,7 +16,7 @@ Settled decisions come before this skill. Read `wiki/decisions.md` first. The ru
 - no legend: every mark explains itself (D55)
 - problems shown in blue shades with a pattern and an icon, never a warning colour (D59, D62)
 - on the grid, colour and counts, with words only on hover and for screen readers (D61, D70)
-- rooms, not teachers, on the Rooms view of the day (D67; the Teachers view is its own, D90)
+- rooms, not teachers, on the day's board (D67, D184: one board, no view by teacher)
 - time down the left everywhere (D69)
 - chosen means lightly shaded with a full outline, never an edge bar (D73)
 - only ratio is flagged (D74)
@@ -153,7 +153,6 @@ Blue tints, mixed from the one blue (never a fourth colour):
 - `--kv-blue-tint` (blue at 10%, see-through): the cover mark, the no-lead fill, the alert hatch; never a chosen fill
 - `--kv-blue-wash` (blue at 30%): the stripes of the under mark outside the grid
 - `--kv-blue-50` (about #eef2f6): the one chosen fill, everywhere (rows, nav, sections, chips, the chosen grid stretch), and the problem tag
-- `--kv-blue-100` (about #dee5ec): the covered part of a room's day strip
 - `--kv-blue-200` (about #c1cedc): the stripes of a stretch under, on the grid
 
 The one restrained accent for problems is deep blue plus the diagonal pattern plus an icon. D59 and D62 rule out a fourth colour.
@@ -163,6 +162,7 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
 |---|---|---|
 | `--kv-motion` | 160ms | hover, press, colour and routine state changes |
 | `--kv-motion-panel` | 220ms | a panel, drawer or in-place expansion opening |
+| `--kv-motion-sway` | 4s | the nap's moon on the board, swaying (still for reduced motion) |
 
 - Ease out (decelerate). Never bounce.
 - Exits are faster than entrances.
@@ -229,7 +229,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
   - Hour lines are stronger and half-hour lines fainter.
   - One column per room. Each stretch shows "n of m" in tabular numerals on a white backing.
   - There is a current-time line on today.
-  - No teacher names on the Rooms view of the day, and no legend.
+  - No teacher names on the day's board, and no legend.
 
 ## Where details open: the one rule
 
@@ -284,7 +284,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
   - an accent bar on one edge of anything (D73)
   - a legend (D55)
   - a fourth colour, or red or amber for problems (D59)
-  - teacher names on the Rooms view of the day (D67)
+  - teacher names on the day's board (D67, D184)
   - colour as the only sign
 - **AI-looking tells:**
   - small all-caps "eyebrow" labels above headings

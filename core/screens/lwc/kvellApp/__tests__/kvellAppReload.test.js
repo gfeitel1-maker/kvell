@@ -106,14 +106,7 @@ describe('ACT-15 a reload plans each day at most once, and only the days shown',
         expect(workedOnce()).toBe(true);
     });
 
-    test('the Teachers view plans its day once, shared with the counts; Calendar (the school year) plans no days', async () => {
-        const el = await onScreen('day');
-        el.shadowRoot.querySelector('[data-view="teachers"]').click();
-        await flush();
-        const calls = await reload(el);
-        expect(dates(calls)).toEqual([MONDAY]);
-        expect(plannedOnce(calls)).toBe(true);
-        expect(workedOnce()).toBe(true);
+    test('Calendar (the school year) plans no days', async () => {
         expect(dates(await reload(await onScreen('calendar')))).toEqual([MONDAY]);
     });
 

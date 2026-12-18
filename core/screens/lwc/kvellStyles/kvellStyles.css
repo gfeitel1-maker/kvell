@@ -35,6 +35,8 @@
     --kv-motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
     /* A panel or popover opening, or a room's column widening in place (D79, D80): a little slower. */
     --kv-motion-panel: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* A slow, gentle sway, back and forth for as long as it shows: only the nap's moon on the board (D182, D184); still for reduced motion. */
+    --kv-motion-sway: 4s ease-in-out;
     /* Line heights (the skill's Type): titles set tight, long message text set open for reading. */
     --kv-leading-tight: 1.25;
     --kv-leading: 1.45;
@@ -83,7 +85,6 @@
      * outline of a stretch under and the problem ink.
      */
     --kv-blue-50: color-mix(in srgb, var(--kv-blue) 8%, var(--kv-white));
-    --kv-blue-100: color-mix(in srgb, var(--kv-blue) 16%, var(--kv-white));
     --kv-blue-200: color-mix(in srgb, var(--kv-blue) 30%, var(--kv-white));
     --kv-blue-deep: color-mix(in srgb, var(--kv-blue) 70%, var(--kv-ink));
     /* The lifted plane (hovered, chosen) and the overlay plane (a drawer): soft, with a real downward offset. */
@@ -956,30 +957,6 @@ input[type='radio'] {
     font-size: var(--kv-text-xs);
     font-weight: 600;
     line-height: calc(4 * var(--kv-space-1) - 2px);
-}
-/*
- * A room's whole day in a thin strip under its name (D80): pale blue where it is covered, deep blue
- * where it is under, grey where it is closed. Its words are on hover and for screen readers.
- */
-.kv-strip {
-    position: relative;
-    display: block;
-    height: calc(1.5 * var(--kv-space-1));
-    border-radius: var(--kv-radius-mark);
-    background: var(--kv-blue-100);
-    overflow: hidden;
-}
-.kv-strip > span {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-}
-.kv-strip .kv-strip-under {
-    min-width: var(--kv-space-1);
-    background: var(--kv-blue-deep);
-}
-.kv-strip .kv-strip-closed {
-    background: var(--kv-line);
 }
 /* More columns lie to the right: a soft shade at the right edge of the grid's card says it scrolls. */
 .kv-scroll-cue {
