@@ -383,13 +383,40 @@ describe('D191 the pop-up on a computer: readable gaps, a line that keeps its pl
 });
 
 describe('D191 moving on, and what a stretch first chosen keeps', () => {
-    test('SHOW-207 a stretch with no lead (R13a) is a gap too, so there is somewhere to put a lead', async () => {
+    test('SHOW-207 a stretch with no lead (R13a) is a gap in a "No lead" row, less any part of it already short', async () => {
         const data = center();
         const plan = planDay(data, MONDAY);
-        const noLead = { ...plan, rooms: plan.rooms.map((r) => (r.roomId === 'r-pre' ? { ...r, under: [], noLead: [{ start: '15:00', end: '16:00' }] } : r)) };
-        const el = render(data, { roomId: 'r-pre', start: '15:00', end: '16:00' }, { plan: noLead });
+        const noLead = { ...plan, rooms: plan.rooms.map((r) => (r.roomId === 'r-pre' ? { ...r, under: [{ start: '09:00', end: '10:00', short: 1 }], noLead: [{ start: '09:00', end: '11:00' }] } : r)) };
+        const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' }, { plan: noLead });
         await flush();
-        expect(all(el, 'button.gap').map((g) => g.title)).toEqual(['3:00 PM to 4:00 PM']);
+        expect(texts(all(el, '.gap-label'))).toEqual(['Short', 'No lead']);
+        const gaps = all(el, 'button.gap');
+        expect(gaps.map((g) => [g.title, g.getAttribute('aria-label')])).toEqual([
+            ['9:00 AM to 10:00 AM', 'Short 9:00 AM to 10:00 AM'],
+            ['10:00 AM to 11:00 AM', 'No lead 10:00 AM to 11:00 AM']
+        ]);
+    });
+
+    test('SHOW-209 SHOW-24 placed with Put in: focus goes to Search; a gap still short after the save stays chosen', async () => {
+        const data = center();
+        const plan = planDay(data, MONDAY);
+        const twoShort = (short) => ({ ...plan, rooms: plan.rooms.map((r) => (r.roomId === 'r-pre' ? { ...r, under: [{ start: '09:00', end: '10:00', short }, { start: '12:30', end: '13:30', short: 1 }] } : r)) });
+        const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' }, { plan: twoShort(2) });
+        await flush();
+        await type(el, 'cara');
+        $(el, 'button.card').click();
+        await flush();
+        $(el, '[data-action="put-in"]').focus();
+        $(el, '[data-action="put-in"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe($(el, 'input.search'));
+        // Saved: one of the two still missing at 9:00, so the pop-up stays on 9:00, not on to 12:30.
+        el.plan = twoShort(1);
+        await flush();
+        expect($(el, '.popup-sub span').textContent).toBe('9:00 AM to 10:00 AM');
+        el.plan = { ...plan, rooms: plan.rooms.map((r) => (r.roomId === 'r-pre' ? { ...r, under: [{ start: '12:30', end: '13:30', short: 1 }] } : r)) };
+        await flush();
+        expect($(el, '.popup-sub span').textContent).toBe('12:30 PM to 1:30 PM');
     });
 
     test('ACT-61 the mark over the stretch first chosen shows only while the pop-up is on it; moved on, "It\'s fine" is offered for the gap', async () => {

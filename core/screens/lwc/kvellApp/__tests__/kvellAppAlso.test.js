@@ -64,8 +64,6 @@ describe('ACT-65 after a cover saves, the same teacher for the room\'s other tim
         const first = await chooseCara(el, sent, '09:00', '10:00', false);
         const popup = q(el, 'c-kvell-room-popup');
         const inside = (s) => popup.shadowRoot.querySelector(s);
-        // Placed: focus is on its Search, for the next person.
-        expect(popup.shadowRoot.activeElement).toBe(inside('input.search'));
         el.data = { ...data, covers: [cover('c1', '09:00', '10:00')] };
         el.saved = { token: first.token, ok: true, error: null };
         await flush();

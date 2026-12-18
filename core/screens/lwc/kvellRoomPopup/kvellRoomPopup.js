@@ -48,7 +48,7 @@ import { lengthOf } from 'c/kvellFieldErrors';
  * @typedef {{ key: string, start: TimeText, end: TimeText, className: string, style: string, label: string, title: string, ariaLabel: string, chosen: boolean, preview: string }} GapBar
  * @typedef {{ key: string, className: string }} Dot one person needed: filled when there, hollow when missing
  * @typedef {{ label: string, rows: { key: string, start: TimeText, end: TimeText, label: string }[], allLabel: string | null }} Also
- * @typedef {{ key: string, bars: GapBar[] }} GapRow
+ * @typedef {{ key: string, label: string, bars: GapBar[] }} GapRow
  * @typedef {{ teacherId: Id, key: string, name: string, fact: string, available: string, className: string, pressed: string, ariaLabel: string }} Card
  * @typedef {{ id: Id, name?: string, start: TimeText, end: TimeText, standIn?: string }} PopupCover
  * @typedef {{ teacherId: Id, x: number, y: number, height: number, moved: boolean, pointerId: number, rects: { key: string, rect: DOMRect }[], view: { left: number, right: number, top: number, bottom: number } | null, ghost: HTMLElement | null }} Drag
@@ -392,20 +392,26 @@ export default class KvellRoomPopup extends LightningElement {
             });
     }
 
-    /** The gaps: the room's stretches under, each with how many it is short. */
     /** The gaps: the room's stretches under, each with how many it is short, and any with no lead (R13a), in time order. */
     get gaps() {
-        const under = (this.placed?.under ?? []).map((u) => ({ key: `${u.start}-${u.end}`, start: u.start, end: u.end, short: u.short }));
-        const noLead = (this.placed?.noLead ?? [])
-            .filter((n) => !under.some((u) => u.start < n.end && u.end > n.start))
-            .map((n) => ({ key: `${n.start}-${n.end}`, start: n.start, end: n.end, short: 1 }));
+        const under = (this.placed?.under ?? []).map((u) => ({ key: `${u.start}-${u.end}`, start: u.start, end: u.end, short: u.short, noLead: false }));
+        // A stretch with no lead, less any part of it already under (that part is a gap already).
+        const noLead = (this.placed?.noLead ?? []).flatMap((n) => {
+            let parts = [{ start: toMinutes(n.start), end: toMinutes(n.end) }];
+            for (const u of under) {
+                const from = toMinutes(u.start);
+                const to = toMinutes(u.end);
+                parts = parts.flatMap((p) => (to <= p.start || from >= p.end ? [p] : [{ start: p.start, end: from }, { start: to, end: p.end }].filter((q) => q.start < q.end)));
+            }
+            return parts.map((p) => ({ key: `${toTime(p.start)}-${toTime(p.end)}`, start: toTime(p.start), end: toTime(p.end), short: 0, noLead: true }));
+        });
         return [...under, ...noLead].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
     }
 
     /**
      * The gap the list is about: the one chosen in the pop-up; once someone is placed, the room's next short
      * time after it (else its first); else the one asked for, else the first.
-     * @returns {{ key: string, start: TimeText, end: TimeText, short: number } | null}
+     * @returns {{ key: string, start: TimeText, end: TimeText, short: number, noLead: boolean } | null}
      */
     get gap() {
         const gaps = this.gaps;
@@ -420,7 +426,8 @@ export default class KvellRoomPopup extends LightningElement {
     /**
      * SHOW-207: one row for each person missing, striped exactly where someone is needed: row k holds the
      * gaps short by more than k. Each gap is a button (choose it; with a card picked, put that person
-     * there) and a place to drop a card. Over one, it shows what placing does.
+     * there) and a place to drop a card. Over one, it shows what placing does. A stretch with enough people
+     * but no lead (R13a) is in a row of its own, "No lead".
      * @returns {GapRow[]}
      */
     get gapRows() {
@@ -428,16 +435,19 @@ export default class KvellRoomPopup extends LightningElement {
         const chosen = this.gap;
         /** @type {GapRow[]} */
         const rows = [];
-        for (let k = 0; k < most; k++) {
+        const noLead = this.gaps.some((g) => g.noLead);
+        for (let k = 0; k < most + (noLead ? 1 : 0); k++) {
+            const lead = k === most;
+            const name = lead ? 'No lead' : 'Short';
             const bars = this.gaps
-                .filter((g) => g.short > k)
+                .filter((g) => (lead ? g.noLead : g.short > k))
                 .map((g) => {
                     const key = `${g.key}#${k}`;
                     const isOver = this.over?.gapKey === key;
                     const picked = this.picked ? this.optionOf(this.picked) : undefined;
                     const who = this.over ? this.optionOf(this.over.teacherId) : undefined;
                     const label = spoken(g.start, g.end);
-                    const put = picked ? `Put ${picked.name} here: ${label}` : `Short ${label}`;
+                    const put = picked ? `Put ${picked.name} here: ${label}` : `${name} ${label}`;
                     return {
                         key,
                         start: g.start,
@@ -451,7 +461,7 @@ export default class KvellRoomPopup extends LightningElement {
                         preview: isOver && who ? who.name : ''
                     };
                 });
-            rows.push({ key: `gaps-${k}`, bars });
+            rows.push({ key: `gaps-${k}`, label: name, bars });
         }
         return rows;
     }
@@ -907,8 +917,11 @@ export default class KvellRoomPopup extends LightningElement {
         const moved = drag.moved;
         this.endDrag();
         if (!moved) return;
-        // The click that follows a drag is not a tap.
+        // The click that follows a drag is not a tap; one that never comes (the card gone) is not waited for.
         this.dragged = true;
+        setTimeout(() => {
+            this.dragged = false;
+        });
         if (over) this.place(over.teacherId, over.gapKey);
     }
 

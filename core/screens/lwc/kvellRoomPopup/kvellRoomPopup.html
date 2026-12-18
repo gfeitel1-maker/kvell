@@ -34,7 +34,7 @@
                 </template>
                 <template for:each={gapRows} for:item="gapRow">
                     <div key={gapRow.key} class="row">
-                        <span class="label gap-label">Short</span>
+                        <span class="label gap-label">{gapRow.label}</span>
                         <span class="track">
                             <template for:each={gapRow.bars} for:item="bar">
                                 <button key={bar.key} class={bar.className} style={bar.style} data-gap="true" data-key={bar.key} title={bar.title} aria-label={bar.ariaLabel} aria-pressed={bar.chosen} onclick={chooseGap}>
