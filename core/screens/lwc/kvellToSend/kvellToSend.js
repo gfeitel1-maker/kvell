@@ -489,9 +489,15 @@ export default class KvellToSend extends LightningElement {
     }
 
     /** The card's title, with the count beside it: "Waiting · 2". */
+    /** The list's name ("Waiting · 4"), as its head shows it. */
     get listTitle() {
         const n = this.drafts.length;
         return n ? `Waiting · ${n}` : 'Waiting';
+    }
+
+    /** How many wait, beside "Waiting" in the shared count look (SHOW-189); none, no count. */
+    get draftCount() {
+        return this.drafts.length;
     }
 
     get emptyText() {

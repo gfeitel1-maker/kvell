@@ -165,7 +165,7 @@ describe('MSG-48 MSG-50 in To send: Write a message in the panel; a message abou
         expect($(el, 'c-kvell-write-message')).toBeNull();
         expect(text(el, '.status')).toBe('Added 1 message, ready to send.');
         expect($$(el, '[data-group]').map((g) => g.dataset.group)).toEqual([MONDAY, '~']);
-        expect(text(el, '[data-group="~"] h3')).toBe('No date');
+        expect(text(el, '[data-group="~"] h3')).toBe('No date · 1');
         const row = el.shadowRoot.querySelector('[data-group="~"] .kv-row');
         expect(row.textContent).toBe('Ana ExampleBy email to t-ana@example.invalid');
         row.click();

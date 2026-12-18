@@ -59,3 +59,9 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+/* Its buttons and their note under the form, in the card's own flow (not To send's sticky foot). */
+.write-foot {
+    display: grid;
+    gap: var(--kv-space-1);
+}

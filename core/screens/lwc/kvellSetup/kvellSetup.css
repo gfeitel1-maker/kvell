@@ -203,12 +203,6 @@
     margin: 0;
 }
 
-.checks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2) var(--kv-space-4);
-}
-
 /* SETUP-70: a repeat's words under its date. */
 .repeat-words {
     display: block;

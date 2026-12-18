@@ -87,7 +87,7 @@
             </div>
             <!-- SHOW-156 (D155): with no day chosen, the setup needs fixed here, only when there are any: shown at every width. -->
             <section lwc:if={needsShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="needs" aria-labelledby="calendar-needs-title">
-                <div class="kv-list-head"><h2 id="calendar-needs-title" class="kv-title">Setup needs · {needs.count}</h2></div>
+                <div class="kv-list-head"><h2 id="calendar-needs-title" class="kv-title">Setup needs <span class="kv-title-count">· {needs.count}</span></h2></div>
                 <ul class="kv-lines" data-summary="needs">
                     <template for:each={needs.rows} for:item="n">
                         <li key={n.id}>

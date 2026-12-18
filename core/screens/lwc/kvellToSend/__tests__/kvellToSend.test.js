@@ -86,8 +86,8 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         ]);
         expect($('[role="tablist"]').className).toBe('kv-tabs');
         expect(text($('h2.kv-title'))).toBe('Waiting · 4');
-        expect($$(el, '.kv-group-head').map((h) => [text(h.querySelector('h3')), h.querySelector('h3').getAttribute('aria-label'), text(h.querySelector('.kv-label'))])).toEqual([
-            ['Mon, Dec 7', 'Mon, Dec 7, 3 messages', '3'], ['Tue, Dec 8', 'Tue, Dec 8, 1 message', '1']
+        expect($$(el, '.kv-group-head').map((h) => [text(h.querySelector('h3')), h.querySelector('h3').getAttribute('aria-label'), text(h.querySelector('.kv-title-count'))])).toEqual([
+            ['Mon, Dec 7 · 3', 'Mon, Dec 7, 3 messages', '· 3'], ['Tue, Dec 8 · 1', 'Tue, Dec 8, 1 message', '· 1']
         ]);
         // MSG-53: no summary in the right column (D155): the tabs and the list's own line say what waits.
         expect($('[data-panel="summary"]')).toBeNull();

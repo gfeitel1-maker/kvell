@@ -16,15 +16,14 @@
                 <div id="panel-messages" class="send-lists" role={splitRole} aria-labelledby={splitLabelledBy}>
                     <section lwc:if={draftsShown} class="kv-card kv-surface list" data-list="drafts" aria-label={listTitle}>
                         <div class="kv-list-head">
-                            <h2 class="kv-title">{listTitle}</h2>
+                            <h2 class="kv-title">Waiting<span lwc:if={draftCount} class="kv-title-count"> · {draftCount}</span></h2>
                         </div>
                         <p lwc:if={introText} id="send-all-hint" class="kv-label intro">{introText}</p>
                         <template lwc:if={hasDrafts}>
                             <template for:each={groups} for:item="group">
                                 <section key={group.key} data-group={group.key} aria-label={group.title}>
                                     <div class="kv-group-head">
-                                        <h3 class="kv-title" aria-label={group.name}>{group.title}</h3>
-                                        <span class="kv-label" aria-hidden="true">{group.count}</span>
+                                        <h3 class="kv-title" aria-label={group.name}>{group.title} <span class="kv-title-count" aria-hidden="true">· {group.count}</span></h3>
                                     </div>
                                     <template for:each={group.rows} for:item="row">
                                         <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
