@@ -51,6 +51,7 @@
 }
 .icon {
     box-sizing: border-box;
+    font-size: var(--kv-text-sm); /* the icon's size, so a button's own font never sets it */
     width: 1em;
     height: 1em;
     border: 2px solid currentColor;

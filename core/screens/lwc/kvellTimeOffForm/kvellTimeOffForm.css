@@ -104,7 +104,7 @@
  */
 .trap {
     position: absolute;
-    left: -100vw;
+    left: calc(-100vw - 100%); /* past the window's left edge however wide the field is */
     top: 0;
 }
 

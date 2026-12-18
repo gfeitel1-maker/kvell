@@ -10,7 +10,8 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    max-height: min(var(--kv-measure), calc(100vh - 10 * var(--kv-space-4)));
+    /* A floating panel over the grid: half again a floating list's height, never past the window. */
+    max-height: min(calc(1.5 * var(--kv-popover-height)), calc(100vh - 10 * var(--kv-space-4)));
     box-sizing: border-box;
     /* Inside the widened column it shrinks to the room given; the body scrolls within. */
     flex: 0 1 auto;
