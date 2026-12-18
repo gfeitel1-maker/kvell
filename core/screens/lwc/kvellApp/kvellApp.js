@@ -1503,6 +1503,40 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
+     * Someone placed in the room's pop-up (SHOW-209): one cover for each of the times they give, each
+     * with its own token, so each is said saved only once its answer comes back (S1). The pop-up closes,
+     * and focus goes to the room on the board.
+     * @param {CustomEvent<{ teacherId: Id, times: { start: TimeText, end: TimeText }[] }>} event
+     */
+    placeCover(event) {
+        // Placed only in the pop-up, open with its request over the records on the date shown (the casts).
+        const { roomId } = /** @type {CoverRequest} */ (this.state.request);
+        const data = /** @type {Records} */ (this.state.data);
+        const date = /** @type {DateText} */ (this.state.date);
+        const changes = [];
+        let session = this.cover;
+        for (const { start, end } of event.detail.times) {
+            const sent = chooseTeacher(session, { data, date, request: { roomId, start, end }, teacherId: event.detail.teacherId, token: `cover-${++tokens}`, home: this.isHome });
+            session = sent.session;
+            changes.push(sent.change);
+        }
+        this.cover = session;
+        this.focusNext = { stretch: { roomId } };
+        this.update({ request: null });
+        for (const change of changes) this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
+    }
+
+    /**
+     * ACT-61: a mark removed in the pop-up, after Remove the mark was asked and answered.
+     * @param {CustomEvent<{ overrideId: Id }>} event
+     */
+    removeFine(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'removeRecord', kind: 'override', id: event.detail.overrideId } } }));
+        this.closeCover();
+    }
+
+    /**
      * A teacher chosen: the stretch will change once the cover saves, so focus goes to its room. The
      * cover goes with a token, so it is said saved only once its answer comes back (S1).
      * @param {CustomEvent<{ teacherId: Id }>} event
@@ -1525,19 +1559,21 @@ export default class KvellApp extends LightningElement {
         this.watchHead();
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         // The template is this component's shadow root, and the frame's main and side are always drawn (the casts).
-        /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.main')).inert = this.menuOpen || this.coverSheet;
-        /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.side')).inert = this.coverSheet;
+        // The room's pop-up is a dialog of its own over the screen, on any width (D187).
+        /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.main')).inert = this.menuOpen || this.hasPanel;
+        /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.side')).inert = this.hasPanel;
         // A print the browser never said had ended is taken down on leaving the day views (SETUP-96).
         if (this.printing && !this.isDayView) this.printing = false;
         if (this.toPrint) {
             this.toPrint = false;
             window.print();
         }
-        // Arriving with a stretch chosen (SHOW-32): Assign cover takes focus as it opens; when it isn't
-        // drawn (the records still loading, a day that can't be worked out, closed by SHOW-26), the title.
-        // Anything else asked of focus since wins.
-        if (this.focusNext) this.awaitingCover = false;
-        else if (this.awaitingCover && !/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-cover-panel.cover')) {
+        // Arriving with a stretch chosen (SHOW-32): the room's pop-up takes focus as it opens (its Search);
+        // when it isn't drawn (the records still loading, a day that can't be worked out, closed by SHOW-26),
+        // the title. Anything else asked of focus since wins.
+        const popup = /** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-room-popup');
+        if (this.focusNext || (this.awaitingCover && popup)) this.awaitingCover = false;
+        else if (this.awaitingCover) {
             this.awaitingCover = false;
             // Not drawn yet (the records loading): when it is, its opening takes focus only from the title or the page.
             if (this.fallBackToTitle()) {

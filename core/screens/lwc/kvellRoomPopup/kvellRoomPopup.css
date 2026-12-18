@@ -61,7 +61,9 @@
 .clock {
     position: relative;
     overflow: auto;
-    flex: 0 1 auto;
+    /* The room's day keeps its height (its gaps always in view) while the list below scrolls. */
+    flex: none;
+    max-height: 50vh;
     background: var(--kv-white);
 }
 
@@ -177,6 +179,8 @@
     font-size: var(--kv-text-xs);
     font-weight: 700;
     text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
     cursor: pointer;
     transition: box-shadow var(--kv-motion);
 }
@@ -224,7 +228,10 @@
 }
 
 .people {
+    flex: 1 1 auto;
+    min-height: calc(6 * var(--kv-space-5));
     display: grid;
+    align-content: start;
     gap: var(--kv-space-3);
     padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
     overflow: auto;
@@ -232,6 +239,35 @@
 
 .search {
     max-width: var(--kv-field-wide);
+}
+
+.fine-words {
+    margin: 0;
+    font-weight: 600;
+    font-size: var(--kv-text-sm);
+}
+
+.mark-fine {
+    justify-self: start;
+}
+
+.covers-head {
+    margin: 0;
+}
+
+.covers {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cover-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+    align-items: center;
 }
 
 .no-match {

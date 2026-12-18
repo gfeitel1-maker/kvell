@@ -1,12 +1,15 @@
 // @ts-check
-/** @import { Id, TimeText, DateText, Records, DayPlan, PlannedPlace, PlannedTeacher, Segment, Stretch, CouldGoIn, Frozen } from 'kvell/types' */
+/** @import { Id, TimeText, DateText, Records, DayPlan, PlannedPlace, PlannedTeacher, Segment, Stretch, CouldGoIn, CoverOption, Override, Frozen } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import { couldGoIn, coverFor, compareNames } from 'c/kvellRules';
 import { toMinutes, toTime } from 'c/kvellDateTime';
-import { spoken, NO_NAME } from 'c/kvellGrid';
+import { checkTimes } from 'c/kvellDateTime';
+import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 import { plain } from 'c/kvellSearch';
+import { lostTimes, availableText } from 'c/kvellWhere';
+import { lengthOf } from 'c/kvellFieldErrors';
 
 /**
  * The Coverage board's pop-up for one room (D184, D187, SHOW-203 to SHOW-215): the room's day on one
@@ -21,10 +24,17 @@ import { plain } from 'c/kvellSearch';
  * matches, A to Z, each with one plain fact for the gap chosen (R41); nobody is scored, starred or picked
  * (D23). A center may turn on the short list (a later setting): then the empty box offers it.
  *
- * Inputs: `data` (the records), `date`, `plan` (the day's plan), `request` { roomId, start, end } (the gap
- * chosen on the board), `rooms` (places, for names), `teachers` (for a phone number), `words`, `sheet`
- * (a phone's full screen).
- * Events: `place` { teacherId, times: [{ start, end }] }, `close`.
+ * It keeps Assign cover's other jobs (D188): who is covering the room then, each taken out after asking
+ * first (ACT-18, ACT-77); "It's fine: fewer children" for a room under, and a mark's Remove, asked first
+ * (ACT-60, ACT-61); a person's availability as its own line (SHOW-159); a break or planning time placing
+ * would take, said before (SHOW-86). A special program is a place like a room (R29), never marked fine.
+ *
+ * Inputs: `data` (the records), `date`, `plan` (the day's plan), `request` { roomId, start, end, fine? } (the
+ * stretch chosen on the board, with the mark over it as the plan has it), `covers` [{ id, name, start, end,
+ * standIn? }] (the room's covers there), `rooms` (places, for names), `teachers` (for a phone number),
+ * `words`, `sheet` (a phone's full screen).
+ * Events: `place` { teacherId, times: [{ start, end }] }, `remove` { coverId }, `close`, `markfine`
+ * { roomId, start, end, note }, `removefine` { overrideId }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ id: Id, name?: string, kind?: string }} PopupPlace a room or special program, as the frame lists them
@@ -33,7 +43,8 @@ import { plain } from 'c/kvellSearch';
  * @typedef {{ key: string, name: string, className: string, bars: Bar[] }} PersonRow
  * @typedef {{ key: string, start: TimeText, end: TimeText, className: string, style: string, label: string, ariaLabel: string, chosen: boolean, preview: string }} GapBar
  * @typedef {{ key: string, bars: GapBar[] }} GapRow
- * @typedef {{ teacherId: Id, key: string, name: string, fact: string, className: string, pressed: string, ariaLabel: string }} Card
+ * @typedef {{ teacherId: Id, key: string, name: string, fact: string, available: string, className: string, pressed: string, ariaLabel: string }} Card
+ * @typedef {{ id: Id, name?: string, start: TimeText, end: TimeText, standIn?: string }} PopupCover
  * @typedef {{ teacherId: Id, x: number, y: number, left: number, top: number, moved: boolean, pointerId: number, rects: { key: string, rect: DOMRect }[], ghost: HTMLElement | null }} Drag
  */
 
@@ -121,8 +132,10 @@ export default class KvellRoomPopup extends LightningElement {
     @api date;
     /** @type {DayPlan | Frozen<DayPlan> | undefined} */
     @api plan;
-    /** @type {{ roomId: Id, start: TimeText, end: TimeText } | undefined} */
+    /** @type {{ roomId: Id, start: TimeText, end: TimeText, fine?: Override | null } | undefined} */
     @api request;
+    /** @type {readonly PopupCover[]} */
+    @api covers = [];
     /** @type {readonly PopupPlace[]} */
     @api rooms = [];
     /** @type {readonly PopupTeacher[]} */
@@ -141,6 +154,12 @@ export default class KvellRoomPopup extends LightningElement {
     drag = null;
     /** @type {string | null} */
     chosenGap = null; // the gap the list is about: the one asked for, or one chosen in the pop-up
+    /** @type {Id | null} */
+    confirming = null; // the cover whose Remove is being asked about
+    marking = false; // "It's fine: fewer children" is open, asking for which times
+    fineDraft = { start: '', end: '', note: '' };
+    fineError = '';
+    askingFine = false; // Remove the mark is being asked about
 
     connectedCallback() {
         this.onKey = (/** @type {KeyboardEvent} */ event) => this.key(event);
@@ -351,6 +370,152 @@ export default class KvellRoomPopup extends LightningElement {
     }
 
     /**
+     * Assign cover's answer for a person and a gap (R14): their effects, facts and availability.
+     * @param {Id} teacherId
+     * @param {{ start: TimeText, end: TimeText } | null} [gap]
+     * @returns {CoverOption | Frozen<CoverOption> | undefined}
+     */
+    coverOption(teacherId, gap = this.gap) {
+        if (!gap || !this.data || !this.date || !this.roomId) return undefined;
+        try {
+            return coverFor(this.data, this.date, this.roomId, gap.start, gap.end).options.find((o) => o.teacherId === teacherId);
+        } catch {
+            return undefined;
+        }
+    }
+
+    // ---------- who is covering, taken out after asking first (ACT-18, ACT-77) ----------
+
+    get hasCovers() {
+        return (this.covers ?? []).length > 0;
+    }
+
+    get coversHeading() {
+        return `${Word('covering', this.words)} here`;
+    }
+
+    get coverRows() {
+        return (this.covers ?? []).map((c) => {
+            const name = c.name?.trim() || NO_NAME;
+            const times = spoken(c.start, c.end);
+            const confirming = this.confirming === c.id;
+            // ACT-77 (D163): a stand-in's cover is taken out with the rest of their day in that teacher's place.
+            if (c.standIn) {
+                const label = `Take ${name} out of ${c.standIn}'s place`;
+                return { id: c.id, name, times, place: `In ${c.standIn}'s place`, confirming, removeLabel: label, question: `${label}?`, button: 'Take out' };
+            }
+            return { id: c.id, name, times, place: '', confirming, removeLabel: `Remove ${name}'s ${word('cover', this.words)}, ${times}`, question: `Remove this ${word('cover', this.words)}?`, button: 'Remove' };
+        });
+    }
+
+    /** @param {{ currentTarget: { dataset: { coverId: Id } } }} event */
+    askRemove(event) {
+        this.confirming = event.currentTarget.dataset.coverId;
+    }
+
+    /** Keep sends nothing. */
+    keep() {
+        this.confirming = null;
+    }
+
+    /** @param {{ currentTarget: { dataset: { coverId: Id } } }} event */
+    remove(event) {
+        this.confirming = null;
+        this.dispatchEvent(new CustomEvent('remove', { detail: { coverId: event.currentTarget.dataset.coverId } }));
+    }
+
+    // ---------- marking the room fine (D92, ACT-60, ACT-61) ----------
+
+    get fine() {
+        return this.request?.fine ?? null;
+    }
+
+    /** "Marked fine by Dana until 10:15 AM." */
+    get fineText() {
+        return this.fine ? `${fineWords(this.fine)}.` : '';
+    }
+
+    get fineNote() {
+        return this.fine?.note?.trim() ? `Note: ${this.fine.note.trim()}` : '';
+    }
+
+    get isProgram() {
+        return this.rooms.find((r) => r.id === this.roomId)?.kind === 'program';
+    }
+
+    /** Offered on a room (never a special program, R20) under at the stretch asked about, not marked already. */
+    get canMarkFine() {
+        return !this.isProgram && !this.fine && Boolean(this.gap);
+    }
+
+    get markTitle() {
+        return `Mark ${this.roomName} fine: fewer children`;
+    }
+
+    get fineInvalid() {
+        return this.fineError ? 'true' : 'false';
+    }
+
+    markFine() {
+        const gap = this.gap;
+        this.fineDraft = { start: gap?.start ?? '', end: gap?.end ?? '', note: '' };
+        this.fineError = '';
+        this.marking = true;
+    }
+
+    /** @param {{ target: { dataset: { fineField: 'start' | 'end' | 'note' }, value: string } }} event */
+    fineInput(event) {
+        this.fineDraft = { ...this.fineDraft, [event.target.dataset.fineField]: event.target.value };
+    }
+
+    cancelFine() {
+        this.marking = false;
+        this.fineError = '';
+    }
+
+    /**
+     * Times checked here first, in plain words (ACT-62); the door checks them again.
+     * @param {Event} event
+     */
+    saveFine(event) {
+        event.preventDefault();
+        const start = (this.fineDraft.start ?? '').slice(0, 5);
+        const end = (this.fineDraft.end ?? '').slice(0, 5);
+        const refused = checkTimes(start, end);
+        if (refused) {
+            this.fineError = {
+                notATime: 'Enter a time for From and Until, such as 9:00 AM.',
+                notOnFiveMinutes: 'Use times on 5-minute marks, such as 9:05 AM.',
+                endNotAfterStart: 'Until must be after From.'
+            }[refused];
+            return;
+        }
+        const note = (this.fineDraft.note ?? '').trim();
+        // SHOW-178: the mark's note holds 255 characters, counted as Salesforce counts.
+        if (lengthOf(note) > 255) {
+            this.fineError = 'Use 255 characters or fewer.';
+            return;
+        }
+        this.marking = false;
+        this.fineError = '';
+        this.dispatchEvent(new CustomEvent('markfine', { detail: { roomId: this.roomId, start, end, note } }));
+    }
+
+    askRemoveFine() {
+        this.askingFine = true;
+    }
+
+    keepFine() {
+        this.askingFine = false;
+    }
+
+    removeFine() {
+        this.askingFine = false;
+        const fine = this.fine;
+        if (fine) this.dispatchEvent(new CustomEvent('removefine', { detail: { overrideId: fine.overrideId } }));
+    }
+
+    /**
      * SHOW-205, SHOW-206: the cards. Nothing until something is typed (default, D187: type a name); typed,
      * every active person whose name matches, A to Z, each with one plain fact.
      * @returns {Card[]}
@@ -364,15 +529,18 @@ export default class KvellRoomPopup extends LightningElement {
             .map((o) => {
                 const phone = o.fact.kind === 'notScheduled' ? this.teachers.find((t) => t.id === o.teacherId)?.mobile?.trim() ?? '' : '';
                 const fact = factText(o, this.placeName, this.words, spareSaid, phone);
+                // SHOW-159 (D188): when they said they can be called in that day, its own line; never an order or a mark (D23).
+                const available = availableText(this.coverOption(o.teacherId)?.available);
                 const picked = this.picked === o.teacherId;
                 return {
                     teacherId: o.teacherId,
                     key: o.teacherId,
                     name: o.name?.trim() || NO_NAME,
                     fact,
+                    available,
                     className: `card kv-focus${picked ? ' card_picked' : ''}`,
                     pressed: String(picked),
-                    ariaLabel: `${o.name?.trim() || NO_NAME}: ${fact}. ${picked ? 'Chosen: now choose a gap.' : 'Choose, then choose a gap, or drag onto a gap.'}`
+                    ariaLabel: `${o.name?.trim() || NO_NAME}: ${fact}.${available ? ` ${available}.` : ''} ${picked ? 'Chosen: now choose a gap.' : 'Choose, then choose a gap, or drag onto a gap.'}`
                 };
             });
     }
@@ -404,16 +572,14 @@ export default class KvellRoomPopup extends LightningElement {
         if (!option || !gap) return null;
         const times = timesFor(option, gap);
         const lines = [`${option.name} covers ${this.roomName} ${times.map((t) => spoken(t.start, t.end)).join(', ')}`];
-        if (!option.can && this.data && this.date && this.roomId) {
-            try {
-                const answer = coverFor(this.data, this.date, this.roomId, gap.start, gap.end);
-                const effects = answer.options.find((o) => o.teacherId === who)?.effects ?? [];
-                for (const e of effects) {
-                    lines.push(e.kind === 'noLead' ? `${this.placeName(e.roomId)} has no lead ${spoken(e.start, e.end)}` : `${this.placeName(e.roomId)} goes ${e.short} short ${spoken(e.start, e.end)}`);
-                }
-            } catch {
-                // A stretch the rules refuse says nothing more.
+        if (!option.can) {
+            // Placed for the whole gap: what it does to the room they leave (D36), and a break or planning
+            // time it would take (SHOW-86).
+            const cover = this.coverOption(who, gap);
+            for (const e of cover?.effects ?? []) {
+                lines.push(e.kind === 'noLead' ? `${this.placeName(e.roomId)} has no lead ${spoken(e.start, e.end)}` : `${this.placeName(e.roomId)} goes ${e.short} short ${spoken(e.start, e.end)}`);
             }
+            for (const l of lostTimes(cover?.facts, /** @type {CenterWords} */ (this.words))) lines.push(`${l.text}${l.when}${l.after}`);
         } else if (option.fact.kind === 'spare') {
             lines.push(`${this.placeName(option.fact.roomId)} keeps its ratio`);
         }
@@ -488,6 +654,12 @@ export default class KvellRoomPopup extends LightningElement {
         }
         if (this.picked) {
             this.picked = null;
+            return;
+        }
+        if (this.confirming || this.askingFine || this.marking) {
+            this.confirming = null;
+            this.askingFine = false;
+            this.marking = false;
             return;
         }
         this.close();

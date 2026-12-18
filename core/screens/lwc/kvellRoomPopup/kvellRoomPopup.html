@@ -33,7 +33,7 @@
                         <span class="label gap-label" aria-hidden="true"><i class="dot"></i></span>
                         <span class="track">
                             <template for:each={gapRow.bars} for:item="bar">
-                                <button key={bar.key} class={bar.className} style={bar.style} data-gap="true" data-key={bar.key} aria-label={bar.ariaLabel} aria-pressed={bar.chosen} onclick={chooseGap}>
+                                <button key={bar.key} class={bar.className} style={bar.style} data-gap="true" data-key={bar.key} title={bar.label} aria-label={bar.ariaLabel} aria-pressed={bar.chosen} onclick={chooseGap}>
                                     <span lwc:if={bar.preview} class="gap-name">{bar.preview}</span>
                                     <span lwc:else class="gap-time">{bar.label}</span>
                                 </button>
@@ -53,8 +53,68 @@
                 <p class="preview-message">{previewMessage}</p>
             </template>
         </div>
-        <!-- Who to put in: one box whose only word is Search (D187, SHOW-205). -->
         <div class="people">
+            <!-- A stretch the admin marked fine (D92): who, until when and why, with Remove the mark, asked first (ACT-61). -->
+            <div lwc:if={fine} class="kv-box" data-fine>
+                <p class="fine-words">{fineText}</p>
+                <p lwc:if={fineNote} class="kv-label">{fineNote}</p>
+                <div lwc:if={askingFine} class="kv-ask" role="group" aria-label="Remove the mark?">
+                    <p>Remove the mark?</p>
+                    <button class="kv-button kv-button_small kv-focus" data-action="remove-fine" onclick={removeFine}>Remove the mark</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-fine" onclick={keepFine}>Keep</button>
+                </div>
+                <div lwc:else class="kv-actions">
+                    <button class="kv-button kv-button_text kv-focus" data-action="ask-remove-fine" onclick={askRemoveFine}>Remove the mark</button>
+                </div>
+            </div>
+            <!-- Under here, but the admin knows it isn't (fewer children, D92): mark it fine for a time on this day (ACT-60). -->
+            <template lwc:elseif={canMarkFine}>
+                <form lwc:if={marking} class="kv-box" data-fine-form onsubmit={saveFine} novalidate>
+                    <p class="fine-words">{markTitle}</p>
+                    <p class="kv-label">This day only.</p>
+                    <div class="kv-pair">
+                        <label class="kv-field">
+                            <span>From</span>
+                            <input class="kv-input" type="time" step="300" data-fine-field="start" value={fineDraft.start} aria-invalid={fineInvalid} aria-describedby="fine-error" oninput={fineInput} />
+                        </label>
+                        <label class="kv-field">
+                            <span>Until</span>
+                            <input class="kv-input" type="time" step="300" data-fine-field="end" value={fineDraft.end} aria-invalid={fineInvalid} aria-describedby="fine-error" oninput={fineInput} />
+                        </label>
+                    </div>
+                    <span lwc:if={fineError} id="fine-error" class="kv-error" data-fine-error role="alert">{fineError}</span>
+                    <label class="kv-field">
+                        <span>Note (optional)</span>
+                        <input class="kv-input" type="text" data-fine-field="note" value={fineDraft.note} oninput={fineInput} />
+                        <span class="kv-label">For example, a field trip. Please leave out children's names.</span>
+                    </label>
+                    <div class="kv-actions">
+                        <button type="submit" class="kv-button kv-button_small kv-focus" data-action="save-fine">Mark it fine</button>
+                        <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="cancel-fine" onclick={cancelFine}>Cancel</button>
+                    </div>
+                </form>
+                <button lwc:else class="mark-fine kv-button kv-button_secondary kv-button_small kv-focus" data-action="mark-fine" onclick={markFine}>It's fine: fewer children</button>
+            </template>
+            <!-- Who is covering here then, each taken out after asking first (ACT-18, ACT-77). -->
+            <template lwc:if={hasCovers}>
+                <h3 class="kv-label covers-head">{coversHeading}</h3>
+                <ul class="covers" role="list">
+                    <template for:each={coverRows} for:item="row">
+                        <li key={row.id} class="cover-row kv-box" data-cover-id={row.id}>
+                            <span class="card-name">{row.name}</span>
+                            <span lwc:if={row.place} class="card-fact" data-fact="stand-in">{row.place}</span>
+                            <span class="card-fact">{row.times}</span>
+                            <div lwc:if={row.confirming} class="kv-ask" role="group" aria-label={row.question}>
+                                <p>{row.question}</p>
+                                <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={remove}>{row.button}</button>
+                                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={keep}>Keep</button>
+                            </div>
+                            <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={askRemove}>{row.button}</button>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+            <!-- Who to put in: one box whose only word is Search (D187, SHOW-205). -->
             <input class="search kv-input" type="search" placeholder="Search" aria-label="Search" value={search} oninput={typed} />
             <p lwc:if={noMatch} class="no-match">{noMatchText}</p>
             <ul lwc:if={hasCards} class="cards" role="list">
@@ -73,6 +133,7 @@
                         >
                             <span class="card-name">{card.name}</span>
                             <span class="card-fact">{card.fact}</span>
+                            <span lwc:if={card.available} class="card-fact" data-fact="available">{card.available}</span>
                         </button>
                     </li>
                 </template>

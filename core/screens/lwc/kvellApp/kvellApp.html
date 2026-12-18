@@ -120,34 +120,14 @@
                                 words={words}
                                 focus-room={focusRoom}
                                 covers={dayCovers}
-                                chosen={request}
                                 now={nowClock}
                                 closed-text={closedNote}
                                 next-open-day={nextOpen}
                                 onopennextday={openNextOpenDay}
                                 onassigncover={openCover}
                                 onshowcovers={showCovers}
-                                oncollapse={closeCover}
                                 onopenroom={openRoom}
                             >
-                                <c-kvell-cover-panel
-                                    lwc:if={hasPanel}
-                                    slot="expand"
-                                    class="cover"
-                                    request={panelRequest}
-                                    day={panelDay}
-                                    may-take-focus={mayTakeFocus}
-                                    onopened={coverOpened}
-                                    options={options}
-                                    covers={panelCovers}
-                                    staffing={staffing}
-                                    teachers={allTeachers}
-                                    rooms={places}
-                                    words={words}
-                                    onchoose={chooseCover}
-                                    onremove={removeCover}
-                                    onclose={closeCover}
-                                ></c-kvell-cover-panel>
                             </c-kvell-daily-view>
                         </div>
                     </div>
@@ -189,22 +169,24 @@
             <!-- SETUP-96: Coverage's Print day draws the Daily summary for the day shown, only for printing. -->
             <c-kvell-print-plan lwc:if={printsDay} class="print-plan" data={data} today={today} date={date} which="summary"></c-kvell-print-plan>
         </main>
-        <!-- On a phone, Today's Assign cover opens as a full-screen sheet: the same Assign cover (SHOW-70). -->
-        <div lwc:if={coverSheet} class="cover-sheet" role="dialog" aria-modal="true" aria-label={sheetLabel}>
-            <c-kvell-cover-panel
-                sheet
-                request={panelRequest}
-                options={options}
-                covers={panelCovers}
-                staffing={staffing}
-                teachers={allTeachers}
-                rooms={places}
-                words={words}
-                onchoose={chooseCover}
-                onremove={removeCover}
-                onclose={closeCover}
-                onmarkfine={markFine}
-            ></c-kvell-cover-panel>
-        </div>
+        <!-- A room at a time chosen on Coverage's board, or Today's room under on a phone: the room's pop-up
+             over the screen (D187, D188), the whole screen on a phone (SHOW-70). -->
+        <c-kvell-room-popup
+            lwc:if={hasPanel}
+            sheet={coverSheet}
+            data={data}
+            date={date}
+            plan={plan}
+            request={panelRequest}
+            covers={panelCovers}
+            teachers={allTeachers}
+            rooms={places}
+            words={words}
+            onplace={placeCover}
+            onremove={removeCover}
+            onclose={closeCover}
+            onmarkfine={markFine}
+            onremovefine={removeFine}
+        ></c-kvell-room-popup>
     </div>
 </template>
