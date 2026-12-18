@@ -48,6 +48,15 @@
             "Start_Time__c": {"type": "time"},
             "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"}
         },
+        "Kvell_Day_Change__c": {
+            "Date__c": {"type": "date"},
+            "End_Time__c": {"type": "time"},
+            "Kind__c": {"type": "choice", "values": ["Break", "Planning"]},
+            "Start_Time__c": {"type": "time"},
+            "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"},
+            "Usual_End_Time__c": {"type": "time"},
+            "Usual_Start_Time__c": {"type": "time"}
+        },
         "Kvell_Daily_Count__c": {
             "Count__c": {"type": "number", "digits": 4, "decimals": 0},
             "Date__c": {"type": "date"},

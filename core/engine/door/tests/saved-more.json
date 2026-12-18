@@ -844,7 +844,8 @@
           "overrides": [],
           "dailyCounts": [],
           "messageTemplates": [],
-          "calendarEvents": []
+          "calendarEvents": [],
+          "dayChanges": []
         }
       }
     },
@@ -1394,7 +1395,8 @@
       "overrides": [],
       "dailyCounts": [],
       "messageTemplates": [],
-      "calendarEvents": []
+      "calendarEvents": [],
+      "dayChanges": []
     },
     "history": [
       {

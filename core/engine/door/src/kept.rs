@@ -11,7 +11,7 @@ use kvell_rules::json::encode;
 use kvell_rules::value::{list, number};
 
 /// Salesforce's objects and the lists memoryDoor keeps them in, in its order (LISTS).
-pub const LISTS: [(&str, &str); 18] = [
+pub const LISTS: [(&str, &str); 19] = [
     ("Kvell_Center__c", "centers"),
     ("Kvell_Age_Group__c", "ageGroups"),
     ("Kvell_Room__c", "rooms"),
@@ -30,6 +30,7 @@ pub const LISTS: [(&str, &str); 18] = [
     ("Kvell_Program_Day__c", "programDays"),
     ("Kvell_Message_Template__c", "messageTemplates"),
     ("Kvell_Calendar_Event__c", "calendarEvents"),
+    ("Kvell_Day_Change__c", "dayChanges"),
 ];
 
 /// The list an object's records are kept in, when it is one of Kvell's objects.

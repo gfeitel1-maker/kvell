@@ -22,12 +22,12 @@ import { placeName, coverPlaceId } from 'c/coveragePlaces';
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ file: string, sheet?: string, row: number }} From the sheet and row an imported record came from (IMPORT-15)
  * @typedef {{ id?: Id, name?: string, teacherId?: Id, standsInFor?: Id, programId?: Id, roomId?: Id, date?: DateText, start?: TimeText, end?: TimeText,
- *   label?: string, kind?: string, status?: string | null, repeatUntil?: DateText | null, skippedDates?: DateText[], active?: boolean, setupDone?: string[], draftsOff?: boolean,
+ *   label?: string, kind?: string, status?: string | null, repeatUntil?: DateText | null, skippedDates?: DateText[], active?: boolean, setupDone?: string[], draftsOff?: boolean, usualStart?: TimeText | null, usualEnd?: TimeText | null,
  *   [field: string]: unknown }} Fields a record's fields, as sent or as held
  * @typedef {{ type?: string, kind: string, id?: Id, record?: Fields, from?: From }} Part one saveRecord or removeRecord (recordName is also asked of a bare { kind })
  * @typedef {{ type?: string, changes?: Change[], how?: string, kind?: string, id?: Id, record?: Fields, from?: From, cover?: Fields, standIn?: Fields,
  *   teacherId?: Id, standsInFor?: Id, date?: DateText, ids?: Id[], add?: { id: Id, name: string }, remove?: { id: Id, name: string }, everyone?: boolean,
- *   written?: boolean, name?: unknown, teacherIds?: Id[], startDate?: DateText }} Change a change from a screen, in the screens' words
+ *   written?: boolean, name?: unknown, teacherIds?: Id[], startDate?: DateText, dayChanges?: Change[] }} Change a change from a screen, in the screens' words
  * @typedef {{ label: string, area: string, action: string }} Described a change as the history and Undo name it
  * @typedef {{ byId?: Id, by?: string | null, area: string, action: string }} Entry a history entry (`by` null when the door or Salesforce has no name)
  */
@@ -36,13 +36,13 @@ import { placeName, coverPlaceId } from 'c/coveragePlaces';
 const AREAS = {
     cover: 'Covers', absence: 'Absences', usualBlock: 'Schedules', room: 'Rooms', ageGroup: 'Rooms', dailyCount: 'Rooms',
     teacher: 'Teachers', center: 'Setup', specialDay: 'Setup', request: 'Requests', message: 'Messages', override: 'Rooms',
-    program: 'Setup', programDay: 'Setup', messageTemplate: 'Messages', calendarEvent: 'Setup'
+    program: 'Setup', programDay: 'Setup', messageTemplate: 'Messages', calendarEvent: 'Setup', dayChange: 'Schedules'
 };
 /** @type {Record<string, string>} */
 const HELD = {
     ageGroup: 'ageGroups', room: 'rooms', teacher: 'teachers', usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', request: 'requests',
     message: 'messages', dailyCount: 'dailyCounts', override: 'overrides', program: 'programs', programDay: 'programDays',
-    messageTemplate: 'messageTemplates', calendarEvent: 'calendarEvents'
+    messageTemplate: 'messageTemplates', calendarEvent: 'calendarEvents', dayChange: 'dayChanges'
 };
 
 /**
@@ -103,6 +103,12 @@ export function partsOf(change) {
     return change?.type === 'saveRecord' || change?.type === 'removeRecord' ? [/** @type {Part} */ (change)] : [];
 }
 
+/**
+ * A break or planning time, in the center's words (R43).
+ * @type {(kind: unknown, words: CenterWords | undefined) => string}
+ */
+const awayWord = (kind, words) => word(kind === 'planning' ? 'planning' : 'break', words);
+
 /** @type {(list: readonly { id?: Id, name?: string | null }[] | null | undefined, id: unknown) => string} */
 const nameOf = (list, id) => (list ?? []).find((x) => x.id === id)?.name?.trim() || '(no name)';
 /**
@@ -153,6 +159,8 @@ export function recordName(part, data) {
             return r.label?.trim() || 'the special day';
         case 'override':
             return `the fine mark on ${nameOf(data?.rooms, r.roomId)}`;
+        case 'dayChange':
+            return `${teacher}'s ${awayWord(r.kind, words)}${onDay(r.date)}`;
         case 'center':
             return "the center's settings";
         case 'messageTemplate':
@@ -237,6 +245,14 @@ function partLabel(part, data) {
             if (verb === 'Added') return `Marked ${room} fine${onDay(r.date)}${atTimes(r.start, r.end)}: fewer children`;
             return `${verb} the fine mark on ${room}${onDay(r.date)}${atTimes(r.start, r.end)}`;
         }
+        case 'dayChange': {
+            // TEACH-65 (D195, R43): a break or planning time changed, skipped or put back for one day only.
+            const away = awayWord(r.kind, words);
+            if (verb === 'Removed') return `Put ${teacher}'s ${away} back to usual${onDay(r.date)}`;
+            if (!r.start || !r.end) return `Skipped ${teacher}'s ${away}${onDay(r.date)}${atTimes(r.usualStart, r.usualEnd)}`;
+            if (!r.usualStart) return `Added ${r.kind === 'planning' ? away : aWord('break', words)} for ${teacher}${onDay(r.date)}${atTimes(r.start, r.end)}`;
+            return `Changed ${teacher}'s ${away}${onDay(r.date)} only${atTimes(r.start, r.end).replace(/^,/, ', now')}`;
+        }
         case 'request':
             if (verb === 'Added') return `Added ${aWord('request', words)} from ${teacher}`;
             return `${r.status === 'setAside' ? 'Set aside' : 'Changed'} ${teacher}'s ${word('request', words)}`;
@@ -270,7 +286,10 @@ export function describeChange(change, data) {
     if (change?.type === 'addCover') {
         // An addCover always carries its cover.
         const c = /** @type {Fields} */ (change.cover);
-        return { label: `Added ${aWord('cover', words)}, ${nameOf(data?.teachers, c.teacherId)} in ${placeOf(c, data)}${onDay(c.date)}${atTimes(c.start, c.end)}`, area: 'Covers', action: 'Added' };
+        // ACT-83 (R43): a break or planning time skipped for the cover is said with it.
+        const skipped = /** @type {Part[]} */ (change.dayChanges ?? []).map((p) => heldRecord(p, data).kind);
+        const also = skipped.length ? `, skipping their ${[...new Set(skipped)].map((k) => awayWord(k, words)).join(' and ')}` : '';
+        return { label: `Added ${aWord('cover', words)}, ${nameOf(data?.teachers, c.teacherId)} in ${placeOf(c, data)}${onDay(c.date)}${atTimes(c.start, c.end)}${also}`, area: 'Covers', action: 'Added' };
     }
     if (change?.type === 'standIn') {
         // ACT-76 (D163): "Put Sam Example in for Ana Example on Mon, Dec 7"; ACT-80 (D175): for one shift,

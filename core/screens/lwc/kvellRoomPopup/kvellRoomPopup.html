@@ -52,7 +52,37 @@
         <!-- What placing does, before letting go (SHOW-208), or what was saved: under the room's day, so
              the gaps never move, and the dragged card (which rides above the pointer) never covers it. -->
         <div class="preview" aria-live="polite">
-            <template lwc:if={previewMessage}>
+            <!-- ACT-83: someone put in over their break or planning time is asked about it first. -->
+            <div lwc:if={skipView} class="kv-box" data-skip-ask role="group" aria-label={skipView.label}>
+                <template lwc:if={skipView.moving}>
+                    <p class="preview-line">{skipView.moveTitle}</p>
+                    <div class="kv-pair">
+                        <label class="kv-field">
+                            <span>From</span>
+                            <input class="kv-input" type="time" step="300" data-skip-field="start" value={skipView.values.start} aria-invalid={skipView.invalid} aria-describedby="skip-error" oninput={skipInput} />
+                        </label>
+                        <label class="kv-field">
+                            <span>Until</span>
+                            <input class="kv-input" type="time" step="300" data-skip-field="end" value={skipView.values.end} aria-invalid={skipView.invalid} aria-describedby="skip-error" oninput={skipInput} />
+                        </label>
+                    </div>
+                    <span lwc:if={skipView.error} id="skip-error" class="kv-error" role="alert">{skipView.error}</span>
+                    <div class="kv-actions">
+                        <button class="kv-button kv-button_small kv-focus" data-action="skip-save-move" onclick={skipSaveMove}>Move it and put them in</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="skip-cancel" onclick={skipCancel}>Cancel</button>
+                    </div>
+                </template>
+                <template lwc:else>
+                    <p class="preview-line">{skipView.question}</p>
+                    <div class="kv-actions">
+                        <button class="kv-button kv-button_small kv-focus" data-action="skip-yes" onclick={skipYes}>Skip it</button>
+                        <button lwc:if={skipView.canMove} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="skip-move" onclick={skipMove}>Move it…</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="skip-no" onclick={skipNo}>Leave it</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="skip-cancel" onclick={skipCancel}>Cancel</button>
+                    </div>
+                </template>
+            </div>
+            <template lwc:elseif={previewMessage}>
                 <template for:each={previewLines} for:item="line">
                     <p key={line.key} class="preview-line">{line.text}</p>
                 </template>

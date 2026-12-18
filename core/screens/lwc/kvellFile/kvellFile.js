@@ -23,7 +23,7 @@ import { isEmail, lengthOf } from 'c/kvellFieldErrors';
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * A file is typed only as far as readFile checks it (a file that isn't Kvell's may hold anything):
- * @typedef {'ageGroups' | 'rooms' | 'teachers' | 'requests' | 'usualBlocks' | 'absences' | 'programs' | 'programDays' | 'covers' | 'specialDays' | 'overrides' | 'messages' | 'messageTemplates' | 'calendarEvents'} ListName
+ * @typedef {'ageGroups' | 'rooms' | 'teachers' | 'requests' | 'usualBlocks' | 'absences' | 'programs' | 'programDays' | 'covers' | 'specialDays' | 'overrides' | 'messages' | 'messageTemplates' | 'calendarEvents' | 'dayChanges'} ListName
  *   a list of records in a file (LISTS)
  * @typedef {'centers' | 'roomAgeGroups' | 'specialDayRooms' | 'changes' | Exclude<ListName, 'specialDays'> | 'specialDays'} ReadName
  *   a list Salesforce is asked for (READ)
@@ -62,7 +62,7 @@ import { isEmail, lengthOf } from 'c/kvellFieldErrors';
  * @typedef {{ ref: string, record: FileRecord }} Entry
  * @typedef {{ def: ListDef, rows: Entry[], linked?: Link }} Step
  * @typedef {(done: number, total: number) => void} Progress
- * @typedef {Fields & { start?: unknown, end?: unknown, openTime?: unknown, closeTime?: unknown, napStart?: unknown, napEnd?: unknown, childrenPerTeacher?: unknown, napChildrenPerTeacher?: unknown, childCount?: unknown, repeats?: unknown, dates?: unknown, kind?: unknown, roomId?: unknown, effectiveFrom?: unknown, effectiveUntil?: unknown, weekday?: unknown, ageGroupId?: unknown, staffNeeded?: unknown, place?: unknown, programId?: unknown, repeatUntil?: unknown, date?: unknown, closed?: unknown }} RuleRecord
+ * @typedef {Fields & { start?: unknown, end?: unknown, openTime?: unknown, closeTime?: unknown, napStart?: unknown, napEnd?: unknown, childrenPerTeacher?: unknown, napChildrenPerTeacher?: unknown, childCount?: unknown, repeats?: unknown, dates?: unknown, kind?: unknown, roomId?: unknown, effectiveFrom?: unknown, effectiveUntil?: unknown, weekday?: unknown, ageGroupId?: unknown, staffNeeded?: unknown, place?: unknown, programId?: unknown, repeatUntil?: unknown, date?: unknown, closed?: unknown, usualStart?: unknown, usualEnd?: unknown }} RuleRecord
  *   a record as Salesforce's rules read it (SALESFORCE_RULES)
  * @typedef {'text' | 'email' | 'choice' | 'choices' | 'time' | 'date' | 'moment' | 'number' | 'yesNo' | 'weekday' | 'weekdays' | 'texts' | 'dates' | 'none'} FieldKind
  *   what a field in a file must be: a moment is a date and time, as Salesforce sends one; `none` is a field no Kvell file holds
@@ -82,7 +82,7 @@ const REASON_MAX = 80; // an absence's reason (Reason__c), and so each of the ce
  */
 const READ = [
     'centers', 'ageGroups', 'rooms', 'roomAgeGroups', 'teachers', 'requests', 'usualBlocks', 'absences', 'programs', 'programDays',
-    'covers', 'specialDays', 'specialDayRooms', 'overrides', 'messages', 'messageTemplates', 'calendarEvents', 'changes'
+    'covers', 'specialDays', 'specialDayRooms', 'overrides', 'messages', 'messageTemplates', 'calendarEvents', 'dayChanges', 'changes'
 ];
 
 /**
@@ -106,7 +106,9 @@ export const LISTS = [
     { list: 'messages', kind: 'message', refs: { teacherId: 'teachers' }, day: 'before', named: 'A message' },
     { list: 'messageTemplates', kind: 'messageTemplate', refs: {}, named: 'Message wording' },
     // SETUP-155 (D158): a file saved before Kvell kept these has none, and opens as one with none.
-    { list: 'calendarEvents', kind: 'calendarEvent', refs: {}, named: 'An event of the school calendar', since: true }
+    { list: 'calendarEvents', kind: 'calendarEvent', refs: {}, named: 'An event of the school calendar', since: true },
+    // R43 (D195): a file saved before Kvell kept one-day changes to breaks has none.
+    { list: 'dayChanges', kind: 'dayChange', refs: { teacherId: 'teachers' }, named: "A change to one day's break", since: true }
 ];
 
 /** Who made or sent a record, and when, is the vendor's to record as it is saved: kept in the file, not brought in (FILE-7). */
@@ -169,7 +171,8 @@ export const FIELD_LIMITS = (() => {
             sentAt: { kind: 'moment' }, editedBy: { kind: 'none' }
         },
         messageTemplates: { name: NAME, kind: choice(['change', 'update', 'back', 'own']), subject: text(255), body: LONG, fields: { kind: 'texts', max: 1000 } },
-        calendarEvents: { name: NAME, key: text(255), first: DATE, last: DATE, eventPrint: text(20), datesPrint: text(20) }
+        calendarEvents: { name: NAME, key: text(255), first: DATE, last: DATE, eventPrint: text(20), datesPrint: text(20) },
+        dayChanges: { date: DATE, kind: choice(['break', 'planning']), usualStart: TIME, usualEnd: TIME, start: TIME, end: TIME }
     };
 })();
 
@@ -342,7 +345,16 @@ export const SALESFORCE_RULES = {
         needs: ['roomId', 'date', 'start', 'end'],
         rules: { End_After_Start: (r) => notAfter(r.start, r.end), On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end) }
     },
-    messages: { needs: ['teacherId', 'status'] }
+    messages: { needs: ['teacherId', 'status'] },
+    dayChanges: {
+        needs: ['teacherId', 'date', 'kind'],
+        rules: {
+            End_After_Start: (r) => notAfter(r.start, r.end) || notAfter(r.usualStart, r.usualEnd),
+            On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end) || offFive(r.usualStart) || offFive(r.usualEnd),
+            Times_Both_Or_Neither: (r) => oneOf(r.start, r.end) || oneOf(r.usualStart, r.usualEnd),
+            Usual_Or_Times: (r) => emptyAsSaved(r.usualStart) && emptyAsSaved(r.start)
+        }
+    }
 };
 
 /** @type {(list: 'center' | ListName, record: Fields) => boolean} */

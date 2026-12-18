@@ -4,7 +4,8 @@ public without sharing class KvellTestLocations {
     public static final Date MONDAY = Date.newInstance(2026, 12, 7);
     public static final List<String> KINDS = new List<String>{
         'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Teacher__c', 'Kvell_Special_Day__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c', 'Kvell_Calendar_Event__c',
-        'Kvell_Request__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Message__c', 'Kvell_Override__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c'
+        'Kvell_Request__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Message__c', 'Kvell_Override__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c',
+        'Kvell_Day_Change__c'
     };
     private static Id mine;
 
@@ -51,6 +52,7 @@ public without sharing class KvellTestLocations {
         insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY.addDays(1));
         insert new Kvell_Cover__c(Teacher__c = ana.Id, Room__c = room.Id, Date__c = MONDAY, Start_Time__c = at(13), End_Time__c = at(14));
         insert new Kvell_Override__c(Room__c = room.Id, Date__c = MONDAY, Start_Time__c = at(15), End_Time__c = at(16));
+        insert new Kvell_Day_Change__c(Teacher__c = ana.Id, Date__c = MONDAY, Kind__c = 'Break', Start_Time__c = at(10), End_Time__c = at(11));
         Kvell_Special_Day__c trip = new Kvell_Special_Day__c(Center__c = center, Name = 'Trip', Date__c = MONDAY, Closed__c = true);
         insert trip;
         insert new Kvell_Special_Day_Room__c(Special_Day__c = trip.Id, Room__c = room.Id, Unique_Key__c = trip.Id + ':' + room.Id);
@@ -68,7 +70,7 @@ public without sharing class KvellTestLocations {
 
     /** The location's one record of a kind: its own, or through `parent` (Teacher__r, Room__r, Special_Day__r). */
     public static Id one(String o, Id center) {
-        String path = new Set<String>{ 'Kvell_Cover__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Message__c' }.contains(o) ? 'Teacher__r.Center__c'
+        String path = new Set<String>{ 'Kvell_Cover__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Message__c', 'Kvell_Day_Change__c' }.contains(o) ? 'Teacher__r.Center__c'
             : new Set<String>{ 'Kvell_Override__c', 'Kvell_Room_Age_Group__c' }.contains(o) ? 'Room__r.Center__c'
             : o == 'Kvell_Special_Day_Room__c' ? 'Special_Day__r.Center__c' : 'Center__c';
         return Database.query('SELECT Id FROM ' + o + ' WHERE ' + path + ' = :center LIMIT 1').Id;

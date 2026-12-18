@@ -226,6 +226,21 @@ export interface Cover {
     standsInFor?: Id | null;
 }
 
+/** A teacher's break or planning time changed for one date only (D195, R43, DATA-48). */
+export interface DayChange {
+    id: Id;
+    teacherId: Id;
+    date: DateText;
+    /** 'break' or 'planning'. */
+    kind: string;
+    /** The usual times of the break or planning time it moves or skips; none for one added for the day (D198). */
+    usualStart?: TimeText | null;
+    usualEnd?: TimeText | null;
+    /** Both blank: the block it names is skipped that day. */
+    start?: TimeText | null;
+    end?: TimeText | null;
+}
+
 export interface Program {
     id: Id;
     name?: string;
@@ -263,6 +278,8 @@ export interface Records {
     usualBlocks?: UsualBlock[];
     absences?: Absence[];
     covers?: Cover[];
+    /** One-day changes to breaks and planning time (R43). */
+    dayChanges?: DayChange[];
     programs?: Program[];
     programDays?: ProgramDay[];
     /** The center's renamed words (not read by the rules). */
@@ -382,6 +399,13 @@ export type OverrideRead = {
     at: string | null;
 };
 
+export type DayChangeRead = Omit<DayChange, 'start' | 'end' | 'usualStart' | 'usualEnd'> & {
+    usualStart: TimeRead;
+    usualEnd: TimeRead;
+    start: TimeRead;
+    end: TimeRead;
+};
+
 export type LeaveRequestRead = Omit<LeaveRequest, 'start' | 'end'> & {
     start: TimeRead;
     end: TimeRead;
@@ -411,6 +435,7 @@ export type CenterData = {
     usualBlocks: UsualBlockRead[];
     absences: AbsenceRead[];
     covers: CoverRead[];
+    dayChanges: DayChangeRead[];
     programs: ProgramRead[];
     programDays: ProgramDayRead[];
     overrides: OverrideRead[];
@@ -512,6 +537,8 @@ export interface Segment extends Stretch {
     coverId?: Id;
     /** The places when they are in two at once (doubleBooked). */
     roomIds?: Id[];
+    /** R43: the one-day change a break or planning time comes from. */
+    dayChangeId?: Id;
 }
 
 export interface PlannedTeacher {

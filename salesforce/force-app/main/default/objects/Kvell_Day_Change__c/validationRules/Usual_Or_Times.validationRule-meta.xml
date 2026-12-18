@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Usual_Or_Times</fullName>
+    <active>true</active>
+    <errorConditionFormula>ISBLANK(Usual_Start_Time__c) &amp;&amp; ISBLANK(Start_Time__c)</errorConditionFormula>
+    <errorDisplayField>Start_Time__c</errorDisplayField>
+    <errorMessage>A change for the day needs its times, or the usual times it skips.</errorMessage>
+</ValidationRule>

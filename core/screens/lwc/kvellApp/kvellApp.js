@@ -1593,7 +1593,7 @@ export default class KvellApp extends LightningElement {
     /**
      * Someone placed in the room's pop-up (SHOW-209): one cover for each of the times they give, each
      * with its own token, so each is said saved only once its answer comes back (S1).
-     * @param {CustomEvent<{ teacherId: Id, times: { start: TimeText, end: TimeText }[] }>} event
+     * @param {CustomEvent<{ teacherId: Id, times: { start: TimeText, end: TimeText }[], dayChanges?: object[] }>} event
      */
     placeCover(event) {
         // Placed only in the pop-up, open with its request over the records on the date shown (the casts).
@@ -1605,7 +1605,8 @@ export default class KvellApp extends LightningElement {
         for (const { start, end } of event.detail.times) {
             const sent = chooseTeacher(session, { data, date, request: { roomId, start, end }, teacherId: event.detail.teacherId, token: `cover-${++tokens}`, home: this.isHome });
             session = sent.session;
-            changes.push(sent.change);
+            // ACT-83: a break or planning time skipped or moved for the cover goes with its first piece, as one change.
+            changes.push(!changes.length && event.detail.dayChanges?.length ? { ...sent.change, dayChanges: event.detail.dayChanges } : sent.change);
         }
         // On Coverage the pop-up stays open: it says what was saved and moves on to the room's next short time
         // (D191). Today's sheet closes, and Today says it (SHOW-70).

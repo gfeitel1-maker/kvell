@@ -178,7 +178,7 @@ describe('Salesforce files', () => {
     });
 
     test('ACCESS-9 an admin can delete only what a screen removes (covers among them), never daily counts or requests', () => {
-        const removedByScreens = ['Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c', 'Kvell_Calendar_Event__c'];
+        const removedByScreens = ['Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c', 'Kvell_Calendar_Event__c', 'Kvell_Day_Change__c'];
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             const api = text(p, 'object');
             expect([api, text(p, 'allowDelete')]).toEqual([api, removedByScreens.includes(api) ? 'true' : 'false']);
@@ -212,16 +212,16 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        // 18 in the loader (requests twice: those in view, then the earlier ones they change), sendMessages'
+        // 19 in the loader (requests twice: those in view, then the earlier ones they change), sendMessages'
         // messages and teachers, changesSince's entries, and loadHistory's entries and their undos.
-        expect(queries.length).toBe(23);
+        expect(queries.length).toBe(24);
         // DATA-39: every one of the loader's is of the one location asked for, itself or through its parent.
         const loading = [...apex.slice(apex.indexOf('records(Date fromDate'), apex.indexOf('applyChange(')).matchAll(/SELECT [\s\S]+?FROM (\w+)([\s\S]*?)\]/g)];
         for (const [, objectApi, rest] of loading.filter(([, api]) => api.startsWith('Kvell_'))) {
             const path = objectApi === 'Kvell_Center__c' ? 'Id = :here' : objectApi === 'Kvell_Special_Day_Room__c' ? 'Special_Day__c IN' : 'Center__c = :here';
             expect([objectApi, rest.includes(path)]).toEqual([objectApi, true]);
         }
-        expect(loading.length).toBe(18);
+        expect(loading.length).toBe(19);
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
@@ -256,7 +256,7 @@ describe('Salesforce files', () => {
         }
         expect(lists.requests.length).toBe(2);
         expect(Object.values(lists).every((queries) => queries.length > 0)).toBe(true);
-        expect(Object.keys(lists).length).toBe(17);
+        expect(Object.keys(lists).length).toBe(18);
         // toCenterData given one record in each list, noting every field it reads.
         const read = {};
         const record = (list) => new Proxy({}, { get: (target, key) => (typeof key === 'string' ? (read[list] ??= new Set()).add(key) && undefined : undefined) });
@@ -402,6 +402,22 @@ describe('Salesforce files', () => {
         expect(apex).toContain('c.Stands_In_For__c = standsInFor;');
     });
 
+    test('DATA-48 R43 a day change hangs off its teacher, with its kind, its usual times and its times that day, each pair both or neither', () => {
+        const change = objects.find((o) => o.api === 'Kvell_Day_Change__c');
+        const field = (name) => change.fields.find((x) => x.file === `${name}.field-meta.xml`).doc;
+        expect(['type', 'referenceTo'].map((k) => text(field('Teacher__c'), k))).toEqual(['MasterDetail', 'Kvell_Teacher__c']);
+        expect([text(field('Date__c'), 'type'), text(field('Date__c'), 'required')]).toEqual(['Date', 'true']);
+        expect([...field('Kind__c').getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Break', 'Planning']);
+        for (const name of ['Usual_Start_Time__c', 'Usual_End_Time__c', 'Start_Time__c', 'End_Time__c']) expect([name, text(field(name), 'type'), text(field(name), 'required')]).toEqual([name, 'Time', 'false']);
+        expect(change.rules.map((r) => r.file).sort()).toEqual(['End_After_Start', 'On_Five_Minutes', 'Times_Both_Or_Neither', 'Usual_Or_Times'].map((n) => `${n}.validationRule-meta.xml`));
+        const perms = [...permissionSet.getElementsByTagName('objectPermissions')].find((p) => text(p, 'object') === 'Kvell_Day_Change__c');
+        expect(['allowCreate', 'allowRead', 'allowEdit', 'allowDelete'].map((k) => text(perms, k))).toEqual(['true', 'true', 'true', 'true']);
+        // The door may write it, and the location's records come with it, dated.
+        const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
+        expect(apex('KvellDoor')).toContain("'Kvell_Day_Change__c'");
+        expect(apex('KvellController')).toMatch(/FROM Kvell_Day_Change__c\s+WHERE Teacher__r\.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate/);
+    });
+
     test('ACCESS-38 a cover names exactly one room or one special program: Salesforce refuses anything else, and so does the door in words', () => {
         const cover = objects.find((o) => o.api === 'Kvell_Cover__c');
         expect(text(cover.fields.find((f) => f.file === 'Room__c.field-meta.xml').doc, 'required')).toBe('false');
@@ -468,7 +484,7 @@ describe('Salesforce files', () => {
         const held = new Map([...file.matchAll(/new List<String>\{ '(\w+)', '([^']+)' \}/g)].map((m) => [m[1], fieldsOf(m[2])]));
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         const loads = [...apex.slice(apex.indexOf('records(Date fromDate'), apex.indexOf('applyChange(')).matchAll(/SELECT ([\s\S]+?)\s+FROM (Kvell_\w+)/g)];
-        expect(loads.length).toBe(18);
+        expect(loads.length).toBe(19);
         for (const [, fields, api] of loads) expect([api, fieldsOf(fields).filter((f) => !held.get(api).includes(f))]).toEqual([api, []]);
     });
 
