@@ -81,8 +81,10 @@
                         <p>{menuView.question}</p>
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="menu-close" aria-label={menuView.closeLabel} onclick={closeMenu}>Close</button>
                     </div>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="block-move" aria-label={menuView.moveLabel} onclick={chooseMode}>Move…</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="block-copy" aria-label={menuView.copyLabel} onclick={chooseMode}>Copy…</button>
+                    <template lwc:if={menuView.movable}>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="block-move" aria-label={menuView.moveLabel} onclick={chooseMode}>Move…</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="block-copy" aria-label={menuView.copyLabel} onclick={chooseMode}>Copy…</button>
+                    </template>
                     <!-- TEACH-65: a break or planning time changed for its day only; the usual week is untouched. -->
                     <template lwc:if={menuView.dayOnly}>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="block-day-times" aria-label={menuView.dayTimesLabel} onclick={dayTimesFromMenu}>Change for this day only…</button>
@@ -243,6 +245,23 @@
                                             onpointercancel={cancelDrag}
                                             onlostpointercapture={cancelDrag}
                                             onkeydown={blockKey}
+                                        >
+                                            <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
+                                            <span class="sr">{seg.said}</span>
+                                            <span class="sr">{seg.moveHint}</span>
+                                        </button>
+                                    </li>
+                                </template>
+                                <!-- TEACH-65: a break or planning time that can't be moved (on chosen dates) can still be changed for its day. -->
+                                <template lwc:elseif={seg.dayBlockId}>
+                                    <li key={seg.key}>
+                                        <button
+                                            class={seg.className}
+                                            style={seg.style}
+                                            title={seg.title}
+                                            data-seg-key={seg.key}
+                                            data-block-id={seg.dayBlockId}
+                                            onclick={chooseBlock}
                                         >
                                             <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                             <span class="sr">{seg.said}</span>

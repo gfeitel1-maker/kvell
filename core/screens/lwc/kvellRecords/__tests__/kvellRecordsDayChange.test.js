@@ -68,6 +68,9 @@ describe('ACT-83 a cover with the break it skips', () => {
         const steps = toDoorSteps(change, DATA);
         expect(steps.map((s) => [s.op, s.o])).toEqual([['cover', undefined], ['create', 'Kvell_Day_Change__c']]);
         expect(describeChange(change, DATA)).toEqual({ label: 'Added a cover, Ana Example in Infants 3 on Mon, Dec 7, 12:30 PM to 1:00 PM, skipping their break', area: 'Covers', action: 'Added' });
+        // A break moved for the cover says where it went.
+        const move = { ...skip, record: { ...skip.record, start: '13:30', end: '14:00' } };
+        expect(describeChange({ ...change, dayChanges: [move] }, DATA).label).toBe('Added a cover, Ana Example in Infants 3 on Mon, Dec 7, 12:30 PM to 1:00 PM, moving their break to 1:30 PM to 2:00 PM');
         // Without one, as before.
         expect(toDoorSteps({ ...change, dayChanges: undefined }, DATA)).toHaveLength(1);
     });

@@ -79,6 +79,10 @@ describe('R43 a break or planning time changed for one day only', () => {
             center: { ...closed, specialDays: [{ id: 's1', date: MONDAY, closed: true }] }
         });
         expect(kinds(planDay(shut, MONDAY))).toEqual([]);
+        const unmatched = center([{ id: 'dc2', teacherId: 't-ana', date: MONDAY, kind: 'break', usualStart: '09:00', usualEnd: '09:15' }], {
+            center: { ...closed, specialDays: [{ id: 's1', date: MONDAY, closed: true }] }
+        });
+        expect(kinds(planDay(unmatched, MONDAY))).toEqual([]);
     });
 
     test('R43 usual times no block has, no times at all, or another kind change nothing and are flagged', () => {

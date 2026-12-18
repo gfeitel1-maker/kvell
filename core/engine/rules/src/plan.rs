@@ -551,7 +551,6 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
     }
     check_usual_blocks(&mut ctx)?;
     check_teacher_links(&mut ctx);
-    apply_day_changes(&mut ctx, day_changes);
     let center = ctx.center.clone();
     if let Some(refused) = check_times(
         &center.get("openTime").or_else(s("00:00")),
@@ -565,6 +564,8 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
     }
     room_usual_hours(&mut ctx)?;
     apply_special_days(&mut ctx, &center.get("specialDays").or_else(list(vec![])))?;
+    // R43 after the special days, so a day they close changes nothing and flags nothing (D50).
+    apply_day_changes(&mut ctx, day_changes);
     prepare_program_days(&mut ctx, data, order)?;
     check_overrides(&mut ctx, overrides);
     Ok(ctx)

@@ -54,6 +54,17 @@ describe('a break or planning time changed for one day only', () => {
         expect(labels($(el, '.block-menu'))).toEqual(['Close', 'Move…', 'Copy…']);
     });
 
+    test('TEACH-65 a break on chosen dates, which can\'t be moved, can still be changed or skipped for its day', async () => {
+        const data = center();
+        data.usualBlocks = data.usualBlocks.map((b) => (b.id === 'm2' ? { ...b, weekday: null, repeats: 'dates', dates: [MONDAY] } : b));
+        const el = render(data);
+        expect($(el, 'button[data-block-id="m2"]').querySelectorAll('.sr')[1].textContent).toBe(' Change it for this day only.');
+        block(el, 'm2').click();
+        await flush();
+        expect(labels($(el, '.block-menu'))).toEqual(['Close', 'Change for this day only…', 'Skip for this day']);
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="block-day-times"]'));
+    });
+
     test('TEACH-65 Skip for this day sends one day change naming the usual times, never a change to the usual week', async () => {
         const el = render();
         const saves = listen(el, 'save');

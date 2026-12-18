@@ -125,6 +125,31 @@ describe('ACT-83 putting someone in over their break asks first', () => {
         ]);
     });
 
+    test('ACT-83 choosing another person or gap lets the question go, so it never places the one asked about', async () => {
+        const el = render();
+        await flush();
+        const placed = jest.fn();
+        el.addEventListener('place', placed);
+        await choose(el, 'cara');
+        expect($(el, '[data-skip-ask]')).not.toBeNull();
+        all(el, 'button.gap')[0].click();
+        await flush();
+        expect([$(el, '[data-skip-ask]'), placed.mock.calls.length]).toEqual([null, 0]);
+    });
+
+    test('ACT-83 Move it… back to the usual times places the cover with no day change', async () => {
+        const el = render();
+        await flush();
+        const placed = jest.fn();
+        el.addEventListener('place', placed);
+        await choose(el, 'cara');
+        $(el, '[data-action="skip-move"]').click();
+        await flush();
+        $(el, '[data-action="skip-save-move"]').click();
+        await flush();
+        expect(placed.mock.calls[0][0].detail).toEqual({ teacherId: 't-cara', times: [{ start: '09:00', end: '10:00' }] });
+    });
+
     test('ACT-83 planning time already changed for that day is changed again, not added to', async () => {
         const el = render();
         await flush();

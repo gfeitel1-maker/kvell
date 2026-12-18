@@ -286,9 +286,11 @@ export function describeChange(change, data) {
     if (change?.type === 'addCover') {
         // An addCover always carries its cover.
         const c = /** @type {Fields} */ (change.cover);
-        // ACT-83 (R43): a break or planning time skipped for the cover is said with it.
-        const skipped = /** @type {Part[]} */ (change.dayChanges ?? []).map((p) => heldRecord(p, data).kind);
-        const also = skipped.length ? `, skipping their ${[...new Set(skipped)].map((k) => awayWord(k, words)).join(' and ')}` : '';
+        // ACT-83 (R43): a break or planning time skipped, or moved, for the cover is said with it.
+        const also = /** @type {Part[]} */ (change.dayChanges ?? []).map((p) => {
+            const r = heldRecord(p, data);
+            return r.start && r.end ? `, moving their ${awayWord(r.kind, words)} to ${spoken(r.start, r.end)}` : `, skipping their ${awayWord(r.kind, words)}`;
+        }).join('');
         return { label: `Added ${aWord('cover', words)}, ${nameOf(data?.teachers, c.teacherId)} in ${placeOf(c, data)}${onDay(c.date)}${atTimes(c.start, c.end)}${also}`, area: 'Covers', action: 'Added' };
     }
     if (change?.type === 'standIn') {
