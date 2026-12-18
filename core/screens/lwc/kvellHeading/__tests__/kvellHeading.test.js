@@ -23,15 +23,28 @@ afterEach(() => {
 });
 
 describe('SHOW-149 the heading card: the screen\'s title, its day, the location, the search and Undo', () => {
-    test('the title, the day where there is one, Undo saying what it would undo, the search and the frame\'s note', () => {
+    test('the title, the day where there is one, the search, and under the card the saved line: the frame\'s note with Undo only while it is offered (D194)', async () => {
         const el = render({ day: 'Mon, Dec 7, 2026', undoDisabled: 'false', undoTitle: 'Undo: Added a cover', note: 'Undone.' });
-        const undo = $(el, '[data-action="undo"]');
-        expect([$(el, 'h1').textContent, $(el, '.day').textContent, undo.getAttribute('aria-label'), undo.getAttribute('aria-disabled'), Boolean($(el, 'c-kvell-search')), $(el, '[data-note="frame"]').textContent])
-            .toEqual(['Rooms', 'Mon, Dec 7, 2026', 'Undo: Added a cover', 'false', true, 'Undone.']);
+        expect([$(el, 'h1').textContent, $(el, '.day').textContent, $(el, '[data-action="undo"]'), Boolean($(el, 'section c-kvell-search')), $(el, 'section [data-note="frame"]'), $(el, '.line [data-note="frame"]').textContent])
+            .toEqual(['Rooms', 'Mon, Dec 7, 2026', null, true, null, 'Undone.']);
+        el.note = 'Added a cover. Saved.';
+        el.undoShown = true;
+        await flush();
+        const undo = $(el, '.line [data-action="undo"]');
+        expect([undo.getAttribute('aria-label'), undo.getAttribute('aria-disabled'), Boolean($(el, '.line .kv-icon_tick'))]).toEqual(['Undo: Added a cover', 'false', true]);
         const undone = listen(el, 'undo');
         undo.click();
         expect(undone).toHaveBeenCalledTimes(1);
         expect([render({ heading: 'Teachers' }).shadowRoot.querySelector('.day'), $(el, '[data-lines]'), $(el, '.location')]).toEqual([null, null, null]);
+        // Nothing to say: the line takes no room.
+        expect(render({ heading: 'Teachers' }).shadowRoot.querySelector('.line').className).toBe('line line_empty');
+    });
+
+    test('D193 as Coverage\'s bar: the title with its views, the date in the middle, the search at the end, the day not said again', () => {
+        const el = render({ heading: 'Coverage', day: 'Mon, Dec 7, 2026', bar: true });
+        expect([$(el, 'section').className, $(el, '.day'), Boolean($(el, '.head-row slot[name="start"]')), Boolean($(el, '.middle slot:not([name])')), Boolean($(el, '.end c-kvell-search'))])
+            .toEqual(['heading heading_bar kv-card kv-surface', null, true, true, true]);
+        expect(render({ heading: 'Rooms' }).shadowRoot.querySelector('.middle')).toBeNull();
     });
 
     test('focus moves to the title or the search when the frame asks; the search\'s choice is passed on', async () => {

@@ -13,5 +13,14 @@
                 </button>
             </template>
         </template>
+        <!-- D194: History and, on Coverage, Print day at the foot of the list of screens. -->
+        <div lwc:if={hasTools} class="tools">
+            <template for:each={toolRows} for:item="tool">
+                <button key={tool.key} class="tool kv-focus" data-tool={tool.key} aria-disabled={tool.disabled} aria-label={tool.ariaLabel} title={tool.title} onclick={useTool}>
+                    <span class={tool.iconClass} aria-hidden="true"></span>
+                    <span>{tool.label}</span>
+                </button>
+            </template>
+        </div>
     </nav>
 </template>

@@ -771,7 +771,7 @@ describe('SHOW-172 the tabs on a phone', () => {
         expect(block).toMatch(/\.kv-tab \{\s*flex: 1 0 auto;\s*justify-content: center;\s*padding: var\(--kv-space-2\);\s*white-space: nowrap;\s*\}/);
         // Words a step smaller only in a row that is a card alone (Time off's, To send's); Coverage's view switch, in no card on a phone, keeps full size.
         expect(block).toMatch(/\.kv-card > \.kv-tabs > \.kv-tab \{\s*font-size: var\(--kv-text-sm\);\s*\}/);
-        expect(fs.readFileSync(path.join(lwc, 'kvellApp', 'kvellApp.js'), 'utf8')).toContain("return this.wide ? 'view-bar view-card kv-card kv-surface' : 'view-bar';");
+        expect(fs.readFileSync(path.join(lwc, 'kvellApp', 'kvellApp.html'), 'utf8')).toContain('<div lwc:if={showToolbar} class="view-bar">');
         for (const c of ['kvellLeave', 'kvellToSend']) {
             expect([c, /<div class="kv-card kv-surface views-card">\s*(<!--[^]*?-->\s*)*<div class="kv-tabs"/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
         }

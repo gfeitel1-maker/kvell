@@ -364,7 +364,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         app(el).shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'day' } }));
         await flush();
         expect(app(el).today).toBe('2026-12-08');
-        expect(app(el).shadowRoot.querySelector('.date').textContent).toBe('Tue, Dec 8, 2026');
+        expect(app(el).shadowRoot.querySelector('[data-action="choose-date"]').textContent).toBe('Tue, Dec 8, 2026');
         expect(app(el).shadowRoot.querySelector('c-kvell-daily-view').plan.date).toBe('2026-12-08');
     });
 

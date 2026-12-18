@@ -60,10 +60,11 @@ afterEach(() => {
 describe('Kvell app shell', () => {
     test('ACT-1 opens on today and plans it', async () => {
         const el = await renderDay();
-        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Mon, Dec 7, 2026');
+        expect(el.shadowRoot.querySelector('[data-action="choose-date"]').textContent).toBe('Mon, Dec 7, 2026');
         expect(view(el).plan.date).toBe(MONDAY);
         expect(view(el).rooms).toHaveLength(2);
-        expect([nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').getAttribute('aria-pressed'), nav(el, 'today').getAttribute('aria-label')]).toEqual(['date', null, 'Go to today']);
+        // D194: no Today button; on today no Back to today mark either.
+        expect(nav(el, 'today')).toBeNull();
     });
 
     test('ACT-1 ACT-2 moving between days plans the new day and asks for its records', async () => {
@@ -73,7 +74,7 @@ describe('Kvell app shell', () => {
         nav(el, 'next').click();
         await flush();
         expect(view(el).plan.date).toBe(TUESDAY);
-        expect([nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').className.includes('kv-selected')]).toEqual([null, false]);
+        expect(nav(el, 'today').getAttribute('aria-label')).toBe('Back to today');
         expect(needed.mock.calls[0][0].detail).toEqual({ date: TUESDAY });
         nav(el, 'previous').click();
         nav(el, 'previous').click();
@@ -645,7 +646,7 @@ describe('Kvell app shell, home', () => {
         // The grid still opens on the day last chosen there, and asks for it.
         go(el, 'day');
         await flush();
-        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Tue, Dec 8, 2026');
+        expect(el.shadowRoot.querySelector('[data-action="choose-date"]').textContent).toBe('Tue, Dec 8, 2026');
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: TUESDAY });
         expect(view(el).plan.date).toBe(TUESDAY);
     });
@@ -904,18 +905,57 @@ describe('Kvell app shell, home', () => {
         expect(view(el).shadowRoot.activeElement).toBe(stretch());
     });
 
-    test('SHOW-24 SHOW-34 U11 Today keeps focus while today shows: it is shown chosen (shaded with a full outline, the current date, never pressed), never faded, and does nothing; Previous day and Next day are links', async () => {
+    test('SHOW-34 D193 D194 no Today button: the date between big square arrows; on another day a "Back to today" mark after the forward arrow goes back, focus on the date', async () => {
         const el = await renderDay();
         const asked = jest.fn();
         el.addEventListener('needdata', asked);
-        const today = nav(el, 'today');
-        expect([today.disabled, today.getAttribute('aria-disabled'), today.getAttribute('aria-pressed'), today.getAttribute('aria-current'), today.getAttribute('aria-label'), today.className]).toEqual([false, null, null, 'date', 'Go to today', 'kv-button kv-button_secondary kv-button_small kv-focus kv-selected']);
-        today.click();
-        expect(asked).not.toHaveBeenCalled();
-        expect(['previous', 'next'].map((n) => [nav(el, n).className, nav(el, n).textContent])).toEqual([
-            ['kv-link kv-link_back kv-focus', 'Previous day'],
-            ['kv-link kv-link_forward kv-focus', 'Next day']
+        const date = () => el.shadowRoot.querySelector('[data-action="choose-date"]');
+        expect(nav(el, 'today')).toBeNull();
+        expect(['previous', 'next'].map((n) => [nav(el, n).className, nav(el, n).getAttribute('aria-label'), nav(el, n).textContent, Boolean(nav(el, n).querySelector(`.kv-icon_${n === 'previous' ? 'back' : 'forward'}`))])).toEqual([
+            ['kv-button kv-button_secondary kv-focus step', 'Previous day', '', true],
+            ['kv-button kv-button_secondary kv-focus step', 'Next day', '', true]
         ]);
+        expect([date().textContent, date().getAttribute('aria-label')]).toEqual(['Mon, Dec 7, 2026', 'Mon, Dec 7, 2026. Choose a day']);
+        nav(el, 'next').click();
+        await flush();
+        const mark = nav(el, 'today');
+        expect([mark.getAttribute('aria-label'), mark.title, nav(el, 'next').nextElementSibling === mark, Boolean(mark.querySelector('.kv-icon_today'))]).toEqual(['Back to today', 'Back to today', true, true]);
+        mark.click();
+        await flush();
+        expect([view(el).plan.date, nav(el, 'today'), el.shadowRoot.activeElement === date()]).toEqual([MONDAY, null, true]);
+    });
+
+    test('SHOW-290 D194 the date opens a month, today marked and the day shown chosen; a day chosen moves Coverage there; Escape or focus leaving closes it', async () => {
+        const el = await renderDay();
+        const date = () => el.shadowRoot.querySelector('[data-action="choose-date"]');
+        const month = () => el.shadowRoot.querySelector('c-kvell-month');
+        nav(el, 'next').click();
+        await flush();
+        expect([date().getAttribute('aria-expanded'), month()]).toEqual(['false', null]);
+        date().click();
+        await flush();
+        const days = month().shadowRoot;
+        const today = days.querySelector('.is-today');
+        const chosen = days.querySelector('[aria-pressed="true"]');
+        expect([date().getAttribute('aria-expanded'), days.querySelector('.month').textContent, today.dataset.value, today.getAttribute('aria-current'), today.getAttribute('aria-label'), chosen.dataset.value, days.activeElement === chosen])
+            .toEqual(['true', 'December 2026', MONDAY, 'date', 'Mon, Dec 7, 2026, today', TUESDAY, true]);
+        // The arrow keys move a day; Enter or a click picks.
+        chosen.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        await flush();
+        expect(days.activeElement.dataset.value).toBe('2026-12-09');
+        days.querySelector('[data-value="2026-12-10"]').click();
+        await flush();
+        expect([view(el).plan.date, month(), el.shadowRoot.activeElement === date()]).toEqual(['2026-12-10', null, true]);
+        date().click();
+        await flush();
+        month().shadowRoot.querySelector('[role="dialog"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flush();
+        expect([month(), el.shadowRoot.activeElement === date()]).toEqual([null, true]);
+        date().click();
+        await flush();
+        el.shadowRoot.querySelector('.date-pick').dispatchEvent(new FocusEvent('focusout', { relatedTarget: nav(el, 'previous') }));
+        await flush();
+        expect(month()).toBeNull();
     });
 
     test('SHOW-28 the hatch marks only under and problems; closed and away are plain shading; a button that can\'t be used is faded; focus stands clear of a chosen outline', async () => {
@@ -945,7 +985,7 @@ describe('Kvell app shell, home', () => {
     test('SHOW-25 below 720px the list of screens sits above the screen, which takes the full width', () => {
         const css = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', file), 'utf8');
         expect(css('kvellApp/kvellApp.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.app \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.side \{\s*position: static;/);
-        expect(css('kvellNav/kvellNav.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.nav \{\s*display: flex;\s*flex-wrap: wrap;/);
+        expect(css('kvellNav/kvellNav.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.nav \{\s*flex-direction: row;\s*flex-wrap: wrap;/);
     });
 
     test('LEAVE-11 the answer to a change sent with a token reaches the Time off screen', async () => {
@@ -1143,7 +1183,7 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         $(el, `[data-view="${key}"]`).click();
         await flush();
     };
-    const navWords = (el) => ['previous', 'today', 'next'].map((n) => nav(el, n).textContent);
+    const navWords = (el) => [...el.shadowRoot.querySelectorAll('[data-nav]')].map((b) => b.getAttribute('aria-label'));
 
     test('SHOW-40 three views in one shared tab list, Day, Week and Month, with no view by teacher (D184); the chosen tab is the one Tab stop', async () => {
         const el = await renderDay(smallCenter({ words: { rooms: 'classes', teachers: 'educators' } }));
@@ -1203,18 +1243,19 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         expect($(el, 'c-kvell-calendar').kind).toBe('week');
     });
 
-    test('SHOW-41 one Previous / Today / Next moves the shared date by the view\'s unit, with the date shown beside the title', async () => {
+    test('SHOW-41 D194 the arrows move the shared date by the view\'s unit, the date shown between them, "Back to today" only away from today', async () => {
         const el = await renderDay();
         const asked = jest.fn();
         el.addEventListener('needdata', asked);
-        const date = () => $(el, '.date').textContent;
-        expect([navWords(el), date(), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous day', 'Today', 'Next day'], 'Mon, Dec 7, 2026', 'Choose a day']);
+        const date = () => $(el, '[data-action="choose-date"]').textContent;
+        const group = () => $(el, '.date-nav').getAttribute('aria-label');
+        expect([navWords(el), date(), group()]).toEqual([['Previous day', 'Next day'], 'Mon, Dec 7, 2026', 'Choose a day']);
         await pick(el, 'week');
-        expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-current'), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous week', 'Today', 'Next week'], 'Dec 7 to 13, 2026', 'date', 'Choose a week']);
+        expect([navWords(el), date(), group()]).toEqual([['Previous week', 'Next week'], 'Dec 7 to 13, 2026', 'Choose a week']);
         nav(el, 'next').click();
         await flush();
-        expect([date(), $(el, 'c-kvell-calendar').date, nav(el, 'today').getAttribute('aria-current'), asked.mock.calls.at(-1)[0].detail]).toEqual(['Dec 14 to 20, 2026', '2026-12-14', null, { date: '2026-12-14' }]);
-        // Today is chosen while the week shown holds today, even on another day of it.
+        expect([navWords(el), date(), $(el, 'c-kvell-calendar').date, asked.mock.calls.at(-1)[0].detail]).toEqual([['Previous week', 'Next week', 'Back to today'], 'Dec 14 to 20, 2026', '2026-12-14', { date: '2026-12-14' }]);
+        // The week shown holds today, even on another day of it: no mark.
         nav(el, 'previous').click();
         nav(el, 'previous').click();
         nav(el, 'next').click();
@@ -1223,12 +1264,12 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         nav(el, 'next').click();
         await flush();
         await pick(el, 'week');
-        expect([date(), nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').className.includes('kv-selected')]).toEqual(['Dec 7 to 13, 2026', 'date', true]);
+        expect([date(), nav(el, 'today')]).toEqual(['Dec 7 to 13, 2026', null]);
         await pick(el, 'month');
-        expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-current')]).toEqual([['Previous month', 'Today', 'Next month'], 'December 2026', 'date']);
+        expect([navWords(el), date()]).toEqual([['Previous month', 'Next month'], 'December 2026']);
         nav(el, 'next').click();
         await flush();
-        expect([date(), $(el, 'c-kvell-calendar').date, nav(el, 'today').getAttribute('aria-current')]).toEqual(['January 2027', '2027-01-08', null]);
+        expect([date(), $(el, 'c-kvell-calendar').date, navWords(el)]).toEqual(['January 2027', '2027-01-08', ['Previous month', 'Next month', 'Back to today']]);
         nav(el, 'today').click();
         await flush();
         expect([date(), $(el, 'c-kvell-calendar').date]).toEqual(['December 2026', MONDAY]);
@@ -1380,7 +1421,7 @@ describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
         expect([view(el).plan.date, view(el).closedText, view(el).nextOpenDay]).toEqual(['2026-12-12', "Not open on Sat, Dec 12.", '2026-12-15']);
         view(el).dispatchEvent(new CustomEvent('opennextday', { detail: { date: view(el).nextOpenDay } }));
         await flush();
-        expect([view(el).plan.date, view(el).closedText, el.shadowRoot.querySelector('.date').textContent]).toEqual(['2026-12-15', '', 'Tue, Dec 15, 2026']);
+        expect([view(el).plan.date, view(el).closedText, el.shadowRoot.querySelector('[data-action="choose-date"]').textContent]).toEqual(['2026-12-15', '', 'Tue, Dec 15, 2026']);
         // "Today" on today, with the closed special day's name.
         el.today = '2026-12-14';
         el.shadowRoot.querySelector('[data-nav="today"]').click();

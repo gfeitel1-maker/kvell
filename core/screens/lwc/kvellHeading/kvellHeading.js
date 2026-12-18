@@ -8,13 +8,18 @@ import { word, Word } from 'c/kvellWords';
  * The heading card at the top of every screen's right column on a wide screen (D151, SHOW-149): the
  * screen's title (in the center's words where the list of screens uses them), its day where it has
  * one, the location shown with the way to another (SHOW-136), on Today the day at a glance (SHOW-146),
- * anything the screen puts in it (Coverage's day buttons), the one search (SHOW-65) and Undo (HIST-7),
- * with what the frame says (what Undo did, changes that arrived, an import still saving).
+ * anything the screen puts in it, and the one search (SHOW-65). Under it the saved line (D194): what
+ * the frame says (a change just saved, what Undo did, changes that arrived, an import still saving),
+ * with Undo (HIST-7) while a change of this tab was just saved on the screen shown.
+ *
+ * `bar` (Coverage, D193): one white bar across the top instead of a card: the title and what the
+ * screen puts in the `start` slot (its views) on the left, its own slot (the date between its arrows)
+ * in the middle, the location and the search at the right; the day isn't said again under the title.
  *
  * It holds nothing of its own: the frame (kvellApp) gives it everything and answers its events.
  * Inputs: `heading`, `day`, `words`, `teachers`, `rooms`, `absence` (the search's Record absence, on
- * Today), `undoDisabled`, `undoTitle`, `note`, `locations`, `location`, `overview` (All locations is
- * shown), `leaving`, `lines` (the day at a glance: { key, text, sub?, label?, to? }).
+ * Today), `undoShown`, `undoDisabled`, `undoTitle`, `note`, `locations`, `location`, `overview` (All locations is
+ * shown), `leaving`, `lines` (the day at a glance: { key, text, sub?, label?, to? }), `bar`.
  * Events: `choose` and `query` (the search's, passed on), `undo`, `location` { id }, `overview`, `glance` { to }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -41,6 +46,8 @@ export default class KvellHeading extends LightningElement {
     @api rooms = [];
     /** @type {string} */
     @api absence = '';
+    /** @type {boolean} */
+    @api undoShown = false;
     /** @type {string} */
     @api undoDisabled = 'true';
     /** @type {string} */
@@ -60,9 +67,24 @@ export default class KvellHeading extends LightningElement {
     // In a narrow column (Coverage's 280px), so the search box's words are a step smaller to fit whole (SHOW-175).
     /** @type {boolean} */
     @api narrow = false;
+    /** @type {boolean} */
+    @api bar = false;
     locationsOpen = false;
     pressed = false;
     focusLocation = false;
+
+    get sectionClass() {
+        return this.bar ? 'heading heading_bar kv-card kv-surface' : 'heading kv-card kv-surface';
+    }
+
+    get showDay() {
+        return Boolean(this.day) && !this.bar;
+    }
+
+    /** The saved line takes no room while it has nothing to say. */
+    get lineClass() {
+        return this.note || this.undoShown ? 'line' : 'line line_empty';
+    }
 
     connectedCallback() {
         // A press anywhere else closes the list of locations: a press, since a tap on nothing in iOS clicks nothing (SHOW-139).

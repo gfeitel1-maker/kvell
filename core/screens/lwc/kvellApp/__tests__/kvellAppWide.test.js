@@ -157,9 +157,9 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
             const rule = (sel) => text.slice(text.indexOf(sel), text.indexOf('}', text.indexOf(sel)) + 1);
             expect([file, STICKY.test(rule(head)), UNDER.test(rule(under))]).toEqual([file, true, true]);
         }
-        // Coverage's right column is its heading card alone (D155): it sticks, with nothing under it.
+        // Coverage has no right column (D193): its bar runs across the top, the board under it.
         const app = css('kvellApp');
-        expect([STICKY.test(app.slice(app.indexOf('.coverage-page_wide > .coverage-head '))), app.includes('.coverage-side')]).toEqual([true, false]);
+        expect([app.includes('.coverage-page_wide'), app.includes('.coverage-side')]).toEqual([false, false]);
         // While something picked is open the column stays pinned too (SHOW-167): nothing lets it go.
         expect(css('kvellStyles')).not.toMatch(/:has\(\.kv-panel-open\)[^{]*\{\s*position: static;/);
     });
@@ -222,20 +222,27 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
     });
 });
 
-describe('SHOW-154 Coverage: the view switch alone in a card, the day\'s links and Print day in the heading card, nothing else in the right column', () => {
-    test('no day at a glance under the heading card (D155): the grid and Today say its counts, and the grid takes the width', async () => {
+describe('SHOW-154 D193 Coverage: one white bar across the top, no right column, the board the full width', () => {
+    test('SHOW-292 the bar holds the title and the views, the date between its arrows and the search; Print day and History sit at the foot of the list of screens (D194)', async () => {
         const el = await render();
         await flush();
         go(el, 'day');
         await flush();
-        expect([q(el, '.view-bar').className, Boolean(q(el, '.coverage-head c-kvell-heading [data-nav="next"]')), Boolean(q(el, '.coverage-head [data-action="print-day"]'))]).toEqual(['view-bar view-card kv-card kv-surface', true, true]);
-        expect([q(el, '[data-panel="day-glance"]'), q(el, '.coverage-side'), q(el, '[data-glance]')]).toEqual([null, null, null]);
-        // Another day: still nothing beside the heading card.
+        const bar = q(el, '.coverage-head c-kvell-heading');
+        expect([bar.bar, bar.heading, Boolean(q(el, '.coverage-head [slot="start"][role="tablist"]')), Boolean(q(el, '.coverage-head [data-nav="next"]')), Boolean(q(el, '.coverage-head [data-action="choose-date"]')), q(el, '.view-bar')])
+            .toEqual([true, 'Coverage', true, true, true, null]);
+        const tools = [...q(el, 'c-kvell-nav').shadowRoot.querySelectorAll('.tool')].map((b) => b.dataset.tool);
+        expect([tools, q(el, '[data-action="print-day"]'), q(el, '[data-panel="day-glance"]'), q(el, '.coverage-side'), q(el, '[data-glance]')]).toEqual([['history', 'print'], null, null, null, null]);
+        // Another day: still nothing beside the bar.
         q(el, '[data-nav="next"]').click();
         await flush();
         expect(q(el, '[data-panel="day-glance"]')).toBeNull();
+        // History at the foot opens Setup's History; Print day is offered only on Coverage.
+        q(el, 'c-kvell-nav').shadowRoot.querySelector('[data-tool="history"]').click();
+        await flush();
+        expect([q(el, 'c-kvell-setup').startSection, [...q(el, 'c-kvell-nav').shadowRoot.querySelectorAll('.tool')].map((b) => b.dataset.tool)]).toEqual(['history', ['history']]);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
-        expect(css).toMatch(/\.coverage-page_wide \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) var\(--kv-side-width\);/);
+        expect([/coverage-page_wide/.test(css), /\.app_wide \.nav \{\s*display: block;\s*height: calc\(100vh/.test(css)]).toEqual([false, true]);
     });
 });
 

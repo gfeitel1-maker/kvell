@@ -180,8 +180,8 @@ describe("SHOW-68 a phone's top bar keeps each screen's title whole", () => {
         return bars.join('');
     }
 
-    // For each bar: its title, the parts of words split over two lines, whether Menu, the title and Undo
-    // share one line, and whether the bar holds everything without spilling.
+    // For each bar: its title, the parts of words split over two lines, whether Menu and the title share
+    // one line (Undo is in the saved line under the bar, D194), and whether the bar holds everything without spilling.
     const PROBE = `(root) => [...root.querySelectorAll('header.toolbar')].map((bar) => {
         const title = bar.querySelector('.title');
         const node = title.firstChild;
@@ -192,16 +192,16 @@ describe("SHOW-68 a phone's top bar keeps each screen's title whole", () => {
             r.setEnd(node, m.index + m[0].length);
             if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) split.push(m[0]);
         }
-        // Menu, the title and Undo on one line, as SHOW-68 lays them out: their middles level.
+        // Menu and the title on one line, as SHOW-68 lays them out: their middles level.
         const middle = (e) => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); };
-        const oneLine = new Set([bar.querySelector('.menu-button'), title, bar.querySelector('.undo')].map(middle)).size === 1
+        const oneLine = new Set([bar.querySelector('.menu-button'), title].map(middle)).size === 1
             && title.getClientRects().length === 1 && Math.round(title.getBoundingClientRect().height) <= Math.ceil(parseFloat(getComputedStyle(title).lineHeight) || 30);
         return { title: node.data, split, oneLine, inBar: bar.scrollWidth <= bar.clientWidth };
     })`;
 
     const TITLES = ['Today', 'Coverage', 'Calendar', 'Rooms', 'Teachers', 'Time off', 'To send', 'Setup'];
 
-    test.each([320, 375])('SHOW-68 at %ipx each title stays whole, on one line with Menu and Undo', async (width) => {
+    test.each([320, 375])('SHOW-68 at %ipx each title stays whole, on one line with Menu', async (width) => {
         needChrome();
         const markup = await topBars();
         expect(markup).not.toContain('c-kvell-logo');
@@ -225,12 +225,12 @@ describe('SHOW-175 the search box shows its words whole', () => {
         return { placeholder, fits: input.scrollWidth <= input.clientWidth, size, ending };
     }`;
 
-    // The boxes Kvell has (the search box's own width): Coverage's heading card, 280px at any width (206px,
-    // narrow); the other heading cards, Today's 260px and the rest 280px below 1180px (202px, 222px), then
+    // The boxes Kvell has (the search box's own width): Coverage's bar, 280px at any width (222px, D193);
+    // the other heading cards, Today's 260px and the rest 280px below 1180px (202px, 222px), then
     // their usual 380px (322px); and the title row between 601 and 900px, which has room and keeps full size.
     test.each([
-        [1440, 206, 'Coverage\'s card', { card: true, narrow: true }, '13.6px'],
-        [1024, 206, 'Coverage\'s card', { card: true, narrow: true }, '13.6px'],
+        [1440, 222, 'Coverage\'s bar', { card: true }, '16px'],
+        [1024, 222, 'Coverage\'s bar', { card: true }, '13.6px'],
         [1024, 202, 'a heading card', { card: true }, '13.6px'],
         [1024, 222, 'a heading card', { card: true }, '13.6px'],
         [1440, 322, 'a heading card', { card: true }, '16px'],
@@ -244,10 +244,10 @@ describe('SHOW-175 the search box shows its words whole', () => {
         expect(layOut({ markup, component: 'kvellSearch', width, box, probe: PROBE }).ending).toBe('ellipsis');
     }, 60000);
 
-    test('SHOW-175 Coverage\'s heading card, in its narrow column, says so to its search box, and every heading card says it is one', () => {
+    test('SHOW-175 Coverage\'s bar gives its search a heading card\'s box (D193), and every heading card says it is one', () => {
         const app = fs.readFileSync(path.join(lwc, 'kvellApp', 'kvellApp.html'), 'utf8');
         const head = app.slice(app.indexOf('class="coverage-head"'));
-        expect(head.slice(0, head.indexOf('</c-kvell-heading>'))).toMatch(/<c-kvell-heading narrow /);
+        expect(head.slice(0, head.indexOf('>', head.indexOf('<c-kvell-heading')))).toMatch(/<c-kvell-heading bar (?![^>]*\bnarrow\b)/);
         expect(fs.readFileSync(path.join(lwc, 'kvellHeading', 'kvellHeading.html'), 'utf8')).toMatch(/<c-kvell-search [^>]*\bcard\b[^>]*narrow=\{narrow\}/);
     });
 });
