@@ -756,3 +756,265 @@ pub fn group_cover_options(
     }
     Ok(list(out))
 }
+
+/// R41 (D187): the least of a gap, in minutes, someone must be able to give to count as "could go in".
+const COULD_GO_IN_MINUTES: i32 = 15;
+
+/// What one 5-minute slot of a gap is for one person (R41).
+#[derive(Clone, Copy, PartialEq)]
+enum Slot {
+    Absent,
+    Here,
+    Away,
+    Free,
+    Off,
+    Spare,
+    Short,
+    OnlyLead,
+    Unknown,
+    DoubleBooked,
+}
+
+impl Slot {
+    fn gives(self) -> bool {
+        matches!(self, Slot::Free | Slot::Off | Slot::Spare)
+    }
+}
+
+/// R41 (D187): the pop-up's group for a role: substitutes and floaters, admins, or the teachers
+/// (lead, assistant, and anyone whose role isn't one of these).
+fn could_go_in_group(role: &Value) -> &'static str {
+    match role.as_str() {
+        Some("substitute" | "float") => "subs",
+        Some("admin") => "admins",
+        _ => "teachers",
+    }
+}
+
+/// R41: a room's nap window, in minutes, when its record gives one that can be used (as the plan reads it, R11).
+fn nap_window(work: &Work, place_id: &Value) -> Option<(i32, i32)> {
+    let ctx = &work.ctx;
+    let room = &ctx.rooms[*ctx.rooms_by_id.get(place_id)?].rec;
+    let (a, b) = (room.get("napStart"), room.get("napEnd"));
+    if !(a.truthy() && b.truthy()) || check_times(&a, &b).is_some() {
+        return None;
+    }
+    Some((to_minutes(&a).ok()?, to_minutes(&b).ok()?))
+}
+
+/// R41 (D187, D23): who could go in to a place for a gap, as plain facts, for every active teacher of any
+/// role in name order (R35), nobody left out: `can` when, for at least 15 minutes of the gap, they are
+/// not absent, not on a break or planning time, not already counted in this place, and either on shift
+/// in no place, not scheduled, or in another place that stays at its need without them then; `gives`
+/// those times, joined; `whole` when that is all of the gap. `group` is by role alone (substitutes and
+/// floaters, the teachers, admins) and `fact` the one plain fact the pop-up says of them. Nothing is
+/// ranked or scored. A stretch the rules refuse throws a CoverRefused naming why, as coverOptions does.
+pub fn could_go_in(
+    data: &Value,
+    date: &Value,
+    place_id: &Value,
+    start: &Value,
+    end: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Value> {
+    if let Some(refused) = check_times(start, end) {
+        return Err(Thrown::cover_refused(refused));
+    }
+    let work = analyse(data, date, order)?;
+    if let Some(refused) = refusal_in(&work, place_id).as_str() {
+        return Err(Thrown::cover_refused(refused));
+    }
+    let by_place = work.places_by_id();
+    let (from, to) = slot_range(start, end)?;
+    let to = to.min(SLOTS);
+    let mut out = Vec::new();
+    for t in in_name_order(&work, order, |_| true) {
+        let teacher = &work.ctx.teachers[t];
+        let mut slots = Vec::with_capacity(to.saturating_sub(from));
+        // For a place they are in: the place, how many it has to spare (or is short) and whether it naps then.
+        let mut spare: Option<(Value, f64, bool, bool)> = None; // (place, least spare, all at nap, any not at nap)
+        let mut short: Option<(Value, f64)> = None;
+        let mut only_lead: Option<Value> = None;
+        let mut unknown: Option<Value> = None;
+        let lead = is_lead(&teacher.rec);
+        for i in from..to {
+            let place = &work.whereabouts[t][i];
+            let slot = match place.kind {
+                WhereKind::Absent => Slot::Absent,
+                WhereKind::Break | WhereKind::Planning => Slot::Away,
+                WhereKind::OnShift => Slot::Free,
+                WhereKind::None => Slot::Off,
+                WhereKind::Conflict => Slot::DoubleBooked,
+                WhereKind::Room if place.place_id.same(place_id) => Slot::Here,
+                WhereKind::Room => {
+                    let judged = by_place.get(&place.place_id).map(|&p| &work.places[p]);
+                    match judged.and_then(|r| r.required[i].map(|need| (r, need))) {
+                        None => {
+                            unknown.get_or_insert_with(|| place.place_id.clone());
+                            Slot::Unknown
+                        }
+                        Some((r, need)) => {
+                            let left = f64::from(r.present[i] - 1);
+                            // R33: the only lead leaving a room that needs one leaves it without a lead (an effect, D36).
+                            let last_lead = work.ctx.lead_required
+                                && r.entry.is_none()
+                                && lead
+                                && need >= 1.0
+                                && r.leads[i] == 1;
+                            if left >= need && last_lead {
+                                only_lead.get_or_insert_with(|| r.id.clone());
+                                Slot::OnlyLead
+                            } else if left >= need {
+                                let minute = i as i32 * SLOT_MINUTES;
+                                let napping = nap_window(&work, &r.id)
+                                    .is_some_and(|(a, b)| minute >= a && minute < b);
+                                let extra = (f64::from(r.present[i]) - need).floor();
+                                match &mut spare {
+                                    Some(s) if s.0.same(&r.id) => {
+                                        s.1 = s.1.min(extra);
+                                        s.2 = s.2 && napping;
+                                        s.3 = s.3 || !napping;
+                                    }
+                                    // Moved to another place with less to spare: that place is the one said.
+                                    Some(s) if extra < s.1 => {
+                                        *s = (r.id.clone(), extra, napping, !napping)
+                                    }
+                                    Some(_) => {}
+                                    None => spare = Some((r.id.clone(), extra, napping, !napping)),
+                                }
+                                Slot::Spare
+                            } else {
+                                let by = need - left;
+                                match &mut short {
+                                    Some(s) if s.0.same(&r.id) => s.1 = s.1.max(by),
+                                    // Moved to another place left shorter: that place is the one said.
+                                    Some(s) if by > s.1 => *s = (r.id.clone(), by),
+                                    Some(_) => {}
+                                    None => short = Some((r.id.clone(), by)),
+                                }
+                                Slot::Short
+                            }
+                        }
+                    }
+                }
+            };
+            slots.push(slot);
+        }
+        let given = slots.iter().filter(|s| s.gives()).count() as i32 * SLOT_MINUTES;
+        // A gap shorter than the least is enough when all of it is given.
+        let least = COULD_GO_IN_MINUTES.min(slots.len() as i32 * SLOT_MINUTES);
+        let can = !slots.is_empty() && given >= least;
+        let whole = can && slots.iter().all(|s| s.gives());
+        let gives: Vec<Value> = if can {
+            stretches(&slots, |_| Value::Bool(true), |s| s.gives())
+                .into_iter()
+                .map(|(a, b)| {
+                    record(vec![
+                        (
+                            "start",
+                            Value::from(to_time((from + a) as i32 * SLOT_MINUTES)),
+                        ),
+                        (
+                            "end",
+                            Value::from(to_time((from + b) as i32 * SLOT_MINUTES)),
+                        ),
+                    ])
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let has = |k: Slot| slots.contains(&k);
+        let all = |k: Slot| !slots.is_empty() && slots.iter().all(|s| *s == k);
+        let mut fact = Vec::new();
+        let kind = if can {
+            if let Some((room, extra, at_nap, _)) = &spare {
+                fact.push(("roomId", room.clone()));
+                fact.push(("spare", Value::Number(*extra)));
+                fact.push(("nap", Value::Bool(*at_nap)));
+                "spare"
+            } else if has(Slot::Free) {
+                "free"
+            } else {
+                "notScheduled"
+            }
+        } else if all(Slot::Absent) {
+            "absent"
+        } else if all(Slot::Here) {
+            "here"
+        } else if let Some((room, by)) = &short {
+            fact.push(("roomId", room.clone()));
+            fact.push(("short", Value::Number(*by)));
+            "short"
+        } else if let Some(room) = &only_lead {
+            fact.push(("roomId", room.clone()));
+            "onlyLead"
+        } else if has(Slot::Away) {
+            "break"
+        } else if has(Slot::Absent) {
+            "absent"
+        } else if has(Slot::Here) {
+            "here"
+        } else if has(Slot::DoubleBooked) {
+            "doubleBooked"
+        } else if let Some(room) = &unknown {
+            fact.push(("roomId", room.clone()));
+            "inRoom"
+        } else if has(Slot::Free) {
+            "free"
+        } else {
+            "notScheduled"
+        };
+        fact.insert(0, ("kind", s(kind)));
+        let role = teacher.rec.get("role");
+        out.push(record(vec![
+            ("teacherId", teacher.id.clone()),
+            ("name", teacher.rec.get("name")),
+            ("role", role.clone()),
+            ("group", s(could_go_in_group(&role))),
+            ("can", Value::Bool(can)),
+            ("whole", Value::Bool(whole)),
+            ("gives", list(gives)),
+            ("fact", record(fact)),
+        ]));
+    }
+    Ok(list(out))
+}
+
+/// R41 (D187): the pop-up's list a center can turn on: only those who could go in, in three groups in
+/// Greg's order (substitutes and floaters, the teachers, admins), empty groups left out; within each,
+/// those who can take the whole gap first, then by name (R35), then by id. Nothing else orders it (D23).
+pub fn group_could_go_in(options: &Value, text_order: &dyn TextOrder) -> Answer<Value> {
+    const GROUPS: [&str; 3] = ["subs", "teachers", "admins"];
+    let mut groups: Vec<Vec<Value>> = vec![Vec::new(); GROUPS.len()];
+    for option in items(&options.or_else(list(vec![])))? {
+        if option.is_nullish() {
+            return Err(Thrown::type_error("an option that is missing"));
+        }
+        if option.get("can").same(&Value::Bool(true)) {
+            let at = GROUPS
+                .iter()
+                .position(|g| option.get("group").is(g))
+                .unwrap_or(1);
+            groups[at].push(option.clone());
+        }
+    }
+    let name = |o: &Value| s(o.get("name").as_str().map(crate::value::trim).unwrap_or(""));
+    let whole = |o: &Value| o.get("whole").same(&Value::Bool(true));
+    let mut out = Vec::new();
+    for (key, mut members) in GROUPS.iter().zip(groups) {
+        if members.is_empty() {
+            continue;
+        }
+        sort_by(&mut members, |a, b| {
+            whole(b)
+                .cmp(&whole(a))
+                .then_with(|| compare_names(text_order, &name(a), &name(b)))
+                .then_with(|| {
+                    text_order.text(&a.get("teacherId").to_text(), &b.get("teacherId").to_text())
+                })
+        });
+        out.push(record(vec![("key", s(key)), ("options", list(members))]));
+    }
+    Ok(list(out))
+}
