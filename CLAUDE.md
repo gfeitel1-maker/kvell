@@ -21,8 +21,9 @@ the vault commits straight to `main` (kvell never does).
 
 - Users are the early childhood admin team. Not teachers (who may not have Microsoft accounts),
   not the front desk. Teachers may send a time-off request through a form with no login (D65).
-- Coverage only: no weekly hours, payroll or HR records. Rooms are judged by each age group's
-  ratio, which each center sets. Kvell never suggests who should cover.
+- Coverage only: no pay or HR records; hours for payroll are an optional center setting (D199).
+  Rooms are judged by each age group's ratio, which each center sets. Kvell never suggests who
+  should cover.
 - Teachers get messages about changes; the admin reviews and sends them.
 - Salesforce unmanaged package first, then a Windows program using the center's own backend
   (such as a free cloud account). Centers run it; not a subscription. No paid signing certificate.
