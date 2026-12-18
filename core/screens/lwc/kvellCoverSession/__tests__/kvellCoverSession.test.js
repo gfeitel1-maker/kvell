@@ -98,7 +98,8 @@ describe('SHOW-32 SHOW-26 what Assign cover is given', () => {
     test('SHOW-32 the teachers to choose from, who covers there already, and where the stretch stands', () => {
         const data = center([['09:00', '11:00']], { covers: [covering('c1', '10:00', '11:00')] });
         const given = assignCover({ data, date: MONDAY, plan: plan(data), dayCovers: dayCovers(data), request: request('09:00', '10:00') });
-        expect([given.covers, given.staffing, given.refused]).toEqual([[], { have: 1, need: 2 }, false]);
+        // Every cover in the room that day, not only those in the stretch: the pop-up shows the whole day (D191).
+        expect([given.covers.map((c) => c.id), given.staffing, given.refused]).toEqual([['c1'], { have: 1, need: 2 }, false]);
         expect(given.options.map((o) => o.teacherId)).toContain('t-cara');
         const covers = assignCover({ data, date: MONDAY, plan: plan(data), dayCovers: dayCovers(data), request: { ...request('10:00', '11:00'), assign: false } });
         expect([covers.options, covers.covers]).toEqual([[], [{ id: 'c1', name: 'Cara Float', start: '10:00', end: '11:00' }]]);
@@ -193,7 +194,8 @@ describe('ACT-77 a stand-in\'s cover on the grid is taken out with the rest of t
         const plan = planDay(d, TUESDAY);
         const dayCovers = d.covers.filter((c) => c.date === TUESDAY);
         expect(assignCover({ data: d, date: TUESDAY, plan, dayCovers, request: { roomId: 'r-tod', start: '07:00', end: '12:00', assign: false } }).covers).toEqual([
-            { id: 's1', name: 'Cara Float', start: '07:00', end: '12:00', standIn: 'Ben Sample' }
+            { id: 's1', name: 'Cara Float', start: '07:00', end: '12:00', standIn: 'Ben Sample' },
+            { id: 'c9', name: 'Cara Float', start: '16:00', end: '17:00' }
         ]);
         expect(takeOutChange(d, dayCovers[1])).toEqual({ type: 'saveRecords', how: 'standInRemoved', teacherId: 't-cara', standsInFor: 't-ben', date: TUESDAY, changes: [{ type: 'removeRecord', kind: 'cover', id: 's1' }, { type: 'removeRecord', kind: 'cover', id: 's2' }] });
         const { session, change } = chooseTakeOut(NEW_SESSION, { data: d, record: dayCovers[0], token: 't1' });

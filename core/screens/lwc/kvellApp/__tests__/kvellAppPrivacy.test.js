@@ -2,14 +2,14 @@ import { createElement } from 'lwc';
 import KvellHome from 'c/kvellHome';
 import KvellCalendar from 'c/kvellCalendar';
 import KvellDailyView from 'c/kvellDailyView';
-import KvellCoverPanel from 'c/kvellCoverPanel';
+import KvellRoomPopup from 'c/kvellRoomPopup';
 import KvellApp from 'c/kvellApp';
 import KvellRooms from 'c/kvellRooms';
 import KvellTeachers from 'c/kvellTeachers';
 import KvellSetup from 'c/kvellSetup';
 import KvellRoomWeek from 'c/kvellRoomWeek';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
-import { planDay, coverOptions } from 'kvell-test/testRules';
+import { planDay } from 'kvell-test/testRules';
 import { leaveCenter as center, PRIVATE_REASON as REASON } from 'kvell-test/testCenters';
 import { resetPage, deepText } from 'kvell-test/testSupport';
 
@@ -32,7 +32,7 @@ describe('LEAVE-8 a message shows only on Time off, like a reason', () => {
             [KvellHome, { data, today: day }],
             [KvellCalendar, { data, today: day }],
             [KvellDailyView, { plan: planDay(data, day), rooms: data.rooms, words: data.words }],
-            [KvellCoverPanel, { request: { roomId, start: '13:00', end: '17:00' }, options: coverOptions(data, day, roomId, '13:00', '17:00'), rooms: data.rooms, words: data.words }],
+            [KvellRoomPopup, { data, date: day, plan: planDay(data, day), request: { roomId, start: '13:00', end: '17:00' }, rooms: data.rooms, teachers: data.teachers, words: data.words }],
             [KvellApp, { data, today: day }],
             [KvellRooms, { data, today: day }],
             [KvellTeachers, { data, today: day }],

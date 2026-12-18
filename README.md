@@ -41,15 +41,15 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 | `kvellEngine` | The page's side of the rules as WebAssembly: starts them and passes questions and answers across. Only `kvellRules` uses it |
 | `kvellRecords` | Salesforce records to the rules input (`docs/data.md`), and a change as steps for Kvell's door. The only code that knows field names |
 | `kvellChangeWords` | A change in plain words for the history, Undo, refusals and the notice of changes made elsewhere (HIST). Plain JavaScript, no field names |
-| `kvellApp` | The screens without Salesforce: the frame, chosen date, toolbar, daily view, Assign cover; its screens described once in `screens.js` |
+| `kvellApp` | The screens without Salesforce: the frame, chosen date, toolbar, daily view, the room's pop-up; its screens described once in `screens.js` |
 | `kvellSalesforceApp` | Kvell in Salesforce: loads records through `KvellController` (Apex) and saves covers |
 | `kvellHome` | The round-up home Kvell opens on: today's rooms that need a look, who's out, covers, the week and month (D64) |
 | `kvellDailyView` | The grid: rooms across, time down |
 | `kvellGrid` | One room's day laid out as a column, and how time is shown and read aloud |
-| `kvellCoverPanel` | Assign cover: everyone, grouped by the facts and alphabetical within each group, with facts and effects |
+| `kvellRoomPopup` | The Coverage board's pop-up for one room: its people on one clock, its gaps, Search for who to put in (each with one plain fact), placing by dragging or choosing; who covers there, and "It's fine: fewer children" |
 | `kvellStandIn` | A whole-day stand-in on Today: the day the person would take, everyone who could, with plain facts and never ranked, Put in and Take out (R38); or one shift of it (R40) |
 | `kvellStandInDay` | Who is in an absent teacher's place on Today: one stand-in for the day or, when nobody can take the whole day, one for each shift (R40) |
-| `kvellCoverSession` | Assign cover's conversation without a screen: the change sent, what each answer says, what is offered next (grid and Today's phone sheet) |
+| `kvellCoverSession` | Putting in a cover, as a conversation without a screen: the change sent, what each answer says, what is offered next (grid and Today's phone sheet) |
 | `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain JavaScript on top of `kvellRules`, reused by the Windows version |
 | `kvellToSend` | To send: the drafted messages to review, change and send, and the last 30 days sent and failed |
 | `kvellWhere` | Where a teacher is and why, worded once in the center's words for every screen, the messages and the connector |

@@ -1,0 +1,164 @@
+<template>
+    <div class="scrim" onclick={close}></div>
+    <section class={dialogClass} role="dialog" aria-modal="true" aria-labelledby="popup-title">
+        <!-- The room and where the gap stands, with Close (D180). -->
+        <header class="popup-head">
+            <div>
+                <h2 id="popup-title" class="popup-title">{heading}</h2>
+                <p class="popup-sub">
+                    <span>{subline}</span>
+                    <span lwc:if={subDots.length} class="dots" aria-hidden="true"><template for:each={subDots} for:item="dot"><i key={dot.key} class={dot.className}></i></template></span>
+                    <span lwc:if={subCount} class="sr">, {subCount}</span>
+                </p>
+            </div>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close" aria-label={closeLabel} onclick={close}>Close</button>
+        </header>
+        <!-- The room's day on one clock: its people, then one empty row for each person missing (SHOW-204, SHOW-207). -->
+        <div class="clock">
+            <div class="clock-grid" style={gridStyle}>
+                <div class="label"></div>
+                <div class="track track_hours" aria-hidden="true">
+                    <template for:each={hours} for:item="hour">
+                        <span key={hour.key} class="hour" style={hour.style}>{hour.label}</span>
+                    </template>
+                </div>
+                <template for:each={people} for:item="person">
+                    <div key={person.key} class={person.className} role="presentation">
+                        <span class="label"><span class="person-name">{person.name}</span><span lwc:if={person.sub} class="person-sub">{person.sub}</span></span>
+                        <span class="track">
+                            <template for:each={person.bars} for:item="bar">
+                                <span key={bar.key} class={bar.className} style={bar.style} title={bar.title}><span class="bar-label">{bar.label}</span><span class="sr">{bar.title}</span></span>
+                            </template>
+                        </span>
+                    </div>
+                </template>
+                <template for:each={gapRows} for:item="gapRow">
+                    <div key={gapRow.key} class="row">
+                        <span class="label gap-label">{gapRow.label}</span>
+                        <span class="track">
+                            <template for:each={gapRow.bars} for:item="bar">
+                                <button key={bar.key} class={bar.className} style={bar.style} data-gap="true" data-key={bar.key} title={bar.title} aria-label={bar.ariaLabel} aria-pressed={bar.chosen} onclick={chooseGap}>
+                                    <span lwc:if={bar.preview} class="gap-name">{bar.preview}</span>
+                                    <span lwc:else class="gap-time">{bar.label}</span>
+                                </button>
+                            </template>
+                        </span>
+                    </div>
+                </template>
+            </div>
+            <div lwc:if={napStyle} class="nap" style={napStyle} aria-hidden="true"></div>
+            <div lwc:if={nowStyle} class="now-line" style={nowStyle} aria-hidden="true"></div>
+        </div>
+        <!-- What placing does, before letting go (SHOW-208), or what was saved: under the room's day, so
+             the gaps never move, and the dragged card (which rides above the pointer) never covers it. -->
+        <div class="preview" aria-live="polite">
+            <template lwc:if={previewMessage}>
+                <template for:each={previewLines} for:item="line">
+                    <p key={line.key} class="preview-line">{line.text}</p>
+                </template>
+                <p class="preview-message">{previewMessage}</p>
+                <div lwc:if={putLabel} class="kv-actions">
+                    <button class="kv-button kv-button_small kv-focus" data-action="put-in" onclick={putIn}>{putLabel}</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="unpick" onclick={unpick}>Cancel</button>
+                </div>
+            </template>
+            <template lwc:else>
+                <p lwc:if={idleText} class="preview-line preview-idle">{idleText}</p>
+                <div lwc:if={showAlso} class="kv-actions" role="group" aria-label={also.label}>
+                    <template for:each={also.rows} for:item="row">
+                        <button key={row.key} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="also" data-start={row.start} data-end={row.end} onclick={alsoCover}>{row.label}</button>
+                    </template>
+                    <button lwc:if={also.allLabel} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="also-all" onclick={alsoCoverAll}>{also.allLabel}</button>
+                </div>
+            </template>
+        </div>
+        <div class="people">
+            <!-- A stretch the admin marked fine (D92): who, until when and why, with Remove the mark, asked first (ACT-61). -->
+            <div lwc:if={fine} class="kv-box" data-fine>
+                <p class="fine-words">{fineText}</p>
+                <p lwc:if={fineNote} class="kv-label">{fineNote}</p>
+                <div lwc:if={askingFine} class="kv-ask" role="group" aria-label="Remove the mark?">
+                    <p>Remove the mark?</p>
+                    <button class="kv-button kv-button_small kv-focus" data-action="remove-fine" onclick={removeFine}>Remove the mark</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-fine" onclick={keepFine}>Keep</button>
+                </div>
+                <div lwc:else class="kv-actions">
+                    <button class="kv-button kv-button_text kv-focus" data-action="ask-remove-fine" onclick={askRemoveFine}>Remove the mark</button>
+                </div>
+            </div>
+            <!-- Under here, but the admin knows it isn't (fewer children, D92): mark it fine for a time on this day (ACT-60). -->
+            <template lwc:elseif={canMarkFine}>
+                <form lwc:if={marking} class="kv-box" data-fine-form onsubmit={saveFine} novalidate>
+                    <p class="fine-words">{markTitle}</p>
+                    <p class="kv-label">This day only.</p>
+                    <div class="kv-pair">
+                        <label class="kv-field">
+                            <span>From</span>
+                            <input class="kv-input" type="time" step="300" data-fine-field="start" value={fineDraft.start} aria-invalid={fineInvalid} aria-describedby="fine-error" oninput={fineInput} />
+                        </label>
+                        <label class="kv-field">
+                            <span>Until</span>
+                            <input class="kv-input" type="time" step="300" data-fine-field="end" value={fineDraft.end} aria-invalid={fineInvalid} aria-describedby="fine-error" oninput={fineInput} />
+                        </label>
+                    </div>
+                    <span lwc:if={fineError} id="fine-error" class="kv-error" data-fine-error role="alert">{fineError}</span>
+                    <label class="kv-field">
+                        <span>Note (optional)</span>
+                        <input class="kv-input" type="text" data-fine-field="note" value={fineDraft.note} oninput={fineInput} />
+                        <span class="kv-label">For example, a field trip. Please leave out children's names.</span>
+                    </label>
+                    <div class="kv-actions">
+                        <button type="submit" class="kv-button kv-button_small kv-focus" data-action="save-fine">Mark it fine</button>
+                        <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="cancel-fine" onclick={cancelFine}>Cancel</button>
+                    </div>
+                </form>
+                <button lwc:else class="mark-fine kv-button kv-button_secondary kv-button_small kv-focus" data-action="mark-fine" onclick={markFine}>It's fine: fewer children</button>
+            </template>
+            <!-- Who is covering here then, each taken out after asking first (ACT-18, ACT-77). -->
+            <template lwc:if={hasCovers}>
+                <h3 class="kv-label covers-head">{coversHeading}</h3>
+                <ul class="covers" role="list">
+                    <template for:each={coverRows} for:item="row">
+                        <li key={row.id} class="cover-row kv-box" data-cover-id={row.id}>
+                            <span class="card-name">{row.name}</span>
+                            <span lwc:if={row.place} class="card-fact" data-fact="stand-in">{row.place}</span>
+                            <span class="card-fact">{row.times}</span>
+                            <div lwc:if={row.confirming} class="kv-ask" role="group" aria-label={row.question}>
+                                <p>{row.question}</p>
+                                <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={remove}>{row.button}</button>
+                                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={keep}>Keep</button>
+                            </div>
+                            <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={askRemove}>{row.button}</button>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+            <!-- Who to put in: one box whose only word is Search (D187, SHOW-205). -->
+            <input class="search kv-input" type="search" placeholder="Search" aria-label="Search" value={search} oninput={typed} />
+            <p lwc:if={noMatch} class="no-match">{noMatchText}</p>
+            <ul lwc:if={hasCards} class="cards" role="list">
+                <template for:each={cards} for:item="card">
+                    <li key={card.key}>
+                        <button
+                            class={card.className}
+                            data-teacher-id={card.teacherId}
+                            aria-pressed={card.pressed}
+                            aria-label={card.ariaLabel}
+                            onclick={chooseCard}
+                            onpointerdown={pressCard}
+                            onpointermove={moveCard}
+                            onpointerup={releaseCard}
+                            onpointercancel={cancelCard}
+                        >
+                            <span class="card-name">{card.name}</span>
+                            <span class="card-fact">{card.fact}</span>
+                            <span lwc:if={card.available} class="card-fact" data-fact="available">{card.available}</span>
+                        </button>
+                    </li>
+                </template>
+            </ul>
+        </div>
+        <!-- The copy of a card being dragged is put here. -->
+        <div class="ghost-layer" lwc:dom="manual"></div>
+    </section>
+</template>

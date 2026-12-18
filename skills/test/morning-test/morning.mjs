@@ -9,7 +9,7 @@
 // For each center it opens the preview fresh, picks the teacher who calls in sick (scenario setup,
 // not counted: the one whose absence leaves the most rooms short), then plays the admin with real
 // mouse clicks and key presses: record the absence on Time off, open Today, assign covers until no
-// room is short (choosing only by the facts the cover panel shows, never a Kvell suggestion: Kvell
+// room is short (choosing only by the facts the room's pop-up shows, never a Kvell suggestion: Kvell
 // makes none, D23), review and send every drafted message in To send, and print the daily plan.
 // It counts clicks, keystrokes, screens and seconds, writes down every moment the admin needed
 // something the screen didn't say, saves a screenshot per step, and checks the end state against
@@ -152,16 +152,17 @@ async function recordAbsence(teacher) {
     await shot('time-off');
     await click('the Absences tab', `return sr('c-kvell-leave').querySelector('[data-section=absences]')`);
     await click('Record absence', `return sr('c-kvell-leave').querySelector('[data-action=record]')`);
-    await click('the Teacher field', `return sr('c-kvell-leave').querySelector('#record-teacher')`);
+    // The teacher is chosen in the shared teacher picker (its own part of the page).
+    await click('the Teacher field', `return sr('c-kvell-leave').querySelector('c-kvell-teacher-picker[data-combo=record]').shadowRoot.querySelector('input')`);
     // Type the name until the teacher is among a handful of matches, then choose them.
     let typed = '';
     for (const ch of teacher.name) {
         await type(ch); typed += ch;
-        const n = await js(`return [...sr('c-kvell-leave').querySelectorAll('#record-teacher-list [role=option]')].filter(o=>!o.closest('[hidden]')).length`);
+        const n = await js(`return [...sr('c-kvell-leave').querySelector('c-kvell-teacher-picker[data-combo=record]').shadowRoot.querySelectorAll('[role=option]')].filter(o=>!o.closest('[hidden]')).length`);
         if (n <= 5 && typed.length >= 3) break;
     }
     await shot('teacher-typed');
-    await click(`${teacher.name} in the list`, `return [...sr('c-kvell-leave').querySelectorAll('#record-teacher-list [role=option]')].find(o=>o.textContent.trim()===${JSON.stringify(teacher.name)})`);
+    await click(`${teacher.name} in the list`, `return [...sr('c-kvell-leave').querySelector('c-kvell-teacher-picker[data-combo=record]').shadowRoot.querySelectorAll('[role=option]')].find(o=>o.textContent.trim()===${JSON.stringify(teacher.name)})`);
     const form = await js(`const l=sr('c-kvell-leave'); return { date: l.querySelector('input[data-field=date]')?.value, whole: l.querySelector('input[data-field=wholeDay]')?.checked, reasons: [...l.querySelectorAll('select[data-field=reason] option')].map(o=>o.textContent.trim()) }`);
     if (form.date !== DAY) gap('Time off', `The date was not today (${form.date}); the admin had to set it.`);
     if (!form.whole) gap('Time off', 'Whole day was not ticked by default.');
@@ -205,7 +206,8 @@ async function coverRooms(way) {
         return coverFromToday();
     }
     if (seen.below) gap('Coverage', 'The first short stretch in view is below the fold; the admin scrolls down to find it.');
-    await click('the first short stretch in view', `const vw=innerWidth; return deep(document,'button.seg[data-assign="true"]').find(b=>{const r=b.getBoundingClientRect(); return r.width>0 && r.left>=0 && r.right<=vw;})`);
+    // Partly under the board's sticky heads, the admin scrolls it into the middle first, as a person would.
+    await click('the first short stretch in view', `const vw=innerWidth; const s=deep(document,'button.seg[data-assign="true"]').find(b=>{const r=b.getBoundingClientRect(); return r.width>0 && r.left>=0 && r.right<=vw;}); s?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); return s;`);
     return coverLoop();
 }
 
@@ -220,28 +222,68 @@ async function coverFromToday() {
     return coverLoop();
 }
 
+/** Search emptied, as a person does: Backspace once for each letter in it. */
+async function clearSearch() {
+    const typed = await js(`return sr('c-kvell-room-popup')?.querySelector('input.search')?.value.length ?? 0`);
+    for (let i = 0; i < typed; i++) {
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+        run.keys++;
+    }
+    if (typed) await settle(200);
+}
+
+/** The cards Search shows for what is typed: who, and the one fact said for the gap (D187). */
+async function cards() {
+    return js(`return [...sr('c-kvell-room-popup').querySelectorAll('button.card')].map(b=>({ id: b.dataset.teacherId, name: say(b.querySelector('.card-name')), facts: [...b.querySelectorAll('.card-fact')].map(say) }))`);
+}
+
 async function coverLoop() {
     for (let n = 0; n < 25 && run.covers.length < 25; n++) {
-        const panel = await js(`const p=sr('c-kvell-cover-panel'); if(!p) return null; return { head: say(p.querySelector('.kv-panel-title'))+' · '+say(p.querySelector('.kv-panel-kind')), summary: say(p.querySelector('[data-summary]')), rows: [...p.querySelectorAll('li.option[data-teacher-id]')].map(li=>({ id: li.dataset.teacherId, name: say(li.querySelector('.option-name')), facts: [...li.querySelectorAll('.facts li')].map(say), effects: [...li.querySelectorAll('.effects li')].map(say) })) }`);
-        if (!panel) { gap('Coverage', 'The cover panel did not open.'); break; }
-        if (n === 0 || n === 2) await shot(`cover-panel-${n + 1}`);
-        const pick = choose(panel.rows);
-        if (!pick) { gap('Coverage', `${panel.head}: no teacher on the list can cover without another problem.`); break; }
+        const head = await js(`const p=sr('c-kvell-room-popup'); if(!p) return null; return say(p.querySelector('.popup-title'))+' · '+say(p.querySelector('.popup-sub'))`);
+        if (!head) { gap('Coverage', "The room's pop-up did not open."); break; }
+        if (n === 0 || n === 2) await shot(`room-popup-${n + 1}`);
+        // Search shows nobody until something is typed (D187): with no name in mind, the admin types a
+        // vowel at a time to see who there is (focus is in Search as the pop-up opens).
+        const rows = [];
+        for (const letter of 'aeiouy') {
+            await clearSearch();
+            await type(letter);
+            for (const row of await cards()) if (!rows.some((r) => r.id === row.id)) rows.push(row);
+        }
+        rows.sort((a, b) => a.name.localeCompare(b.name));
+        if (n === 0) gap('Coverage', `${head}: Search shows nobody until a name is typed, so with nobody in mind the admin types letter after letter to see who could go in.`);
+        const pick = choose(rows);
+        if (!pick) { gap('Coverage', `${head}: nobody found can go in without another problem.`); break; }
         run.optionsRead += pick.index + 1; run.thinks++;
-        if (pick.why) gap('Coverage', `${panel.head}: ${pick.why}`);
-        run.covers.push({ stretch: panel.head, teacher: pick.row.name, facts: pick.row.facts.join('; '), effects: pick.row.effects.join('; '), optionsShown: panel.rows.length, position: pick.index + 1 });
-        await click(`Assign ${pick.row.name}`, `return sr('c-kvell-cover-panel').querySelector('button[data-teacher-id=${JSON.stringify(pick.row.id)}]')`);
+        if (pick.why) gap('Coverage', `${head}: ${pick.why}`);
+        await clearSearch();
+        await type(pick.row.name);
+        await click(`${pick.row.name}'s card`, `return sr('c-kvell-room-popup').querySelector('button.card[data-teacher-id=${JSON.stringify(pick.row.id)}]')`);
+        // What placing does, said before it is done (SHOW-208): its first line is the cover itself.
+        const effects = (await js(`return [...sr('c-kvell-room-popup').querySelectorAll('.preview-line')].map(say)`)).slice(1);
+        run.covers.push({ stretch: head, teacher: pick.row.name, facts: pick.row.facts.join('; '), effects: effects.join('; '), optionsShown: rows.length, position: pick.index + 1 });
+        const gapsBefore = await js(`return [...(sr('c-kvell-room-popup')?.querySelectorAll('button.gap') ?? [])].map(g=>g.title).join(';')`);
+        await click('the gap chosen', `return sr('c-kvell-room-popup').querySelector('button.gap[aria-pressed="true"]')`);
         await settle(300);
         const said = await js(`return [say(document.getElementById('status')), say(sr('c-kvell-app').querySelector('.day-status'))].join(' | ')`);
         run.covers.at(-1).said = said;
         // A click that saved nothing is the test's fault until shown otherwise: stop rather than count it as the app's.
-        if (!said.includes(`${pick.row.name} is now covering`)) throw new Error(`Assign ${pick.row.name} saved nothing (${said})`);
-        const next = await js(`return !!sr('c-kvell-app').querySelector('[data-action=next-under]')`);
+        if (!said.includes(`${pick.row.name} is now covering`)) throw new Error(`Placing ${pick.row.name} saved nothing (${said})`);
         if (n === 0) await shot('after-first-cover');
+        // The pop-up stays open and moves on to the room's next short time (D191): while the room has one,
+        // the admin goes on here; once it has none, Close, back to the board and its way on.
+        // The save's reload redraws the room's gaps (their times, and how many rows: a gap two short loses
+        // one): wait for it, so no one is put on a gap already covered. Its names change on placing alone.
+        for (let w = 0; w < 30 && (await js(`return [...(sr('c-kvell-room-popup')?.querySelectorAll('button.gap') ?? [])].map(g=>g.title).join(';')`)) === gapsBefore; w++) await settle(100);
+        const more = await js(`const p=sr('c-kvell-room-popup'); return !!p && !!p.querySelector('button.gap')`);
+        if (more) continue;
+        if (await js(`return !!sr('c-kvell-room-popup')`)) await click('Close (the room is covered)', `return sr('c-kvell-room-popup').querySelector('[data-action=close]')`);
+        const next = await js(`return !!sr('c-kvell-app').querySelector('[data-action=next-under]')`);
         if (!next) {
             const left = roomsUnder(await appData());
             if (left.length && run.covers.length < 25) {
-                gap('Coverage', `After covering ${panel.head.split(' · ')[0]}, the screen offers no way to the next short room, though ${left.length} still are (${left.join(', ')}); the admin goes back to Today.`);
+                gap('Coverage', `After covering ${head.split(' · ')[0]}, the screen offers no way to the next short room, though ${left.length} still are (${left.join(', ')}); the admin goes back to Today.`);
                 return coverFromToday();
             }
             break;
@@ -250,29 +292,29 @@ async function coverLoop() {
     }
 }
 /**
- * The admin's choice, from what each row says: not absent, not already here, and moving them makes
- * nothing else short. Among those: someone on shift and not in a room, then someone whose break
- * or planning time it would take, then someone not scheduled (who has to be phoned and asked). Otherwise the one whose move does least harm. Ties keep the
- * panel's own (alphabetical) order.
+ * The admin's choice, from the one fact each card says (R41): not absent, not already here, not
+ * double-booked. Among those: someone free for the whole gap, then someone from a room with one to
+ * spare, then someone free or spare for part of it, then someone not scheduled (who has to be phoned
+ * and asked), then someone whose break it would take. Otherwise the one whose move leaves the fewest
+ * short. Ties keep the cards' own (A to Z) order.
  */
-function choose(grouped) {
-    // D98: a partial fit's row says its parts on one line ("Free 10:45 AM to 11:00 AM, then in
-    // Threes 2"); read it as the parts it names, so the same rules pick the same teacher.
-    const part = (p) => p.replace(/^then /, '').replace(/^free\b/i, 'On shift, not in a room').replace(/^./, (c) => c.toUpperCase());
-    const rows = grouped.map((row) => ({ ...row, facts: row.facts.flatMap((f) => f.split(', then ').map(part)) }));
-    const usable = rows.map((row, index) => ({ row, index })).filter(({ row }) => !row.facts.some((f) => /^Absent|^Already in this room/.test(f)));
-    const free = usable.filter(({ row }) => row.effects.length === 0);
-    const onShift = free.find(({ row }) => row.facts.length && row.facts.every((f) => /not in a room/i.test(f)));
-    if (onShift) return onShift;
-    const partly = free.find(({ row }) => row.facts.some((f) => /not in a room/i.test(f)) && row.facts.every((f) => /not in a room|^Not scheduled/i.test(f)));
-    if (partly) return { ...partly, why: `chose ${partly.row.name} (${partly.row.facts.join('; ')}); part of the time they are not scheduled, and the panel does not say whether they can stay longer.` };
-    const onBreak = free.find(({ row }) => row.facts.length && row.facts.every((f) => /not in a room|^On break|^Planning/i.test(f)));
-    if (onBreak) return { ...onBreak, why: `chose ${onBreak.row.name} (${onBreak.row.facts.join('; ')}), which takes their break or planning time; the panel does not say whether it can be moved, or offer to move it.` };
-    const called = free.find(({ row }) => row.facts.some((f) => /^Not scheduled/i.test(f)));
-    if (called) return { ...called, why: `the only free teachers are not scheduled; chose ${called.row.name}, but whether they can come in, and how to reach them, is not on the screen (Kvell shows no phone number).` };
-    if (free.length) return { ...free[0], why: `chose ${free[0].row.name} (${free[0].row.facts.join('; ')}); unclear facts.` };
-    const least = [...usable].sort((a, b) => a.row.effects.length - b.row.effects.length || a.index - b.index)[0];
-    return least ? { ...least, why: `every teacher's move leaves another room short; chose ${least.row.name} (${least.row.effects.join('; ')}).` } : null;
+function choose(found) {
+    const usable = found.map((row, index) => ({ row, index })).filter(({ row }) => !row.facts.some((f) => /^Absent|^Already in|^Double-booked/.test(f)));
+    const fact = ({ row }) => row.facts[0] ?? '';
+    const part = (f) => f.includes(' · ');
+    const whole = usable.find((o) => fact(o) === 'Free');
+    if (whole) return whole;
+    const spare = usable.find((o) => /^In /.test(fact(o)) && !part(fact(o)));
+    if (spare) return spare;
+    const partly = usable.find((o) => /^(Free|In )/.test(fact(o)) && part(fact(o)));
+    if (partly) return { ...partly, why: `chose ${partly.row.name} (${fact(partly)}), who can give only part of the gap; the rest stays short.` };
+    const called = usable.find((o) => /^Not scheduled|^Available/.test(fact(o)));
+    if (called) return { ...called, why: `the only people free are not scheduled; chose ${called.row.name} (${fact(called)}), who has to be phoned and asked.` };
+    const onBreak = usable.find((o) => /^On a break/.test(fact(o)));
+    if (onBreak) return { ...onBreak, why: `chose ${onBreak.row.name}, which takes their break; the pop-up does not offer to move it.` };
+    const harm = (o) => Number(/would be (\d+) short/.exec(fact(o))?.[1] ?? (/only lead/.test(fact(o)) ? 1 : 99));
+    const least = [...usable].sort((a, b) => harm(a) - harm(b) || a.index - b.index)[0];
+    return least ? { ...least, why: `everyone's move leaves another room short; chose ${least.row.name} (${fact(least)}).` } : null;
 }
 
 /** To send: open each draft, read it, send it (or copy it and mark it sent when it can't be emailed). */

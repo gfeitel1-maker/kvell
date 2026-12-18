@@ -70,7 +70,7 @@ describe('SHOW-2 TEACH-14 TEACH-24 TEACH-54 where a teacher is, worded once in t
     });
 });
 
-describe('SHOW-100 SHOW-101 Assign cover\'s headings and fact lines, for the panel and the connector alike', () => {
+describe('R14 SHOW-101 the cover groups\' headings and fact lines, for the connector and the stand-in list alike', () => {
     test('each group\'s heading in the center\'s words', () => {
         expect(['free', 'away', 'elsewhere', 'off', 'here', 'absent'].map((k) => groupHeading(k, {}))).toEqual([
             'Free then', 'On a break or planning time then', 'In another room then', 'Not scheduled then', 'Already in this room then', 'Absent then'

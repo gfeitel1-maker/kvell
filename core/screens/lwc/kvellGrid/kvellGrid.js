@@ -142,12 +142,8 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         const end = toTime(to);
         const title = `${roomName}, ${spoken(start, end)}: ${said}.`;
         const hasCovers = timed.some((c) => toMinutes(c.start) < to && toMinutes(c.end) > from);
-        const see = `see who is ${w('covering')}`;
-        let ariaLabel = title;
-        if (fine) ariaLabel = `${title} Remove the mark, or assign ${w('cover')}.`;
-        else if (actionable && hasCovers) ariaLabel = `${title} Assign ${w('cover')}, or ${see}.`;
-        else if (actionable) ariaLabel = `${title} Assign ${w('cover')}.`;
-        else if (hasCovers) ariaLabel = `${title} ${see.charAt(0).toUpperCase()}${see.slice(1)}.`;
+        // Choosing it opens the room's pop-up (D187), where a cover is placed or removed and a mark taken back (SHOW-4).
+        const ariaLabel = actionable || hasCovers || fine ? `${title} Open the room.` : title;
         segments.push({
             key: `seg-${start}`,
             start,

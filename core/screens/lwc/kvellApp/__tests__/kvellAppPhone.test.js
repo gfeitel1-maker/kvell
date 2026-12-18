@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
-import { flush, clearPage } from 'kvell-test/testSupport';
+import { flush, clearPage, placeIn } from 'kvell-test/testSupport';
 
 // Ben is out 9 to 11, so Toddlers is under then; Cara is free to cover. Invented names only.
 const busy = (extra = {}) => smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }], messages: [], ...extra });
@@ -206,7 +206,7 @@ describe('the frame on a phone', () => {
     });
 });
 
-describe('Today\'s Assign cover on a phone', () => {
+describe('Today\'s room pop-up on a phone', () => {
     async function openSheet(el) {
         q(el, 'c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-tod', start: '09:00', end: '11:00' } }));
         await flush();
@@ -218,7 +218,7 @@ describe('Today\'s Assign cover on a phone', () => {
         const el = await render(busy({ overrides: [mark] }));
         await flush();
         await openSheet(el);
-        const sheet = () => q(el, '.cover-sheet c-kvell-cover-panel');
+        const sheet = () => q(el, 'c-kvell-room-popup');
         const said = () => sheet().shadowRoot.querySelector('.fine-words')?.textContent.trim() ?? (sheet().shadowRoot.querySelector('[data-action="mark-fine"]') ? 'offers It\'s fine' : 'neither');
         expect(said()).toBe('Marked fine by Dana until 11:00 AM: fewer children.');
         el.data = busy();
@@ -226,23 +226,24 @@ describe('Today\'s Assign cover on a phone', () => {
         expect(said()).toBe('offers It\'s fine');
     });
 
-    test('SHOW-70 SHOW-88 Assign cover from Today opens a full-screen sheet over Today with the same Assign cover, everything behind out of reach', async () => {
+    test('SHOW-70 SHOW-88 a room under chosen on Today opens the room\'s pop-up as a full-screen sheet over Today, everything behind out of reach', async () => {
         mockWidth(true);
         const el = await render();
         await flush();
         await openSheet(el);
-        const sheet = q(el, '.cover-sheet');
-        expect([q(el, '.title').textContent, sheet.getAttribute('role'), sheet.getAttribute('aria-modal'), sheet.getAttribute('aria-label')]).toEqual(['Today', 'dialog', 'true', 'Assign cover, Toddlers']);
-        const panel = sheet.querySelector('c-kvell-cover-panel');
-        expect([panel.request, panel.staffing, panel.options.map((o) => o.teacherId)]).toEqual([{ roomId: 'r-tod', start: '09:00', end: '11:00', fine: null }, { have: 1, need: 2 }, ['t-ana', 't-ben', 't-cara', 't-dov']]);
+        const panel = q(el, 'c-kvell-room-popup');
+        const dialog = panel.shadowRoot.querySelector('[role="dialog"]');
+        expect([q(el, '.title').textContent, dialog.getAttribute('aria-modal'), panel.shadowRoot.querySelector('.popup-title').textContent]).toEqual(['Today', 'true', 'Toddlers']);
+        expect([panel.request, panel.date, panel.shadowRoot.querySelector('.popup-sub').textContent]).toEqual([{ roomId: 'r-tod', start: '09:00', end: '11:00', fine: null }, MONDAY, '9:00 AM to 11:00 AM, 1 of 2 teachers']);
         expect([q(el, '.main').inert, q(el, '.side').inert]).toEqual([true, true]);
-        // It fills the screen and closes with Close (SHOW-88), with the teachers' records for how to reach them (SHOW-85).
-        expect([panel.sheet, panel.shadowRoot.querySelector('[data-close]').textContent, panel.teachers.length]).toEqual([true, 'Close', 4]);
-        // Closing it puts focus back on that room's Assign cover.
+        // It fills the screen and closes with Close (SHOW-88), with the teachers' records for a substitute's phone (SHOW-206).
+        const close = [...panel.shadowRoot.querySelectorAll('button')].find((b) => b.textContent === 'Close');
+        expect([panel.sheet, dialog.className.includes('popup_sheet'), Boolean(close), panel.teachers.length]).toEqual([true, true, true, 4]);
+        // Closing it puts focus back on that room on Today.
         panel.dispatchEvent(new CustomEvent('close'));
         await flush();
         const home = q(el, 'c-kvell-home');
-        expect([q(el, '.cover-sheet'), q(el, '.main').inert, home.shadowRoot.activeElement]).toEqual([null, false, home.shadowRoot.querySelector('[data-action="assign"][data-room-id="r-tod"]')]);
+        expect([q(el, 'c-kvell-room-popup'), q(el, '.main').inert, home.shadowRoot.activeElement]).toEqual([null, false, home.shadowRoot.querySelector('[data-action="assign"][data-room-id="r-tod"]')]);
     });
 
     test('SHOW-70 choosing a teacher saves the cover; Today then says it saved and that a message waits, with the way to To send', async () => {
@@ -252,11 +253,11 @@ describe('Today\'s Assign cover on a phone', () => {
         const saves = jest.fn();
         el.addEventListener('save', saves);
         await openSheet(el);
-        q(el, '.cover-sheet c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
+        placeIn(q(el, 'c-kvell-room-popup'), 't-cara');
         await flush();
         const { change } = saves.mock.calls[0][0].detail;
         expect([change.type, change.cover]).toEqual(['addCover', { teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '11:00' }]);
-        expect(q(el, '.cover-sheet')).toBe(null);
+        expect(q(el, 'c-kvell-room-popup')).toBe(null);
         // The holder saves it and a message to Cara waits; the room is covered, so focus goes to the title.
         el.data = busy({ covers: [{ id: 'c1', ...change.cover }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] });
         el.saved = { token: change.token, ok: true, error: null };
@@ -274,16 +275,16 @@ describe('Today\'s Assign cover on a phone', () => {
         const saves = jest.fn();
         el.addEventListener('save', saves);
         await openSheet(el);
-        q(el, '.cover-sheet c-kvell-cover-panel').dispatchEvent(new CustomEvent('remove', { detail: { coverId: 'c1' } }));
+        q(el, 'c-kvell-room-popup').dispatchEvent(new CustomEvent('remove', { detail: { coverId: 'c1' } }));
         await flush();
         const removed = saves.mock.calls[0][0].detail.change;
-        expect([removed.type, removed.id, q(el, '.cover-sheet')]).toEqual(['removeRecord', 'c1', null]);
+        expect([removed.type, removed.id, q(el, 'c-kvell-room-popup')]).toEqual(['removeRecord', 'c1', null]);
         el.saved = { token: removed.token, ok: false, error: 'Salesforce did not answer' };
         await flush();
         expect(q(el, '[data-note="cover"]').textContent).toBe("Cover for Dov Test in Toddlers wasn't removed: Salesforce did not answer.");
         expect(q(el, '.home-ways')).toBe(null);
         await openSheet(el);
-        q(el, '.cover-sheet c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
+        placeIn(q(el, 'c-kvell-room-popup'), 't-cara');
         await flush();
         const added = saves.mock.calls[1][0].detail.change;
         go(el, 'rooms');
@@ -293,23 +294,23 @@ describe('Today\'s Assign cover on a phone', () => {
         expect(q(el, '[data-note="cover"]').textContent).toBe('');
     });
 
-    test('SHOW-70 SHOW-17 only on a phone, and only for today: on a wide screen, or for another day, Assign cover opens on Coverage as before', async () => {
+    test('SHOW-70 SHOW-17 only on a phone, and only for today: on a wide screen, or for another day, the room\'s pop-up opens over Coverage', async () => {
         mockWidth(false);
         const wide = await render();
         await flush();
         await openSheet(wide);
-        expect([q(wide, '.cover-sheet'), q(wide, 'c-kvell-heading').heading, q(wide, 'c-kvell-daily-view c-kvell-cover-panel') !== null]).toEqual([null, 'Coverage', true]);
+        expect([q(wide, 'c-kvell-heading').heading, q(wide, 'c-kvell-room-popup')?.sheet]).toEqual(['Coverage', false]);
         document.body.removeChild(wide);
         mockWidth(true);
         const phone = await render();
         await flush();
         q(phone, 'c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY, roomId: 'r-tod', start: '09:00', end: '11:00' } }));
         await flush();
-        expect([q(phone, '.cover-sheet'), q(phone, '.title').textContent]).toEqual([null, 'Coverage']);
+        expect([q(phone, 'c-kvell-room-popup')?.sheet, q(phone, '.title').textContent]).toEqual([false, 'Coverage']);
     });
 });
 
-describe('Today\'s Assign cover on a phone, marking a room fine', () => {
+describe('Today\'s room pop-up on a phone, marking a room fine', () => {
     test('ACT-60 SHOW-70 "It\'s fine: fewer children" in the phone sheet saves the mark for that day and closes the sheet', async () => {
         mockWidth(true);
         const el = await render();
@@ -318,13 +319,13 @@ describe('Today\'s Assign cover on a phone, marking a room fine', () => {
         await flush();
         const saved = jest.fn();
         el.addEventListener('save', saved);
-        const panel = q(el, '.cover-sheet c-kvell-cover-panel');
+        const panel = q(el, 'c-kvell-room-popup');
         panel.shadowRoot.querySelector('[data-action="mark-fine"]').click();
         await flush();
         panel.shadowRoot.querySelector('[data-action="save-fine"]').click();
         await flush();
         expect(saved.mock.calls.map((c) => c[0].detail.change)).toEqual([{ type: 'saveRecord', kind: 'override', record: { roomId: 'r-tod', date: MONDAY, start: '09:00', end: '11:00', note: '' } }]);
-        expect(q(el, '.cover-sheet')).toBe(null);
+        expect(q(el, 'c-kvell-room-popup')).toBe(null);
     });
 });
 

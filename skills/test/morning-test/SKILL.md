@@ -47,14 +47,18 @@ For each center it opens `?center=<key>` fresh and:
 2. **Records the absence** as the admin would after the call: Time off, Absences, Record
    absence, types the name until the teacher is among five matches, chooses them, picks Sick, Save.
 3. **Covers every short room.** It follows the way on the screen offers (the link after Save, then
-   "Next room under" after each cover). It chooses a teacher **only from what each row of the cover
-   panel says** (Kvell suggests no one, D23), in this order:
-   - on shift and not in a room for the whole stretch, and moving them leaves nothing short;
-   - partly on shift and partly not scheduled;
-   - someone whose break or planning time it takes;
+   "Next room under" on the board). The room's pop-up stays open after each cover and moves on to the
+   room's next short time (D191); once the room has none, it presses Close and takes "Next room under". In the room's pop-up, Search shows nobody until something is
+   typed (D187), so it types each vowel in turn to see who there is, then chooses **only from the one
+   fact each card says** (Kvell suggests no one, D23), in this order:
+   - free for the whole gap;
+   - in a room with one to spare;
+   - free or spare for part of the gap;
    - someone not scheduled (who must be phoned and asked);
-   - otherwise whoever's move does least harm.
-   Never someone absent or already in the room. Ties keep the panel's order: its groups by the facts (D98), alphabetical within each.
+   - someone whose break it takes;
+   - otherwise whoever's move leaves the fewest short.
+   Never someone absent, already in the room or double-booked. Ties keep the cards' A to Z order. It
+   types their name, chooses their card, then the gap.
 4. **Reviews and sends every drafted message** in To send: opens each one, uses Kvell's text when the
    day changed after an edit, then Send, or Copy the text and Mark as sent when it can't be emailed.
 5. **Prints the daily plan** from Today (the print dialog is stubbed) and saves what would print as

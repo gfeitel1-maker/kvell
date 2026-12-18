@@ -1,10 +1,10 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, clearPage } from 'kvell-test/testSupport';
+import { flush, clearPage, placeIn } from 'kvell-test/testSupport';
 
 // After a cover saves on Coverage: the same teacher for the room's other times under (the morning
-// test's friction 2), and what Assign cover is given to show how to reach each teacher.
+// test's friction 2), and what the room's pop-up is given to show a substitute's phone.
 
 const q = (el, s) => el.shadowRoot.querySelector(s);
 const all = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
@@ -34,12 +34,19 @@ function saves(el) {
     return sent;
 }
 
-/** Assign cover on Toddlers for the time given, with Cara chosen; returns the change sent. */
-async function chooseCara(el, sent, start, end) {
+/**
+ * The room's pop-up on Toddlers for the time given, with Cara placed; returns the change sent. The pop-up
+ * stays open once someone is placed (SHOW-209); `close` closes it, for what the board offers behind it.
+ */
+async function chooseCara(el, sent, start, end, close = true) {
     view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-tod', start, end } }));
     await flush();
-    q(el, 'c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
+    placeIn(q(el, 'c-kvell-room-popup'), 't-cara');
     await flush();
+    if (close) {
+        q(el, 'c-kvell-room-popup').dispatchEvent(new CustomEvent('close'));
+        await flush();
+    }
     return sent.at(-1);
 }
 
@@ -50,6 +57,28 @@ afterEach(() => {
 });
 
 describe('ACT-65 after a cover saves, the same teacher for the room\'s other times under', () => {
+    test('ACT-65 SHOW-209 SHOW-24 in the room\'s pop-up, still open: offered there, saved from there, focus kept in it', async () => {
+        const data = center(['09:00', '10:00'], ['11:00', '11:30'], ['15:00', '16:00']);
+        const el = await renderDay(data);
+        const sent = saves(el);
+        const first = await chooseCara(el, sent, '09:00', '10:00', false);
+        const popup = q(el, 'c-kvell-room-popup');
+        const inside = (s) => popup.shadowRoot.querySelector(s);
+        el.data = { ...data, covers: [cover('c1', '09:00', '10:00')] };
+        el.saved = { token: first.token, ok: true, error: null };
+        await flush();
+        expect(inside('.preview-idle').textContent).toBe('Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM.');
+        const here = () => [...popup.shadowRoot.querySelectorAll('.preview [data-action^="also"]')].map((b) => b.textContent);
+        expect(here()).toEqual(['Also cover Toddlers 11:00 AM to 11:30 AM with Cara Float', 'Also cover Toddlers 3:00 PM to 4:00 PM with Cara Float', 'Cover all 2 with Cara Float']);
+        inside('[data-action="also"][data-start="11:00"]').click();
+        await flush();
+        const again = sent.at(-1);
+        expect([again.type, again.cover.start, again.cover.end]).toEqual(['addCover', '11:00', '11:30']);
+        // Sent, so no longer offered; focus moves on to what is left, in the pop-up.
+        expect(here()).toEqual(['Also cover Toddlers 3:00 PM to 4:00 PM with Cara Float']);
+        expect(popup.shadowRoot.activeElement).toBe(inside('[data-action="also"][data-start="15:00"]'));
+    });
+
     test('ACT-65 offered only once the cover saved, for the times the facts show them free; one click saves it through the door like any cover', async () => {
         const data = center(['09:00', '10:00'], ['15:00', '16:00']);
         const el = await renderDay(data);
@@ -134,7 +163,7 @@ describe('ACT-65 after a cover saves, the same teacher for the room\'s other tim
         await flush();
         view(other).dispatchEvent(new CustomEvent('showcovers', { detail: { roomId: 'r-tod', start: '09:00', end: '10:00' } }));
         await flush();
-        q(other, 'c-kvell-cover-panel').dispatchEvent(new CustomEvent('remove', { detail: { coverId: 'c1' } }));
+        q(other, 'c-kvell-room-popup').dispatchEvent(new CustomEvent('remove', { detail: { coverId: 'c1' } }));
         await flush();
         other.data = { ...free };
         other.saved = { token: sentOther.at(-1).token, ok: true, error: null };
@@ -143,13 +172,13 @@ describe('ACT-65 after a cover saves, the same teacher for the room\'s other tim
     });
 });
 
-describe('SHOW-85 SHOW-88 what Assign cover is given', () => {
-    test('SHOW-85 Assign cover on the grid is given the teachers\' records, to show how to reach each one', async () => {
+describe('SHOW-206 what the room\'s pop-up is given', () => {
+    test('SHOW-206 the pop-up on the board is given the teachers\' records, for a substitute\'s phone, and is no phone sheet', async () => {
         const data = center(['09:00', '10:00']);
         const el = await renderDay(data);
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-tod', start: '09:00', end: '10:00' } }));
         await flush();
-        const panel = q(el, 'c-kvell-cover-panel');
+        const panel = q(el, 'c-kvell-room-popup');
         expect([panel.teachers, panel.sheet]).toEqual([data.teachers, false]);
     });
 });

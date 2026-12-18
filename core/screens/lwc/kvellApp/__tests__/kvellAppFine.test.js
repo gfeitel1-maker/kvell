@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, clearPage } from 'kvell-test/testSupport';
+import { flush, clearPage, pressEscape } from 'kvell-test/testSupport';
 
 // Every name here is invented (core/preview/testCenters). Ben is out 9 to 11, so Toddlers is 1 of 2;
 // Dana marked it fine 9:00 to 10:15 (D92).
@@ -31,18 +31,18 @@ async function onTheGrid(data) {
 }
 
 const view = (el) => el.shadowRoot.querySelector('c-kvell-daily-view');
-const panel = (el) => el.shadowRoot.querySelector('c-kvell-cover-panel');
+const panel = (el) => el.shadowRoot.querySelector('c-kvell-room-popup');
 const inPanel = (el, selector) => panel(el)?.shadowRoot.querySelector(selector) ?? null;
-/** What Assign cover says of the mark: its words, "It's fine" offered, or neither. */
+/** What the room's pop-up says of the mark: its words, "It's fine" offered, or neither. */
 const markShown = (el) => (inPanel(el, '[data-fine]') ? inPanel(el, '.fine-words').textContent.trim() : inPanel(el, '[data-action="mark-fine"]') ? 'offers It\'s fine' : 'neither');
-const escape = (el) => inPanel(el, 'section').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+const escape = () => pressEscape();
 
 afterEach(() => {
     clearPage();
 });
 
-describe('ACT-60 ACT-61 Assign cover shows the mark as the records have it now', () => {
-    test('ACT-61 a mark removed elsewhere is gone from Assign cover on the reload, and "It\'s fine" is offered again', async () => {
+describe('ACT-60 ACT-61 the room\'s pop-up shows the mark as the records have it now', () => {
+    test('ACT-61 a mark removed elsewhere is gone from the room\'s pop-up on the reload, and "It\'s fine" is offered again', async () => {
         const el = await onTheGrid(smallCenter({ absences: [benOut], overrides: [mark] }));
         view(el).shadowRoot.querySelector('button.seg[data-room-id="r-tod"][data-start="09:00"]').click();
         await flush();
@@ -52,7 +52,7 @@ describe('ACT-60 ACT-61 Assign cover shows the mark as the records have it now',
         expect(markShown(el)).toBe('offers It\'s fine');
     });
 
-    test('ACT-60 a mark made elsewhere shows in Assign cover on the reload, and "It\'s fine" is no longer offered', async () => {
+    test('ACT-60 a mark made elsewhere shows in the room\'s pop-up on the reload, and "It\'s fine" is no longer offered', async () => {
         const el = await onTheGrid(smallCenter({ absences: [benOut] }));
         view(el).shadowRoot.querySelector('button.seg[data-room-id="r-tod"][data-start="09:00"]').click();
         await flush();
@@ -62,7 +62,7 @@ describe('ACT-60 ACT-61 Assign cover shows the mark as the records have it now',
         expect(markShown(el)).toBe('Marked fine by Dana until 11:00 AM: fewer children.');
     });
 
-    test('ACT-60 ACT-61 opened by another screen asking to open the day at a stretch marked fine (the home\'s request), Assign cover shows the mark, never "It\'s fine" again', async () => {
+    test('ACT-60 ACT-61 opened by another screen asking to open the day at a stretch marked fine (the home\'s request), the room\'s pop-up shows the mark, never "It\'s fine" again', async () => {
         const el = await render(smallCenter({ absences: [benOut], overrides: [mark] }));
         el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-tod', start: '09:00', end: '10:15' } }));
         await flush();
@@ -71,7 +71,7 @@ describe('ACT-60 ACT-61 Assign cover shows the mark as the records have it now',
 });
 
 describe('ACT-60 SHOW-26 marks made elsewhere while the stretch is open', () => {
-    test('ACT-60 "It\'s fine" open with times typed, the stretch marked elsewhere: the form is gone on the reload, Escape closes Assign cover, and the times typed never come back', async () => {
+    test('ACT-60 "It\'s fine" open with times typed, the stretch marked elsewhere: the form is gone on the reload, Escape closes the room\'s pop-up, and the times typed never come back', async () => {
         const el = await onTheGrid(smallCenter({ absences: [benOut] }));
         view(el).shadowRoot.querySelector('button.seg[data-room-id="r-tod"][data-start="09:00"]').click();
         await flush();
@@ -94,7 +94,7 @@ describe('ACT-60 SHOW-26 marks made elsewhere while the stretch is open', () => 
         expect(panel(el) === null).toBe(true);
     });
 
-    test('SHOW-26 a mark made elsewhere over only part of the open stretch: Assign cover closes and focus goes to the title, as when its room is gone', async () => {
+    test('SHOW-26 a mark made elsewhere over only part of the open stretch: the room\'s pop-up closes and focus goes to the title, as when its room is gone', async () => {
         const el = await onTheGrid(smallCenter({ absences: [benOut] }));
         view(el).shadowRoot.querySelector('button.seg[data-room-id="r-tod"][data-start="09:00"]').click();
         await flush();
@@ -106,7 +106,7 @@ describe('ACT-60 SHOW-26 marks made elsewhere while the stretch is open', () => 
 });
 
 describe('SHOW-26 a marked stretch split by a cover made elsewhere', () => {
-    test('SHOW-26 a cover made elsewhere over part of an open marked stretch splits it between marked and unmarked times: Assign cover closes and focus goes to the title', async () => {
+    test('SHOW-26 a cover made elsewhere over part of an open marked stretch splits it between marked and unmarked times: the room\'s pop-up closes and focus goes to the title', async () => {
         const el = await onTheGrid(smallCenter({ absences: [benOut], overrides: [whole] }));
         view(el).shadowRoot.querySelector('button.seg[data-room-id="r-tod"][data-start="09:00"]').click();
         await flush();
@@ -118,7 +118,7 @@ describe('SHOW-26 a marked stretch split by a cover made elsewhere', () => {
 });
 
 describe('ACT-18 ACT-61 a Remove question left open after what it asks about is gone elsewhere', () => {
-    test('ACT-18 the cover removed elsewhere: Escape closes Assign cover at once', async () => {
+    test('ACT-18 the cover removed elsewhere: Escape closes the room\'s pop-up at once', async () => {
         const el = await onTheGrid(smallCenter({ absences: [benOut], covers: [caraIn] }));
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-tod', start: '09:00', end: '11:00' } }));
         await flush();
@@ -132,7 +132,7 @@ describe('ACT-18 ACT-61 a Remove question left open after what it asks about is 
         expect(panel(el) === null).toBe(true);
     });
 
-    test('ACT-61 the mark removed elsewhere: Escape closes Assign cover at once', async () => {
+    test('ACT-61 the mark removed elsewhere: Escape closes the room\'s pop-up at once', async () => {
         const el = await onTheGrid(smallCenter({ absences: [benOut], overrides: [mark] }));
         view(el).shadowRoot.querySelector('button.seg[data-room-id="r-tod"][data-start="09:00"]').click();
         await flush();

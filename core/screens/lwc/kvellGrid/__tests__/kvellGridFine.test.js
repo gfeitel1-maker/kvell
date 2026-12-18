@@ -26,7 +26,7 @@ describe('SHOW-60 a stretch marked fine is calm, with a small mark and words, ne
         expect(fine.actionable).toBe(false);
         expect(fine.title).toBe('Toddlers, 9:00 AM to 10:15 AM: 1 teacher, needs 2. Marked fine by Dana until 10:15 AM: fewer children.');
         expect(fine.title).not.toMatch(/covered/i);
-        expect(fine.ariaLabel).toBe(`${fine.title} Remove the mark, or assign cover.`);
+        expect(fine.ariaLabel).toBe(`${fine.title} Open the room.`);
         // A button, so the mark can be seen and removed (ACT-61), but never one of the rooms under.
         expect(fine.button).toBe(true);
         expect(fine.assign).toBe('false');
