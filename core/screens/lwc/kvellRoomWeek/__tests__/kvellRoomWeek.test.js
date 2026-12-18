@@ -293,7 +293,7 @@ describe("one room's week", () => {
         const under = segs(el, MONDAY).find((s) => marks(s).includes('kv-mark-under'));
         expect(under.tagName).toBe('BUTTON');
         expect(under.getAttribute('aria-label')).toBe(
-            'Toddlers, Mon, Dec 7, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. In the room: Ana Example. Absent: Ben Sample. Assign cover.'
+            'Toddlers, Mon, Dec 7, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. In the room: Ana Example. Absent: Ben Sample. Open the room.'
         );
         const handler = listen(el, 'openday');
         under.click();
@@ -329,7 +329,7 @@ describe("one room's week", () => {
         const stretch = segs(el, MONDAY).find((s) => s.dataset.start === '09:00');
         expect([stretch.tagName, marks(stretch)]).toEqual(['BUTTON', ['kv-mark-nolead']]);
         expect(stretch.getAttribute('aria-label')).toBe(
-            'Toddlers, Mon, Dec 7, 9:00 AM to 11:00 AM: 2 teachers, needs 2, no lead. In the room: Ben Sample, Cara Float (cover). Absent: Ana Example. Assign cover.'
+            'Toddlers, Mon, Dec 7, 9:00 AM to 11:00 AM: 2 teachers, needs 2, no lead. In the room: Ben Sample, Cara Float (cover). Absent: Ana Example. Open the room.'
         );
         const handler = listen(el, 'openday');
         stretch.click();
@@ -409,7 +409,7 @@ describe("one room's week", () => {
         expect($(el, '[data-action="back"]').textContent).toBe('All classes');
         expect($(el, '[data-facts]').textContent).toBe('Toddlers · 8 children · Rest 12:30 PM to 2:30 PM');
         const under = segs(el, MONDAY).find((s) => s.tagName === 'BUTTON');
-        expect(under.getAttribute('aria-label')).toBe('(no name), Mon, Dec 7, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. In the class: Ana Example. Day away: Ben Sample. Assign relief.');
+        expect(under.getAttribute('aria-label')).toBe('(no name), Mon, Dec 7, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. In the class: Ana Example. Day away: Ben Sample. Open the room.');
         expect(segs(el, '2026-12-09')[0].textContent.trim()).toBe('Day off');
         expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Not open on Wed, Dec 9.');
         expect(el.shadowRoot.textContent).not.toContain('Closed');

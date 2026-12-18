@@ -92,7 +92,7 @@ describe('SHOW-115 a short program stretch works as a room\'s', () => {
         const el = render(SATURDAY, { covers: [cover] });
         const seg = segs(el, 'p-gym').find((s) => s.dataset.start === '09:00');
         expect([...seg.querySelectorAll('.dot')].map((d) => d.className)).toEqual(['dot dot_there', 'dot']);
-        expect(seg.getAttribute('aria-label')).toMatch(/Assign cover, or see who is covering\.$/);
+        expect(seg.getAttribute('aria-label')).toMatch(/Open the room\.$/);
         const covered = render(SATURDAY, { covers: [cover, { ...cover, id: 'c2', teacherId: 't-ben' }] });
         const full = segs(covered, 'p-gym').find((s) => s.dataset.start === '09:00');
         expect([full.querySelector('.seg-label'), full.className.includes('kv-mark-ok')]).toEqual([null, true]);

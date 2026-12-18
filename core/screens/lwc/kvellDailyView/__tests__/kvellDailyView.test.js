@@ -85,7 +85,7 @@ describe('daily view', () => {
         const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const under = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-under'));
         expect([under.tagName, dots(under), under.style.top]).toEqual(['BUTTON', ['there', 'missing'], `${120 * 1.5}px`]);
-        expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. Assign cover.');
+        expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. Open the room.');
         expect(under.className).toContain('kv-target');
         expect(shared).toMatch(/\.kv-mark-under \{\s*background: repeating-linear-gradient/);
         const handler = jest.fn();
@@ -99,7 +99,7 @@ describe('daily view', () => {
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] }));
         const nolead = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-nolead'));
         expect([nolead.tagName, marks(nolead)]).toEqual(['BUTTON', ['kv-mark-nolead']]);
-        expect(nolead.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 10:00 AM: 2 teachers, needs 2, no lead. Assign cover.');
+        expect(nolead.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 10:00 AM: 2 teachers, needs 2, no lead. Open the room.');
         expect(shared).toMatch(/\.kv-mark-nolead \{\s*background: var\(--kv-blue-tint\);\s*border: 2px dashed/);
         const both = render(leadCenter({ absences: [absent('t-ana', '09:00', '10:00')] }));
         expect(marks(segs(both, 'r-tod').find((s) => s.tagName === 'BUTTON'))).toEqual(['kv-mark-under', 'kv-mark-nolead']);
@@ -236,7 +236,7 @@ describe('daily view', () => {
     test('SHOW-2 uses the center\'s own words (D48)', () => {
         const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }), { under: 'short', teacher: 'educator', teachers: 'educators', cover: 'swap' });
         const under = segs(el, 'r-tod').find((s) => s.tagName === 'BUTTON');
-        expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. Assign swap.');
+        expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. Open the room.');
     });
 
     test('the grid stretches to show anyone working outside opening hours (D39)', () => {
@@ -290,7 +290,7 @@ describe('daily view', () => {
 describe('ACT-18 a stretch with a cover in it can be chosen to see who is covering', () => {
     const cover = (id, teacherId, roomId, start, end) => ({ id, teacherId, roomId, date: MONDAY, start, end });
 
-    test('a calm stretch with a cover is a button that asks to see who is covering; one without stays a note', () => {
+    test('a calm stretch with a cover is a button that opens the room; one without stays a note', () => {
         const input = data({ covers: [cover('c1', 't-cara', 'r-tod', '13:00', '14:00')] });
         const el = render(input, { covering: 'subbing' });
         el.covers = input.covers;
@@ -299,7 +299,7 @@ describe('ACT-18 a stretch with a cover in it can be chosen to see who is coveri
             expect(el.covers).toEqual(input.covers);
             const covered = tod.find((s) => s.dataset.start === '13:00');
             expect([covered.tagName, covered.dataset.assign, covered.className.includes('kv-target')]).toEqual(['BUTTON', 'false', true]);
-            expect(covered.getAttribute('aria-label')).toBe('Toddlers, 1:00 PM to 2:00 PM: 3 teachers, needs 1. See who is subbing.');
+            expect(covered.getAttribute('aria-label')).toBe('Toddlers, 1:00 PM to 2:00 PM: 3 teachers, needs 1. Open the room.');
             expect(segs(el, 'r-pre').every((s) => s.tagName === 'LI')).toBe(true);
             const shown = jest.fn();
             const assign = jest.fn();
@@ -311,13 +311,13 @@ describe('ACT-18 a stretch with a cover in it can be chosen to see who is coveri
         });
     });
 
-    test('an under stretch with a cover in it still opens Assign cover, and says who is covering can be seen', () => {
+    test('an under stretch with a cover in it still opens the room', () => {
         const input = data({ absences: [absent('t-ben', '09:00', '11:00')], covers: [cover('c1', 't-ben', 'r-tod', '09:30', '10:00'), { id: 'bad', teacherId: 't-ben', roomId: 'r-tod', date: MONDAY }] });
         const el = render(input);
         el.covers = input.covers;
         return Promise.resolve().then(() => {
             const under = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-under'));
-            expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. Assign cover, or see who is covering.');
+            expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. Open the room.');
             const assign = jest.fn();
             el.addEventListener('assigncover', assign);
             under.click();
@@ -325,7 +325,7 @@ describe('ACT-18 a stretch with a cover in it can be chosen to see who is coveri
             el.covers = undefined;
             return Promise.resolve();
         }).then(() => {
-            expect(segs(el, 'r-tod').find((s) => s.dataset.start === '09:00').getAttribute('aria-label')).toMatch(/Assign cover\.$/);
+            expect(segs(el, 'r-tod').find((s) => s.dataset.start === '09:00').getAttribute('aria-label')).toMatch(/Open the room\.$/);
         });
     });
 });

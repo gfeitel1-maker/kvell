@@ -107,7 +107,7 @@ describe('SHOW-201 staffing shows only where it is a problem, as dots', () => {
         expect(dots(under)).toEqual(['there', 'missing']);
         // Seen only: the stretch's name says the count in words (SHOW-30).
         expect([under.querySelector('.seg-dots').getAttribute('aria-hidden'), under.getAttribute('aria-label')])
-            .toEqual(['true', 'Toddlers, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. Assign cover.']);
+            .toEqual(['true', 'Toddlers, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. Open the room.']);
         expect(own).toMatch(/\.dot \{[^}]*border-radius: 50%;\s*box-shadow: inset 0 0 0 2px var\(--kv-blue-deep\);/);
         expect(own).toMatch(/\.dot_there \{\s*background: var\(--kv-blue-deep\);/);
         // Calm stretches show nothing.

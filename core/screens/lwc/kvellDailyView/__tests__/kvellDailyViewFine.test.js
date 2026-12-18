@@ -33,7 +33,7 @@ describe('SHOW-60 SHOW-61 a stretch marked fine on the grid', () => {
         expect(fine.querySelector('.seg-label')).toBeNull();
         expect([fine.querySelector('svg'), fine.className.includes('seg_fine')]).toEqual([null, false]);
         expect(fine.title).toBe('Toddlers, 9:00 AM to 10:15 AM: 1 teacher, needs 2. Marked fine by Dana until 10:15 AM: fewer children.');
-        expect(fine.getAttribute('aria-label')).toBe(`${fine.title} Remove the mark, or assign cover.`);
+        expect(fine.getAttribute('aria-label')).toBe(`${fine.title} Open the room.`);
         expect([fine.dataset.fine, fine.dataset.assign]).toEqual(['true', 'false']);
     });
 
