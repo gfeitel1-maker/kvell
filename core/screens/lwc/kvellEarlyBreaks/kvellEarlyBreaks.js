@@ -19,7 +19,7 @@
  * @typedef {{ key: string, usualStart: TimeText, usualEnd: TimeText, people: { teacherId: Id, name: string, dayChange: DayChange | null }[] }} Line
  */
 import { LightningElement, api } from 'lwc';
-import { activeOn, blockAppliesOn, specialDaysOn, onRulesBack } from 'c/kvellRules';
+import { activeOn, blockAppliesOn, specialDaysOn, usualRoomBlocks, onRulesBack } from 'c/kvellRules';
 import { specialDayLine, nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
 import { plural, Plural } from 'c/kvellWords';
@@ -37,8 +37,23 @@ export function closesEarly(data, date) {
 }
 
 /**
+ * Who the early closure touches: everyone when the whole center closes early; when only chosen rooms
+ * do, the people whose usual day puts them in one of those rooms. Null is everyone.
+ * @param {Records | null | undefined} data
+ * @param {DateText} date
+ * @returns {Set<Id> | null}
+ */
+function touched(data, date) {
+    const days = closesEarly(data, date);
+    if (days.some((d) => !(d.roomIds ?? []).length)) return null;
+    const rooms = new Set(days.flatMap((d) => d.roomIds ?? []));
+    return new Set(usualRoomBlocks(/** @type {Records} */ (data), date).filter((b) => rooms.has(b.roomId)).map((b) => b.teacherId));
+}
+
+/**
  * The day's usual breaks, one line per usual time, earliest first; each line's people A to Z, with the
  * one-day change already saved for their break, if any. Planning time isn't a break (D198 says breaks).
+ * For an early closure of chosen rooms only, only the people in those rooms that day.
  * @param {Records | null | undefined} data
  * @param {DateText} date
  * @returns {Line[]}
@@ -46,8 +61,9 @@ export function closesEarly(data, date) {
 export function breakLines(data, date) {
     /** @type {Map<string, Line>} */
     const lines = new Map();
+    const who = touched(data, date);
     for (const t of data?.teachers ?? []) {
-        if (!activeOn(t, date)) continue;
+        if (!activeOn(t, date) || (who && !who.has(t.id))) continue;
         const blocks = /** @type {UsualBlock[]} */ (data?.usualBlocks ?? []).filter((b) => b.teacherId === t.id && b.kind === 'break' && blockAppliesOn(b, date) && !checkTimes(b.start, b.end));
         for (const b of blocks) {
             const key = `${b.start}-${b.end}`;

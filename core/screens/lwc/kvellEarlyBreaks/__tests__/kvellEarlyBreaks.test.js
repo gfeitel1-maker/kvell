@@ -209,4 +209,17 @@ describe('breaks on a day that closes early (D198, D201)', () => {
         expect(line.getAttribute('aria-labelledby')).toBe(line.querySelector('.early-who').id);
         expect(field(el, '12:30-13:00', 'start').getAttribute('aria-describedby')).toBeNull();
     });
+
+    test('SHOW-293 an early closure of chosen rooms lists only the people in those rooms that day', async () => {
+        const data = center();
+        data.center.specialDays = [{ ...EARLY, label: 'Toddlers trip', roomIds: ['r-tod'] }];
+        data.rooms = data.rooms.map((r) => ({ ...r }));
+        // Cara works in Pre-K that Tuesday, so her break isn't touched by the Toddlers closing early.
+        data.usualBlocks = [...data.usualBlocks, { id: 'c0', teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 2, start: '08:00', end: '16:00' }];
+        const el = render(data);
+        await flush();
+        expect($(el, '.early-day').textContent).toBe('Toddlers trip: Toddlers closes at 1:00 PM');
+        await openForm(el);
+        expect($$(el, '.early-who').map((p) => p.textContent)).toEqual(['Usually 12:30 PM to 1:00 PM: Ana Example and Ben Sample']);
+    });
 });
