@@ -803,9 +803,10 @@ fn nap_window(work: &Work, place_id: &Value) -> Option<(i32, i32)> {
 }
 
 /// R41 (D187, D23): who could go in to a place for a gap, as plain facts, for every active teacher of any
-/// role in name order (R35), nobody left out: `can` when, for at least 15 minutes of the gap, they are
-/// not absent, not on a break or planning time, not already counted in this place, and either on shift
-/// in no place, not scheduled, or in another place that stays at its need without them then; `gives`
+/// role in name order (R35), nobody left out: `can` when, for at least 15 minutes of the gap in all (or
+/// all of a shorter gap), they are not absent, not on a break or planning time, not already counted in
+/// this place, and either on shift in no place, not scheduled, or in another place that keeps its need
+/// without them then, and its lead when the center requires one (R13a); `gives`
 /// those times, joined; `whole` when that is all of the gap. `group` is by role alone (substitutes and
 /// floaters, the teachers, admins) and `fact` the one plain fact the pop-up says of them. Nothing is
 /// ranked or scored. A stretch the rules refuse throws a CoverRefused naming why, as coverOptions does.
@@ -832,8 +833,9 @@ pub fn could_go_in(
         let teacher = &work.ctx.teachers[t];
         let mut slots = Vec::with_capacity(to.saturating_sub(from));
         // For a place they are in: the place, how many it has to spare (or is short) and whether it naps then.
-        let mut spare: Option<(Value, f64, bool, bool)> = None; // (place, least spare, all at nap, any not at nap)
-        let mut short: Option<(Value, f64)> = None;
+        // Kept for each place they are in during the gap, so the one said is judged on its own times only.
+        let mut spares: Vec<(Value, f64, bool)> = Vec::new(); // (place, least spare, all at nap)
+        let mut shorts: Vec<(Value, f64)> = Vec::new(); // (place, most short)
         let mut only_lead: Option<Value> = None;
         let mut unknown: Option<Value> = None;
         let lead = is_lead(&teacher.rec);
@@ -855,7 +857,7 @@ pub fn could_go_in(
                         }
                         Some((r, need)) => {
                             let left = f64::from(r.present[i] - 1);
-                            // R33: the only lead leaving a room that needs one leaves it without a lead (an effect, D36).
+                            // R13a (R33 for special programs): the only lead leaving a room that needs one leaves it without a lead (an effect, D36).
                             let last_lead = work.ctx.lead_required
                                 && r.entry.is_none()
                                 && lead
@@ -869,28 +871,19 @@ pub fn could_go_in(
                                 let napping = nap_window(&work, &r.id)
                                     .is_some_and(|(a, b)| minute >= a && minute < b);
                                 let extra = (f64::from(r.present[i]) - need).floor();
-                                match &mut spare {
-                                    Some(s) if s.0.same(&r.id) => {
+                                match spares.iter_mut().find(|s| s.0.same(&r.id)) {
+                                    Some(s) => {
                                         s.1 = s.1.min(extra);
                                         s.2 = s.2 && napping;
-                                        s.3 = s.3 || !napping;
                                     }
-                                    // Moved to another place with less to spare: that place is the one said.
-                                    Some(s) if extra < s.1 => {
-                                        *s = (r.id.clone(), extra, napping, !napping)
-                                    }
-                                    Some(_) => {}
-                                    None => spare = Some((r.id.clone(), extra, napping, !napping)),
+                                    None => spares.push((r.id.clone(), extra, napping)),
                                 }
                                 Slot::Spare
                             } else {
                                 let by = need - left;
-                                match &mut short {
-                                    Some(s) if s.0.same(&r.id) => s.1 = s.1.max(by),
-                                    // Moved to another place left shorter: that place is the one said.
-                                    Some(s) if by > s.1 => *s = (r.id.clone(), by),
-                                    Some(_) => {}
-                                    None => short = Some((r.id.clone(), by)),
+                                match shorts.iter_mut().find(|s| s.0.same(&r.id)) {
+                                    Some(s) => s.1 = s.1.max(by),
+                                    None => shorts.push((r.id.clone(), by)),
                                 }
                                 Slot::Short
                             }
@@ -900,6 +893,14 @@ pub fn could_go_in(
             };
             slots.push(slot);
         }
+        // Moving between places in the gap, the one said is the one with least to spare, or left
+        // shortest; the first of them on a tie.
+        let spare = spares
+            .into_iter()
+            .reduce(|a, b| if b.1 < a.1 { b } else { a });
+        let short = shorts
+            .into_iter()
+            .reduce(|a, b| if b.1 > a.1 { b } else { a });
         let given = slots.iter().filter(|s| s.gives()).count() as i32 * SLOT_MINUTES;
         // A gap shorter than the least is enough when all of it is given.
         let least = COULD_GO_IN_MINUTES.min(slots.len() as i32 * SLOT_MINUTES);
@@ -928,7 +929,7 @@ pub fn could_go_in(
         let all = |k: Slot| !slots.is_empty() && slots.iter().all(|s| *s == k);
         let mut fact = Vec::new();
         let kind = if can {
-            if let Some((room, extra, at_nap, _)) = &spare {
+            if let Some((room, extra, at_nap)) = &spare {
                 fact.push(("roomId", room.clone()));
                 fact.push(("spare", Value::Number(*extra)));
                 fact.push(("nap", Value::Bool(*at_nap)));
