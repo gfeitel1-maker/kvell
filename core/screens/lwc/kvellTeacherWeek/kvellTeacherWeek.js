@@ -89,7 +89,7 @@ const SNAP_MINUTES = 5;
  * @typedef {{ date?: string, placeId?: string, times?: string }} AssignErrors each of Assign as cover's fields' refusal, in words
  * @typedef {{ teacher: string, room: string, on: string, start: TimeText, end: TimeText }} RemovePending a cover being removed, for its words
  * @typedef {{ teacher: string, absent: string, on: string }} TakeOutPending a stand-in being taken out, for its words
- * @typedef {{ id: Id, question: string, segKey: string, date: DateText, label: string, button: string,
+ * @typedef {{ id: Id, question: string, closeLabel: string, segKey: string, date: DateText, label: string, button: string,
  *   takeOut?: Cover, pending: RemovePending & Partial<TakeOutPending> | TakeOutPending & Partial<RemovePending> }} Removing
  *   the cover whose Remove (or Take out) is being asked about (kvellAskFirst)
  * @typedef {{ what: 'move', done: string, failed: string }
@@ -525,6 +525,7 @@ export default class KvellTeacherWeek extends LightningElement {
             label: `${what}, ${day}`,
             question: `${what}, ${day}, ${spoken(b.start, b.end)}`,
             moveLabel: `Move ${what}, ${day}`,
+            closeLabel: `Close ${what}, ${day}`,
             copyLabel: `Copy ${what}, ${day}`,
             form: form && {
                 ...form,

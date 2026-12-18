@@ -148,7 +148,7 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
   special days, any admin may change or remove any program or program day (ACCESS-37).
 - **Message wording is one object for both kinds** (D116, DATA-38). The wording of Kvell's own drafts
   is a record of kind Change, Update or Back, made the first time the center changes it and removed by
-  "Back to Kvell's wording"; with none, Kvell's own wording in `kvellMessages` is used. A ready-made
+  "Use Kvell's wording"; with none, Kvell's own wording in `kvellMessages` is used. A ready-made
   message is a record of kind Own. Fill-in fields are written in the text itself, in braces
   (`{First name}`), so the text reads as the teacher will read it; a ready-made message's own fields
   are listed one per line. Like special days, the records are the center's: any admin may change or

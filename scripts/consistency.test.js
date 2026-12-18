@@ -44,6 +44,56 @@ function buttons(html) {
     }));
 }
 
+/** A screen's own code: every .js file in its folder, run or not. */
+const codeOf = (dir) =>
+    fs
+        .readdirSync(path.join(lwc, dir))
+        .filter((f) => f.endsWith('.js'))
+        .map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8'))
+        .join('\n');
+
+/** The body of a method or getter (`name(` or `get name(`) in some code, its braces counted; '' when none. */
+function bodyOf(code, name, getter = false) {
+    const m = new RegExp(`\\n\\s+${getter ? 'get ' : ''}${name}\\([^)]*\\)\\s*\\{`).exec(code);
+    if (!m) return '';
+    let depth = 0;
+    for (let i = m.index + m[0].length - 1; i < code.length; i += 1) {
+        if (code[i] === '{') depth += 1;
+        if (code[i] === '}') depth -= 1;
+        if (depth === 0) return code.slice(m.index, i + 1);
+    }
+    return '';
+}
+
+/**
+ * The classes a button set by code can have ({name} or {row.name}): the strings in its getter, or in the
+ * property its code builds (`name: …` up to the line's end). null when the code can't be found.
+ */
+function classesSetBy(code, binding) {
+    const name = binding.replace(/[{}]/g, '').split('.').pop();
+    const source = bodyOf(code, name, true) || [...code.matchAll(new RegExp(`\\b${name}:([^\\n]*)`, 'g'))].map((m) => m[1]).join('\n');
+    if (!source) return null;
+    const names = source.match(/\bkv-[\w-]+/g);
+    return names ? names.join(' ') : null;
+}
+
+/** The opening tag of the innermost element still open at a place in some markup (counting opening and closing tags). */
+function openAt(html, at) {
+    const open = [];
+    for (const t of html.slice(0, at).matchAll(/<(\/?)(div|header|section|span|li|template)\b[^>]*>/g)) {
+        if (t[1]) open.pop();
+        else if (!t[0].endsWith('/>')) open.push(t[0]);
+    }
+    return open[open.length - 1] ?? '';
+}
+
+/** A button's classes, those its code sets included (every one it may have, run together). */
+function classesIn(dir, b) {
+    if (!b.className.startsWith('{')) return b.className.split(/\s+/);
+    const set = classesSetBy(codeOf(dir), b.className);
+    return set === null ? null : set.split(/[\s$]+/);
+}
+
 const classes = (b) => b.className.split(/\s+/);
 const solid = (b) => classes(b).includes('kv-button') && !['kv-button_secondary', 'kv-button_text'].some((c) => classes(b).includes(c));
 
@@ -179,4 +229,65 @@ test.each(['kvellRoomWeek', 'kvellTeacherWeek'])('SHOW-186 %s holds its head in 
     );
     // Nothing of the week's moving is left outside the card.
     expect(html.replace(head.body, '').includes('data-nav=')).toBe(false);
+});
+
+/** A handler's body with the bodies of the methods it calls on `this`, one step down. */
+function handlerWithCalls(code, name) {
+    const own = bodyOf(code, name);
+    return [own, ...[...own.matchAll(/this\.(\w+)\(/g)].map((m) => bodyOf(code, m[1]))].join('\n');
+}
+
+test('SHOW-181 every question box as its code draws it: classes set by code small, Keep puts focus back on what asked, Escape answers as Keep', () => {
+    const wrong = [];
+    for (const { dir, html } of screens) {
+        const code = codeOf(dir);
+        for (const box of elements(html, /<(?:div|span|section)\b[^>]*\bclass="[^"]*\bkv-ask\b[^"]*"[^>]*>/g)) {
+            if (NOT_QUESTIONS.some((n) => n.test(box.open))) continue;
+            const inside = buttons(box.body);
+            if (!inside.length) continue;
+            const where = `${dir}.html:${box.line}`;
+            for (const b of inside) {
+                const set = classesIn(dir, b);
+                if (set === null) wrong.push(`${where}: "${b.text}" has classes its code sets where this check can't find them (${b.className})`);
+                else if (!set.includes('kv-button_small')) wrong.push(`${where}: "${b.text}" isn't small (${b.className})`);
+            }
+            const keep = inside.find((b) => b.text === 'Keep');
+            const onKeep = keep && (/\bonclick=\{(\w+)\}/.exec(keep.attrs) ?? [])[1];
+            if (!onKeep || !/focus/i.test(handlerWithCalls(code, onKeep))) wrong.push(`${where}: Keep (${onKeep ?? 'no handler'}) doesn't put focus back`);
+            if (!/\bonkeydown=/.test(box.open) && !/'Escape'/.test(code)) wrong.push(`${where}: nothing answers Escape`);
+        }
+    }
+    expect(wrong).toEqual([]);
+});
+
+test('SHOW-179 an action card\'s buttons as its code draws them: classes set by code never small or text buttons', () => {
+    const wrong = [];
+    for (const { dir, html } of screens) {
+        for (const card of elements(html, /<div\b[^>]*\bclass="[^"]*\bkv-side-actions\b[^"]*"[^>]*>/g)) {
+            const inner = card.body.slice(card.open.length, card.body.lastIndexOf('</div>'));
+            for (const b of buttons(inner.replace(/<div\b[\s\S]*?<\/div>/g, '')).filter((x) => x.className.startsWith('{'))) {
+                const set = classesIn(dir, b);
+                if (set === null) wrong.push(`${dir}.html:${card.line}: "${b.text}" has classes its code sets where this check can't find them (${b.className})`);
+                else if (!set.includes('kv-button') || set.some((c) => ['kv-button_small', 'kv-button_text'].includes(c))) wrong.push(`${dir}.html:${card.line}: "${b.text}" can be drawn "${set.join(' ')}"`);
+            }
+        }
+    }
+    expect(wrong).toEqual([]);
+});
+
+test('SHOW-180 every Close: in its panel\'s head row beside its title, named for a screen reader with what it closes, and Escape does the same', () => {
+    const wrong = [];
+    for (const { dir, html } of screens) {
+        const code = codeOf(dir);
+        for (const m of html.matchAll(/<button\b([^>]*)>\s*Close\s*<\/button>/g)) {
+            const where = `${dir}.html:${html.slice(0, m.index).split('\n').length}`;
+            const label = /\baria-label=(?:"([^"]*)"|\{([^}]*)\})/.exec(m[1]) ?? [];
+            if (!label[0] || (label[1] !== undefined && !/^Close ./.test(label[1]))) wrong.push(`${where}: Close isn't named with what it closes`);
+            // Its place: the head row holding the title (kv-panel-head, kv-list-head or a screen's own head row).
+            const opened = openAt(html, m.index);
+            if (!/class="[^"]*\b(?:kv-panel-head|kv-list-head|[\w-]*head)\b/.test(opened)) wrong.push(`${where}: Close isn't in its panel's head row (it is in ${opened || 'nothing'})`);
+            if (!/'Escape'/.test(code)) wrong.push(`${where}: nothing answers Escape`);
+        }
+    }
+    expect(wrong).toEqual([]);
 });

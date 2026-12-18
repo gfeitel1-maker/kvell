@@ -76,10 +76,13 @@
                     </div>
                 </template>
                 <template lwc:else>
-                    <p>{menuView.question}</p>
+                    <!-- SHOW-180: the small Close at the top right, beside what it is about, named with it. -->
+                    <div class="kv-panel-head">
+                        <p>{menuView.question}</p>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="menu-close" aria-label={menuView.closeLabel} onclick={closeMenu}>Close</button>
+                    </div>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="block-move" aria-label={menuView.moveLabel} onclick={chooseMode}>Move…</button>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="block-copy" aria-label={menuView.copyLabel} onclick={chooseMode}>Copy…</button>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="menu-close" onclick={closeMenu}>Close</button>
                 </template>
             </div>
             <!-- Assign as cover (TEACH-21): the day, the place and the times, with the facts for them; nobody else is named or suggested (D23). -->

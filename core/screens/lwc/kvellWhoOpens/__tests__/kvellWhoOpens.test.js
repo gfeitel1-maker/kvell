@@ -134,3 +134,26 @@ describe('SETUP-101 a refusal is said there in Kvell\'s words, the choice put ba
         expect(shown(el).status).toBe('Saved.');
     });
 });
+
+describe('SHOW-181 SETUP-102 opening to every Kvell admin is asked in the shared question box', () => {
+    const choose = async (el, value) => {
+        const radio = $(el, `input[value="${value}"]`);
+        radio.checked = true;
+        radio.dispatchEvent(new CustomEvent('change'));
+        await flush();
+    };
+
+    test('named by its question, outside the status line, its yes taking focus; Keep and Escape put focus back on the choice still made, sending nothing', async () => {
+        const { el, sent } = render();
+        await flush();
+        for (const answer of ['keep', 'escape']) {
+            await choose(el, 'everyone');
+            const box = $(el, '.kv-ask');
+            expect([box.getAttribute('aria-label'), box.closest('[role="status"]'), el.shadowRoot.activeElement]).toEqual(['Open to every Kvell admin?', null, $(el, '[data-action="open-to-everyone"]')]);
+            if (answer === 'keep') $(el, '[data-action="keep-limited"]').click();
+            else box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            await flush();
+            expect([$(el, '.kv-ask'), el.shadowRoot.activeElement, sent.length]).toEqual([null, $(el, 'input[value="chosen"]'), 0]);
+        }
+    });
+});
