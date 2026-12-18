@@ -5,6 +5,7 @@ import { word, Word, aWord, count, plural } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
 import { longDate, monthDay } from 'c/kvellDateTime';
 import { placeName, coverPlaceId } from 'c/coveragePlaces';
+import { nameList } from 'c/kvellCalendarRules';
 
 /**
  * A change in plain words, for the history, Undo, a refusal and the notice of changes made
@@ -348,7 +349,7 @@ export function describeChange(change, data) {
     if (change.how === 'shiftSwitch' || change.how === 'shiftSwitchRemoved') {
         // R46 (D203): a shift switch, each person's hours for one day, as one change.
         const names = Array.isArray(change.names) ? change.names.map(String) : [];
-        const who = names.length ? names.join(names.length === 2 ? ' and ' : ', ') : 'people';
+        const who = names.length ? nameList(names) : 'people';
         return change.how === 'shiftSwitch'
             ? { label: `Switched hours${onDay(change.date)}: ${who}`, area: 'Schedules', action: 'Changed' }
             : { label: `Put back the hours ${who} switched${onDay(change.date)}`, area: 'Schedules', action: 'Removed' };

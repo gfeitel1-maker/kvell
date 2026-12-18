@@ -209,6 +209,8 @@ describe('TEACH-70 R46 hours switched for one day, on a teacher\'s week', () => 
         const row = $(el, '.day-change');
         expect(row.querySelector('.kv-row-what').textContent).toBe('Mon, Dec 7: hours 10:00 AM to 2:00 PM, switched with Ben Sample (usually 8:00 AM to 12:00 PM). Put back on Coverage.');
         expect(row.querySelector('button')).toBeNull();
+        // A day gone by is said only.
+        expect($(render(center({ dayChanges }), TUESDAY), '.day-change .kv-row-what').textContent).toBe('Mon, Dec 7: hours 10:00 AM to 2:00 PM, switched with Ben Sample (usually 8:00 AM to 12:00 PM).');
         // Her break moved with her hours, to 12:00; it is the switch's, so it opens no one-day menu.
         expect($(el, '[data-day-change-id="h1"]')).toBeNull();
         const stale = render(center({ dayChanges: [{ ...dayChanges[0], usualStart: '07:00' }] }));

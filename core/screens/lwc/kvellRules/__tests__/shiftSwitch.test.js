@@ -1,5 +1,5 @@
 // R46 (D203): a shift switch gives each person new hours for the day. Every name is invented.
-import { planDay, usualHours } from 'kvell-test/testRules';
+import { planDay, usualHours, usualRoomBlocks } from 'kvell-test/testRules';
 import { smallCenter, MONDAY, NEXT_MONDAY } from 'kvell-test/testCenters';
 
 // Ana opens in Toddlers, 7:00 to 3:00 with a break at 11:00; Dov closes in Pre-K, 10:00 to 6:00 with a break at 1:00.
@@ -59,6 +59,20 @@ describe('R46 a shift switch: each person\'s hours set for the day', () => {
         expect(day(shorter, 't-ana')).toEqual([['07:00', '11:00', 'r-tod'], ['11:00', '11:30', 'break'], ['11:30', '12:00', 'r-tod']]);
         const longer = planDay(center([hours('h1', 't-ana', ['07:00', '15:00'], ['07:00', '17:00'])]), MONDAY);
         expect(day(longer, 't-ana').at(-1)).toEqual(['11:30', '17:00', 'r-tod']);
+    });
+
+    test('R46 a day that ends on a break still runs on in the last room; the day\'s rooms read with the switched hours', () => {
+        const data = center([hours('h1', 't-ana', ['07:00', '15:30'], ['07:00', '17:00'])]);
+        data.usualBlocks.push({ id: 'a3', teacherId: 't-ana', kind: 'break', weekday: 1, start: '15:00', end: '15:30' });
+        expect(day(planDay(data, MONDAY), 't-ana').slice(-2)).toEqual([['15:00', '15:30', 'break'], ['15:30', '17:00', 'r-tod']]);
+        const rooms = usualRoomBlocks(center(whole), MONDAY).filter((b) => b.teacherId === 't-ana' || b.teacherId === 't-dov');
+        expect(rooms.map((b) => [b.teacherId, b.roomId, b.start, b.end])).toEqual([['t-ana', 'r-tod', '10:00', '18:00'], ['t-dov', 'r-pre', '07:00', '15:00']]);
+    });
+
+    test('R46 a second set of hours for one person that day changes nothing and is flagged', () => {
+        const plan = planDay(center([...whole, hours('h3', 't-ana', ['07:00', '15:00'], ['08:00', '16:00'])]), MONDAY);
+        expect(plan.problems).toEqual(expect.arrayContaining([expect.objectContaining({ rule: 'R46', kind: 'duplicate', recordId: 'h3', teacherId: 't-ana' })]));
+        expect(day(plan, 't-ana')[0]).toEqual(['10:00', '14:00', 'r-tod']);
     });
 
     test('R46 usual hours no longer theirs, or times that can\'t be used, change nothing and are flagged', () => {

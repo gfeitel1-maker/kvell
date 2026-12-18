@@ -87,6 +87,32 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         expect(some.ok && some.changes.map(hoursOf)).toEqual([['t-ana', '07:00', '16:00'], ['t-dov', '11:00', '18:00']]);
     });
 
+    test('SHOW-297 the history names the people whose hours change, three said with "and"; a switch whose times can\'t be read can still be put back', async () => {
+        const three = { type: 'saveRecords', how: 'shiftSwitch', date: MONDAY, names: ['Ana Example', 'Ben Sample', 'Dov Test'], changes: [{ type: 'removeRecord', kind: 'dayChange', id: 'h1' }] };
+        expect(describeChange(three, center()).label).toBe('Switched hours on Mon, Dec 7: Ana Example, Ben Sample and Dov Test');
+        const el = render();
+        const saved = listen(el, 'save');
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        await pick(el, 0, 't-ana');
+        await pick(el, 1, 't-dov');
+        // Dov keeps his usual hours: only Ana's change, and only she is named.
+        const dov = $(el, 'input[data-switch-field="start"][data-row="1"]');
+        dov.value = '10:00';
+        dov.dispatchEvent(new CustomEvent('change'));
+        const dovEnd = $(el, 'input[data-switch-field="end"][data-row="1"]');
+        dovEnd.value = '18:00';
+        dovEnd.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        $(el, '[data-action="switch-save"]').click();
+        await flush();
+        expect(changes(saved)[0].names).toEqual(['Ana Example']);
+        clearPage();
+        const odd = render(center([{ id: 'h9', teacherId: 't-ana', date: MONDAY, kind: 'hours', switchKey: 'k9', usualStart: '07:00', usualEnd: '15:00', start: '10:00', end: null }]));
+        expect($(odd, '.switch-made span').textContent).toBe('Hours switched for this day: Ana Example (times that can\'t be read).');
+        expect($(odd, '[data-action="switch-back"]')).not.toBeNull();
+    });
+
     test('SHOW-297 refused in words: fewer than two, someone twice, bad times, someone already switched; nothing changed', () => {
         const plan = (picks, data = center()) => switchPlan(data, MONDAY, picks, 'k');
         expect(plan([{ teacherId: 't-ana', start: '10:00', end: '18:00' }]).why).toBe('Choose two or three people.');

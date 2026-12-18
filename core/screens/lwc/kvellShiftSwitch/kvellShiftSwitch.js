@@ -70,7 +70,7 @@ export function switchesOn(data, date) {
     /** @type {Map<string, Switch>} */
     const by = new Map();
     for (const c of /** @type {DayChange[]} */ (data?.dayChanges ?? [])) {
-        if (c.kind !== 'hours' || c.date !== date || checkTimes(c.start ?? '', c.end ?? '')) continue;
+        if (c.kind !== 'hours' || c.date !== date) continue;
         const key = c.switchKey || `record:${c.id}`;
         if (!by.has(key)) by.set(key, { key, people: [] });
         /** @type {Switch} */ (by.get(key)).people.push({ teacherId: c.teacherId, name: nameOf(data, c.teacherId), change: c });
@@ -222,7 +222,8 @@ export default class KvellShiftSwitch extends LightningElement {
     get switches() {
         return switchesOn(this.data, this.date).map((s) => ({
             key: s.key,
-            line: `Hours switched for this day: ${nameList(s.people.map((p) => `${p.name} ${spoken(/** @type {TimeText} */ (p.change.start), /** @type {TimeText} */ (p.change.end))}`))}.`,
+            // A record whose times can't be read is still listed, so it can be put back.
+            line: `Hours switched for this day: ${nameList(s.people.map((p) => `${p.name} ${p.change.start && p.change.end && !checkTimes(p.change.start, p.change.end) ? spoken(p.change.start, p.change.end) : '(times that can\'t be read)'}`))}.`,
             backLabel: `Put back the hours of ${nameList(s.people.map((p) => p.name))}`
         }));
     }
@@ -325,7 +326,8 @@ export default class KvellShiftSwitch extends LightningElement {
             this.focusNext = first !== undefined ? `[data-switch-field="start"][data-row="${first}"]` : '[data-switch-field="who"]';
             return;
         }
-        const names = picks.map((p) => nameOf(this.data, p.teacherId));
+        // Named in the history: the people whose hours change, as Put back names them.
+        const names = planned.changes.map((c) => nameOf(this.data, /** @type {{ record: { teacherId: Id } }} */ (c).record.teacherId));
         const out = track(this.saves, { type: 'saveRecords', how: 'shiftSwitch', date: this.date, names, changes: planned.changes }, {}, 'shift-switch');
         this.saves = out.saves;
         this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));

@@ -1452,7 +1452,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
                 const others = (data.dayChanges ?? []).filter((x) => x.kind === 'hours' && x.switchKey && x.switchKey === d.switchKey && x.id !== d.id)
                     .map((x) => (data.teachers ?? []).find((t) => t.id === x.teacherId)?.name?.trim() || 'someone');
                 const usual = d.usualStart && d.usualEnd ? ` (usually ${spoken(d.usualStart, d.usualEnd)})` : '';
-                const text = `${shortDate(d.date, today)}: hours ${d.start && d.end ? spoken(d.start, d.end) : ''}${others.length ? `, switched with ${nameList(others)}` : ''}${usual}. Put back on Coverage.`;
+                const text = `${shortDate(d.date, today)}: hours ${d.start && d.end ? spoken(d.start, d.end) : ''}${others.length ? `, switched with ${nameList(others)}` : ''}${usual}.${d.date >= today ? ' Put back on Coverage.' : ''}`;
                 return { id: d.id, key: d.id, text, button: '', label: text, canAct: false };
             }
             const away = word(d.kind === 'planning' ? 'planning' : 'break', words);
