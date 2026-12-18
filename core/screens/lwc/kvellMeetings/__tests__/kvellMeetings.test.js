@@ -294,4 +294,33 @@ describe('SETUP-184 a weekly meeting in certain weeks (R44, R45)', () => {
         expect(meetingChanges(form, [held[0]], MONDAY).map((c) => c.record.weeks ?? null)).toEqual([null, []]);
         expect(meetingError({ ...form, weeks: 'none' })).toBe('Tick at least one week.');
     });
+
+    test('SETUP-184 a week the cycle no longer has is dropped when the meeting opens; with none left, none is ticked, to choose', async () => {
+        const held = (weeks) => STAFF.map((m) => (m.repeats === 'weekly' ? { ...m, weeks } : m));
+        const el = renderCycled(held([1, 3]), 2);
+        const saves = listen(el, 'save');
+        await flush();
+        $(el, '.meeting-row').click();
+        await flush();
+        expect($$(el, '[data-meeting-field="week"]').map((i) => i.checked)).toEqual([true, false]);
+        $(el, '[data-action="meeting-save"]').click();
+        await flush();
+        expect(changes(saves)[0].changes.filter((c) => c.record?.teacherId).map((c) => c.record.weeks)).toEqual([[1], [1]]);
+        clearPage();
+        const gone = renderCycled(held([3]), 2);
+        await flush();
+        $(gone, '.meeting-row').click();
+        await flush();
+        expect($$(gone, '[data-meeting-field="week"]').map((i) => i.checked)).toEqual([false, false]);
+        $(gone, '[data-action="meeting-save"]').click();
+        await flush();
+        expect($(gone, '[role="alert"]').textContent).toBe('Tick at least one week.');
+        clearPage();
+        // While the center repeats every week, the meeting opens as every week.
+        const every = renderCycled(held([3]), 1);
+        await flush();
+        $(every, '.meeting-row').click();
+        await flush();
+        expect($(every, '[data-meeting-weeks]')).toBeNull();
+    });
 });

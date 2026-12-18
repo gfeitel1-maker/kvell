@@ -401,6 +401,19 @@ export default class KvellMeetings extends LightningElement {
         this.focusNext = '[data-meeting-field="name"]';
     }
 
+    /**
+     * R45: a meeting's weeks as the form holds them: only the weeks the cycle has, so a week it no longer
+     * has (the cycle shortened) is never kept hidden; none left is none ticked, for the admin to choose.
+     * While the center repeats every week no ticks are shown, and the meeting is every week.
+     * @param {number[]} weeks
+     * @returns {string}
+     */
+    formWeeks(weeks) {
+        if (this.cycle <= 1) return '';
+        const kept = weeks.filter((w) => w <= this.cycle);
+        return weeks.length && !kept.length ? 'none' : kept.join(',');
+    }
+
     /** @param {{ currentTarget: { dataset: { key: string } } }} event */
     open(event) {
         const g = meetingGroups(this.data, this.today).find((x) => x.key === event.currentTarget.dataset.key);
@@ -412,7 +425,7 @@ export default class KvellMeetings extends LightningElement {
         this.form = {
             key: g.key.startsWith('record:') ? newKey() : g.key, name: g.name, when: g.repeats === 'dates' ? 'day' : 'week',
             date: g.dates[0] ?? this.today, dates: g.dates.length > 1 ? g.dates : [], weekday: g.weekday ? WEEKDAYS[g.weekday - 1] : 'Monday', start: g.start, end: g.end,
-            people: g.records.map((m) => m.teacherId), weeks: g.weeks.join(',')
+            people: g.records.map((m) => m.teacherId), weeks: this.formWeeks(g.weeks)
         };
         this.focusNext = '[data-meeting-field="name"]';
     }
