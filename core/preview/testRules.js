@@ -20,6 +20,7 @@ export {
     standInFor,
     nextOpenDay,
     usualDay,
+    usualHours,
     usualRoomBlocks,
     teachersAsOf,
     problemSubjects,

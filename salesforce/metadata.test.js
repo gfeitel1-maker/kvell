@@ -407,7 +407,7 @@ describe('Salesforce files', () => {
         const field = (name) => change.fields.find((x) => x.file === `${name}.field-meta.xml`).doc;
         expect(['type', 'referenceTo'].map((k) => text(field('Teacher__c'), k))).toEqual(['MasterDetail', 'Kvell_Teacher__c']);
         expect([text(field('Date__c'), 'type'), text(field('Date__c'), 'required')]).toEqual(['Date', 'true']);
-        expect([...field('Kind__c').getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Break', 'Planning']);
+        expect([...field('Kind__c').getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Break', 'Planning', 'Hours']);
         for (const name of ['Usual_Start_Time__c', 'Usual_End_Time__c', 'Start_Time__c', 'End_Time__c']) expect([name, text(field(name), 'type'), text(field(name), 'required')]).toEqual([name, 'Time', 'false']);
         expect(change.rules.map((r) => r.file).sort()).toEqual(['End_After_Start', 'On_Five_Minutes', 'Times_Both_Or_Neither', 'Usual_Or_Times'].map((n) => `${n}.validationRule-meta.xml`));
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')].find((p) => text(p, 'object') === 'Kvell_Day_Change__c');
@@ -427,6 +427,16 @@ describe('Salesforce files', () => {
         const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
         expect(apex('KvellController')).toMatch(/Weeks__c[^;]*FROM Kvell_Meeting__c/);
         expect(apex('KvellFile')).toMatch(/'Kvell_Meeting__c', '[^']*Weeks__c/);
+    });
+
+    test('DATA-51 R46 a day change of kind Hours joins a shift switch\'s people by a key of up to 40 characters', () => {
+        const change = objects.find((o) => o.api === 'Kvell_Day_Change__c');
+        const key = change.fields.find((x) => x.file === 'Switch_Key__c.field-meta.xml').doc;
+        expect(['type', 'length', 'required'].map((k) => text(key, k))).toEqual(['Text', '40', 'false']);
+        const perms = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === 'Kvell_Day_Change__c.Switch_Key__c');
+        expect(['readable', 'editable'].map((k) => text(perms, k))).toEqual(['true', 'true']);
+        const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
+        expect(apex('KvellController')).toMatch(/Switch_Key__c[^;]*FROM Kvell_Day_Change__c/);
     });
 
     test('DATA-49 R44 a meeting is one record a person, hanging off its teacher, with its name, key, repeat and times', () => {

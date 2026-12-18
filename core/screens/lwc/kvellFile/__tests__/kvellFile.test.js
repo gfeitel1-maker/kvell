@@ -734,6 +734,23 @@ describe('FILE-16 R45 a Kvell file carries a meeting\'s weeks', () => {
     });
 });
 
+describe('FILE-15 R46 a Kvell file carries hours switched for one day', () => {
+    test('FILE-15 DATA-51 the Hours kind and the switch key go in the file and come back', async () => {
+        const data = everything();
+        data.dayChanges = [{ id: 'h1', teacherId: 't-ana', date: '2026-12-07', kind: 'hours', switchKey: 's1', usualStart: '07:00', usualEnd: '15:00', start: '10:00', end: '18:00' }];
+        const { file } = await saved(data);
+        expect(file.records.dayChanges[0]).toMatchObject({ kind: 'hours', switchKey: 's1', start: '10:00', end: '18:00' });
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        expect(door.records.dayChanges[0]).toMatchObject({ Kind__c: 'Hours', Switch_Key__c: 's1' });
+        // A key longer than Salesforce holds is refused with the file.
+        const bad = copy(file);
+        bad.records.dayChanges[0].switchKey = 'k'.repeat(41);
+        expect(() => readFile(JSON.stringify(bad))).toThrow();
+    });
+});
+
 describe('FILE-13 R44 a Kvell file carries the meetings', () => {
     test('FILE-13 DATA-49 a meeting goes in the file naming its person in the file, its key kept, and comes back so', async () => {
         const data = everything();

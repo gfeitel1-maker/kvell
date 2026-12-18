@@ -198,3 +198,24 @@ describe('a break or planning time changed for one day only', () => {
         expect($(none, '[data-day-changes]')).toBeNull();
     });
 });
+
+describe('TEACH-70 R46 hours switched for one day, on a teacher\'s week', () => {
+    test('TEACH-70 listed with whom, put back on Coverage; the break the switch moved is not opened here; a stale switch is said', () => {
+        const dayChanges = [
+            { id: 'h1', teacherId: 't-ana', date: MONDAY, kind: 'hours', switchKey: 'k1', usualStart: '08:00', usualEnd: '12:00', start: '10:00', end: '14:00' },
+            { id: 'h2', teacherId: 't-ben', date: MONDAY, kind: 'hours', switchKey: 'k1', usualStart: '07:00', usualEnd: '18:00', start: '08:00', end: '18:00' }
+        ];
+        const el = render(center({ dayChanges }));
+        const row = $(el, '.day-change');
+        expect(row.querySelector('.kv-row-what').textContent).toBe('Mon, Dec 7: hours 10:00 AM to 2:00 PM, switched with Ben Sample (usually 8:00 AM to 12:00 PM). Put back on Coverage.');
+        expect(row.querySelector('button')).toBeNull();
+        // A day gone by is said only.
+        expect($(render(center({ dayChanges }), TUESDAY), '.day-change .kv-row-what').textContent).toBe('Mon, Dec 7: hours 10:00 AM to 2:00 PM, switched with Ben Sample (usually 8:00 AM to 12:00 PM).');
+        // Her break moved with her hours, to 12:00; it is the switch's, so it opens no one-day menu.
+        expect($(el, '[data-day-change-id="h1"]')).toBeNull();
+        const stale = render(center({ dayChanges: [{ ...dayChanges[0], usualStart: '07:00' }] }));
+        expect([...stale.shadowRoot.querySelectorAll('.day-problems li')].map((li) => li.textContent)).toContain(
+            'Their hours switched for this day no longer match their usual schedule, so the switch doesn\'t count. Put it back on Coverage, then switch again.'
+        );
+    });
+});

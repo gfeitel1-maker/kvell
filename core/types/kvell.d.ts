@@ -243,9 +243,12 @@ export interface DayChange {
     id: Id;
     teacherId: Id;
     date: DateText;
-    /** 'break' or 'planning'. */
+    /** 'break' or 'planning'; 'hours', the teacher's hours for the day (a shift switch, R46, D203). */
     kind: string;
-    /** The usual times of the break or planning time it moves or skips; none for one added for the day (D198). */
+    /** R46: the key the people of one shift switch share; none for a break or planning change. */
+    switchKey?: string | null;
+    /** The usual times of the break or planning time it moves or skips (for hours, the teacher's usual hours that
+     * day); none for one added for the day (D198). */
     usualStart?: TimeText | null;
     usualEnd?: TimeText | null;
     /** Both blank: the block it names is skipped that day. */

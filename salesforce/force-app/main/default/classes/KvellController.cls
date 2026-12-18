@@ -97,7 +97,7 @@ public with sharing class KvellController {
         ]);
         // A teacher's break or planning time changed for one date (D195, R43, DATA-48), in range.
         result.put('dayChanges', [
-            SELECT Id, Teacher__c, Date__c, Kind__c, Usual_Start_Time__c, Usual_End_Time__c, Start_Time__c, End_Time__c FROM Kvell_Day_Change__c
+            SELECT Id, Teacher__c, Date__c, Kind__c, Usual_Start_Time__c, Usual_End_Time__c, Start_Time__c, End_Time__c, Switch_Key__c FROM Kvell_Day_Change__c
             WHERE Teacher__r.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         // Rooms the admin marked fine for a time (D92, R20), with who marked them and when.

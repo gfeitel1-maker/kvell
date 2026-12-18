@@ -45,5 +45,6 @@ module.exports = Object.freeze([
     'couldGoIn',
     'groupCouldGoIn',
     'weekOfCycle',
-    'cycleWeeks'
+    'cycleWeeks',
+    'usualHours'
 ]);
