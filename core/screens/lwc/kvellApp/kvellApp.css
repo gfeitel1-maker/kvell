@@ -356,13 +356,13 @@
 }
 
 .day-status {
-    margin: 0;
     font-size: var(--kv-text-sm);
     color: var(--kv-ink);
 }
 
-.day-status:empty {
-    display: none;
+/* At 900px and narrower, said alone (a refusal) it keeps the line's inset. */
+.saved-line .day-status {
+    margin-left: var(--kv-space-4);
 }
 
 .day-ways > .kv-link {

@@ -1128,6 +1128,29 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
     };
     const q = (el, s) => el.shadowRoot.querySelector(s);
 
+    test('D200 wider than 900px the same ways sit in the bar\'s saved line after Undo, once', async () => {
+        const before = window.matchMedia;
+        window.matchMedia = jest.fn((query) => ({ matches: !query.includes('900px'), addEventListener: jest.fn(), removeEventListener: jest.fn() }));
+        try {
+            const data = under();
+            const el = await renderDay(data);
+            const host = testHost(el, data);
+            await choose(el, 't-cara');
+            await host.settle();
+            const heading = q(el, '.coverage-head c-kvell-heading');
+            expect([
+                heading.ways,
+                heading.shadowRoot.querySelector('.line').className,
+                el.shadowRoot.querySelectorAll('[data-action="to-send"]').length,
+                Boolean(q(el, '.coverage-head [slot="ways"] [data-action="to-send"]')),
+                q(el, '.saved-line'),
+                q(el, '.coverage-head [slot="ways"] .day-status').textContent
+            ]).toEqual([true, 'line', 1, true, null, 'A message to Cara Float is ready to send.']);
+        } finally {
+            window.matchMedia = before;
+        }
+    });
+
     test('a message waiting in To send is said, with a link there, and the next room under opens from the line', async () => {
         const data = under();
         const el = await renderDay(data);

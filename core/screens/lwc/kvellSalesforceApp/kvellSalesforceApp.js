@@ -98,7 +98,7 @@ export default class KvellSalesforceApp extends LightningElement {
     /** @type {Set<Id>} */
     known = new Set(); // history entries this tab made or has already been told about
     /** @type {{ label: string } | null} */
-    undoable = null; // what Undo would take back next: { label }, for the frame
+    undoable = null; // what Undo would take back next: { label, entryId }, for the frame
     /** @type {{ text: string } | null} */
     notice = null; // changes made elsewhere that just arrived: { text }
     /** @type {History | null} */
