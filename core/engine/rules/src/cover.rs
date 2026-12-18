@@ -677,7 +677,7 @@ pub const STAND_IN_ORDER: [&str; 6] = ["elsewhere", "absent", "here", "away", "o
 fn group_kind(status: &Value) -> &'static str {
     match status.as_str() {
         Some("onShift") => "free",
-        Some("break" | "planning") => "away",
+        Some("break" | "planning" | "meeting") => "away",
         Some("notScheduled") => "off",
         Some("inThisRoom") => "here",
         Some("absent") => "absent",
@@ -764,6 +764,8 @@ const COULD_GO_IN_MINUTES: i32 = 15;
 #[derive(Clone, Copy, PartialEq)]
 enum Slot {
     Absent,
+    /// R44: in a meeting.
+    Meeting,
     Here,
     Away,
     Free,
@@ -845,6 +847,7 @@ pub fn could_go_in(
             let slot = match place.kind {
                 WhereKind::Absent => Slot::Absent,
                 WhereKind::Break | WhereKind::Planning => Slot::Away,
+                WhereKind::Meeting => Slot::Meeting,
                 WhereKind::OnShift => Slot::Free,
                 WhereKind::None => Slot::Off,
                 WhereKind::Conflict => Slot::DoubleBooked,
@@ -951,6 +954,8 @@ pub fn could_go_in(
         } else if let Some(room) = &only_lead {
             fact.push(("roomId", room.clone()));
             "onlyLead"
+        } else if has(Slot::Meeting) {
+            "meeting"
         } else if has(Slot::Away) {
             "break"
         } else if has(Slot::Absent) {

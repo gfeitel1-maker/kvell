@@ -1,0 +1,58 @@
+@import 'c/kvellStyles';
+
+/* Meetings (SETUP-182): a card on the Calendar laid out as the special programs' card, its form inside it. */
+.meetings {
+    display: grid;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.meeting-list {
+    display: grid;
+}
+
+.meeting-row {
+    width: 100%;
+    text-align: left;
+}
+
+.meeting-form {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
+    border-top: 1px solid var(--kv-line);
+}
+
+.meeting-when,
+.meeting-people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2) var(--kv-space-3);
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.meeting-when legend,
+.meeting-people legend {
+    width: 100%;
+    margin-bottom: var(--kv-space-1);
+}
+
+.meeting-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--kv-space-2);
+}
+
+.meeting-dates {
+    margin: 0;
+}
+
+.meeting-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+}

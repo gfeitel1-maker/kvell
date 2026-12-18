@@ -41,7 +41,8 @@ const LISTS = {
     Kvell_Daily_Count__c: 'dailyCounts', Kvell_Teacher__c: 'teachers', Kvell_Usual_Block__c: 'usualBlocks', Kvell_Absence__c: 'absences',
     Kvell_Cover__c: 'covers', Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms', Kvell_Request__c: 'requests',
     Kvell_Message__c: 'messages', Kvell_Override__c: 'overrides', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays',
-    Kvell_Message_Template__c: 'messageTemplates', Kvell_Calendar_Event__c: 'calendarEvents', Kvell_Day_Change__c: 'dayChanges'
+    Kvell_Message_Template__c: 'messageTemplates', Kvell_Calendar_Event__c: 'calendarEvents', Kvell_Day_Change__c: 'dayChanges',
+    Kvell_Meeting__c: 'meetings'
 };
 const DATED = ['absences', 'covers', 'overrides', 'dayChanges']; // read only in the dates asked for (covers: also a new year's month, DATA-43)
 const FIRST_DAY_COVERS = 31; // DATA-43: a new school year's covers are read from its first day to this many days after

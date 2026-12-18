@@ -23,7 +23,7 @@ import { isEmail, lengthOf } from 'c/kvellFieldErrors';
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * A file is typed only as far as readFile checks it (a file that isn't Kvell's may hold anything):
- * @typedef {'ageGroups' | 'rooms' | 'teachers' | 'requests' | 'usualBlocks' | 'absences' | 'programs' | 'programDays' | 'covers' | 'specialDays' | 'overrides' | 'messages' | 'messageTemplates' | 'calendarEvents' | 'dayChanges'} ListName
+ * @typedef {'ageGroups' | 'rooms' | 'teachers' | 'requests' | 'usualBlocks' | 'absences' | 'programs' | 'programDays' | 'covers' | 'specialDays' | 'overrides' | 'messages' | 'messageTemplates' | 'calendarEvents' | 'dayChanges' | 'meetings'} ListName
  *   a list of records in a file (LISTS)
  * @typedef {'centers' | 'roomAgeGroups' | 'specialDayRooms' | 'changes' | Exclude<ListName, 'specialDays'> | 'specialDays'} ReadName
  *   a list Salesforce is asked for (READ)
@@ -82,7 +82,7 @@ const REASON_MAX = 80; // an absence's reason (Reason__c), and so each of the ce
  */
 const READ = [
     'centers', 'ageGroups', 'rooms', 'roomAgeGroups', 'teachers', 'requests', 'usualBlocks', 'absences', 'programs', 'programDays',
-    'covers', 'specialDays', 'specialDayRooms', 'overrides', 'messages', 'messageTemplates', 'calendarEvents', 'dayChanges', 'changes'
+    'covers', 'specialDays', 'specialDayRooms', 'overrides', 'messages', 'messageTemplates', 'calendarEvents', 'dayChanges', 'meetings', 'changes'
 ];
 
 /**
@@ -108,7 +108,9 @@ export const LISTS = [
     // SETUP-155 (D158): a file saved before Kvell kept these has none, and opens as one with none.
     { list: 'calendarEvents', kind: 'calendarEvent', refs: {}, named: 'An event of the school calendar', since: true },
     // R43 (D195): a file saved before Kvell kept one-day changes to breaks has none.
-    { list: 'dayChanges', kind: 'dayChange', refs: { teacherId: 'teachers' }, named: "A change to one day's break", since: true }
+    { list: 'dayChanges', kind: 'dayChange', refs: { teacherId: 'teachers' }, named: "A change to one day's break", since: true },
+    // R44 (D195): a file saved before Kvell kept meetings has none.
+    { list: 'meetings', kind: 'meeting', refs: { teacherId: 'teachers' }, named: 'Someone in a meeting', since: true }
 ];
 
 /** Who made or sent a record, and when, is the vendor's to record as it is saved: kept in the file, not brought in (FILE-7). */
@@ -172,6 +174,7 @@ export const FIELD_LIMITS = (() => {
         },
         messageTemplates: { name: NAME, kind: choice(['change', 'update', 'back', 'own']), subject: text(255), body: LONG, fields: { kind: 'texts', max: 1000 } },
         calendarEvents: { name: NAME, key: text(255), first: DATE, last: DATE, eventPrint: text(20), datesPrint: text(20) },
+        meetings: { name: text(80), key: text(40), weekday: { kind: 'weekday' }, start: TIME, end: TIME, effectiveFrom: DATE, effectiveUntil: DATE, repeats: choice(['weekly', 'dates']), dates: { kind: 'dates', max: 32768 } },
         dayChanges: { date: DATE, kind: choice(['break', 'planning']), usualStart: TIME, usualEnd: TIME, start: TIME, end: TIME }
     };
 })();
@@ -346,6 +349,16 @@ export const SALESFORCE_RULES = {
         rules: { End_After_Start: (r) => notAfter(r.start, r.end), On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end) }
     },
     messages: { needs: ['teacherId', 'status'] },
+    meetings: {
+        needs: ['teacherId', 'name', 'key', 'start', 'end'],
+        rules: {
+            Dates_Needed: (r) => r.repeats === 'dates' && emptyAsSaved(r.dates),
+            End_After_Start: (r) => notAfter(r.start, r.end),
+            On_Five_Minutes: (r) => offFive(r.start) || offFive(r.end),
+            Until_After_From: (r) => !emptyAsSaved(r.effectiveFrom) && !emptyAsSaved(r.effectiveUntil) && String(r.effectiveUntil) < String(r.effectiveFrom),
+            Weekday_Needed: (r) => r.repeats !== 'dates' && emptyAsSaved(r.weekday)
+        }
+    },
     dayChanges: {
         needs: ['teacherId', 'date', 'kind'],
         rules: {

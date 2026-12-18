@@ -2,7 +2,7 @@
 /** @import { Id, TimeText, DateText, Records, DayPlan, PlannedPlace, PlannedTeacher, Segment, Stretch, CouldGoIn, CoverOption, Override, Frozen } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, aWord } from 'c/kvellWords';
 import { couldGoIn, coverFor, compareNames, blockAppliesOn } from 'c/kvellRules';
 import { toMinutes, toTime, clock, checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
@@ -136,6 +136,10 @@ export function factText(option, placeName, words, spareSaid, phone = '') {
             break;
         case 'onlyLead':
             said = `${room}'s only lead`;
+            break;
+        case 'meeting':
+            // R44: in a meeting then, so not free to go in.
+            said = `In ${aWord('meeting', words)}`;
             break;
         case 'break':
             said = 'On a break then';
@@ -392,8 +396,10 @@ export default class KvellRoomPopup extends LightningElement {
                         return [{ key: `${t.teacherId}-${s.start}`, className: `bar ${covering ? 'bar_cover' : 'bar_here'}`, style: this.at(s.start, s.end), label: covering ? Word('covering', this.words) : '', title: `${name(t.teacherId)}, ${when}: ${covering ? word('covering', this.words) : 'here'}` }];
                     }
                     if (!home) return [];
-                    if (s.place === 'absent' || s.place === 'break' || s.place === 'planning') {
-                        const what = s.place === 'absent' ? 'absent' : s.place === 'break' ? word('break', this.words) : word('planning', this.words);
+                    if (s.place === 'absent' || s.place === 'break' || s.place === 'planning' || s.place === 'meeting') {
+                        // R44: a meeting is named for itself, as on their week.
+                        const meeting = s.place === 'meeting' ? (this.data?.meetings ?? []).find((m) => m.id === s.meetingId)?.name?.trim() || word('meeting', this.words) : '';
+                        const what = s.place === 'absent' ? 'absent' : s.place === 'break' ? word('break', this.words) : s.place === 'planning' ? word('planning', this.words) : meeting;
                         return [{ key: `${t.teacherId}-${s.start}`, className: `bar bar_away${s.place === 'absent' ? ' bar_absent' : ''}`, style: this.at(s.start, s.end), label: what, title: `${name(t.teacherId)}, ${when}: ${what}` }];
                     }
                     if (s.roomId) return [{ key: `${t.teacherId}-${s.start}`, className: 'bar bar_away', style: this.at(s.start, s.end), label: this.placeName(s.roomId), title: `${name(t.teacherId)}, ${when}: in ${this.placeName(s.roomId)}` }];

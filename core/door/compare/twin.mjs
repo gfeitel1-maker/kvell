@@ -240,7 +240,7 @@ const PLAIN = {
     Kvell_Teacher__c: 'teachers', Kvell_Room__c: 'rooms', Kvell_Age_Group__c: 'ageGroups', Kvell_Absence__c: 'absences', Kvell_Usual_Block__c: 'usualBlocks',
     Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms', Kvell_Room_Age_Group__c: 'roomAgeGroups', Kvell_Override__c: 'overrides', Kvell_Request__c: 'requests',
     Kvell_Message__c: 'messages', Kvell_Daily_Count__c: 'dailyCounts', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays', Kvell_Message_Template__c: 'messageTemplates',
-    Kvell_Calendar_Event__c: 'calendarEvents', Kvell_Center__c: 'centers', Kvell_Cover__c: 'covers', Kvell_Day_Change__c: 'dayChanges'
+    Kvell_Calendar_Event__c: 'calendarEvents', Kvell_Center__c: 'centers', Kvell_Cover__c: 'covers', Kvell_Day_Change__c: 'dayChanges', Kvell_Meeting__c: 'meetings'
 };
 const REMOVED_WITH_OTHERS = []; // none since B3
 // The text fields an admin edits, by kind of record (their objects' field files), and what they are set to.

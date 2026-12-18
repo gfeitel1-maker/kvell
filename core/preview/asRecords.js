@@ -12,7 +12,7 @@ import { toRecordFields } from 'c/kvellRecords';
 const LISTS = {
     ageGroups: 'ageGroup', teachers: 'teacher', usualBlocks: 'usualBlock', absences: 'absence', covers: 'cover',
     programs: 'program', programDays: 'programDay', requests: 'request', messages: 'message', overrides: 'override', messageTemplates: 'messageTemplate',
-    calendarEvents: 'calendarEvent', dayChanges: 'dayChange'
+    calendarEvents: 'calendarEvent', dayChanges: 'dayChange', meetings: 'meeting'
 };
 
 const fieldsOf = (kind, record) => {

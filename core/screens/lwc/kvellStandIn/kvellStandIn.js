@@ -300,7 +300,9 @@ export default class KvellStandIn extends LightningElement {
             ]
             : [{ prefix: '', lead: '', options: shown }];
         return sections.flatMap((section) => groupStandInOptions(section.options).map((g, i) => ({ ...g, key: `${section.prefix}${g.key}`, lead: i === 0 ? section.lead : '' }))).map((g) => {
-            const heading = this.groupWords(g.key.replace(/^part-/, ''));
+            // R44: someone in a meeting then is with those away, and the heading says so.
+            const meeting = g.options.some((o) => o.facts.some((f) => f.status === 'meeting'));
+            const heading = this.groupWords(g.key.replace(/^part-/, ''), meeting);
             const n = g.options.length;
             // SHOW-164: a big group starts closed, with its count; finding someone opens every group.
             const big = n > OPEN_UP_TO;
@@ -328,11 +330,12 @@ export default class KvellStandIn extends LightningElement {
     /**
      * The groups' headings; "Already in Ana Example's room then" for the absent teacher's own rooms.
      * @param {string} key
+     * @param {boolean} [meeting] someone in the group is in a meeting then
      * @returns {string}
      */
-    groupWords(key) {
+    groupWords(key, meeting = false) {
         // Keys come from the rules' COVER_GROUPS, each with a heading in kvellWhere's groupHeading (the cast).
-        if (key !== 'here') return /** @type {string} */ (groupHeading(key, this.words, word('room', this.words)));
+        if (key !== 'here') return /** @type {string} */ (groupHeading(key, this.words, word('room', this.words), meeting));
         const places = new Set(this.worked.pieces.map((p) => p.programId || p.roomId));
         return `Already in ${this.absentName}'s ${word(places.size > 1 ? 'rooms' : 'room', this.words)} then`;
     }

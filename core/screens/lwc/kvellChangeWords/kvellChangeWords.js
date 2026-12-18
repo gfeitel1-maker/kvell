@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { Records, Id, DateText, TimeText } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
-import { word, aWord, count, plural } from 'c/kvellWords';
+import { word, Word, aWord, count, plural } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
 import { longDate } from 'c/kvellDateTime';
 import { placeName, coverPlaceId } from 'c/coveragePlaces';
@@ -27,7 +27,7 @@ import { placeName, coverPlaceId } from 'c/coveragePlaces';
  * @typedef {{ type?: string, kind: string, id?: Id, record?: Fields, from?: From }} Part one saveRecord or removeRecord (recordName is also asked of a bare { kind })
  * @typedef {{ type?: string, changes?: Change[], how?: string, kind?: string, id?: Id, record?: Fields, from?: From, cover?: Fields, standIn?: Fields,
  *   teacherId?: Id, standsInFor?: Id, date?: DateText, ids?: Id[], add?: { id: Id, name: string }, remove?: { id: Id, name: string }, everyone?: boolean,
- *   written?: boolean, name?: unknown, teacherIds?: Id[], startDate?: DateText, dayChanges?: Change[] }} Change a change from a screen, in the screens' words
+ *   written?: boolean, name?: unknown, teacherIds?: Id[], startDate?: DateText, dayChanges?: Change[], people?: number }} Change a change from a screen, in the screens' words
  * @typedef {{ label: string, area: string, action: string }} Described a change as the history and Undo name it
  * @typedef {{ byId?: Id, by?: string | null, area: string, action: string }} Entry a history entry (`by` null when the door or Salesforce has no name)
  */
@@ -36,13 +36,13 @@ import { placeName, coverPlaceId } from 'c/coveragePlaces';
 const AREAS = {
     cover: 'Covers', absence: 'Absences', usualBlock: 'Schedules', room: 'Rooms', ageGroup: 'Rooms', dailyCount: 'Rooms',
     teacher: 'Teachers', center: 'Setup', specialDay: 'Setup', request: 'Requests', message: 'Messages', override: 'Rooms',
-    program: 'Setup', programDay: 'Setup', messageTemplate: 'Messages', calendarEvent: 'Setup', dayChange: 'Schedules'
+    program: 'Setup', programDay: 'Setup', messageTemplate: 'Messages', calendarEvent: 'Setup', dayChange: 'Schedules', meeting: 'Setup'
 };
 /** @type {Record<string, string>} */
 const HELD = {
     ageGroup: 'ageGroups', room: 'rooms', teacher: 'teachers', usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', request: 'requests',
     message: 'messages', dailyCount: 'dailyCounts', override: 'overrides', program: 'programs', programDay: 'programDays',
-    messageTemplate: 'messageTemplates', calendarEvent: 'calendarEvents', dayChange: 'dayChanges'
+    messageTemplate: 'messageTemplates', calendarEvent: 'calendarEvents', dayChange: 'dayChanges', meeting: 'meetings'
 };
 
 /**
@@ -161,6 +161,9 @@ export function recordName(part, data) {
             return `the fine mark on ${nameOf(data?.rooms, r.roomId)}`;
         case 'dayChange':
             return `${teacher}'s ${awayWord(r.kind, words)}${onDay(r.date)}`;
+        case 'meeting':
+            // R44: "Ana Example in Staff meeting".
+            return `${teacher} in ${r.name?.trim() || aWord('meeting', words)}`;
         case 'center':
             return "the center's settings";
         case 'messageTemplate':
@@ -335,6 +338,14 @@ export function describeChange(change, data) {
         const people = new Set(parts.map((p) => heldRecord(p, data).teacherId).filter(Boolean));
         const n = people.size;
         return { label: `Changed ${plural('break', words)}${onDay(change.date)} only, for ${n === 1 ? '1 person' : `${n} people`}`, area: 'Schedules', action: 'Changed' };
+    }
+    if (change.how === 'meetingAdded' || change.how === 'meetingChanged' || change.how === 'meetingRemoved') {
+        // R44 (D195): one meeting, one record a person, as one change.
+        const name = String(change.name ?? '').trim() || Word('meeting', words);
+        const n = Number(change.people) || 0;
+        const who = n === 1 ? '1 person' : `${n} people`;
+        if (change.how === 'meetingRemoved') return { label: `Removed "${name}"`, area: 'Setup', action: 'Removed' };
+        return { label: `${change.how === 'meetingAdded' ? 'Added' : 'Changed'} "${name}", for ${who}`, area: 'Setup', action: change.how === 'meetingAdded' ? 'Added' : 'Changed' };
     }
     if (change.how === 'notReturning') {
         // SETUP-110 (D153): "Not returning from Tuesday, September 1: Ana Example and Ben Example".

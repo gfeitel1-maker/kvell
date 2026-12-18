@@ -1,0 +1,48 @@
+import { toCenterData, toDoorSteps, toRecordFields } from 'c/kvellRecords';
+import { recordName } from 'c/kvellChangeWords';
+import { planDay } from 'kvell-test/testRules';
+
+// Invented records: Ana in the Monday staff meeting (D195, R44).
+const MONDAY = '2026-12-07';
+const DATA = {
+    center: { specialDays: [] },
+    words: {},
+    rooms: [{ id: 'r1', name: 'Infants 3' }],
+    teachers: [{ id: 't1', name: 'Ana Example' }],
+    meetings: [{ id: 'm1', teacherId: 't1', name: 'Staff meeting', key: 'k1', repeats: 'weekly', weekday: 1, dates: [], start: '13:00', end: '14:00' }]
+};
+
+describe('DATA-49 a meeting, read and written', () => {
+    test('DATA-49 a meeting record becomes the rules\' shape, its key and name kept', () => {
+        const data = toCenterData({
+            meetings: [
+                { Id: 'm1', Teacher__c: 't1', Label__c: 'Staff meeting', Meeting_Key__c: 'k1', Repeats__c: 'Every Week', Weekday__c: 'Monday', Start_Time__c: '13:00:00.000Z', End_Time__c: '14:00:00.000Z' },
+                { Id: 'm2', Teacher__c: 't1', Label__c: 'Training', Meeting_Key__c: 'k2', Repeats__c: 'On Chosen Dates', Dates__c: '2026-12-09,2026-12-10', Start_Time__c: '10:00:00.000Z', End_Time__c: '11:00:00.000Z' }
+            ]
+        });
+        expect(data.meetings[0]).toMatchObject({ id: 'm1', teacherId: 't1', name: 'Staff meeting', key: 'k1', repeats: 'weekly', weekday: 1, start: '13:00', end: '14:00' });
+        expect(data.meetings[1]).toMatchObject({ repeats: 'dates', dates: ['2026-12-09', '2026-12-10'] });
+        expect(toCenterData({}).meetings).toEqual([]);
+    });
+
+    test('DATA-49 R44 what is loaded reaches the plan', () => {
+        const data = toCenterData({
+            teachers: [{ Id: 't1', Name: 'Ana Example', Active__c: true, Role__c: 'Lead' }],
+            usualBlocks: [{ Id: 'b1', Teacher__c: 't1', Kind__c: 'On Shift', Weekday__c: 'Monday', Start_Time__c: '08:00:00.000Z', End_Time__c: '16:00:00.000Z' }],
+            meetings: [{ Id: 'm1', Teacher__c: 't1', Label__c: 'Staff meeting', Meeting_Key__c: 'k1', Repeats__c: 'Every Week', Weekday__c: 'Monday', Start_Time__c: '13:00:00.000Z', End_Time__c: '14:00:00.000Z' }]
+        });
+        const ana = planDay(data, MONDAY).teachers.find((t) => t.teacherId === 't1');
+        expect(ana.segments.find((s) => s.place === 'meeting')).toMatchObject({ start: '13:00', end: '14:00', meetingId: 'm1' });
+    });
+
+    test('DATA-49 a new meeting record is one create of Kvell Meeting, named by its person and meeting', () => {
+        const record = { teacherId: 't1', name: 'Training', key: 'k2', repeats: 'dates', dates: ['2026-12-09'], weekday: null, start: '10:00', end: '11:00' };
+        expect(toRecordFields('meeting', record)).toEqual({
+            apiName: 'Kvell_Meeting__c',
+            fields: { Teacher__c: 't1', Label__c: 'Training', Meeting_Key__c: 'k2', Repeats__c: 'On Chosen Dates', Dates__c: '2026-12-09', Weekday__c: null, Start_Time__c: '10:00:00.000Z', End_Time__c: '11:00:00.000Z' }
+        });
+        expect(toRecordFields('meeting', { teacherId: 't1', repeats: 'weekly', weekday: 1 }).fields).toMatchObject({ Repeats__c: 'Every Week', Weekday__c: 'Monday' });
+        expect(toDoorSteps({ type: 'saveRecord', kind: 'meeting', record }, DATA)).toEqual([expect.objectContaining({ op: 'create', o: 'Kvell_Meeting__c', name: 'Ana Example in Training' })]);
+        expect(recordName({ kind: 'meeting', type: 'removeRecord', id: 'm1' }, DATA)).toBe('Ana Example in Staff meeting');
+    });
+});

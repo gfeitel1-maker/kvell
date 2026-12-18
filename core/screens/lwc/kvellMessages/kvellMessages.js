@@ -7,12 +7,12 @@ import { programPlaceText } from 'c/kvellGrid';
 import { placesById, isProgram } from 'c/coveragePlaces';
 import { clock, longDate, addDays, toMinutes, toTime } from 'c/kvellDateTime';
 import { lengthOf, clip } from 'c/kvellFieldErrors';
-/** @import { Records, Id, DateText, TimeText, Teacher, Center, UsualBlock, MessageTemplate } from 'kvell/types' */
+/** @import { Records, Id, DateText, TimeText, Teacher, Center, UsualBlock, MessageTemplate, Meeting } from 'kvell/types' */
 /** @import { Change, Fields } from 'c/kvellChangeWords' */
 /** @import { CenterWords } from 'c/kvellWords' */
 
 /**
- * @typedef {{ place: string, start: TimeText, end: TimeText, roomId?: Id, roomIds?: Id[], covering?: boolean, at?: string }} DayStretch
+ * @typedef {{ place: string, start: TimeText, end: TimeText, roomId?: Id, roomIds?: Id[], covering?: boolean, at?: string }} DayStretch at: where a program is, or a meeting's name (R44)
  *   a stretch of one teacher's day, as a message compares it (dayOf)
  * @typedef {{ teacherId: Id | null, date: DateText }} Touched a teacher (null: everyone) and date a change may move
  * @typedef {{ kind: 'message', record: Record<string, unknown> }} MessageSave a message to save: a new draft, new text, or one discarded
@@ -70,6 +70,8 @@ export function dayOf(data, teacherId, date) {
         if (s.coverId) seg.covering = true;
         // MSG-40: time in a special program keeps where the program is, so moving it is a change to tell.
         if (s.roomId && isProgram(data, s.roomId)) seg.at = programPlaceText(data, s.roomId);
+        // R44: a meeting keeps its name, so the message says which meeting.
+        if (s.place === 'meeting') seg.at = (data.meetings ?? []).find((m) => m.id === s.meetingId)?.name?.trim() ?? '';
         const last = out[out.length - 1];
         if (last && last.end === seg.start && sameKind(last, seg)) last.end = seg.end;
         else out.push(seg);
@@ -121,6 +123,21 @@ export function touchedBy(change, before, today) {
     const kind = change.kind;
     const id = change.type === 'removeRecord' ? change.id : change.record?.id;
     const now = change.type === 'saveRecord' ? change.record : null;
+    // R44 (D195): a meeting on chosen dates moves each of its people on each of those days in the coming week.
+    // A weekly meeting is part of the usual week and drafts nothing.
+    if (kind === 'meeting') {
+        const was = (before?.meetings ?? []).find((m) => m.id === id);
+        const out = [];
+        for (const m of /** @type {(Meeting | null | undefined)[]} */ ([was, now && { ...was, ...now }])) {
+            if (!m?.teacherId || m.repeats !== 'dates') continue;
+            for (let i = 0; i < USUAL_DAYS; i++) {
+                const date = addDays(today, i);
+                // A meeting repeats as a usual block does (R44, R36).
+                if (blockAppliesOn(/** @type {UsualBlock} */ (/** @type {unknown} */ (m)), date)) out.push({ teacherId: m.teacherId, date });
+            }
+        }
+        return out;
+    }
     // R43: a day change, like a cover, moves its teacher on its date only.
     if (kind === 'cover' || kind === 'dayChange') {
         const was = /** @type {{ id?: Id, teacherId?: Id, date?: DateText }[]} */ ((kind === 'cover' ? before?.covers : before?.dayChanges) ?? []).find((c) => c.id === id);
@@ -794,7 +811,7 @@ function roomName(data, roomId, at) {
  * @returns {string}
  */
 function placeText(s, data, sentence) {
-    return toTeacher(s, data.words, { name: (id) => roomName(data, id, id === s.roomId ? s.at : undefined) }, sentence);
+    return toTeacher(s, data.words, { name: (id) => roomName(data, id, id === s.roomId ? s.at : undefined), meeting: () => s.at ?? '' }, sentence);
 }
 
 /**

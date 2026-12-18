@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Dates_Needed</fullName>
+    <active>true</active>
+    <errorConditionFormula>ISPICKVAL(Repeats__c, "On Chosen Dates") &amp;&amp; ISBLANK(Dates__c)</errorConditionFormula>
+    <errorDisplayField>Repeats__c</errorDisplayField>
+    <errorMessage>Choose at least one date.</errorMessage>
+</ValidationRule>

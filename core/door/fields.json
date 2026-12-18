@@ -63,6 +63,18 @@
             "Room__c": {"type": "lookup", "to": "Kvell_Room__c"},
             "Source__c": {"type": "text", "length": 80}
         },
+        "Kvell_Meeting__c": {
+            "Dates__c": {"type": "text", "length": 32768},
+            "Effective_From__c": {"type": "date"},
+            "Effective_Until__c": {"type": "date"},
+            "End_Time__c": {"type": "time"},
+            "Label__c": {"type": "text", "length": 80},
+            "Meeting_Key__c": {"type": "text", "length": 40},
+            "Repeats__c": {"type": "choice", "values": ["Every Week", "On Chosen Dates"]},
+            "Start_Time__c": {"type": "time"},
+            "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"},
+            "Weekday__c": {"type": "choice", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
+        },
         "Kvell_Message_Template__c": {
             "Name": {"type": "text", "length": 80},
             "Body__c": {"type": "text", "length": 32768},

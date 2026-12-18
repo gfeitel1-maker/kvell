@@ -53,6 +53,7 @@ const WORD_HINTS = {
     covering: 'as in "Ana covering Pre-K"',
     under: 'as in "1 under"',
     closedDay: 'a day the center is closed',
+    meeting: 'people out of their rooms together for a time',
     message: 'what Kvell drafts for a teacher about a change',
     messages: 'more than one',
     location: 'a site with its own rooms and teachers',

@@ -190,6 +190,9 @@
             "c/kvellEarlyBreaks": [
                 "./core/screens/lwc/kvellEarlyBreaks/kvellEarlyBreaks.js"
             ],
+            "c/kvellMeetings": [
+                "./core/screens/lwc/kvellMeetings/kvellMeetings.js"
+            ],
             "c/kvellStandInDay": [
                 "./core/screens/lwc/kvellStandInDay/kvellStandInDay.js"
             ],
@@ -299,6 +302,7 @@
         "core/screens/lwc/kvellStandIn/kvellStandIn.js",
         "core/screens/lwc/kvellStandInDay/kvellStandInDay.js",
         "core/screens/lwc/kvellEarlyBreaks/kvellEarlyBreaks.js",
+        "core/screens/lwc/kvellMeetings/kvellMeetings.js",
         "core/screens/lwc/kvellCalendarRules/kvellCalendarRules.js",
         "core/screens/lwc/kvellSpecialDayEditor/kvellSpecialDayEditor.js",
         "core/screens/lwc/kvellTimeField/kvellTimeField.js",

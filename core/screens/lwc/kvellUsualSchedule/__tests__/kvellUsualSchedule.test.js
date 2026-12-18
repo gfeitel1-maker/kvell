@@ -283,3 +283,22 @@ describe('SETUP-110 who isn\'t returning for a new school year (D153)', () => {
         expect(planNotReturning(data, MONDAY, FIRST, ['t-ben', 'nobody']).ok).toBe(false);
     });
 });
+
+describe('SETUP-110 R44 who isn\'t returning, and their meetings', () => {
+    test('SETUP-110 R44 their meetings from the first day on end with their usual week; one not yet held is removed; another person\'s stays', () => {
+        const FIRST = '2027-01-04';
+        const meetings = [
+            { id: 'mw', teacherId: 't-ana', name: 'Staff meeting', key: 'k1', repeats: 'weekly', weekday: 1, start: '13:00', end: '14:00' },
+            { id: 'md', teacherId: 't-ana', name: 'Training', key: 'k2', repeats: 'dates', dates: ['2027-01-06'], start: '10:00', end: '11:00' },
+            { id: 'mp', teacherId: 't-ana', name: 'Past', key: 'k3', repeats: 'dates', dates: ['2026-12-01'], start: '10:00', end: '11:00' },
+            { id: 'mb', teacherId: 't-ben', name: 'Staff meeting', key: 'k1', repeats: 'weekly', weekday: 1, start: '13:00', end: '14:00' }
+        ];
+        const data = { ...center(), meetings };
+        const out = planNotReturning(data, MONDAY, FIRST, ['t-ana']);
+        const mine = out.change.changes.filter((c) => c.kind === 'meeting');
+        expect(mine).toEqual([
+            { type: 'saveRecord', kind: 'meeting', record: { id: 'mw', effectiveUntil: '2027-01-03' } },
+            { type: 'removeRecord', kind: 'meeting', id: 'md' }
+        ]);
+    });
+});

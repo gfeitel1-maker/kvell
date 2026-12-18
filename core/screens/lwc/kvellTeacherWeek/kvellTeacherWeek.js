@@ -74,7 +74,7 @@ const SNAP_MINUTES = 5;
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ data: Records | undefined, today: DateText | undefined, teacherId: Id | undefined, offset: number }} Input
  *   what the week is drawn from: the inputs, and how many weeks from the one containing today
- * @typedef {{ coverId?: Id, recordId?: Id, recordKind?: string }} ProblemNames
+ * @typedef {{ coverId?: Id, recordId?: Id, recordKind?: string, meetingId?: Id }} ProblemNames
  *   what a problem this screen says names (docs/rules.md, "Problem kinds"): its cover, or its record and that record's kind
  * @typedef {Segment | Frozen<Segment>} Seg a stretch of the teacher's day, as the plan gives it
  * @typedef {{ weekday: number, date: DateText, state: string, segments: readonly Seg[], hours: Hours | Frozen<Hours> | null,
@@ -1192,11 +1192,15 @@ function nameOf(record) {
  * @param {Seg} seg
  * @param {CenterWords} words
  * @param {Map<Id, Place>} roomsById
+ * @param {readonly { id: Id, name?: string | null }[]} [meetings] R44: a meeting is named by its own name
  */
-function placeOf(seg, words, roomsById) {
+function placeOf(seg, words, roomsById, meetings = []) {
     // TEACH-54: time in a special program is named for it, and said to be one.
     // whereWords only reads the stretch; a place with no id finds nothing in the map (the casts).
-    return whereWords(/** @type {Where} */ (seg), words, { name: (id) => nameOf(roomsById.get(/** @type {Id} */ (id))), isProgram: (id) => roomsById.get(/** @type {Id} */ (id))?.kind === 'program' });
+    return whereWords(/** @type {Where} */ (seg), words, {
+        name: (id) => nameOf(roomsById.get(/** @type {Id} */ (id))), isProgram: (id) => roomsById.get(/** @type {Id} */ (id))?.kind === 'program',
+        meeting: (id) => meetings.find((m) => m.id === id)?.name ?? ''
+    });
 }
 
 /**
@@ -1246,6 +1250,11 @@ function problemText(p, data, words, roomsById) {
         const block = /** @type {UsualBlock} */ ((data.usualBlocks ?? []).find((b) => b.id === p.recordId));
         const every = everyFewWeeks(block);
         return every ? `A block of their ${schedule} repeats every ${every} weeks, which Kvell no longer does, so it isn't counted. Change it to every week or chosen dates in ${Word('teachers', words)}.` : null;
+    }
+    // R44 (D195): a cover during one of their meetings puts them in two places.
+    if (p.kind === 'coverOverMeeting') {
+        const name = (data.meetings ?? []).find((m) => m.id === p.meetingId)?.name?.trim();
+        return `Their ${word('cover', words)} is during ${name ? `"${name}"` : aWord('meeting', words)}, so they'd be in two places at once.`;
     }
     // TEACH-66 (R43): a change for one day that no longer matches their usual week counts for nothing.
     if (p.kind === 'dayChangeKind') return `A change for this day only isn't to a ${word('break', words)} or ${word('planning', words)}, so it doesn't count. Remove it below.`;
@@ -1389,7 +1398,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             for (const s of day.segments) {
                 const from = Math.max(toMinutes(s.start), range.start);
                 const to = Math.min(toMinutes(s.end), range.end);
-                const place = placeOf(s, words, roomsById);
+                const place = placeOf(s, words, roomsById, data.meetings);
                 // A stretch from a usual block still on the schedule can be dragged or chosen to move (TEACH-40, TEACH-43).
                 const usual = usualBlockOf(s, data, teacherId, day.date);
                 const movable = usual && canMove(usual, today) ? usual : null;

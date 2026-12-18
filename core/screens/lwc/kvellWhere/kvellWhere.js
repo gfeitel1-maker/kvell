@@ -16,13 +16,13 @@ import { spoken } from 'c/kvellGrid';
  * center's word for a special program), used for "Already in this room". Defaults to the room word.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ status?: string, place?: string, roomId?: Id | null, roomIds?: Id[], coverId?: Id | null, covering?: unknown, start?: TimeText, end?: TimeText }} Where a stretch of a teacher's day, or one of Assign cover's facts
- * @typedef {{ name?: (id: Id | null | undefined) => string, isProgram?: (id: Id | null | undefined) => boolean, here?: string }} Places how the caller names places
+ * @typedef {{ status?: string, place?: string, roomId?: Id | null, roomIds?: Id[], coverId?: Id | null, covering?: unknown, meetingId?: Id | null, start?: TimeText, end?: TimeText }} Where a stretch of a teacher's day, or one of Assign cover's facts
+ * @typedef {{ name?: (id: Id | null | undefined) => string, isProgram?: (id: Id | null | undefined) => boolean, here?: string, meeting?: (id: Id | null | undefined) => string }} Places how the caller names places
  * @typedef {{ kind: string, mark: string, label: string, text: string, said: string }} WhereWords
  */
 
 /** Every kind of place, each also the CSS mark's kind (`seg_<kind>`). */
-export const WHERE_KINDS = Object.freeze(['room', 'cover', 'break', 'planning', 'onShift', 'notScheduled', 'here', 'absent', 'conflict']);
+export const WHERE_KINDS = Object.freeze(['room', 'cover', 'break', 'planning', 'onShift', 'notScheduled', 'here', 'absent', 'conflict', 'meeting']);
 
 // Assign cover's facts (coverOptions' statuses) as kinds of place.
 /** @type {Readonly<Record<string, string | undefined>>} */
@@ -34,6 +34,7 @@ const FROM_STATUS = Object.freeze({
     covering: 'cover',
     break: 'break',
     planning: 'planning',
+    meeting: 'meeting',
     absent: 'absent',
     doubleBooked: 'conflict'
 });
@@ -46,6 +47,8 @@ const MARKS = Object.freeze({
     cover: 'kv-mark-cover',
     break: 'kv-mark-break',
     planning: 'kv-mark-break',
+    // R44: out of the room, as on a break, so the same mark.
+    meeting: 'kv-mark-break',
     onShift: 'kv-mark-shift',
     absent: 'kv-mark-absent',
     conflict: 'kv-mark-double',
@@ -76,6 +79,7 @@ export function whereKind(where) {
             return /** @type {Where} */ (where).coverId || /** @type {Where} */ (where).covering ? 'cover' : 'room';
         case 'break':
         case 'planning':
+        case 'meeting':
         case 'onShift':
         case 'absent':
             // The case has just said what the place is.
@@ -116,6 +120,12 @@ export function whereWords(where, words, places = {}) {
             return texts(Word('break', words), `On ${word('break', words)}`, `on ${word('break', words)}`);
         case 'planning':
             return texts(Word('planning', words), Word('planning', words), word('planning', words));
+        case 'meeting': {
+            // R44: the meeting's own name when the caller knows it ("Staff meeting"), else the center's word.
+            const named = places.meeting?.(where?.meetingId)?.trim();
+            const label = named || Word('meeting', words);
+            return texts(label, `In ${named ? `"${named}"` : aWord('meeting', words)}`, `in ${named ? `"${named}"` : aWord('meeting', words)}`);
+        }
         case 'onShift':
             return texts('On shift', `On shift, not in ${aWord('room', words)}`, `on shift, in no ${word('room', words)}`);
         case 'notScheduled':
@@ -158,6 +168,11 @@ export function toTeacher(where, words, places = {}, inSentence = false) {
             return `${inSentence ? 'on ' : ''}${word('planning', words)}`;
         case 'onShift':
             return inSentence ? 'on shift' : `on shift, not placed in ${aWord('room', words)}`;
+        case 'meeting': {
+            // R44: the meeting's own name when the caller knows it: "in Staff meeting".
+            const named = places.meeting?.(where?.meetingId)?.trim();
+            return `${inSentence ? 'in ' : ''}${named || aWord('meeting', words)}`;
+        }
         case 'absent':
             return `marked ${word('absent', words)}`;
         default:
@@ -174,13 +189,16 @@ export function toTeacher(where, words, places = {}, inSentence = false) {
  * @param {string} key
  * @param {CenterWords} words
  * @param {string} [here]
+ * @param {boolean} [meeting] someone in the group is in a meeting then (R44): the heading says so
  * @returns {string | undefined}
  */
-export function groupHeading(key, words, here) {
+export function groupHeading(key, words, here, meeting = false) {
     // Keys come from the rules' COVER_GROUPS, each one listed here.
     return /** @type {Record<string, string | undefined>} */ ({
         free: 'Free then',
-        away: `On ${aWord('break', words)} or ${word('planning', words)} then`,
+        away: meeting
+            ? `On ${aWord('break', words)}, ${word('planning', words)} or in ${aWord('meeting', words)} then`
+            : `On ${aWord('break', words)} or ${word('planning', words)} then`,
         elsewhere: `In another ${word('room', words)} then`,
         off: 'Not scheduled then',
         here: `Already in this ${here || word('room', words)} then`,

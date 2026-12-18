@@ -93,3 +93,21 @@ describe('R14 SHOW-101 the cover groups\' headings and fact lines, for the conne
         expect([factLines([], true, {}, places), factLines(undefined, false, {}, places)]).toEqual([[], []]);
     });
 });
+
+describe('R44 a meeting, in words', () => {
+    test('TEACH-67 SHOW-294 a meeting is named for itself when the caller knows its name, else in the center\'s word', () => {
+        const where = { place: 'meeting', meetingId: 'm1' };
+        expect(whereWords(where, undefined, { meeting: () => 'Staff meeting' })).toMatchObject({ kind: 'meeting', mark: 'kv-mark-break', label: 'Staff meeting', text: 'In "Staff meeting"', said: 'in "Staff meeting"' });
+        expect(whereWords(where, { meeting: 'huddle' })).toMatchObject({ label: 'Huddle', text: 'In a huddle', said: 'in a huddle' });
+        expect(whereWords({ status: 'meeting' }, undefined).kind).toBe('meeting');
+        expect(toTeacher(where, undefined, { meeting: () => 'Staff meeting' }, true)).toBe('in Staff meeting');
+        expect(toTeacher(where, undefined, {}, false)).toBe('a meeting');
+    });
+});
+
+describe('R44 the away group with someone in a meeting', () => {
+    test('R44 SHOW-294 the away heading names a meeting only when someone in the group is in one', () => {
+        expect(groupHeading('away', undefined)).toBe('On a break or planning time then');
+        expect(groupHeading('away', undefined, undefined, true)).toBe('On a break, planning time or in a meeting then');
+    });
+});

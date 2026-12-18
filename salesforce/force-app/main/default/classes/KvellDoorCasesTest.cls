@@ -21,7 +21,7 @@ private class KvellDoorCasesTest {
     /** The table's lists, in the order their records can be made, and the object each holds. */
     private static final List<String> LISTS = new List<String>{
         'centers', 'ageGroups', 'rooms', 'roomAgeGroups', 'teachers', 'programs', 'programDays', 'specialDays',
-        'specialDayRooms', 'usualBlocks', 'absences', 'covers', 'requests', 'messages', 'overrides', 'dayChanges'
+        'specialDayRooms', 'usualBlocks', 'absences', 'covers', 'requests', 'messages', 'overrides', 'dayChanges', 'meetings'
     };
     private static final Map<String, String> OBJECT_OF = new Map<String, String>{
         'centers' => 'Kvell_Center__c', 'ageGroups' => 'Kvell_Age_Group__c', 'rooms' => 'Kvell_Room__c',
@@ -29,7 +29,7 @@ private class KvellDoorCasesTest {
         'programDays' => 'Kvell_Program_Day__c', 'specialDays' => 'Kvell_Special_Day__c', 'specialDayRooms' => 'Kvell_Special_Day_Room__c',
         'usualBlocks' => 'Kvell_Usual_Block__c', 'absences' => 'Kvell_Absence__c', 'covers' => 'Kvell_Cover__c',
         'requests' => 'Kvell_Request__c', 'messages' => 'Kvell_Message__c', 'overrides' => 'Kvell_Override__c',
-        'dayChanges' => 'Kvell_Day_Change__c'
+        'dayChanges' => 'Kvell_Day_Change__c', 'meetings' => 'Kvell_Meeting__c'
     };
     /** The lists whose records belong to a location by their own Center__c. */
     private static final Set<String> AT_LOCATION = new Set<String>{ 'ageGroups', 'rooms', 'teachers', 'programs', 'programDays', 'specialDays' };
