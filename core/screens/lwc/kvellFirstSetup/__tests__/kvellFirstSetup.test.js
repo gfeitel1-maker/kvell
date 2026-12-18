@@ -33,6 +33,7 @@ afterEach(() => {
     forgetHeldImports();
     delete window.matchMedia;
     jest.useRealTimers();
+    jest.restoreAllMocks();
 });
 
 describe('SETUP-170 SETUP-171 the box', () => {
@@ -156,6 +157,11 @@ describe('SETUP-172 SETUP-173 the four cards', () => {
 
 describe('SETUP-174 to SETUP-177 each card', () => {
     test('SETUP-174 the center: refused in words by its fields, then saved marked as the center done, the next card opening', async () => {
+        // The computer's time zone starts the form: one Kvell offers, whatever this machine's is.
+        const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+        jest.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function () {
+            return { ...real.call(this), timeZone: 'America/Chicago' };
+        });
         const el = render(empty());
         const saves = listen(el, 'save');
         $(el, '[data-action="hand"]').click();
