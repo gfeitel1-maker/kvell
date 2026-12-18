@@ -54,7 +54,7 @@ The blue-50/100/200, deep and well values are mixed with `color-mix()` from the 
 | `--kv-radius-small` | 8px | Buttons, inputs, tabs, nav items, setup sections, inner boxes, combobox options, calendar day tiles. |
 | `--kv-radius-mark` | 4px | Small marks: the grid's stretches, a day in the Calendar's months, a link's focus rounding. |
 | (raw) 999px | | Pills: `kv-today`, `kv-tag`, `kv-count`, the now-time pill. |
-| `--kv-shadow-lift` | two layers, ink 10% and 16% | The one lifted plane: hover lift on `kv-card` and `kv-button`, the chosen tab, and on the grid an under stretch on hover, the chosen stretch, a tiny stretch's label shown. |
+| `--kv-shadow-lift` | two layers, ink 10% and 16% | The one lifted plane: hover lift on a card that opens something and on `kv-button`, the chosen tab, and on the grid an under stretch on hover, the chosen stretch, a tiny stretch's label shown. |
 | `--kv-shadow-overlay` | two layers, ink 8% and 28% | The drawer (`kv-panel-open` below 1180px) and `kv-popover`. Use it for anything floating. |
 
 Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for anything that floats over the page. There are no other shadows (styles.test.js fails any other value).
@@ -76,7 +76,7 @@ Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for any
 | `--kv-font` | -apple-system, 'Segoe UI', system-ui, sans-serif | Set once on `:host`. Controls use `font: inherit`. |
 | `--kv-motion` | 160ms cubic-bezier(0.2,0.8,0.2,1) | Every routine transition: hover, colour, lift, `kv-enter`. |
 | `--kv-motion-panel` | 220ms, same curve | A panel, drawer or in-place expansion opening (`kv-drawer`, `.expand`'s `grow`). |
-| `--kv-motion-sway` | 4s, ease-in-out | The nap's moon on the board swaying back and forth (D182, D184); `animation: none` for reduced motion. |
+| `--kv-motion-sway`, `--kv-motion-dissolve` | 4s, ease-in-out; 600ms ease | The nap's moon on the board swaying back and forth (D182, D184; `animation: none` for reduced motion); the first setup's box fading away to setup beneath it (D190, SETUP-171). |
 | `--kv-focus-ring`, `--kv-focus-ring-inside` | 2px white gap, then deep blue to 5px | The keyboard focus ring (`kv-focus`); `-inside` for rows a card would clip (SHOW-93). |
 | `--kv-scrim` | the ink at a third | What an open drawer covers below 1180px (SHOW-94). |
 | `--kv-icon-warning`, `--kv-icon-tick` | drawn shapes (SVG masks) | The warning and tick icons, painted in the words' colour; never a text symbol. |
@@ -118,10 +118,11 @@ grid lines 0; grid column 1; a stretch button 1; an under stretch on hover 2; th
 Each class has a job. Use the class that matches the job. Don't restyle it locally to get a different look; if a job has no class, see the checklist.
 
 ### Surfaces
-**`kv-card`**: a white card with a thin line border and 12px corners. On hover it lifts (translateY -1px plus `--kv-shadow-lift`), so a card alone is something you can press.
-**`kv-surface`**: add it to every card that is a working surface (a list, a form, a panel, a message). It turns the hover lift off. In practice **every card in Kvell is `kv-card kv-surface`**. A bare `kv-card` lifts, so use one only on a card that is itself one big pressable thing (none exist today).
+**`kv-card`**: a white card with a thin line border and 12px corners. It lifts only when the whole card opens something (D46, D189, SHOW-280). **`kv-surface`**: add it to every card that is a working surface (a list, a form, a panel, a message). It stays flat: a lift would promise a click that does nothing.
+**A card that opens something** (a setup step, a place to go): make the card itself the `<button>` or `<a href>` (or give it `role="button"`/`"link"`), with `kv-card kv-focus` and never `kv-surface`. Pointed at or tabbed to, it rises 1px onto `--kv-shadow-lift` by `--kv-motion`, keeping the keyboard ring; with reduced motion it doesn't move, the shadow alone shows. The shared rule, kept light (`:where`) so a screen's own class can still style it, makes it a block and resets the button's font, colour and alignment, with the pointer. No screen's own CSS lifts or moves a card. styles.test.js fails a plain card without `kv-surface`, and a card that opens something with it.
 ```html
 <section class="kv-card kv-surface list" aria-label="Rooms">…</section>
+<button class="kv-card kv-focus step" onclick={open}>…</button>
 ```
 Never put a card inside a card. For an inner grouping inside a card, use a bordered box (see "Inner boxes").
 
@@ -434,7 +435,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 10. Every size in a screen's CSS (not the print plan) is a token (SHOW-187): padding, margin, gap, corners, type, line heights, widths and heights, offsets, grid and flex sizes. A raw px, rem, em, ch or pt other than 0, 1px, 2px, 999px or 1em fails (media conditions are checked in 15). The shared file's own rules are held the same way outside its token list. No screen sets `--kv-blue-tint` (the chosen shade is blue-50), and no hover draws the chosen outline.
 11. No screen starts a rule with `.tab`/`.tabs`, `.panel-head`/`-title`/`-name`/`-kind`, `.quiet`, a shared piece's class or its bare name (`.panel`, `.lines`, `.part`, `.box`, `.ask`, `.actions`, `.pair`, `.fieldset`, `.notice`, `.count`, `.list-head`, `.group-head`, `.popover`, `.split`, `.side-card`: SHOW-188; a local variation takes a name of its own); no screen resets a grid's `.column` list.
 12. Every `role="tab"` gets `kv-tab` (in the template or its JS className), never with `kv-selected`.
-13. Every `kv-card` in a template also has `kv-surface`, and no `kv-card` sits inside another in the same template.
+13. Every `kv-card` in a template also has `kv-surface`, unless the card itself opens something (a `<button>` or `<a href>`, with `kv-focus` and never `kv-surface`, SHOW-280); no `kv-card` sits inside another in the same template.
 14. Every box-shadow in a screen's CSS is `none`, a shadow token or an inset ring. A text box being typed in takes the focus halo (`--kv-focus-ring`), like every control.
 15. Every media width is `max-width: 1179.98px`, `900px`, `720px`, `599.98px` or `min-width: 721px`.
 16. Every button, link, checkbox, radio and element with a tabindex (other than -1) carries `kv-focus` or a shared class with its own ring (`kv-link`, `kv-tab`, `kv-chip`, `kv-button`, `kv-row`), in its template or in the JS (or an imported module) that builds its class; every CSS file with an animation turns it off under `prefers-reduced-motion: reduce`.
@@ -444,7 +445,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 20. No component uses a class name Salesforce itself styles on the Kvell page.
 
 **House rules not yet enforced (follow them anyway):**
-- Motion uses `var(--kv-motion)` or `var(--kv-motion-panel)` (the nap's moon alone `var(--kv-motion-sway)`). It animates transform, opacity, background-color, box-shadow or filter only.
+- Motion uses `var(--kv-motion)` or `var(--kv-motion-panel)` (the nap's moon alone `var(--kv-motion-sway)`, the first setup's box alone `var(--kv-motion-dissolve)`). It animates transform, opacity, background-color, box-shadow or filter only.
 - A component never restyles the look of a shared class: no new colour, border, padding or weight on `.kv-button`, `.kv-tab`, `.kv-tag`, `.kv-error` and the rest. It may place one: margin, flex, `justify-self`, `grid-column`, `display: none` for its own responsive switch. Write such a rule under the screen's own class (`.end > .kv-button_text`), never starting with `.kv-`.
 - Don't set `position` or `display` on a `kv-panel` element.
 - Remove in a row is `kv-button kv-button_text kv-focus` (never a small outlined button); its question's answers are a small `kv-button` "Remove" and a small secondary "Keep".
@@ -455,7 +456,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 - Kvell's own words (D48), and the center's renamed words, come from `kvellWords`. Never hard-code a word a center can rename ("room", "absence", "reason", "lead"). Leave room for 30% longer words: wrap, don't truncate, except month cells (cut with an ellipsis, the whole day on hover).
 - Long names wrap anywhere (`overflow-wrap: anywhere`) in rows, panel titles, table name cells and facts. Times and dates don't wrap (`kv-nowrap`).
 - Hierarchy by weight: titles are 600 ink, labels xs muted, secondary lines sm muted. No all-caps, no letter-spacing, no eyebrows.
-- Counts (SHOW-189): a count after a title is `Title <span class="kv-title-count">· N</span>`, the title's size, regular and quiet (Today, Rooms, Set up Kvell, History). A count on a tab is the shared `kv-count` pill (`aria-hidden`), with the number said in the tab's name.
+- Counts (SHOW-189): a count after a title is `Title <span class="kv-title-count">· N</span>`, the title's size, regular and quiet (Today, Rooms, History). A count on a tab is the shared `kv-count` pill (`aria-hidden`), with the number said in the tab's name.
 - Problem words are blue (`kv-warning`, `kv-error`, `kv-tag_problem`), never another colour, and always have a symbol or pattern too.
 - Buttons are a verb plus an object. Links name where they go, with the arrow drawn by `kv-link_forward` or `kv-link_back`.
 - Words on a mark sit on `kv-on-mark`.

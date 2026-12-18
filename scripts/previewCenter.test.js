@@ -93,13 +93,14 @@ describe('preview saves', () => {
         expect(events().sort()).toEqual([['uid:a@school.example', '2026-12-21'], ['uid:c@school.example', '2027-01-04']]);
     });
 
-    test('SETUP-106 an item marked done is saved on the center through the door, named in the history, and Undo puts it back on Today', async () => {
-        const center = open({ ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', name: 'Example Center', timeZone: 'America/New_York', setupDone: ['center'] } });
-        const marked = await center.saver.save({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', setupDone: ['center', 'rooms'] }, token: 'setupDone-1' });
+    test('SETUP-181 MSG-60 setting up marked finished is saved on the center through the door, said in the history, drafting nothing, and Undo takes it back', async () => {
+        const center = open(withChannels({ ...smallCenter(), center: { ...withChannels(smallCenter()).center, id: 'ctr', name: 'Example Center', timeZone: 'America/New_York', setupDone: ['center'] } }));
+        const placed = await center.saver.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }, firstSetup: true });
+        expect([placed.ok, placed.drafted, center.data().messages]).toEqual([true, [], []]);
+        const marked = await center.saver.save({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', setupDone: ['center', 'ageGroups', 'rooms', 'teachers'] }, token: 'firstSetup-1', firstSetup: true });
         expect([marked.ok, marked.drafted]).toEqual([true, []]);
-        expect(center.data().center.setupDone).toEqual(['center', 'rooms']);
-        expect(center.door.records.centers[0].Setup_Done__c).toBe('center;rooms');
-        expect(center.history()[0].label).toBe('Marked rooms done in setting up Kvell');
+        expect(center.door.records.centers[0].Setup_Done__c).toBe('center;ageGroups;rooms;teachers');
+        expect(center.history()[0].label).toBe('Finished setting up Kvell');
         await center.saver.save({ type: 'undo' });
         expect(center.data().center.setupDone).toEqual(['center']);
     });

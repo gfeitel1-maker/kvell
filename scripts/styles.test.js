@@ -389,7 +389,6 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(fs.readFileSync(SHARED, 'utf8')).toMatch(/\n\.kv-title-count \{\s*font-weight: 400;\s*color: var\(--kv-muted\);/);
         const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
         expect(html('kvellHome').match(/class="kv-title-count"/g)).toHaveLength(2);
-        expect(html('kvellSetupItems')).toMatch(/Set up Kvell <span class="kv-title-count" aria-hidden="true">· \{countText\}<\/span>/);
         expect(html('kvellHistory')).toMatch(/class="kv-title-count"> · \{countLabel\}/);
         expect(html('kvellRooms').match(/<span class="kv-title-count">· \{(group|summary)\.count\}<\/span>/g)).toHaveLength(2);
         // No title in any screen writes its count in the title's own look ("Rooms · 4" all bold).
@@ -423,7 +422,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         const afterHead = [...html('kvellLeave').matchAll(/kv-panel-close[^>]*>[^<]*<\/button>\s*<\/div>\s*<(ul|p) lwc:if=\{(\w+)\.(hasErrors|hasError)\} class="([^"]*)"/g)].map((m) => [m[2], m[4]]);
         expect(afterHead).toEqual([['addView', 'kv-error kv-error-summary'], ['detail', 'errors kv-error-summary'], ['formView', 'errors kv-error-summary']]);
         // A failure in a status line: the warning's look, by each screen's status class.
-        for (const c of ['kvellHome', 'kvellSetupItems', 'kvellStandIn', 'kvellToSend']) {
+        for (const c of ['kvellHome', 'kvellFirstSetup', 'kvellStandIn', 'kvellToSend']) {
             const js = fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8');
             expect([c, js.includes("'kv-status kv-warning'")]).toEqual([c, true]);
         }
@@ -444,11 +443,19 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         }
     });
 
-    test('every card is a working surface (kv-surface) and no card sits inside another', () => {
+    // SHOW-280 (D189): a card that opens something is itself a button or a link, and never a working surface.
+    const opensSomething = (tag) => /^<button[\s>]/.test(tag) || (/^<a\s/.test(tag) && /\shref=/.test(tag)) || /\srole=(["'])(button|link)\1/.test(tag);
+    // A tag's opening, read past a > inside a quoted attribute ("Rooms > Pre-K").
+    const cardTags = (html) => [...html.matchAll(/<[a-z][\w-]*(?:"[^"]*"|'[^']*'|[^>"'])*>/g)].map((m) => [m[0], /\sclass="([^"]*)"/.exec(m[0])?.[1] ?? '']).filter(([, c]) => /\bkv-card\b/.test(c));
+    test('SHOW-280 every card that opens nothing is a working surface (kv-surface); a card that opens something is not, and no card sits inside another', () => {
         for (const file of htmlFiles.filter((f) => !PENDING.bareCards.includes(path.basename(f)))) {
             const html = fs.readFileSync(file, 'utf8');
-            const bare = [...html.matchAll(/class="([^"]*\bkv-card\b[^"]*)"/g)].map((m) => m[1]).filter((c) => !/\bkv-surface\b/.test(c));
+            const cards = cardTags(html);
+            const bare = cards.filter(([tag, c]) => !opensSomething(tag) && !/\bkv-surface\b/.test(c)).map(([, c]) => c);
             expect([path.basename(file), bare]).toEqual([path.basename(file), []]);
+            // A card that opens something lifts, so it never carries kv-surface; it takes the keyboard ring.
+            const flat = cards.filter(([tag, c]) => opensSomething(tag) && (/\bkv-surface\b/.test(c) || !/\bkv-focus\b/.test(c))).map(([, c]) => c);
+            expect([path.basename(file), flat]).toEqual([path.basename(file), []]);
             // Walk the tags: a kv-card opened while another is open is a card in a card.
             const open = [];
             let nested = null;
@@ -465,6 +472,49 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             }
             expect([path.basename(file), nested]).toEqual([path.basename(file), null]);
         }
+    });
+
+    test('SHOW-280 a card that opens something lifts on hover and keyboard focus; a plain card never does; reduced motion keeps the shadow only (D46, D189)', () => {
+        const css = strip(fs.readFileSync(SHARED, 'utf8'));
+        const OPENS = ":is(button, a[href], [role='button'], [role='link']).kv-card";
+        const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const rule = (selector) => new RegExp(`(^|\\n)${esc(selector)} \\{([^}]*)\\}`).exec(css)?.[2] ?? '';
+        // The card moves gently, by the shared motion.
+        expect(rule('.kv-card')).toMatch(/transition: transform var\(--kv-motion\), box-shadow var\(--kv-motion\);/);
+        // Clickable: pointed at or tabbed to, it rises a pixel onto the shared lifted plane, keeping the keyboard ring.
+        // One that can't be used yet never rises (SHOW-280).
+        const LIFTS = `${OPENS}:where(:not(:disabled, [aria-disabled='true']))`;
+        expect(rule(`${LIFTS}:is(:hover, :focus-visible)`)).toMatch(/^\s*transform: translateY\(-1px\);\s*box-shadow: var\(--kv-shadow-lift\);\s*$/);
+        // The exclusion adds no weight: the keyboard ring's rule, as specific and later, still wins over the lift.
+        expect(css.indexOf(`${OPENS}:focus-visible {`)).toBeGreaterThan(css.indexOf(`${LIFTS}:is(:hover, :focus-visible) {`));
+        expect(LIFTS.replace(/:where\([^]*\)$/, '')).toBe(OPENS);
+        // A chosen card keeps its outline as it rises.
+        expect(rule(`${OPENS}.kv-selected:where(:not(:disabled, [aria-disabled='true'])):hover`)).toMatch(/box-shadow: inset 0 0 0 2px var\(--kv-blue\), var\(--kv-shadow-lift\);/);
+        expect(rule(`${OPENS}:focus-visible`)).toMatch(/^\s*box-shadow: var\(--kv-focus-ring\), var\(--kv-shadow-lift\);\s*$/);
+        expect(rule(OPENS.replace(':is(', ':where('))).toMatch(/^\s*display: block;[\s\S]*cursor: pointer;/);
+        // Plain: no rule lifts a card that is not a button or a link, and a working surface never lifts.
+        const lifting = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /translateY\(|--kv-shadow-lift/.test(m[2])).flatMap((m) => m[1].split(/,(?![^(]*\))/).map((x) => x.trim()));
+        expect(lifting.filter((sel) => /\.kv-card\b/.test(sel) && !sel.startsWith(OPENS))).toEqual([]);
+        // No screen's own style file lifts or moves a card on hover either.
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            const own = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /\.kv-card\b/.test(m[1]) && /transform|box-shadow/.test(m[2])).map((m) => m[1].trim());
+            expect([path.basename(file), own]).toEqual([path.basename(file), []]);
+        }
+        expect(rule('.kv-surface:hover')).toMatch(/transform: none;\s*box-shadow: none;/);
+        // Reduced motion: no movement and no transition, the shadow alone shows the lift.
+        const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+        expect(reduced).toMatch(/\.kv-card,\s*\.kv-button,\s*\.kv-target \{\s*transition: none;/);
+        // The lift's own selector, so the stay-still rule is as specific and, coming later, wins.
+        expect(reduced).toContain(`${LIFTS}:is(:hover, :focus-visible),\n    .kv-button:hover {\n        transform: none;\n    }`);
+        expect(reduced).not.toMatch(/\.kv-card[^{]*\{[^}]*box-shadow: none/);
+        // The check itself: a button card or a linked card opens something; a section card does not.
+        expect(opensSomething('<button class="kv-card kv-focus">')).toBe(true);
+        expect(opensSomething('<a href={url} class="kv-card kv-focus">')).toBe(true);
+        expect(opensSomething('<section class="kv-card kv-surface">')).toBe(false);
+        expect(opensSomething(`<div role='button' class="kv-card kv-focus">`)).toBe(true);
+        expect(opensSomething('<div data-href="x" class="kv-card kv-surface">')).toBe(false);
+        expect(opensSomething('<button-like class="kv-card kv-surface">')).toBe(false);
+        expect(cardTags('<section aria-label="Rooms > Pre-K" class="kv-card">').map(([, c]) => c)).toEqual(['kv-card']);
     });
 
     test('shadows are the shared lift and overlay, or a ring drawn inside', () => {

@@ -30,7 +30,7 @@ export const SCREENS = [
     { key: 'leave', label: 'Time off', group: 2, component: 'c-kvell-leave', takes: ['teacherId', 'requestId', 'recordAbsence'] },
     // Today's failed message asks To send to open it (MSG-14, U3).
     { key: 'tosend', label: 'To send', group: 2, component: 'c-kvell-to-send', takes: ['messageId', 'write'] },
-    // Today's "Set up Kvell" opens one of its sections: the center, the import or Back up or move (SETUP-105);
+    // Another screen may open one of its sections, as the first setup's "Open a Kvell file" opens Back up or move (FILE-9);
     // anything asking for History opens Setup's History section (D151).
     { key: 'setup', label: 'Setup', group: 3, component: 'c-kvell-setup', editor: 'c-kvell-setup', takes: ['startSection'] },
     // Reached from the list of locations (SHOW-140), so it isn't in the list of screens.

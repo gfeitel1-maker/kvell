@@ -50,7 +50,9 @@ function freshPage() {
 const RECORDS = {
     centers: [{ Id: 'c1', Name: 'Maple Test Center', Open_Time__c: '07:00:00.000Z', Close_Time__c: '18:00:00.000Z', Open_Weekdays__c: 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c: 'America/New_York' }],
     rooms: [{ Id: 'r1', Name: 'Toddlers 1', Active__c: true, Child_Count__c: 8 }],
-    teachers: [{ Id: 't1', Name: 'Ana Example', Role__c: 'Lead', Active__c: true }]
+    teachers: [{ Id: 't1', Name: 'Ana Example', Role__c: 'Lead', Active__c: true }],
+    // A teacher placed on a usual schedule, so the location is set up (SETUP-180); on a day it is closed.
+    usualBlocks: [{ Id: 'u0', Teacher__c: 't1', Kind__c: 'Room', Room__c: 'r1', Weekday__c: 'Saturday', Start_Time__c: '07:00:00.000Z', End_Time__c: '08:00:00.000Z' }]
 };
 const NOW = Date.UTC(2026, 11, 8, 15, 0);
 const SEEN = '2026-12-08T15:00:00.000Z';
@@ -87,7 +89,7 @@ const said = (el) => {
 };
 
 describe('ACT-1 the first screen waits for the rules, on every platform the frame serves', () => {
-    test('ACT-1 the records arrive before the rules: nothing is drawn from them or throws, and Today draws once the rules are ready', async () => {
+    test('ACT-1 the records arrive before the rules: nothing is drawn from them or throws, and Coverage draws once the rules are ready', async () => {
         const page = freshPage();
         page.loadCenter.mockResolvedValue({ now: SEEN, me: 'u1', records: RECORDS });
         let el;
@@ -105,7 +107,7 @@ describe('ACT-1 the first screen waits for the rules, on every platform the fram
         expect(errors).toEqual([]);
         expect(app(el)).not.toBeNull();
         expect(loading(el)).toBeNull();
-        expect(said(el)).toContain('Today at a glance');
+        expect(said(el)).toContain('Print day'); // Coverage, where Kvell opens (SHOW-240)
     });
 
     test('ACT-1 the rules arrive before the records: the screens draw at once, with nothing held yet, and then with the records', async () => {
@@ -126,7 +128,7 @@ describe('ACT-1 the first screen waits for the rules, on every platform the fram
         answer({ now: SEEN, me: 'u1', records: RECORDS });
         await settle();
         expect(errors).toEqual([]);
-        expect(said(el)).toContain('Today at a glance');
+        expect(said(el)).toContain('Print day'); // Coverage, where Kvell opens (SHOW-240)
     });
 
     test('ACT-1 rules that could not be loaded are said, with Try again; tried again, the screens draw', async () => {
@@ -144,7 +146,7 @@ describe('ACT-1 the first screen waits for the rules, on every platform the fram
         await page.rulesReady();
         await settle();
         expect(el.shadowRoot.querySelector('[role="alert"]')).toBeNull();
-        expect(said(el)).toContain('Today at a glance');
+        expect(said(el)).toContain('Print day'); // Coverage, where Kvell opens (SHOW-240)
         expect(errors).toEqual([]);
     });
 });

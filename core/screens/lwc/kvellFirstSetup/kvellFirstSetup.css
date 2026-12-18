@@ -1,0 +1,462 @@
+@import 'c/kvellStyles';
+
+/* The first setup fills the frame (D190): the grey canvas, the box laid over setup while it fades. */
+.first-setup {
+    position: relative;
+    min-height: 100vh;
+    background: var(--kv-grey);
+}
+
+/* ---------- setup: one page of four cards (SETUP-172) ---------- */
+.setup {
+    max-width: calc(var(--kv-column) * 6);
+    margin: 0 auto;
+    padding: var(--kv-space-4) var(--kv-space-5) var(--kv-space-5);
+    display: grid;
+    gap: var(--kv-space-4);
+}
+/* Kvell's top line: the logo, the center's name, and that teachers won't be messaged (D185). */
+.top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--kv-space-3);
+    min-height: var(--kv-target-touch);
+}
+.top-logo {
+    height: var(--kv-space-5);
+}
+.top-name {
+    font-weight: 600;
+    color: var(--kv-muted);
+    padding-left: var(--kv-space-3);
+    border-left: 1px solid var(--kv-line);
+    overflow-wrap: anywhere;
+}
+.top-location {
+    min-width: var(--kv-field);
+}
+.top-grow {
+    flex: 1;
+}
+.hub {
+    display: grid;
+    gap: var(--kv-space-4);
+}
+.cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--kv-space-3);
+}
+/* A whole card is one button (D189's lift comes from the shared card). */
+.setup-card {
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    display: grid;
+    align-content: start;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+    min-height: calc(var(--kv-day-height) * 2);
+}
+.setup-card[disabled] {
+    cursor: default;
+    color: var(--kv-muted);
+    background: var(--kv-grey);
+}
+/* Something missing: a dashed deep blue outline, never colour alone (the count and the warning icon too). */
+.setup-card_missing {
+    border: 2px dashed var(--kv-blue-deep);
+}
+.card-head {
+    display: flex;
+    align-items: center;
+    gap: var(--kv-space-2);
+    font-weight: 600;
+}
+.card-icon {
+    display: inline-flex;
+    width: var(--kv-space-5);
+    height: var(--kv-space-5);
+    color: var(--kv-blue);
+}
+.card-icon svg,
+.drop-sheet {
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.card-label {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+/* Done: a blue disc with the drawn tick. */
+.card-tick {
+    margin-left: auto;
+    flex: none;
+    width: var(--kv-space-5);
+    height: var(--kv-space-5);
+    border-radius: 999px;
+    background: var(--kv-blue);
+    display: grid;
+    place-items: center;
+}
+.card-tick::after {
+    content: '';
+    width: var(--kv-space-4);
+    height: var(--kv-space-4);
+    background-color: var(--kv-white);
+    -webkit-mask: var(--kv-icon-tick) center / contain no-repeat;
+    mask: var(--kv-icon-tick) center / contain no-repeat;
+}
+.card-missing {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+.card-line {
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+/* The pictures: the center's open days, a door for each room, a head for each teacher, a line for each week. */
+.card-pic {
+    display: block;
+    height: calc(var(--kv-control) * 2);
+    overflow: hidden;
+}
+.pic-week,
+.pic-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+}
+.pic-week i,
+.pic-marks i {
+    display: block;
+}
+.pic-day {
+    flex: 1;
+    height: var(--kv-space-3);
+    border-radius: var(--kv-radius-mark);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
+}
+.pic-day_on {
+    background: var(--kv-blue-200);
+    box-shadow: none;
+}
+.pic-door {
+    width: var(--kv-space-4);
+    height: var(--kv-space-5);
+    border-radius: var(--kv-radius-mark) var(--kv-radius-mark) 0 0;
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 1px var(--kv-blue);
+}
+.pic-head {
+    width: var(--kv-space-3);
+    height: var(--kv-space-3);
+    border-radius: 999px;
+    background: var(--kv-blue-200);
+}
+.pic-line {
+    width: 100%;
+    flex: none;
+    height: var(--kv-space-1);
+    border-radius: var(--kv-radius-mark);
+    background: var(--kv-blue-200);
+}
+.pic-marks .pic-missing {
+    background: var(--kv-white);
+    box-shadow: none;
+    border: 1px dashed var(--kv-blue-deep);
+}
+
+/* Remove this location (SETUP-103), under the top line. */
+.top-remove {
+    display: grid;
+    justify-items: start;
+    gap: var(--kv-space-2);
+}
+
+/* ---------- the open card's list (SETUP-173) ---------- */
+.card-panel {
+    padding: var(--kv-space-4) var(--kv-space-5);
+    display: grid;
+    gap: var(--kv-space-4);
+}
+.panel-actions {
+    justify-content: flex-end;
+}
+.form {
+    display: grid;
+    gap: var(--kv-space-3);
+    max-width: var(--kv-measure);
+}
+.zone {
+    max-width: var(--kv-field-wide);
+}
+.days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+}
+.rows {
+    display: grid;
+    border-bottom: 1px solid var(--kv-line-faint);
+}
+.room-row_missing,
+.place-row_missing {
+    background: var(--kv-blue-50);
+}
+.row-fix,
+.place {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--kv-space-2);
+    margin-left: auto;
+}
+.row-fix > .kv-select,
+.place > .kv-select {
+    width: auto;
+    min-width: var(--kv-field-short);
+}
+.ratio {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+}
+.ratio-input {
+    width: calc(var(--kv-field-short) / 2);
+}
+.place-time {
+    width: var(--kv-field-short);
+}
+.place-error {
+    flex-basis: 100%;
+}
+/* Adding a room or a teacher: one short row of fields, the button at its end. */
+.add-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--kv-space-3);
+}
+.add-button {
+    flex: none;
+}
+.add-name {
+    flex: 1 1 var(--kv-field);
+}
+.add-short {
+    flex: 0 1 var(--kv-field-short);
+}
+.people {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--kv-column), 1fr));
+    gap: var(--kv-space-2);
+}
+.person {
+    display: grid;
+    gap: var(--kv-space-1);
+    overflow-wrap: anywhere;
+}
+.at-hours {
+    margin: 0;
+}
+
+/* ---------- who is where, before Coverage (SETUP-179) ---------- */
+.preview {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--kv-column), 1fr));
+    gap: var(--kv-space-2);
+}
+.preview-room {
+    display: grid;
+    align-content: start;
+    gap: var(--kv-space-1);
+}
+.preview-room_short {
+    border: 2px dashed var(--kv-blue-deep);
+}
+.preview-name {
+    overflow-wrap: anywhere;
+}
+.preview-gap {
+    font-size: var(--kv-text-sm);
+}
+.preview-person {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+    overflow-wrap: anywhere;
+}
+.preview-person {
+    font-size: var(--kv-text-sm);
+}
+
+/* The fifth card: Coverage, a whole button, usable once the four are done. */
+.coverage-card {
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+}
+.coverage-card[disabled] {
+    cursor: default;
+    color: var(--kv-muted);
+    background: var(--kv-grey);
+}
+.coverage-go {
+    margin-left: auto;
+}
+.coverage-pic {
+    display: flex;
+    gap: var(--kv-space-1);
+    height: var(--kv-target-touch);
+}
+.coverage-pic i {
+    display: block;
+    width: var(--kv-space-3);
+    border-radius: var(--kv-radius-mark);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
+    background: var(--kv-white);
+}
+
+/* ---------- the box (SETUP-170): see-through, over a faint empty board ---------- */
+.veil {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: var(--kv-space-5);
+    background: var(--kv-grey);
+    transition: opacity var(--kv-motion-dissolve), filter var(--kv-motion-dissolve);
+}
+/* Fading away: setup is already underneath. */
+.leaving {
+    opacity: 0;
+    filter: blur(var(--kv-space-1));
+    pointer-events: none;
+}
+.ghost {
+    position: absolute;
+    inset: 0;
+    padding: calc(var(--kv-space-5) * 3) var(--kv-space-5) var(--kv-space-5);
+}
+/* An empty Coverage board, drawn faintly: hour lines and room columns, nothing in them. */
+.ghost-board {
+    height: 100%;
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius);
+    background-color: var(--kv-white);
+    background-image:
+        repeating-linear-gradient(to bottom, var(--kv-line-faint) 0 1px, transparent 1px var(--kv-day-height)),
+        repeating-linear-gradient(to right, var(--kv-line-faint) 0 1px, transparent 1px var(--kv-column));
+    background-position: 0 var(--kv-gutter), var(--kv-gutter) 0;
+}
+.opening-box {
+    position: relative;
+    width: min(var(--kv-measure), 100%);
+    box-sizing: border-box; /* its padding inside its width: never wider than the window, on a phone too */
+    max-height: 100%;
+    overflow: auto;
+    display: grid;
+    justify-items: center;
+    gap: var(--kv-space-4);
+    text-align: center;
+    padding: var(--kv-space-5);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius);
+    background: color-mix(in srgb, var(--kv-white) 84%, transparent);
+    -webkit-backdrop-filter: blur(var(--kv-space-3));
+    backdrop-filter: blur(var(--kv-space-3));
+    box-shadow: var(--kv-shadow-overlay);
+}
+.box-logo {
+    height: var(--kv-space-5);
+}
+.box-title {
+    margin: 0;
+    font-size: var(--kv-text-lg);
+    font-weight: 600;
+    line-height: var(--kv-leading-tight);
+}
+.drop {
+    width: 100%;
+    display: grid;
+    justify-items: center;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-5) var(--kv-space-4);
+    border: 2px dashed var(--kv-blue-200);
+    border-radius: var(--kv-radius);
+    background: color-mix(in srgb, var(--kv-white) 55%, transparent);
+    transition: background-color var(--kv-motion), border-color var(--kv-motion);
+}
+/* A file held over the box: shaded with a full outline (D73). */
+.drop_over {
+    background-color: var(--kv-blue-50);
+    border-color: var(--kv-blue);
+}
+.drop-sheet {
+    width: var(--kv-target-touch);
+    height: var(--kv-target-touch);
+    color: var(--kv-blue);
+    stroke-width: 1.5;
+}
+.box-quiet {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--kv-space-4);
+}
+.box-quiet > .kv-button_text {
+    color: var(--kv-muted);
+    font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .veil {
+        transition: none;
+    }
+}
+
+/* ---------- a phone (SHOW-240): two cards across ---------- */
+@media (max-width: 599.98px) {
+    .setup {
+        padding: var(--kv-space-3);
+    }
+    .cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .setup-card {
+        min-height: 0;
+        padding: var(--kv-space-3);
+    }
+    .card-panel {
+        padding: var(--kv-space-3);
+    }
+    .row-fix,
+    .place {
+        margin-left: 0;
+    }
+    .top-quiet {
+        flex-basis: 100%;
+    }
+}

@@ -93,12 +93,6 @@
                 </template>
             </template>
 
-            <!-- SETUP-107 (D155): First setup, its own section once an item is marked done: the items marked done on Today kept here. -->
-            <template lwc:if={isFirstSetup}>
-                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>First setup</h2></div>
-                <c-kvell-setup-items in-setup data={data} today={today} onnavigate={passNavigate}></c-kvell-setup-items>
-            </template>
-
             <template lwc:if={isWhoOpens}>
                 <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>{sectionTitle}</h2></div>
                 <c-kvell-who-opens access={access} words={words} saved={saved} onneedaccess={passNeedAccess} onsave={passImportSave}></c-kvell-who-opens>

@@ -1,5 +1,5 @@
 /**
- * An empty center, for trying "Set up Kvell" on Today (D95, SETUP-104): exactly what kvellRecords reads from an org
+ * An empty center, for trying the first setup (D95, D190, SETUP-170): exactly what kvellRecords reads from an org
  * with no Kvell records at all (DATA-4). Written out rather than imported so the org loader, which
  * runs in plain Node, can use it too; a test keeps it equal to toCenterData({}).
  */

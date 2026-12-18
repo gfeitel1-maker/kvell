@@ -535,7 +535,7 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /**
      * ACCESS-47: there is a location, but none the admin can open. What is on screen stays as it was
-     * and saves nothing more; with nothing on screen, that is all there is. Never "Set up Kvell".
+     * and saves nothing more; with nothing on screen, that is all there is. Never the first setup.
      * @param {string | undefined} last
      * @param {DateRange} range
      */

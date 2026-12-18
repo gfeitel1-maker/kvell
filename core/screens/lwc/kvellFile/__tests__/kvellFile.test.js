@@ -45,7 +45,7 @@ describe('saving a Kvell file', () => {
         const { file } = await saved();
         for (const [list, n] of Object.entries({ covers: 1, absences: 1, requests: 2, messages: 1, messageTemplates: 1, overrides: 1, specialDays: 1 })) expect([list, file.counts[list]]).toEqual([list, n]);
         expect(file).toMatchObject({ kvellFile: 1, id: ID, location: 'Example Center', records: { words: { room: 'class' } } });
-        // SETUP-106: the items of the first setup marked done travel with the center.
+        // SETUP-181: setting up marked finished travels with the center.
         expect(file.records.center.setupDone).toEqual(['center', 'rooms']);
         expect(file.records.absences[0]).toEqual({ ref: 'absences-1', teacherId: expect.stringMatching(/^teachers-\d+$/), date: '2026-12-08', reason: 'Private reason', requestId: 'requests-1' });
         // A message's day as it was, which names its rooms, is in the file's names too.

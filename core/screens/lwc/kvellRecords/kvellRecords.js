@@ -104,7 +104,7 @@ export function toCenterData(raw = {}) {
             defaultChannel: channelKey(center.Default_Channel__c) ?? null,
             // Kvell's own email address, typed in Setup, so Time off can show where to forward (ACCESS-36, LEAVE-61).
             kvellEmail: center.Kvell_Email__c,
-            // The items of the first setup marked done on Today, which have moved to Setup (SETUP-106).
+            // The first setup's items marked done, all four once setting up is finished (SETUP-181).
             setupDone: (center.Setup_Done__c ?? '').split(';').map((/** @type {string} */ k) => k.trim()).filter(Boolean),
             specialDays: list('specialDays').map((d) => ({
                 id: d.Id,

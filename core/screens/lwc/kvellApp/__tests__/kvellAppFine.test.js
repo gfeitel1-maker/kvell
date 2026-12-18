@@ -11,16 +11,20 @@ const mark = { id: 'o1', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10
 const whole = { ...mark, id: 'o2', end: '11:00' };
 const caraIn = { id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '10:15', end: '11:00' };
 
-function render(data) {
+async function render(data) {
     const el = createElement('c-kvell-app', { is: KvellApp });
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
+    // Kvell opens on Coverage (SHOW-240); these start on Today.
+    el.shadowRoot.querySelector('c-kvell-nav')?.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
+    await Promise.resolve();
+    el.shadowRoot.activeElement?.blur(); // as Kvell opens, focus on the page itself
     return el;
 }
 
 async function onTheGrid(data) {
-    const el = render(data);
+    const el = await render(data);
     el.shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'day' } }));
     await flush();
     return el;
@@ -59,7 +63,7 @@ describe('ACT-60 ACT-61 the room\'s pop-up shows the mark as the records have it
     });
 
     test('ACT-60 ACT-61 opened by another screen asking to open the day at a stretch marked fine (the home\'s request), the room\'s pop-up shows the mark, never "It\'s fine" again', async () => {
-        const el = render(smallCenter({ absences: [benOut], overrides: [mark] }));
+        const el = await render(smallCenter({ absences: [benOut], overrides: [mark] }));
         el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-tod', start: '09:00', end: '10:15' } }));
         await flush();
         expect(markShown(el)).toBe('Marked fine by Dana until 10:15 AM: fewer children.');

@@ -13,11 +13,15 @@ function mockWidth(phone) {
     window.matchMedia = jest.fn(() => phoneQuery);
 }
 
-function render(data = busy()) {
+async function render(data = busy()) {
     const el = createElement('c-kvell-app', { is: KvellApp });
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
+    // Kvell opens on Coverage (SHOW-240); these start on Today.
+    el.shadowRoot.querySelector('c-kvell-nav')?.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
+    await Promise.resolve();
+    el.shadowRoot.activeElement?.blur(); // as Kvell opens, focus on the page itself
     return el;
 }
 
@@ -36,7 +40,7 @@ afterEach(() => {
 
 describe('search at the top', () => {
     test('SHOW-65 every screen has the search in its title row; a teacher found opens their week, a room its week', async () => {
-        const el = render();
+        const el = await render();
         for (const screen of ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'setup']) {
             go(el, screen);
             await flush();
@@ -52,7 +56,7 @@ describe('search at the top', () => {
     });
 
     test('SHOW-65 SHOW-35 a search choice goes at once, even with something typed; only an import still saving says so and stays', async () => {
-        const el = render();
+        const el = await render();
         go(el, 'setup');
         await flush();
         q(el, 'c-kvell-setup').isStillSaving = () => true;
@@ -74,7 +78,7 @@ describe('search at the top', () => {
     });
 
     test('SHOW-67 Ctrl+K or Cmd+K puts focus in the search from anywhere; other keys are left alone', async () => {
-        const el = render();
+        const el = await render();
         const box = () => q(el, 'c-kvell-search.search').shadowRoot.querySelector('input');
         const event = key('k', { ctrlKey: true });
         expect([event.defaultPrevented, q(el, 'c-kvell-search.search').shadowRoot.activeElement]).toEqual([true, box()]);
@@ -90,7 +94,7 @@ describe('search at the top', () => {
 describe('the frame on a phone', () => {
     test('SHOW-68 below 600px the list of screens folds into Menu in the top bar; Menu opens a full-screen dialog with the search and the screens', async () => {
         mockWidth(true);
-        const el = render();
+        const el = await render();
         await flush();
         expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 599.98px)');
         const menu = q(el, '.menu-button');
@@ -110,7 +114,7 @@ describe('the frame on a phone', () => {
 
     test('SHOW-68 Close or Escape closes the menu with focus back on Menu; a search choice there closes it too; growing past a phone closes it', async () => {
         mockWidth(true);
-        const el = render();
+        const el = await render();
         await flush();
         q(el, '.menu-button').click();
         await flush();
@@ -149,7 +153,7 @@ describe('the frame on a phone', () => {
 
     test('SHOW-67 SHOW-68 on a phone Ctrl/Cmd+K opens the menu with focus in its search; with changes not saved a menu choice stays, focus back on Menu', async () => {
         mockWidth(true);
-        const el = render();
+        const el = await render();
         await flush();
         key('k', { metaKey: true });
         await flush();
@@ -165,8 +169,8 @@ describe('the frame on a phone', () => {
         expect([q(el, '.side').className, q(el, '.title').textContent, el.shadowRoot.activeElement]).toEqual(['side', 'Setup', q(el, '.menu-button')]);
     });
 
-    test('SHOW-143 wider than 720px the title row sits over the screen alone and the list of screens starts level with its first card; narrower it sits above', () => {
-        const el = render();
+    test('SHOW-143 wider than 720px the title row sits over the screen alone and the list of screens starts level with its first card; narrower it sits above', async () => {
+        const el = await render();
         // The screen under the title row is held in one block, the frame's second row.
         expect([...q(el, 'main').children].map((c) => c.className)).toEqual(['toolbar', 'screen']);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
@@ -211,7 +215,7 @@ describe('Today\'s room pop-up on a phone', () => {
     test('SHOW-70 ACT-61 the sheet shows the mark as the records have it, and drops it when it is removed elsewhere', async () => {
         mockWidth(true);
         const mark = { id: 'o1', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '11:00', by: 'Dana', note: '' };
-        const el = render(busy({ overrides: [mark] }));
+        const el = await render(busy({ overrides: [mark] }));
         await flush();
         await openSheet(el);
         const sheet = () => q(el, 'c-kvell-room-popup');
@@ -224,7 +228,7 @@ describe('Today\'s room pop-up on a phone', () => {
 
     test('SHOW-70 SHOW-88 a room under chosen on Today opens the room\'s pop-up as a full-screen sheet over Today, everything behind out of reach', async () => {
         mockWidth(true);
-        const el = render();
+        const el = await render();
         await flush();
         await openSheet(el);
         const panel = q(el, 'c-kvell-room-popup');
@@ -244,7 +248,7 @@ describe('Today\'s room pop-up on a phone', () => {
 
     test('SHOW-70 choosing a teacher saves the cover; Today then says it saved and that a message waits, with the way to To send', async () => {
         mockWidth(true);
-        const el = render();
+        const el = await render();
         await flush();
         const saves = jest.fn();
         el.addEventListener('save', saves);
@@ -266,7 +270,7 @@ describe('Today\'s room pop-up on a phone', () => {
 
     test('SHOW-70 a cover that did not save, or one removed in the sheet, is answered on Today too; elsewhere it is not said', async () => {
         mockWidth(true);
-        const el = render(busy({ covers: [{ id: 'c1', teacherId: 't-dov', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] }));
+        const el = await render(busy({ covers: [{ id: 'c1', teacherId: 't-dov', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] }));
         await flush();
         const saves = jest.fn();
         el.addEventListener('save', saves);
@@ -292,13 +296,13 @@ describe('Today\'s room pop-up on a phone', () => {
 
     test('SHOW-70 SHOW-17 only on a phone, and only for today: on a wide screen, or for another day, the room\'s pop-up opens over Coverage', async () => {
         mockWidth(false);
-        const wide = render();
+        const wide = await render();
         await flush();
         await openSheet(wide);
         expect([q(wide, 'c-kvell-heading').heading, q(wide, 'c-kvell-room-popup')?.sheet]).toEqual(['Coverage', false]);
         document.body.removeChild(wide);
         mockWidth(true);
-        const phone = render();
+        const phone = await render();
         await flush();
         q(phone, 'c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY, roomId: 'r-tod', start: '09:00', end: '11:00' } }));
         await flush();
@@ -309,7 +313,7 @@ describe('Today\'s room pop-up on a phone', () => {
 describe('Today\'s room pop-up on a phone, marking a room fine', () => {
     test('ACT-60 SHOW-70 "It\'s fine: fewer children" in the phone sheet saves the mark for that day and closes the sheet', async () => {
         mockWidth(true);
-        const el = render();
+        const el = await render();
         await flush();
         q(el, 'c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-tod', start: '09:00', end: '11:00' } }));
         await flush();
@@ -330,7 +334,7 @@ describe('SHOW-65 D155 on a phone the menu\'s search narrows Rooms and Teachers;
 
     test('typed in the menu, the list is narrowed once the menu is closed; the menu opened again, with its new empty box, shows all', async () => {
         mockWidth(true);
-        const el = render();
+        const el = await render();
         await flush();
         go(el, 'rooms');
         await flush();
@@ -347,7 +351,7 @@ describe('SHOW-65 D155 on a phone the menu\'s search narrows Rooms and Teachers;
 
     test('crossing 900px or 600px empties the search, the box that takes its place being empty', async () => {
         mockWidth(false);
-        const el = render();
+        const el = await render();
         await flush();
         go(el, 'teachers');
         await flush();

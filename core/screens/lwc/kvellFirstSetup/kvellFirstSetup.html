@@ -1,0 +1,262 @@
+<template>
+    <div class="first-setup">
+        <!-- SETUP-172 to SETUP-180: setup, one page of four cards; under the box while it fades away. -->
+        <div lwc:if={setupShown} class="setup kv-enter">
+            <div class="top">
+                <c-kvell-logo class="top-logo"></c-kvell-logo>
+                <span lwc:if={centerName} class="top-name">{centerName}</span>
+                <label lwc:if={severalLocations} class="top-location">
+                    <span class="sr">Location</span>
+                    <select class="kv-select kv-focus" onchange={chooseLocation}>
+                        <template for:each={locationChoices} for:item="l">
+                            <option key={l.id} value={l.id} selected={l.selected}>{l.name}</option>
+                        </template>
+                    </select>
+                </label>
+                <span class="top-grow"></span>
+                <!-- MSG-60 (D185): nothing typed or imported while setting up drafts a message. -->
+                <span class="kv-label top-quiet" data-quiet>{quietNote}</span>
+            </div>
+            <!-- SETUP-103: an empty location, with another to go to, can be removed from here too. -->
+            <div lwc:if={severalLocations} class="top-remove">
+                <c-kvell-remove-location data={data} locations={locations} saved={saved}></c-kvell-remove-location>
+            </div>
+            <p class={statusClass} role="status" data-status>{statusShown}</p>
+            <div class="hub">
+                <div class="cards" role="group" aria-label="Setting up">
+                    <template for:each={cards} for:item="card">
+                        <button key={card.key} class={card.className} data-card={card.key} disabled={card.disabled} aria-current={card.current} aria-label={card.name} onclick={openCardPressed}>
+                            <span class="card-head">
+                                <span class="card-icon" aria-hidden="true">
+                                    <svg lwc:if={card.isCenter} viewBox="0 0 24 24" focusable="false"><path d="M3 11 12 4l9 7M5 10v10h14V10"></path><circle cx="12" cy="14" r="2.6"></circle></svg>
+                                    <svg lwc:if={card.isRooms} viewBox="0 0 24 24" focusable="false"><path d="M6 21V4h12v17M3 21h18"></path><circle cx="14.5" cy="12.5" r=".9"></circle></svg>
+                                    <svg lwc:if={card.isTeachers} viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="3.6"></circle><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"></path></svg>
+                                    <svg lwc:if={card.isSchedules} viewBox="0 0 24 24" focusable="false"><path d="M4 6h10M4 10h16M4 14h7M4 18h13"></path></svg>
+                                </span>
+                                <span class="card-label">{card.label}</span>
+                                <span lwc:if={card.showTick} class="card-tick" aria-hidden="true"></span>
+                                <span lwc:if={card.showMissing} class="kv-warning card-missing" aria-hidden="true">{card.missing}</span>
+                            </span>
+                            <span class="card-pic" aria-hidden="true">
+                                <span lwc:if={card.isCenter} class="pic-week">
+                                    <template for:each={card.week} for:item="d"><i key={d.key} class={d.className}></i></template>
+                                </span>
+                                <span lwc:else class="pic-marks">
+                                    <template for:each={card.marks} for:item="m"><i key={m.key} class={m.className}></i></template>
+                                </span>
+                            </span>
+                            <span class="card-line" aria-hidden="true">{card.line}</span>
+                        </button>
+                    </template>
+                </div>
+
+                <!-- SETUP-173: the open card's list, under the cards. -->
+                <section lwc:if={panelShown} class="kv-card kv-surface card-panel" aria-labelledby="panel-title" onkeydown={panelKey}>
+                    <div class="kv-panel-head">
+                        <h2 id="panel-title" class="kv-panel-title" tabindex="-1" data-panel-title>{panelTitle}</h2>
+                        <button lwc:if={centerName} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close" aria-label={closeName} onclick={closeCard}>Close</button>
+                    </div>
+
+                    <!-- SETUP-174: the center. -->
+                    <div lwc:if={isCenterPanel} class="form" data-form="center">
+                        <p lwc:if={centerErrorText} class="kv-error kv-error-summary" tabindex="-1" role="alert">{centerErrorText}</p>
+                        <label class="kv-field">
+                            <span>Name (required)</span>
+                            <input class="kv-input kv-focus" data-field="name" data-form="center" aria-required="true" autocomplete="organization" value={centerForm.name} onchange={editCenter} />
+                            <span lwc:if={centerErrors.name} class="kv-error">{centerErrors.name}</span>
+                        </label>
+                        <div class="kv-pair">
+                            <c-kvell-time-field label="Opens" data-field="openTime" value={centerForm.openTime} placeholder="7:00 AM" error={centerErrors.openTime} required onchange={editCenter}></c-kvell-time-field>
+                            <c-kvell-time-field label="Closes" data-field="closeTime" value={centerForm.closeTime} placeholder="6:00 PM" error={centerErrors.closeTime} required onchange={editCenter}></c-kvell-time-field>
+                        </div>
+                        <fieldset class="kv-fieldset">
+                            <legend>Open on</legend>
+                            <div class="days">
+                                <template for:each={centerDays} for:item="d">
+                                    <button key={d.key} class="kv-chip day" data-day={d.day} aria-pressed={d.pressed} aria-label={d.name} onclick={toggleCenterDay}>{d.letter}</button>
+                                </template>
+                            </div>
+                            <span lwc:if={centerErrors.openWeekdays} class="kv-error">{centerErrors.openWeekdays}</span>
+                        </fieldset>
+                        <label class="kv-field zone">
+                            <span>Time zone</span>
+                            <select class="kv-select kv-focus" data-field="timeZone" onchange={editCenter}>
+                                <template for:each={zoneChoices} for:item="z">
+                                    <option key={z.value} value={z.value} selected={z.selected}>{z.label}</option>
+                                </template>
+                            </select>
+                            <span lwc:if={centerErrors.timeZone} class="kv-error">{centerErrors.timeZone}</span>
+                        </label>
+                        <div class="kv-actions">
+                            <button class="kv-button kv-focus" data-action="save-center" onclick={saveCenter}>Save</button>
+                        </div>
+                    </div>
+
+                    <!-- SETUP-175: rooms, a room with no age group first. -->
+                    <template lwc:if={isRoomsPanel}>
+                        <div lwc:if={hasRooms} class="rows">
+                            <template for:each={roomRows} for:item="r">
+                                <div key={r.id} class={r.className} data-room={r.id}>
+                                    <span class="kv-row-what"><b>{r.name}</b><span>{r.children}</span></span>
+                                    <span lwc:if={r.group} class="kv-tag">{r.group}</span>
+                                    <span lwc:else class="row-fix">
+                                        <select class="kv-select kv-focus" data-id={r.id} data-field="group" aria-label={r.label} onchange={editGroupOf}>
+                                            <template for:each={r.choices} for:item="c"><option key={c.value} value={c.value} selected={c.selected}>{c.label}</option></template>
+                                        </select>
+                                        <template lwc:if={r.isNew}>
+                                            <input class="kv-input kv-focus" data-id={r.id} data-field="newName" aria-label="New age group's name" placeholder="Name" value={r.newName} onchange={editGroupOf} />
+                                            <span class="ratio"><span class="kv-label">1 to</span><input class="kv-input kv-focus ratio-input" inputmode="numeric" data-id={r.id} data-field="newRatio" aria-label="Children per teacher" value={r.newRatio} onchange={editGroupOf} /></span>
+                                            <button class="kv-button kv-button_small kv-focus" data-id={r.id} onclick={addGroupFor}>Add</button>
+                                        </template>
+                                    </span>
+                                </div>
+                            </template>
+                        </div>
+                        <div class="kv-box add-row" data-form="room">
+                            <label class="kv-field add-name">
+                                <span>Name</span>
+                                <input class="kv-input kv-focus" data-field="name" data-form="room" value={roomForm.name} onchange={editRoom} />
+                                <span lwc:if={roomNameError} class="kv-error">{roomNameError}</span>
+                            </label>
+                            <label class="kv-field add-short">
+                                <span>Children</span>
+                                <input class="kv-input kv-focus" inputmode="numeric" data-field="children" value={roomForm.children} onchange={editRoom} />
+                                <span lwc:if={roomChildrenError} class="kv-error">{roomChildrenError}</span>
+                            </label>
+                            <label class="kv-field add-name">
+                                <span>Age group</span>
+                                <select class="kv-select kv-focus" data-field="group" onchange={editRoom}>
+                                    <template for:each={roomForm.choices} for:item="c"><option key={c.value} value={c.value} selected={c.selected}>{c.label}</option></template>
+                                </select>
+                                <span lwc:if={roomGroupError} class="kv-error">{roomGroupError}</span>
+                            </label>
+                            <template lwc:if={roomForm.isNew}>
+                                <label class="kv-field add-name">
+                                    <span>New age group</span>
+                                    <input class="kv-input kv-focus" data-field="newName" value={roomForm.newName} onchange={editRoom} />
+                                </label>
+                                <label class="kv-field add-short">
+                                    <span>Children per teacher</span>
+                                    <input class="kv-input kv-focus" inputmode="numeric" data-field="newRatio" value={roomForm.newRatio} onchange={editRoom} />
+                                </label>
+                            </template>
+                            <button class="kv-button kv-button_secondary kv-focus add-button" data-action="add-room" onclick={addRoom}>Add a room</button>
+                        </div>
+                    </template>
+
+                    <!-- SETUP-176: teachers. -->
+                    <template lwc:if={isTeachersPanel}>
+                        <ul lwc:if={hasTeachers} class="people" aria-label="Teachers">
+                            <template for:each={teacherRows} for:item="t">
+                                <li key={t.id} class="kv-box person"><b>{t.name}</b><span class="kv-label">{t.role}</span></li>
+                            </template>
+                        </ul>
+                        <div class="kv-box add-row" data-form="teacher">
+                            <label class="kv-field add-name">
+                                <span>Name</span>
+                                <input class="kv-input kv-focus" data-field="name" data-form="teacher" value={teacherDraft.name} onchange={editTeacher} />
+                                <span lwc:if={teacherError} class="kv-error">{teacherError}</span>
+                            </label>
+                            <label class="kv-field add-name">
+                                <span>Role</span>
+                                <select class="kv-select kv-focus" data-field="role" onchange={editTeacher}>
+                                    <template for:each={roleChoices} for:item="r"><option key={r.value} value={r.value} selected={r.selected}>{r.label}</option></template>
+                                </select>
+                            </label>
+                            <button class="kv-button kv-button_secondary kv-focus add-button" data-action="add-teacher" onclick={addTeacher}>Add a teacher</button>
+                        </div>
+                    </template>
+
+                    <!-- SETUP-177: usual schedules, those with none first, placed in one step. -->
+                    <template lwc:if={isSchedulesPanel}>
+                        <p lwc:if={noScheduleTeachers} class="kv-empty">Add teachers first.</p>
+                        <p lwc:if={atHoursLine} class="kv-box kv-box_quiet at-hours" data-at-hours>{atHoursLine}</p>
+                        <div lwc:if={hasScheduleRows} class="rows">
+                            <template for:each={scheduleRows} for:item="t">
+                                <div key={t.id} class={t.className} data-teacher={t.id}>
+                                    <span class="kv-row-what"><b>{t.name}</b><span lwc:if={t.facts}>{t.facts}</span></span>
+                                    <span lwc:if={t.room} class="kv-tag">{t.room}</span>
+                                    <span lwc:if={t.needs} class="place">
+                                        <select class="kv-select kv-focus" data-id={t.id} data-field="roomId" aria-label={t.name} onchange={editPlace}>
+                                            <template for:each={t.roomChoices} for:item="c"><option key={c.value} value={c.value} selected={c.selected}>{c.label}</option></template>
+                                        </select>
+                                        <span class="days" role="group" aria-label="Days">
+                                            <template for:each={t.days} for:item="d">
+                                                <button key={d.key} class="kv-chip day" data-id={t.id} data-day={d.day} aria-pressed={d.pressed} aria-label={d.name} onclick={togglePlaceDay}>{d.letter}</button>
+                                            </template>
+                                        </span>
+                                        <c-kvell-time-field class="place-time" label="From" data-id={t.id} data-field="start" value={t.start} onchange={editPlace}></c-kvell-time-field>
+                                        <c-kvell-time-field class="place-time" label="To" data-id={t.id} data-field="end" value={t.end} onchange={editPlace}></c-kvell-time-field>
+                                        <button class="kv-button kv-button_small kv-focus" data-id={t.id} data-action="place" aria-label={t.saveLabel} onclick={place}>Save</button>
+                                        <span lwc:if={t.error} class="kv-error place-error">{t.error}</span>
+                                    </span>
+                                </div>
+                            </template>
+                        </div>
+                        <p lwc:if={noWeekNeeded} class="kv-label">{noWeekNeeded}</p>
+                    </template>
+
+                    <div class="kv-actions panel-actions">
+                        <button lwc:if={nextCard} class="kv-button kv-focus" data-card={nextCard.key} onclick={openCardPressed}>{nextCard.label}</button>
+                    </div>
+                </section>
+
+                <!-- SETUP-178: the file chosen in the box, reviewed by the import itself. -->
+                <section lwc:if={importShown} class="kv-card kv-surface card-panel" aria-labelledby="import-title" onkeydown={importKey}>
+                    <div class="kv-panel-head">
+                        <h2 id="import-title" class="kv-panel-title" tabindex="-1" data-import-title>{importTitle}</h2>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close-import" aria-label={closeImportName} onclick={closeImport}>Close</button>
+                    </div>
+                    <p lwc:if={importWaits} class="kv-label" data-import-waits>{importWaits}</p>
+                    <c-kvell-import data={data} today={today} saved={saved} wait-for-center onsave={passImportSave}></c-kvell-import>
+                </section>
+
+                <!-- SETUP-179: once all four are done, who is where, then Coverage. -->
+                <section lwc:if={allDone} class="kv-card kv-surface card-panel" aria-labelledby="preview-title">
+                    <h2 id="preview-title" class="kv-panel-title">{previewTitle}</h2>
+                    <p lwc:if={shortLine} class="kv-warning" data-short>{shortLine}</p>
+                    <ul class="preview" aria-label={previewTitle}>
+                        <template for:each={previewRooms} for:item="r">
+                            <li key={r.id} class={r.className}>
+                                <b class="preview-name">{r.name}</b>
+                                <span lwc:if={r.count} class="kv-warning preview-gap">{r.count}</span>
+                                <span lwc:if={r.empty} class="kv-label">Nobody yet</span>
+                                <template for:each={r.people} for:item="p">
+                                    <span key={p.id} class="preview-person"><span>{p.name}</span><span class="kv-label kv-nowrap">{p.times}</span></span>
+                                </template>
+                            </li>
+                        </template>
+                    </ul>
+                </section>
+                <button class="kv-card coverage-card kv-focus" data-action="open-coverage" disabled={coverageDisabled} aria-label={coverageName} onclick={finish}>
+                    <span class="coverage-pic" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                    <span class="card-label">Coverage</span>
+                    <span class="top-grow"></span>
+                    <span lwc:if={allDone} class="kv-button coverage-go" aria-hidden="true">Open Coverage</span>
+                    <span lwc:else class="kv-label">Opens once the four cards are done</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- SETUP-170: the box, over a faint empty Coverage board. -->
+        <div lwc:if={boxShown} class={boxClass}>
+            <div class="ghost" aria-hidden="true"><div class="ghost-board"></div></div>
+            <div class="opening-box" role="dialog" aria-modal="true" aria-labelledby="box-title" ondragover={dragOver} ondragleave={dragLeave} ondrop={dropped}>
+                <c-kvell-logo class="box-logo"></c-kvell-logo>
+                <h1 id="box-title" class="box-title">Bring in your spreadsheet</h1>
+                <div class={dropClass}>
+                    <svg class="drop-sheet" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M4 8h16M4 13h16M10 3v18"></path></svg>
+                    <span class="kv-label">Drop it here</span>
+                    <button class="kv-button kv-focus box-choose" data-action="choose" onclick={chooseFile}>Choose a file</button>
+                    <input class="file" type="file" accept=".xlsx,.csv" multiple hidden onchange={filesChosen} />
+                </div>
+                <button class="kv-link kv-focus" data-action="template" onclick={getTemplate}>Get the template</button>
+                <div class="box-quiet">
+                    <button class="kv-button kv-button_text kv-focus" data-action="hand" onclick={startByHand}>Start by hand</button>
+                    <button class="kv-button kv-button_text kv-focus" data-action="kvell-file" onclick={openKvellFile}>Open a Kvell file</button>
+                </div>
+                <p class="kv-status kv-label" role="status">{status}</p>
+            </div>
+        </div>
+    </div>
+</template>
