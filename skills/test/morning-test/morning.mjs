@@ -206,7 +206,8 @@ async function coverRooms(way) {
         return coverFromToday();
     }
     if (seen.below) gap('Coverage', 'The first short stretch in view is below the fold; the admin scrolls down to find it.');
-    await click('the first short stretch in view', `const vw=innerWidth; return deep(document,'button.seg[data-assign="true"]').find(b=>{const r=b.getBoundingClientRect(); return r.width>0 && r.left>=0 && r.right<=vw;})`);
+    // Partly under the board's sticky heads, the admin scrolls it into the middle first, as a person would.
+    await click('the first short stretch in view', `const vw=innerWidth; const s=deep(document,'button.seg[data-assign="true"]').find(b=>{const r=b.getBoundingClientRect(); return r.width>0 && r.left>=0 && r.right<=vw;}); s?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); return s;`);
     return coverLoop();
 }
 
