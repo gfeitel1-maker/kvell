@@ -105,7 +105,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         const read = (name) => fs.readFileSync(require('path').join(__dirname, '..', '..', name, `${name}.css`), 'utf8');
         expect(read('kvellStyles')).toMatch(/\.kv-split > \.kv-head \{[^}]*padding-right: var\(--kv-scrollbar, 0px\);/);
         // The probe scrolls as the column does (SHOW-167: thin, its room kept), unseen.
-        expect(read('kvellApp')).toMatch(/\.scrollbar-probe \{[^}]*position: absolute;[^}]*visibility: hidden;[^}]*overflow-y: scroll;\s*scrollbar-width: thin;/);
+        expect(read('kvellApp')).toMatch(/\.scrollbar-probe \{[^}]*position: absolute;[^}]*visibility: hidden;[^}]*overflow-y: auto;\s*scrollbar-width: thin;\s*scrollbar-gutter: stable;/);
     });
 
     test('SHOW-133 SHOW-149 the right column stays in view as one: the heading card sticks below the host header, the rest right under it, measured from the heading card', async () => {
