@@ -65,3 +65,7 @@
     display: grid;
     gap: var(--kv-space-1);
 }
+
+.write-foot > p {
+    margin: 0;
+}

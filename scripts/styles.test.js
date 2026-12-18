@@ -369,6 +369,8 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             expect([c, html(c).includes('kv-panel-card')]).toEqual([c, true]);
         }
         expect(html('kvellToSend')).toMatch(/class="kv-panel-foot"/);
+        // Write a message's foot stays in the card's own flow, its note with no margin of its own.
+        expect([html('kvellWriteMessage').includes('kv-panel-foot'), /\n\.write-foot > p \{\s*margin: 0;/.test(fs.readFileSync(path.join(lwc, 'kvellWriteMessage', 'kvellWriteMessage.css'), 'utf8'))]).toEqual([false, true]);
         // The special-day editor and the Calendar's placing box: one form, one row of choices, the shared fieldset.
         for (const c of ['kvellSpecialDayEditor', 'kvellSchoolYear']) {
             expect([c, /kv-box kv-form editor/.test(html(c)), html(c).includes('class="kv-choices'), html(c).includes('class="checks')]).toEqual([c, true, true, false]);

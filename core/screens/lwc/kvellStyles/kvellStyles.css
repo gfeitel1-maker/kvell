@@ -1170,8 +1170,8 @@ input[type='radio'] {
     padding: var(--kv-space-4);
 }
 /*
- * A details card's foot that stays in view while the card scrolls (To send's message, Write a
- * message): its main actions over a line, on the card's white, out to the card's edges.
+ * A details card's foot that stays in view while the card scrolls (To send's message): its main
+ * actions over a line, on the card's white, out to the card's edges.
  */
 .kv-panel-foot {
     position: sticky;
