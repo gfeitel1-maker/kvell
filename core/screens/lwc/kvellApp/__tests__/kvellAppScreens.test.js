@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { SCREENS } from '../screens';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, clearPage } from 'kvell-test/testSupport';
+import { flush, clearPage, openToday } from 'kvell-test/testSupport';
 
 // The screens are described once (screens.js): what each is called, and the navigation fields it
 // takes. A field a screen takes that never reaches it would be dropped without a word.
@@ -40,7 +40,7 @@ describe('SHOW-21 every screen in one frame, described once', () => {
         el.data = smallCenter();
         el.today = MONDAY;
         document.body.appendChild(el);
-        await flush();
+        await openToday(el);
         q(el, 'c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: key, [field]: VALUES[field] } }));
         await flush();
         expect(q(el, screen.component)[field]).toEqual(VALUES[field]);
@@ -51,7 +51,7 @@ describe('SHOW-21 every screen in one frame, described once', () => {
         el.data = smallCenter();
         el.today = MONDAY;
         document.body.appendChild(el);
-        await flush();
+        await openToday(el);
         q(el, 'c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', teacherId: 't-cara', requestId: 'req-1' } }));
         await flush();
         q(el, 'c-kvell-leave').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
@@ -66,7 +66,7 @@ describe('TEACH-58 SETUP-109 a new school year\'s first day, held by the frame f
         el.data = smallCenter();
         el.today = MONDAY;
         document.body.appendChild(el);
-        await flush();
+        await openToday(el);
         q(el, 'c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'setup' } }));
         await flush();
         expect(q(el, 'c-kvell-setup').from).toBe('');

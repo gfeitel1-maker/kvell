@@ -34,6 +34,17 @@ export function mount(tag, is, props = {}) {
     return el;
 }
 
+/**
+ * Kvell opens on Coverage (SHOW-240): a test that starts on Today goes there first, as the admin
+ * does from the list of screens.
+ */
+export async function openToday(el) {
+    el.shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
+    await flush();
+    el.shadowRoot.activeElement?.blur(); // as Kvell opens, focus on the page itself
+    return el;
+}
+
 export function clearPage() {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
 }

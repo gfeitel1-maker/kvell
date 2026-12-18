@@ -19,7 +19,9 @@ jest.mock('@salesforce/apex/KvellFile.soFar', () => ({ default: jest.fn() }), { 
 const RECORDS = {
     centers: [{ Id: 'c1', Open_Time__c: '07:00:00.000Z', Close_Time__c: '18:00:00.000Z', Open_Weekdays__c: 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c: 'America/New_York' }],
     rooms: [{ Id: 'r1', Name: 'Toddlers 1', Active__c: true, Child_Count__c: 8 }],
-    teachers: [{ Id: 't1', Name: 'Ana Example', Role__c: 'Lead', Active__c: true }]
+    teachers: [{ Id: 't1', Name: 'Ana Example', Role__c: 'Lead', Active__c: true }],
+    // A teacher placed on a usual schedule, so the location is set up (SETUP-180); on a day it is closed.
+    usualBlocks: [{ Id: 'u0', Teacher__c: 't1', Kind__c: 'Room', Room__c: 'r1', Weekday__c: 'Saturday', Start_Time__c: '07:00:00.000Z', End_Time__c: '08:00:00.000Z' }]
 };
 const NOW = Date.UTC(2026, 11, 8, 3, 0); // Monday 10 PM in New York, already Tuesday in UTC
 const SEEN = '2026-12-08T03:00:00.000Z'; // Salesforce's clock, as the loader and changesSince give it

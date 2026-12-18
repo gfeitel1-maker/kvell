@@ -76,7 +76,7 @@ Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for any
 | `--kv-font` | -apple-system, 'Segoe UI', system-ui, sans-serif | Set once on `:host`. Controls use `font: inherit`. |
 | `--kv-motion` | 160ms cubic-bezier(0.2,0.8,0.2,1) | Every routine transition: hover, colour, lift, `kv-enter`. |
 | `--kv-motion-panel` | 220ms, same curve | A panel, drawer or in-place expansion opening (`kv-drawer`, `.expand`'s `grow`). |
-| `--kv-motion-sway` | 4s, ease-in-out | The nap's moon on the board swaying back and forth (D182, D184); `animation: none` for reduced motion. |
+| `--kv-motion-sway`, `--kv-motion-dissolve` | 4s, ease-in-out; 600ms ease | The nap's moon on the board swaying back and forth (D182, D184; `animation: none` for reduced motion); the first setup's box fading away to setup beneath it (D190, SETUP-171). |
 | `--kv-focus-ring`, `--kv-focus-ring-inside` | 2px white gap, then deep blue to 5px | The keyboard focus ring (`kv-focus`); `-inside` for rows a card would clip (SHOW-93). |
 | `--kv-scrim` | the ink at a third | What an open drawer covers below 1180px (SHOW-94). |
 | `--kv-icon-warning`, `--kv-icon-tick` | drawn shapes (SVG masks) | The warning and tick icons, painted in the words' colour; never a text symbol. |
@@ -445,7 +445,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 20. No component uses a class name Salesforce itself styles on the Kvell page.
 
 **House rules not yet enforced (follow them anyway):**
-- Motion uses `var(--kv-motion)` or `var(--kv-motion-panel)` (the nap's moon alone `var(--kv-motion-sway)`). It animates transform, opacity, background-color, box-shadow or filter only.
+- Motion uses `var(--kv-motion)` or `var(--kv-motion-panel)` (the nap's moon alone `var(--kv-motion-sway)`, the first setup's box alone `var(--kv-motion-dissolve)`). It animates transform, opacity, background-color, box-shadow or filter only.
 - A component never restyles the look of a shared class: no new colour, border, padding or weight on `.kv-button`, `.kv-tab`, `.kv-tag`, `.kv-error` and the rest. It may place one: margin, flex, `justify-self`, `grid-column`, `display: none` for its own responsive switch. Write such a rule under the screen's own class (`.end > .kv-button_text`), never starting with `.kv-`.
 - Don't set `position` or `display` on a `kv-panel` element.
 - Remove in a row is `kv-button kv-button_text kv-focus` (never a small outlined button); its question's answers are a small `kv-button` "Remove" and a small secondary "Keep".
@@ -456,7 +456,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 - Kvell's own words (D48), and the center's renamed words, come from `kvellWords`. Never hard-code a word a center can rename ("room", "absence", "reason", "lead"). Leave room for 30% longer words: wrap, don't truncate, except month cells (cut with an ellipsis, the whole day on hover).
 - Long names wrap anywhere (`overflow-wrap: anywhere`) in rows, panel titles, table name cells and facts. Times and dates don't wrap (`kv-nowrap`).
 - Hierarchy by weight: titles are 600 ink, labels xs muted, secondary lines sm muted. No all-caps, no letter-spacing, no eyebrows.
-- Counts (SHOW-189): a count after a title is `Title <span class="kv-title-count">· N</span>`, the title's size, regular and quiet (Today, Rooms, Set up Kvell, History). A count on a tab is the shared `kv-count` pill (`aria-hidden`), with the number said in the tab's name.
+- Counts (SHOW-189): a count after a title is `Title <span class="kv-title-count">· N</span>`, the title's size, regular and quiet (Today, Rooms, History). A count on a tab is the shared `kv-count` pill (`aria-hidden`), with the number said in the tab's name.
 - Problem words are blue (`kv-warning`, `kv-error`, `kv-tag_problem`), never another colour, and always have a symbol or pattern too.
 - Buttons are a verb plus an object. Links name where they go, with the arrow drawn by `kv-link_forward` or `kv-link_back`.
 - Words on a mark sit on `kv-on-mark`.

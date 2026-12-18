@@ -52,7 +52,16 @@ const opened = async () => {
 const app = (el) => el.shadowRoot.querySelector('c-kvell-app');
 const inApp = (el, selector) => app(el).shadowRoot.querySelector(selector);
 const picker = (el) => inApp(el, '[data-action="location"]');
+/** A location being set up shows only the first setup (SETUP-180), with its own choice of location. */
+const firstSetup = (el) => inApp(el, 'c-kvell-first-setup')?.shadowRoot ?? null;
 const choose = async (el, id, turns) => {
+    if (firstSetup(el)) {
+        const select = firstSetup(el).querySelector('.top-location select');
+        select.value = id;
+        select.dispatchEvent(new CustomEvent('change'));
+        await settle(turns);
+        return;
+    }
     picker(el).click();
     await settle(1);
     choice(el, id).click();
@@ -60,9 +69,14 @@ const choose = async (el, id, turns) => {
 };
 const choices = (el) => [...app(el).shadowRoot.querySelectorAll('.location-list button[data-id]')];
 const choice = (el, id) => choices(el).find((b) => b.dataset.id === id);
-const pickerName = (el) => picker(el).textContent.trim();
+const pickerName = (el) => {
+    const select = firstSetup(el)?.querySelector('.top-location select');
+    return select ? select.selectedOptions[0].textContent.trim() : picker(el).textContent.trim();
+};
 /** The locations the list offers. */
 const offered = async (el) => {
+    const select = firstSetup(el)?.querySelector('.top-location select');
+    if (select) return [...select.options].map((o) => o.textContent);
     picker(el).click();
     await settle(1);
     const names = choices(el).map((b) => b.textContent);
@@ -108,8 +122,8 @@ describe('several locations', () => {
         expect([pickerName(el), app(el).data.center.name, app(el).data.center.openTime]).toEqual(['Maple Example', 'Maple Example', '06:30']);
         expect(app(el).data.teachers.length).toBeGreaterThan(0);
         for (const list of ['rooms', 'teachers', 'usualBlocks']) expect(app(el).data[list].every((r) => r.id.startsWith('maple-'))).toBe(true);
-        // Focus is on the new screen's title; the last screen isn't carried over.
-        expect([inApp(el, '.title').textContent, app(el).shadowRoot.activeElement?.className]).toEqual(['Today', 'title kv-focus']);
+        // Focus is on the new screen's title, Coverage, where Kvell opens (SHOW-240); the last screen isn't carried over.
+        expect([inApp(el, '.title').textContent, app(el).shadowRoot.activeElement?.className]).toEqual(['Coverage', 'title kv-focus']);
     });
 
     test('SHOW-136 one location: no name, no switch, nothing remembered', async () => {
@@ -204,7 +218,8 @@ describe('several locations', () => {
         expect(app(el).data.center.name).toBe('Willow Example');
         expect(app(el).data.teachers).toEqual([]);
         expect(app(el).history).toBeNull();
-        expect(inApp(el, '[data-note="frame"]').textContent).toBe('');
+        // Willow is being set up: the first setup, nothing of the last location's (SETUP-180).
+        expect([Boolean(firstSetup(el)), inApp(el, '[data-note="frame"]')]).toEqual([true, null]);
         expect(loadCenter.mock.calls.length).toBe(before);
     });
 
@@ -472,7 +487,7 @@ describe('none to open', () => {
         expect([alertSaid(el), app(el).data.center.name]).toEqual([undefined, 'Maple Example']);
     });
 
-    test('ACCESS-47 losing the last one leaves what is shown, refuses every save and never shows Set up Kvell', async () => {
+    test('ACCESS-47 losing the last one leaves what is shown, refuses every save and never shows the first setup', async () => {
         onlyChosen('birch');
         const el = await opened();
         const { data } = app(el);
@@ -489,7 +504,7 @@ describe('none to open', () => {
         expect(applyChange).not.toHaveBeenCalled();
         expect([app(el).saved.ok, app(el).saved.error, alertSaid(el)]).toEqual([false, shut, shut]);
         await openScreen(el, 'home');
-        expect([inApp(el, 'c-kvell-home') !== null, inApp(el, 'c-kvell-home').shadowRoot.querySelector('c-kvell-setup-items')]).toEqual([true, null]);
+        expect([inApp(el, 'c-kvell-home') !== null, firstSetup(el)]).toEqual([true, null]);
         expect(door.records.centers).toHaveLength(3);
         expect(roomAt('birch-room-01').Child_Count__c).not.toBe(5);
     });
@@ -579,7 +594,7 @@ describe('all locations', () => {
     const line = (el, id) => lines(el).find((b) => b.dataset.id === id);
     const counts = (b) => Object.fromEntries([...b.querySelectorAll('[data-count]')].map((c) => [c.dataset.count, c.textContent]));
 
-    test('SHOW-140 last in the list: a line for each, and choosing one shows it on Today; the one shown too', async () => {
+    test('SHOW-140 last in the list: a line for each, and choosing one shows it on Coverage; the one shown too', async () => {
         const el = await opened();
         await openScreen(el, 'rooms');
         await all(el);
@@ -588,18 +603,18 @@ describe('all locations', () => {
         expect([...inApp(el, 'c-kvell-overview').shadowRoot.querySelectorAll('input, select, textarea')]).toEqual([]);
         line(el, 'birch').click();
         await settle(2);
-        expect([inApp(el, '.title').textContent, pickerName(el)]).toEqual(['Today', 'Birch Example']);
+        expect([inApp(el, '.title').textContent, pickerName(el)]).toEqual(['Coverage', 'Birch Example']);
         await all(el);
         line(el, 'maple').click();
         await settle();
-        expect([inApp(el, '.title').textContent, app(el).data.center.name]).toEqual(['Today', 'Maple Example']);
+        expect([inApp(el, '.title').textContent, app(el).data.center.name]).toEqual(['Coverage', 'Maple Example']);
         await all(el);
         picker(el).click();
         await settle(1);
         expect(inApp(el, '[data-action="all-locations"]').getAttribute('aria-current')).toBe('true');
         choice(el, 'maple').click(); // the one shown, from the list
         await settle(2);
-        expect(inApp(el, '.title').textContent).toBe('Today');
+        expect(inApp(el, '.title').textContent).toBe('Coverage');
     });
 
     test('SHOW-141 each line\'s counts are the ones its own screens show, with no name and no reason', async () => {
@@ -622,7 +637,8 @@ describe('all locations', () => {
             expect(said).not.toContain('Private reason');
         }
         const badge = (key) => inApp(el, 'c-kvell-nav').items.find((i) => i.key === key).badgeWords ?? '';
-        for (const id of ['birch', 'maple', 'willow']) {
+        // Willow is being set up, so it shows only the first setup (SETUP-180): its line is checked against the others'.
+        for (const id of ['birch', 'maple']) {
             if (app(el).location !== id) await choose(el, id, 30);
             const own = seen[id];
             expect([id, own.cover]).toEqual([id, badge('day') ? badge('day').replace(/^, | today$/g, '') : own.cover.replace(/^[1-9]/, '0')]);
@@ -1072,7 +1088,7 @@ describe('SETUP-98 adding a location', () => {
         expect(added.mock.calls.map((c) => c[0].detail.name)).toEqual(['\u{1F331}'.repeat(40)]);
     });
 
-    test('SETUP-104 its name, then it is shown, Today saying Set up Kvell, with the last one\'s hours and time zone to start from', async () => {
+    test('SETUP-180 its name, then it is shown on the first setup, with the last one\'s hours and time zone to start from', async () => {
         const el = await opened();
         await choose(el, 'maple');
         await start(el);
@@ -1084,9 +1100,9 @@ describe('SETUP-98 adding a location', () => {
         expect(applyChange).not.toHaveBeenCalled();
         await add(el, ' Cedar Example ');
         expect(pickerName(el)).toBe('Cedar Example');
-        expect(app(el).data.center).toMatchObject({ name: 'Cedar Example', openTime: '06:30', closeTime: '18:30', timeZone: 'America/Los_Angeles' });
+        expect(app(el).data.center).toMatchObject({ name: 'Cedar Example', openTime: '06:30', closeTime: '18:30', timeZone: 'America/Los_Angeles', setupDone: ['center', 'started'] });
         expect(app(el).data.rooms).toEqual([]);
-        expect([inApp(el, '.title').textContent, inApp(el, 'c-kvell-home').shadowRoot.querySelector('c-kvell-setup-items') !== null]).toEqual(['Today', true]);
+        expect([inApp(el, '.title'), Boolean(firstSetup(el))]).toEqual([null, true]);
         expect(door.history.at(-1)).toMatchObject({ label: 'Added Cedar Example', area: 'Setup', location: app(el).location });
         expect(app(el).undoable).toBeNull(); // HIST-23: never offered to Undo
     });
@@ -1216,13 +1232,13 @@ describe('SETUP-98 adding a location', () => {
     test('a center not set up yet isn\'t offered another', async () => {
         door = memoryDoor({}, { start: NOW, me: 'u1' });
         const el = await opened();
-        await openScreen(el, 'setup');
-        expect(setup(el).querySelector('[data-action="open-location"]')).toBeNull();
+        // Only the first setup shows (SETUP-180), and it offers no other location.
+        expect([Boolean(firstSetup(el)), inApp(el, 'c-kvell-setup'), firstSetup(el).querySelector('[data-action="open-location"]')]).toEqual([true, null, null]);
     });
 });
 
 describe('SETUP-103 ACCESS-48 removing an empty location', () => {
-    const tool = (el) => setup(el).querySelector('c-kvell-remove-location').shadowRoot;
+    const tool = (el) => (firstSetup(el) ?? setup(el)).querySelector('c-kvell-remove-location').shadowRoot;
     const press = async (el, action, rounds = 30) => {
         tool(el).querySelector(`[data-action="${action}"]`).click();
         await settle(rounds);
@@ -1238,8 +1254,8 @@ describe('SETUP-103 ACCESS-48 removing an empty location', () => {
         input.dispatchEvent(new CustomEvent('input'));
         setup(el).querySelector('[data-action="add-location"]').click();
         await settle(30);
-        expect(pickerName(el)).toBe('Cedar Example');
-        await openScreen(el, 'setup');
+        // Cedar is empty, so the first setup takes Kvell's place there (SETUP-180).
+        expect([pickerName(el), Boolean(firstSetup(el))]).toEqual(['Cedar Example', true]);
         applyChange.mockClear();
         return el;
     };
@@ -1275,14 +1291,12 @@ describe('SETUP-103 ACCESS-48 removing an empty location', () => {
         expect(there('Cedar Example')).toBe(false);
     });
 
-    test('offered in Setup too, for that one and no other', async () => {
+    test('offered in the first setup, for that one, and in no set-up location\'s Setup', async () => {
         const el = await onCedar();
-        const inSetup = () => setup(el).querySelector('c-kvell-remove-location').shadowRoot.querySelector('button');
-        await openScreen(el, 'setup');
-        expect(inSetup().textContent).toBe('Remove this location');
+        expect(tool(el).querySelector('button').textContent).toBe('Remove this location');
         await choose(el, 'maple');
         await openScreen(el, 'setup');
-        expect(inSetup()).toBeNull();
+        expect(setup(el).querySelector('c-kvell-remove-location').shadowRoot.querySelector('button')).toBeNull();
     });
 
     test('HIST-3 removed by someone else meanwhile: refused, and another is shown', async () => {

@@ -48,14 +48,14 @@ describe('IMPORT-32 a quiet first import', () => {
         expect($$(el, '.messages-note').map((p) => p.textContent)).toEqual(["Teachers won't be messaged about this import."]);
     });
 
-    test('IMPORT-32 while the center has no rooms it is quiet too; once it has both, imports draft as usual and say so, even while Set up Kvell still shows', async () => {
+    test('IMPORT-32 while the center has no rooms it is quiet too; once it has both, imports draft as usual and say so, even while the first setup still shows', async () => {
         const first = render({ ...smallCenter(), rooms: [] });
         await choose(first.el, 'rooms.csv', 'Room,Age groups,Children\nRobins,Toddlers,8\n');
         first.el.shadowRoot.querySelector('[data-action="save"]').click();
         await settle();
         expect(first.sent[0].firstSetup).toBe(true);
 
-        // Rooms and teachers, an item marked done and not all: Set up Kvell still shows, but teachers are messaged.
+        // Rooms and teachers, an item marked done and not all: the first setup still shows, but the import itself drafts as usual (the frame marks it first setup, MSG-60).
         const later = render({ ...smallCenter(), center: { ...smallCenter().center, setupDone: ['center'] } });
         await choose(later.el, 'rooms.csv', 'Room,Age groups,Children\nRobins,Toddlers,8\n');
         expect($(later.el, '.messages-note').textContent).toBe('You can review messages to teachers in To send.');

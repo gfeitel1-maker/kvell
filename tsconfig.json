@@ -172,8 +172,8 @@
             "c/kvellSetup": [
                 "./core/screens/lwc/kvellSetup/kvellSetup.js"
             ],
-            "c/kvellSetupItems": [
-                "./core/screens/lwc/kvellSetupItems/kvellSetupItems.js"
+            "c/kvellFirstSetup": [
+                "./core/screens/lwc/kvellFirstSetup/kvellFirstSetup.js"
             ],
             "c/kvellSheets": [
                 "./core/screens/lwc/kvellSheets/kvellSheets.js"
@@ -275,7 +275,8 @@
         "core/screens/lwc/kvellRoundUp/kvellRoundUp.js",
         "core/screens/lwc/kvellNewYear/kvellNewYear.js",
         "core/screens/lwc/kvellSetup/kvellSetup.js",
-        "core/screens/lwc/kvellSetupItems/kvellSetupItems.js",
+        "core/screens/lwc/kvellFirstSetup/kvellFirstSetup.js",
+        "core/screens/lwc/kvellFirstSetup/setupCards.js",
         "core/screens/lwc/kvellFilePanel/kvellFilePanel.js",
         "core/screens/lwc/kvellDateField/kvellDateField.js",
         "core/screens/lwc/kvellChangeWords/kvellChangeWords.js",

@@ -20,8 +20,8 @@ Cloudflare would, on this computer only; no account is needed and nothing leaves
 3. **Build and start.** `npm run cloudflare:build`, then, in `cloudflare/`, in the background:
    `npx wrangler dev --ip 127.0.0.1 --port 8787 --persist-to <an empty folder>`. Without
    `--persist-to` it keeps the center in `cloudflare/.wrangler/`.
-4. **Open it** at `http://localhost:8787`, and give it a made-up center: work through Today's "Set up Kvell"
-   card (each row links to where that item is filled in), or its "Already use Kvell? Open a Kvell file" with a test center's file (never a real center's).
+4. **Open it** at `http://localhost:8787`, and give it a made-up center: it opens on the first setup's box; choose the preview's example
+   spreadsheet (`core/preview/examples/maple-street-center.xlsx`) or "Start by hand" and work through the four cards, or "Open a Kvell file" with a test center's file (never a real center's).
 5. **Try the change.** After a change to the doorway to the rules or the frame, first open Today,
    Coverage (a day with someone out) and Assign cover with the browser's console open: each must draw,
    with no error there (`skills/change/update-every-part` step 5). Saving is real, in the folder from step 3. Email isn't sent; a message fails,

@@ -35,6 +35,8 @@
     --kv-motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
     /* A panel or popover opening, or a room's column widening in place (D79, D80): a little slower. */
     --kv-motion-panel: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* The first setup's box fading away with setup already under it (D190, SETUP-171): slow enough to be seen. */
+    --kv-motion-dissolve: 600ms ease;
     /* A slow, gentle sway, back and forth for as long as it shows: only the nap's moon on the board (D182, D184); still for reduced motion. */
     --kv-motion-sway: 4s ease-in-out;
     /* Line heights (the skill's Type): titles set tight, long message text set open for reading. */
@@ -134,12 +136,21 @@
     text-decoration: none;
     cursor: pointer;
 }
-:is(button, a[href], [role='button'], [role='link']).kv-card:is(:hover, :focus-visible) {
+/* One that can't be used yet (disabled, as the first setup's cards until the center is saved) never rises; :where adds no
+   weight, so the keyboard ring's rules below still win. */
+:is(button, a[href], [role='button'], [role='link']).kv-card:where(:not(:disabled, [aria-disabled='true'])):is(:hover, :focus-visible) {
     transform: translateY(-1px);
     box-shadow: var(--kv-shadow-lift);
 }
 :is(button, a[href], [role='button'], [role='link']).kv-card:focus-visible {
     box-shadow: var(--kv-focus-ring), var(--kv-shadow-lift);
+}
+/* A chosen card (kv-selected, as the first setup's open card) keeps its outline as it rises. */
+:is(button, a[href], [role='button'], [role='link']).kv-card.kv-selected:where(:not(:disabled, [aria-disabled='true'])):hover {
+    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
+}
+:is(button, a[href], [role='button'], [role='link']).kv-card.kv-selected:focus-visible {
+    box-shadow: var(--kv-focus-ring), inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
 }
 
 /* D45: main actions solid blue with white text; secondary white with a thin blue outline. */
@@ -557,7 +568,7 @@ input[type='radio'] {
 /*
  * A list that couldn't load says so where the list would be, in the warning's look, never as quiet as
  * an empty list (History's day, the screen audit's fix 6). A status line saying a failure is the same:
- * kv-status kv-warning, never small grey words (Today, Set up Kvell, the stand-in, To send).
+ * kv-status kv-warning, never small grey words (Today, the first setup, the stand-in, To send).
  */
 .kv-empty.kv-warning {
     color: var(--kv-blue);
@@ -1018,7 +1029,7 @@ input[type='radio'] {
         transition: none;
     }
     /* A card or button that lifts keeps its shadow but doesn't move (the card's own selector, so it wins). */
-    :is(button, a[href], [role='button'], [role='link']).kv-card:is(:hover, :focus-visible),
+    :is(button, a[href], [role='button'], [role='link']).kv-card:where(:not(:disabled, [aria-disabled='true'])):is(:hover, :focus-visible),
     .kv-button:hover {
         transform: none;
     }
@@ -1200,7 +1211,7 @@ input[type='radio'] {
 }
 /*
  * A count beside a title, "Title · N" (the screen audit's fix 10): the same size as the title, regular
- * weight and quiet, the dot in its words. One way on every list head (Today, Rooms, Set up Kvell,
+ * weight and quiet, the dot in its words. One way on every list head (Today, Rooms,
  * History); a pill (kv-count) is only for a tab or the screens list.
  */
 .kv-title-count {

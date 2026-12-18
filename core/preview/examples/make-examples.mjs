@@ -55,11 +55,12 @@ const teachers = {
 const week = {
     name: 'Usual week',
     columns: [{ header: 'Teacher', width: 22 }, { header: 'Days', width: 18 }, { header: 'What', width: 14 }, { header: 'Room', width: 14 }, { header: 'Starts', width: 10 }, { header: 'Ends', width: 10 }],
+    // Both teachers of a room through the center's day, so most rooms are covered all day; Juniper's two
+    // take their breaks while the room needs both, and Maple has one teacher for twenty, so the first
+    // setup's "who is where" shows a normal center with two rooms short (D190).
     rows: people.flatMap(([name, , , room], i) => {
-        const start = i % 2 ? '09:00' : '07:30';
-        const end = i % 2 ? '17:30' : '16:00';
-        const rows = room ? [[name, 'Mon-Fri', 'Room', room, i === 0 ? '7:30' : t(start), i === 2 ? '4:00 PM' : t(end)]] : [[name, 'Monday to Friday', 'On shift', '', t('08:00'), t('17:00')]];
-        rows.push([name, 'Mon-Fri', 'Break', '', t(i % 2 ? '13:00' : '11:30'), t(i % 2 ? '13:30' : '12:00')]);
+        const rows = room ? [[name, 'Mon-Fri', 'Room', room, i === 0 ? '7:30' : t('07:30'), i === 2 ? '5:30 PM' : t('17:30')]] : [[name, 'Monday to Friday', 'On shift', '', t('08:00'), t('17:00')]];
+        if (room === 'Juniper') rows.push([name, 'Mon-Fri', 'Break', '', t(i % 2 ? '13:00' : '11:30'), t(i % 2 ? '13:30' : '12:00')]);
         return rows;
     })
 };

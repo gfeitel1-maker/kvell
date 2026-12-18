@@ -8,7 +8,6 @@
 /** @import { SpecialDayDraft } from 'c/kvellCalendarRules' */
 /** @import { FieldErrors } from 'c/kvellFieldErrors' */
 import { LightningElement, api } from 'lwc';
-import { setupDoneOf } from 'c/kvellSetupItems';
 import { specialDayDates, openWeekdays as openWeekdaysOf } from 'c/kvellRules';
 import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
@@ -67,7 +66,7 @@ const WORD_HINTS = {
  * @param {string} timeZone
  * @returns {string | null}
  */
-function canonicalTimeZone(timeZone) {
+export function canonicalTimeZone(timeZone) {
     try {
         return new Intl.DateTimeFormat('en-US', { timeZone }).resolvedOptions().timeZone;
     } catch {
@@ -77,7 +76,7 @@ function canonicalTimeZone(timeZone) {
 
 // The time zones a center is most likely in, by plain names; each stores its full name (SETUP-2).
 /** @type {[string, string][]} */
-const PLAIN_TIME_ZONES = [
+export const PLAIN_TIME_ZONES = [
     ['America/New_York', 'Eastern (New York)'],
     ['America/Chicago', 'Central (Chicago)'],
     ['America/Denver', 'Mountain (Denver)'],
@@ -158,7 +157,7 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {'center' | 'words' | 'reasons' | 'channels'} SectionKey a section whose draft this screen holds
- * @typedef {SectionKey | 'special' | 'whoOpens' | 'import' | 'newYear' | 'file' | 'firstSetup' | 'history'} Section
+ * @typedef {SectionKey | 'special' | 'whoOpens' | 'import' | 'newYear' | 'file' | 'history'} Section
  *   a section in the list
  * @typedef {{ name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string,
  *   kvellEmail: string }} CenterValues the center's draft (storedOf)
@@ -345,14 +344,14 @@ export default class KvellSetup extends LightningElement {
         }
     }
 
-    /** The section to open on, when another screen asks for one (Today's "Set up Kvell", SETUP-105). */
+    /** The section to open on, when another screen asks for one (the first setup's "Open a Kvell file", FILE-9). */
     @api
     get startSection() {
         return this.section;
     }
     /** @param {Section | null | undefined} value */
     set startSection(value) {
-        if (!value || value === this.section || ![...SECTIONS, 'special', 'import', 'newYear', 'file', 'firstSetup', 'history'].includes(value)) return;
+        if (!value || value === this.section || ![...SECTIONS, 'special', 'import', 'newYear', 'file', 'history'].includes(value)) return;
         // As choosing a section does: what can be saved in the one open is, the rest kept (SHOW-134).
         // One of SECTIONS, just checked (the casts).
         if (SECTIONS.includes(/** @type {SectionKey} */ (this.section)) && heldReason(this.edits[/** @type {SectionKey} */ (this.section)]) !== 'refused') this.finishSection(/** @type {SectionKey} */ (this.section));
@@ -534,8 +533,6 @@ export default class KvellSetup extends LightningElement {
             // SETUP-109 (D153): next year prepared ahead of time, from a chosen first day.
             { key: 'newYear', label: 'New school year', short: 'New year' },
             { key: 'file', label: 'Back up or move', short: 'Back up' },
-            // SETUP-107 (D155): First setup, once an item of it is marked done on Today (or while it is open).
-            ...(this.hasFirstSetup ? [{ key: 'firstSetup', label: 'First setup' }] : []),
             // D151: History, moved here from the list of screens, last.
             { key: 'history', label: 'History' }
         ].map((s) => {
@@ -579,15 +576,6 @@ export default class KvellSetup extends LightningElement {
      */
     passNeedHistory(event) {
         this.dispatchEvent(new CustomEvent('needhistory', { detail: event.detail }));
-    }
-
-    /** SETUP-107 (D155): First setup is a section once an item of it is marked done; it stays while open. */
-    get hasFirstSetup() {
-        return setupDoneOf(this.data).length > 0 || this.section === 'firstSetup';
-    }
-
-    get isFirstSetup() {
-        return this.section === 'firstSetup';
     }
 
     get isWords() {
@@ -1578,8 +1566,7 @@ export default class KvellSetup extends LightningElement {
         return Word('rooms', this.words);
     }
 
-    /** SETUP-107: First setup's links go where each item is filled in. */
-    /** @param {CustomEvent} event First setup's `navigate` */
+    /** @param {CustomEvent} event New school year's `navigate` */
     passNavigate(event) {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('navigate', { detail: event.detail }));

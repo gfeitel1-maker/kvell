@@ -388,7 +388,6 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(fs.readFileSync(SHARED, 'utf8')).toMatch(/\n\.kv-title-count \{\s*font-weight: 400;\s*color: var\(--kv-muted\);/);
         const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
         expect(html('kvellHome').match(/class="kv-title-count"/g)).toHaveLength(2);
-        expect(html('kvellSetupItems')).toMatch(/Set up Kvell <span class="kv-title-count" aria-hidden="true">· \{countText\}<\/span>/);
         expect(html('kvellHistory')).toMatch(/class="kv-title-count"> · \{countLabel\}/);
         expect(html('kvellRooms').match(/<span class="kv-title-count">· \{(group|summary)\.count\}<\/span>/g)).toHaveLength(2);
         // No title in any screen writes its count in the title's own look ("Rooms · 4" all bold).
@@ -422,7 +421,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         const afterHead = [...html('kvellLeave').matchAll(/kv-panel-close[^>]*>[^<]*<\/button>\s*<\/div>\s*<(ul|p) lwc:if=\{(\w+)\.(hasErrors|hasError)\} class="([^"]*)"/g)].map((m) => [m[2], m[4]]);
         expect(afterHead).toEqual([['addView', 'kv-error kv-error-summary'], ['detail', 'errors kv-error-summary'], ['formView', 'errors kv-error-summary']]);
         // A failure in a status line: the warning's look, by each screen's status class.
-        for (const c of ['kvellHome', 'kvellSetupItems', 'kvellStandIn', 'kvellToSend']) {
+        for (const c of ['kvellHome', 'kvellFirstSetup', 'kvellStandIn', 'kvellToSend']) {
             const js = fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8');
             expect([c, js.includes("'kv-status kv-warning'")]).toEqual([c, true]);
         }
@@ -482,7 +481,14 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         // The card moves gently, by the shared motion.
         expect(rule('.kv-card')).toMatch(/transition: transform var\(--kv-motion\), box-shadow var\(--kv-motion\);/);
         // Clickable: pointed at or tabbed to, it rises a pixel onto the shared lifted plane, keeping the keyboard ring.
-        expect(rule(`${OPENS}:is(:hover, :focus-visible)`)).toMatch(/^\s*transform: translateY\(-1px\);\s*box-shadow: var\(--kv-shadow-lift\);\s*$/);
+        // One that can't be used yet never rises (SHOW-280).
+        const LIFTS = `${OPENS}:where(:not(:disabled, [aria-disabled='true']))`;
+        expect(rule(`${LIFTS}:is(:hover, :focus-visible)`)).toMatch(/^\s*transform: translateY\(-1px\);\s*box-shadow: var\(--kv-shadow-lift\);\s*$/);
+        // The exclusion adds no weight: the keyboard ring's rule, as specific and later, still wins over the lift.
+        expect(css.indexOf(`${OPENS}:focus-visible {`)).toBeGreaterThan(css.indexOf(`${LIFTS}:is(:hover, :focus-visible) {`));
+        expect(LIFTS.replace(/:where\([^]*\)$/, '')).toBe(OPENS);
+        // A chosen card keeps its outline as it rises.
+        expect(rule(`${OPENS}.kv-selected:where(:not(:disabled, [aria-disabled='true'])):hover`)).toMatch(/box-shadow: inset 0 0 0 2px var\(--kv-blue\), var\(--kv-shadow-lift\);/);
         expect(rule(`${OPENS}:focus-visible`)).toMatch(/^\s*box-shadow: var\(--kv-focus-ring\), var\(--kv-shadow-lift\);\s*$/);
         expect(rule(OPENS.replace(':is(', ':where('))).toMatch(/^\s*display: block;[\s\S]*cursor: pointer;/);
         // Plain: no rule lifts a card that is not a button or a link, and a working surface never lifts.
@@ -498,7 +504,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
         expect(reduced).toMatch(/\.kv-card,\s*\.kv-button,\s*\.kv-target \{\s*transition: none;/);
         // The lift's own selector, so the stay-still rule is as specific and, coming later, wins.
-        expect(reduced).toContain(`${OPENS}:is(:hover, :focus-visible),\n    .kv-button:hover {\n        transform: none;\n    }`);
+        expect(reduced).toContain(`${LIFTS}:is(:hover, :focus-visible),\n    .kv-button:hover {\n        transform: none;\n    }`);
         expect(reduced).not.toMatch(/\.kv-card[^{]*\{[^}]*box-shadow: none/);
         // The check itself: a button card or a linked card opens something; a section card does not.
         expect(opensSomething('<button class="kv-card kv-focus">')).toBe(true);

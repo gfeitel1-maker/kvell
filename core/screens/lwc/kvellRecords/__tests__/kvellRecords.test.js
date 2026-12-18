@@ -58,7 +58,7 @@ describe('Salesforce records to rules input', () => {
         expect(data.absences[0]).toEqual({ id: 'a1', teacherId: 't1', date: MONDAY, start: null, end: null, reason: 'Sick', requestId: undefined });
     });
 
-    test('SETUP-106 the items marked done are read from the center and written back, a blank one clearing it', () => {
+    test('SETUP-181 the items marked done are read from the center and written back, a blank one clearing it', () => {
         const raw = records();
         raw.centers[0].Setup_Done__c = 'center; rooms;;';
         expect(toCenterData(raw).center.setupDone).toEqual(['center', 'rooms']);
