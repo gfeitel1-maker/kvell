@@ -391,13 +391,13 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         const cls = (key) => panel(el, key).className;
         expect([panel(el, 'actions').parentElement.className, panel(el, 'summary'), panel(el, 'pick')]).toEqual(['kv-side', null, null]);
         await choose(el, 'rq-1');
-        expect([cls('request'), panel(el, 'request').parentElement.className, panel(el, 'summary')]).toEqual(['kv-card kv-surface kv-panel kv-panel-open', 'kv-side', null]);
+        expect([cls('request'), panel(el, 'request').parentElement.className, panel(el, 'summary')]).toEqual(['kv-panel kv-panel-open', 'kv-side', null]);
         await click(el, '[data-action="add"]');
-        expect(cls('add')).toBe('kv-card kv-surface kv-panel kv-panel-open');
+        expect(cls('add')).toBe('kv-panel kv-panel-open');
         await showAbsenceList(el);
         expect([$$(el, '.kv-panel-open').length, panel(el, 'record')]).toEqual([0, null]);
         await click(el, '[data-action="record"]');
-        expect([cls('record'), panel(el, 'summary')]).toEqual(['kv-card kv-surface kv-panel kv-panel-open', null]);
+        expect([cls('record'), panel(el, 'summary')]).toEqual(['kv-panel kv-panel-open', null]);
         // The shared rule places the panel; this screen sets no position or display on it, and its list goes full width below 1180px (the shared kv-split).
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8');
         expect([/position:\s*(sticky|fixed)/.test(css), /\.kv-panel\s*\{/.test(css), $$(el, '.kv-split').length > 0]).toEqual([false, false, true]);

@@ -67,7 +67,7 @@
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                             aria-label={view.editor.closeLabel} onclick={closePanel}>Close</button>
                     </div>
-                    <p lwc:if={view.editor.summary} class="kv-error" role="alert">{view.editor.summary}</p>
+                    <p lwc:if={view.editor.summary} class="kv-error kv-error-summary" role="alert">{view.editor.summary}</p>
                     <div class="fields" onkeydown={fieldKey}>
                         <label class="kv-field">
                             <span>Name (required)</span>
@@ -158,7 +158,7 @@
                                                 <h4 class="kv-title form-title">{view.schedule.form.title}</h4>
                                                 <button lwc:if={view.schedule.form.showClose} class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-block" aria-label={view.schedule.form.closeLabel} onclick={closeBlockForm}>Close</button>
                                             </div>
-                                            <p lwc:if={view.schedule.form.summary} class="kv-error" role="alert">{view.schedule.form.summary}</p>
+                                            <p lwc:if={view.schedule.form.summary} class="kv-error kv-error-summary" role="alert">{view.schedule.form.summary}</p>
                                             <div class="form-fields">
                                                 <label lwc:if={view.schedule.form.showDay} class="kv-field">
                                                     <span>Day</span>

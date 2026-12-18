@@ -377,6 +377,30 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         }
     });
 
+    test('SHOW-190 one way to report saving and errors: the status line atop the panel, one error summary under the head, a failure in the warning\'s look', () => {
+        const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
+        // Salesforce's blocking failure box: the warning's look, never the hatch kept for a room under.
+        expect(html('kvellSalesforceApp')).toMatch(/<p lwc:if=\{error\} class="error kv-card kv-surface kv-warning" role="alert">/);
+        expect(html('kvellSalesforceApp')).not.toMatch(/kv-alert/);
+        // A day of History that couldn't load says so, never as quiet as an empty day.
+        expect(html('kvellHistory')).toMatch(/<p lwc:elseif=\{error\} class="kv-empty kv-warning" role="alert">/);
+        expect(fs.readFileSync(SHARED, 'utf8')).toMatch(/\n\.kv-empty\.kv-warning \{\s*color: var\(--kv-blue\);/);
+        // One error summary, the shared piece, in every form that saves as the admin works.
+        for (const c of ['kvellRooms', 'kvellTeachers', 'kvellLeave', 'kvellSetup', 'kvellSchoolYear', 'kvellSpecialDayEditor', 'kvellMessageWording', 'kvellWriteMessage']) {
+            expect([c, /class="(kv-error|errors) kv-error-summary/.test(html(c))]).toEqual([c, true]);
+        }
+        // Time off's panels: the status line first, then the card, its summary right under the head.
+        for (const [panel, status] of [['request', 'detail.status'], ['record', 'formView.status']]) {
+            expect(html('kvellLeave')).toMatch(new RegExp(`data-panel="${panel}"[^>]*>\\s*(<!--[^>]*-->\\s*)?<p class="kv-label kv-status" data-status="${panel}" role="status">\\{${status.replace('.', '\\.')}\\}</p>\\s*<div class="kv-card kv-surface kv-panel-card leave-card">`));
+        }
+        expect(html('kvellLeave')).toMatch(/<\/div>\s*<ul lwc:if=\{detail\.hasErrors\} class="errors kv-error-summary"/);
+        // A failure in a status line: the warning's look, by each screen's status class.
+        for (const c of ['kvellHome', 'kvellSetupItems', 'kvellStandIn', 'kvellToSend']) {
+            const js = fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8');
+            expect([c, js.includes("'kv-status kv-warning'")]).toEqual([c, true]);
+        }
+    });
+
     test('every tab is the shared kv-tab, chosen by aria-selected and never by kv-selected', () => {
         for (const dir of fs.readdirSync(lwc)) {
             const files = fs.readdirSync(path.join(lwc, dir));

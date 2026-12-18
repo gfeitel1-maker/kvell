@@ -148,6 +148,8 @@ describe('SETUP-106 Mark done', () => {
         el.saved = { token: second.token, ok: false, error: 'Nothing was saved.' };
         await flush();
         expect($(el, '.status').textContent).toBe("Age groups wasn't marked done. Please try again.");
+        // SHOW-190: a failure in the warning's look, never the status line's small grey words.
+        expect([...$(el, '.status').classList].sort()).toEqual(['kv-status', 'kv-warning', 'status']);
         expect($(el, '[data-item="ageGroups"] [data-action="mark-done"]')).not.toBeNull();
         // An answer to another change is not this one's.
         el.saved = { token: 'other-1', ok: true };

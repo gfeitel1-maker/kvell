@@ -164,6 +164,23 @@ describe('SHOW-161 the stand-in on Today', () => {
         el.saved = { token: change.token, ok: true };
         await flush();
         expect($(el, '[data-note="status"]').textContent).toBe('Put Ida Office in for Ana Example.');
+        expect([...$(el, '[data-note="status"]').classList].sort()).toEqual(['kv-label', 'kv-status']);
+    });
+
+    test('SHOW-190 a refused Put in is said in the warning\'s look, never small grey words; the next try is quiet again', async () => {
+        const el = render(center());
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
+        await flush();
+        $(el, '[data-action="put-in"][data-teacher-id="t-ida"]').click();
+        await flush();
+        el.saved = { token: saved.mock.calls[0][0].detail.change.token, ok: false, error: 'Salesforce said no.' };
+        await flush();
+        const status = $(el, '[data-note="status"]');
+        expect([status.textContent, [...status.classList].sort()]).toEqual(["Ida Office wasn't put in: Salesforce said no.", ['kv-status', 'kv-warning']]);
+        $(el, '[data-action="put-in"][data-teacher-id="t-ida"]').click();
+        await flush();
+        expect([$(el, '[data-note="status"]').textContent, [...$(el, '[data-note="status"]').classList].sort()]).toEqual(['Saving…', ['kv-label', 'kv-status']]);
     });
 
     test('SHOW-161 ACT-77 with someone in their place: who and when, and Take out asks first, then sends one change', async () => {

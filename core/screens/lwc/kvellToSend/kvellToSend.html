@@ -76,7 +76,7 @@
                     </div>
                 </template>
                 <aside class={panelClass} role={panelRole} aria-label={panelLabel} onkeydown={panelKey}>
-                    <p class="kv-label kv-status status" role="status">{status}</p>
+                    <p class={statusClass} role="status">{status}</p>
                     <c-kvell-write-message lwc:if={writeShown} data={data} today={today} saved={saved}
                         onsave={passWriteSave} ondone={writeDone} onclose={writeClosed}></c-kvell-write-message>
                     <template lwc:if={panel}>

@@ -78,6 +78,7 @@ export default class KvellStandIn extends LightningElement {
     /** @type {Saves} */
     saves = NO_SAVES;
     status = '';
+    failed = false; // the status line says a failure (SHOW-190)
     /** @type {Asking | null} */
     asking = NOT_ASKING;
     /** @type {string | null} */
@@ -104,12 +105,18 @@ export default class KvellStandIn extends LightningElement {
         // R40: put in for one shift, said with its times.
         const part = this.part;
         const shift = part ? `, ${spoken(part.start, part.end)}` : '';
+        this.failed = !settled.ok;
         this.status = settled.ok ? (settled.removing ? `Took ${settled.name} out of ${this.absentName}'s place${settled.also}.` : `Put ${settled.name} in for ${this.absentName}${shift}.`) : failedWords(what, settled.why);
     }
 
     /** The status line: what was done here, or (SHOW-161) what was done before this stand-in was drawn. */
     get statusShown() {
         return this.status || this.said || '';
+    }
+
+    /** SHOW-190: a failure is said in the warning's look, never in the status line's small grey words. */
+    get statusClass() {
+        return this.failed && this.status ? 'kv-status kv-warning' : 'kv-status kv-label';
     }
 
     /** SHOW-161: focus to this stand-in's heading, when it was drawn anew by a change sent from another. */
@@ -501,6 +508,7 @@ export default class KvellStandIn extends LightningElement {
         };
         const sent = track(this.saves, { type: 'standIn', standIn }, { name, removing: false, also: '' }, 'stand-in');
         this.saves = sent.saves;
+        this.failed = false;
         this.status = 'Saving…';
         // SHOW-161: the button pressed goes away with the change, so focus moves to the heading, the status beneath it.
         this.focusNext = '[data-focus="heading"]';
@@ -542,6 +550,7 @@ export default class KvellStandIn extends LightningElement {
         const change = takeOutChange(this.data, this.current[0]);
         const sent = track(this.saves, change, { name: this.nameOf(standInId), removing: true, also: this.alsoTimes }, 'stand-in');
         this.saves = sent.saves;
+        this.failed = false;
         this.status = 'Saving…';
         // SHOW-161: the button pressed goes away with the change, so focus moves to the heading, the status beneath it.
         this.focusNext = '[data-focus="heading"]';

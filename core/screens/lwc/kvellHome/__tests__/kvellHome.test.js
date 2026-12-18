@@ -430,12 +430,15 @@ describe('home', () => {
         await flushTask();
         expect([writeText.mock.calls[0][0], order, go.mock.calls[0][0]]).toEqual([full.text, ['copied', 'opened'], email.getAttribute('href')]);
         expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe('Plan copied. Paste it into the email.');
+        expect([...plan.querySelector('[data-note="plan-status"]').classList].sort()).toEqual(['hint', 'kv-label', 'kv-status']);
         // The copy refused: the app doesn't open; the plan is shown to select and copy, and that is said.
         writeText.mockRejectedValue(new Error('blocked'));
         expect(press(text).defaultPrevented).toBe(true);
         await flushTask();
         expect(go).toHaveBeenCalledTimes(1);
         expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe("The plan couldn't be copied. Please copy it from below.");
+        // SHOW-190: a failure in the warning's look, never the status line's small grey words.
+        expect([...plan.querySelector('[data-note="plan-status"]').classList].sort()).toEqual(['hint', 'kv-status', 'kv-warning']);
         const box = plan.querySelector('textarea');
         expect([box.value, box.className, box.getAttribute('aria-label'), box.readOnly]).toEqual([full.text, 'kv-textarea', 'The plan, to copy', true]);
         // Choosing again starts afresh.

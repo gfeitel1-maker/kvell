@@ -78,6 +78,7 @@ export default class KvellHome extends LightningElement {
     /** @type {unknown[]} */
     @api locations = []; // every location the admin can open; with several, "Set up Kvell" names this one
     planStatus = '';
+    planFailed = ''; // the plan's status while it says a failure (SHOW-190)
     fallback = '';
     // D113: To send's cards for messages: the one shown, and any put away while a decision sent from
     // it waits for its answer (kept out of sight so that answer is heard and said). { key, id, shown }
@@ -87,6 +88,7 @@ export default class KvellHome extends LightningElement {
     /** @type {string[]} */
     messageOrder = []; // the message rows as listed when one was opened, to focus the next once it is sent
     messageStatus = '';
+    messageFailed = ''; // the messages' status while it says a failure (SHOW-190)
     /** @type {string | null} */
     focusHeading = null; // a group's heading to focus once drawn (no message left after one was sent)
     printing = false; // the daily plan is drawn, to print once it has rendered
@@ -241,6 +243,7 @@ export default class KvellHome extends LightningElement {
             await navigator.clipboard.writeText(text);
         } catch {
             this.planStatus = "The plan couldn't be copied. Please copy it from below.";
+            this.planFailed = this.planStatus;
             this.fallback = text;
             return;
         }
@@ -286,6 +289,15 @@ export default class KvellHome extends LightningElement {
 
     /** D151: framed, the heading card's place first, set atop the actions column by the grid. */
     /** Framed, the actions column scrolls on its own when longer than the window (SHOW-167). */
+    /** SHOW-190: a status line saying a failure is in the warning's look, never small grey words; only while it still says it. */
+    get messageStatusClass() {
+        return this.messageFailed && this.messageFailed === this.messageStatus ? 'kv-status kv-warning' : 'kv-status kv-label';
+    }
+
+    get planStatusClass() {
+        return `${this.planFailed && this.planFailed === this.planStatus ? 'kv-status kv-warning' : 'kv-status kv-label'} hint`;
+    }
+
     get rightClass() {
         return `right${this.framed ? ' kv-scrolls' : ''}`;
     }
@@ -446,9 +458,12 @@ export default class KvellHome extends LightningElement {
     /** @param {Card} shown */
     putAwayCard(shown) {
         // The template is this component's shadow root, and data-card marks To send's card, with its putAway (the casts).
-        const el = /** @type {(HTMLElement & { putAway(): { status: string, waiting: boolean } }) | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-card="${shown.key}"]`));
+        const el = /** @type {(HTMLElement & { putAway(): { status: string, failed?: boolean, waiting: boolean } }) | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-card="${shown.key}"]`));
         const out = el ? el.putAway() : { status: '', waiting: false };
-        if (out.status) this.messageStatus = out.status;
+        if (out.status) {
+            this.messageStatus = out.status;
+            this.messageFailed = out.failed ? out.status : '';
+        }
         this.keepWhileWaiting(shown.key, out.waiting);
     }
 
@@ -466,14 +481,15 @@ export default class KvellHome extends LightningElement {
      * records): nothing is chosen and what happened is said in the column's status line. Focus goes
      * back to its row; once it is sent (or not to be sent) to the next message listed, else the
      * Messages heading.
-     * @param {CustomEvent<{ status?: string, reason?: string, waiting?: boolean } | null | undefined> & { currentTarget: { dataset: { card: string } } }} event To send's `close`
+     * @param {CustomEvent<{ status?: string, failed?: boolean, reason?: string, waiting?: boolean } | null | undefined> & { currentTarget: { dataset: { card: string } } }} event To send's `close`
      */
     cardClosed(event) {
         const key = event.currentTarget.dataset.card;
         const c = this.cards.find((x) => x.key === key);
         if (!c) return;
-        const { status = '', reason = 'closed', waiting = false } = event.detail ?? {};
+        const { status = '', failed = false, reason = 'closed', waiting = false } = event.detail ?? {};
         this.messageStatus = status;
+        this.messageFailed = failed ? status : '';
         this.keepWhileWaiting(key, waiting);
         if (!c.shown) return;
         const rowId = `message-${c.id}`;
@@ -491,12 +507,13 @@ export default class KvellHome extends LightningElement {
 
     /**
      * D113: the answer to a decision sent from a card put away: said in Today's status line, and the card goes once nothing waits.
-     * @param {CustomEvent<{ status: string, waiting: boolean }> & { currentTarget: { dataset: { card: string } } }} event To send's answer
+     * @param {CustomEvent<{ status: string, failed?: boolean, waiting: boolean }> & { currentTarget: { dataset: { card: string } } }} event To send's answer
      */
     cardAnswered(event) {
         const c = this.cards.find((x) => x.key === event.currentTarget.dataset.card);
         if (!c || c.shown) return;
         this.messageStatus = event.detail.status;
+        this.messageFailed = event.detail.failed ? event.detail.status : '';
         if (!event.detail.waiting) this.keepWhileWaiting(c.key, false);
     }
 

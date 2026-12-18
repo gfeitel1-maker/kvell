@@ -230,6 +230,8 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         el.saved = { token: sent()[0].token, ok: false, error: 'Salesforce said no' };
         await flush();
         expect(text($('.status'))).toBe('Not saved: Salesforce said no');
+        // SHOW-190: a failure in the warning's look, never the status line's small grey words.
+        expect([...$('.status').classList].sort()).toEqual(['kv-status', 'kv-warning', 'status']);
         await click(el, '[data-action="keep-mine"]');
         expect(sent().map((c) => c.record)).toEqual([
             { id: 'm4', body: 'Kvell words', edited: false, changedSinceEdit: false, editedBy: null },

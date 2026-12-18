@@ -9,7 +9,7 @@
                 aria-label={closeLabel} onclick={close}>Close</button>
         </div>
         <p class="kv-status kv-label" role="status">{status}</p>
-        <p lwc:if={hasErrorSummary} class="kv-error" aria-live="polite">{errorSummary}</p>
+        <p lwc:if={hasErrorSummary} class="kv-error kv-error-summary" aria-live="polite">{errorSummary}</p>
 
         <div class="kv-field">
             <label for="write-start">{startLabel}</label>
