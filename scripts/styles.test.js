@@ -484,10 +484,15 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         // Clickable: pointed at or tabbed to, it rises a pixel onto the shared lifted plane, keeping the keyboard ring.
         expect(rule(`${OPENS}:is(:hover, :focus-visible)`)).toMatch(/^\s*transform: translateY\(-1px\);\s*box-shadow: var\(--kv-shadow-lift\);\s*$/);
         expect(rule(`${OPENS}:focus-visible`)).toMatch(/^\s*box-shadow: var\(--kv-focus-ring\), var\(--kv-shadow-lift\);\s*$/);
-        expect(rule(OPENS)).toMatch(/cursor: pointer;/);
+        expect(rule(OPENS.replace(':is(', ':where('))).toMatch(/^\s*display: block;[\s\S]*cursor: pointer;/);
         // Plain: no rule lifts a card that is not a button or a link, and a working surface never lifts.
-        const lifting = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /translateY\(-1px\)|--kv-shadow-lift/.test(m[2])).flatMap((m) => m[1].split(/,(?![^(]*\))/).map((x) => x.trim()));
+        const lifting = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /translateY\(|--kv-shadow-lift/.test(m[2])).flatMap((m) => m[1].split(/,(?![^(]*\))/).map((x) => x.trim()));
         expect(lifting.filter((sel) => /\.kv-card\b/.test(sel) && !sel.startsWith(OPENS))).toEqual([]);
+        // No screen's own style file lifts or moves a card on hover either.
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            const own = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /\.kv-card\b/.test(m[1]) && /transform|box-shadow/.test(m[2])).map((m) => m[1].trim());
+            expect([path.basename(file), own]).toEqual([path.basename(file), []]);
+        }
         expect(rule('.kv-surface:hover')).toMatch(/transform: none;\s*box-shadow: none;/);
         // Reduced motion: no movement and no transition, the shadow alone shows the lift.
         const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');

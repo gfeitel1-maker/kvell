@@ -125,7 +125,9 @@
  * D189: a card that opens something (the whole card is a button or a link) lifts when pointed at or
  * reached by the keyboard. Any other card stays flat: a lift there would promise a click that does nothing.
  */
-:is(button, a[href], [role='button'], [role='link']).kv-card {
+/* The reset is light (:where), so a screen's own class can still style its card. A link card is a block, or it couldn't rise. */
+:where(button, a[href], [role='button'], [role='link']).kv-card {
+    display: block;
     font: inherit;
     color: inherit;
     text-align: left;
