@@ -100,13 +100,13 @@ describe('assign cover panel', () => {
 });
 
 describe('SHOW-1 assign cover in the one visual system', () => {
-    test('SHOW-32 a working surface opened in place (the grid widens to it), named, with Collapse, focus rings, and one small secondary Choose per teacher (D45)', () => {
+    test('SHOW-32 a working surface opened in place (the grid widens to it), named, with Close, focus rings, and one small secondary Choose per teacher (D45)', () => {
         const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00' });
         const section = el.shadowRoot.querySelector('section');
         expect([section.className, section.getAttribute('role'), section.getAttribute('aria-label')]).toEqual(['panel kv-card kv-surface', 'region', 'Assign cover: Pre-K, 9:00 AM to 10:00 AM']);
         const close = el.shadowRoot.querySelector('[data-close]');
-        // Small, with the drawn collapse icon, as in the approved Option B head (U2).
-        expect([close.className, close.textContent, close.querySelector('svg').getAttribute('aria-hidden')]).toEqual(['collapse kv-button kv-button_secondary kv-button_small kv-focus', 'Collapse', 'true']);
+        // Small and outlined, saying Close as every panel does (D180).
+        expect([close.className, close.textContent, close.querySelector('svg')]).toEqual(['kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always', 'Close', null]);
         // The shared panel head (SHOW-80): no local copy of it.
         expect(el.shadowRoot.querySelector('header').className).toBe('top kv-panel-head');
         const choose = [...el.shadowRoot.querySelectorAll('.option button')];
@@ -162,7 +162,7 @@ describe('ACT-19 each Assign button carries its teacher\'s facts and effects for
 });
 
 describe('assign cover panel focus', () => {
-    test('SHOW-32 opens with focus on Find, so typing and Escape work straight away; with nobody to choose, on Collapse', () => {
+    test('SHOW-32 opens with focus on Find, so typing and Escape work straight away; with nobody to choose, on Close', () => {
         const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00' });
         expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('[data-find]'));
         const covers = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
@@ -177,7 +177,7 @@ describe('assign cover panel focus', () => {
     // Where focus is, in words (an element in a failed expect can't be reported between Jest's workers).
     const focusIn = (el) => {
         const a = el.shadowRoot.activeElement;
-        return a ? (a.hasAttribute('data-find') ? 'Find' : a.hasAttribute('data-close') ? 'Collapse' : a.tagName) : 'nothing in the panel';
+        return a ? (a.hasAttribute('data-find') ? 'Find' : a.hasAttribute('data-close') ? 'Close' : a.tagName) : 'nothing in the panel';
     };
     const page = (away) => (document.activeElement === document.body ? 'the page itself' : document.activeElement === away ? 'elsewhere' : document.activeElement?.tagName);
     const tick = () => Promise.resolve();
@@ -220,7 +220,7 @@ describe('assign cover panel focus', () => {
         // Once it has landed, never again: moved elsewhere, it stays there.
         el.shadowRoot.querySelector('[data-close]').focus();
         laidOut();
-        expect(focusIn(el)).toBe('Collapse');
+        expect(focusIn(el)).toBe('Close');
     });
 
     test('SHOW-32 only the one try once laid out: focus elsewhere then (the screen\'s title, say) stays, and a later click on blank space, render or size never pulls it into Find', async () => {
@@ -359,7 +359,7 @@ describe('ACT-18 who is covering, and removing a cover', () => {
                 return flush();
             })
             .then(() => {
-                expect(q('.option[data-cover-id="c1"] .kv-label').textContent).toBe('Remove this cover?');
+                expect(q('.option[data-cover-id="c1"] .kv-ask p').textContent).toBe('Remove this cover?');
                 expect(el.shadowRoot.activeElement).toBe(q('[data-action="remove"][data-cover-id="c1"]'));
                 q('[data-action="keep"]').click();
                 return flush();
@@ -433,7 +433,7 @@ describe('ACT-18 who is covering, and removing a cover', () => {
         expect([on === null, on === q('[data-find]') || on === q('[data-close]')]).toEqual([false, true]);
     });
 
-    test('SHOW-24 the admin\'s own Remove, whose button is drawn away, leaves focus on Find, else Collapse', async () => {
+    test('SHOW-24 the admin\'s own Remove, whose button is drawn away, leaves focus on Find, else Close', async () => {
         const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' });
         el.covers = covers;
         const q = (s) => el.shadowRoot.querySelector(s);
@@ -599,7 +599,7 @@ describe('ACT-77 a stand-in\'s cover in Assign cover (D163)', () => {
         ]);
         asks[0].click();
         await Promise.resolve();
-        expect(el.shadowRoot.querySelector('.option[data-cover-id="s1"] .kv-label').textContent).toBe('Take Cara Float out of Ana Example\'s place?');
+        expect(el.shadowRoot.querySelector('.option[data-cover-id="s1"] .kv-ask p').textContent).toBe('Take Cara Float out of Ana Example\'s place?');
         el.shadowRoot.querySelector('[data-action="remove"]').click();
         expect(removed.mock.calls[0][0].detail).toEqual({ coverId: 's1' });
     });
@@ -614,7 +614,7 @@ describe('ACT-77 a stand-in\'s cover in Assign cover (D163)', () => {
         expect(actions().dataset.asking).toBe('false');
         actions().querySelector('[data-action="ask-remove"]').click();
         await Promise.resolve();
-        expect([actions().dataset.asking, actions().querySelector('.question').textContent, [...actions().querySelectorAll('button')].map((b) => b.textContent)])
+        expect([actions().dataset.asking, actions().querySelector('.kv-ask > p').textContent, [...actions().querySelectorAll('button')].map((b) => b.textContent)])
             .toEqual(['true', 'Take Cara Float out of Ana Example\'s place?', ['Take out', 'Keep']]);
     });
 });

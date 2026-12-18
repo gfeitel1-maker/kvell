@@ -56,7 +56,7 @@ const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together 
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error } (the answer
  * to a save sent with a token, once it and its reload are done), and optionally `roomId` or `ageGroupId`:
  * that room or age group is chosen, its editor open, as soon as it is in the records (the home's
- * "Fix it in Rooms" sends the one to fix). Focus stays where the frame puts it (the page's title).
+ * "Open in Rooms" sends the one to fix). Focus stays where the frame puts it (the page's title).
  * Events: `save` { change: { type: 'saveRecord', kind: 'room' | 'ageGroup', record, token } } (a room's
  * ageGroupIds set its links; no id creates it), or { type: 'removeRecord', kind: 'ageGroup', id, token };
  * `navigate` { screen: 'room', roomId } to open a
@@ -513,13 +513,17 @@ export default class KvellRooms extends LightningElement {
         return youngestFirst(this.groupList, this.roomList);
     }
 
-    // SHOW-142: an empty list's Add is the main button.
+    /**
+     * SHOW-179: the action card's main button comes first and stays blue whatever the lists hold: Add
+     * room, except before there is any age group, when a room can't be judged yet and Add age group
+     * is the main one, first.
+     */
     get addAgeGroupClass() {
         return `kv-button${this.hasAgeGroups ? ' kv-button_secondary' : ''} kv-focus`;
     }
 
-    get addRoomClass() {
-        return `kv-button${this.hasAgeGroups && !this.roomList.length ? '' : ' kv-button_secondary'} kv-focus`;
+    get noAgeGroups() {
+        return !this.hasAgeGroups;
     }
 
     get hasAgeGroups() {

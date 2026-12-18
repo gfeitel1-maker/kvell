@@ -135,7 +135,7 @@
                         <p lwc:if={addView.hasError} class="kv-error" role="alert">{addView.summary}</p>
                         <!-- U20: the panel is "New request" and its button says what it does; Close (or Escape) puts it away, with no Cancel. -->
                         <div class="kv-actions">
-                            <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Read the message</button>
+                            <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Save request</button>
                         </div>
                         <p lwc:if={kvellEmail} class="kv-label" data-note="forward-to">Forward time-off emails to</p>
                         <div lwc:if={kvellEmail} class="forward" data-note="address">
@@ -222,7 +222,7 @@
                         </ul>
                         <!-- Changes save themselves (SHOW-134); only what is held unsent says "Not saved yet", with Cancel, and Try again after a refusal. -->
                         <div lwc:if={detail.held} class="kv-actions" data-note="held">
-                            <button lwc:if={detail.refused} class="kv-button kv-button_secondary kv-focus" data-action="try-again" onclick={tryRequestAgain}>Try again</button>
+                            <button lwc:if={detail.refused} class="kv-button kv-focus" data-action="try-again" onclick={tryRequestAgain}>Try again</button>
                             <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-changes" onclick={cancelRequest}>Cancel</button>
                             <span class="kv-label">{detail.heldText}</span>
                         </div>
@@ -236,8 +236,8 @@
                                 </template>
                             </ul>
                             <div class="kv-actions">
-                                <button class="kv-button kv-focus" data-action="confirm-plan" onclick={confirmPlan}>{detail.plan.yesLabel}</button>
-                                <button class="kv-button kv-button_secondary kv-focus" data-action="keep-plan" onclick={keepPlan}>Keep as it is</button>
+                                <button class="kv-button kv-button_small kv-focus" data-action="confirm-plan" onclick={confirmPlan}>{detail.plan.yesLabel}</button>
+                                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-plan" onclick={keepPlan}>Keep</button>
                             </div>
                         </div>
                         <div lwc:if={detail.showActions} class="kv-actions">
@@ -306,8 +306,8 @@
                         </div>
                         <div lwc:if={askingRemove} class="kv-ask" role="group" aria-label={removeQuestion}>
                             <p>{removeQuestion}</p>
-                            <button class="kv-button kv-focus" data-action="remove" aria-label={removeLabel} onclick={removeAbsence}>Remove</button>
-                            <button class="kv-button kv-button_secondary kv-focus" data-action="keep" onclick={keepAbsence}>Keep</button>
+                            <button class="kv-button kv-button_small kv-focus" data-action="remove" aria-label={removeLabel} onclick={removeAbsence}>Remove</button>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" onclick={keepAbsence}>Keep</button>
                         </div>
                         <p class="kv-label kv-status" data-status="record" role="status">{formView.status}</p>
                     </div>

@@ -187,9 +187,9 @@ describe('home', () => {
             ['Mixed', "Children per teacher must be 1 or more"]
         ]);
         expect(setup.map(fixes)).toEqual([
-            [['Fix it in Rooms', 'rooms', 'r-pre', undefined], ['Open in Coverage', undefined, 'r-pre', undefined]],
+            [['Open in Rooms', 'rooms', 'r-pre', undefined], ['Open in Coverage', undefined, 'r-pre', undefined]],
             [['Change a usual schedule in Teachers', 'teachers', undefined, undefined], ['Open in Coverage', undefined, 'r-tod', undefined]],
-            [['Fix it in Rooms', 'rooms', undefined, 'bad']]
+            [['Open in Rooms', 'rooms', undefined, 'bad']]
         ]);
         const el = render(data);
         expect(group(el, 'setup')).toBeNull();
@@ -233,7 +233,7 @@ describe('home', () => {
             .toEqual(['Covering Pre-K, 9:00 AM to 10:00 AM, but absent', '', 'mark kv-mark-cover']);
         row.click();
         await flush();
-        expect([...panel(el, 'chosen').querySelectorAll('button:not(.back)')].map((b) => b.textContent)).toEqual(['Open in Coverage']);
+        expect([...panel(el, 'chosen').querySelectorAll('button:not([data-action="back"])')].map((b) => b.textContent)).toEqual(['Open in Coverage']);
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
         // The plan by email keeps to the paper's facts, not Today's words about it.
         expect(decodeURIComponent(panel(el, 'plan').querySelector('[data-action="email"]').getAttribute('href'))).not.toMatch(/fills nothing/);
@@ -341,7 +341,7 @@ describe('home', () => {
         rowsOf(el, 'out')[1].click();
         await flush();
         const chosen = panel(el, 'chosen');
-        expect([chosen.querySelector('h2').textContent, chosen.querySelector('.detail').textContent, [...chosen.querySelectorAll('button:not(.back)')].map((b) => [b.textContent, b.className])]).toEqual([
+        expect([chosen.querySelector('h2').textContent, chosen.querySelector('.detail').textContent, [...chosen.querySelectorAll('button:not([data-action="back"])')].map((b) => [b.textContent, b.className])]).toEqual([
             'Ben Sample', '7:00 AM to 6:00 PM', [['Open their week', 'kv-link kv-link_forward kv-focus'], ['Open in Coverage', 'kv-link kv-link_forward kv-focus']]
         ]);
         const went = jest.fn();
@@ -492,7 +492,7 @@ describe('home', () => {
         row.click();
         await flush();
         const link = panel(six, 'chosen').querySelector('[data-action="tosend"]');
-        expect([link.textContent, link.className]).toEqual(['Review and send', 'kv-link kv-link_forward kv-focus']);
+        expect([link.textContent, link.className]).toEqual(['Open in To send', 'kv-link kv-link_forward kv-focus']);
         link.click();
         expect(went.mock.calls[0][0].detail).toEqual({ screen: 'tosend' });
         expect(card(six)).toBeNull();
@@ -889,7 +889,7 @@ describe('home', () => {
         rowsOf(el, 'coverage')[0].click();
         await flush();
         const classes = () => [...panel(el, 'chosen').querySelectorAll('button')].map((b) => [b.textContent, b.className]);
-        expect(classes()).toEqual([['Back to the day', 'kv-link kv-link_back kv-focus back'], ['Assign cover', 'kv-button kv-focus full-width'], ['Open in Coverage', 'kv-link kv-link_forward kv-focus']]);
+        expect(classes()).toEqual([['Close', 'kv-button kv-button_secondary kv-button_small kv-focus'], ['Assign cover', 'kv-button kv-focus full-width'], ['Open in Coverage', 'kv-link kv-link_forward kv-focus']]);
         const handler = opened(el);
         panel(el, 'chosen').querySelector('[data-action="grid"]').click();
         expect(handler).toHaveBeenCalledTimes(1);
@@ -960,13 +960,13 @@ describe('Today\'s actions: the plan to print, email or text', () => {
         expect(css).toMatch(/\.record \{\s*padding-top: var\(--kv-space-4\);/);
     });
 
-    test('SHOW-144 the item picked shows on the right with Back to the day, which puts it back as Escape does, focus on its row', async () => {
+    test('SHOW-144 the item picked shows on the right with Close, which puts it back as Escape does, focus on its row', async () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const row = rowsOf(el, 'coverage')[0];
         row.click();
         await flush();
-        const back = panel(el, 'chosen').firstElementChild;
-        expect([back.textContent, back.dataset.action, panel(el, 'chosen').querySelector('h2').textContent, panel(el, 'glance')]).toEqual(['Back to the day', 'back', 'Toddlers', null]);
+        const back = panel(el, 'chosen').querySelector('[data-action="back"]');
+        expect([back.textContent, back.getAttribute('aria-label'), panel(el, 'chosen').querySelector('h2').textContent, panel(el, 'glance')]).toEqual(['Close', 'Close Toddlers', 'Toddlers', null]);
         back.click();
         await flush();
         await flush();

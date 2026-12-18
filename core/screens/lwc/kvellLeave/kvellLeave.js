@@ -115,7 +115,7 @@ const ADDING = 'Adding the request…';
  * reason, and an absence once recorded, each sent when a field is finished (left, ticked or picked),
  * one save at a time, through kvellAutosave. Recording an absence is an action with consequences
  * (coverage, teachers' messages), so a new one is made only when "Record absence" is pressed, as
- * adding a request is only when "Read the message" is (LEAVE-16).
+ * adding a request is only when "Save request" is (LEAVE-16).
  * What can't be saved yet stays, marked "Not saved yet", and is kept while the admin is away
  * (kvellDraft's keep), so nothing typed is lost; nothing asks before moving on. Every change goes
  * with a token (kvellSaveTracker) and is said only once its own answer comes back.
@@ -155,6 +155,8 @@ export default class KvellLeave extends LightningElement {
     focusNote = false;
     /** @type {{ id: Id, action: string } | null} */
     focusRow = null; // { id, action }: the row button to focus after its editor closes
+    /** The button that asked "What will happen" (Accept or Cancel the earlier request), for Keep to go back to. */
+    planAsker = '[data-action="accept"]';
     /** @type {string | null} */
     focusNext = null; // a selector for what to focus after the next render (the first field refused)
     /** @type {Plan | null} */
@@ -1019,8 +1021,10 @@ export default class KvellLeave extends LightningElement {
      */
     panelKey(event) {
         if (event.key !== 'Escape') return;
-        // Escape on "Remove this absence?" keeps it, as Keep does (LEAVE-17, SHOW-135); otherwise the panel goes.
+        // Escape on "Remove this absence?" or "What will happen" keeps things as they are, as Keep does
+        // (LEAVE-17, SHOW-135, SHOW-181); otherwise the panel goes.
         if (this.askingRemove) this.keepAbsence();
+        else if (this.plan) this.keepPlan();
         else this.closePanel();
     }
 
@@ -1152,6 +1156,7 @@ export default class KvellLeave extends LightningElement {
         if (plan.errors.length) return;
         if (plan.earlier) {
             this.plan = plan;
+            this.planAsker = cancel ? '[data-action="cancel-earlier"]' : '[data-action="accept"]';
             this.note = null;
             this.focusNext = '[data-plan]';
             return;
@@ -1181,9 +1186,10 @@ export default class KvellLeave extends LightningElement {
         this.sendPlan(plan);
     }
 
-    /** Keep as it is: nothing is added, removed or marked. */
+    /** Keep (or Escape): nothing is added, removed or marked; focus goes back to the button that asked (SHOW-181). */
     keepPlan() {
         this.plan = null;
+        this.focusNext = this.planAsker;
         this.say('Nothing was changed.');
     }
 

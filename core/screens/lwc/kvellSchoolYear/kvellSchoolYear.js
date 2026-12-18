@@ -1207,10 +1207,6 @@ export default class KvellSchoolYear extends LightningElement {
         return programRows({ data: this.source, from: this.from, to: this.to, today: /** @type {DateText} */ (this.today), chosenId: this.programId });
     }
 
-    get addProgramClass() {
-        return `kv-button${this.hasPrograms ? ' kv-button_secondary' : ''} kv-button_small kv-focus`; // SHOW-142
-    }
-
     get hasPrograms() {
         return this.programs.length > 0;
     }
@@ -1763,6 +1759,11 @@ export default class KvellSchoolYear extends LightningElement {
     get placingTitle() {
         // Read only in the placing's form, drawn while a placing is open.
         return placingTitle(/** @type {PlacingDraft} */ (this.placing), this.placingProgram, this.placeProgramLabel);
+    }
+
+    /** D180: the placing's small Close, named with what it closes. */
+    get placingCloseLabel() {
+        return `Close ${this.placingTitle}`;
     }
 
     get placingProgramLabel() {

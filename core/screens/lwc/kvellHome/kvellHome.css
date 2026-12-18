@@ -186,9 +186,13 @@
     margin: 0;
 }
 
-/* SHOW-144: the way back to the day at a glance, above the picked item's title. */
-.back {
-    margin-top: var(--kv-space-3);
+/* SHOW-144: the picked item's title and its tag, beside Close at the head's right (D180). */
+.chosen-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    min-width: 0;
 }
 
 /* SHOW-147: on a phone the card holding Record absence is just the button, on the card's own padding. */

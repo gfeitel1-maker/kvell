@@ -10,7 +10,8 @@
     margin: 0 0 var(--kv-space-3);
 }
 
-.asking {
+/* SHOW-181: the question box sits a space under the choices. */
+.ask {
     margin-top: var(--kv-space-3);
 }
 

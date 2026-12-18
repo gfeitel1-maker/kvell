@@ -290,7 +290,7 @@ export default class KvellFilePanel extends LightningElement {
 
     get goLabel() {
         // Go is drawn only with a report, so after an opening.
-        return `Go to ${/** @type {Work} */ (this._work).name}`;
+        return `Open ${/** @type {Work} */ (this._work).name}`;
     }
 
     renderedCallback() {

@@ -97,8 +97,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const setup = [];
     // Fixing a setup need opens Rooms with the room or age group to fix chosen.
     /** @type {(chosen: { roomId?: Id, ageGroupId?: Id }) => Action} */
-    const fixInRooms = (chosen) => ({ key: 'rooms', label: `Fix it in ${Word('rooms', words)}`, screen: 'rooms', ...chosen });
-    const fixOnCalendar = { key: 'calendar', label: 'Fix it on the Calendar', screen: 'calendar' };
+    const fixInRooms = (chosen) => ({ key: 'rooms', label: `Open in ${Word('rooms', words)}`, screen: 'rooms', ...chosen });
+    const fixOnCalendar = { key: 'calendar', label: 'Open in Calendar', screen: 'calendar' };
     // Why a room's or program's need is unknown: the plan says (R6, R12, R28); this only words it.
     /** @type {(planned: Frozen<PlannedPlace>) => string} */
     const unknownWhy = (planned) => {
@@ -568,7 +568,7 @@ function textStart(body) {
 /**
  * MSG-10, MSG-14, U3, U8, D113: Today's messages group. Up to MESSAGES_ON_TODAY drafts are each a row
  * (who, for which day, and the start of its text), chosen to review and send it from Today; more are
- * one row ("8 messages to send", who they are for) whose link "Review and send" opens To
+ * one row ("8 messages to send", who they are for) whose link "Open in To send" opens To
  * send. Each message that failed to send is a row of its own (who, for which day, and why), opening
  * To send's Sent and failed with it chosen. Nothing goes until the admin sends it (D30). With none,
  * the group is one line saying so.
@@ -588,7 +588,7 @@ function messageRows(data, teacherName) {
             id: 'messages-send',
             title: `${count(drafts.length, 'message', words)} to send`,
             detail: `For ${names.join(', ')}`,
-            actions: [{ key: 'tosend', label: 'Review and send', screen: 'tosend' }]
+            actions: [{ key: 'tosend', label: 'Open in To send', screen: 'tosend' }]
         });
     } else {
         // As To send lists them: by date, then by name.

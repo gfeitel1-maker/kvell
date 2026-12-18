@@ -103,7 +103,7 @@ describe('SHOW-8 MSG-48 Write a message says a teacher or a room with no name as
     });
 });
 
-describe('MSG-49 Create makes one draft per teacher, through the door; nothing is sent', () => {
+describe('MSG-49 Add makes one draft per teacher, through the door; nothing is sent', () => {
     test('with nothing chosen and no text, nothing is made and each is said', async () => {
         const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
         const host = testHost(el, center());
@@ -125,7 +125,7 @@ describe('MSG-49 Create makes one draft per teacher, through the door; nothing i
         $$(el, '.who input')[0].click();
         $$(el, '.who input')[1].click();
         await setValue(el, '[data-fill="Meeting time"]', '3:30 PM');
-        expect(text(el, '[data-action="create"]')).toBe('Create 2 messages');
+        expect(text(el, '[data-action="create"]')).toBe('Add 2 messages');
         $(el, '[data-action="create"]').click();
         await host.settle();
         const [change] = host.sent;
@@ -137,7 +137,7 @@ describe('MSG-49 Create makes one draft per teacher, through the door; nothing i
         const made = host.data().messages;
         expect(made.map((m) => [m.teacherId, m.status, m.kind])).toEqual([['t-ana', 'draft', 'written'], ['t-ben', 'draft', 'written']]);
         expect(host.door.history.map((h) => [h.label, h.area, h.action])).toEqual([['Wrote 2 messages: Staff meeting', 'Messages', 'Added']]);
-        expect(done.mock.calls[0][0].detail).toEqual({ status: 'Created 2 messages, ready to send.', count: 2 });
+        expect(done.mock.calls[0][0].detail).toEqual({ status: 'Added 2 messages, ready to send.', count: 2 });
         // Writing them is not offered to Undo: messages are never deleted.
         el.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo' } } }));
         await host.settle();
@@ -163,7 +163,7 @@ describe('MSG-48 MSG-50 in To send: Write a message in the panel; a message abou
         $(writer, '[data-action="create"]').click();
         await host.settle();
         expect($(el, 'c-kvell-write-message')).toBeNull();
-        expect(text(el, '.status')).toBe('Created 1 message, ready to send.');
+        expect(text(el, '.status')).toBe('Added 1 message, ready to send.');
         expect($$(el, '[data-group]').map((g) => g.dataset.group)).toEqual([MONDAY, '~']);
         expect(text(el, '[data-group="~"] h3')).toBe('No date');
         const row = el.shadowRoot.querySelector('[data-group="~"] .kv-row');

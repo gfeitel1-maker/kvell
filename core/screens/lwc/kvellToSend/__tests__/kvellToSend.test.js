@@ -664,7 +664,7 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
         expect(text($('[data-note="sent"]'))).toBe('Sent, copied.');
         await choose(el, 'm6');
         expect(text($('[data-note="failed"]'))).toBe("It didn't send: Salesforce didn't send it: bounced.");
-        expect(text($('[data-action="send"]'))).toBe('Retry');
+        expect(text($('[data-action="send"]'))).toBe('Try again');
         const ben = $$(el, '.history-row').find((r) => r.querySelector('[data-id="m8"]'));
         expect(text(ben.querySelector('.result'))).toBe("It didn't send.");
         ben.querySelector('.retry').click();
@@ -756,7 +756,7 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
 });
 
 describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks first', () => {
-    test('it counts what can go, asks, keeps them on Not yet or Escape, then sends those', async () => {
+    test('it counts what can go, asks, keeps them on Keep or Escape, then sends those', async () => {
         const fresh = standard();
         const el = render({ ...fresh, messages: fresh.messages.map((m) => (m.id === 'm4' ? { ...m, changedSinceEdit: false } : m)) });
         const sent = saves(el);
@@ -911,11 +911,23 @@ describe('MSG-16 Don\'t send asks first and marks the message discarded', () => 
     });
 });
 
-describe('MSG-53 D155 To send: the tabs alone in a card, Write a message heads the right column, and no summary', () => {
-    test('nothing in the right column repeats what the tabs and the list say; a message chosen opens there', async () => {
+describe('MSG-53 MSG-15 SHOW-179 D155 To send: the tabs alone in a card, the action card (Email N, then Write a message) heads the right column, and no summary', () => {
+    test('nothing in the right column repeats what the tabs and the list say; Email N is first and blue, Write a message outlined; a message chosen opens there', async () => {
         const el = render();
         await flush();
-        expect([Boolean($('.views-card [role="tablist"]')), text($('[data-panel="actions"] [data-action="write"]')), $('[data-panel="summary"]'), $('[data-summary]')]).toEqual([true, 'Write a message', null, null]);
+        expect([Boolean($('.views-card [role="tablist"]')), $('[data-panel="summary"]'), $('[data-summary]')]).toEqual([true, null, null]);
+        expect([...$$('[data-panel="actions"] > button')].map((b) => [b.dataset.action, b.classList.contains('kv-button_secondary')])).toEqual([['send-all', false], ['write', true]]);
+        // Nothing to send from the list's head any more: it is the action card's.
+        expect($('[data-list="drafts"] .kv-list-head button')).toBeNull();
+        // Email N belongs to the Waiting tab: on Sent and failed it isn't offered, nor its question.
+        $('[data-action="send-all"]').click();
+        await flush();
+        $('[data-section="history"]').click();
+        await flush();
+        expect([$('[data-action="send-all"]'), $('[data-action="send-all-yes"]'), Boolean($('[data-action="write"]'))]).toEqual([null, null, true]);
+        $('[data-section="drafts"]').click();
+        await flush();
+        expect(Boolean($('[data-action="send-all"]'))).toBe(true);
         await choose(el, 'm1');
         expect([$('[data-panel="summary"]'), Boolean($('[data-panel="message"]'))]).toEqual([null, true]);
     });

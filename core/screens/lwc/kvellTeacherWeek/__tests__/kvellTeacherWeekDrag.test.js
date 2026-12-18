@@ -347,7 +347,7 @@ describe('a block\'s Move… and Copy…', () => {
         const menu = $(el, '.block-menu');
         expect([menu.getAttribute('role'), menu.getAttribute('aria-label'), menu.querySelector('p').textContent]).toEqual(['group', 'Pre-K, Tuesday', 'Pre-K, Tuesday, 1:00 PM to 5:00 PM']);
         expect([...menu.querySelectorAll('button')].map((b) => [b.textContent, b.getAttribute('aria-label')])).toEqual([
-            ['Move…', 'Move Pre-K, Tuesday'], ['Copy…', 'Copy Pre-K, Tuesday'], ['Close', null]
+            ['Close', 'Close Pre-K, Tuesday'], ['Move…', 'Move Pre-K, Tuesday'], ['Copy…', 'Copy Pre-K, Tuesday']
         ]);
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="block-move"]'));
         expect(block(el, 'm3').className).toContain('kv-selected');

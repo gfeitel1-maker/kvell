@@ -42,7 +42,7 @@ const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back t
  *
  * - How Kvell's messages start: each kind of message Kvell drafts about a change (a change, another
  *   change after one was sent, a day back to how it was), Kvell's wording until the center changes
- *   it, tagged Changed once it has, with "Back to Kvell's wording" (asked first, MSG-45). It is a
+ *   it, tagged Changed once it has, with "Use Kvell's wording" (asked first, MSG-45). It is a
  *   setting, always there, so changing it saves itself when a box is left, as the center's words do.
  * - Ready-made messages: the center's own, by name, each with a subject, a text and fill-in fields of
  *   its own (one per line), written to any teachers from To send (MSG-48). A new one is made only by
@@ -65,7 +65,7 @@ const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back t
  * @typedef {{ name: string, subject: string, body: string, fields: string }} Draft
  *   a wording in the editor's shape (draftOf), its own fill-in fields one per line
  * @typedef {{ field: string, start: number, end: number }} Caret where the cursor last was in the subject or the text
- * @typedef {{ id: Id, kind: Kind, name: string }} Removal what a removal (or Back to Kvell's wording) is sent with
+ * @typedef {{ id: Id, kind: Kind, name: string }} Removal what a removal (or Use Kvell's wording) is sent with
  */
 export default class KvellMessageWording extends LightningElement {
     /** @type {DateText | undefined} */
@@ -79,7 +79,7 @@ export default class KvellMessageWording extends LightningElement {
     /** @type {Session} */
     session = NO_SESSION; // the open editor, saves of editors closed while they waited, and the status line (kvellEditorSession)
     /** @type {Saves} */
-    removals = NO_SAVES; // removals (and Back to Kvell's wording) sent and not yet answered
+    removals = NO_SAVES; // removals (and Use Kvell's wording) sent and not yet answered
     /** @type {Asking | null} */
     asking = NOT_ASKING; // the removal asking first (kvellAskFirst)
     /** @type {string | null} */
@@ -187,7 +187,7 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     /**
-     * The answer to a removal, or to Back to Kvell's wording. Returns whether it was one.
+     * The answer to a removal, or to Use Kvell's wording. Returns whether it was one.
      * @param {Answer | undefined} value
      * @returns {boolean}
      */
@@ -310,7 +310,7 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get addOwnClass() {
-        return `kv-button${this.hasOwn ? ' kv-button_secondary' : ''} kv-focus`; // SHOW-142
+        return 'kv-button kv-focus'; // SHOW-179: Add stays the main button, whatever the list holds
     }
 
     get hasOwn() {
@@ -399,10 +399,6 @@ export default class KvellMessageWording extends LightningElement {
 
     get askYes() {
         return this.isOwn ? 'Remove' : "Put Kvell's wording back";
-    }
-
-    get askKeep() {
-        return this.isOwn ? 'Keep' : 'Keep ours';
     }
 
     get isHeld() {
@@ -670,7 +666,7 @@ export default class KvellMessageWording extends LightningElement {
         return `Add ${word('message', this.words)}`;
     }
 
-    // ---------- removing, and Back to Kvell's wording (asked first) ----------
+    // ---------- removing, and Use Kvell's wording (asked first) ----------
 
     askBack() {
         this.autosave({ leaving: true });

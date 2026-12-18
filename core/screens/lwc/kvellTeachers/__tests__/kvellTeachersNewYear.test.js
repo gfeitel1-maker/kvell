@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe('TEACH-58 Teachers while a new school year is prepared', () => {
-    test('TEACH-58 the screen says it shows the new school year and that today\'s coverage stays; Back to today asks the frame to stop', async () => {
+    test('TEACH-58 the screen says it shows the new school year and that today\'s coverage stays; Stop preparing the new year asks the frame to stop', async () => {
         const el = render(smallCenter());
         expect($(el, '[data-new-year]').textContent).toBe(
             "For the new school year, from Mon, Jan 4, 2027: teachers show as they will be then, and a change to a usual schedule starts that day. Today's coverage stays as it is."

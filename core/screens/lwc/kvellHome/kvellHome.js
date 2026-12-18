@@ -50,7 +50,7 @@ export const openApp = {
  * sent with a token, for the message being sent here, and Set up Kvell's Mark done), `locations`.
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
  * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId?, messageId?, recordAbsence?, teacherId? }:
- * a time-off request opens on the Time off screen; "Review and send"
+ * a time-off request opens on the Time off screen; "Open in To send"
  * opens To send, and a failed message opens there with its `messageId`; a teacher absent opens their week
  * (`teacher` with `teacherId`); Record absence opens Time off with `recordAbsence` { date, reason }; more
  * coming up than Coming up lists opens Time off. `save` { change }:
@@ -332,9 +332,14 @@ export default class KvellHome extends LightningElement {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave' } }));
     }
 
-    /** SHOW-144: Back to the day puts the picked item back, as Escape does. */
+    /** SHOW-144: Close puts the picked item back, as Escape does (D180). */
     backToDay() {
         this.putBack();
+    }
+
+    /** SHOW-144: Close names what it closes for a screen reader, as every panel's Close does. */
+    get closeLabel() {
+        return `Close ${this.view.chosen?.title ?? ''}`.trim();
     }
 
     /**
@@ -409,7 +414,7 @@ export default class KvellHome extends LightningElement {
     }
 
     putBack() {
-        // Called only with an item chosen: Escape checks, and Back to the day is drawn only beside one.
+        // Called only with an item chosen: Escape checks, and Close is drawn only beside one.
         const id = /** @type {NonNullable<View['chosen']>} */ (this.view.chosen).id;
         this.change({ chosen: null });
         this.showMessage(null);

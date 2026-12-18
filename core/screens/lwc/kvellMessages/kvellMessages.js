@@ -374,7 +374,7 @@ export const KIND_FIELDS = Object.freeze({
     own: [FIELDS.firstName, FIELDS.day, FIELDS.center]
 });
 
-/** Kvell's own wording for each kind (MSG-8): what a draft starts from until the center changes it, and after "Back to Kvell's wording". */
+/** Kvell's own wording for each kind (MSG-8): what a draft starts from until the center changes it, and after "Use Kvell's wording". */
 export const KVELL_WORDING = Object.freeze({
     change: Object.freeze({
         subject: 'A change to your day on {Day}',

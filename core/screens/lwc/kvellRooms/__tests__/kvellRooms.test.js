@@ -1697,14 +1697,14 @@ describe('ROOMS-48 review: a room never keeps an age group that is gone', () => 
     });
 });
 
-test('SHOW-142 an empty list\'s Add is the main button: age groups first, then rooms', async () => {
-    const main = (el) => ['add-age-group', 'add-room'].map((a) => !$(el, `[data-action="${a}"]`).classList.contains('kv-button_secondary'));
+test('SHOW-179 the action card\'s main button is first and blue whatever the lists hold: Add age group before there is one, then Add room', async () => {
+    const card = (el) => [...el.shadowRoot.querySelectorAll('[data-panel="actions"] button')].map((b) => [b.dataset.action, !b.classList.contains('kv-button_secondary')]);
     const el = render(withExtras({ ageGroups: [], rooms: [] }));
-    expect(main(el)).toEqual([true, false]);
+    expect(card(el)).toEqual([['add-age-group', true], ['add-room', false]]);
     el.data = withExtras({ rooms: [] });
     await flush();
-    expect(main(el)).toEqual([false, true]);
+    expect(card(el)).toEqual([['add-room', true], ['add-age-group', false]]);
     el.data = withExtras();
     await flush();
-    expect(main(el)).toEqual([false, false]);
+    expect(card(el)).toEqual([['add-room', true], ['add-age-group', false]]);
 });

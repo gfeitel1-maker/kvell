@@ -1,6 +1,10 @@
 <template>
     <div class="kv-box editor" role="group" aria-label={title} onkeydown={editorKey}>
-        <h3 class="kv-title">{title}</h3>
+        <!-- D180: the editor closes with the one small Close at its top right, as every panel does. -->
+        <div class="kv-panel-head">
+            <h3 class="kv-title">{title}</h3>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-special" aria-label={closeLabel} onclick={close}>Close</button>
+        </div>
         <p lwc:if={hasErrors} class="kv-error" role="alert">{errorSummary}</p>
         <p lwc:if={dateError} id="special-date-error" class="kv-error focus-error" tabindex="-1">{dateError}</p>
         <div class="fields">
@@ -46,7 +50,6 @@
                 <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
                 <span class="kv-label not-saved">{notSavedYet}</span>
             </template>
-            <button class="kv-button kv-button_secondary kv-focus" data-action="close-special" aria-label={closeLabel} onclick={close}>Close</button>
         </div>
     </div>
 </template>

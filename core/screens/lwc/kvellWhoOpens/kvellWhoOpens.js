@@ -48,6 +48,7 @@ export default class KvellWhoOpens extends LightningElement {
     /** @type {Answered[]} */
     answered = []; // the changes answered since the admin last changed it with nothing waiting (SETUP-101)
     asking = false; // opening it to every Kvell admin, chosen and not yet pressed
+    focusAsk = false; // the question just asked: its yes takes focus once drawn
     /** @type {Record<string, Makes>} */
     waiting = {}; // what each change sent and not yet answered makes it: { token: { everyone } or { id, opens, name } }
     /** @type {Saved | undefined} */
@@ -137,6 +138,10 @@ export default class KvellWhoOpens extends LightningElement {
         return 'Open to every Kvell admin';
     }
 
+    get openQuestion() {
+        return 'Open to every Kvell admin?';
+    }
+
     get openText() {
         return `They'll be able to see and change everything here, including ${word('absence', this.words)} ${word('reasons', this.words)}.`;
     }
@@ -162,6 +167,8 @@ export default class KvellWhoOpens extends LightningElement {
     chooseWho(event) {
         const everyone = event.target.value === 'everyone';
         this.asking = everyone && !this.everyone;
+        // SHOW-181: asking puts focus on the question's yes, as every question box does.
+        this.focusAsk = this.asking;
         if (!everyone && this.everyone) this.send({ everyone }, { everyone });
     }
 
@@ -174,6 +181,23 @@ export default class KvellWhoOpens extends LightningElement {
     keepLimited() {
         this.asking = false;
         this.focusOn('chosen');
+    }
+
+    /**
+     * Escape in the question keeps things as they are, as Keep does (SHOW-181).
+     * @param {KeyboardEvent} event
+     */
+    askKey(event) {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        this.keepLimited();
+    }
+
+    renderedCallback() {
+        if (!this.focusAsk) return;
+        this.focusAsk = false;
+        // Drawn with asking (the cast).
+        /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-action="open-to-everyone"]')).focus();
     }
 
     /**

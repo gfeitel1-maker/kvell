@@ -28,7 +28,7 @@ const startsItself = (why) => /^(Nothing was sent|This email couldn't be sent)/.
  * To send (R18, R19, D27, D29, D30; docs/protocol/messages.md): the messages Kvell drafted for
  * teachers whose day a change moved, for the admin to review, change and send. Nothing goes until
  * the admin presses Send (D30). Two tabs: Waiting (drafts, by date) and Sent and failed (the last
- * 30 days, with why a message failed and Retry). Choosing a message opens it in the right-hand
+ * 30 days, with why a message failed and Try again). Choosing a message opens it in the right-hand
  * panel, as every list does (the skill's one rule): its channel, its text to change, Kvell's newer
  * text when the day changed since the admin edited it, and Send (or, for Copy, Copy the text and
  * Mark as sent), in a footer that stays in view. "Email 2 messages" sends every draft that can go
@@ -487,7 +487,8 @@ export default class KvellToSend extends LightningElement {
     }
 
     get introId() {
-        return this.introText ? 'send-all-hint' : null;
+        // The line is under the Waiting list's head, drawn only while that list is.
+        return this.introText && this.draftsShown ? 'send-all-hint' : null;
     }
 
     get historyRows() {
@@ -506,7 +507,7 @@ export default class KvellToSend extends LightningElement {
                 tag: failed ? 'Failed' : 'Sent',
                 tagClass: failed ? 'kv-tag kv-tag_problem' : 'kv-tag',
                 rowClass: `history-row${chosen ? ' kv-selected' : ''}`,
-                retryLabel: `Retry the ${word('message', this.words)} to ${this.nameOf(m)}`,
+                retryLabel: `Try again: the ${word('message', this.words)} to ${this.nameOf(m)}`,
                 pressed: String(chosen),
                 className: 'kv-row kv-focus message'
             };
@@ -568,12 +569,13 @@ export default class KvellToSend extends LightningElement {
         return parts.join(' ');
     }
 
+    // MSG-15: Email N belongs to the Waiting tab only, as it did in its list head.
     get showSendAll() {
-        return this.hasDrafts && !this.askingAll;
+        return this.hasDrafts && this.draftsShown && !this.askingAll;
     }
 
     get askingAll() {
-        return this.asking === 'all';
+        return this.asking === 'all' && this.draftsShown;
     }
 
     get askAllText() {
@@ -928,8 +930,8 @@ export default class KvellToSend extends LightningElement {
             problem: !emailSetUp || !hasEmail ? '' : route.problem,
             isEmail: m.channel === 'email',
             isCopy: m.channel !== 'email',
-            sendLabel: m.status === 'failed' ? 'Retry' : 'Send',
-            sendName: `${m.status === 'failed' ? 'Retry' : 'Send'} the ${word('message', words)} to ${name}`,
+            sendLabel: m.status === 'failed' ? 'Try again' : 'Send',
+            sendName: `${m.status === 'failed' ? 'Try again: the' : 'Send the'} ${word('message', words)} to ${name}`,
             // Send stays usable while only this message's own text or channel save waits: the box left
             // just before the click starts one, and the button must not grey out under the click (MSG-42).
             sendDisabled: !route.canEmail || this.sendBusy,
@@ -1026,7 +1028,7 @@ export default class KvellToSend extends LightningElement {
         return order[order.indexOf(id) + 1] ?? null;
     }
 
-    /** Send or Retry one message by email: its text is saved first if it was changed. */
+    /** Send or try again one message by email: its text is saved first if it was changed. */
     sendOne() {
         this.sendChosen(false);
     }
@@ -1075,7 +1077,7 @@ export default class KvellToSend extends LightningElement {
         this.send(ids, said, next);
     }
 
-    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a failed message's Retry (data-id) */
+    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a failed message's Try again (data-id) */
     retry(event) {
         const id = event.currentTarget.dataset.id;
         // A row is drawn only for a message in the records (the cast).

@@ -21,7 +21,7 @@ builder's or an agent's.
 turns Access on in front of it (CLOUD-6). To try a change first,
 [run-kvell-cloud-here](run-kvell-cloud-here/SKILL.md) runs it on a Mac, with nothing sent to Cloudflare.
 Taken back by deleting the Worker (`kvell`) in the center's Cloudflare dashboard, which deletes what it
-keeps too: save a Kvell file first.
+keeps too: download a Kvell file first.
 
 ## Signing in, and who sees what
 

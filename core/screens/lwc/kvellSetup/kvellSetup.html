@@ -124,12 +124,12 @@
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-section" onclick={cancelSection}>Cancel</button>
                         <span class="kv-label">{notSavedYet}</span>
                     </template>
-                    <button lwc:if={canPutWordsBack} class="kv-button kv-button_text kv-focus" data-action="default-words" aria-expanded={askingDefaultsExpanded} onclick={askDefaultWords}>Back to Kvell's words</button>
+                    <button lwc:if={canPutWordsBack} class="kv-button kv-button_text kv-focus" data-action="default-words" aria-expanded={askingDefaultsExpanded} onclick={askDefaultWords}>Use Kvell's words</button>
                 </div>
-                <div lwc:if={askingDefaults} class="kv-ask confirm" role="group" aria-label="Back to Kvell's words" onkeydown={defaultsKey}>
+                <div lwc:if={askingDefaults} class="kv-ask confirm" role="group" aria-label="Use Kvell's words" onkeydown={defaultsKey}>
                     <p>{defaultsQuestion}</p>
                     <button class="kv-button kv-button_small kv-focus" data-action="defaults-yes" onclick={defaultWords}>Put Kvell's words back</button>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="defaults-keep" onclick={keepWords}>Keep these</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="defaults-keep" onclick={keepWords}>Keep</button>
                 </div>
             </template>
 

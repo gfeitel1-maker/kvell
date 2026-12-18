@@ -241,7 +241,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
   - The list or grid beside it stays put, with the chosen item shaded and outlined.
   - Escape closes the panel and returns focus to the item.
 - **On the line:** Remove/Keep, a yes/no, or a short expansion (D79) appears inside the row or stretch that was pressed. Never put it above the grid or somewhere else on the page.
-- **On the day grid, in place (D80):** choosing a stretch widens its room's column inside the grid by whole columns and shows Assign cover (or who is covering) beside the stretch; the time scale never changes; Collapse, choosing the stretch again or Escape puts it back and returns focus to the stretch (SHOW-32).
+- **On the day grid, in place (D80):** choosing a stretch widens its room's column inside the grid by whole columns and shows Assign cover (or who is covering) beside the stretch; the time scale never changes; Close, choosing the stretch again or Escape puts it back and returns focus to the stretch (SHOW-32).
 - **Modal:** only for a blocking decision that can't be undone. Sending messages asks first on the line ("Send 5 messages?") rather than in a modal. Never for browsing.
 - **Narrow windows:** below 1180px the panel becomes an overlay drawer from the right (overlay elevation). It never drops below a long list.
 - **Setup's sub-list is navigation, not a list of items.** It is styled as navigation, the same as the screens list.

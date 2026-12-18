@@ -693,9 +693,9 @@ export default class KvellApp extends LightningElement {
         return `Assign ${word('cover', this.words)}, ${this.roomName(/** @type {CoverRequest} */ (this.state.request).roomId)}`;
     }
 
-    /** The way to the messages waiting, said the same as on Today: "Review and send" (U19, D113). */
+    /** The way to the messages waiting, said the same as on Today: "Open in To send" (U19, D113, SHOW-182). */
     get toSendLabel() {
-        return 'Review and send';
+        return 'Open in To send';
     }
 
     openToSend() {
@@ -1388,7 +1388,7 @@ export default class KvellApp extends LightningElement {
         // The mark as the plan has it now, never a copy from when the stretch was chosen (ACT-60, ACT-61).
         const asked = this.state.request;
         this.panelRequest = asked ? { ...asked, fine: panel.fine } : null;
-        // Assign cover gone (another day, Collapse, a teacher chosen, SHOW-26): nothing is left to wait for.
+        // Assign cover gone (another day, Close, a teacher chosen, SHOW-26): nothing is left to wait for.
         if (!this.state.request) {
             this.awaitingCover = false;
             this.fellBack = false;

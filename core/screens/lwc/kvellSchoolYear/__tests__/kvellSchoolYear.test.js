@@ -959,7 +959,7 @@ describe('SETUP-47 which days are added', () => {
 });
 
 describe('SETUP-48 adding the days, asked first', () => {
-    test('SETUP-48 Add asks on the line; Keep checking and Escape keep checking', async () => {
+    test('SETUP-48 Add asks on the line; Keep and Escape keep checking', async () => {
         const el = render();
         const sent = tokenedSaves(el, TOKEN);
         await drop(el, fakeFile('school.ics', SCHOOL));
