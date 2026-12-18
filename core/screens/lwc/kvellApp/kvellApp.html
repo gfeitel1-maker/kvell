@@ -129,6 +129,8 @@
                                 <button lwc:if={ways.also.allLabel} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="also-all" onclick={alsoCoverAll}>{ways.also.allLabel}</button>
                             </div>
                         </div>
+                        <!-- D198, D201: a day that closes early offers "Change breaks for this day". -->
+                        <c-kvell-early-breaks lwc:if={isRoomsView} data={data} date={date} today={today} saved={saved} onsave={passSave}></c-kvell-early-breaks>
                         <c-kvell-calendar lwc:if={isCalendarView} data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
                         <p lwc:elseif={isLoading} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
                         <p lwc:elseif={isUnworkable} class="loading kv-card kv-surface kv-notice" role="status">{unworkableNote}</p>
