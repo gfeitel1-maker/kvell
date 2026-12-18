@@ -1,15 +1,15 @@
 @import 'c/kvellStyles';
 
-/* Meetings (SETUP-182): a card on the Calendar like the special programs', its form inside it. */
+/* Meetings (SETUP-182): a card on the Calendar laid out as the special programs' card, its form inside it. */
 .meetings {
     display: grid;
-    gap: var(--kv-space-3);
+    overflow: hidden;
+    overflow-wrap: anywhere;
     min-width: 0;
 }
 
 .meeting-list {
     display: grid;
-    gap: var(--kv-space-1);
 }
 
 .meeting-row {
@@ -20,7 +20,7 @@
 .meeting-form {
     display: grid;
     gap: var(--kv-space-3);
-    padding-top: var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
     border-top: 1px solid var(--kv-line);
 }
 
@@ -45,6 +45,10 @@
     flex-wrap: wrap;
     align-items: end;
     gap: var(--kv-space-2);
+}
+
+.meeting-dates {
+    margin: 0;
 }
 
 .meeting-choice {
