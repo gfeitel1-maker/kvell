@@ -15,35 +15,62 @@
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @import { Records, Id, DateText, TimeText, Meeting } from 'kvell/types'
  * @import { Saves, Answer, Settled } from 'c/kvellSaveTracker'
- * @typedef {{ key: string, name: string, when: 'day' | 'week', date: DateText, weekday: string, start: TimeText, end: TimeText, people: Id[] }} Form
+ * @typedef {{ key: string, name: string, when: 'day' | 'week', date: DateText, dates: DateText[], weekday: string, start: TimeText, end: TimeText, people: Id[] }} Form a meeting's form; `dates` its chosen dates from today on when it has several, kept as they are
  * @typedef {{ key: string, name: string, repeats: string, weekday: number | null, dates: DateText[], start: TimeText, end: TimeText, records: Meeting[] }} Group
  */
 import { LightningElement, api } from 'lwc';
 import { activeOn } from 'c/kvellRules';
 import { spoken } from 'c/kvellGrid';
+import { NO_NAME } from 'c/coveragePlaces';
 import { word, Word, aWord, Plural, plural, count } from 'c/kvellWords';
-import { longDate, checkTimes, isDate, toMinutes } from 'c/kvellDateTime';
+import { longDate, checkTimes, isDate, toMinutes, addDays } from 'c/kvellDateTime';
 import { nameList } from 'c/kvellCalendarRules';
 import { NO_SAVES, send as track, settle } from 'c/kvellSaveTracker';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const NO_NAME = 'Someone with no name';
 
 /**
- * The center's meetings, one per key, earliest first then by name: each person's record sharing a key
- * is one meeting (DATA-49). A record with no key is a meeting of its own.
+ * True when a meeting record still counts on `today` or later: not ended before it, and, on chosen dates,
+ * with a date from today on. With no `today`, every record.
+ * @param {Meeting} m
+ * @param {DateText | undefined} today
+ */
+function current(m, today) {
+    if (!today) return true;
+    if (m.effectiveUntil && m.effectiveUntil < today) return false;
+    return m.repeats !== 'dates' || (m.dates ?? []).some((d) => d >= today);
+}
+
+/**
+ * TEACH-9 for meetings: true when a record already counted before today, so changing or removing it must
+ * end it yesterday rather than rewrite those days.
+ * @param {Meeting} m
+ * @param {DateText} today
+ */
+export function meetingStarted(m, today) {
+    if (m.effectiveFrom && m.effectiveFrom >= today) return false;
+    return m.repeats === 'dates' ? (m.dates ?? []).some((d) => d < today) : true;
+}
+
+/**
+ * The center's meetings still to come or under way, one per key, earliest first then by name: each person's
+ * record sharing a key is one meeting (DATA-49). A record with no key is a meeting of its own. On chosen
+ * dates, only the dates from today on.
  * @param {Records | null | undefined} data
+ * @param {DateText} [today]
  * @returns {Group[]}
  */
-export function meetingGroups(data) {
+export function meetingGroups(data, today) {
     /** @type {Map<string, Group>} */
     const groups = new Map();
     for (const m of /** @type {Meeting[]} */ (data?.meetings ?? [])) {
+        if (!current(m, today)) continue;
         const key = m.key?.trim() || `record:${m.id}`;
         if (!groups.has(key)) {
+            const dates = [...(m.dates ?? [])].filter((d) => !today || d >= today).sort();
             groups.set(key, {
                 key, name: m.name?.trim() || Word('meeting', data?.words), repeats: m.repeats === 'dates' ? 'dates' : 'weekly',
-                weekday: m.weekday ?? null, dates: [...(m.dates ?? [])], start: m.start, end: m.end, records: []
+                weekday: m.weekday ?? null, dates, start: m.start, end: m.end, records: []
             });
         }
         /** @type {Group} */ (groups.get(key)).records.push(m);
@@ -53,37 +80,75 @@ export function meetingGroups(data) {
 }
 
 /**
- * When a meeting is, in words: "Every Monday" or "Mon, Dec 7" (several dates listed).
- * @param {Group} g
+ * When a meeting is, in words: "Every Monday", or its dates ("Wed, Dec 9 and Thu, Dec 10").
+ * @param {{ repeats: string, weekday: number | null, dates: DateText[] }} g
  * @returns {string}
  */
 export function meetingWhen(g) {
-    if (g.repeats === 'dates') return g.dates.map((d) => longDate(d)).join(', ') || 'No date';
+    if (g.repeats === 'dates') return nameList(g.dates.map((d) => longDate(d))) || 'No date';
     return g.weekday ? `Every ${WEEKDAYS[g.weekday - 1]}` : 'No day';
 }
 
 /**
  * The records a form asks for, against those the meeting holds: one per person chosen, the same fields on
- * each; a person no longer chosen is removed.
+ * each; a person no longer chosen is taken out. A record that already counted before today is never
+ * rewritten (TEACH-9): it ends yesterday, and one with the new fields starts today.
  * @param {Form} form
  * @param {Meeting[]} held
+ * @param {DateText} today
  * @returns {object[]}
  */
-export function meetingChanges(form, held) {
+export function meetingChanges(form, held, today) {
+    const day = form.when === 'day';
     const fields = {
         name: form.name.trim(), key: form.key, start: form.start, end: form.end,
-        ...(form.when === 'day' ? { repeats: 'dates', dates: [form.date], weekday: null } : { repeats: 'weekly', dates: [], weekday: WEEKDAYS.indexOf(form.weekday) + 1 })
+        ...(day ? { repeats: 'dates', dates: form.dates.length > 1 ? form.dates : [form.date], weekday: null } : { repeats: 'weekly', dates: [], weekday: WEEKDAYS.indexOf(form.weekday) + 1 })
     };
+    // A weekly meeting starts counting from today; one on chosen dates counts on them.
+    const from = day ? {} : { effectiveFrom: today };
     /** @type {object[]} */
     const out = [];
     for (const teacherId of form.people) {
         const was = held.find((m) => m.teacherId === teacherId);
-        out.push({ type: 'saveRecord', kind: 'meeting', record: { ...(was ? { id: was.id } : {}), teacherId, ...fields } });
+        if (!was) out.push({ type: 'saveRecord', kind: 'meeting', record: { teacherId, ...fields, ...from } });
+        else if (sameMeeting(was, fields)) continue;
+        else if (meetingStarted(was, today)) out.push(endOf(was, today), { type: 'saveRecord', kind: 'meeting', record: { teacherId, ...fields, ...from } });
+        else out.push({ type: 'saveRecord', kind: 'meeting', record: { id: was.id, teacherId, ...fields } });
     }
     for (const m of held) {
-        if (!form.people.includes(m.teacherId)) out.push({ type: 'removeRecord', kind: 'meeting', id: m.id });
+        if (!form.people.includes(m.teacherId)) out.push(takeOut(m, today));
     }
     return out;
+}
+
+/**
+ * A record already as the form asks.
+ * @param {Meeting} m
+ * @param {{ name: string, key: string, start: TimeText, end: TimeText, repeats: string, dates: DateText[], weekday: number | null }} f
+ */
+function sameMeeting(m, f) {
+    const repeats = m.repeats === 'dates' ? 'dates' : 'weekly';
+    return (m.name ?? '').trim() === f.name && m.key === f.key && m.start === f.start && m.end === f.end && repeats === f.repeats
+        && (repeats === 'dates' ? [...(m.dates ?? [])].sort().join() === [...f.dates].sort().join() : (m.weekday ?? null) === f.weekday);
+}
+
+/**
+ * A record ended yesterday (TEACH-9).
+ * @param {Meeting} m
+ * @param {DateText} today
+ */
+function endOf(m, today) {
+    return { type: 'saveRecord', kind: 'meeting', record: { id: m.id, effectiveUntil: addDays(today, -1) } };
+}
+
+/**
+ * One person taken out of a meeting, or a meeting removed: ended yesterday when it already counted, so
+ * the days before stay as they were; otherwise removed.
+ * @param {Meeting} m
+ * @param {DateText} today
+ */
+export function takeOut(m, today) {
+    return meetingStarted(m, today) ? endOf(m, today) : { type: 'removeRecord', kind: 'meeting', id: m.id };
 }
 
 /**
@@ -99,6 +164,19 @@ export function meetingError(form) {
     if (refused) return refused === 'notOnFiveMinutes' ? 'Use times on 5-minute marks.' : refused === 'endNotAfterStart' ? 'The end must be after the start.' : 'Enter a start and an end.';
     if (!form.people.length) return 'Choose who is in it.';
     return '';
+}
+
+/**
+ * The field an error from meetingError is about.
+ * @param {string} error
+ * @returns {string}
+ */
+function fieldOf(error) {
+    if (error.startsWith('Give')) return 'name';
+    if (error === 'Choose its day.') return 'date';
+    if (error === 'Choose its weekday.') return 'weekday';
+    if (error === 'Choose who is in it.') return 'person';
+    return 'start';
 }
 
 /** A new meeting's key, Kvell's own: what joins its people's records. */
@@ -117,6 +195,8 @@ export default class KvellMeetings extends LightningElement {
     /** The meeting being changed, or '' for a new one. */
     editing = '';
     error = '';
+    /** The field the error is about: name, date, weekday, start or person. */
+    errorField = '';
     status = '';
     removing = false;
     /** @type {Saves} */
@@ -165,7 +245,7 @@ export default class KvellMeetings extends LightningElement {
     }
 
     get emptyText() {
-        return `No ${plural('meeting', this.words)} yet. People in ${aWord('meeting', this.words)} are out of their rooms for its time.`;
+        return `No ${plural('meeting', this.words)} yet. People in ${aWord('meeting', this.words)} are out of their ${plural('room', this.words)} for its time.`;
     }
 
     get names() {
@@ -174,8 +254,13 @@ export default class KvellMeetings extends LightningElement {
 
     get rows() {
         const names = this.names;
-        return meetingGroups(this.data).map((g) => {
-            const people = g.records.map((m) => names.get(m.teacherId) ?? NO_NAME).sort((a, b) => a.localeCompare(b));
+        return meetingGroups(this.data, this.today).map((g) => {
+            // Someone no longer active isn't said to be in it (their meetings end with them, planNotReturning).
+            const teachers = this.data?.teachers ?? [];
+            const people = g.records
+                .filter((m) => activeOn(teachers.find((t) => t.id === m.teacherId), this.today))
+                .map((m) => names.get(m.teacherId) ?? NO_NAME)
+                .sort((a, b) => a.localeCompare(b));
             return {
                 key: g.key,
                 name: g.name,
@@ -221,12 +306,46 @@ export default class KvellMeetings extends LightningElement {
     }
 
     get removeQuestion() {
-        return `Remove "${this.form?.name.trim() || Word('meeting', this.words)}"? Its people are back in their rooms at that time.`;
+        return `Remove "${this.form?.name.trim() || Word('meeting', this.words)}"? Its people are back in their ${plural('room', this.words)} at that time.`;
     }
 
-    /** The name field points at the error only when there is one. */
-    get errorId() {
-        return this.error ? 'meeting-error' : null;
+    /** The field that is wrong points at the error; the others at nothing. */
+    describedBy(/** @type {string} */ field) {
+        return this.error && this.errorField === field ? 'meeting-error' : null;
+    }
+
+    get nameError() {
+        return this.describedBy('name');
+    }
+
+    get dateError() {
+        return this.describedBy('date');
+    }
+
+    get weekdayError() {
+        return this.describedBy('weekday');
+    }
+
+    get startError() {
+        return this.describedBy('start');
+    }
+
+    get peopleError() {
+        return this.describedBy('person');
+    }
+
+    /** A meeting on several dates keeps them; they are said, not typed. */
+    get severalDates() {
+        return this.form?.when === 'day' && this.form.dates.length > 1;
+    }
+
+    get oneDate() {
+        return this.form?.when === 'day' && this.form.dates.length <= 1;
+    }
+
+    get datesText() {
+        const form = this.form;
+        return form ? `On ${meetingWhen({ repeats: 'dates', weekday: null, dates: form.dates })}` : '';
     }
 
     get sending() {
@@ -238,13 +357,13 @@ export default class KvellMeetings extends LightningElement {
         this.error = '';
         this.editing = '';
         this.removing = false;
-        this.form = { key: newKey(), name: '', when: 'day', date: this.today, weekday: 'Monday', start: '', end: '', people: [] };
+        this.form = { key: newKey(), name: '', when: 'day', date: this.today, dates: [], weekday: 'Monday', start: '', end: '', people: [] };
         this.focusNext = '[data-meeting-field="name"]';
     }
 
     /** @param {{ currentTarget: { dataset: { key: string } } }} event */
     open(event) {
-        const g = meetingGroups(this.data).find((x) => x.key === event.currentTarget.dataset.key);
+        const g = meetingGroups(this.data, this.today).find((x) => x.key === event.currentTarget.dataset.key);
         if (!g) return;
         this.status = '';
         this.error = '';
@@ -252,7 +371,7 @@ export default class KvellMeetings extends LightningElement {
         this.editing = g.key;
         this.form = {
             key: g.key.startsWith('record:') ? newKey() : g.key, name: g.name, when: g.repeats === 'dates' ? 'day' : 'week',
-            date: g.dates[0] ?? this.today, weekday: g.weekday ? WEEKDAYS[g.weekday - 1] : 'Monday', start: g.start, end: g.end,
+            date: g.dates[0] ?? this.today, dates: g.dates.length > 1 ? g.dates : [], weekday: g.weekday ? WEEKDAYS[g.weekday - 1] : 'Monday', start: g.start, end: g.end,
             people: g.records.map((m) => m.teacherId)
         };
         this.focusNext = '[data-meeting-field="name"]';
@@ -281,6 +400,7 @@ export default class KvellMeetings extends LightningElement {
         const form = /** @type {Form} */ (this.form);
         const { meetingField, teacherId } = event.target.dataset;
         this.error = '';
+        this.errorField = '';
         if (meetingField === 'person') {
             const id = /** @type {Id} */ (teacherId);
             const people = event.target.checked ? [...form.people.filter((p) => p !== id), id] : form.people.filter((p) => p !== id);
@@ -292,7 +412,7 @@ export default class KvellMeetings extends LightningElement {
 
     /** Its records held: the group being changed, by its key. */
     get held() {
-        return meetingGroups(this.data).find((g) => g.key === this.editing)?.records ?? [];
+        return meetingGroups(this.data, this.today).find((g) => g.key === this.editing)?.records ?? [];
     }
 
     save() {
@@ -300,10 +420,16 @@ export default class KvellMeetings extends LightningElement {
         const error = meetingError(form);
         if (error) {
             this.error = error;
-            this.focusNext = '[data-meeting-field="name"]';
+            this.errorField = fieldOf(error);
+            this.focusNext = this.errorField === 'person' ? '[data-meeting-field="person"]' : `[data-meeting-field="${this.errorField}"]`;
             return;
         }
-        const changes = meetingChanges(form, this.held);
+        const changes = meetingChanges(form, this.held, this.today);
+        if (!changes.length) {
+            this.error = 'Nothing changed.';
+            this.errorField = 'name';
+            return;
+        }
         this.send({ type: 'saveRecords', how: this.editing ? 'meetingChanged' : 'meetingAdded', name: form.name.trim(), people: form.people.length, changes });
     }
 
@@ -319,7 +445,7 @@ export default class KvellMeetings extends LightningElement {
 
     remove() {
         const form = /** @type {Form} */ (this.form);
-        const changes = this.held.map((m) => ({ type: 'removeRecord', kind: 'meeting', id: m.id }));
+        const changes = this.held.map((m) => takeOut(m, this.today));
         this.send({ type: 'saveRecords', how: 'meetingRemoved', name: form.name.trim(), people: changes.length, changes });
     }
 

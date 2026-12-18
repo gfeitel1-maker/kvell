@@ -18,7 +18,7 @@
             <h3 id="meeting-form-title" class="kv-title">{formTitle}</h3>
             <label class="kv-field">
                 <span>Name (required)</span>
-                <input class="kv-input" type="text" maxlength="80" data-meeting-field="name" value={form.name} aria-describedby={errorId} onchange={edit} />
+                <input class="kv-input" type="text" maxlength="80" data-meeting-field="name" value={form.name} aria-describedby={nameError} onchange={edit} />
             </label>
             <fieldset class="meeting-when">
                 <legend>When</legend>
@@ -32,13 +32,14 @@
                 </label>
             </fieldset>
             <div class="meeting-fields">
-                <label lwc:if={dayChosen} class="kv-field">
+                <label lwc:if={oneDate} class="kv-field">
                     <span>Day</span>
-                    <input class="kv-input" type="date" data-meeting-field="date" value={form.date} onchange={edit} />
+                    <input class="kv-input" type="date" data-meeting-field="date" value={form.date} aria-describedby={dateError} onchange={edit} />
                 </label>
+                <p lwc:if={severalDates} class="meeting-dates">{datesText}</p>
                 <label lwc:if={weekChosen} class="kv-field">
                     <span>Weekday</span>
-                    <select class="kv-input" data-meeting-field="weekday" onchange={edit}>
+                    <select class="kv-input" data-meeting-field="weekday" aria-describedby={weekdayError} onchange={edit}>
                         <template for:each={weekdayOptions} for:item="d">
                             <option key={d.value} value={d.value} selected={d.selected}>{d.label}</option>
                         </template>
@@ -46,14 +47,14 @@
                 </label>
                 <label class="kv-field">
                     <span>Start</span>
-                    <input class="kv-input" type="time" step="300" data-meeting-field="start" value={form.start} onchange={edit} />
+                    <input class="kv-input" type="time" step="300" data-meeting-field="start" value={form.start} aria-describedby={startError} onchange={edit} />
                 </label>
                 <label class="kv-field">
                     <span>End</span>
-                    <input class="kv-input" type="time" step="300" data-meeting-field="end" value={form.end} onchange={edit} />
+                    <input class="kv-input" type="time" step="300" data-meeting-field="end" value={form.end} aria-describedby={startError} onchange={edit} />
                 </label>
             </div>
-            <fieldset class="meeting-people">
+            <fieldset class="meeting-people" aria-describedby={peopleError}>
                 <legend>Who is in it · {peopleCount}</legend>
                 <template for:each={peopleOptions} for:item="p">
                     <label key={p.id} class="meeting-choice">

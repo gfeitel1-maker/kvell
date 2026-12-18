@@ -73,6 +73,13 @@ describe('SHOW-204 the room\'s day: its people across one clock', () => {
         expect(bars.map((b) => b.title)).toContain('Dov Test, 9:00 AM to 10:00 AM: absent');
     });
 
+    test('SHOW-204 SHOW-294 R44 a home teacher in a meeting is shown away on the clock, by the meeting\'s name', async () => {
+        const data = center({ meetings: [{ id: 'mt1', teacherId: 't-dov', name: 'Staff meeting', key: 'k1', repeats: 'weekly', weekday: 1, start: '10:00', end: '11:00' }] });
+        const el = render(data);
+        await flush();
+        expect(all(el, '.row .bar').map((b) => b.title)).toContain('Dov Test, 10:00 AM to 11:00 AM: Staff meeting');
+    });
+
     test('SHOW-204 someone covering the room is a row of their own, after its own teachers', async () => {
         const data = center({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] });
         const el = render(data);

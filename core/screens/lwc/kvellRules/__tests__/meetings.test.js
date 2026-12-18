@@ -69,6 +69,20 @@ describe('R44 a meeting takes its people out of their rooms', () => {
         expect(then).toMatchObject({ can: false, fact: { kind: 'meeting' } });
     });
 
+    test('R44 R41 SHOW-294 in a meeting for part of the gap, they could go in only for the rest of it, as with a break', () => {
+        const half = [{ id: 'm3', teacherId: 't-cara', name: 'Training', key: 'k2', repeats: 'weekly', weekday: 1, start: '13:00', end: '13:30' }];
+        const cara = couldGoIn(center(half), MONDAY, 'r-pre', '13:00', '14:00').find((o) => o.teacherId === 't-cara');
+        expect(cara).toMatchObject({ can: true, whole: false, gives: [{ start: '13:30', end: '14:00' }] });
+    });
+
+    test('R44 R12 a teacher no longer active is in no meeting, and a meeting alone is no usual schedule to flag', () => {
+        const gone = { teachers: smallCenter().teachers.map((t) => (t.id === 't-cara' ? { ...t, active: false } : t)), usualBlocks: smallCenter().usualBlocks.filter((b) => b.teacherId !== 't-cara') };
+        const once = [{ id: 'm3', teacherId: 't-cara', name: 'Training', key: 'k2', repeats: 'weekly', weekday: 1, start: '10:00', end: '11:00' }];
+        const plan = planDay(center(once, gone), MONDAY);
+        expect(kinds(plan)).toEqual([]);
+        expect(segmentsOf(plan, 't-cara').some((s) => s.place === 'meeting')).toBe(false);
+    });
+
     test('R44 times that cannot be used, a day missing, or a teacher not on the list are flagged, naming the meeting (R11, R12, R1)', () => {
         const bad = [
             { id: 'm4', teacherId: 't-ana', name: 'A', key: 'k4', repeats: 'weekly', weekday: 1, start: '13:02', end: '14:00' },

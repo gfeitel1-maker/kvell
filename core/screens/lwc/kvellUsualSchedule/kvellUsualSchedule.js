@@ -6,6 +6,7 @@ import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
 import { monthDay, shortDate, timeWords, addDays, checkTimes, checkKeptTimes, toMinutes, isDate } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
+import { takeOut } from 'c/kvellMeetings';
 
 /**
  * The usual-schedule rules (TEACH-8, TEACH-9, TEACH-40 to TEACH-44): given the records, today and
@@ -473,6 +474,11 @@ export function planNotReturning(data, today, from, teacherIds) {
         // Only a teacher there passes activeOn above (a missing one is not active; the cast).
         const t = /** @type {Teacher} */ (byId(id));
         const ends = currentBlocks(data, id, on).map((b) => retireOf(b, on));
+        // R44: their meetings from that day on end with their usual week, the days before kept (TEACH-9).
+        for (const m of data?.meetings ?? []) {
+            const ahead = m.repeats !== 'dates' || (m.dates ?? []).some((d) => d >= on);
+            if (m.teacherId === id && (!m.effectiveUntil || m.effectiveUntil >= on) && ahead) ends.push(takeOut(m, on));
+        }
         // Already inactive from that day or before: nothing more to say about them.
         // isDate checked it is a date (it answers a plain true or false, so it doesn't narrow; the cast).
         const stop = inactiveNow ? { active: false } : isDate(t.inactiveFrom) && /** @type {DateText} */ (t.inactiveFrom) <= on ? null : { inactiveFrom: on };

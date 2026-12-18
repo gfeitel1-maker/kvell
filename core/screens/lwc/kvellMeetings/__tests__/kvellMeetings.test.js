@@ -106,7 +106,10 @@ describe('meetings on the Calendar (D195, R44)', () => {
         expect(await tryIt()).toBe('Use times on 5-minute marks.');
         type(field(el, 'start'), '13:00');
         expect(await tryIt()).toBe('Choose who is in it.');
-        expect(field(el, 'name').getAttribute('aria-describedby')).toBe($(el, '.kv-error').id);
+        // The field that is wrong points at the error and has focus.
+        expect($(el, '.meeting-people').getAttribute('aria-describedby')).toBe($(el, '.kv-error').id);
+        expect(field(el, 'name').getAttribute('aria-describedby')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBe(person(el, 't-ana'));
         expect(changes(saves)).toHaveLength(0);
     });
 
@@ -125,10 +128,13 @@ describe('meetings on the Calendar (D195, R44)', () => {
         await flush();
         const [change] = changes(saves);
         expect(change).toMatchObject({ how: 'meetingChanged', people: 2 });
+        // TEACH-9: the Mondays before today stay as they were: Ana's record ends yesterday and a new one starts
+        // today; Ben, taken out, ends yesterday too; Dov is new from today.
         expect(change.changes).toEqual([
-            { type: 'saveRecord', kind: 'meeting', record: expect.objectContaining({ id: 'm1', teacherId: 't-ana', key: 'k1', repeats: 'weekly', weekday: 2 }) },
-            { type: 'saveRecord', kind: 'meeting', record: expect.objectContaining({ teacherId: 't-dov', key: 'k1', weekday: 2 }) },
-            { type: 'removeRecord', kind: 'meeting', id: 'm2' }
+            { type: 'saveRecord', kind: 'meeting', record: { id: 'm1', effectiveUntil: '2026-12-06' } },
+            { type: 'saveRecord', kind: 'meeting', record: expect.objectContaining({ teacherId: 't-ana', key: 'k1', repeats: 'weekly', weekday: 2, effectiveFrom: MONDAY }) },
+            { type: 'saveRecord', kind: 'meeting', record: expect.objectContaining({ teacherId: 't-dov', key: 'k1', weekday: 2, effectiveFrom: MONDAY }) },
+            { type: 'saveRecord', kind: 'meeting', record: { id: 'm2', effectiveUntil: '2026-12-06' } }
         ]);
         expect(describeChange(change, smallCenter({ meetings: STAFF })).label).toBe('Changed "Staff meeting", for 2 people');
     });
@@ -172,11 +178,47 @@ describe('meetings on the Calendar (D195, R44)', () => {
         expect(changes(saves)).toHaveLength(0);
     });
 
+    test('SETUP-182 a meeting on several dates keeps every one of them when it is changed', async () => {
+        const several = [{ id: 'm5', teacherId: 't-cara', name: 'Training', key: 'k5', repeats: 'dates', weekday: null, dates: ['2026-12-10', '2026-12-09'], start: '10:00', end: '11:00', effectiveFrom: MONDAY }];
+        const el = render(several);
+        const saves = listen(el, 'save');
+        await flush();
+        expect($(el, '.meeting-row').textContent).toContain('Wed, Dec 9 and Thu, Dec 10');
+        $(el, '[data-key="k5"]').click();
+        await flush();
+        expect(field(el, 'date')).toBeNull();
+        expect($(el, '.meeting-dates').textContent).toBe('On Wed, Dec 9 and Thu, Dec 10');
+        type(field(el, 'name'), 'First aid');
+        $(el, '[data-action="meeting-save"]').click();
+        await flush();
+        const [change] = changes(saves);
+        // Not yet counted on any day, so changed in place, both dates kept.
+        expect(change.changes).toEqual([{ type: 'saveRecord', kind: 'meeting', record: expect.objectContaining({ id: 'm5', name: 'First aid', dates: ['2026-12-09', '2026-12-10'] }) }]);
+    });
+
+    test('SETUP-182 a meeting all in the past is not listed; saving with nothing changed sends nothing', async () => {
+        const past = [{ id: 'm6', teacherId: 't-cara', name: 'Old', key: 'k6', repeats: 'dates', weekday: null, dates: ['2026-12-01'], start: '10:00', end: '11:00' }];
+        const ended = [{ ...STAFF[0], id: 'm7', key: 'k7', effectiveUntil: '2026-12-06' }];
+        const gone = render([...past, ...ended]);
+        await flush();
+        expect($$(gone, '.meeting-row')).toHaveLength(0);
+        clearPage();
+        const el = render();
+        const saves = listen(el, 'save');
+        await flush();
+        $(el, '[data-key="k1"]').click();
+        await flush();
+        $(el, '[data-action="meeting-save"]').click();
+        await flush();
+        expect($(el, '.kv-error').textContent).toBe('Nothing changed.');
+        expect(changes(saves)).toHaveLength(0);
+    });
+
     test('DATA-49 records sharing a key are one meeting; one with no key is a meeting of its own', () => {
         const groups = meetingGroups({ meetings: [...STAFF, { id: 'm9', teacherId: 't-dov', name: '', key: '', repeats: 'weekly', weekday: 3, start: '09:00', end: '09:30' }] });
         expect(groups.map((g) => [g.key, g.name, g.records.length])).toEqual([['k1', 'Staff meeting', 2], ['record:m9', 'Meeting', 1], ['k2', 'Training', 1]]);
         expect(meetingWhen(groups[0])).toBe('Every Monday');
-        expect(meetingChanges({ key: 'k', name: ' A ', when: 'week', date: MONDAY, weekday: 'Friday', start: '09:00', end: '10:00', people: [] }, [])).toEqual([]);
-        expect(meetingError({ key: 'k', name: 'A', when: 'day', date: '', weekday: 'Monday', start: '09:00', end: '10:00', people: ['t'] })).toBe('Choose its day.');
+        expect(meetingChanges({ key: 'k', name: ' A ', when: 'week', date: MONDAY, dates: [], weekday: 'Friday', start: '09:00', end: '10:00', people: [] }, [], MONDAY)).toEqual([]);
+        expect(meetingError({ key: 'k', name: 'A', when: 'day', date: '', dates: [], weekday: 'Monday', start: '09:00', end: '10:00', people: ['t'] })).toBe('Choose its day.');
     });
 });

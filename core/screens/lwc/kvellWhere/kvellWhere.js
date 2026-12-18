@@ -124,7 +124,7 @@ export function whereWords(where, words, places = {}) {
             // R44: the meeting's own name when the caller knows it ("Staff meeting"), else the center's word.
             const named = places.meeting?.(where?.meetingId)?.trim();
             const label = named || Word('meeting', words);
-            return texts(label, `In ${named ? `"${named}"` : aWord('meeting', words)}`, `in ${named ? `the meeting ${named}` : aWord('meeting', words)}`);
+            return texts(label, `In ${named ? `"${named}"` : aWord('meeting', words)}`, `in ${named ? `"${named}"` : aWord('meeting', words)}`);
         }
         case 'onShift':
             return texts('On shift', `On shift, not in ${aWord('room', words)}`, `on shift, in no ${word('room', words)}`);
@@ -189,13 +189,16 @@ export function toTeacher(where, words, places = {}, inSentence = false) {
  * @param {string} key
  * @param {CenterWords} words
  * @param {string} [here]
+ * @param {boolean} [meeting] someone in the group is in a meeting then (R44): the heading says so
  * @returns {string | undefined}
  */
-export function groupHeading(key, words, here) {
+export function groupHeading(key, words, here, meeting = false) {
     // Keys come from the rules' COVER_GROUPS, each one listed here.
     return /** @type {Record<string, string | undefined>} */ ({
         free: 'Free then',
-        away: `On ${aWord('break', words)} or ${word('planning', words)} then`,
+        away: meeting
+            ? `On ${aWord('break', words)}, ${word('planning', words)} or in ${aWord('meeting', words)} then`
+            : `On ${aWord('break', words)} or ${word('planning', words)} then`,
         elsewhere: `In another ${word('room', words)} then`,
         off: 'Not scheduled then',
         here: `Already in this ${here || word('room', words)} then`,

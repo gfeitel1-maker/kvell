@@ -1687,7 +1687,8 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>> {
     } else {
         applying_blocks(ctx, &teacher_id)
     };
-    if !active && !blocks.is_empty() {
+    // R44: a meeting alone is no usual schedule to flag (a teacher who left may still be listed in one).
+    if !active && blocks.iter().any(|&b| !ctx.all_blocks[b].meeting) {
         ctx.problem(vec![
             ("rule", s("R12")),
             ("kind", s("inactiveTeacher")),

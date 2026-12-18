@@ -8,7 +8,7 @@ const monday = (data) => buildWeek({ data, today: MONDAY, teacherId: 't-ana', of
 describe('a meeting on a teacher\'s week', () => {
     test('TEACH-67 a meeting is drawn by its own name, marked as time out of the room, and said as a meeting', () => {
         const seg = monday(smallCenter({ meetings })).segments.find((s) => s.className.includes('seg_meeting'));
-        expect(seg).toMatchObject({ label: 'Staff meeting', said: 'Mon, Dec 7, 1:00 PM to 2:00 PM: in the meeting Staff meeting.' });
+        expect(seg).toMatchObject({ label: 'Staff meeting', said: 'Mon, Dec 7, 1:00 PM to 2:00 PM: in "Staff meeting".' });
         expect(seg.className).toContain('kv-mark-break');
         // With no name, the center's word.
         const unnamed = monday(smallCenter({ meetings: [{ ...meetings[0], name: '' }], words: { meeting: 'huddle' } })).segments.find((s) => s.className.includes('seg_meeting'));
