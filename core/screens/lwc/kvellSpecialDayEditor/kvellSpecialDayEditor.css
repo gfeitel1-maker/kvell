@@ -18,7 +18,7 @@
 }
 
 /* The rooms, one to a line, scrolling when a center has many. */
-.kv-choices.rooms {
+.rooms {
     display: grid;
     gap: var(--kv-space-2);
     max-height: var(--kv-list-height);

@@ -9,10 +9,10 @@
 }
 
 .file-panel p,
-.lines {
+.file-lines {
     margin: 0;
 }
 
-.lines {
+.file-lines {
     padding-left: var(--kv-space-4);
 }

@@ -19,7 +19,7 @@
 }
 
 /* A usual room's name over its teachers; it keeps in view at the left while its group scrolls past. */
-.group-head {
+.column-head {
     grid-row: 1;
     min-width: 0;
     padding: var(--kv-space-2) var(--kv-space-2) 0;

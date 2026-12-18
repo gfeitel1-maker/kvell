@@ -6,7 +6,7 @@
 
         <template lwc:if={hasFrom}>
             <p class="kv-box kv-box_quiet plain" data-plain>{plainText}</p>
-            <div class="kv-actions actions">
+            <div class="kv-actions year-actions">
                 <button class="kv-button kv-button_secondary kv-focus" data-action="import" onclick={openImport}>{importLabel}</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="teachers" onclick={openTeachers}>{teachersLabel}</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="back-to-today" onclick={backToToday}>Stop preparing the new year</button>

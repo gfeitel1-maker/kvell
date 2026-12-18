@@ -28,7 +28,7 @@
  * row (601 to 900px) and the phone's menu have room and keep full size. A font wider still ends them in
  * "…", never cut through a letter.
  */
-.box {
+.search-box {
     text-overflow: ellipsis;
 }
 .box_narrow::placeholder {

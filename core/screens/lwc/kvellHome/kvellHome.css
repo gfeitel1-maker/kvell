@@ -74,8 +74,8 @@
         padding: var(--kv-space-2) var(--kv-space-4) var(--kv-space-3);
     }
 
-    /* With .panel, so the card's own display: grid further down never shows it again beside the actions under the row. */
-    .panel[data-panel='chosen'] {
+    /* Inside the actions column, so the card's own display: grid (kv-side-card) never shows it again beside the actions under the row. */
+    .right > [data-panel='chosen'] {
         display: none;
     }
 }
@@ -92,30 +92,16 @@
     min-width: 0;
 }
 
-.group,
-.panel {
+.group {
     display: grid;
     overflow: hidden;
 }
 
-.panel {
-    gap: var(--kv-space-2);
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
-}
-
 /*
- * Each card is headed by the shared kv-list-head (its title, with the count beside it). In the actions
- * column the head sits on the card's own padding.
+ * The actions column's cards are the shared side card (kv-side-card): headed by the shared kv-list-head
+ * (its title, with the count beside it) on the card's own padding, its links at the start of the column.
  */
-.panel .kv-list-head {
-    padding: var(--kv-space-3) 0 0;
-}
 
-/* The count sits beside the title, quieter than it. */
-.count {
-    margin-left: var(--kv-space-1);
-    font-weight: 400;
-}
 
 /* MSG-48: the Messages group's Write a message, a link at the card's foot, as wide as its words. */
 .write-link {
@@ -148,39 +134,18 @@
     border: 2px dashed var(--kv-blue);
 }
 
-.detail {
+p.detail {
     margin: 0 0 var(--kv-space-2);
     font-size: var(--kv-text-sm);
 }
 
-/* SHOW-146, SHOW-148: a card's lines of links, one under the other, each at the start of its line. */
-.lines {
-    display: grid;
-    gap: var(--kv-space-2);
-    justify-items: start;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-/* SHOW-146: a link stays as wide as its words, so its arrow follows them; a quiet line may sit under it. */
-.lines li {
-    display: grid;
-    justify-items: start;
-}
-
+/* SHOW-146, SHOW-148: a card's lines of links are the shared kv-lines, each link as wide as its words, a quiet line under it. */
 /* The quiet line under a glance link says what it counts, the link's padding being enough apart. */
 .sub {
     line-height: var(--kv-leading-tight);
 }
 
-/* SHOW-148: the parts of Coming up, named small and bold above their lines. */
-.part {
-    margin: var(--kv-space-2) 0 0;
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-}
-
+/* SHOW-148: the parts of Coming up, named small and bold above their lines, are the shared kv-part. */
 /* SHOW-148: a part with nothing in it is one quiet line, as close under its name as a link would be. */
 [data-panel='coming-up'] p {
     margin: 0;
@@ -216,7 +181,6 @@
 }
 
 /* A link to another screen sits at the start of the column, never stretched like a button. */
-.panel .kv-link,
 .inline-actions .kv-link {
     justify-self: start;
 }

@@ -1333,7 +1333,7 @@ describe('D158 the school\'s calendar imported again', () => {
     const uid = (u) => `UID:${u}@school.example`;
     const V1 = ics(ev('Winter break', '20261221', '20261224', uid('a')), ev('Teacher planning day', '20270104', null, uid('c')));
     const V2 = ics(ev('Winter break', '20261221', '20261225', uid('a')), ev('No school, staff day', '20270301', null, uid('e')), ev('Thanksgiving', '20261126', null, uid('f')));
-    const groupRows = (el) => $$(el, '.events tbody tr').map((tr) => (tr.classList.contains('group-head') ? tr.textContent
+    const groupRows = (el) => $$(el, '.events tbody tr').map((tr) => (tr.classList.contains('file-group') ? tr.textContent
         : [tr.querySelector('.apply input').getAttribute('aria-label'), tr.querySelector('.apply input').checked, tr.querySelector('.when').textContent, tr.querySelector('.was')?.textContent ?? '']));
 
     /** The first version dropped in and added, the records answering with its days. */

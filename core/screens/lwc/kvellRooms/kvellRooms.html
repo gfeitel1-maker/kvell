@@ -26,7 +26,7 @@
                     <template for:each={roomGroups} for:item="group">
                         <div key={group.key} class="room-group" role="group" aria-labelledby={group.headingId}>
                             <div class="kv-group-head">
-                                <h3 class="kv-title" id={group.headingId} aria-label={group.spoken}>{group.name} · {group.count}</h3>
+                                <h3 class="kv-title" id={group.headingId} aria-label={group.spoken}>{group.name} <span class="kv-title-count">· {group.count}</span></h3>
                             </div>
                             <template for:each={group.rooms} for:item="room">
                                 <button key={room.id} class={room.className} aria-pressed={room.pressed} data-id={room.id} onclick={chooseRoom}>
@@ -52,7 +52,7 @@
             </div>
             <!-- SHOW-150 (D155): with nothing chosen, what is fixed here, only when there is any: the rooms and age groups whose setup keeps their staffing from being worked out. -->
             <section lwc:if={summaryShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="summary" aria-labelledby="rooms-summary-title">
-                <div class="kv-list-head"><h2 id="rooms-summary-title" class="kv-title">Setup needs · {summary.count}</h2></div>
+                <div class="kv-list-head"><h2 id="rooms-summary-title" class="kv-title">Setup needs <span class="kv-title-count">· {summary.count}</span></h2></div>
                 <ul class="kv-lines" data-summary="setup">
                     <template for:each={summary.setup.rows} for:item="n">
                         <li key={n.id}>

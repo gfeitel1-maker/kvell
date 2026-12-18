@@ -12,8 +12,7 @@
     overflow-wrap: anywhere;
 }
 
-.import p,
-.lines {
+.import p {
     margin: 0;
 }
 
@@ -24,12 +23,12 @@
 }
 
 /* The action row (kv-actions) sits a little apart from what it acts on. */
-.actions {
+.import-actions {
     padding-top: var(--kv-space-2);
 }
 
 /* An inner box (kv-box): one sheet, the questions, or one part of the report. */
-.box {
+.review {
     display: grid;
     gap: var(--kv-space-2);
 }
@@ -51,22 +50,14 @@
     gap: var(--kv-space-1) var(--kv-space-3);
 }
 
-/* A part of a sheet's review (problems, to change, to add): more space above than below. */
-.part {
-    margin: var(--kv-space-2) 0 0;
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-}
-
-.lines {
-    display: grid;
+/* A part of a sheet's review (problems, to change, to add) is named by the shared kv-part, its lines the
+   shared kv-lines, set closer and smaller here, being facts rather than links. */
+.facts {
     gap: var(--kv-space-1);
-    padding: 0;
-    list-style: none;
     font-size: var(--kv-text-sm);
 }
 
-.box > .kv-button_text {
+.review > .kv-button_text {
     justify-self: start;
 }
 

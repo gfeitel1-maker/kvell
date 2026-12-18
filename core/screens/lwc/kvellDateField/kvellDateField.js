@@ -264,7 +264,7 @@ export default class KvellDateField extends LightningElement {
     /** Under the box, or above it when there's no room below; kept inside the window. */
     placeUnder() {
         // The template is this component's shadow root, and the box is always in it.
-        const box = /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.box')).getBoundingClientRect();
+        const box = /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.field-box')).getBoundingClientRect();
         const height = 340;
         const below = box.bottom + 4;
         const top = below + height > window.innerHeight && box.top - height - 4 > 0 ? box.top - height - 4 : below;

@@ -78,7 +78,7 @@ describe('SETUP-109 the first day of a new school year', () => {
         expect($(el, '[data-plain]').textContent).toBe(
             "Changes here are for the new school year, starting Mon, Jan 4, 2027. Today's coverage is unaffected: who is in which room changes on that day."
         );
-        expect($$(el, '.actions button').map((b) => b.textContent)).toEqual(['Import rooms and teachers for it', "Change a teacher's usual schedule", 'Stop preparing the new year']);
+        expect($$(el, '.year-actions button').map((b) => b.textContent)).toEqual(['Import rooms and teachers for it', "Change a teacher's usual schedule", 'Stop preparing the new year']);
         const opened = listen(el, 'openimport');
         const went = listen(el, 'navigate');
         const asked = listen(el, 'newyear');
@@ -90,7 +90,7 @@ describe('SETUP-109 the first day of a new school year', () => {
         const data = smallCenter();
         data.words = { room: 'classroom', rooms: 'classrooms', teacher: 'educator', teachers: 'educators', usualSchedule: 'regular week' };
         const own = render({ data });
-        expect($$(own, '.actions button').map((b) => b.textContent).slice(0, 2)).toEqual(['Import classrooms and educators for it', "Change a educator's regular week"]);
+        expect($$(own, '.year-actions button').map((b) => b.textContent).slice(0, 2)).toEqual(['Import classrooms and educators for it', "Change a educator's regular week"]);
     });
 });
 

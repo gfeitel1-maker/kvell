@@ -20,7 +20,7 @@ export default class KvellOverview extends LightningElement {
     @api rows;
 
     get shown() {
-        return (this.rows ?? []).map((r) => ({ ...r, counts: (r.counts ?? []).map((c) => ({ ...c, className: `count${c.some ? ' some' : ''}` })) }));
+        return (this.rows ?? []).map((r) => ({ ...r, counts: (r.counts ?? []).map((c) => ({ ...c, className: `room-count${c.some ? ' some' : ''}` })) }));
     }
 
     /** @param {{ currentTarget: { dataset: { id: Id } } }} event a location's button (data-id) */

@@ -46,7 +46,7 @@ describe('R16 HIST-12 Setup\'s History', () => {
         answer(el);
         await flush();
         // U10: the day and its count, read with a pause between them ("Mon, Dec 7, 3 changes").
-        expect([q(el, 'h2').textContent, q(el, 'h2').getAttribute('aria-label')]).toEqual(['Mon, Dec 7· 3 changes', 'Mon, Dec 7, 3 changes']);
+        expect([q(el, 'h2').textContent, q(el, 'h2').getAttribute('aria-label')]).toEqual(['Mon, Dec 7 · 3 changes', 'Mon, Dec 7, 3 changes']);
         // Each change: a short bold line of what was done, its details quiet under it, the time and who at the left.
         const rows = qa(el, 'li.kv-row');
         expect(rows.map((r) => [r.querySelector('.time').textContent, r.querySelector('.who').textContent, r.querySelector('b').textContent, r.querySelector('.detail').textContent])).toEqual([
@@ -145,15 +145,15 @@ describe('R16 HIST-13 History\'s limits', () => {
         answer(el, { more: true, entries: ENTRIES.map((e) => ({ ...e, records: '[{"before":{"Reason__c":"Private"}}]' })) });
         await flush();
         expect(q(el, '.more').textContent).toBe('Older entries not shown');
-        expect(q(el, 'h2 .count').textContent).toBe('· 3+ changes');
+        expect(q(el, 'h2 .kv-title-count').textContent).toBe(' · 3+ changes');
         expect(el.shadowRoot.textContent).not.toContain('Private');
         answer(el, { entries: [ENTRIES[1]] });
         await flush();
-        expect(q(el, 'h2 .count').textContent).toBe('· 1 change');
+        expect(q(el, 'h2 .kv-title-count').textContent).toBe(' · 1 change');
         answer(el, { entries: [], error: "You don't have access to Kvell." });
         await flush();
         expect(q(el, '[role="alert"]').textContent).toBe("You don't have access to Kvell.");
-        expect(q(el, 'h2 .count')).toBeNull();
+        expect(q(el, 'h2 .kv-title-count')).toBeNull();
     });
 
     test('an entry with no time, no label or nobody named still reads; a time zone that is not one falls back to the browser', async () => {

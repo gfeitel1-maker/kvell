@@ -60,12 +60,9 @@
     gap: var(--kv-space-3);
 }
 
-/* The everyday actions, then Make inactive set apart at the far right. */
-.actions {
-    display: flex;
+/* The everyday actions (the shared kv-actions) take the rest of the bar, then Make inactive set apart at the far right. */
+.week-actions {
     flex: 1 1 auto;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2);
 }
 
 .apart {

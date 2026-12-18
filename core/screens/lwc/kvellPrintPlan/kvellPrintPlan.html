@@ -45,11 +45,11 @@
         <p lwc:if={sheet.note} class="note">{sheet.note}</p>
         <template lwc:else>
             <p lwc:if={sheet.dayNote} class="note" data-note="programs-only">{sheet.dayNote}</p>
-            <section class="part" data-part="out">
+            <section class="plan-part" data-part="out">
                 <h2 class="part-title">{sheet.outHead}</h2>
                 <p class="part-text">{sheet.out}</p>
             </section>
-            <section class="part" data-part="covers">
+            <section class="plan-part" data-part="covers">
                 <h2 class="part-title">{sheet.coversHead}</h2>
                 <ul lwc:if={sheet.hasCovers} class="part-list">
                     <template for:each={sheet.covers} for:item="cover">
@@ -58,7 +58,7 @@
                 </ul>
                 <p lwc:else class="part-text">{sheet.noCovers}</p>
             </section>
-            <section class="part" data-part="under">
+            <section class="plan-part" data-part="under">
                 <h2 class="part-title">{sheet.underHead}</h2>
                 <ul lwc:if={sheet.hasUnder} class="part-list">
                     <template for:each={sheet.under} for:item="room">
@@ -67,7 +67,7 @@
                 </ul>
                 <p lwc:else class="part-text">{sheet.noUnder}</p>
             </section>
-            <section lwc:if={sheet.hasRooms} class="part" data-part="rooms">
+            <section lwc:if={sheet.hasRooms} class="plan-part" data-part="rooms">
                 <h2 class="part-title">{sheet.roomsHead}</h2>
                 <table class="stretches day-rooms">
                     <caption class="sr">{sheet.caption}</caption>

@@ -9,12 +9,6 @@
     overflow: hidden;
 }
 
-/* The count sits beside the title, quieter than it, as on Today's other cards. */
-.count {
-    margin-left: var(--kv-space-1);
-    font-weight: 400;
-}
-
 .lead-in {
     margin: 0;
     padding: 0 var(--kv-space-4) var(--kv-space-3);

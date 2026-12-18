@@ -858,7 +858,7 @@ describe('Kvell app shell, home', () => {
         const navItem = (key) => el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === key);
         const home = () => el.shadowRoot.querySelector('c-kvell-home');
         expect(navItem('leave')).toMatchObject({ badge: '2', badgeWords: ', 2 new' });
-        expect(home().shadowRoot.querySelector('[data-group="requests"] .count').textContent.replace(/\D/g, '')).toBe('2');
+        expect(home().shadowRoot.querySelector('[data-group="requests"] .kv-title-count').textContent.replace(/\D/g, '')).toBe('2');
         // Today's count is rooms under and setup needs; requests are counted beside Time off (U7).
         expect(navItem('home').badge).toBeUndefined();
         home().shadowRoot.querySelector('[data-group="requests"] button[data-id="request-q1"]').click();
@@ -886,7 +886,7 @@ describe('Kvell app shell, home', () => {
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
         // Coverage counts rooms (D83): a room under at several times is one, as the home's count says.
         const stretches = home.querySelectorAll('[data-group="coverage"] button.kv-row').length;
-        const rooms = Number(home.querySelector('[data-group="coverage"] .count').textContent.replace(/\D/g, ''));
+        const rooms = Number(home.querySelector('[data-group="coverage"] .kv-title-count').textContent.replace(/\D/g, ''));
         expect(rooms).toBeLessThan(stretches);
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
             ['day', String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover today`],

@@ -49,47 +49,13 @@
     gap: var(--kv-space-4);
 }
 
-/* Two fields side by side, their boxes in line even when one has a hint under it. */
-.pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--kv-space-3);
-    align-items: start;
-}
-
-/* The three kinds: a group of radios, its legend set like a field's label. */
-.choices {
-    display: grid;
-    gap: var(--kv-space-2);
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-}
-
-.choices > legend {
-    padding: 0;
-    margin-bottom: var(--kv-space-1);
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-}
-
-.options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2) var(--kv-space-5);
-}
-
-/* Radio and checkbox rows tall enough to tap (24px or more, WCAG 2.5.8). */
-.options .kv-check,
-.fields > .kv-check {
+/*
+ * The form's pieces are the shared ones (the screen audit's fix 8): two fields side by side (kv-pair),
+ * the three kinds a group of radios (kv-fieldset, kv-choices), the buttons a row (kv-actions).
+ * Radio and checkbox rows tall enough to tap (24px or more, WCAG 2.5.8).
+ */
+.fields .kv-check {
     min-height: var(--kv-target);
-}
-
-.actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2);
 }
 
 /* The error summary and the "not sent" line sit in the card's own rhythm, without a paragraph's margins. */
@@ -118,7 +84,7 @@
         padding: var(--kv-space-4);
     }
 
-    .pair {
+    .pair_stack {
         grid-template-columns: minmax(0, 1fr);
     }
 }

@@ -1188,6 +1188,15 @@ input[type='radio'] {
 .kv-panel-foot > p {
     margin: 0;
 }
+/*
+ * A count beside a title, "Title · N" (the screen audit's fix 10): the same size as the title, regular
+ * weight and quiet, the dot in its words. One way on every list head (Today, Rooms, Set up Kvell,
+ * History); a pill (kv-count) is only for a tab or the screens list.
+ */
+.kv-title-count {
+    font-weight: 400;
+    color: var(--kv-muted);
+}
 /* A row of radios or checkboxes inside a group (kv-fieldset), wrapping when narrow. */
 .kv-choices {
     display: flex;

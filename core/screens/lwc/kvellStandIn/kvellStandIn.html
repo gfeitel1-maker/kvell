@@ -26,7 +26,7 @@
                     <div key={group.key} class="group" data-group={group.key}>
                         <!-- R40 (D175): the whole-day takers' and the others' sections, one level under the day's h3. -->
                         <h4 lwc:if={group.lead} class="kv-label section" data-section={group.key}>{group.lead}</h4>
-                        <div class="group-head">
+                        <div class="place-head">
                             <!-- One level under this stand-in's heading or section (h5 under a shift's h4 or a section's h4). -->
                             <h5 lwc:if={groupsLower} class="kv-label" id={group.headingId} aria-label={group.spoken}>{group.title}</h5>
                             <h4 lwc:else class="kv-label" id={group.headingId} aria-label={group.spoken}>{group.title}</h4>
