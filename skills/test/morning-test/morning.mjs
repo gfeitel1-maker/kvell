@@ -152,16 +152,17 @@ async function recordAbsence(teacher) {
     await shot('time-off');
     await click('the Absences tab', `return sr('c-kvell-leave').querySelector('[data-section=absences]')`);
     await click('Record absence', `return sr('c-kvell-leave').querySelector('[data-action=record]')`);
-    await click('the Teacher field', `return sr('c-kvell-leave').querySelector('#record-teacher')`);
+    // The teacher is chosen in the shared teacher picker (its own part of the page).
+    await click('the Teacher field', `return sr('c-kvell-leave').querySelector('c-kvell-teacher-picker[data-combo=record]').shadowRoot.querySelector('input')`);
     // Type the name until the teacher is among a handful of matches, then choose them.
     let typed = '';
     for (const ch of teacher.name) {
         await type(ch); typed += ch;
-        const n = await js(`return [...sr('c-kvell-leave').querySelectorAll('#record-teacher-list [role=option]')].filter(o=>!o.closest('[hidden]')).length`);
+        const n = await js(`return [...sr('c-kvell-leave').querySelector('c-kvell-teacher-picker[data-combo=record]').shadowRoot.querySelectorAll('[role=option]')].filter(o=>!o.closest('[hidden]')).length`);
         if (n <= 5 && typed.length >= 3) break;
     }
     await shot('teacher-typed');
-    await click(`${teacher.name} in the list`, `return [...sr('c-kvell-leave').querySelectorAll('#record-teacher-list [role=option]')].find(o=>o.textContent.trim()===${JSON.stringify(teacher.name)})`);
+    await click(`${teacher.name} in the list`, `return [...sr('c-kvell-leave').querySelector('c-kvell-teacher-picker[data-combo=record]').shadowRoot.querySelectorAll('[role=option]')].find(o=>o.textContent.trim()===${JSON.stringify(teacher.name)})`);
     const form = await js(`const l=sr('c-kvell-leave'); return { date: l.querySelector('input[data-field=date]')?.value, whole: l.querySelector('input[data-field=wholeDay]')?.checked, reasons: [...l.querySelectorAll('select[data-field=reason] option')].map(o=>o.textContent.trim()) }`);
     if (form.date !== DAY) gap('Time off', `The date was not today (${form.date}); the admin had to set it.`);
     if (!form.whole) gap('Time off', 'Whole day was not ticked by default.');
@@ -267,8 +268,13 @@ async function coverLoop() {
         run.covers.at(-1).said = said;
         // A click that saved nothing is the test's fault until shown otherwise: stop rather than count it as the app's.
         if (!said.includes(`${pick.row.name} is now covering`)) throw new Error(`Placing ${pick.row.name} saved nothing (${said})`);
-        const next = await js(`return !!sr('c-kvell-app').querySelector('[data-action=next-under]')`);
         if (n === 0) await shot('after-first-cover');
+        // The pop-up stays open and moves on to the room's next short time (D191): while the room has one,
+        // the admin goes on here; once it has none, Close, back to the board and its way on.
+        const more = await js(`const p=sr('c-kvell-room-popup'); return !!p && !!p.querySelector('button.gap')`);
+        if (more) continue;
+        if (await js(`return !!sr('c-kvell-room-popup')`)) await click('Close (the room is covered)', `return sr('c-kvell-room-popup').querySelector('[data-action=close]')`);
+        const next = await js(`return !!sr('c-kvell-app').querySelector('[data-action=next-under]')`);
         if (!next) {
             const left = roomsUnder(await appData());
             if (left.length && run.covers.length < 25) {

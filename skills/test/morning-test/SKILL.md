@@ -47,7 +47,8 @@ For each center it opens `?center=<key>` fresh and:
 2. **Records the absence** as the admin would after the call: Time off, Absences, Record
    absence, types the name until the teacher is among five matches, chooses them, picks Sick, Save.
 3. **Covers every short room.** It follows the way on the screen offers (the link after Save, then
-   "Next room under" after each cover). In the room's pop-up, Search shows nobody until something is
+   "Next room under" on the board). The room's pop-up stays open after each cover and moves on to the
+   room's next short time (D191); once the room has none, it presses Close and takes "Next room under". In the room's pop-up, Search shows nobody until something is
    typed (D187), so it types each vowel in turn to see who there is, then chooses **only from the one
    fact each card says** (Kvell suggests no one, D23), in this order:
    - free for the whole gap;
