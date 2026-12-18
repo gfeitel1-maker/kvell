@@ -168,7 +168,7 @@ describe('home', () => {
         await flush();
         expect(panel(el, 'chosen')).toBeNull();
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
-        expect(shared).toMatch(/\.kv-selected \{\s*background-color: var\(--kv-blue-tint\);\s*box-shadow: inset 0 0 0 2px var\(--kv-blue\);/);
+        expect(shared).toMatch(/\.kv-selected \{\s*background-color: var\(--kv-blue-50\);\s*box-shadow: inset 0 0 0 2px var\(--kv-blue\);/);
     });
 
     // D155, SHOW-158: setup needs are worked out with Today's round-up, but shown once, on the screen that fixes them; never on Today.
@@ -243,7 +243,7 @@ describe('home', () => {
 
     test('SHOW-25 the chosen item\'s actions stay in sight: a narrower column beside the list, then right under the chosen row', async () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHome.css'), 'utf8');
-        expect(css).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.home \{\s*grid-template-columns: minmax\(0, 1fr\) 260px;/);
+        expect(css).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.home \{\s*grid-template-columns: minmax\(0, 1fr\) var\(--kv-side-width\);/);
         expect(css).toMatch(/\.inline-actions \{\s*display: none;/);
         expect(css).toMatch(/@media \(max-width: 900px\) \{\s*\.home \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.inline-actions \{\s*display: grid;[\s\S]*?\[data-panel='chosen'\] \{\s*display: none;/);
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')], requests: [{ id: 'q1', teacherId: 't-ana', startDate: TUESDAY, kind: 'sick', status: 'new' }] }));

@@ -8,7 +8,7 @@
  */
 .app {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: var(--kv-nav-width) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     column-gap: var(--kv-space-4);
     align-items: start;
@@ -113,7 +113,7 @@
 
 .coverage-page_wide {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-columns: minmax(0, 1fr) var(--kv-side-width);
     grid-template-rows: auto 1fr;
     align-items: start;
 }
@@ -165,7 +165,7 @@
 /* With several locations, the one shown, and the way to another (SHOW-136). */
 .location {
     position: relative;
-    max-width: 260px;
+    max-width: var(--kv-field);
     outline: none; /* it takes focus only from a press on it, never a Tab */
 }
 
@@ -188,8 +188,9 @@
 
 .location-mark {
     flex: none;
-    width: 16px;
-    height: 16px;
+    font-size: var(--kv-text-md);
+    width: 1em;
+    height: 1em;
 }
 
 .location-list {
@@ -200,8 +201,8 @@
     box-sizing: border-box;
     min-width: 100%;
     width: max-content;
-    max-width: min(320px, 80vw);
-    max-height: min(360px, 60vh);
+    max-width: min(var(--kv-field-wide), 80vw);
+    max-height: min(var(--kv-popover-height), 60vh);
     margin: 0;
     padding: var(--kv-space-1);
     overflow: auto;
@@ -234,12 +235,12 @@
 }
 
 .location-choice.kv-selected {
-    background-color: var(--kv-blue-tint);
+    background-color: var(--kv-blue-50);
 }
 
 /* The search at the top: a fixed width at the right of the title row, just before Undo. */
 .search {
-    width: 280px;
+    width: var(--kv-side-width);
     max-width: 100%;
     margin-left: auto;
 }
@@ -367,7 +368,7 @@
 @media (max-width: 1179.98px) {
     .page_wide,
     .coverage-page_wide {
-        grid-template-columns: minmax(0, 1fr) 280px;
+        grid-template-columns: minmax(0, 1fr) var(--kv-side-width);
     }
 }
 
@@ -500,7 +501,7 @@
 
     .location-button,
     .location-choice {
-        min-height: 44px;
+        min-height: var(--kv-target-touch);
     }
 
     .toolbar .search {

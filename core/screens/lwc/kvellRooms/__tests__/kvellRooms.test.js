@@ -238,7 +238,7 @@ describe('choosing and editing', () => {
         expect(shared).toMatch(/\.kv-selected \{[^}]*box-shadow: inset 0 0 0 2px var\(--kv-blue\);/);
         expect(css).not.toMatch(/border-left\s*:|inset\s+\d+px\s+0\s+0/);
         // The row, its shade and the outline are the shared list row's (.kv-row, .kv-selected): no local copy.
-        expect(shared).toMatch(/\.kv-row\.kv-selected \{\s*background-color: var\(--kv-blue-tint\);\s*\}/);
+        expect(shared).toMatch(/\.kv-row\.kv-selected \{\s*background-color: var\(--kv-blue-50\);\s*\}/);
         expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/kv-selected|\.row\b|\.tag\b|\.facts\b|\.status\b|\.empty\b/);
     });
 

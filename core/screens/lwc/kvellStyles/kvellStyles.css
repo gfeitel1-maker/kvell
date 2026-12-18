@@ -40,6 +40,42 @@
     --kv-leading: 1.45;
     /* The side panel's one width (D72, the side-panel rule): beside the list, and as the drawer below 1180px. */
     --kv-panel-width: 380px;
+    /*
+     * Sizes (D186): every width and height a screen sets is one of these, a share of the window or its
+     * column (%, vh, vw, fr), or 1em to follow its words; scripts/styles.test.js fails a raw one.
+     *   side-width     every screen's right column between 900px and 1180px (380px wider, the panel's)
+     *   nav-width      the frame's list of screens beside the screen
+     *   measure        a readable line of words, and a form of one column (the public time-off form)
+     *   field-wide     a choice of long names (a location list, a time zone), a filter, a part of a row that grows
+     *   field          a date, a short choice, a location button
+     *   field-short    a time, a number, a column of times
+     *   list-height    a list or a quoted text that scrolls inside a form (rooms to tick, teachers to choose)
+     *   popover-height the most a list floating over the page shows before it scrolls (with 60vh)
+     *   message-height the message box (SHOW-184); a plain text box is half of it
+     *   column         the narrowest a column in a grid of cards, fields or months may get; a list's names
+     *   day-height     a day in Coverage's month; a day in its week is two of them
+     *   day-cell       a day's number in a month of days (the Calendar's year, the date picker)
+     *   control        one small control's height: a chip, a row's mark, a day in the year
+     *   target         the smallest thing to press (WCAG 2.2, 2.5.8): a link, a text button, a stretch
+     *   target-touch   a choice to touch on a phone (a screen in the list, a location, a search match)
+     *   gutter         the time down the left of a time grid (kvellGrid's GUTTER_PX, the same 64px)
+     */
+    --kv-side-width: 280px;
+    --kv-nav-width: 220px;
+    --kv-measure: 36rem;
+    --kv-field-wide: 20rem;
+    --kv-field: 14rem;
+    --kv-column: 12.5rem;
+    --kv-field-short: 9rem;
+    --kv-list-height: 240px;
+    --kv-popover-height: 360px;
+    --kv-message-height: 12rem;
+    --kv-day-height: 72px;
+    --kv-day-cell: 2rem;
+    --kv-control: 28px;
+    --kv-target: 24px;
+    --kv-target-touch: 44px;
+    --kv-gutter: 64px;
 
     /*
      * Blue tints and the deep problem blue, mixed from the one blue (D20, D59, D62): never a fourth
@@ -93,7 +129,7 @@
 .kv-button {
     font: inherit;
     font-weight: 600;
-    padding: 8px 14px;
+    padding: var(--kv-space-2) var(--kv-space-3);
     border-radius: var(--kv-radius-small);
     border: 1px solid var(--kv-blue);
     background: var(--kv-blue);
@@ -157,7 +193,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--kv-space-1);
-    min-height: 24px;
+    min-height: var(--kv-target);
     padding: 2px 0;
     border: 0;
     border-radius: var(--kv-radius-mark);
@@ -307,25 +343,31 @@ h3[tabindex='-1']:focus-visible {
     color: var(--kv-muted);
 }
 
-/* "Today", named in words, the same pill everywhere a week shows it. */
+/*
+ * "Today", named in words, the same pill everywhere a week or a day's head shows it: blue words in a
+ * thin blue outline on white, a tag rather than a solid button, since it can't be pressed.
+ */
 .kv-today {
     display: inline-block;
     padding: 0 var(--kv-space-2);
+    border: 1px solid var(--kv-blue);
     border-radius: 999px;
-    background: var(--kv-blue);
-    color: var(--kv-white);
+    background: var(--kv-white);
+    color: var(--kv-blue);
     font-size: var(--kv-text-xs);
     font-weight: 600;
 }
 
-/* Anything that can be chosen in a grid, a track or a calendar: the same hover and press. */
+/*
+ * Anything that can be chosen in a grid, a track or a calendar: the same hover and press. Pointing at
+ * it only darkens it a little; the blue outline all round is kept for what is chosen (D73).
+ */
 .kv-target {
     cursor: pointer;
     transition: filter var(--kv-motion), box-shadow var(--kv-motion);
 }
 .kv-target:hover {
     filter: brightness(0.94);
-    box-shadow: inset 0 0 0 2px var(--kv-blue);
 }
 
 /*
@@ -399,9 +441,13 @@ h3[tabindex='-1']:focus-visible {
     color: var(--kv-blue-deep);
 }
 
-/* The item being worked on: lightly shaded with a full outline (D73), never an edge bar. */
+/*
+ * The item being worked on: lightly shaded with a full outline (D73), never an edge bar. The one
+ * chosen shade is blue-50, on every screen (a row, a chip, a day, a stretch, a section), never the
+ * see-through blue-tint, which is kept for the coverage marks.
+ */
 .kv-selected {
-    background-color: var(--kv-blue-tint);
+    background-color: var(--kv-blue-50);
     box-shadow: inset 0 0 0 2px var(--kv-blue);
 }
 /* Chosen and focused: its outline stays on its edge, the focus halo outside it (U1). */
@@ -440,16 +486,18 @@ h3[tabindex='-1']:focus-visible {
     transition: border-color var(--kv-motion), box-shadow var(--kv-motion);
 }
 /*
- * A date or time field's picker button (the clock or calendar at its end) is its own Tab stop, and
- * the field itself isn't :focus then; :focus-within is, so the field keeps its ring there too.
+ * A box being typed in takes the same focus halo as every other control (U1, SHOW-93), never a blue
+ * line on its edge, so a focused box never looks chosen. A date or time field's picker button (the
+ * clock or calendar at its end) is its own Tab stop, and the field itself isn't :focus then;
+ * :focus-within is, so the field keeps its halo there too.
  */
 .kv-input:focus,
 .kv-input:focus-within,
 .kv-select:focus,
 .kv-textarea:focus {
-    outline: none;
-    border-color: var(--kv-blue);
-    box-shadow: 0 0 0 2px var(--kv-blue);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: var(--kv-focus-ring);
 }
 /* The same grey hint text in every browser, at AA contrast (muted on white is about 5.6:1). */
 .kv-input::placeholder,
@@ -458,12 +506,12 @@ h3[tabindex='-1']:focus-visible {
     opacity: 1;
 }
 .kv-textarea {
-    min-height: 96px;
+    min-height: calc(var(--kv-message-height) / 2);
     resize: vertical;
 }
 /* A message's text, one height wherever it is written or pasted (To send, Write a message, Message wording, Time off's request). */
 .kv-textarea_message {
-    min-height: 12rem;
+    min-height: var(--kv-message-height);
     line-height: var(--kv-leading);
 }
 /* Checkboxes and radios in Kvell's blue, never the browser's own (D15, D20; the skill's Forms). */
@@ -511,7 +559,7 @@ input[type='radio'] {
     background-color: var(--kv-grey);
 }
 .kv-table tbody tr.kv-selected {
-    background-color: var(--kv-blue-tint);
+    background-color: var(--kv-blue-50);
     box-shadow: none;
 }
 /*
@@ -571,7 +619,7 @@ input[type='radio'] {
     background-color: var(--kv-grey);
 }
 .kv-row.kv-selected {
-    background-color: var(--kv-blue-tint);
+    background-color: var(--kv-blue-50);
 }
 /*
  * Its focus halo is drawn inside the row, so the card never cuts it off: a white gap, then the deep
@@ -632,7 +680,7 @@ input[type='radio'] {
     display: inline-flex;
     align-items: center;
     gap: var(--kv-space-1);
-    min-height: 28px;
+    min-height: var(--kv-control);
     box-sizing: border-box;
     padding: 2px var(--kv-space-3);
     border: 1px solid var(--kv-line);
@@ -666,8 +714,8 @@ input[type='radio'] {
 
 /* Words on a striped or hatched mark sit on a white backing, so they read at AA contrast. */
 .kv-on-mark {
-    padding: 0 3px;
-    border-radius: 3px;
+    padding: 0 var(--kv-space-1);
+    border-radius: var(--kv-radius-mark);
     background: var(--kv-white);
 }
 .kv-on-mark:empty {
@@ -688,9 +736,9 @@ input[type='radio'] {
  */
 .kv-grid {
     overflow: auto;
-    max-height: calc(100vh - 200px);
+    max-height: calc(100vh - 8 * var(--kv-space-5) - var(--kv-space-2));
     scroll-snap-type: x mandatory;
-    scroll-padding-left: 64px;
+    scroll-padding-left: var(--kv-gutter);
 }
 .kv-grid .head,
 .kv-grid .body {
@@ -764,7 +812,7 @@ input[type='radio'] {
     font: inherit;
     font-size: var(--kv-text-xs);
     font-weight: 600;
-    line-height: 1.2;
+    line-height: var(--kv-leading-tight);
     text-align: left;
     vertical-align: top;
     color: var(--kv-ink);
@@ -786,10 +834,10 @@ input[type='radio'] {
  * grey alone, with no word printed in it (D103); hover and screen readers say "closed".
  */
 .kv-grid .seg.kv-mark-under > .seg-label {
-    padding: 0 6px;
+    padding: 0 calc(1.5 * var(--kv-space-1));
     border-radius: 999px;
     background: var(--kv-white);
-    line-height: 16px;
+    line-height: calc(4 * var(--kv-space-1));
 }
 /* A whole closed day on a week says the center's word ("Closed day", D104), muted on the grey. */
 .kv-grid .seg.kv-mark-closed > .seg-label {
@@ -806,7 +854,7 @@ input[type='radio'] {
  */
 .kv-grid button.seg {
     z-index: 1;
-    min-height: 6px;
+    min-height: calc(1.5 * var(--kv-space-1));
     overflow: visible;
     cursor: pointer;
     /* Its words sit at the top, as on a stretch that isn't a button (a button centres them). */
@@ -821,7 +869,7 @@ input[type='radio'] {
     left: 0;
     right: 0;
     top: 50%;
-    height: max(100%, 24px);
+    height: max(100%, var(--kv-target));
     transform: translateY(-50%);
 }
 .kv-grid button.seg > * {
@@ -880,13 +928,14 @@ input[type='radio'] {
     position: absolute;
     right: var(--kv-space-1);
     transform: translateY(-50%);
-    padding: 0 6px;
+    padding: 0 calc(1.5 * var(--kv-space-1));
+    border: 1px solid var(--kv-blue);
     border-radius: 999px;
-    background: var(--kv-blue);
-    color: var(--kv-white);
+    background: var(--kv-white);
+    color: var(--kv-blue);
     font-size: var(--kv-text-xs);
     font-weight: 600;
-    line-height: 16px;
+    line-height: calc(4 * var(--kv-space-1) - 2px);
 }
 /*
  * A room's whole day in a thin strip under its name (D80): pale blue where it is covered, deep blue
@@ -895,8 +944,8 @@ input[type='radio'] {
 .kv-strip {
     position: relative;
     display: block;
-    height: 6px;
-    border-radius: 3px;
+    height: calc(1.5 * var(--kv-space-1));
+    border-radius: var(--kv-radius-mark);
     background: var(--kv-blue-100);
     overflow: hidden;
 }
@@ -906,7 +955,7 @@ input[type='radio'] {
     bottom: 0;
 }
 .kv-strip .kv-strip-under {
-    min-width: 3px;
+    min-width: var(--kv-space-1);
     background: var(--kv-blue-deep);
 }
 .kv-strip .kv-strip-closed {
@@ -941,7 +990,7 @@ input[type='radio'] {
 @keyframes kv-enter {
     from {
         opacity: 0;
-        transform: translateY(4px);
+        transform: translateY(var(--kv-space-1));
     }
     to {
         opacity: 1;
@@ -1043,7 +1092,7 @@ input[type='radio'] {
  * stays calm beside the outlined Change. At least 24px tall to press (WCAG 2.2, 2.5.8).
  */
 .kv-button_text {
-    min-height: 24px;
+    min-height: var(--kv-target);
     padding: var(--kv-space-1);
     border-color: transparent;
     background: none;
@@ -1338,7 +1387,7 @@ input[type='radio'] {
 @media (max-width: 1179.98px) {
     /* D151: narrower, the right column narrows but stays beside the list, as Today's does (above 900px). */
     .kv-split {
-        grid-template-columns: minmax(0, 1fr) 280px;
+        grid-template-columns: minmax(0, 1fr) var(--kv-side-width);
         gap: var(--kv-space-4);
     }
     .kv-panel {
@@ -1440,7 +1489,7 @@ input[type='radio'] {
 @keyframes kv-drawer {
     from {
         opacity: 0;
-        transform: translateX(16px);
+        transform: translateX(var(--kv-space-4));
     }
     to {
         opacity: 1;
@@ -1466,12 +1515,12 @@ input[type='radio'] {
     .kv-check,
     .kv-input,
     .kv-select {
-        min-height: 44px;
+        min-height: var(--kv-target-touch);
     }
     .kv-panel-link {
         display: inline-flex;
         align-items: center;
-        min-height: 44px;
+        min-height: var(--kv-target-touch);
     }
     .kv-panel.kv-panel-open {
         width: 100%;

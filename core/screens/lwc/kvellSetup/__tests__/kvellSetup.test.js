@@ -1669,7 +1669,7 @@ describe('setup after the round 2 review', () => {
         expect(css).not.toMatch(/\n\.form \{[^}]*--kv-space-5/);
     });
 
-    test('SETUP-1 SHOW-155 D151 wider than 900px the form takes the middle and the sections sit in the right column under the heading card; at 900px and below the form takes the full width, the sections one line above it in the shared tabs\' look; long inputs stop at 28rem', () => {
+    test('SETUP-1 SHOW-155 D151 wider than 900px the form takes the middle and the sections sit in the right column under the heading card; at 900px and below the form takes the full width, the sections one line above it in the shared tabs\' look; long inputs stop at the wide field width', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
         // D151: wide, two columns, so the form keeps its width at 1180px and up (never squeezed by a third column).
         expect(css).toMatch(/\n\.setup \{[^}]*grid-template-columns: minmax\(0, 1fr\) var\(--kv-panel-width\);/);
@@ -1685,8 +1685,8 @@ describe('setup after the round 2 review', () => {
         expect(narrow).toMatch(/\.section-name_long \{\s*display: none;\s*\}\s*\.section-short \{\s*display: inline;/);
         expect(css).toMatch(/\n\.section-short \{\s*display: none;/);
         // Every section the same height, as the screens list's rows are.
-        expect(css).toMatch(/\n\.section \{[^}]*min-height: 40px;/);
-        expect(css).toMatch(/\.wide \.kv-input,\s*\.wide \.kv-select \{\s*max-width: 28rem;/);
+        expect(css).toMatch(/\n\.section \{[^}]*min-height: var\(--kv-target-touch\);/);
+        expect(css).toMatch(/\.wide \.kv-input,\s*\.wide \.kv-select \{\s*max-width: var\(--kv-field-wide\);/);
     });
 
     test('SETUP-12 Messages: the center\'s ways to send and its default; Outlook, Vonage and Teams are listed as not set up yet', async () => {

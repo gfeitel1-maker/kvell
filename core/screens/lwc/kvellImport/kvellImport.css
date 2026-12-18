@@ -20,7 +20,7 @@
 .intro,
 .summary {
     font-size: var(--kv-text-sm);
-    max-width: 68ch;
+    max-width: var(--kv-measure);
 }
 
 /* The action row (kv-actions) sits a little apart from what it acts on. */
@@ -82,5 +82,5 @@
 }
 
 .number .kv-input {
-    max-width: 8rem;
+    max-width: var(--kv-field-short);
 }

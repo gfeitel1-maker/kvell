@@ -35,7 +35,7 @@
 .head-words {
     display: grid;
     gap: var(--kv-space-1);
-    flex: 1 1 16rem;
+    flex: 1 1 var(--kv-field-wide);
     min-width: 0;
 }
 

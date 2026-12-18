@@ -34,7 +34,7 @@
 }
 
 .nav-item.kv-selected {
-    background-color: var(--kv-blue-tint);
+    background-color: var(--kv-blue-50);
     font-weight: 600;
     color: var(--kv-blue);
 }
@@ -81,7 +81,7 @@
     }
 
     .nav-item {
-        min-height: 44px;
+        min-height: var(--kv-target-touch);
     }
 
     .sep {

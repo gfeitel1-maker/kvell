@@ -16,7 +16,7 @@
 
 .box {
     position: relative;
-    max-width: 14rem;
+    max-width: var(--kv-field);
 }
 
 .box .kv-input {
@@ -31,8 +31,8 @@
     right: var(--kv-space-1);
     display: inline-grid;
     place-items: center;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: var(--kv-control);
+    height: var(--kv-control);
     padding: 0;
     border: 0;
     border-radius: var(--kv-radius-mark);
@@ -51,10 +51,11 @@
 }
 .icon {
     box-sizing: border-box;
-    width: 0.9rem;
-    height: 0.85rem;
-    border: 1.5px solid currentColor;
-    border-top-width: 4px;
+    font-size: var(--kv-text-sm); /* the icon's size, so a button's own font never sets it */
+    width: 1em;
+    height: 1em;
+    border: 2px solid currentColor;
+    border-top-width: var(--kv-space-1);
     border-radius: 2px;
 }
 
@@ -62,7 +63,7 @@
     position: fixed;
     z-index: 200;
     box-sizing: border-box;
-    width: 18rem;
+    width: var(--kv-field-wide);
     padding: var(--kv-space-3);
 }
 
@@ -81,8 +82,8 @@
 /* The month arrows: the shared link's own arrow (kv-link_back, kv-link_forward), on a 32px target. */
 .step {
     justify-content: center;
-    width: 2rem;
-    height: 2rem;
+    width: var(--kv-day-cell);
+    height: var(--kv-day-cell);
     font-size: var(--kv-text-lg);
 }
 
@@ -104,10 +105,14 @@
     text-align: center;
 }
 
-/* A day: a plain number; today in the shared Today pill's blue words; chosen shaded with a full outline (D73). */
+/*
+ * A day: a plain number; today a bold blue number, as in the Calendar's months (one way to show today
+ * among a month's numbers); chosen shaded with a full outline (D73). Pointing at a day greys it, as
+ * a row does, never the chosen blue.
+ */
 .day {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: var(--kv-day-cell);
+    height: var(--kv-day-cell);
     padding: 0;
     border: 0;
     border-radius: var(--kv-radius-small);
@@ -119,13 +124,11 @@
     transition: background-color var(--kv-motion);
 }
 .day:hover {
-    background: var(--kv-blue-tint);
+    background: var(--kv-grey);
 }
 .day.is-today {
     font-weight: 600;
     color: var(--kv-blue);
-    text-decoration: underline;
-    text-underline-offset: 3px;
 }
 .day.chosen {
     background: var(--kv-blue-50);

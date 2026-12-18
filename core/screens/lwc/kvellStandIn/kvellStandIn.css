@@ -99,12 +99,12 @@
 
 /* The names take one width, so each line of facts starts at the same place down the list. */
 .option-text > .name-line {
-    flex: 0 0 12.5rem;
+    flex: 0 0 var(--kv-column);
     max-width: 100%;
 }
 
 .option-text > .summary {
-    flex: 1 1 20rem;
+    flex: 1 1 var(--kv-field-wide);
 }
 
 .option-text > [data-fact='uncovered'],

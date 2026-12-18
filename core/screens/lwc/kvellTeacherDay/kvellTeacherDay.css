@@ -28,7 +28,7 @@
 
 .group-name {
     position: sticky;
-    left: calc(64px + var(--kv-space-2));
+    left: calc(var(--kv-gutter) + var(--kv-space-2));
     display: inline-block;
     max-width: 100%;
     font-weight: 600;

@@ -20,7 +20,7 @@
     left: 0;
     right: 0;
     z-index: 2;
-    max-height: 240px;
+    max-height: var(--kv-list-height);
     overflow: auto;
     margin: 0;
     padding: var(--kv-space-1);

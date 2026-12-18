@@ -150,9 +150,9 @@ Every colour comes from the grey, the white or the blue.
 | problem ink and outline, focus ring | `--kv-blue-deep` | blue 70% into ink (about #2e4e6c) |
 
 Blue tints, mixed from the one blue (never a fourth colour):
-- `--kv-blue-tint` (blue at 10%): the chosen fill on rows, nav and buttons, the cover mark, the problem tag
+- `--kv-blue-tint` (blue at 10%, see-through): the cover mark, the no-lead fill, the alert hatch; never a chosen fill
 - `--kv-blue-wash` (blue at 30%): the stripes of the under mark outside the grid
-- `--kv-blue-50` (about #eef2f6): the chosen grid stretch
+- `--kv-blue-50` (about #eef2f6): the one chosen fill, everywhere (rows, nav, sections, chips, the chosen grid stretch), and the problem tag
 - `--kv-blue-100` (about #dee5ec): the covered part of a room's day strip
 - `--kv-blue-200` (about #c1cedc): the stripes of a stretch under, on the grid
 

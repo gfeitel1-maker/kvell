@@ -258,7 +258,7 @@ describe('SHOW-162 SHOW-163 the "Not returning" question and button (D161, D163)
         const path = require('path');
         const css = fs.readFileSync(path.join(__dirname, '..', 'kvellNewYear.css'), 'utf8');
         // CSS columns keep the page's order, so Tab and a screen reader go down each column as it reads.
-        expect(css).toMatch(/\.people \{[^}]*columns: 14rem;/);
+        expect(css).toMatch(/\.people \{[^}]*columns: var\(--kv-field\);/);
         expect(css).toMatch(/\.people > li \{[^}]*break-inside: avoid;/);
         // One list, in name order, never a grid that reorders it.
         const html = fs.readFileSync(path.join(__dirname, '..', 'kvellNewYear.html'), 'utf8');

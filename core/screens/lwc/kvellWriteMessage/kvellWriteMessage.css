@@ -31,7 +31,7 @@
 .who {
     display: grid;
     gap: var(--kv-space-1);
-    max-height: 12rem;
+    max-height: var(--kv-list-height);
     overflow-y: auto;
     padding: var(--kv-space-2);
     border: 1px solid var(--kv-line);

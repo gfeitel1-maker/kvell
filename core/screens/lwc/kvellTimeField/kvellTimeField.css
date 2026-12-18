@@ -10,6 +10,6 @@
 }
 
 .time {
-    max-width: 9rem;
+    max-width: var(--kv-field-short);
     font-variant-numeric: tabular-nums;
 }

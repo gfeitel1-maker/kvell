@@ -229,7 +229,7 @@ describe('calendar', () => {
         expect([...monday.querySelectorAll('.day-body')].map((n) => [n.classList.contains('kv-on-mark'), n.querySelectorAll('.day-name').length, n.querySelectorAll('.day-fact').length, n.querySelectorAll('.day-room').length])).toEqual([[true, 1, 2, 1]]);
         expect([...monday.querySelectorAll('.day-name, .day-fact, .day-room')].some((n) => n.classList.contains('kv-on-mark'))).toBe(false);
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
-        expect(shared).toMatch(/\.kv-on-mark \{\s*padding: 0 3px;\s*border-radius: 3px;\s*background: var\(--kv-white\);/);
+        expect(shared).toMatch(/\.kv-on-mark \{\s*padding: 0 var\(--kv-space-1\);\s*border-radius: var\(--kv-radius-mark\);\s*background: var\(--kv-white\);/);
         expect([...all(el, '[data-card]'), ...all(monthEl, '[data-card]')].map((c) => c.className)).toEqual(['kv-card kv-surface group', 'kv-card kv-surface group']);
         const own = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8');
         expect(own).not.toMatch(/:hover|\.sr\b|\.fallback/);
@@ -307,7 +307,7 @@ describe('calendar', () => {
         const own = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
         expect(own).not.toMatch(/border-style: dashed|_dashed/);
         expect(own).toMatch(/\.day\.kv-mark-closed,\s*\.cell\.kv-mark-closed \{\s*background: var\(--kv-well\);/);
-        expect(own).toMatch(/\.cell \{[^}]*\sheight: 72px;[^}]*overflow: hidden;/);
+        expect(own).toMatch(/\.cell \{[^}]*\sheight: var\(--kv-day-height\);[^}]*overflow: hidden;/);
         const sat = all(month(smallCenter()), '.month .cell').find((c) => c.dataset.date === '2026-12-12');
         expect([sat.classList.contains('kv-mark-closed'), sat.getAttribute('title')]).toEqual([true, 'Sat, Dec 12: closed day']);
     });

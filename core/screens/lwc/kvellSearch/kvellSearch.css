@@ -46,7 +46,7 @@
     left: 0;
     right: 0;
     z-index: 2;
-    max-height: min(360px, 60vh);
+    max-height: min(var(--kv-popover-height), 60vh);
     overflow: auto;
     overscroll-behavior: contain;
     padding: var(--kv-space-1);
@@ -82,7 +82,7 @@
 
 /* The match the arrow keys are on: the chosen shade with a full outline (D73). */
 .option_active {
-    background-color: var(--kv-blue-tint);
+    background-color: var(--kv-blue-50);
     box-shadow: inset 0 0 0 2px var(--kv-blue);
 }
 
@@ -104,7 +104,7 @@
 @media (max-width: 599.98px) {
     .option {
         align-items: center;
-        min-height: 44px;
+        min-height: var(--kv-target-touch);
         box-sizing: border-box;
     }
 }

@@ -68,7 +68,7 @@
 .when {
     display: grid;
     flex: none;
-    width: 7.5rem;
+    width: var(--kv-field-short);
     font-size: var(--kv-text-sm);
     color: var(--kv-muted);
 }
