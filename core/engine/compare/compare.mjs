@@ -302,6 +302,8 @@ for (const seed of seeds) {
             };
             askAbout('cycleWeeks', [cycle]);
             for (const date of dates) askAbout('weekOfCycle', [cycle, date]);
+            // R46: each of a few of its teachers' usual hours on each of its days.
+            for (const t of list('teachers').slice(0, 6)) for (const date of dates) askAbout('usualHours', [data, t?.id, date], withData(0));
             engine.release(token);
         } catch (e) {
             if (e !== BROKE) throw e;

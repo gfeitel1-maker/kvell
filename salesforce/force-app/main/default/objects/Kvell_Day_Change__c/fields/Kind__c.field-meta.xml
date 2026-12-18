@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Kind__c</fullName>
-    <description>A break or planning time, as a usual block's kind.</description>
-    <inlineHelpText>A break or planning time.</inlineHelpText>
+    <description>A break or planning time, as a usual block's kind; or Hours, the teacher's hours set for the day (a shift switch, D203).</description>
+    <inlineHelpText>A break or planning time, or the teacher's hours for the day.</inlineHelpText>
     <label>Kind</label>
     <required>true</required>
     <trackHistory>false</trackHistory>
@@ -20,6 +20,11 @@
                 <fullName>Planning</fullName>
                 <default>false</default>
                 <label>Planning</label>
+            </value>
+            <value>
+                <fullName>Hours</fullName>
+                <default>false</default>
+                <label>Hours</label>
             </value>
         </valueSetDefinition>
     </valueSet>

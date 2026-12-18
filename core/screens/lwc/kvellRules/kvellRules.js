@@ -41,7 +41,7 @@
  * - standInFor(data, date, teacherId): someone in an absent teacher's place, { allDay, covers,
  *   pieces, blockIds, options, shifts, byShift } (R38, R40), all but the first two worked out only when read;
  * - couldGoIn(data, date, placeId, start, end): who could go in to a gap, everyone with their facts (R41);
- * - and for screens looking about a day: nextOpenDay, usualDay, usualRoomBlocks, teachersAsOf,
+ * - and for screens looking about a day: nextOpenDay, usualDay, usualHours, usualRoomBlocks, teachersAsOf,
  *   problemSubjects, programWhere.
  * The small calls:
  * - an answer's: dayStatus(plan), the cover and stand-in lists in Assign cover's groups
@@ -361,6 +361,18 @@ export function usualRoomBlocks(data, date) {
  */
 export function usualDay(data, date) {
     return kept(data, 'usualDay', [date], () => frozen(/** @type {UsualDay | null} */ (askAbout('usualDay', data, date))));
+}
+
+/**
+ * R46 (D203): a teacher's usual hours on a date, as a shift switch names them (the start of their first usual
+ * block to the end of their last), or null on a closed day or when they have none.
+ * @param {Records} data
+ * @param {Id} teacherId
+ * @param {DateText} date
+ * @returns {{ start: TimeText, end: TimeText } | null}
+ */
+export function usualHours(data, teacherId, date) {
+    return kept(data, 'usualHours', [teacherId, date], () => frozen(/** @type {{ start: TimeText, end: TimeText } | null} */ (askAbout('usualHours', data, teacherId, date))));
 }
 
 /**

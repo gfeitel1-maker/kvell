@@ -407,7 +407,7 @@ describe('Salesforce files', () => {
         const field = (name) => change.fields.find((x) => x.file === `${name}.field-meta.xml`).doc;
         expect(['type', 'referenceTo'].map((k) => text(field('Teacher__c'), k))).toEqual(['MasterDetail', 'Kvell_Teacher__c']);
         expect([text(field('Date__c'), 'type'), text(field('Date__c'), 'required')]).toEqual(['Date', 'true']);
-        expect([...field('Kind__c').getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Break', 'Planning']);
+        expect([...field('Kind__c').getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Break', 'Planning', 'Hours']);
         for (const name of ['Usual_Start_Time__c', 'Usual_End_Time__c', 'Start_Time__c', 'End_Time__c']) expect([name, text(field(name), 'type'), text(field(name), 'required')]).toEqual([name, 'Time', 'false']);
         expect(change.rules.map((r) => r.file).sort()).toEqual(['End_After_Start', 'On_Five_Minutes', 'Times_Both_Or_Neither', 'Usual_Or_Times'].map((n) => `${n}.validationRule-meta.xml`));
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')].find((p) => text(p, 'object') === 'Kvell_Day_Change__c');
