@@ -241,6 +241,27 @@ export interface DayChange {
     end?: TimeText | null;
 }
 
+/**
+ * One person in a meeting (D195, R44, DATA-49): out of their room, and not free to cover, for its time on
+ * its days. A meeting of several people is one of these each, sharing `key`; it repeats as a usual block does.
+ */
+export interface Meeting {
+    id: Id;
+    teacherId: Id;
+    /** The meeting's name, such as "Staff meeting". */
+    name?: string | null;
+    /** Joins one meeting's people. */
+    key?: string | null;
+    /** Null on chosen dates. */
+    weekday?: number | null;
+    start: TimeText;
+    end: TimeText;
+    effectiveFrom?: DateText | null;
+    effectiveUntil?: DateText | null;
+    repeats?: 'weekly' | 'dates' | string;
+    dates?: DateText[];
+}
+
 export interface Program {
     id: Id;
     name?: string;
@@ -280,6 +301,7 @@ export interface Records {
     covers?: Cover[];
     /** One-day changes to breaks and planning time (R43). */
     dayChanges?: DayChange[];
+    meetings?: Meeting[];
     programs?: Program[];
     programDays?: ProgramDay[];
     /** The center's renamed words (not read by the rules). */
@@ -399,6 +421,13 @@ export type OverrideRead = {
     at: string | null;
 };
 
+export type MeetingRead = Omit<Meeting, 'start' | 'end' | 'weekday' | 'repeats' | 'dates'> & {
+    weekday?: WeekdayRead | null;
+    start: TimeRead;
+    end: TimeRead;
+    repeats: string;
+    dates: DateText[];
+};
 export type DayChangeRead = Omit<DayChange, 'start' | 'end' | 'usualStart' | 'usualEnd'> & {
     usualStart: TimeRead;
     usualEnd: TimeRead;
@@ -436,6 +465,7 @@ export type CenterData = {
     absences: AbsenceRead[];
     covers: CoverRead[];
     dayChanges: DayChangeRead[];
+    meetings: MeetingRead[];
     programs: ProgramRead[];
     programDays: ProgramDayRead[];
     overrides: OverrideRead[];
@@ -539,6 +569,8 @@ export interface Segment extends Stretch {
     roomIds?: Id[];
     /** R43: the one-day change a break or planning time comes from. */
     dayChangeId?: Id;
+    /** R44: the meeting a meeting comes from. */
+    meetingId?: Id;
 }
 
 export interface PlannedTeacher {
@@ -659,7 +691,7 @@ export type DayStatus = 'open' | 'closed' | 'programsOnly';
  * R41 (D187): one person's facts for a gap in the pop-up. `fact.kind`: free (on shift in no place),
  * notScheduled, spare (in `roomId`, which keeps its need without them; `spare` how many it has to spare,
  * `nap` when all of that is during its nap), short (in `roomId`, which would be `short` under), break,
- * absent, here (already counted in this place), doubleBooked, inRoom (in `roomId`, whose need can't be judged).
+ * meeting (R44), absent, here (already counted in this place), doubleBooked, inRoom (in `roomId`, whose need can't be judged).
  */
 export interface CouldGoIn {
     teacherId: Id;
@@ -669,7 +701,7 @@ export interface CouldGoIn {
     can: boolean;
     whole: boolean;
     gives: Stretch[];
-    fact: { kind: 'free' | 'notScheduled' | 'spare' | 'short' | 'onlyLead' | 'break' | 'absent' | 'here' | 'doubleBooked' | 'inRoom'; roomId?: Id; spare?: number; nap?: boolean; short?: number };
+    fact: { kind: 'free' | 'notScheduled' | 'spare' | 'short' | 'onlyLead' | 'break' | 'meeting' | 'absent' | 'here' | 'doubleBooked' | 'inRoom'; roomId?: Id; spare?: number; nap?: boolean; short?: number };
 }
 
 /** R41: the list a center can turn on, one group at a time. */

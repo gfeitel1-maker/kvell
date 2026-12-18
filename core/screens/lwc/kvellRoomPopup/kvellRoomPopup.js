@@ -2,7 +2,7 @@
 /** @import { Id, TimeText, DateText, Records, DayPlan, PlannedPlace, PlannedTeacher, Segment, Stretch, CouldGoIn, CoverOption, Override, Frozen } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, aWord } from 'c/kvellWords';
 import { couldGoIn, coverFor, compareNames, blockAppliesOn } from 'c/kvellRules';
 import { toMinutes, toTime, clock, checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
@@ -136,6 +136,10 @@ export function factText(option, placeName, words, spareSaid, phone = '') {
             break;
         case 'onlyLead':
             said = `${room}'s only lead`;
+            break;
+        case 'meeting':
+            // R44: in a meeting then, so not free to go in.
+            said = `In ${aWord('meeting', words)}`;
             break;
         case 'break':
             said = 'On a break then';

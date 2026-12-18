@@ -89,6 +89,12 @@ public with sharing class KvellController {
                 AND ((Date__c >= :fromDate AND Date__c <= :toDate) OR (Date__c >= :newFrom AND Date__c <= :newTo))
             WITH USER_MODE ORDER BY Id
         ]);
+        // The meetings people are in (D195, R44, DATA-49), one record a person, every one still in force.
+        result.put('meetings', [
+            SELECT Id, Teacher__c, Label__c, Meeting_Key__c, Repeats__c, Weekday__c, Dates__c, Start_Time__c, End_Time__c, Effective_From__c, Effective_Until__c FROM Kvell_Meeting__c
+            WHERE Teacher__r.Center__c = :here AND (Effective_Until__c = null OR Effective_Until__c >= :fromDate)
+            WITH USER_MODE ORDER BY Id
+        ]);
         // A teacher's break or planning time changed for one date (D195, R43, DATA-48), in range.
         result.put('dayChanges', [
             SELECT Id, Teacher__c, Date__c, Kind__c, Usual_Start_Time__c, Usual_End_Time__c, Start_Time__c, End_Time__c FROM Kvell_Day_Change__c

@@ -26,6 +26,8 @@ export const DEFAULT_WORDS = Object.freeze({
     usualSchedule: 'usual schedule',
     break: 'break',
     planning: 'planning time',
+    // D195 (R44): people out of their room together for a time.
+    meeting: 'meeting',
     absence: 'absence',
     absent: 'absent',
     reason: 'reason',

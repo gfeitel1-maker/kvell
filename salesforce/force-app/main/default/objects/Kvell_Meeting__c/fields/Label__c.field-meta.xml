@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Label__c</fullName>
+    <description>The meeting's name, such as Staff meeting; the same on each of its people's records.</description>
+    <inlineHelpText>What the meeting is called, such as Staff meeting.</inlineHelpText>
+    <label>Name</label>
+    <length>80</length>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

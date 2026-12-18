@@ -192,6 +192,21 @@ export function toCenterData(raw = {}) {
             // R38, DATA-45 (D163): the absent teacher this cover puts its teacher in the place of, for the whole day.
             ...(c.Stands_In_For__c ? { standsInFor: c.Stands_In_For__c } : {})
         })),
+        // DATA-49 (D195, R44): one person in a meeting, one record a person, a meeting's people sharing its key;
+        // it repeats as a usual block does: every week on its weekday, or on chosen dates.
+        meetings: list('meetings').map((m) => ({
+            id: m.Id,
+            teacherId: m.Teacher__c,
+            name: m.Label__c,
+            key: m.Meeting_Key__c,
+            weekday: weekdayNumber(m.Weekday__c),
+            start: wallClock(m.Start_Time__c),
+            end: wallClock(m.End_Time__c),
+            effectiveFrom: m.Effective_From__c,
+            effectiveUntil: m.Effective_Until__c,
+            repeats: own(REPEATS, m.Repeats__c) ?? m.Repeats__c ?? 'weekly',
+            dates: datesOf(m.Dates__c)
+        })),
         // DATA-48 (D195, R43): a teacher's break or planning time changed for one date only: the usual one at
         // its usual times moved, its length changed or skipped (no times), or one added for the day (no usual times).
         dayChanges: list('dayChanges').map((d) => ({
@@ -369,6 +384,7 @@ const API_NAMES = {
     message: 'Kvell_Message__c',
     override: 'Kvell_Override__c',
     dayChange: 'Kvell_Day_Change__c',
+    meeting: 'Kvell_Meeting__c',
     program: 'Kvell_Program__c',
     programDay: 'Kvell_Program_Day__c',
     messageTemplate: 'Kvell_Message_Template__c',
@@ -462,6 +478,14 @@ const FIELDS = {
         status: ['Status__c', (s) => own(STATUS_NAMES, s) ?? s], text: ['Text__c'], from: ['From__c'],
         startDate: ['Start_Date__c'], endDate: ['End_Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         checked: ['Checked__c'], replacesId: ['Replaces__c'], separate: ['Separate__c']
+    },
+    // DATA-49: one person in a meeting; a meeting of several is one of these each, sharing its key.
+    meeting: {
+        teacherId: ['Teacher__c'], name: ['Label__c'], key: ['Meeting_Key__c'],
+        weekday: ['Weekday__c', (d) => own(WEEKDAY_NAMES, d) ?? d], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
+        effectiveFrom: ['Effective_From__c'], effectiveUntil: ['Effective_Until__c'],
+        repeats: ['Repeats__c', (x) => own(REPEAT_NAMES, x) ?? x],
+        dates: ['Dates__c', (list) => (datesOf(Array.isArray(list) ? list.join(',') : list).join(',') || null)]
     },
     // DATA-48: a break or planning time changed for one date; blank times skip the usual one it names by its usual times.
     dayChange: {
@@ -588,7 +612,7 @@ export function toDoorSteps(change, data) {
 /** @type {Record<string, [string, string]>} */
 const BACK = {
     Kvell_Cover__c: ['cover', 'covers'], Kvell_Usual_Block__c: ['usualBlock', 'usualBlocks'], Kvell_Absence__c: ['absence', 'absences'],
-    Kvell_Day_Change__c: ['dayChange', 'dayChanges']
+    Kvell_Day_Change__c: ['dayChange', 'dayChanges'], Kvell_Meeting__c: ['meeting', 'meetings']
 };
 
 /**

@@ -14,6 +14,7 @@ export function emptyExampleCenter() {
         absences: [],
         covers: [],
         dayChanges: [],
+        meetings: [],
         programs: [],
         programDays: [],
         overrides: [],

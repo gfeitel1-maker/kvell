@@ -1,0 +1,80 @@
+<template>
+    <!-- SETUP-182 (D195, R44): the center's meetings, each taking its people out of their rooms for its time. -->
+    <section class="kv-card kv-surface meetings" aria-labelledby="meetings-title" data-meetings>
+        <div class="kv-list-head">
+            <h2 id="meetings-title" class="kv-title">{title}</h2>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="meeting-add" onclick={add}>{addLabel}</button>
+        </div>
+        <div lwc:if={hasRows} class="meeting-list">
+            <template for:each={rows} for:item="m">
+                <button key={m.key} class="kv-row kv-focus meeting-row" data-key={m.key} onclick={open}>
+                    <span class="kv-row-what"><b>{m.name}</b><span>{m.facts}</span><span>{m.people}</span></span>
+                </button>
+            </template>
+        </div>
+        <p lwc:else class="kv-empty">{emptyText}</p>
+
+        <div lwc:if={form} class="meeting-form" role="group" aria-labelledby="meeting-form-title" onkeydown={key}>
+            <h3 id="meeting-form-title" class="kv-title">{formTitle}</h3>
+            <label class="kv-field">
+                <span>Name (required)</span>
+                <input class="kv-input" type="text" maxlength="80" data-meeting-field="name" value={form.name} aria-describedby={errorId} onchange={edit} />
+            </label>
+            <fieldset class="meeting-when">
+                <legend>When</legend>
+                <label class="meeting-choice">
+                    <input type="radio" class="kv-focus" name="meeting-when" data-meeting-field="when" value="day" checked={dayChosen} onchange={edit} />
+                    <span>On one day</span>
+                </label>
+                <label class="meeting-choice">
+                    <input type="radio" class="kv-focus" name="meeting-when" data-meeting-field="when" value="week" checked={weekChosen} onchange={edit} />
+                    <span>Every week</span>
+                </label>
+            </fieldset>
+            <div class="meeting-fields">
+                <label lwc:if={dayChosen} class="kv-field">
+                    <span>Day</span>
+                    <input class="kv-input" type="date" data-meeting-field="date" value={form.date} onchange={edit} />
+                </label>
+                <label lwc:if={weekChosen} class="kv-field">
+                    <span>Weekday</span>
+                    <select class="kv-input" data-meeting-field="weekday" onchange={edit}>
+                        <template for:each={weekdayOptions} for:item="d">
+                            <option key={d.value} value={d.value} selected={d.selected}>{d.label}</option>
+                        </template>
+                    </select>
+                </label>
+                <label class="kv-field">
+                    <span>Start</span>
+                    <input class="kv-input" type="time" step="300" data-meeting-field="start" value={form.start} onchange={edit} />
+                </label>
+                <label class="kv-field">
+                    <span>End</span>
+                    <input class="kv-input" type="time" step="300" data-meeting-field="end" value={form.end} onchange={edit} />
+                </label>
+            </div>
+            <fieldset class="meeting-people">
+                <legend>Who is in it · {peopleCount}</legend>
+                <template for:each={peopleOptions} for:item="p">
+                    <label key={p.id} class="meeting-choice">
+                        <input type="checkbox" class="kv-focus" data-meeting-field="person" data-teacher-id={p.id} checked={p.checked} onchange={edit} />
+                        <span>{p.name}</span>
+                    </label>
+                </template>
+            </fieldset>
+            <span lwc:if={error} id="meeting-error" class="kv-error" role="alert">{error}</span>
+            <div lwc:if={removing} class="kv-ask" role="group" aria-label={removeQuestion}>
+                <p>{removeQuestion}</p>
+                <div class="kv-actions">
+                    <button class="kv-button kv-button_small kv-focus" data-action="meeting-remove-yes" disabled={sending} onclick={remove}>Remove</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="meeting-keep" onclick={keep}>Keep</button>
+                </div>
+            </div>
+            <div lwc:else class="kv-actions">
+                <button class="kv-button kv-focus" data-action="meeting-save" disabled={sending} onclick={save}>{saveLabel}</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="meeting-cancel" onclick={cancel}>Cancel</button>
+                <button lwc:if={editing} class="kv-button kv-button_secondary kv-focus" data-action="meeting-remove" onclick={askRemove}>Remove…</button>
+            </div>
+        </div>
+    </section>
+</template>

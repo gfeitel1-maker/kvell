@@ -1,4 +1,4 @@
-import KvellRoomPopup from 'c/kvellRoomPopup';
+import KvellRoomPopup, { factText } from 'c/kvellRoomPopup';
 import { planDay } from 'kvell-test/testRules';
 import { placesById } from 'c/coveragePlaces';
 import { availableText } from 'c/kvellWhere';
@@ -216,5 +216,13 @@ describe('SHOW-159 SHOW-160 availability on a card (D154, R37)', () => {
         await type(el, 'standby');
         expect(factsOf(el, 't-sub')).toEqual(['Available 7:30 AM to 12:30 PM · 555-0100']);
         expect(factsOf(el, 't-new')).toEqual(['Not scheduled']);
+    });
+});
+
+describe('R44 someone in a meeting, in the pop-up', () => {
+    test('SHOW-294 R41 the card of someone in a meeting then reads "In a meeting", in the center\'s word', () => {
+        const option = { fact: { kind: 'meeting' }, can: false, whole: false, gives: [] };
+        expect(factText(option, () => '', undefined, new Set())).toBe('In a meeting');
+        expect(factText(option, () => '', { meeting: 'huddle' }, new Set())).toBe('In a huddle');
     });
 });

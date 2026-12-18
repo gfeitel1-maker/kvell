@@ -718,6 +718,32 @@ describe('FILE-12 R43 a Kvell file carries the days changed for one day only', (
     });
 });
 
+describe('FILE-13 R44 a Kvell file carries the meetings', () => {
+    test('FILE-13 DATA-49 a meeting goes in the file naming its person in the file, its key kept, and comes back so', async () => {
+        const data = everything();
+        data.meetings = [{ id: 'mt1', teacherId: 't-ana', name: 'Staff meeting', key: 'k1', repeats: 'weekly', weekday: 1, dates: [], start: '13:00', end: '14:00' }];
+        const { file } = await saved(data);
+        expect(file.counts.meetings).toBe(1);
+        const inFile = file.records.meetings[0];
+        expect(inFile).toMatchObject({ name: 'Staff meeting', key: 'k1', repeats: 'weekly', weekday: 1, start: '13:00', end: '14:00' });
+        expect(inFile.teacherId).toMatch(/^teachers-\d+$/);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        const [made] = door.records.meetings;
+        expect(made).toMatchObject({ Label__c: 'Staff meeting', Meeting_Key__c: 'k1', Repeats__c: 'Every Week', Weekday__c: 'Monday' });
+        expect(door.records.teachers.find((t) => t.Id === made.Teacher__c).Name).toBe(data.teachers.find((t) => t.id === 't-ana').name);
+        // A repeat the file may not hold is refused with the file; an older file without meetings opens with none.
+        const bad = copy(file);
+        bad.records.meetings[0].repeats = 'every2';
+        expect(() => readFile(JSON.stringify(bad))).toThrow();
+        const older = copy(file);
+        delete older.records.meetings;
+        delete older.counts.meetings;
+        expect(readFile(JSON.stringify(older)).records.meetings ?? []).toEqual([]);
+    });
+});
+
 describe('FILE-11 R38 a Kvell file and D163', () => {
     test('FILE-11 DATA-46 an older file\'s block every 2 weeks, with the first date it kept, opens as it was, its first date left out; the check finds nothing missing', async () => {
         const { door, location, file } = await saved(everything());

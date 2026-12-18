@@ -845,7 +845,8 @@
           "dailyCounts": [],
           "messageTemplates": [],
           "calendarEvents": [],
-          "dayChanges": []
+          "dayChanges": [],
+          "meetings": []
         }
       }
     },
@@ -1396,7 +1397,8 @@
       "dailyCounts": [],
       "messageTemplates": [],
       "calendarEvents": [],
-      "dayChanges": []
+      "dayChanges": [],
+      "meetings": []
     },
     "history": [
       {

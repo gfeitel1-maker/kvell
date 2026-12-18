@@ -49,6 +49,19 @@ struct UsualBlock {
     day_change: bool,
     /// R43: a usual break or planning time a one-day change moves or skips, so it counts for nothing that day.
     off: bool,
+    /// R44: one person's place in a meeting (its record the meeting's, its kind "meeting").
+    meeting: bool,
+}
+
+impl UsualBlock {
+    /// The kind of record a problem with it names.
+    fn record_kind(&self) -> &'static str {
+        if self.meeting {
+            "meeting"
+        } else {
+            "usualBlock"
+        }
+    }
 }
 
 pub struct Cover {
@@ -119,6 +132,8 @@ pub enum WhereKind {
     OnShift,
     Room,
     Conflict,
+    /// R44: in a meeting.
+    Meeting,
 }
 
 impl WhereKind {
@@ -131,6 +146,7 @@ impl WhereKind {
             WhereKind::OnShift => "onShift",
             WhereKind::Room => "room",
             WhereKind::Conflict => "conflict",
+            WhereKind::Meeting => "meeting",
         }
     }
     fn breakish(&self) -> bool {
@@ -149,6 +165,8 @@ pub struct Whereabouts {
     pub usual: Option<Box<Whereabouts>>,
     /// R43: the one-day change a break or planning time comes from, when it does.
     pub day_change_id: Value,
+    /// R44: the meeting record a meeting comes from.
+    pub meeting_id: Value,
 }
 
 impl Whereabouts {
@@ -161,6 +179,7 @@ impl Whereabouts {
             cover_ids: None,
             usual: None,
             day_change_id: Value::Undefined,
+            meeting_id: Value::Undefined,
         }
     }
     fn in_place(place_id: Value) -> Whereabouts {
@@ -182,6 +201,8 @@ pub struct Segment {
     pub room_ids: Option<Vec<Value>>,
     /// R43: the one-day change a break or planning time comes from.
     pub day_change_id: Option<Value>,
+    /// R44: the meeting record a meeting comes from.
+    pub meeting_id: Option<Value>,
 }
 
 /// A room or running program as judged for the day.
@@ -482,7 +503,9 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
             never_applies: false,
             day_change: false,
             off: false,
+            meeting: false,
         })
+        .chain(meeting_blocks(data)?)
         .collect();
     let absences = on_date("absences")?;
     // R29: a cover names a room or a special program; inside the rules both are its place.
@@ -734,6 +757,7 @@ fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
     let mut today: KeyMap<Value> = KeyMap::new();
     for i in 0..ctx.all_blocks.len() {
         let b = ctx.all_blocks[i].rec.clone();
+        let record_kind = ctx.all_blocks[i].record_kind();
         if let Some(refused) = usual_block_refusal(&b)? {
             let rule = if refused == "badRepeat" || !repeat_of(&b).is("weekly") {
                 "R36"
@@ -743,7 +767,7 @@ fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
             ctx.problem(vec![
                 ("rule", s(rule)),
                 ("kind", s(refused)),
-                ("recordKind", s("usualBlock")),
+                ("recordKind", s(record_kind)),
                 ("recordId", b.get("id")),
             ]);
             ctx.all_blocks[i].never_applies = true;
@@ -767,7 +791,7 @@ fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
                 ("rule", s("R10")),
                 ("kind", s("duplicate")),
                 ("teacherId", b.get("teacherId")),
-                ("recordKind", s("usualBlock")),
+                ("recordKind", s(record_kind)),
                 ("recordIds", list(vec![first, b.get("id")])),
                 ("start", b.get("start")),
                 ("end", b.get("end")),
@@ -872,6 +896,7 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
                     ("end", rec.get("end")),
                 ]),
                 never_applies: false,
+                meeting: false,
                 day_change: true,
                 off: false,
             });
@@ -881,11 +906,39 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
     }
 }
 
-/// R12: a usual block, absence or cover naming a teacher who isn't on the list is shown.
+/// R44 (D195): each person's place in a meeting, as a block of kind "meeting" that repeats as a usual
+/// block does (R1, R36: every week on its weekday, or on chosen dates, within its effective dates). It is
+/// laid over their day ahead of everything else: in a meeting they are in no room and counted nowhere, so a
+/// room they would be in is judged without them (R7), and they aren't free to cover (R41).
+fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
+    Ok(sort_records(&data.get("meetings").or_else(list(vec![])))?
+        .into_iter()
+        .map(|m| UsualBlock {
+            rec: record(vec![
+                ("id", m.get("id")),
+                ("teacherId", m.get("teacherId")),
+                ("kind", s("meeting")),
+                ("weekday", m.get("weekday")),
+                ("repeats", m.get("repeats")),
+                ("dates", m.get("dates")),
+                ("start", m.get("start")),
+                ("end", m.get("end")),
+                ("effectiveFrom", m.get("effectiveFrom")),
+                ("effectiveUntil", m.get("effectiveUntil")),
+            ]),
+            never_applies: false,
+            day_change: false,
+            off: false,
+            meeting: true,
+        })
+        .collect())
+}
+
+/// R12: a usual block, meeting, absence or cover naming a teacher who isn't on the list is shown.
 fn check_teacher_links(ctx: &mut Ctx) {
     let mut found = Vec::new();
     for b in &ctx.all_blocks {
-        found.push(("usualBlock", b.rec.clone()));
+        found.push((b.record_kind(), b.rec.clone()));
     }
     for a in &ctx.absences {
         found.push(("absence", a.clone()));
@@ -1655,7 +1708,7 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>> {
             let record_kind = if ctx.all_blocks[b].day_change {
                 "dayChange"
             } else {
-                "usualBlock"
+                ctx.all_blocks[b].record_kind()
             };
             if !valid_record(ctx, &rec, record_kind, hours) {
                 continue;
@@ -1766,6 +1819,18 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>> {
         if here.is_empty() {
             continue;
         }
+        if slots[i].kind == WhereKind::Meeting {
+            // R10, R44: someone in a meeting can't be in a room too.
+            let first = ctx.covers[here[0]].id.clone();
+            ctx.problem(vec![
+                ("rule", s("R44")),
+                ("kind", s("coverOverMeeting")),
+                ("teacherId", teacher_id.clone()),
+                ("coverId", first),
+                ("meetingId", slots[i].meeting_id.clone()),
+                ("slot", Value::from(i as i32)),
+            ]);
+        }
         if slots[i].kind.breakish() {
             // R4, R10: covering over a break or planning time loses it.
             let first = ctx.covers[here[0]].id.clone();
@@ -1855,6 +1920,13 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>> {
 fn usual_place(ctx: &mut Ctx, teacher_id: &Value, blocks: &[usize], slot: usize) -> Whereabouts {
     if blocks.is_empty() {
         return Whereabouts::of(WhereKind::None);
+    }
+    // R44: a meeting wins over everything else in the usual day, a break included.
+    if let Some(&b) = blocks.iter().find(|&&b| ctx.all_blocks[b].meeting) {
+        return Whereabouts {
+            meeting_id: ctx.all_blocks[b].rec.get("id"),
+            ..Whereabouts::of(WhereKind::Meeting)
+        };
     }
     // Breaks and planning are slices cut out of room time; they win where they overlap.
     for &b in blocks {
@@ -1962,9 +2034,12 @@ fn merge_slot_problems(ctx: &mut Ctx, teacher_id: &Value, slots: &[Whereabouts])
         .into_iter()
         .partition(|p| p.get("teacherId").same(teacher_id));
     ctx.slot_problems = rest;
-    let is_break =
-        |p: &Value| p.get("kind").is("coverOverBreak") && p.get("teacherId").same(teacher_id);
-    // A break lost to an absence isn't lost to the cover, so that slot isn't a cover-over-break.
+    // R44: a cover over a meeting is merged into stretches the same way.
+    let is_break = |p: &Value| {
+        (p.get("kind").is("coverOverBreak") || p.get("kind").is("coverOverMeeting"))
+            && p.get("teacherId").same(teacher_id)
+    };
+    // A break (or meeting) lost to an absence isn't lost to the cover, so that slot isn't a cover over it.
     let from_breaks: Vec<Value> = ctx
         .problems
         .list
@@ -2568,12 +2643,13 @@ fn segments_of(slots: &[Whereabouts]) -> Vec<Segment> {
             })
             .unwrap_or_default();
         Value::from(format!(
-            "{}|{}|{}|{}|{}",
+            "{}|{}|{}|{}|{}|{}",
             p.kind.name(),
             p.place_id.or_else(s("")).to_text(),
             p.cover_id.or_else(s("")).to_text(),
             ids,
-            p.day_change_id.or_else(s("")).to_text()
+            p.day_change_id.or_else(s("")).to_text(),
+            p.meeting_id.or_else(s("")).to_text()
         ))
     };
     stretches(slots, key, |p| p.kind != WhereKind::None)
@@ -2592,6 +2668,7 @@ fn segments_of(slots: &[Whereabouts]) -> Vec<Segment> {
                     None
                 },
                 day_change_id: (!p.day_change_id.is_nullish()).then(|| p.day_change_id.clone()),
+                meeting_id: (!p.meeting_id.is_nullish()).then(|| p.meeting_id.clone()),
             }
         })
         .collect()
@@ -2614,6 +2691,9 @@ fn segment_value(seg: &Segment) -> Value {
     }
     if let Some(d) = &seg.day_change_id {
         fields.push(("dayChangeId", d.clone()));
+    }
+    if let Some(m) = &seg.meeting_id {
+        fields.push(("meetingId", m.clone()));
     }
     record(fields)
 }
@@ -2674,9 +2754,10 @@ pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
     let from_record =
         |kind: &Value, id: &Value, teacher_ids: &mut KeySet, room_ids: &mut KeySet| -> Answer<()> {
             match kind.as_str().unwrap_or("") {
-                k @ ("usualBlock" | "absence" | "cover" | "override" | "dayChange") => {
+                k @ ("usualBlock" | "absence" | "cover" | "override" | "dayChange" | "meeting") => {
                     let key = match k {
                         "usualBlock" => "usualBlocks",
+                        "meeting" => "meetings",
                         "absence" => "absences",
                         "cover" => "covers",
                         "dayChange" => "dayChanges",
