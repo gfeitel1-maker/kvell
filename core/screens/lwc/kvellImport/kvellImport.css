@@ -57,6 +57,11 @@
     font-size: var(--kv-text-sm);
 }
 
+/* A fact is a line of words, its warning mark (kv-warning) beside it, never a row of its own. */
+.facts > li {
+    display: block;
+}
+
 .review > .kv-button_text {
     justify-self: start;
 }

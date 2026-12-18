@@ -4,13 +4,13 @@
         <div class="kv-head"><slot name="head"></slot></div>
         <section class="list kv-card kv-surface kv-main" aria-label={view.listLabel}>
             <div class="kv-list-head">
-                <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} · {view.listCount}</h2>
+                <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} <span class="kv-title-count">· {view.listCount}</span></h2>
             </div>
             <template lwc:if={view.hasGroups}>
                 <template for:each={view.groups} for:item="group">
                     <section key={group.key} class="group" data-group={group.key} aria-label={group.title}>
                         <div class="kv-group-head">
-                            <h3 class="kv-title" aria-label={group.spoken}>{group.title} · {group.count}</h3>
+                            <h3 class="kv-title" aria-label={group.spoken}>{group.title} <span class="kv-title-count">· {group.count}</span></h3>
                         </div>
                         <template for:each={group.rows} for:item="row">
                             <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>

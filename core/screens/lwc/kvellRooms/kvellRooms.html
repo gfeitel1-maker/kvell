@@ -5,7 +5,7 @@
         <div class="lists kv-main">
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
                 <div class="kv-list-head">
-                    <h2 class="kv-title" id="groups-title" aria-label={ageGroupsName}>{ageGroupsTitle} · {ageGroupsCount}</h2>
+                    <h2 class="kv-title" id="groups-title" aria-label={ageGroupsName}>{ageGroupsTitle} <span class="kv-title-count">· {ageGroupsCount}</span></h2>
                 </div>
                 <template lwc:if={hasAgeGroups}>
                     <template for:each={ageGroups} for:item="group">
@@ -20,7 +20,7 @@
 
             <section class="kv-card kv-surface list" data-list="rooms" aria-labelledby="rooms-title">
                 <div class="kv-list-head">
-                    <h2 class="kv-title" id="rooms-title" aria-label={roomsName}>{roomsTitle} · {roomsCount}</h2>
+                    <h2 class="kv-title" id="rooms-title" aria-label={roomsName}>{roomsTitle} <span class="kv-title-count">· {roomsCount}</span></h2>
                 </div>
                 <template lwc:if={hasRooms}>
                     <template for:each={roomGroups} for:item="group">

@@ -244,7 +244,7 @@ button.day.kv-selected {
     color: var(--kv-muted);
 }
 
-/* Wider than 900px the right column lists them (D151); at 900px and below it leaves its summary out (here too, where .panel would keep it shown), so the card under the year does. */
+/* Wider than 900px the right column lists them (D151); at 900px and below it leaves its summary out (here too, where its own display would keep it shown), so the card under the year does. */
 .year-notes-narrow {
     display: none;
 }
