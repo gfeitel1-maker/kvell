@@ -1718,7 +1718,7 @@ describe('setup after the round 2 review', () => {
         await open(el, 'channels');
         const drafts = () => $(el, '[data-field="drafts"]');
         expect([drafts().checked, drafts().closest('label').textContent.trim(), drafts().closest('.kv-field').querySelector('.kv-label').textContent]).toEqual([
-            true, "Draft a message when a teacher's day changes", "Turned off, nothing is drafted for you; you can still write a message yourself."
+            true, "Draft a message when a teacher's day changes", 'Turned off, Kvell starts no new messages; any already waiting are kept up to date, and you can still write one yourself.'
         ]);
         await tick(drafts(), false);
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email'], defaultChannel: 'email', draftsOff: true } }]);
@@ -1726,6 +1726,14 @@ describe('setup after the round 2 review', () => {
         expect([host.data().center.draftsOff, drafts().checked]).toEqual([true, false]);
         await tick(drafts(), true);
         expect(sent()[1].record.draftsOff).toBe(false);
+    });
+
+    test('MSG-61 a center with no way to send yet can still turn drafting off', async () => {
+        const { el } = hosted(center({ channels: [], defaultChannel: null }));
+        const sent = tokenedSaves(el, TOKEN);
+        await open(el, 'channels');
+        await tick($(el, '[data-field="drafts"]'), false);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', draftsOff: true } }]);
     });
 
     test('SETUP-12 no way ticked, or a default not among them, is refused in words; one way left becomes the default', async () => {

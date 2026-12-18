@@ -868,7 +868,8 @@ export default class KvellFirstSetup extends LightningElement {
         this.closeImport();
         this.openCard = undefined;
         this.status = 'The spreadsheet is saved.';
-        this.focusAfter = '[data-panel-title]';
+        // The next card's list, or with all four done (no list open), Open Coverage.
+        this.focusAfter = '[data-panel-title], [data-action="open-coverage"]';
     }
 
     // ---------- Coverage (SETUP-179) ----------

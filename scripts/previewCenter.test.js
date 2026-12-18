@@ -114,7 +114,8 @@ describe('preview saves', () => {
         const quiet = await center.saver.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' } });
         expect([quiet.ok, quiet.drafted, center.data().messages]).toEqual([true, [], []]);
         await center.saver.save({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', draftsOff: false } });
-        expect(center.data().messages).toEqual([]); // nothing drafted for what changed while it was off
+        expect(center.history()[0].label).toBe('Turned on drafting messages about changes');
+        expect(center.data().messages).toEqual([]); // nothing new drafted for what changed while it was off
         const told = await center.saver.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '10:00', end: '11:00' } });
         expect([told.ok, told.drafted.length > 0, center.data().messages.length > 0]).toEqual([true, true, true]);
     });

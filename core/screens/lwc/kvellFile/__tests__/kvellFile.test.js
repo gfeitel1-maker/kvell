@@ -28,7 +28,7 @@ function everything() {
     });
     const room = data.rooms[0].id;
     data.overrides = [{ id: 'ov', roomId: room, date: '2026-12-07', start: '09:00', end: '10:00', note: 'Fine', by: 'Dana', byId: 'u1', at: '2026-12-06T10:00:00.000Z' }];
-    data.center = { ...data.center, name: 'Example Center', timeZone: 'America/New_York', kvellEmail: 'kvell@example.invalid', setupDone: ['center', 'rooms'], specialDays: [{ id: 'sd', date: '2026-12-24', label: 'Closed', closed: true, skippedDates: [], roomIds: [room] }] };
+    data.center = { ...data.center, name: 'Example Center', timeZone: 'America/New_York', kvellEmail: 'kvell@example.invalid', setupDone: ['center', 'rooms'], draftsOff: true, specialDays: [{ id: 'sd', date: '2026-12-24', label: 'Closed', closed: true, skippedDates: [], roomIds: [room] }] };
     return data;
 }
 
@@ -41,12 +41,14 @@ async function saved(data = everything()) {
 const clean = (report) => expect(report.problems).toEqual([]);
 
 describe('saving a Kvell file', () => {
-    test('FILE-1 a file holds every kind of record at the location, in the rules\' own names, with no vendor\'s ids or field names', async () => {
+    test('FILE-1 MSG-61 a file holds every kind of record at the location, in the rules\' own names, with no vendor\'s ids or field names', async () => {
         const { file } = await saved();
         for (const [list, n] of Object.entries({ covers: 1, absences: 1, requests: 2, messages: 1, messageTemplates: 1, overrides: 1, specialDays: 1 })) expect([list, file.counts[list]]).toEqual([list, n]);
         expect(file).toMatchObject({ kvellFile: 1, id: ID, location: 'Example Center', records: { words: { room: 'class' } } });
         // SETUP-181: setting up marked finished travels with the center.
         expect(file.records.center.setupDone).toEqual(['center', 'rooms']);
+        // MSG-61: drafting turned off travels with the center too.
+        expect(file.records.center.draftsOff).toBe(true);
         expect(file.records.absences[0]).toEqual({ ref: 'absences-1', teacherId: expect.stringMatching(/^teachers-\d+$/), date: '2026-12-08', reason: 'Private reason', requestId: 'requests-1' });
         // A message's day as it was, which names its rooms, is in the file's names too.
         expect(JSON.parse(file.records.messages[0].before).map((s) => s.roomId ?? s.roomIds)).toEqual(['rooms-2', ['programs-1', 'gone']]);
@@ -156,6 +158,7 @@ describe('FILE-4 reading a Kvell file', () => {
         ['the center\'s absence reasons that aren\'t a list', (f) => (f.records.center.absenceReasons = 'Sick')],
         ['the center\'s channels that aren\'t a list of text', (f) => (f.records.center.channels = [1])],
         ['the center\'s finished setup items that aren\'t a list', (f) => (f.records.center.setupDone = 'center')],
+        ['drafting turned off that isn\'t a yes or no', (f) => (f.records.center.draftsOff = 'yes')],
         ['the center\'s open weekdays that aren\'t weekdays', (f) => (f.records.center.openWeekdays = [1, 'Funday'])],
         ['the center\'s words that aren\'t text', (f) => (f.records.words = { room: 3 })],
         ['the center\'s words that aren\'t a list of words', (f) => (f.records.words = ['class'])],

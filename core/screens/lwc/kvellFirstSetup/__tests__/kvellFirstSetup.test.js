@@ -116,6 +116,7 @@ describe('SETUP-170 SETUP-171 the box', () => {
         $(el, 'c-kvell-import').dispatchEvent(new CustomEvent('imported', { detail: { saved: true } }));
         await flush();
         expect([$(el, 'c-kvell-import'), $(el, '[role="status"]').textContent]).toEqual([null, 'The spreadsheet is saved.']);
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-panel-title]'));
     });
 });
 

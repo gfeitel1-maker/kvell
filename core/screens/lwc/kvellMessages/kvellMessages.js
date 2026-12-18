@@ -196,8 +196,8 @@ export function channelFor(teacher, center) {
  * @returns {MessageSave[]}
  */
 export function draftsFor({ before, after, change, today }) {
-    // MSG-60: nothing while setting up; MSG-61: nothing once the center has turned drafting off.
-    if (!before || !after || !today || change?.firstSetup || after.center?.draftsOff) return [];
+    // MSG-60: nothing while setting up.
+    if (!before || !after || !today || change?.firstSetup) return [];
     /** @type {Map<string, { teacherId: Id, date: DateText }>} */
     const pairs = new Map();
     for (const t of touchedBy(change, before, today)) {
@@ -236,6 +236,8 @@ export function draftsFor({ before, after, change, today }) {
             out.push(message(record));
             continue;
         }
+        // MSG-61: drafting turned off starts no new message (one already waiting is still kept true, above).
+        if (after.center?.draftsOff) continue;
         // After a message has gone, a further change is an update (MSG-7).
         const kind = messages.some((m) => m.teacherId === teacherId && m.date === date && m.status === 'sent') ? 'update' : 'new';
         const { subject, text } = compose(ctx, was, now, kind);

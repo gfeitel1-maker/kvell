@@ -1406,7 +1406,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get draftsHint() {
-        return `Turned off, nothing is drafted for you; you can still write a ${word('message', this.words)} yourself.`;
+        return `Turned off, Kvell starts no new ${word('messages', this.words)}; any already waiting are kept up to date, and you can still write one yourself.`;
     }
 
     get channelsNote() {
@@ -1493,6 +1493,17 @@ export default class KvellSetup extends LightningElement {
         const errors = {};
         if (!channels.length) errors.channels = `Choose at least one way to send ${word('messages', this.words)}.`;
         else if (!channels.includes(defaultChannel)) errors.defaultChannel = 'Choose one of the ways ticked above.';
+        // MSG-61: the drafts tick, changed, saves on its own while the ways to send are as saved, even
+        // unfinished (a new center has none yet).
+        const stored = /** @type {ChannelsValues} */ (storedOf('channels', this.source));
+        const waysAsSaved = sameList(stored.channels, channels) && stored.defaultChannel === defaultChannel;
+        if (hasErrors(errors) && waysAsSaved && (stored.drafts === false) !== draftsOff) {
+            return {
+                errors: NO_ERRORS,
+                record: { id: this.centerId, draftsOff },
+                matches: (/** @type {Records} */ data) => Boolean(data.center?.draftsOff) === draftsOff
+            };
+        }
         if (hasErrors(errors)) return { errors, record: null };
         return {
             errors: NO_ERRORS,
