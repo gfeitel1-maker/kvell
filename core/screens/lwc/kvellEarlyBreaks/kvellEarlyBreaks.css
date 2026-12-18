@@ -4,8 +4,16 @@
 .early {
     display: grid;
     gap: var(--kv-space-2);
-    margin-bottom: var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4) 0;
     min-width: 0;
+}
+
+/* Lined up with the board's own inset on a narrow window, as Coverage's status row is. */
+@media (max-width: 720px) {
+    .early {
+        padding-left: var(--kv-space-3);
+        padding-right: var(--kv-space-3);
+    }
 }
 
 .early-head {

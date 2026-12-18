@@ -4,7 +4,8 @@
  * day a special day closes early (the whole center or chosen rooms), today or later. It lists the day's
  * usual breaks one line per usual time, everyone who has that break named on it; the admin sets new
  * times or Skip once per line, and one Save sends a one-day change (thread 2) for each person on a line
- * changed, as one change that one Undo takes back. The usual week is never touched, and Kvell never
+ * the admin changed, as one change that one Undo takes back; a line not touched sends nothing, so
+ * someone's own one-day change on it stays. The usual week is never touched, and Kvell never
  * suggests a time.
  *
  * Inputs: `data` (the center's records), `date`, `today`, `saved` { token, ok, error } (the answer to the
@@ -19,11 +20,11 @@
  */
 import { LightningElement, api } from 'lwc';
 import { activeOn, blockAppliesOn, specialDaysOn, onRulesBack } from 'c/kvellRules';
-import { specialDayLine } from 'c/kvellCalendarRules';
+import { specialDayLine, nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
-import { word, Word } from 'c/kvellWords';
+import { plural, Plural } from 'c/kvellWords';
 import { longDate, checkTimes, toMinutes } from 'c/kvellDateTime';
-import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';
+import { NO_SAVES, send as track, settle } from 'c/kvellSaveTracker';
 
 /**
  * The special days on `date` that close early, for the whole center or chosen rooms.
@@ -109,7 +110,7 @@ export default class KvellEarlyBreaks extends LightningElement {
     /** @type {Records | null | undefined} */
     @api data;
     /** @type {DateText} */
-    @api date = '';
+    _date = '';
     /** @type {DateText} */
     @api today = '';
 
@@ -126,6 +127,21 @@ export default class KvellEarlyBreaks extends LightningElement {
     /** @type {(() => boolean) | null} */
     stopRules = null;
 
+    /** The day shown; another day starts with the form closed and nothing typed. */
+    @api
+    get date() {
+        return this._date;
+    }
+    /** @param {DateText} value */
+    set date(value) {
+        if (value !== this._date) {
+            this.open = false;
+            this.forms = {};
+            this.status = '';
+        }
+        this._date = value;
+    }
+
     @api
     get saved() {
         return this._saved;
@@ -136,12 +152,13 @@ export default class KvellEarlyBreaks extends LightningElement {
         const { saves, settled } = /** @type {{ saves: Saves, settled: Settled | null }} */ (settle(this.saves, value));
         if (!settled) return;
         this.saves = saves;
-        const answer = /** @type {Answer} */ (value);
-        if (answer.ok) {
-            this.status = String(settled['done']);
+        // D200: the saved line under Coverage's bar says what was done, or why not; it isn't said again here.
+        this.status = '';
+        if (/** @type {Answer} */ (value).ok) {
             this.open = false;
+            this.forms = {};
             this.focusNext = '[data-action="early-breaks"]';
-        } else this.status = failedWords(String(settled['failed']), answer.error);
+        }
     }
 
     connectedCallback() {
@@ -167,8 +184,8 @@ export default class KvellEarlyBreaks extends LightningElement {
         return this.data?.words;
     }
 
-    get breakWord() {
-        return word('break', this.words);
+    get breaksWord() {
+        return plural('break', this.words);
     }
 
     /** D198: shown only on a day that closes early, today or later. */
@@ -183,28 +200,33 @@ export default class KvellEarlyBreaks extends LightningElement {
     }
 
     get buttonLabel() {
-        return `Change ${this.breakWord}s for this day`;
+        return `Change ${this.breaksWord} for this day`;
     }
 
     get title() {
-        return `${Word('break', this.words)}s on ${longDate(this.date)}, for this day only`;
+        return `${Plural('break', this.words)} on ${longDate(this.date)}, for this day only`;
     }
 
     get lines() {
         return breakLines(this.data, this.date).map((line) => {
             const form = this.forms[line.key] ?? startForm(line);
-            const names = line.people.map((p) => p.name);
-            const said = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+            // Someone whose break is already changed for the day says how, so the fields never hide it.
+            const names = line.people.map((p) => {
+                const c = p.dayChange;
+                if (!c) return p.name;
+                return c.start && c.end ? `${p.name} (${spoken(c.start, c.end)} this day)` : `${p.name} (skipped this day)`;
+            });
             return {
                 key: line.key,
-                heading: `Usually ${spoken(line.usualStart, line.usualEnd)}`,
-                names: said,
+                heading: `Usually ${spoken(line.usualStart, line.usualEnd)}:`,
+                names: nameList(names),
+                whoId: `early-who-${line.key}`,
                 start: form.start,
                 end: form.end,
                 skip: form.skip,
                 timesOff: form.skip,
                 error: form.error,
-                errorId: `early-error-${line.key}`,
+                errorId: form.error ? `early-error-${line.key}` : null,
                 invalid: form.error ? 'true' : 'false',
                 skipLabel: `Skip for this day`
             };
@@ -219,11 +241,11 @@ export default class KvellEarlyBreaks extends LightningElement {
         return this.saves.waiting.length > 0;
     }
 
-    toggle() {
-        this.open = !this.open;
+    /** Opens the form (Cancel or Escape closes it), keeping anything already typed. */
+    openForm() {
         this.status = '';
-        this.forms = {};
-        if (this.open) this.focusNext = '[data-early-field]';
+        if (!this.open) this.focusNext = '[data-early-field]:not([disabled])';
+        this.open = true;
     }
 
     cancel() {
@@ -256,14 +278,17 @@ export default class KvellEarlyBreaks extends LightningElement {
         this.forms = { ...this.forms, [key]: { ...form, [earlyField]: value, error: '' } };
     }
 
-    /** Save: every line checked first (R11); nothing is sent while one is refused. */
+    /**
+     * Save: every line the admin touched checked first (R11); nothing is sent while one is refused. A line
+     * not touched sends nothing, so a one-day change someone already has on it stays.
+     */
     save() {
-        const lines = breakLines(this.data, this.date);
+        const lines = breakLines(this.data, this.date).filter((l) => this.forms[l.key]);
         /** @type {Record<string, LineForm>} */
-        const forms = {};
+        const forms = { ...this.forms };
         let refusedKey = '';
         for (const line of lines) {
-            const form = this.forms[line.key] ?? startForm(line);
+            const form = this.forms[line.key];
             const refused = form.skip ? '' : !form.start || !form.end ? 'notATime' : checkTimes(form.start, form.end);
             const error = !refused ? '' : refused === 'notOnFiveMinutes' ? 'Use times on 5-minute marks.' : refused === 'endNotAfterStart' ? 'The end must be after the start.' : 'Enter a start and an end.';
             forms[line.key] = { ...form, error };
@@ -275,16 +300,12 @@ export default class KvellEarlyBreaks extends LightningElement {
             return;
         }
         const changes = lines.flatMap((line) => lineChanges(line, forms[line.key], this.date));
-        const day = longDate(this.date);
         if (!changes.length) {
-            this.status = `Nothing to change: each ${this.breakWord} is already as set for ${day}.`;
+            this.status = `Nothing changed: the ${this.breaksWord} on ${longDate(this.date)} are already set this way.`;
             return;
         }
-        const people = new Set(changes.map((c) => /** @type {{ record?: { teacherId: Id }, id?: Id }} */ (c).record?.teacherId ?? /** @type {{ id: Id }} */ (c).id));
-        const n = people.size;
-        const done = `${Word('break', this.words)}s on ${day} changed for ${n === 1 ? '1 person' : `${n} people`}, for this day only.`;
-        this.status = `Changing ${this.breakWord}s.`;
-        const out = track(this.saves, { type: 'saveRecords', how: 'earlyBreaks', date: this.date, changes }, { done, failed: `${Word('break', this.words)}s on ${day}` }, 'early-breaks');
+        this.status = '';
+        const out = track(this.saves, { type: 'saveRecords', how: 'earlyBreaks', date: this.date, changes }, {}, 'early-breaks');
         this.saves = out.saves;
         this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }

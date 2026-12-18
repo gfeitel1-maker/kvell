@@ -75,7 +75,7 @@ describe('breaks on a day that closes early (D198, D201)', () => {
     test('SHOW-293 one line per usual break time, everyone on it named A to Z, starting at the usual times; planning time is not listed', async () => {
         const el = render();
         await openForm(el);
-        expect($$(el, '.early-who').map((p) => p.textContent)).toEqual(['Usually 10:00 AM to 10:15 AM Cara Float', 'Usually 12:30 PM to 1:00 PM Ana Example and Ben Sample']);
+        expect($$(el, '.early-who').map((p) => p.textContent)).toEqual(['Usually 10:00 AM to 10:15 AM: Cara Float', 'Usually 12:30 PM to 1:00 PM: Ana Example and Ben Sample']);
         expect([field(el, '12:30-13:00', 'start').value, field(el, '12:30-13:00', 'end').value]).toEqual(['12:30', '13:00']);
         expect(el.shadowRoot.activeElement).toBe(field(el, '10:00-10:15', 'start'));
     });
@@ -99,8 +99,9 @@ describe('breaks on a day that closes early (D198, D201)', () => {
         expect(describeChange(change, center()).label).toBe('Changed breaks on Tue, Dec 8 only, for 2 people');
         el.saved = { token: change.token, ok: true };
         await flush();
-        expect($(el, '.early-status').textContent).toBe('Breaks on Tue, Dec 8 changed for 2 people, for this day only.');
-        expect($(el, '.early-form')).toBeNull();
+        // D200: Coverage's saved line says what was done; it isn't said again here.
+        expect([$(el, '.early-status'), $(el, '.early-form')]).toEqual([null, null]);
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="early-breaks"]'));
     });
 
     test('SHOW-293 R43 on the day that closes early, the moved breaks count and are matched by their usual times, never flagged', () => {
@@ -148,7 +149,7 @@ describe('breaks on a day that closes early (D198, D201)', () => {
         $(el, '[data-action="early-save"]').click();
         await flush();
         expect(saves).not.toHaveBeenCalled();
-        expect($(el, '.early-status').textContent).toBe('Nothing to change: each break is already as set for Tue, Dec 8.');
+        expect($(el, '.early-status').textContent).toBe('Nothing changed: the breaks on Tue, Dec 8 are already set this way.');
     });
 
     test('SHOW-293 Cancel and Escape close the form with nothing saved; a refusal is said', async () => {
@@ -168,7 +169,44 @@ describe('breaks on a day that closes early (D198, D201)', () => {
         await flush();
         el.saved = { token: changes(saves)[0].token, ok: false, error: 'Something went wrong.' };
         await flush();
-        expect($(el, '.early-status').textContent).toContain('Breaks on Tue, Dec 8');
-        expect($(el, '.early-form')).not.toBeNull();
+        // The saved line says why; the form stays, its choices kept, to try again.
+        expect([$(el, '.early-status'), field(el, '10:00-10:15', 'skip').checked]).toEqual([null, true]);
+    });
+
+    test('SHOW-293 a line not touched sends nothing, so someone\'s own day change on it stays, and is said beside their name', async () => {
+        const data = center({
+            dayChanges: [{ id: 'dc-ana', teacherId: 't-ana', date: TUESDAY, kind: 'break', usualStart: '12:30', usualEnd: '13:00', start: '11:30', end: '12:00' }]
+        });
+        const el = render(data);
+        const saves = listen(el, 'save');
+        await openForm(el);
+        expect($$(el, '.early-who')[1].textContent).toBe('Usually 12:30 PM to 1:00 PM: Ana Example (11:30 AM to 12:00 PM this day) and Ben Sample');
+        tick(field(el, '10:00-10:15', 'skip'));
+        $(el, '[data-action="early-save"]').click();
+        await flush();
+        expect(changes(saves)[0].changes.map((c) => c.record?.teacherId ?? c.id)).toEqual(['t-cara']);
+    });
+
+    test('SHOW-293 another day starts with the form closed and nothing typed', async () => {
+        const data = center();
+        data.center.specialDays = [EARLY, { ...EARLY, id: 's-early2', date: '2026-12-09' }];
+        data.usualBlocks = data.usualBlocks.map((b) => ({ ...b, weekday: null, repeats: 'dates', dates: [TUESDAY, '2026-12-09'] }));
+        const el = render(data);
+        await openForm(el);
+        type(field(el, '12:30-13:00', 'start'), '11:00');
+        el.date = '2026-12-09';
+        await flush();
+        expect($(el, '.early-form')).toBeNull();
+        await openForm(el);
+        expect(field(el, '12:30-13:00', 'start').value).toBe('12:30');
+    });
+
+    test('SHOW-293 each line is a group named by its time and people; a field points at an error only when there is one', async () => {
+        const el = render();
+        await openForm(el);
+        const line = $(el, '[data-line="12:30-13:00"]');
+        expect(line.getAttribute('role')).toBe('group');
+        expect(line.getAttribute('aria-labelledby')).toBe(line.querySelector('.early-who').id);
+        expect(field(el, '12:30-13:00', 'start').getAttribute('aria-describedby')).toBeNull();
     });
 });

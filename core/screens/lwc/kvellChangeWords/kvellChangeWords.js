@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { Records, Id, DateText, TimeText } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
-import { word, aWord, count } from 'c/kvellWords';
+import { word, aWord, count, plural } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
 import { longDate } from 'c/kvellDateTime';
 import { placeName, coverPlaceId } from 'c/coveragePlaces';
@@ -334,7 +334,7 @@ export function describeChange(change, data) {
         // D198, D201 (R43): a day that closes early, its breaks changed for that day only, as one change.
         const people = new Set(parts.map((p) => heldRecord(p, data).teacherId).filter(Boolean));
         const n = people.size;
-        return { label: `Changed ${word('break', words)}s${onDay(change.date)} only, for ${n === 1 ? '1 person' : `${n} people`}`, area: 'Schedules', action: 'Changed' };
+        return { label: `Changed ${plural('break', words)}${onDay(change.date)} only, for ${n === 1 ? '1 person' : `${n} people`}`, area: 'Schedules', action: 'Changed' };
     }
     if (change.how === 'notReturning') {
         // SETUP-110 (D153): "Not returning from Tuesday, September 1: Ana Example and Ben Example".

@@ -1,16 +1,16 @@
 <template>
     <!-- D198, D201: a day that closes early offers its breaks, one line per usual time. -->
-    <section lwc:if={shown} class="early" data-early-breaks aria-label={dayLine}>
+    <section lwc:if={shown} class="early" data-early-breaks aria-labelledby="early-day">
         <div class="early-head">
-            <p class="kv-label early-day">{dayLine}</p>
-            <button lwc:if={hasLines} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="early-breaks" aria-expanded={open} onclick={toggle}>{buttonLabel}</button>
+            <p id="early-day" class="kv-label early-day">{dayLine}</p>
+            <button lwc:if={hasLines} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="early-breaks" aria-expanded={open} onclick={openForm}>{buttonLabel}</button>
             <p lwc:if={status} class="kv-status early-status" role="status">{status}</p>
         </div>
         <div lwc:if={open} class="kv-card kv-surface early-form" role="group" aria-label={title} onkeydown={key}>
             <h3 class="kv-title">{title}</h3>
             <template for:each={lines} for:item="line">
-                <div key={line.key} class="early-line" data-line={line.key}>
-                    <p class="early-who"><span class="kv-label">{line.heading}</span> {line.names}</p>
+                <div key={line.key} class="early-line" data-line={line.key} role="group" aria-labelledby={line.whoId}>
+                    <p id={line.whoId} class="early-who"><span class="kv-label">{line.heading}</span> {line.names}</p>
                     <div class="early-fields">
                         <label class="kv-field">
                             <span>Start</span>
