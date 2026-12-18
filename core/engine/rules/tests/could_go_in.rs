@@ -283,3 +283,29 @@ fn r41_someone_moving_between_rooms_in_the_gap_names_the_one_with_least_to_spare
         r#"{"kind":"spare","roomId":"r-threes","spare":1,"nap":false}"#
     );
 }
+
+#[test]
+fn r41_a_room_left_and_come_back_to_is_judged_on_all_its_times_the_first_said_on_a_tie() {
+    // Dee: Robins until 10:00 (two to spare), Threes 2 until 10:30 (one to spare), Robins again (one to
+    // spare while Ivy is on her break). Robins and Threes 2 both have one to spare at least; Robins,
+    // met first, is the one said.
+    let center = parse(&CENTER.replace(
+        r#"{ "id": "b4", "teacherId": "t-dee", "kind": "room", "roomId": "r-threes", "weekday": 2, "start": "07:00", "end": "17:00" }"#,
+        r#"{ "id": "b4", "teacherId": "t-dee", "kind": "room", "roomId": "r-robins", "weekday": 2, "start": "07:00", "end": "10:00" },
+    { "id": "b4b", "teacherId": "t-dee", "kind": "room", "roomId": "r-threes", "weekday": 2, "start": "10:00", "end": "10:30" },
+    { "id": "b4c", "teacherId": "t-dee", "kind": "room", "roomId": "r-robins", "weekday": 2, "start": "10:30", "end": "17:00" }"#,
+    ))
+    .unwrap();
+    let args = [
+        center,
+        Value::from("2026-12-08"),
+        Value::from("r-twos"),
+        Value::from("09:00"),
+        Value::from("11:00"),
+    ];
+    let all = ask("couldGoIn", &args, &PlainOrder).unwrap();
+    assert_eq!(
+        fact(&all, "t-dee"),
+        r#"{"kind":"spare","roomId":"r-robins","spare":1,"nap":false}"#
+    );
+}

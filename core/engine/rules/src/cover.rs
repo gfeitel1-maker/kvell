@@ -806,7 +806,8 @@ fn nap_window(work: &Work, place_id: &Value) -> Option<(i32, i32)> {
 /// role in name order (R35), nobody left out: `can` when, for at least 15 minutes of the gap in all (or
 /// all of a shorter gap), they are not absent, not on a break or planning time, not already counted in
 /// this place, and either on shift in no place, not scheduled, or in another place that keeps its need
-/// without them then, and its lead when the center requires one (R13a); `gives`
+/// without them then, and its lead when the center requires one (R13a; never a special
+/// program's, R33); `gives`
 /// those times, joined; `whole` when that is all of the gap. `group` is by role alone (substitutes and
 /// floaters, the teachers, admins) and `fact` the one plain fact the pop-up says of them. Nothing is
 /// ranked or scored. A stretch the rules refuse throws a CoverRefused naming why, as coverOptions does.
@@ -857,7 +858,7 @@ pub fn could_go_in(
                         }
                         Some((r, need)) => {
                             let left = f64::from(r.present[i] - 1);
-                            // R13a (R33 for special programs): the only lead leaving a room that needs one leaves it without a lead (an effect, D36).
+                            // R13a (never for a special program, R33): the only lead leaving a room that needs one leaves it without a lead (an effect, D36).
                             let last_lead = work.ctx.lead_required
                                 && r.entry.is_none()
                                 && lead
