@@ -45,6 +45,15 @@ describe('R46 a shift switch: each person\'s hours set for the day', () => {
         expect(day(planDay(center(whole), NEXT_MONDAY), 't-ana')[0]).toEqual(['07:00', '11:00', 'r-tod']);
     });
 
+    test('R46 R4 someone out that day is out for the hours they took', () => {
+        const out = { ...center(whole), absences: [{ id: 'ab1', teacherId: 't-ana', date: MONDAY }] };
+        const plan = planDay(out, MONDAY);
+        expect(day(plan, 't-ana').some(([, , where]) => where === 'r-tod')).toBe(false);
+        // Away from 9:00 to 12:00 only: out of her switched day from 10:00 till noon.
+        const part = { ...center(whole), absences: [{ id: 'ab1', teacherId: 't-ana', date: MONDAY, start: '09:00', end: '12:00' }] };
+        expect(day(planDay(part, MONDAY), 't-ana').find(([, , where]) => where === 'r-tod')).toEqual(['12:00', '14:00', 'r-tod']);
+    });
+
     test('R46 some hours: a shorter day is cut at its new end, a longer one runs on in the last room', () => {
         const shorter = planDay(center([hours('h1', 't-ana', ['07:00', '15:00'], ['07:00', '12:00'])]), MONDAY);
         expect(day(shorter, 't-ana')).toEqual([['07:00', '11:00', 'r-tod'], ['11:00', '11:30', 'break'], ['11:30', '12:00', 'r-tod']]);
