@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Setup_Done__c</fullName>
-    <description>The first setup's items marked done (D190, SETUP-181): center once the center is saved, all four (center, ageGroups, rooms, teachers) once setting up is finished, separated by semicolons. Blank for a center that never marked one.</description>
+    <description>The first setup's items marked done (D190, SETUP-181): center and started once the center is saved (started: the first setup holds until finished), all four (center, ageGroups, rooms, teachers) once setting up is finished, separated by semicolons. Blank for a center that never marked one.</description>
     <inlineHelpText>Marked in Kvell's first setup. Change it there, not here.</inlineHelpText>
     <label>Setup Done</label>
     <length>255</length>

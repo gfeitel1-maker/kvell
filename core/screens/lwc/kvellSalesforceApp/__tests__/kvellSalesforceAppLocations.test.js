@@ -1100,7 +1100,7 @@ describe('SETUP-98 adding a location', () => {
         expect(applyChange).not.toHaveBeenCalled();
         await add(el, ' Cedar Example ');
         expect(pickerName(el)).toBe('Cedar Example');
-        expect(app(el).data.center).toMatchObject({ name: 'Cedar Example', openTime: '06:30', closeTime: '18:30', timeZone: 'America/Los_Angeles', setupDone: ['center'] });
+        expect(app(el).data.center).toMatchObject({ name: 'Cedar Example', openTime: '06:30', closeTime: '18:30', timeZone: 'America/Los_Angeles', setupDone: ['center', 'started'] });
         expect(app(el).data.rooms).toEqual([]);
         expect([inApp(el, '.title'), Boolean(firstSetup(el))]).toEqual([null, true]);
         expect(door.history.at(-1)).toMatchObject({ label: 'Added Cedar Example', area: 'Setup', location: app(el).location });

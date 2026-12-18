@@ -185,7 +185,7 @@ describe('SETUP-174 to SETUP-177 each card', () => {
         $(el, '[data-action="save-center"]').click();
         await flush();
         const [change] = sent(saves);
-        expect(change).toEqual({ type: 'saveRecord', kind: 'center', record: { name: 'Birch Example', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/Chicago', setupDone: ['center'] }, token: expect.stringMatching(/^firstSetup-\d+$/) });
+        expect(change).toEqual({ type: 'saveRecord', kind: 'center', record: { name: 'Birch Example', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/Chicago', setupDone: ['center', 'started'] }, token: expect.stringMatching(/^firstSetup-\d+$/) });
         el.data = withCenter({ center: { ...CENTER, timeZone: 'America/Chicago' } });
         await answer(el, saves);
         expect([$(el, '[data-status]').textContent, $(el, '[data-panel-title]').textContent]).toEqual(['Birch Example saved.', 'Rooms']);

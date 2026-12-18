@@ -218,7 +218,8 @@ function partLabel(part, data) {
             const record = part.record ?? {};
             if (Array.isArray(record.setupDone) && Object.keys(record).every((k) => k === 'id' || k === 'setupDone')) {
                 const was = data?.center?.setupDone ?? [];
-                const added = record.setupDone.filter((k) => !was.includes(k));
+                // The first setup's own mark (STARTED) is never one an admin made: not said.
+                const added = record.setupDone.filter((k) => !was.includes(k) && k !== 'started');
                 /** @type {Record<string, string>} */
                 const names = { center: 'the center', ageGroups: word('ageGroups', words), rooms: word('rooms', words), teachers: `${word('teachers', words)} and their week` };
                 if (added.length && ['center', 'ageGroups', 'rooms', 'teachers'].every((k) => (record.setupDone ?? []).includes(k))) return 'Finished setting up Kvell';

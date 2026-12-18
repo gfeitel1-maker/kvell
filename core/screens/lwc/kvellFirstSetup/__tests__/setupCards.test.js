@@ -27,6 +27,11 @@ describe('SETUP-180 whether setting up is finished', () => {
         }
         expect(allMarked(set({ setupDone: ['center', 'rooms'] }))).toBe(false);
     });
+
+    test('SETUP-180 a location the first setup started stays in it until finished, its records complete or not', () => {
+        expect(setupUnfinished(set({ setupDone: ['center', 'started'] }))).toBe(true);
+        expect(setupUnfinished(set({ setupDone: ['started', 'center', 'ageGroups', 'rooms', 'teachers'] }))).toBe(false);
+    });
 });
 
 describe('SETUP-172 the four cards', () => {

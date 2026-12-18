@@ -5,10 +5,10 @@ import { clock, readTime, checkTimes, checkKeptTimes, timeWords, oneTimeWords } 
 import { failedWords } from 'c/kvellSaveTracker';
 import { downloadTemplate } from 'c/kvellImport';
 import { PLAIN_TIME_ZONES, canonicalTimeZone } from 'c/kvellSetup';
-import { SETUP_ITEMS, setupDoneOf, cardsOf, groupOf, needsWeek, weekOf, atCenterHours, roomsPreview, firstOpenDay } from './setupCards';
+import { SETUP_ITEMS, STARTED, setupDoneOf, cardsOf, groupOf, needsWeek, weekOf, atCenterHours, roomsPreview, firstOpenDay } from './setupCards';
 /** @import { Records, Center, Id, DateText } from 'kvell/types' */
 
-export { setupUnfinished, allMarked } from './setupCards';
+export { setupUnfinished, allMarked, STARTED } from './setupCards';
 /** @import { Answer } from 'c/kvellSaveTracker' */
 /** @import { CardKey } from './setupCards' */
 
@@ -457,7 +457,7 @@ export default class KvellFirstSetup extends LightningElement {
             return;
         }
         const marked = setupDoneOf(this.source);
-        const record = { name, openTime, closeTime, openWeekdays: d.openWeekdays, timeZone: d.timeZone, setupDone: marked.includes('center') ? marked : ['center', ...marked] };
+        const record = { name, openTime, closeTime, openWeekdays: d.openWeekdays, timeZone: d.timeZone, setupDone: [...new Set([...marked, 'center', STARTED])] };
         this.send({ type: 'saveRecord', kind: 'center', record: this.center.id ? { id: this.center.id, ...record } : record }, {
             what: 'The center',
             label: `${name} saved.`,

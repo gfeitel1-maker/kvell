@@ -1500,6 +1500,12 @@ describe('SETUP-180 MSG-60 the first setup takes Kvell\'s place until the center
         expect([first(el), Boolean(view(el))]).toEqual([null, true]);
     });
 
+    test('SETUP-180 a location the first setup started, its records complete, opens on the first setup again after a reload', async () => {
+        const el = await render({ ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', setupDone: ['center', 'started'] } }, { onToday: false });
+        await flush();
+        expect([Boolean(first(el)), q(el, '.main')]).toEqual([true, null]);
+    });
+
     test('SETUP-180 a center partly marked under the old Mark done, with rooms, teachers and schedules, opens on Coverage, never the first setup', async () => {
         const el = await render({ ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', setupDone: ['center', 'rooms'] } }, { onToday: false });
         await flush();

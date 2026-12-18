@@ -22,6 +22,12 @@ import { clock, weekdayOf, addDays } from 'c/kvellDateTime';
  */
 export const SETUP_ITEMS = ['center', 'ageGroups', 'rooms', 'teachers'];
 
+/**
+ * Saved with the center by the first setup (D190) and never by the old Mark done: a location carrying
+ * it stays in the first setup until setting up is finished (SETUP-180).
+ */
+export const STARTED = 'started';
+
 /** The cards, in order (SETUP-172). @type {readonly CardKey[]} */
 export const CARDS = ['center', 'rooms', 'teachers', 'schedules'];
 
@@ -36,17 +42,19 @@ export function setupDoneOf(data) {
 }
 
 /**
- * SETUP-180: whether the location isn't set up, so the first setup takes Kvell's place. Judged by
- * its records, never by marks left from before D190: set up once all four items are marked done, or
- * once it has rooms, teachers and at least one teacher placed in a room on a usual schedule; not set
- * up while any of those is missing (so with no center yet, since nothing is saved before it, HIST-22).
- * The frame holds the first setup it has opened until it is finished (kvellApp, SETUP-180).
+ * SETUP-180: whether the location isn't set up, so the first setup takes Kvell's place. Set up once
+ * all four items are marked done. A location the first setup started (marked STARTED) is not set up
+ * until then. Any other, set up before D190, is judged by its records alone, never by marks it left:
+ * set up once it has rooms, teachers and at least one teacher placed in a room on a usual schedule,
+ * not while any of those is missing (so with no center yet, since nothing is saved before it, HIST-22).
+ * The frame also holds the first setup it has opened until it is finished (kvellApp).
  * @param {Records | null | undefined} data
  * @returns {boolean}
  */
 export function setupUnfinished(data) {
     if (!data) return false;
     if (allMarked(data)) return false;
+    if ((data.center?.setupDone ?? []).includes(STARTED)) return true;
     const placed = (data.usualBlocks ?? []).some((b) => b.roomId);
     return !(data.rooms ?? []).length || !(data.teachers ?? []).length || !placed;
 }

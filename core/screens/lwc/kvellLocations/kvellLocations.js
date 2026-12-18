@@ -27,9 +27,9 @@ export function newLocationChange(name, data, seen) {
         closeTime: center.closeTime ?? '18:00',
         openWeekdays: openWeekdays(center),
         timeZone: center.timeZone ?? 'America/New_York',
-        // Its center is in, so its first setup holds until all four are done (SETUP-180), never
-        // ending as a center set up before D190 would once it has a room and a teacher.
-        setupDone: ['center']
+        // Its center is in, and its first setup started: it holds until all four are done (SETUP-180),
+        // never ending as a center set up before D190 would once someone is placed.
+        setupDone: ['center', 'started'] // 'started': kvellFirstSetup's STARTED
     };
     return { label: `Added ${name}`, area: 'Setup', action: 'Added', seen, words, steps: toDoorSteps({ type: 'saveRecord', kind: 'center', record }, data) };
 }
