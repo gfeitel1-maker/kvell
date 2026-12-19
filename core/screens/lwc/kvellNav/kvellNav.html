@@ -1,13 +1,22 @@
 <template>
-    <nav class="nav kv-card kv-surface" aria-label="Screens">
-        <!-- Kvell's logo heads the list of screens (D173). -->
-        <c-kvell-logo class="brand"></c-kvell-logo>
+    <nav class={navClass} style={navStyle} aria-label="Screens">
+        <!-- Kvell's logo heads the list of screens (D173); the fold button sits beside it at the top (D206). -->
+        <div class="top">
+            <c-kvell-logo class="brand" mark={folded}></c-kvell-logo>
+            <button class="fold kv-focus" data-action="fold" aria-label={foldLabel} aria-expanded={foldExpanded} title={foldLabel} onclick={toggleFold}>
+                <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d={foldIcon}></path></svg>
+            </button>
+        </div>
         <template for:each={rows} for:item="item">
             <template lwc:if={item.separator}>
-                <span key={item.key} class="sep" role="separator"></span>
+                <!-- D208: a line between groups, with the group's small label when it has one. -->
+                <div key={item.key} class="group" role="separator">
+                    <span lwc:if={item.label} class="group-label">{item.label}</span>
+                </div>
             </template>
             <template lwc:else>
-                <button key={item.key} class={item.className} aria-current={item.ariaCurrent} aria-label={item.ariaLabel} data-screen={item.key} onclick={choose}>
+                <button key={item.key} class={item.className} aria-current={item.ariaCurrent} aria-label={item.ariaLabel} title={item.title} data-screen={item.key} onclick={choose}>
+                    <svg lwc:if={item.icon} class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d={item.icon}></path></svg>
                     <span class="nav-label">{item.label}</span>
                     <span lwc:if={item.badge} class="badge" aria-hidden="true">{item.badge}</span>
                 </button>
@@ -17,10 +26,12 @@
         <div lwc:if={hasTools} class="tools">
             <template for:each={toolRows} for:item="tool">
                 <button key={tool.key} class="tool kv-focus" data-tool={tool.key} aria-disabled={tool.disabled} aria-label={tool.ariaLabel} title={tool.title} onclick={useTool}>
-                    <span class={tool.iconClass} aria-hidden="true"></span>
-                    <span>{tool.label}</span>
+                    <svg lwc:if={tool.icon} class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d={tool.icon}></path></svg>
+                    <span class="nav-label">{tool.label}</span>
                 </button>
             </template>
         </div>
     </nav>
+    <!-- D206: the rail's right edge, dragged or moved with the arrow keys to make it wider or narrower (not while folded). -->
+    <div lwc:if={edgeShown} class="edge kv-focus" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Menu width" aria-valuenow={widthNow} aria-valuemin={widthMin} aria-valuemax={widthMax} aria-valuetext={widthText} title="Drag to change the menu's width" onkeydown={edgeKey} onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}></div>
 </template>

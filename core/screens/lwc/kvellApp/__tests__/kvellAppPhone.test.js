@@ -169,7 +169,7 @@ describe('the frame on a phone', () => {
         expect([q(el, '.side').className, q(el, '.title').textContent, el.shadowRoot.activeElement]).toEqual(['side', 'Setup', q(el, '.menu-button')]);
     });
 
-    test('SHOW-143 wider than 720px the title row sits over the screen alone and the list of screens starts level with its first card; narrower it sits above', async () => {
+    test('SHOW-143 SHOW-600 wider than 720px the title row sits over the screen alone, beside the list of screens running the full height; narrower it sits above', async () => {
         const el = await render();
         // The screen under the title row is held in one block, the frame's second row.
         expect([...q(el, 'main').children].map((c) => c.className)).toEqual(['toolbar', 'screen']);
@@ -177,10 +177,11 @@ describe('the frame on a phone', () => {
         const wide = css.slice(0, css.indexOf('@media'));
         expect(wide).toMatch(/\.app \{[^}]*grid-template-rows: auto minmax\(0, 1fr\);/);
         expect(wide).toMatch(/\.main \{[^}]*grid-template-rows: subgrid;\s*grid-row: 1 \/ span 2;/);
-        // Each screen leaves the same space above its first card as the list is set in by.
-        expect(wide).toMatch(/\.side \{[^}]*grid-row: 2;\s*grid-column: 1;\s*margin-top: var\(--kv-space-4\);/);
+        // D206: the rail spans both rows, past the frame's padding at the top, the bottom and the left, pinned below the host's header.
+        expect(wide).toMatch(/\.side \{\s*position: sticky;\s*top: var\(--kv-host-top, 0px\);\s*grid-row: 1 \/ span 2;\s*grid-column: 1;\s*height: calc\(100vh - var\(--kv-host-top, 0px\)\);\s*margin: calc\(-1 \* var\(--kv-space-4\)\) 0 calc\(-1 \* var\(--kv-space-4\)\) calc\(-1 \* var\(--kv-space-4\)\);/);
+        expect(wide).toMatch(/\.app \{[^}]*grid-template-columns: auto minmax\(0, 1fr\);/);
         const narrow = css.slice(css.indexOf('@media (max-width: 720px)'));
-        expect(narrow).toMatch(/\.side \{\s*position: static;\s*grid-row: auto;\s*margin-top: 0;/);
+        expect(narrow).toMatch(/\.side \{\s*position: static;\s*grid-row: auto;\s*height: auto;\s*margin: 0;/);
         expect(narrow).toMatch(/\.main \{\s*display: block;/);
     });
 
