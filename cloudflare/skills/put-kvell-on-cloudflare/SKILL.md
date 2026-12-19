@@ -110,7 +110,10 @@ D. **Give teachers the link:** `<address>/form`, or, for a location other than t
    number; no screen shows it yet, so a builder reads it from the location's `Id` in the answer to
    `KvellController.loadCenter` in the browser's network tools while that location is open). Share it only with staff: anyone
    with the link can send, and the limits (3 a day from one address, 50 a day at a location) bound
-   what a leaked link can do.
+   what a leaked link can do to Time off. They don't bound how often the addresses are asked: on the
+   free plan, someone sending to them nonstop could use up the account's 100,000 requests for the day,
+   and Kvell would stop answering the admins until the next day. The optional rule below guards
+   against that, but only on a domain of the center's own.
 
 **Turning it off again:** untick the box in step A (that location's form stops at once), or remove the
 two paths in step B (`Manage public paths`, remove them, **Apply**, **Save**), which closes the form

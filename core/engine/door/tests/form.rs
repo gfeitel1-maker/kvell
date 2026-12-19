@@ -157,3 +157,18 @@ fn three_a_day_from_one_address_and_fifty_at_a_location() {
     assert!(answer(&mut d, r#"{ "email": "last@example.org" }"#).contains(r#""full""#));
     assert_eq!(requests(&d).len(), 50);
 }
+
+// CLOUD-550 FORM-4
+#[test]
+fn every_address_the_form_takes_is_saved_as_salesforce_saves_it() {
+    let mut d = on();
+    for email in [
+        "a@.b.org",
+        "a\u{00A0}b@example.org",
+        "a\u{2003}b@example.org",
+    ] {
+        let over = format!(r#"{{ "email": {} }}"#, encode(&Value::from(email)));
+        assert_eq!(answer(&mut d, &over), SENT, "{email}");
+    }
+    assert_eq!(requests(&d).len(), 3);
+}

@@ -16,7 +16,7 @@ import { kvellHost } from '../core/door/host.js';
 const KEEPER = new WebAssembly.Module(fs.readFileSync(new URL('../core/door/kvellDoor.wasm', import.meta.url)));
 const PAGE = '<html><head><!--KVELL--></head><body></body></html>';
 const FORM_PAGE = '<html><head></head><body><div id="form"></div><!--FORM--></body></html>';
-const FORM_JS = 'form("</script>");\r\n// a line end as Windows writes it\r';
+const FORM_JS = 'form("</script>", "<!--");\r\n// a line end as Windows writes it\r';
 const DANA = 'dana.example@example.org';
 const SAM = 'sam.sample@example.org';
 
@@ -509,7 +509,7 @@ test('CLOUD-550 the form\'s two addresses answer anyone, read no sign-in, and ar
     const html = await page.text();
     assert.equal(page.status, 200);
     // As the browser reads it: "</script" can't end the tag early, and line ends are LF, so the hash matches.
-    const inline = 'form("<\\/script>");\n// a line end as Windows writes it\n';
+    const inline = 'form("<\\/script>", "\\x3C!--");\n// a line end as Windows writes it\n';
     assert.ok(html.includes(`<script type="module">${inline}</script>`));
     const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inline))).toString('base64');
     assert.match(page.headers.get('content-security-policy'), new RegExp(`script-src 'sha256-${hash.replace(/[+/]/g, '\\$&')}';`));
@@ -558,6 +558,11 @@ test('CLOUD-550 FORM-24 on Cloudflare the form is off until a location turns it 
     await update(k, DANA, 'Kvell_Center__c', id, { Form_Off__c: true });
     assert.deepEqual(await outcome(k, asked()), { outcome: 'closed', errors: {}, message: null });
     assert.equal(requests(k).length, 1);
+    // A location made with the form on (as a Kvell file from Salesforce carries it) still starts off here.
+    const made = await k.call(DANA, 'KvellController.applyChange', { change: JSON.stringify({ label: 'Added Elm Example from a Kvell file', area: 'Setup', action: 'Added', seen: await seen(k, DANA), location: id, steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'center', fields: { Name: 'Elm Example', Form_Off__c: false } }] }) });
+    const elm = made.body.value.ids.center;
+    assert.equal(k.place().door.records.centers.find((c) => c.Id === elm).Form_Off__c, undefined);
+    assert.equal((await outcome(k, asked({ location: elm }))).outcome, 'closed');
 });
 
 test('CLOUD-550 FORM-3 FORM-5 FORM-6 a request is saved as the teacher form\'s, linked only to its one teacher, and answered the same either way', async () => {

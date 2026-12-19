@@ -487,7 +487,8 @@ impl<H: Host> Door<H> {
             ("fields", obj(Object::of(fields))),
         ]);
         self.tick(1000.0);
-        self.here = here;
+        // The form's location only for this save: an admin's next call finds the location it left.
+        let before = std::mem::replace(&mut self.here, here);
         self.field_fault = None;
         let saved = self.as_by(text(FORM_BY), |door| {
             door.atomically(|door| {
@@ -505,7 +506,9 @@ impl<H: Host> Door<H> {
                 );
                 Ok(Value::Bool(true))
             })
-        })?;
+        });
+        self.here = before;
+        let saved = saved?;
         if saved.get("ok").is_undefined() {
             Ok(done(answer("sent", Object::new(), Value::Null), true))
         } else {

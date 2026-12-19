@@ -62,23 +62,26 @@ async function bodyUpTo(request, limit) {
     return new TextDecoder().decode(all);
 }
 
+let formMade = null; // the form's page and its policy, made once for each copy of the Worker
+
 /** CLOUD-550, FORM-2: the page holding only the form, its script written into it and allowed by its hash alone. */
 async function formPage(url, env) {
+    formMade ??= await makeFormPage(url, env);
+    if (!formMade) return reply(404, 'text/plain; charset=utf-8', 'Not here.');
+    return new Response(formMade.html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', ...HEADERS, 'Content-Security-Policy': formMade.policy } });
+}
+
+async function makeFormPage(url, env) {
     const [page, script] = await Promise.all(['/form.html', '/form.js'].map((f) => env.ASSETS.fetch(new Request(new URL(f, url)))));
-    if (!page.ok || !script.ok) return reply(404, 'text/plain; charset=utf-8', 'Not here.');
+    if (!page.ok || !script.ok) return null;
     // A script can't end its own tag early: "</script" inside it is written "<\/script", which reads the same.
     // Line ends are written as the page's reader takes them (a lone CR, or CR LF, is LF), so its hash matches.
-    const code = (await script.text()).replace(/<\/script/gi, '<\\/script').replace(/\r\n?/g, '\n');
+    // "<!--" is written "\x3C!--" for the same reason (a module script holds it only in text or a comment).
+    const code = (await script.text()).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '\\x3C!--').replace(/\r\n?/g, '\n');
     const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)))));
     const html = (await page.text()).replace('<!--FORM-->', () => `<script type="module">${code}</script>`);
-    return new Response(html, {
-        status: 200,
-        headers: {
-            'Content-Type': 'text/html; charset=utf-8',
-            ...HEADERS,
-            'Content-Security-Policy': `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
-        }
-    });
+    const policy = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+    return { html, policy };
 }
 
 /**
@@ -97,6 +100,10 @@ async function sendForm(request, env) {
         return reply(400, 'text/plain; charset=utf-8', 'Not here.');
     }
     if (!sent || typeof sent !== 'object' || Array.isArray(sent)) return reply(400, 'text/plain; charset=utf-8', 'Not here.');
+    // FORM-7, FORM-8: a bot is thanked here, as the keeper would thank it, without asking the place, so a
+    // flood of them never queues behind the admins' calls (the keeper drops them the same way too).
+    const bot = (typeof sent.extra === 'string' && sent.extra !== '') || typeof sent.elapsedMs !== 'number' || !(sent.elapsedMs >= 3000);
+    if (bot) return reply(200, 'application/json', JSON.stringify({ outcome: 'sent', errors: {}, message: null }));
     const fields = Object.fromEntries(FORM_FIELDS.map((f) => [f, Object.hasOwn(sent, f) ? sent[f] : null]));
     const place = env.KVELL.get(env.KVELL.idFromName('kvell'));
     let got;

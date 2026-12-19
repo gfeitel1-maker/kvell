@@ -29,6 +29,28 @@ function overseerTest(env) {
     return (email) => named.includes('everyone') || named.includes(email);
 }
 
+/**
+ * CLOUD-550: a location made by a change (a new one, or one opened from a Kvell file, which carries
+ * Salesforce's "on") starts with its form off here; only Setup's switch, changing it, turns it on.
+ */
+function formStartsOff(name, params) {
+    if (name !== 'KvellController.applyChange' || typeof params?.change !== 'string' || !params.change.includes('Form_Off__c')) return params;
+    let change;
+    try {
+        change = JSON.parse(params.change);
+    } catch {
+        return params; // the door answers it as it answers any change it can't read
+    }
+    let dropped = false;
+    for (const step of Array.isArray(change?.steps) ? change.steps : []) {
+        if (step?.op === 'create' && step.o === 'Kvell_Center__c' && step.fields && typeof step.fields === 'object' && Object.hasOwn(step.fields, 'Form_Off__c')) {
+            delete step.fields.Form_Off__c;
+            dropped = true;
+        }
+    }
+    return dropped ? { ...params, change: JSON.stringify(change) } : params;
+}
+
 const answered = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 
 export class Place {
@@ -68,7 +90,8 @@ export class Place {
         if (this.overseer(person.email) && !this.overseers.includes(person.id)) this.overseers.push(person.id);
     }
 
-    async answer(name, params, person) {
+    async answer(name, params_, person) {
+        const params = formStartsOff(name, params_);
         try {
             this.open(); // tried again on every call until it reads
         } catch {
