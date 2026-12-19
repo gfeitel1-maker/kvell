@@ -1,0 +1,3165 @@
+{
+ "about": "The coverage rules' cases recorded from core/screens/lwc/kvellRules/__tests__/dayHours.test.js by scripts/coverCases/record.mjs; README.md beside this file says how to read them. Every name is invented.",
+ "centers": {
+  "24006f38f0": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "04a9bd1fae": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": [
+    {
+     "id": "c1",
+     "teacherId": "t-ana",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "15:00",
+     "end": "17:00"
+    }
+   ]
+  },
+  "893c11158b": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": [
+    {
+     "id": "c1",
+     "teacherId": "t-ana",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "08:00",
+     "end": "10:00"
+    }
+   ]
+  },
+  "3212f9c601": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab1",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": "09:00",
+     "end": "12:00",
+     "reason": "Sick"
+    }
+   ],
+   "covers": []
+  },
+  "c4946c28db": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab2",
+     "teacherId": "t-ana",
+     "date": "2026-12-07"
+    }
+   ],
+   "covers": []
+  },
+  "04ac7c901b": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab3",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": "07:00",
+     "end": "08:00"
+    },
+    {
+     "id": "ab4",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": "14:00",
+     "end": "15:00"
+    }
+   ],
+   "covers": []
+  },
+  "5a5e6e288a": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": [
+    {
+     "id": "c1",
+     "teacherId": "t-ana",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "11:00",
+     "end": "11:30"
+    }
+   ]
+  },
+  "8ef2914ff3": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "dayChanges": [
+    {
+     "id": "dc1",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "kind": "break",
+     "usualStart": "11:00",
+     "usualEnd": "11:30"
+    }
+   ]
+  },
+  "78726cc946": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "dayChanges": [
+    {
+     "id": "dc2",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "kind": "break",
+     "usualStart": "11:00",
+     "usualEnd": "11:30",
+     "start": "12:00",
+     "end": "12:30"
+    }
+   ]
+  },
+  "5c805aab9b": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    },
+    {
+     "id": "a3",
+     "teacherId": "t-ana",
+     "kind": "planning",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": [
+    {
+     "id": "c1",
+     "teacherId": "t-ana",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ]
+  },
+  "ad489395a6": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "meetings": [
+    {
+     "id": "m1",
+     "teacherId": "t-ana",
+     "name": "Staff meeting",
+     "key": "m",
+     "repeats": "dates",
+     "dates": [
+      "2026-12-07"
+     ],
+     "start": "09:00",
+     "end": "10:00"
+    }
+   ]
+  },
+  "236f4ace3d": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "meetings": [
+    {
+     "id": "m2",
+     "teacherId": "t-ana",
+     "name": "Staff meeting",
+     "key": "m",
+     "repeats": "dates",
+     "dates": [
+      "2026-12-07"
+     ],
+     "start": "16:00",
+     "end": "17:00"
+    }
+   ]
+  },
+  "f16055c451": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": [
+    {
+     "id": "c1",
+     "teacherId": "t-sam",
+     "roomId": "r-pre",
+     "date": "2026-12-07",
+     "start": "09:00",
+     "end": "13:00"
+    }
+   ]
+  },
+  "072b954db8": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": [],
+   "dayChanges": [
+    {
+     "id": "h1",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "kind": "hours",
+     "switchKey": "k1",
+     "usualStart": "07:00",
+     "usualEnd": "15:00",
+     "start": "10:00",
+     "end": "18:00"
+    }
+   ]
+  },
+  "23798c88c5": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab1",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": "07:00",
+     "end": "10:00"
+    }
+   ],
+   "covers": [],
+   "dayChanges": [
+    {
+     "id": "h1",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "kind": "hours",
+     "switchKey": "k1",
+     "usualStart": "07:00",
+     "usualEnd": "15:00",
+     "start": "10:00",
+     "end": "18:00"
+    }
+   ]
+  },
+  "e2b718a92a": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [
+    {
+     "id": "ab2",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "start": "16:00",
+     "end": "18:00"
+    }
+   ],
+   "covers": [],
+   "dayChanges": [
+    {
+     "id": "h1",
+     "teacherId": "t-ana",
+     "date": "2026-12-07",
+     "kind": "hours",
+     "switchKey": "k1",
+     "usualStart": "07:00",
+     "usualEnd": "15:00",
+     "start": "10:00",
+     "end": "18:00"
+    }
+   ]
+  },
+  "e1f4342e27": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": [
+     {
+      "id": "sd1",
+      "date": "2026-12-07",
+      "label": "Closed",
+      "closed": true
+     }
+    ]
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  },
+  "b96775cfd7": {
+   "center": {
+    "openTime": "07:00",
+    "closeTime": "18:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "tod",
+     "name": "Toddlers",
+     "childrenPerTeacher": 4,
+     "napChildrenPerTeacher": 8
+    },
+    {
+     "id": "pre",
+     "name": "Pre-K",
+     "childrenPerTeacher": 10,
+     "napChildrenPerTeacher": null
+    },
+    {
+     "id": "inf",
+     "name": "Infants",
+     "childrenPerTeacher": 3,
+     "napChildrenPerTeacher": 3
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r-tod",
+     "name": "Toddlers",
+     "displayOrder": 1,
+     "active": true,
+     "childCount": 8,
+     "napStart": "12:30",
+     "napEnd": "14:30",
+     "ageGroupIds": [
+      "tod"
+     ]
+    },
+    {
+     "id": "r-pre",
+     "name": "Pre-K",
+     "displayOrder": 2,
+     "active": true,
+     "childCount": 10,
+     "ageGroupIds": [
+      "pre"
+     ]
+    }
+   ],
+   "teachers": [
+    {
+     "id": "t-ana",
+     "name": "Ana Example",
+     "role": "lead",
+     "active": true
+    },
+    {
+     "id": "t-ben",
+     "name": "Ben Sample",
+     "role": "assistant",
+     "active": true
+    },
+    {
+     "id": "t-cara",
+     "name": "Cara Float",
+     "role": "float",
+     "active": true
+    },
+    {
+     "id": "t-dov",
+     "name": "Dov Test",
+     "role": "lead",
+     "active": false
+    },
+    {
+     "id": "t-sam",
+     "name": "Sam Example",
+     "role": "substitute",
+     "active": true
+    }
+   ],
+   "usualBlocks": [
+    {
+     "id": "a1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "15:00"
+    },
+    {
+     "id": "a2",
+     "teacherId": "t-ana",
+     "kind": "break",
+     "weekday": 1,
+     "start": "11:00",
+     "end": "11:30"
+    },
+    {
+     "id": "d1",
+     "teacherId": "t-dov",
+     "kind": "room",
+     "roomId": "r-pre",
+     "weekday": 1,
+     "start": "10:00",
+     "end": "18:00"
+    },
+    {
+     "id": "d2",
+     "teacherId": "t-dov",
+     "kind": "break",
+     "weekday": 1,
+     "start": "13:00",
+     "end": "13:30"
+    }
+   ],
+   "absences": [],
+   "covers": []
+  }
+ },
+ "cases": [
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 a usual day: its worked minutes, its break apart, nothing beyond; only people with hours that day are listed",
+   "rules": [
+    "R60"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "24006f38f0"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 a usual day: its worked minutes, its break apart, nothing beyond; only people with hours that day are listed",
+   "rules": [
+    "R60"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "24006f38f0"
+    },
+    "2026-12-08"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 a cover after their usual day is worked beyond it; one inside it changes nothing",
+   "rules": [
+    "R60"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "04a9bd1fae"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 570,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 120,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 a cover after their usual day is worked beyond it; one inside it changes nothing",
+   "rules": [
+    "R60"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "893c11158b"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 time out is the worked minutes of their usual day an absence took, by absence; a break inside it is neither",
+   "rules": [
+    "R60"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "3212f9c601"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 300,
+     "break": 0,
+     "timeOut": [
+      {
+       "absenceId": "ab1",
+       "minutes": 150
+      }
+     ],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 time out is the worked minutes of their usual day an absence took, by absence; a break inside it is neither",
+   "rules": [
+    "R60"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "c4946c28db"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 0,
+     "break": 0,
+     "timeOut": [
+      {
+       "absenceId": "ab2",
+       "minutes": 450
+      }
+     ],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 time out is the worked minutes of their usual day an absence took, by absence; a break inside it is neither",
+   "rules": [
+    "R60"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "04ac7c901b"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 330,
+     "break": 30,
+     "timeOut": [
+      {
+       "absenceId": "ab3",
+       "minutes": 60
+      },
+      {
+       "absenceId": "ab4",
+       "minutes": 60
+      }
+     ],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 R10 a cover over a break nobody chose to skip is worked, the break 0 and the day marked; a skipped break is just worked, as the day now is",
+   "rules": [
+    "R60",
+    "R10"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "5a5e6e288a"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 480,
+     "break": 0,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 30,
+     "asNeeded": 0,
+     "breakLost": true
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 R10 a cover over a break nobody chose to skip is worked, the break 0 and the day marked; a skipped break is just worked, as the day now is",
+   "rules": [
+    "R60",
+    "R10"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "8ef2914ff3"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 480,
+     "break": 0,
+     "timeOut": [],
+     "usual": 480,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 R10 a cover over a break nobody chose to skip is worked, the break 0 and the day marked; a skipped break is just worked, as the day now is",
+   "rules": [
+    "R60",
+    "R10"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "78726cc946"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 a cover over planning time is worked, and no break is lost",
+   "rules": [
+    "R60"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "5c805aab9b"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 R44 a meeting is worked, counted once with what it overlaps",
+   "rules": [
+    "R60",
+    "R44"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "ad489395a6"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 R44 a meeting is worked, counted once with what it overlaps",
+   "rules": [
+    "R60",
+    "R44"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "236f4ace3d"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 510,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 60,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 someone with no usual week shows all their time as needed",
+   "rules": [
+    "R60"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "f16055c451"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-sam",
+     "worked": 240,
+     "break": 0,
+     "timeOut": [],
+     "usual": 0,
+     "beyond": 0,
+     "asNeeded": 240,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 R46 a shift switch: their day that date is the switched one, so the same hours are nothing beyond, and time out is against it",
+   "rules": [
+    "R60",
+    "R46"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "072b954db8"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 R46 a shift switch: their day that date is the switched one, so the same hours are nothing beyond, and time out is against it",
+   "rules": [
+    "R60",
+    "R46"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "23798c88c5"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 R46 a shift switch: their day that date is the switched one, so the same hours are nothing beyond, and time out is against it",
+   "rules": [
+    "R60",
+    "R46"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "e2b718a92a"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 330,
+     "break": 30,
+     "timeOut": [
+      {
+       "absenceId": "ab2",
+       "minutes": 120
+      }
+     ],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    },
+    {
+     "teacherId": "t-dov",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 R2 a closed day has no hours; R5 an inactive person none",
+   "rules": [
+    "R60",
+    "R2",
+    "R5"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "e1f4342e27"
+    },
+    "2026-12-07"
+   ],
+   "answer": []
+  },
+  {
+   "name": "R60 a day's hours, counted from the day as planned R60 R2 a closed day has no hours; R5 an inactive person none",
+   "rules": [
+    "R60",
+    "R2",
+    "R5"
+   ],
+   "ask": "dayHours",
+   "with": [
+    {
+     "$center": "b96775cfd7"
+    },
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "teacherId": "t-ana",
+     "worked": 450,
+     "break": 30,
+     "timeOut": [],
+     "usual": 450,
+     "beyond": 0,
+     "asNeeded": 0,
+     "breakLost": false
+    }
+   ]
+  }
+ ]
+}

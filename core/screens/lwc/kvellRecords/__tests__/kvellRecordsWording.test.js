@@ -45,6 +45,13 @@ describe('HIST-20 changes to the message wording, and messages written, named in
         expect(recordName({ type: 'saveRecord', kind: 'messageTemplate', record: { id: 'mt1' } }, data)).toBe("Kvell's wording for a change");
     });
 
+    test('MSG-502 HIST-20 the wording of a message to a room\'s other teachers, named as Setup names it, changed or put back', () => {
+        expect(describeChange({ type: 'saveRecord', kind: 'messageTemplate', record: { kind: 'room', body: 'x' } }, data).label).toBe('Changed the wording of messages about a cover in their room');
+        const held = { ...data, messageTemplates: [...(data.messageTemplates ?? []), { id: 'mt9', kind: 'room', body: 'x' }] };
+        expect(describeChange({ type: 'removeRecord', kind: 'messageTemplate', id: 'mt9' }, held).label).toBe("Put back Kvell's wording for messages about a cover in their room");
+        expect(recordName({ type: 'saveRecord', kind: 'messageTemplate', record: { id: 'mt9' } }, held)).toBe("Kvell's wording for a cover in their room");
+    });
+
     test('a wording whose kind is named like something every object has is named as any kind Kvell doesn\'t know (follow-up 42)', () => {
         for (const kind of ['constructor', 'toString', '__proto__']) {
             expect(describeChange({ type: 'saveRecord', kind: 'messageTemplate', record: { kind, body: 'x' } }, data).label).toBe('Changed the wording of messages about a message');

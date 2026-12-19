@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Hours_For_Payroll__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Ticked, Time off shows each person's hours for a pay period, worked out from the day as planned (R60), and downloads them as a spreadsheet (D199, SETUP-500). The hours are never typed in or kept (ACCESS-6). Unticked, the default, it doesn't. Set in Kvell's Setup, The center.</description>
+    <inlineHelpText>Ticked, Kvell works out hours for payroll on Time off. Change it in Kvell's Setup, not here.</inlineHelpText>
+    <label>Hours For Payroll</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>
