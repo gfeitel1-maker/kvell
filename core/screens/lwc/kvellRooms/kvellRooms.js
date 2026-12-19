@@ -58,9 +58,13 @@ const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together 
  * that room or age group is chosen, its editor open, as soon as it is in the records (the home's
  * "Open in Rooms" sends the one to fix). Focus stays where the frame puts it (the page's title).
  * Events: `save` { change: { type: 'saveRecord', kind: 'room' | 'ageGroup', record, token } } (a room's
- * ageGroupIds set its links; no id creates it), or { type: 'removeRecord', kind: 'ageGroup', id, token };
- * `navigate` { screen: 'room', roomId } to open a
- * room's week.
+ * ageGroupIds set its links; no id creates it), or { type: 'removeRecord', kind: 'ageGroup', id, token },
+ * or the usual-rooms board's move (ROOMS-705); `navigate` { screen: 'room', roomId } to open a
+ * room's week, or { screen: 'teachers', teacherId } from a teacher's card on the board; `needdata` { date }
+ * from the board (ROOMS-707).
+ *
+ * D210: the usual-rooms board (kvellUsualRooms) comes first, above the lists; a room's heading on it opens
+ * that room's editor here.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {'room' | 'ageGroup'} Kind
@@ -830,6 +834,34 @@ export default class KvellRooms extends LightningElement {
         // the records too (kvellRoundUp) (the cast).
         const room = /** @type {Room} */ (this.findRoom(event.currentTarget.dataset.id));
         this.open({ kind: 'room', id: room.id }, roomDraft(room), rowOf({ kind: 'room', id: room.id }));
+    }
+
+    /**
+     * ROOMS-710 (D210): a room's heading on the usual-rooms board opens its details, as its row does.
+     * @param {CustomEvent<{ roomId: Id }>} event
+     */
+    openBoardRoom(event) {
+        const room = this.findRoom(event.detail.roomId);
+        if (room) this.open({ kind: 'room', id: room.id }, roomDraft(room), `c-kvell-usual-rooms`);
+    }
+
+    /**
+     * ROOMS-705: a move on the board, sent as the screen's own changes are.
+     * @param {CustomEvent<{ change: unknown }>} event
+     */
+    passBoardSave(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('save', { detail: event.detail }));
+    }
+
+    /**
+     * The board's other asks, passed on as they are: a teacher's card opening Teachers, and the records of
+     * a move's first day (ROOMS-707).
+     * @param {CustomEvent} event
+     */
+    passBoardEvent(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent(event.type, { detail: event.detail }));
     }
 
     /** @param {{ currentTarget: { dataset: { id: Id } } }} event an age group's row, or a setup-needs link (data-id) */
