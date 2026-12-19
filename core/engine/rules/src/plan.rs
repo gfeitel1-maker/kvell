@@ -169,6 +169,8 @@ pub struct Whereabouts {
     pub day_change_id: Value,
     /// R44: the meeting record a meeting comes from.
     pub meeting_id: Value,
+    /// R60: the absence an absent slot comes from.
+    pub absence_id: Value,
 }
 
 impl Whereabouts {
@@ -182,6 +184,7 @@ impl Whereabouts {
             usual: None,
             day_change_id: Value::Undefined,
             meeting_id: Value::Undefined,
+            absence_id: Value::Undefined,
         }
     }
     fn in_place(place_id: Value) -> Whereabouts {
@@ -978,6 +981,19 @@ fn usual_span(ctx: &Ctx, teacher_id: &Value) -> Option<(i32, i32)> {
         spans.iter().map(|x| x.0).min()?,
         spans.iter().map(|x| x.1).max()?,
     ))
+}
+
+/// R60: whether a teacher has a usual week at all: a usual room, on-shift, break or planning block, on any
+/// day (availability, meetings and one-day changes aren't one).
+pub fn has_usual_week(ctx: &Ctx, teacher_id: &Value) -> bool {
+    ctx.blocks_by_teacher.get(teacher_id).is_some_and(|bs| {
+        bs.iter().map(|&b| &ctx.all_blocks[b]).any(|b| {
+            let kind = b.rec.get("kind");
+            !b.day_change
+                && !b.meeting
+                && (kind.is("room") || kind.is("onShift") || kind.is("break") || kind.is("planning"))
+        })
+    })
 }
 
 /// R46 (D203): a teacher's usual hours on a date, `{ start, end }`, as a shift switch names them; null on a
@@ -2093,7 +2109,10 @@ fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>> {
                     ("coverId", cover_id),
                 ]);
             }
-            *slot = Whereabouts::of(WhereKind::Absent);
+            *slot = Whereabouts {
+                absence_id: absence.get("id"),
+                ..Whereabouts::of(WhereKind::Absent)
+            };
         }
     }
     merge_slot_problems(ctx, &teacher_id, &slots);

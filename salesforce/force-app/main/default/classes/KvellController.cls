@@ -47,7 +47,7 @@ public with sharing class KvellController {
         Map<String, List<SObject>> result = new Map<String, List<SObject>>();
         result.put('centers', [
             SELECT Id, Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c,
-                Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c, Setup_Done__c, Drafts_Off__c, Tell_Room__c, Cycle_Weeks__c, Week_Marks__c
+                Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c, Setup_Done__c, Drafts_Off__c, Tell_Room__c, Hours_For_Payroll__c, Pay_Period__c, Pay_Period_From__c, Breaks_In_Totals__c, Cycle_Weeks__c, Week_Marks__c
             FROM Kvell_Center__c WHERE Id = :here WITH USER_MODE
         ]);
         result.put('ageGroups', [

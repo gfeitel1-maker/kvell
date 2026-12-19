@@ -97,6 +97,9 @@
             "c/kvellHome": [
                 "./core/screens/lwc/kvellHome/kvellHome.js"
             ],
+            "c/kvellHours": [
+                "./core/screens/lwc/kvellHours/kvellHours.js"
+            ],
             "c/kvellImport": [
                 "./core/screens/lwc/kvellImport/kvellImport.js"
             ],
@@ -329,6 +332,7 @@
         "core/screens/lwc/kvellSalesforceApp/kvellSalesforceApp.js",
         "core/screens/lwc/kvellSave/kvellSave.js",
         "core/screens/lwc/kvellHistory/kvellHistory.js",
+        "core/screens/lwc/kvellHours/kvellHours.js",
         "core/screens/lwc/kvellImport/importPlan.js",
         "core/screens/lwc/kvellImport/kvellImport.js",
         "core/screens/lwc/kvellSchoolYear/kvellSchoolYear.js",

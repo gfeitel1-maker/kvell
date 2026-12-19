@@ -2,7 +2,7 @@
 import { parseWords } from 'c/kvellWords';
 import { splitDates } from 'c/kvellDateTime';
 import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
-/** @import { Records, Id, CenterData, WeekMark } from 'kvell/types' */
+/** @import { Records, Id, CenterData, WeekMark, PayPeriod } from 'kvell/types' */
 /** @import { Change, Fields } from 'c/kvellChangeWords' */
 
 /**
@@ -66,6 +66,8 @@ const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Re
 const CHANNELS = { 'Salesforce Email': 'email', Copy: 'copy', Outlook: 'outlook', Vonage: 'vonage', Teams: 'teams' };
 /** @type {(c: string) => string} */
 const channelKey = (c) => own(CHANNELS, c) ?? c;
+/** D199, SETUP-500: a center's pay period, by its picklist value. */
+const PAY_PERIODS = { Weekly: 'weekly', 'Every two weeks': 'twoWeeks', 'Twice a month': 'twiceMonthly', Monthly: 'monthly' };
 /** @type {Record<string, string>} */
 const MESSAGE_STATUSES = { Draft: 'draft', Sent: 'sent', Failed: 'failed', Discarded: 'discarded' };
 /** @type {Record<string, string>} */
@@ -112,6 +114,12 @@ export function toCenterData(raw = {}) {
             draftsOff: Boolean(center.Drafts_Off__c),
             // D198, MSG-500: a cover also drafts a message to the room's other teachers that day; off unless ticked.
             tellRoom: Boolean(center.Tell_Room__c),
+            // D199, SETUP-500: hours for payroll on Time off (off unless ticked), its pay period (weekly when
+            // blank) and the first day of one, and whether breaks are added to the worked totals.
+            payrollHours: Boolean(center.Hours_For_Payroll__c),
+            payPeriod: /** @type {PayPeriod} */ (own(PAY_PERIODS, center.Pay_Period__c) ?? 'weekly'),
+            payPeriodFrom: center.Pay_Period_From__c ?? null,
+            breaksInTotals: Boolean(center.Breaks_In_Totals__c),
             // R45, DATA-50 (D197): how many weeks the usual schedules repeat over (1, every week, when blank),
             // and the weeks numbered on the calendar.
             cycleWeeks: center.Cycle_Weeks__c ?? 1,
@@ -439,6 +447,7 @@ const SOURCE_NAMES = invert(SOURCES);
 const REQUEST_KIND_NAMES = invert(REQUEST_KINDS);
 const STATUS_NAMES = invert(STATUSES);
 const CHANNEL_NAMES = invert(CHANNELS);
+const PAY_PERIOD_NAMES = invert(PAY_PERIODS);
 const MESSAGE_STATUS_NAMES = invert(MESSAGE_STATUSES);
 const MESSAGE_KIND_NAMES = invert(MESSAGE_KINDS);
 const TEMPLATE_KIND_NAMES = invert(TEMPLATE_KINDS);
@@ -467,6 +476,10 @@ const FIELDS = {
         setupDone: ['Setup_Done__c', (list) => list.join(';') || null],
         draftsOff: ['Drafts_Off__c', (v) => Boolean(v)],
         tellRoom: ['Tell_Room__c', (v) => Boolean(v)],
+        payrollHours: ['Hours_For_Payroll__c', (v) => Boolean(v)],
+        payPeriod: ['Pay_Period__c', (v) => own(PAY_PERIOD_NAMES, v) ?? v],
+        payPeriodFrom: ['Pay_Period_From__c'],
+        breaksInTotals: ['Breaks_In_Totals__c', (v) => Boolean(v)],
         cycleWeeks: ['Cycle_Weeks__c'],
         weekMarks: ['Week_Marks__c', (list) => list.map((/** @type {WeekMark} */ m) => `${m.date}:${m.week}`).join(',') || null]
     },
