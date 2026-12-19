@@ -183,15 +183,15 @@ const listed = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0
 
 /**
  * The day a request's words ("tomorrow") count from when its email gives no date: for a forwarded
- * email the day it arrived, in the center's time zone, so its reading never moves from day to day;
- * otherwise today.
+ * email, or a teacher's own (LEAVE-82), the day it arrived, in the center's time zone, so its reading
+ * never moves from day to day; otherwise today.
  * @param {LeaveRequest | null | undefined} r
  * @param {DateText} today
  * @param {string | null | undefined} timeZone
  * @returns {DateText}
  */
 export function readingDay(r, today, timeZone) {
-    if (r?.source !== 'email' || typeof r.added !== 'string') return today;
+    if ((r?.source !== 'email' && r?.source !== 'teacherEmail') || typeof r?.added !== 'string') return today;
     if (isDate(r.added)) return r.added;
     const at = new Date(r.added);
     if (Number.isNaN(at.getTime())) return today;

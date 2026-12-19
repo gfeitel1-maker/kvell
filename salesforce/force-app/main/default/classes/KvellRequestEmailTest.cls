@@ -186,6 +186,8 @@ private class KvellRequestEmailTest {
 
     /** LEAVE-82: the location takes its teachers' own mail; Ana's address is hers alone, a shared one is two teachers'. */
     private static void teachersMail() {
+        // After a user and a permission set assignment, Kvell's records go in as another transaction would (MIXED_DML).
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         Id here = KvellTestLocations.here();
         update new Kvell_Center__c(Id = here, Teachers_Email__c = true);
         insert new List<Kvell_Teacher__c>{
@@ -194,6 +196,7 @@ private class KvellRequestEmailTest {
             new Kvell_Teacher__c(Center__c = here, Name = 'Twin One', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@center.example.invalid'),
             new Kvell_Teacher__c(Center__c = here, Name = 'Twin Two', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@center.example.invalid')
         };
+        }
     }
 
     // LEAVE-82 ACCESS-25
@@ -231,8 +234,10 @@ private class KvellRequestEmailTest {
         }
         System.assertEquals(KvellRequestEmail.PER_TEACHER_PER_DAY, requests().size(), 'at most the day\'s limit');
         // A second location that doesn't take teachers' mail: its own teacher's mail is dropped, and thanked.
-        Id other = KvellTestLocations.add('Second Example', 'America/New_York');
-        insert new Kvell_Teacher__c(Center__c = other, Name = 'Ben Example', Role__c = 'Lead', Active__c = true, Email__c = 'ben@center.example.invalid');
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            Id other = KvellTestLocations.add('Second Example', 'America/New_York');
+            insert new Kvell_Teacher__c(Center__c = other, Name = 'Ben Example', Role__c = 'Lead', Active__c = true, Email__c = 'ben@center.example.invalid');
+        }
         Messaging.InboundEmailResult result = handle(admin, email('ben@center.example.invalid', 'Out', 'Out Friday', null));
         System.assertEquals(true, result.success, 'thanked, not bounced');
         System.assertEquals(0, [SELECT COUNT() FROM Kvell_Request__c WHERE From__c = 'ben@center.example.invalid'], 'not saved');

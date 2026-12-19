@@ -948,6 +948,11 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('center');
     }
 
+    /** SETUP-188: offered once Kvell has its own address, or while ticked (so it can always be unticked). */
+    get offerTeachersEmail() {
+        return Boolean(this.kvellEmailHint) || this.source?.center?.teachersEmail === true || this.centerDraft?.teachersEmail === true;
+    }
+
     /**
      * SETUP-188 (LEAVE-82): "Teachers may email requests to Kvell's address" ticked or not.
      * @param {{ target: { checked: boolean } }} event

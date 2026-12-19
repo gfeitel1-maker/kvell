@@ -1,6 +1,6 @@
 import { resetPage } from 'kvell-test/testSupport';
 import { render, $, rows, text, choose, panel, center, chosenTeacher } from './leaveKit';
-import { isUnread } from '../leaveRequests';
+import { isUnread, readingDay } from '../leaveRequests';
 
 // D199: a request a teacher emailed from their own address (LEAVE-82). Every name and message here is invented.
 
@@ -17,5 +17,11 @@ describe('LEAVE-82 a teacher\'s own email on Time off', () => {
         expect(text(panel(el, 'request'))).toContain('Emailed by a teacher');
         expect(chosenTeacher(panel(el, 'request'))).toBe('t-dov');
         expect($(el, '[data-panel="request"] [data-field="startDate"]').value).toBe('2026-12-09');
+    });
+
+    test('LEAVE-82 LEAVE-52 "tomorrow" counts from the day it arrived, as a forwarded email\'s does', () => {
+        const r = { source: 'teacherEmail', added: '2026-12-01T15:00:00Z' };
+        expect(readingDay(r, '2026-12-05', 'America/New_York')).toBe('2026-12-01');
+        expect(readingDay({ ...r, source: 'paste' }, '2026-12-05', 'America/New_York')).toBe('2026-12-05');
     });
 });

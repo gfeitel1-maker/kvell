@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Email__c</fullName>
-    <description>Only for sending messages about changes (D27).</description>
+    <description>For sending messages about changes (D27), and, where the center takes teachers' own mail, matching a teacher's email to them (LEAVE-82).</description>
     <inlineHelpText>Used only to send this teacher schedule changes.</inlineHelpText>
     <label>Email</label>
     <required>false</required>

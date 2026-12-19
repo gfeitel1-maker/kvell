@@ -128,5 +128,8 @@ describe('SETUP-188 D199 teachers emailing requests, set under Kvell\'s email ad
         await flush();
         expect(saved()[0].record).toMatchObject({ id: 'ctr', teachersEmail: true });
         expect(['tellTeacher', 'centerContact'].filter((k) => k in saved()[0].record)).toEqual([]);
+        resetPage();
+        // Ticked with no address left: still shown, so it can be unticked.
+        expect($(render(center({ teachersEmail: true })), 'input[data-field="teachersEmail"]').checked).toBe(true);
     });
 });
