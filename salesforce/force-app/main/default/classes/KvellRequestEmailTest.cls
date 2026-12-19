@@ -183,4 +183,79 @@ private class KvellRequestEmailTest {
         System.assertEquals(0, [SELECT COUNT() FROM Attachment], 'no attachment kept');
     }
 
+
+    /** LEAVE-82: the location takes its teachers' own mail; Ana's address is hers alone, a shared one is two teachers'. */
+    private static void teachersMail() {
+        Id here = KvellTestLocations.here();
+        update new Kvell_Center__c(Id = here, Teachers_Email__c = true);
+        insert new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Center__c = here, Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana@center.example.invalid'),
+            new Kvell_Teacher__c(Center__c = here, Name = 'Old Example', Role__c = 'Lead', Active__c = false, Email__c = 'old@center.example.invalid'),
+            new Kvell_Teacher__c(Center__c = here, Name = 'Twin One', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@center.example.invalid'),
+            new Kvell_Teacher__c(Center__c = here, Name = 'Twin Two', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@center.example.invalid')
+        };
+    }
+
+    // LEAVE-82 ACCESS-25
+    @IsTest
+    static void aTeachersOwnEmailBecomesANewRequestForThemAndEverySenderIsThankedAlike() {
+        User admin = user(ADMIN_ADDRESS, true);
+        teachersMail();
+        Kvell_Teacher__c ana = [SELECT Id, Center__c FROM Kvell_Teacher__c WHERE Name = 'Ana Example'];
+        for (String sender : new List<String>{ 'Ana@Center.Example.invalid', 'old@center.example.invalid', 'shared@center.example.invalid', 'stranger@elsewhere.example.invalid' }) {
+            Messaging.InboundEmailResult result = handle(admin, email(sender, 'Out Wednesday', 'I need Wednesday off, Dec 9.', null));
+            System.assertEquals(true, result.success, 'taken, and nothing bounced: ' + sender);
+            System.assertEquals(null, result.message, 'no refusal said: ' + sender);
+        }
+        System.assertEquals(4, KvellRequestEmail.replies, 'every sender gets the same reply, saved or not');
+        List<Kvell_Request__c> saved = requests();
+        System.assertEquals(1, saved.size(), 'only the address of exactly one active teacher is saved');
+        System.assertEquals('Teacher email', saved[0].Source__c, 'emailed by a teacher');
+        System.assertEquals(ana.Id, saved[0].Teacher__c, 'linked to the teacher it matched');
+        System.assertEquals('New', saved[0].Status__c, 'new, for an admin to decide');
+        System.assertEquals('Subject: Out Wednesday\n\nI need Wednesday off, Dec 9.', saved[0].Text__c, 'the subject and text, nothing guessed');
+        System.assertEquals(null, saved[0].Start_Date__c, 'no day guessed');
+        System.assertEquals(ana.Center__c, [SELECT Center__c FROM Kvell_Request__c LIMIT 1].Center__c, 'at the teacher\'s location');
+        // An admin still forwards, as ever.
+        System.assertEquals(true, handle(admin, email(ADMIN_ADDRESS, 'Fwd: Out', FORWARDED, null)).success, 'an admin forwards');
+        System.assertEquals('Email', [SELECT Source__c FROM Kvell_Request__c WHERE From__c = :ADMIN_ADDRESS].Source__c, 'forwarded by email');
+    }
+
+    // LEAVE-82
+    @IsTest
+    static void aTeachersOwnMailStopsAtTheDaysLimitAndIsTakenOnlyWhereTheLocationTakesIt() {
+        User admin = user(ADMIN_ADDRESS, true);
+        teachersMail();
+        for (Integer i = 0; i < KvellRequestEmail.PER_TEACHER_PER_DAY + 1; i++) {
+            handle(admin, email('ana@center.example.invalid', 'Out ' + i, 'Out on day ' + i, null));
+        }
+        System.assertEquals(KvellRequestEmail.PER_TEACHER_PER_DAY, requests().size(), 'at most the day\'s limit');
+        // A second location that doesn't take teachers' mail: its own teacher's mail is dropped, and thanked.
+        Id other = KvellTestLocations.add('Second Example', 'America/New_York');
+        insert new Kvell_Teacher__c(Center__c = other, Name = 'Ben Example', Role__c = 'Lead', Active__c = true, Email__c = 'ben@center.example.invalid');
+        Messaging.InboundEmailResult result = handle(admin, email('ben@center.example.invalid', 'Out', 'Out Friday', null));
+        System.assertEquals(true, result.success, 'thanked, not bounced');
+        System.assertEquals(0, [SELECT COUNT() FROM Kvell_Request__c WHERE From__c = 'ben@center.example.invalid'], 'not saved');
+    }
+
+    // LEAVE-82 LEAVE-51
+    @IsTest
+    static void withNoLocationTakingTeachersMailOthersAreRefusedAsBeforeAndAutomaticMailIsNeverAnswered() {
+        User admin = user(ADMIN_ADDRESS, true);
+        Messaging.InboundEmailResult result = handle(admin, email('ana@center.example.invalid', 'Out', 'Out Friday', null));
+        System.assertEquals(false, result.success, 'refused as before');
+        System.assertEquals(KvellRequestEmail.NOT_ALLOWED, result.message, 'said as before');
+        Messaging.InboundEmail away = email('ana@center.example.invalid', 'Out of office', 'I am away', null);
+        Messaging.InboundEmail.Header auto = new Messaging.InboundEmail.Header();
+        auto.name = 'Auto-Submitted';
+        auto.value = 'auto-replied';
+        away.headers = new List<Messaging.InboundEmail.Header>{ auto };
+        System.assertEquals(true, KvellRequestEmail.automatic(away, 'ana@center.example.invalid'), 'an out-of-office reply');
+        System.assertEquals(true, KvellRequestEmail.automatic(email('x', null, 'x', null), 'MAILER-DAEMON@elsewhere.example.invalid'), 'a bounce');
+        System.assertEquals(false, KvellRequestEmail.automatic(email('x', null, 'x', null), 'ana@center.example.invalid'), 'a person');
+        teachersMail();
+        handle(admin, away);
+        System.assertEquals(0, KvellRequestEmail.replies, 'an automatic message is never answered');
+    }
+
 }

@@ -31,6 +31,11 @@
                 <default>false</default>
                 <label>Form</label>
             </value>
+            <value>
+                <fullName>Teacher email</fullName>
+                <default>false</default>
+                <label>Teacher email</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

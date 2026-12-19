@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Teachers_Email__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Ticked, Kvell's email address also takes a time-off request from a teacher's own address, matched to exactly one active teacher (LEAVE-82, D199); unticked, the default, only admins forward. Set in Kvell's Setup, The center.</description>
+    <inlineHelpText>Ticked, teachers may email time-off requests to Kvell's address. Change it in Kvell's Setup, not here.</inlineHelpText>
+    <label>Teachers Email</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

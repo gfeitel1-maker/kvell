@@ -115,13 +115,15 @@ export function readFrom(text, day, data, reasonNames) {
 }
 
 /**
- * A forwarded email not yet read here: one that arrived with only its text and is still to process (LEAVE-52).
+ * An email not yet read here: one that arrived with only its text and is still to process (LEAVE-52); a
+ * teacher's own (LEAVE-82) arrives with its teacher too, kept as it came.
  * @param {LeaveRequest} r
  * @returns {boolean}
  */
 export function isUnread(r) {
-    const unread = r.source === 'email' && r.checked !== true && (r.status === 'new' || r.status === 'setAside');
-    return unread && !(r.teacherId || r.startDate || r.endDate || r.start || r.end || r.reason || r.kind);
+    const mailed = r.source === 'email' || r.source === 'teacherEmail';
+    const unread = mailed && r.checked !== true && (r.status === 'new' || r.status === 'setAside');
+    return unread && !((r.source === 'email' && r.teacherId) || r.startDate || r.endDate || r.start || r.end || r.reason || r.kind);
 }
 
 /**

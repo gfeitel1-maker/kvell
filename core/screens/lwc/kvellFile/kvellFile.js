@@ -143,7 +143,7 @@ export const FIELD_LIMITS = (() => {
             name: NAME, openTime: TIME, closeTime: TIME, openWeekdays: { kind: 'weekdays' }, timeZone: text(60),
             absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
             setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, tellRoom: YES_NO, cycleWeeks: whole(1), weekMarks: { kind: 'weekMarks', max: 32768 },
-            noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO, centerContact: text(255), tellTeacher: YES_NO
+            noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO, centerContact: text(255), tellTeacher: YES_NO, teachersEmail: YES_NO
         },
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
         rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },
@@ -152,7 +152,7 @@ export const FIELD_LIMITS = (() => {
             email: { kind: 'email', max: 80 }, mobile: text(40), preferredChannel: choice(CHANNELS)
         },
         requests: {
-            source: choice(['email', 'paste', 'upload', 'form']), kind: text(80), reason: text(80), status: choice(['new', 'accepted', 'setAside', 'replaced', 'notApproved']),
+            source: choice(['email', 'paste', 'upload', 'form', 'teacherEmail']), kind: text(80), reason: text(80), status: choice(['new', 'accepted', 'setAside', 'replaced', 'notApproved']),
             text: LONG, from: text(255), startDate: DATE, endDate: DATE, start: TIME, end: TIME, checked: YES_NO, separate: YES_NO
         },
         usualBlocks: {

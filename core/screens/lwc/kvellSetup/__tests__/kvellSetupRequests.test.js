@@ -114,3 +114,19 @@ describe('SETUP-187 D199 telling the teacher, and who they talk to, set in The c
         expect(saved()[0].record).toMatchObject({ centerContact: null });
     });
 });
+
+describe('SETUP-188 D199 teachers emailing requests, set under Kvell\'s email address', () => {
+    test('SETUP-188 offered only once Kvell has its own address; off by default; saved with the center when changed', async () => {
+        expect($(render(), 'input[data-field="teachersEmail"]')).toBeNull();
+        resetPage();
+        const el = render(center({ kvellEmail: 'kvell@center.example.invalid' }));
+        const saved = saves(el);
+        const tick = $(el, 'input[data-field="teachersEmail"]');
+        expect(tick.checked).toBe(false);
+        tick.checked = true;
+        tick.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(saved()[0].record).toMatchObject({ id: 'ctr', teachersEmail: true });
+        expect(['tellTeacher', 'centerContact'].filter((k) => k in saved()[0].record)).toEqual([]);
+    });
+});
