@@ -43,12 +43,7 @@ const startsItself = (why) => /^(Nothing was sent|This email couldn't be sent)/.
  * Inputs: `data` (the rules input with `messages`), `today`, `saved` { token, ok, error }.
  * Events: `save` { change } with { type: 'sendMessages', ids, token } or { type: 'saveRecord',
  * kind: 'message', record, token }; `navigate` { screen, teacherId } (a teacher's details, to add an
- * email address). `messageId`: a message to open (Today's failed send, U3), on its own tab.
- *
- * `single` (D113, MSG-43): one message's id, for Today. The screen is then that message's card alone,
- * with no tabs, list or drawer, and everything in it as here (the same code: its text saving itself,
- * its channel, Send or Copy the text and Mark as sent, Don't send), with no "open next". When it closes
- * (Close, Escape, sent, not to be sent) it says so with `close` { status }, what happened in words.
+ * email address). `messageId`: a message to open (a failed send, U3), on its own tab.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {Records & { me?: Id | null }} ToSendData the records, with the signed-in admin's id (`me`, the frame's: none
@@ -135,79 +130,18 @@ export default class KvellToSend extends LightningElement {
 
     writing = false; // Write a message open in the panel (MSG-48)
 
-    /** MSG-48: Write a message asked for (Today's Messages group): it opens in the panel, on Waiting. */
+    /** MSG-48: Write a message asked for: it opens in the panel, on Waiting. */
     @api
     get write() {
         return this.writing;
     }
     /** @param {unknown} value */
     set write(value) {
-        if (value && !this.onlyId) this.openWrite();
-    }
-
-    /** @type {Id | null} */
-    onlyId = null;
-    onlyClosed = false; // Today's one message was closed here: it never opens again by itself
-
-    /** D113: Today's one message, its card alone (see the class comment). */
-    @api
-    get single() {
-        return this.onlyId;
-    }
-    /** @param {Id | null | undefined} value */
-    set single(value) {
-        if ((value || null) !== this.onlyId) this.onlyClosed = false;
-        this.onlyId = value || null;
-        this.takeOnly();
-    }
-
-    /** The one message opens once the records hold it, and only once. */
-    takeOnly() {
-        if (!this.onlyId || this.onlyClosed || this.chosenId === this.onlyId) return;
-        if (this.messages.some((m) => m.id === this.onlyId)) this.openMessage(this.onlyId);
-    }
-
-    /** The list, the tabs and the drawer show only on To send itself, not on Today's one message. */
-    get listShown() {
-        return !this.onlyId;
-    }
-
-    get draftsShown() {
-        return this.listShown && this.isDrafts;
-    }
-
-    get historyShown() {
-        return this.listShown && this.isHistory;
+        if (value) this.openWrite();
     }
 
     get rootClass() {
-        return this.onlyId ? 'tosend tosend_only' : 'tosend kv-enter';
-    }
-
-    get splitClass() {
-        return this.onlyId ? 'single' : 'kv-split';
-    }
-
-    /** D151: the right column (the frame's heading card, Write a message, the message open; no summary, D155); on Today only the card. */
-    get sideClass() {
-        return this.onlyId ? 'single-side' : 'kv-side';
-    }
-
-    get splitRole() {
-        return this.onlyId ? null : 'tabpanel';
-    }
-
-    get splitLabelledBy() {
-        return this.onlyId ? null : this.tabLabelledBy;
-    }
-
-    /** On Today the panel is no landmark of its own: the card is the one region, inside Today's actions. */
-    get panelRole() {
-        return this.onlyId ? 'presentation' : null;
-    }
-
-    get panelLabel() {
-        return this.onlyId ? null : 'The chosen message';
+        return 'tosend kv-enter';
     }
 
     takeWantedMessage() {
@@ -226,9 +160,8 @@ export default class KvellToSend extends LightningElement {
     set data(value) {
         this.source = value;
         this.takeWantedMessage();
-        this.takeOnly();
         // A message no longer listed (sent from elsewhere, discarded) closes its panel.
-        if (this.chosenId && !this.messages.some((m) => m.id === this.chosenId)) this.close('gone');
+        if (this.chosenId && !this.messages.some((m) => m.id === this.chosenId)) this.close();
         // The text not typed in follows the records (Undo, Kvell's redraft, another admin); typed text stays.
         const m = this.chosen;
         // An Undo reaching the box clears "Saved."; a change made elsewhere too is said.
@@ -246,13 +179,7 @@ export default class KvellToSend extends LightningElement {
     /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
-        const before = this.actions;
         this.hear(value);
-        // D113: Today's card says each answer to a decision (Send, Mark as sent, Don't send, a
-        // channel), so Today can say it even once the admin has put the card away (MSG-43).
-        if (this.onlyId && this.actions !== before) {
-            this.dispatchEvent(new CustomEvent('answer', { detail: { status: this.status, failed: this.statusFailed, waiting: waiting(this.actions) } }));
-        }
     }
 
     /** @param {Answer | undefined} value */
@@ -293,7 +220,7 @@ export default class KvellToSend extends LightningElement {
         }
         if (p.what === 'discard') {
             this.status = `The ${word('message', this.words)} won't be sent.`;
-            this.close('discarded');
+            this.close();
             return;
         }
         // The others returned above: a Send carries its ids (the cast).
@@ -314,7 +241,7 @@ export default class KvellToSend extends LightningElement {
             this.status = said;
             return;
         }
-        if (this.chosen?.status === 'sent') this.close('sent');
+        if (this.chosen?.status === 'sent') this.close();
     }
 
     /**
@@ -513,7 +440,7 @@ export default class KvellToSend extends LightningElement {
 
     get introId() {
         // The line is under the Waiting list's head, drawn only while that list is.
-        return this.introText && this.draftsShown ? 'send-all-hint' : null;
+        return this.introText && this.isDrafts ? 'send-all-hint' : null;
     }
 
     get historyRows() {
@@ -596,11 +523,11 @@ export default class KvellToSend extends LightningElement {
 
     // MSG-15: Email N belongs to the Waiting tab only, as it did in its list head.
     get showSendAll() {
-        return this.hasDrafts && this.draftsShown && !this.askingAll;
+        return this.hasDrafts && this.isDrafts && !this.askingAll;
     }
 
     get askingAll() {
-        return this.asking === 'all' && this.draftsShown;
+        return this.asking === 'all' && this.isDrafts;
     }
 
     get askAllText() {
@@ -669,12 +596,8 @@ export default class KvellToSend extends LightningElement {
         this.focusAfter = '[data-panel-title]';
     }
 
-    /**
-     * `reason` (Today's card, D113): 'closed' (Close or Escape), 'sent', 'discarded' (Don't send),
-     * 'gone' (no longer in the records) or 'away' (Today put it away: `putAway`, no event).
-     * @param {'closed' | 'sent' | 'discarded' | 'gone' | 'away'} [reason]
-     */
-    close(reason = 'closed') {
+    /** The message open closes: Close or Escape, sent, not to be sent, or no longer in the records. */
+    close() {
         const id = this.chosenId;
         const note = this.leaveText();
         if (note) this.fail(note);
@@ -684,28 +607,6 @@ export default class KvellToSend extends LightningElement {
         this.copied = '';
         if (this.asking === 'discard') this.asking = null;
         if (id) this.focusAfter = `.kv-row[data-id="${id}"]`;
-        // D113: Today's one message closed: Today puts it back and says what happened, keeping the
-        // card (out of sight) while a decision sent from it still waits for its answer.
-        if (this.onlyId && id) {
-            this.onlyClosed = true;
-            if (reason !== 'away') this.dispatchEvent(new CustomEvent('close', { detail: { status: this.status, failed: this.statusFailed, reason, waiting: waiting(this.actions) } }));
-        }
-    }
-
-    /**
-     * D113, MSG-43: Today puts its card away (another item chosen, the same one again, Escape on
-     * Today): the text is saved or kept as on leaving To send; a Send waiting for that text never goes
-     * and says so. Returns what Today says now ("Not sent: …", or "Sending…" while a decision waits)
-     * and whether a decision still waits, so Today keeps the card until its answer comes.
-     */
-    @api
-    putAway() {
-        const before = this.status;
-        const had = Boolean(this.chosenId);
-        this.close('away');
-        const decided = waiting(this.actions);
-        const said = had && this.status !== before ? this.status : decided ? this.status : '';
-        return { status: said, failed: Boolean(said) && said === this.failedText, waiting: decided };
     }
 
     closePanel() {
@@ -844,16 +745,14 @@ export default class KvellToSend extends LightningElement {
         this.send(after.ids, after.said, after.next);
     }
 
-    /** On Today (D113) the one message is a card in Today's own column, never the side panel or drawer. */
     get panelClass() {
-        if (this.onlyId) return 'side single-panel';
         return `side kv-panel${this.chosen || this.writeShown ? ' kv-panel-open' : ''}`;
     }
 
     // ---------- Write a message (MSG-48, MSG-49) ----------
 
     get writeShown() {
-        return this.writing && this.draftsShown;
+        return this.writing && this.isDrafts;
     }
 
     get writeLabel() {
@@ -939,8 +838,7 @@ export default class KvellToSend extends LightningElement {
             chooseFirst: open && m.changedSinceEdit ? 'true' : null,
             chooseHintId: open && m.changedSinceEdit ? 'choose-text-hint' : null,
             // MSG-30: with another draft after this one, Send (or Mark as sent) can open it next.
-            // Today's one message (D113) has no next: the admin goes back to Today's list.
-            hasNext: !this.onlyId && m.status === 'draft' && Boolean(this.nextAfter(m.id)),
+            hasNext: m.status === 'draft' && Boolean(this.nextAfter(m.id)),
             nextLabel: m.channel === 'email' ? 'Send and open next' : 'Mark as sent and open next',
             kvellText: m.kvellText,
             kvellTextOpen: String(this.kvellTextOpen),

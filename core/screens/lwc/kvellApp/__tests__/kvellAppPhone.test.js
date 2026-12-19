@@ -18,7 +18,7 @@ async function render(data = busy()) {
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
-    // Kvell opens on Coverage (SHOW-240); these start on Today.
+    // Kvell opens on Today (SHOW-638); these choose it again, as from the list of screens.
     el.shadowRoot.querySelector('c-kvell-nav')?.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
     await Promise.resolve();
     el.shadowRoot.activeElement?.blur(); // as Kvell opens, focus on the page itself
@@ -169,7 +169,7 @@ describe('the frame on a phone', () => {
         expect([q(el, '.side').className, q(el, '.title').textContent, el.shadowRoot.activeElement]).toEqual(['side', 'Setup', q(el, '.menu-button')]);
     });
 
-    test('SHOW-143 wider than 720px the title row sits over the screen alone and the list of screens starts level with its first card; narrower it sits above', async () => {
+    test('SHOW-143 SHOW-600 wider than 720px the title row sits over the screen alone, beside the list of screens running the full height; narrower it sits above', async () => {
         const el = await render();
         // The screen under the title row is held in one block, the frame's second row.
         expect([...q(el, 'main').children].map((c) => c.className)).toEqual(['toolbar', 'screen']);
@@ -177,10 +177,11 @@ describe('the frame on a phone', () => {
         const wide = css.slice(0, css.indexOf('@media'));
         expect(wide).toMatch(/\.app \{[^}]*grid-template-rows: auto minmax\(0, 1fr\);/);
         expect(wide).toMatch(/\.main \{[^}]*grid-template-rows: subgrid;\s*grid-row: 1 \/ span 2;/);
-        // Each screen leaves the same space above its first card as the list is set in by.
-        expect(wide).toMatch(/\.side \{[^}]*grid-row: 2;\s*grid-column: 1;\s*margin-top: var\(--kv-space-4\);/);
+        // D206: the rail spans both rows, past the frame's padding at the top, the bottom and the left, pinned below the host's header.
+        expect(wide).toMatch(/\.side \{\s*position: sticky;\s*top: var\(--kv-host-top, 0px\);\s*grid-row: 1 \/ span 2;\s*grid-column: 1;\s*height: calc\(100vh - var\(--kv-host-top, 0px\)\);\s*margin: calc\(-1 \* var\(--kv-space-4\)\) 0 calc\(-1 \* var\(--kv-space-4\)\) calc\(-1 \* var\(--kv-space-4\)\);/);
+        expect(wide).toMatch(/\.app \{[^}]*grid-template-columns: auto minmax\(0, 1fr\);/);
         const narrow = css.slice(css.indexOf('@media (max-width: 720px)'));
-        expect(narrow).toMatch(/\.side \{\s*position: static;\s*grid-row: auto;\s*margin-top: 0;/);
+        expect(narrow).toMatch(/\.side \{\s*position: static;\s*grid-row: auto;\s*height: auto;\s*margin: 0;/);
         expect(narrow).toMatch(/\.main \{\s*display: block;/);
     });
 
@@ -226,7 +227,7 @@ describe('Today\'s room pop-up on a phone', () => {
         expect(said()).toBe('offers It\'s fine');
     });
 
-    test('SHOW-70 SHOW-88 a room under chosen on Today opens the room\'s pop-up as a full-screen sheet over Today, everything behind out of reach', async () => {
+    test('SHOW-70 SHOW-88 a short room\'s square chosen on Today opens the room\'s pop-up as a full-screen sheet over Today, everything behind out of reach', async () => {
         mockWidth(true);
         const el = await render();
         await flush();
@@ -243,7 +244,7 @@ describe('Today\'s room pop-up on a phone', () => {
         panel.dispatchEvent(new CustomEvent('close'));
         await flush();
         const home = q(el, 'c-kvell-home');
-        expect([q(el, 'c-kvell-room-popup'), q(el, '.main').inert, home.shadowRoot.activeElement]).toEqual([null, false, home.shadowRoot.querySelector('[data-action="assign"][data-room-id="r-tod"]')]);
+        expect([q(el, 'c-kvell-room-popup'), q(el, '.main').inert, home.shadowRoot.activeElement]).toEqual([null, false, home.shadowRoot.querySelector('.square[data-room-id="r-tod"]')]);
     });
 
     test('SHOW-70 choosing a teacher saves the cover; Today then says it saved and that a message waits, with the way to To send', async () => {
@@ -294,7 +295,7 @@ describe('Today\'s room pop-up on a phone', () => {
         expect(q(el, '[data-note="cover"]').textContent).toBe('');
     });
 
-    test('SHOW-70 SHOW-17 only on a phone, and only for today: on a wide screen, or for another day, the room\'s pop-up opens over Coverage', async () => {
+    test('SHOW-70 only on a phone, and only for today: on a wide screen, or for another day, the room\'s pop-up opens over Coverage', async () => {
         mockWidth(false);
         const wide = await render();
         await flush();

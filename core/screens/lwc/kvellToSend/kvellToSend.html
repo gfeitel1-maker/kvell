@@ -1,20 +1,19 @@
 <template>
     <div class={rootClass} lwc:if={hasData}>
-        <div class={splitClass}>
+        <div class="kv-split">
             <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
-            <div lwc:if={listShown} class="kv-head"><slot name="head"></slot></div>
-            <div lwc:if={listShown} class="send-main kv-main">
+            <div class="kv-head"><slot name="head"></slot></div>
+            <div class="send-main kv-main">
                 <!-- D151: the two tabs, alone in a card head at the top of the middle, level with the menu and the heading card. -->
                 <div class="kv-card kv-surface views-card">
                 <!-- The shared segmented control (U5); each tab's name is its words as shown, "Waiting · 2", never repeating the page title. -->
-                <!-- On Today (`single`, D113) none of the list shows: only the one message's card, the same card as here. -->
                 <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
                     <button id="tab-drafts" role="tab" class={draftsTab.className} aria-selected={draftsTab.selected} aria-controls="panel-messages" tabindex={draftsTab.tabIndex} data-section="drafts" onclick={showSection}>{draftsTab.label}</button>
                     <button id="tab-history" role="tab" class={historyTab.className} aria-selected={historyTab.selected} aria-controls="panel-messages" tabindex={historyTab.tabIndex} data-section="history" onclick={showSection}>{historyTab.label}</button>
                 </div>
                 </div>
-                <div id="panel-messages" class="send-lists" role={splitRole} aria-labelledby={splitLabelledBy}>
-                    <section lwc:if={draftsShown} class="kv-card kv-surface list" data-list="drafts" aria-label={listTitle}>
+                <div id="panel-messages" class="send-lists" role="tabpanel" aria-labelledby={tabLabelledBy}>
+                    <section lwc:if={isDrafts} class="kv-card kv-surface list" data-list="drafts" aria-label={listTitle}>
                         <div class="kv-list-head">
                             <h2 class="kv-title">Waiting<span lwc:if={draftCount} class="kv-title-count"> · {draftCount}</span></h2>
                         </div>
@@ -37,7 +36,7 @@
                         <p lwc:else class="kv-empty" role="status">{emptyText}</p>
                     </section>
 
-                    <section lwc:if={historyShown} class="kv-card kv-surface list" data-list="history" aria-label="Sent and failed">
+                    <section lwc:if={isHistory} class="kv-card kv-surface list" data-list="history" aria-label="Sent and failed">
                         <div class="kv-list-head">
                             <div class="head-words">
                                 <h2 class="kv-title">Sent and failed</h2>
@@ -59,9 +58,9 @@
                     </section>
                 </div>
             </div>
-            <!-- D151: the right column: the frame's heading card, Write a message, then the message open (no summary, D155). On Today (`single`) only the card. -->
-            <div class={sideClass}>
-                <template lwc:if={listShown}>
+            <!-- D151: the right column: the frame's heading card, Write a message, then the message open (no summary, D155). -->
+            <div class="kv-side">
+                <template lwc:if={hasData}>
                     <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
                         <!-- SHOW-179, MSG-15: the screen's one main button, Email N, first and blue, asking first in the shared question box in its place. -->
                         <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby={introId} onclick={askAll}>{sendAllLabel}</button>
@@ -74,7 +73,7 @@
                         <button class="kv-button kv-button_secondary kv-focus" data-action="write" onclick={openWrite}>{writeLabel}</button>
                     </div>
                 </template>
-                <aside class={panelClass} role={panelRole} aria-label={panelLabel} onkeydown={panelKey}>
+                <aside class={panelClass} aria-label="The chosen message" onkeydown={panelKey}>
                     <p class={statusClass} role="status">{status}</p>
                     <c-kvell-write-message lwc:if={writeShown} data={data} today={today} saved={saved}
                         onsave={passWriteSave} ondone={writeDone} onclose={writeClosed}></c-kvell-write-message>

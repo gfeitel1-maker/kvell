@@ -18,7 +18,7 @@ async function render(data = busy()) {
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
-    // Kvell opens on Coverage (SHOW-240); these start on Today.
+    // Kvell opens on Today (SHOW-638); these choose it again, as from the list of screens.
     el.shadowRoot.querySelector('c-kvell-nav')?.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
     await Promise.resolve();
     el.shadowRoot.activeElement?.blur(); // as Kvell opens, focus on the page itself
@@ -134,12 +134,12 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
             const el = await render();
             await flush();
             // The frame's own watch on the heading card.
-            // Once for Coverage, where Kvell opens (SHOW-240), once for Today, then once a screen.
+            // Once for Today, where Kvell opens (SHOW-638), then once a screen.
             const frames = () => watched.filter((w) => w.tagName === 'C-KVELL-HEADING');
-            expect([frames().length, q(el, '.main').style.getPropertyValue('--kv-head-height')]).toEqual([2, '121px']);
+            expect([frames().length, q(el, '.main').style.getPropertyValue('--kv-head-height')]).toEqual([1, '121px']);
             go(el, 'rooms');
             await flush();
-            expect(frames().length).toBe(3);
+            expect(frames().length).toBe(2);
         } finally {
             global.ResizeObserver = saved;
         }
@@ -150,13 +150,15 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         const STICKY = /\{[^}]*position: sticky;[^}]*z-index: 1;/;
         // Every screen's heading card sticks, and what follows it in the column sticks right under it.
         for (const [file, head, under] of [
-            ['kvellStyles', '.kv-split > .kv-head ', '.kv-split:has(> .kv-head) > .kv-side '],
-            ['kvellHome', '.home_framed > .head ', '.home_framed > .right ']
+            ['kvellStyles', '.kv-split > .kv-head ', '.kv-split:has(> .kv-head) > .kv-side ']
         ]) {
             const text = css(file);
             const rule = (sel) => text.slice(text.indexOf(sel), text.indexOf('}', text.indexOf(sel)) + 1);
             expect([file, STICKY.test(rule(head)), UNDER.test(rule(under))]).toEqual([file, true, true]);
         }
+        // Today has no right column (SHOW-630): its heading card sticks over its pictures.
+        const home = css('kvellHome');
+        expect(STICKY.test(home.slice(home.indexOf('.home_framed > .head '), home.indexOf('}', home.indexOf('.home_framed > .head ')) + 1))).toBe(true);
         // Coverage has no right column (D193): its bar runs across the top, the board under it.
         const app = css('kvellApp');
         expect([app.includes('.coverage-page_wide'), app.includes('.coverage-side')]).toEqual([false, false]);
@@ -196,15 +198,12 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         expect(narrow.removeEventListener).toHaveBeenCalled();
     });
 
-    test('SHOW-146 on Today the day at a glance is in the heading card, one line leading to Coverage today (D155)', async () => {
+    test('SHOW-630 SHOW-149 on Today the heading card heads the page, holding no glance: Today\'s own pictures and counts say the day', async () => {
         const el = await render();
         await flush();
         const head = q(el, 'c-kvell-heading');
-        expect([head.lines.map((l) => l.key), q(el, 'c-kvell-home').framed]).toEqual([['rooms'], true]);
-        head.dispatchEvent(new CustomEvent('glance', { detail: { to: 'coverage' } }));
-        await flush();
-        const home = q(el, 'c-kvell-home');
-        expect(home.shadowRoot.activeElement).toBe(home.shadowRoot.querySelector('[data-heading="coverage"]'));
+        expect([head.heading, head.shadowRoot.querySelector('ul'), q(el, 'c-kvell-home').framed]).toEqual(['Today', null, true]);
+        expect(q(el, 'c-kvell-home').shadowRoot.querySelectorAll('[data-count]')).toHaveLength(3);
     });
 
     test('SHOW-136 the heading card\'s location choice is the frame\'s', async () => {
@@ -247,7 +246,8 @@ describe('SHOW-154 D193 Coverage: one white bar across the top, no right column,
         await flush();
         expect(q(el, 'c-kvell-heading').note).toBe('The import is still saving. Choosing History again will stop it partway.');
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
-        expect([/coverage-page_wide/.test(css), /\.app_wide \.nav \{\s*display: block;\s*height: calc\(100vh/.test(css)]).toEqual([false, true]);
+        // Wider than 720px the list of screens is the full-height rail (SHOW-600), so they are always at its foot.
+        expect([/coverage-page_wide/.test(css), /\n\.side \{[^}]*height: calc\(100vh - var\(--kv-host-top, 0px\)\);/.test(css)]).toEqual([false, true]);
     });
 });
 
@@ -270,5 +270,70 @@ describe('SHOW-65 ROOMS-15 TEACH-3 D155 the screen\'s one search narrows Rooms a
         go(el, 'rooms');
         await flush();
         expect([q(el, 'c-kvell-rooms').query, q(el, 'c-kvell-rooms').shadowRoot.querySelectorAll('[data-list="rooms"] button.kv-row').length]).toEqual(['', 2]);
+    });
+});
+
+/**
+ * Everything Tab or Shift+Tab could reach: each element that takes focus from the keyboard, inside shadow roots
+ * too, under nothing inert.
+ */
+function tabbable(root, inert = false, out = []) {
+    for (const node of root.children) {
+        const off = inert || node.inert === true;
+        const takes = node.matches('button:not([disabled]), input:not([disabled]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])');
+        if (takes && !off) out.push(node);
+        if (node.shadowRoot) tabbable(node.shadowRoot, off, out);
+        tabbable(node, off, out);
+    }
+    return out;
+}
+
+/** A focusable element, said as words (a DOM node in a failed expectation can't be reported). */
+const said = (n) => `${n.tagName.toLowerCase()}.${n.className} ${n.getAttribute('aria-label') ?? n.textContent.trim()}`;
+
+/** Whether a node is inside another, across shadow roots. */
+function within(node, box) {
+    for (let at = node; at; at = at.parentNode || at.host) if (at === box) return true;
+    return false;
+}
+
+describe('SHOW-633 a person\'s pop-up on Today is modal over the whole frame, as the room\'s pop-up is (D187)', () => {
+    test('while it is open Tab and Shift+Tab stay inside it: the list of screens, the heading card and the rest of Today are out of reach; closed, all of them are back', async () => {
+        // Ben is out the whole day: his pop-up holds the stand-in too, with its own buttons.
+        const el = await render(busy({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null }] }));
+        await flush();
+        const home = q(el, 'c-kvell-home');
+        const before = tabbable(el.shadowRoot).map(said);
+        expect(tabbable(el.shadowRoot).some((n) => within(n, q(el, '.side')))).toBe(true);
+        home.shadowRoot.querySelector('.who').click();
+        await flush();
+        const pop = home.shadowRoot.querySelector('[data-panel="person"]');
+        const reach = tabbable(el.shadowRoot);
+        expect(reach.length).toBeGreaterThan(2);
+        expect(reach.filter((n) => !within(n, pop)).map(said)).toEqual([]);
+        expect([q(el, '.side').inert, q(el, 'c-kvell-heading').inert, Boolean(home.inert), home.shadowRoot.querySelector('.tiles').inert]).toEqual([true, true, false, true]);
+        pop.querySelector('[data-action="close"]').click();
+        await flush();
+        expect(tabbable(el.shadowRoot).map(said)).toEqual(before);
+        expect([q(el, '.side').inert, q(el, 'c-kvell-heading').inert, home.shadowRoot.querySelector('.tiles').inert]).toEqual([false, false, false]);
+        // Their week, from the pop-up: the frame around it is back in reach.
+        home.shadowRoot.querySelector('.who').click();
+        await flush();
+        q(el, 'c-kvell-home').shadowRoot.querySelector('[data-action="teacher"]').click();
+        await flush();
+        expect([q(el, 'c-kvell-home') === null, q(el, '.side').inert, q(el, '.main').inert]).toEqual([true, false, false]);
+    });
+
+    test('a reload that takes the person off Today\'s out list closes the pop-up, focus going to Today\'s title as their mark is gone', async () => {
+        const el = await render();
+        await flush();
+        const home = q(el, 'c-kvell-home');
+        home.shadowRoot.querySelector('.who').click();
+        await flush();
+        el.data = busy({ absences: [] });
+        await flush();
+        await flush();
+        expect([home.shadowRoot.querySelector('[data-panel="person"]') === null, q(el, '.side').inert]).toEqual([true, false]);
+        expect(q(el, 'c-kvell-heading').shadowRoot.activeElement?.textContent.trim()).toBe('Today');
     });
 });

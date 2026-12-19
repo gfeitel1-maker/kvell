@@ -16,7 +16,7 @@ async function render(data) {
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
-    // Kvell opens on Coverage (SHOW-240); these start on Today.
+    // Kvell opens on Today (SHOW-638); these choose it again, as from the list of screens.
     el.shadowRoot.querySelector('c-kvell-nav')?.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
     await Promise.resolve();
     el.shadowRoot.activeElement?.blur(); // as Kvell opens, focus on the page itself

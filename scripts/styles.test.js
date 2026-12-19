@@ -388,7 +388,8 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
     test('SHOW-189 a count beside a title is one look: "Title · N", quiet and regular, by the shared kv-title-count', () => {
         expect(fs.readFileSync(SHARED, 'utf8')).toMatch(/\n\.kv-title-count \{\s*font-weight: 400;\s*color: var\(--kv-muted\);/);
         const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
-        expect(html('kvellHome').match(/class="kv-title-count"/g)).toHaveLength(2);
+        // Today has no titled lists to count (D207): its counts are its tiles' own numbers (SHOW-634).
+        expect(html('kvellHome')).not.toContain('kv-title-count');
         expect(html('kvellHistory')).toMatch(/class="kv-title-count"> · \{countLabel\}/);
         expect(html('kvellRooms').match(/<span class="kv-title-count">· \{(group|summary)\.count\}<\/span>/g)).toHaveLength(2);
         // No title in any screen writes its count in the title's own look ("Rooms · 4" all bold).
@@ -649,7 +650,7 @@ describe('SHOW-1 Salesforce\'s own page styles never reach Kvell', () => {
 });
 
 // SHOW-168: with the nav beside the screen (721px and wider), the first line in each column sits on one line. A browser measured it
-// (the nav's first item, the middle's first title or tab and the heading card's title at 1280 and 1440);
+// (the rail's top row, the middle's first title or tab and the heading card's title at 1024 and 1440);
 // this holds the sums that put them there: each first line's words start as far under its card's top
 // edge as the nav's first item's do.
 describe('SHOW-168 the first line of each column on one line', () => {
@@ -668,12 +669,19 @@ describe('SHOW-168 the first line of each column on one line', () => {
     const top = (padding) => px(padding.split(/ (?![^(]*\))/)[0]).split(' - ').map(Number).reduce((a, b) => a - b);
     const wide = shared.indexOf('@media (min-width: 721px) {', shared.indexOf('SHOW-168'));
 
-    test('SHOW-168 the nav item, a list card title and a row of tabs start their words at the same depth', () => {
+    test('SHOW-168 SHOW-600 the rail\'s top row is centred on the heading card\'s title line; a list card title and a row of tabs start their words at the same depth', () => {
         const nav = read('kvellNav');
-        const navDepth = top(value(nav, '.nav', 'padding')) + top(value(nav, '.nav-item', 'padding'));
+        const heading = read('kvellHeading');
+        const headingTop = top(value(heading, '.heading', 'padding-top', heading.indexOf('@media (min-width: 721px) {', heading.indexOf('SHOW-168'))));
+        // The rail starts at the top of Kvell's area (D206), the cards 32px under it (the frame's padding and the screen's);
+        // its top row (the logo and the fold button, a control high) is centred where the heading card's 24px title line is.
+        const sum = (v) => px(v).split(' + ').map(Number).reduce((a, b) => a + b);
+        const railRow = top(value(nav, '.nav', 'padding')) + sum(value(nav, '.top', 'margin-top'));
+        const control = Number(shared.match(/--kv-control: (\d+)px;/)[1]);
+        expect(Math.abs(railRow + control / 2 - (2 * space(4) + headingTop + 24 / 2))).toBeLessThanOrEqual(1);
         const titleDepth = top(value(shared, '.kv-list-head', 'padding-top', wide));
         const tabsDepth = top(value(shared, '.kv-card:has(> .kv-tabs:first-child)', 'padding', wide)) + top(value(shared, '.kv-tabs', 'padding')) + top(value(shared, '.kv-tab', 'padding'));
-        expect([navDepth, titleDepth, tabsDepth]).toEqual([16, 16, 16]);
+        expect([titleDepth, tabsDepth]).toEqual([16, 16]);
         // The tab bar's card is 4px all round, so the bar sits evenly in it.
         expect(value(shared, '.kv-card:has(> .kv-tabs:first-child)', 'padding', wide)).toBe('var(--kv-space-1)');
     });
@@ -703,8 +711,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
     const UNDER_TOP = 'top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));';
 
     test.each([
-        ['kvellStyles', '.kv-split:has(> .kv-head) > .kv-side'],
-        ['kvellHome', '.home_framed > .right']
+        ['kvellStyles', '.kv-split:has(> .kv-head) > .kv-side']
     ])('SHOW-167 %s: %s is capped to the window under the card and scrolls on its own', (file, sel) => {
         const own = rule(read(file), sel);
         expect([own.includes(UNDER_TOP), own.includes(UNDER_MAX)]).toEqual([true, true]);
@@ -723,10 +730,8 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
         expect(shared).toMatch(/@keyframes kv-more \{\s*0% \{\s*box-shadow: var\(--kv-shadow-more-below\);\s*\}\s*1%,\s*99% \{\s*box-shadow: var\(--kv-shadow-more-above\), var\(--kv-shadow-more-below\);\s*\}\s*100% \{\s*box-shadow: var\(--kv-shadow-more-above\);/);
         expect(shared).toMatch(/--kv-shadow-more-below: 0 10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
         expect(shared).toMatch(/--kv-shadow-more-above: 0 -10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
-        // Today's actions column is one of them only while framed (wider than 900px).
-        const home = fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.js'), 'utf8');
-        expect(home).toContain("return `right${this.framed ? ' kv-scrolls' : ''}`;");
-        expect(fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.html'), 'utf8')).toContain('<aside class={rightClass}');
+        // Today has no column under its heading card (D207, SHOW-630): the page itself scrolls.
+        expect(fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.html'), 'utf8')).not.toMatch(/<aside|rightClass|kv-scrolls/);
     });
 
     test('SHOW-167 nothing unpins the column or the heading card: not something open, not a tall column', () => {
@@ -752,8 +757,8 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
             const html = fs.readFileSync(file, 'utf8');
             return /<slot name="head">/.test(html) && /class="kv-side"|class={rightClass}/.test(html);
         });
-        expect(pinned.sort()).toEqual(['kvellHome', 'kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeachers']);
-        for (const c of pinned.filter((n) => n !== 'kvellHome')) {
+        expect(pinned.sort()).toEqual(['kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeachers', 'kvellToSend']);
+        for (const c of pinned) {
             expect([c, /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
         }
     });

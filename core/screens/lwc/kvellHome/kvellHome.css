@@ -1,112 +1,23 @@
 @import 'c/kvellStyles';
 
-/* Beside the app's list of screens: what needs attention, and actions (D72). */
+/*
+ * Today, the short start place (D207): pictures and numbers in one column beside the list of screens,
+ * as the drawing has it: the counts and who is out, the rooms, the days ahead, then the quiet actions row.
+ */
 .home {
     display: grid;
-    /* The actions column is the side panel's one width (U8), so Print, Email and Text fit side by side. */
-    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
-    gap: var(--kv-space-5);
-    align-items: start;
+    gap: var(--kv-space-4);
+    align-content: start;
     padding: var(--kv-space-4);
+    min-width: 0;
 }
 
-/*
- * Narrower, the actions column narrows but stays beside the list, so the chosen item's actions stay
- * in sight; narrower still (below 900px), one column, with those actions right under the chosen row.
- */
-@media (max-width: 1179.98px) {
-    .home {
-        grid-template-columns: minmax(0, 1fr) var(--kv-side-width);
-        gap: var(--kv-space-4);
-    }
-}
-
-/* D151: framed (wider than 900px), the heading card first in the page, set atop the actions column; the middle beside both. */
-.home_framed {
-    grid-template-rows: auto 1fr;
-    row-gap: var(--kv-space-4);
-}
-
-/* SHOW-133: the column stays in view as one: the heading card, the actions right under it (--kv-head-height, from the frame). */
+/* SHOW-133: framed, the heading card stays in view as the page scrolls. */
 .home_framed > .head {
-    grid-column: 2;
-    grid-row: 1;
     min-width: 0;
     position: sticky;
     top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
     z-index: 1;
-}
-
-.home_framed > .middle {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-}
-
-/* SHOW-167: never taller than the window leaves under the card; longer, it scrolls on its own. */
-.home_framed > .right {
-    grid-column: 2;
-    grid-row: 2;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));
-    max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4) - 2 * var(--kv-space-1));
-}
-
-.inline-actions {
-    display: none;
-}
-
-/* SHOW-161: the stand-in under the chosen row, on the row's own padding, using the middle's width. */
-.stand-in-place {
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
-}
-
-@media (max-width: 900px) {
-    .home {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .right {
-        position: static;
-    }
-
-    .inline-actions {
-        display: grid;
-        gap: var(--kv-space-2);
-        padding: var(--kv-space-2) var(--kv-space-4) var(--kv-space-3);
-    }
-
-    /* Inside the actions column, so the card's own display: grid (kv-side-card) never shows it again beside the actions under the row. */
-    .right > [data-panel='chosen'] {
-        display: none;
-    }
-}
-
-.right {
-    position: sticky;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
-}
-
-.middle,
-.right {
-    display: grid;
-    gap: var(--kv-space-4);
-    min-width: 0;
-}
-
-.group {
-    display: grid;
-    overflow: hidden;
-}
-
-/*
- * The actions column's cards are the shared side card (kv-side-card): headed by the shared kv-list-head
- * (its title, with the count beside it) on the card's own padding, its links at the start of the column.
- */
-
-
-/* MSG-48: the Messages group's Write a message, a link at the card's foot, as wide as its words. */
-.write-link {
-    justify-self: start;
-    margin: var(--kv-space-2) var(--kv-space-4) var(--kv-space-3);
 }
 
 /* D104: a closed day's sentence, with the link to the next open day under it. */
@@ -120,79 +31,225 @@
     margin: 0;
 }
 
-/* A row's mark; the row, what it is and its tag are the shared kv-row, kv-row-what and kv-tag. */
-.mark {
-    flex: none;
-    box-sizing: border-box;
-    width: var(--kv-control);
-    height: var(--kv-control);
-    border-radius: var(--kv-radius-small);
-    border: 1px solid var(--kv-line);
+/* SHOW-634, SHOW-632: four tiles across, as the drawing has them: three counts, then who is out. */
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--kv-space-4);
 }
 
-.mark.kv-mark-nolead {
-    border: 2px dashed var(--kv-blue);
+.tile {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--kv-space-1);
+    min-width: 0;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    font: inherit;
+    color: inherit;
+    text-align: left;
 }
 
-p.detail {
-    margin: 0 0 var(--kv-space-2);
+/* A count is a card that opens its screen, lifting when pointed at (D189). */
+.tile_count {
+    cursor: pointer;
+    transition: box-shadow var(--kv-motion);
+}
+
+.tile_count:hover {
+    box-shadow: var(--kv-shadow-lift);
+}
+
+.num {
+    font-size: calc(2 * var(--kv-text-lg));
+    font-weight: 600;
+    line-height: var(--kv-leading-tight);
+    color: var(--kv-blue-deep);
+}
+
+.what {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 400;
+    color: var(--kv-muted);
+}
+
+/* The arrow's words are part of the card's own button, so they are drawn as a link without being one. */
+.go {
+    min-height: 0;
+    padding: 0;
     font-size: var(--kv-text-sm);
 }
 
-/* SHOW-146, SHOW-148: a card's lines of links are the shared kv-lines, each link as wide as its words, a quiet line under it. */
-/* The quiet line under a glance link says what it counts, the link's padding being enough apart. */
-.sub {
-    line-height: var(--kv-leading-tight);
+/* SHOW-632: who is out, small square marks with their initials, wrapping. */
+.marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+    min-height: calc(2 * var(--kv-text-lg) * 1.25);
+    align-content: center;
 }
 
-/* SHOW-148: the parts of Coming up, named small and bold above their lines, are the shared kv-part. */
-/* SHOW-148: a part with nothing in it is one quiet line, as close under its name as a link would be. */
-[data-panel='coming-up'] p {
+.who {
+    display: inline-grid;
+    place-items: center;
+    width: var(--kv-control);
+    height: var(--kv-control);
+    padding: 0;
+    border: 1px solid var(--kv-blue-200);
+    border-radius: var(--kv-radius-mark);
+    background: var(--kv-blue-50);
+    font: inherit;
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    color: var(--kv-blue-deep);
+    cursor: pointer;
+}
+
+.who:hover {
+    border-color: var(--kv-blue);
+}
+
+/* SHOW-631: the school, one row per age group: its name, then a square per room. */
+.school {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+
+.school p {
     margin: 0;
 }
 
-/* SHOW-144: the picked item's title and its tag, beside Close at the head's right (D180). */
-.chosen-title {
+.row {
+    display: grid;
+    grid-template-columns: var(--kv-field-short) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+.group-name {
+    overflow: hidden;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.squares {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+}
+
+/* A room: the board's own marks (D62): white with a thin line when fine, striped with a full outline when short. */
+.square {
+    box-sizing: border-box;
+    width: calc(var(--kv-control) + var(--kv-space-2));
+    height: calc(var(--kv-control) + var(--kv-space-2));
+    padding: 0;
+    border: 0;
+    border-radius: var(--kv-radius-mark);
+    cursor: pointer;
+    transition: box-shadow var(--kv-motion);
+}
+
+.square.kv-mark-under {
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+}
+
+.square:hover {
+    box-shadow: var(--kv-shadow-lift);
+}
+
+.square.kv-mark-under:hover {
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep), var(--kv-shadow-lift);
+}
+
+.square.kv-mark-unknown {
+    box-shadow: inset 0 0 0 1px var(--kv-line);
+}
+
+/* SHOW-635: a bar per school day ahead, as tall as that day is short, its name under it. */
+.ahead {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--kv-space-4);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+
+.day {
+    display: grid;
+    grid-template-rows: auto var(--kv-day-height) auto;
+    justify-items: center;
+    gap: var(--kv-space-1);
+    min-width: 0;
+    padding: var(--kv-space-1);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.day:hover {
+    background: var(--kv-grey);
+}
+
+.day-number {
+    min-height: 1lh;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    color: var(--kv-blue-deep);
+}
+
+.day-track {
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    border-bottom: 1px solid var(--kv-line);
+}
+
+.bar {
+    display: block;
+    width: 100%;
+    border-radius: var(--kv-radius-mark) var(--kv-radius-mark) 0 0;
+    background: var(--kv-blue-200);
+}
+
+.day-name {
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+/* SHOW-636: Record absence, the one main button, and Today's plan as a quiet row beside it. */
+.start-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--kv-space-2);
+    gap: var(--kv-space-3) var(--kv-space-5);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+
+.plan-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-3);
     min-width: 0;
 }
 
-/* SHOW-147: on a phone the card holding Record absence is just the button, on the card's own padding. */
-.record {
-    padding-top: var(--kv-space-4);
+.plan-name {
+    font-weight: 600;
 }
 
-/* D155: wider, Record absence heads Today's plan's card, on the card's own padding. */
-.plan-record {
-    margin-top: var(--kv-space-4);
-}
-
-/* SHOW-157: nothing needs the admin, said once. */
-.all-clear {
-    margin: 0;
-}
-
-/* A button as wide as its column (the chosen item's actions, today's plan, a phone's row actions). */
-.full-width {
-    width: 100%;
-}
-
-/* A link to another screen sits at the start of the column, never stretched like a button. */
-.inline-actions .kv-link {
-    justify-self: start;
-}
-
-/* Which plan (All rooms, Daily summary) sits over the three buttons, in the column's rhythm. */
+/* Its hidden legend (the shared fieldset's, 100% wide) is measured from the group, so it never widens the page. */
 .plan-which {
-    margin-bottom: var(--kv-space-1);
-}
-
-/* D111: Print, Email and Text side by side (wrapping in a narrow column), the hint a line under them. */
-.plan-buttons {
-    margin-bottom: var(--kv-space-1);
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-3);
 }
 
 /*
@@ -210,44 +267,108 @@ p.detail {
     margin: 0;
 }
 
-/*
- * A phone (SHOW-69): one column with less padding, Record absence heading it in its card (SHOW-147), and
- * each item's actions right under its line, the main one full width; nothing under 44px to press
- * (the shared phone rule).
- */
+.fallback {
+    width: 100%;
+}
+
+/* SHOW-633: a person's pop-up over Today, the room pop-up's own look (D187). */
+.scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: var(--kv-scrim);
+}
+
+/* Below a header the host keeps fixed over the page (Salesforce's, SHOW-133), so its name and Close show. */
+.popup {
+    position: fixed;
+    inset: var(--kv-host-top, 0px) 0 0;
+    z-index: 101;
+    margin: var(--kv-space-5) auto auto;
+    width: calc(100vw - 2 * var(--kv-space-5));
+    max-width: calc(32 * var(--kv-space-5));
+    height: fit-content;
+    max-height: calc(100vh - var(--kv-host-top, 0px) - 2 * var(--kv-space-5));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: var(--kv-shadow-overlay);
+}
+
+.popup-head {
+    display: flex;
+    gap: var(--kv-space-3);
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-bottom: 1px solid var(--kv-line-faint);
+}
+
+.popup-title {
+    margin: 0;
+    font-size: var(--kv-text-lg);
+    line-height: var(--kv-leading-tight);
+}
+
+.popup-sub {
+    margin: var(--kv-space-1) 0 0;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+.popup-body {
+    display: grid;
+    justify-items: start;
+    gap: var(--kv-space-3);
+    overflow: auto;
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
+}
+
+.popup-body > c-kvell-stand-in-day {
+    justify-self: stretch;
+}
+
+/* 900px and narrower: two tiles across, and the pop-up fills the screen (D192). */
+@media (max-width: 900px) {
+    .tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .popup {
+        width: auto;
+        max-width: none;
+        height: auto;
+        max-height: none;
+        margin: 0;
+        border-radius: 0;
+    }
+}
+
+/* A phone (SHOW-637): the same pictures stacked, with less padding; the rooms' names over their squares. */
 @media (max-width: 599.98px) {
     .home {
         gap: var(--kv-space-3);
         padding: var(--kv-space-3);
     }
 
-    .middle,
-    .right {
+    .tiles {
         gap: var(--kv-space-3);
     }
-}
 
-/*
- * D113: a message's card (To send's own) heads the column; one put away while its Send or Don't
- * send waits stays on the page out of sight, so its answer is still heard and said.
- */
-.card-shown {
-    display: block;
-    min-width: 0;
-}
+    .row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--kv-space-1);
+    }
 
-.card-settling {
-    display: none;
-}
+    .ahead {
+        gap: var(--kv-space-2);
+    }
 
-.row-actions {
-    display: grid;
-    gap: var(--kv-space-1);
-    padding: 0 var(--kv-space-4) var(--kv-space-3);
-}
-
-.row-actions .kv-link {
-    justify-self: start;
+    .who,
+    .square {
+        width: var(--kv-target-touch);
+        height: var(--kv-target-touch);
+    }
 }
 
 /* The daily plan (D43) is drawn only for printing: never on screen, and alone on paper. */
@@ -263,9 +384,7 @@ p.detail {
         padding: 0;
     }
 
-    .head,
-    .middle,
-    .right {
+    .home > :not(.print-plan) {
         display: none;
     }
 }

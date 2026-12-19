@@ -1834,7 +1834,7 @@ pub fn usual_room_blocks(data: &Value, date: &Value, order: &dyn TextOrder) -> A
     Ok(list(out))
 }
 
-/// SHOW-148: whether the center opens on a date, its hours and the teachers its usual plan schedules;
+/// Whether the center opens on a date, its hours and the teachers its usual plan schedules;
 /// null on a closed day.
 pub fn usual_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Value> {
     let ctx = prepare(data, date, order)?;

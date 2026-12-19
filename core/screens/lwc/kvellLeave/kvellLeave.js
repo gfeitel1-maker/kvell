@@ -395,7 +395,7 @@ export default class KvellLeave extends LightningElement {
         // The center's own entry, matched whatever its capitals or spaces (as Today matched it, SHOW-90).
         const wanted = String(asked.reason ?? '').trim().toLowerCase();
         const reason = this.reasons.find((r) => r.trim().toLowerCase() === wanted) ?? '';
-        // A teacher found on Today (U8, SHOW-69): chosen when active, focus going on to the date.
+        // A teacher found with Today's search (U8, SHOW-90): chosen when active, focus going on to the date.
         // R5: active on the day asked for (D153).
         // With no day yet, only Active counts (R5: the rules check inactiveFrom only against a date).
         const found = asked.teacherId && activeTeachers(this.teachers, /** @type {DateText} */ (asked.date || this.form.date || this._today)).some((t) => t.id === asked.teacherId);
@@ -649,7 +649,7 @@ export default class KvellLeave extends LightningElement {
         if (!this.form.date && !hasChanges(this.rec.ed)) this.rec = start({ ...this.form, date: value ?? '' });
     }
 
-    /** A request opened from the home's list (SHOW-17): chosen under the tab holding it, New for one not held yet (LEAVE-77). */
+    /** A request opened by name from another screen (SHOW-110): chosen under the tab holding it, New for one not held yet (LEAVE-77). */
     @api
     get requestId() {
         return this._requestId;
