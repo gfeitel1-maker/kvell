@@ -70,6 +70,8 @@ export interface Center {
     kvellEmail?: string | null;
     /** True: Kvell drafts no message to a teacher about a change (D185, MSG-61; screens only). */
     draftsOff?: boolean;
+    /** True: a cover also drafts a message to the room's other teachers that day (D198, MSG-500; screens only). */
+    tellRoom?: boolean;
     /** R45 (D197): how many weeks the usual schedules repeat over, 1 to 8; missing or 1 is every week. */
     cycleWeeks?: number | null;
     /** R45: the weeks the admin numbered on the calendar; Kvell counts on from the last one before a date. */
@@ -371,7 +373,7 @@ export type SpecialDayRead = Omit<SpecialDay, 'openTime' | 'closeTime' | 'skippe
     roomIds: Id[];
 };
 
-export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'cycleWeeks' | 'weekMarks' | 'noticeHours' | 'formWords' | 'noteRoomOut'> & {
+export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'tellRoom' | 'cycleWeeks' | 'weekMarks' | 'noticeHours' | 'formWords' | 'noteRoomOut'> & {
     absenceReasons: string[];
     openTime: TimeRead;
     closeTime: TimeRead;
@@ -381,6 +383,7 @@ export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' 
     defaultChannel: string | null;
     setupDone: string[];
     draftsOff: boolean;
+    tellRoom: boolean;
     cycleWeeks: number;
     weekMarks: WeekMark[];
     noticeHours: number | null;

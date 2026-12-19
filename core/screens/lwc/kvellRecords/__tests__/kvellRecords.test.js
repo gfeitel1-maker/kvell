@@ -64,6 +64,7 @@ describe('Salesforce records to rules input', () => {
             defaultChannel: null,
             setupDone: [],
             draftsOff: false,
+            tellRoom: false,
             cycleWeeks: 1,
             noticeHours: null,
             formWords: null,
@@ -98,6 +99,16 @@ describe('Salesforce records to rules input', () => {
         expect(toCenterData(raw).center.draftsOff).toBe(true);
         expect(toRecordFields('center', { id: 'c1', draftsOff: true }).fields).toEqual({ Id: 'c1', Drafts_Off__c: true });
         expect(toRecordFields('center', { id: 'c1', draftsOff: false }).fields).toEqual({ Id: 'c1', Drafts_Off__c: false });
+    });
+
+    test('MSG-500 telling a room\'s other teachers about a cover is read from the center and written back, off unless ticked; a room message and its wording keep their kind', () => {
+        const raw = records();
+        expect(toCenterData(raw).center.tellRoom).toBe(false);
+        raw.centers[0].Tell_Room__c = true;
+        expect(toCenterData(raw).center.tellRoom).toBe(true);
+        expect(toRecordFields('center', { id: 'c1', tellRoom: true }).fields).toEqual({ Id: 'c1', Tell_Room__c: true });
+        expect(toRecordFields('message', { id: 'm1', kind: 'room' }).fields).toEqual({ Id: 'm1', Kind__c: 'Room' });
+        expect(toRecordFields('messageTemplate', { id: 'w1', kind: 'room' }).fields).toEqual({ Id: 'w1', Kind__c: 'Room' });
     });
 
     test('DATA-26 R26 daily child counts in Salesforce are left unread and unused', () => {

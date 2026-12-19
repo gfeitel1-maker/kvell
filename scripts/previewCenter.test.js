@@ -120,6 +120,21 @@ describe('preview saves', () => {
         expect([told.ok, told.drafted.length > 0, center.data().messages.length > 0]).toEqual([true, true, true]);
     });
 
+    test('MSG-500 MSG-501 telling the room is saved on the center through the door, said in the history, and a cover then drafts the room\'s other teacher a message', async () => {
+        const center = open(withChannels({ ...smallCenter(), center: { ...withChannels(smallCenter()).center, id: 'ctr', name: 'Example Center', timeZone: 'America/New_York' } }));
+        expect(center.data().center.tellRoom).toBe(false);
+        const on = await center.saver.save({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', tellRoom: true } });
+        expect([on.ok, center.door.records.centers[0].Tell_Room__c, center.data().center.tellRoom]).toEqual([true, true, true]);
+        expect(center.history()[0].label).toBe("Turned on telling a room's other teachers about a cover");
+        const placed = await center.saver.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' } });
+        expect(placed.ok).toBe(true);
+        const notes = center.data().messages.filter((m) => m.kind === 'room');
+        expect(notes.map((m) => [m.teacherId, m.status])).toEqual([['t-dov', 'draft']]);
+        expect(notes[0].body).toContain('Cara Float will be in Pre-K from 9:00 to 10:00 AM.');
+        await center.saver.save({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', tellRoom: false } });
+        expect(center.history()[0].label).toBe("Turned off telling a room's other teachers about a cover");
+    });
+
     test('LEAVE-25 a new request is stamped with when it was added; an edited one keeps its own', async () => {
         const center = open({ ...smallCenter(), requests: [{ id: 'q0', text: 'Earlier', added: '2026-12-04T15:00:00.000Z', status: 'new' }] });
         await center.saver.save({ type: 'saveRecord', kind: 'request', record: { text: 'Out Tuesday', status: 'new' } });

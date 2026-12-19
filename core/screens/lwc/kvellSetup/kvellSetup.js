@@ -130,7 +130,7 @@ function storedOf(section, data) {
     }
     if (section === 'words') return Object.fromEntries(Object.keys(DEFAULT_WORDS).map((k) => [k, data?.words?.[k] ?? '']));
     if (section === 'reasons') return { reasons: JSON.stringify(center.absenceReasons ?? []) };
-    return { channels: [...(center.channels ?? [])], defaultChannel: center.defaultChannel ?? '', drafts: !center.draftsOff };
+    return { channels: [...(center.channels ?? [])], defaultChannel: center.defaultChannel ?? '', drafts: !center.draftsOff, tellRoom: Boolean(center.tellRoom) };
 }
 
 /** @type {(a: unknown, b: unknown) => boolean} */
@@ -174,8 +174,9 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  * @typedef {Record<string, string>} WordsValues the words' draft: each of Kvell's words (DEFAULT_WORDS) and the center's
  *   own, or '' (storedOf)
  * @typedef {{ reasons: string }} ReasonsValues the reasons' draft: the list as one text, so it keeps its order (storedOf)
- * @typedef {{ channels: string[], defaultChannel: string, drafts?: boolean }} ChannelsValues the channels' draft (storedOf): drafts,
- *   whether Kvell drafts messages about changes (MSG-61; a draft kept from before it was asked has none: on)
+ * @typedef {{ channels: string[], defaultChannel: string, drafts?: boolean, tellRoom?: boolean }} ChannelsValues the channels' draft (storedOf): drafts,
+ *   whether Kvell drafts messages about changes (MSG-61; a draft kept from before it was asked has none: on); tellRoom, whether a
+ *   cover also drafts one to the room's other teachers (MSG-500; none: off)
  * @typedef {Checked & { errors: FieldErrors, matches?: (data: Records) => boolean }} Made a section's check:
  *   its errors, the record it sends, and how the records show it saved
  * @typedef {{ id: Id, name?: string, limited?: boolean }} Location a location the admin can open
@@ -1478,6 +1479,14 @@ export default class KvellSetup extends LightningElement {
         return `Turned off, Kvell starts no new ${word('messages', this.words)}; any already waiting are kept up to date, and you can still write one yourself.`;
     }
 
+    get tellRoomLabel() {
+        return `Tell a ${word('room', this.words)}'s other ${word('teachers', this.words)} about a ${word('cover', this.words)}`;
+    }
+
+    get tellRoomHint() {
+        return `Turned on, a ${word('cover', this.words)} also drafts a ${word('message', this.words)} to the other ${word('teachers', this.words)} in that ${word('room', this.words)} that day, saying who will be there and when, never why. It needs drafting turned on.`;
+    }
+
     get channelsNote() {
         return `You review every ${word('message', this.words)} before it's sent.`;
     }
@@ -1541,6 +1550,17 @@ export default class KvellSetup extends LightningElement {
         return this.channelsDraft.drafts !== false;
     }
 
+    /** Whether a cover also drafts a message to the room's other teachers that day (D198, MSG-500): off unless turned on. */
+    get tellRoomOn() {
+        return this.channelsDraft.tellRoom === true;
+    }
+
+    /** @param {{ target: { checked: boolean } }} event the room tick */
+    toggleTellRoom(event) {
+        this.typeIn('channels', 'tellRoom', event.target.checked);
+        this.finishSection('channels');
+    }
+
     /** @param {{ target: { checked: boolean } }} event the drafts' tick */
     toggleDrafts(event) {
         this.typeIn('channels', 'drafts', event.target.checked);
@@ -1558,26 +1578,25 @@ export default class KvellSetup extends LightningElement {
         if (missing) return missing;
         const { channels, defaultChannel } = this.channelsDraft;
         const draftsOff = this.channelsDraft.drafts === false;
+        const tellRoom = this.channelsDraft.tellRoom === true;
         /** @type {Record<string, string> & { channels?: string, defaultChannel?: string }} */
         const errors = {};
         if (!channels.length) errors.channels = `Choose at least one way to send ${word('messages', this.words)}.`;
         else if (!channels.includes(defaultChannel)) errors.defaultChannel = 'Choose one of the ways ticked above.';
-        // MSG-61: the drafts tick, changed, saves on its own while the ways to send are as saved, even
-        // unfinished (a new center has none yet).
+        // MSG-61, MSG-500: the drafts and room ticks, changed, save on their own while the ways to send are
+        // as saved, even unfinished (a new center has none yet).
         const stored = /** @type {ChannelsValues} */ (storedOf('channels', this.source));
         const waysAsSaved = sameList(stored.channels, channels) && stored.defaultChannel === defaultChannel;
-        if (hasErrors(errors) && waysAsSaved && (stored.drafts === false) !== draftsOff) {
-            return {
-                errors: NO_ERRORS,
-                record: { id: this.centerId, draftsOff },
-                matches: (/** @type {Records} */ data) => Boolean(data.center?.draftsOff) === draftsOff
-            };
+        /** @type {(data: Records) => boolean} */
+        const ticksSaved = (data) => Boolean(data.center?.draftsOff) === draftsOff && Boolean(data.center?.tellRoom) === tellRoom;
+        if (hasErrors(errors) && waysAsSaved && ((stored.drafts === false) !== draftsOff || stored.tellRoom !== tellRoom)) {
+            return { errors: NO_ERRORS, record: { id: this.centerId, draftsOff, tellRoom }, matches: ticksSaved };
         }
         if (hasErrors(errors)) return { errors, record: null };
         return {
             errors: NO_ERRORS,
-            record: { id: this.centerId, channels, defaultChannel, draftsOff },
-            matches: (/** @type {Records} */ data) => sameList([...(data.center?.channels ?? [])].sort(), [...channels].sort()) && data.center?.defaultChannel === defaultChannel && Boolean(data.center?.draftsOff) === draftsOff
+            record: { id: this.centerId, channels, defaultChannel, draftsOff, tellRoom },
+            matches: (/** @type {Records} */ data) => sameList([...(data.center?.channels ?? [])].sort(), [...channels].sort()) && data.center?.defaultChannel === defaultChannel && ticksSaved(data)
         };
     }
 

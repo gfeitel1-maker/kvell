@@ -241,7 +241,8 @@ export function draftsFor({ before, after, change, today }) {
     /** @type {MessageSave[]} */
     const out = [];
     // MSG-49: a message the admin wrote is never Kvell's to change, nor counted as one sent about a change.
-    const messages = (after.messages ?? []).filter((m) => m.kind !== 'written');
+    // MSG-501: a note about who is in their room is its own message, apart from the one about their own day.
+    const messages = (after.messages ?? []).filter((m) => m.kind !== 'written' && m.kind !== 'room');
     for (const { teacherId, date } of [...pairs.values()].sort((a, b) => (a.date + a.teacherId).localeCompare(b.date + b.teacherId))) {
         const teacher = (after.teachers ?? []).find((t) => t.id === teacherId);
         if (!teacher) continue;
@@ -279,7 +280,210 @@ export function draftsFor({ before, after, change, today }) {
             subject, body: text, kvellText: text, edited: false, changedSinceEdit: false
         }));
     }
+    return [...out, ...roomDraftsFor({ before, after, change, today })];
+}
+
+// ---------- telling a room's other teachers about a cover (D198) ----------
+
+/**
+ * @typedef {{ teacherId: Id, name: string, roomId: Id, start: TimeText, end: TimeText }} Company
+ *   someone else covering in one of a teacher's rooms that day, for one stretch (companyOf)
+ */
+
+/**
+ * The rooms (never a special program) a teacher is placed in at any time on a day, as the plan has them.
+ * @param {Records} data
+ * @param {Id} teacherId
+ * @param {ReturnType<typeof planDay>} plan
+ * @returns {Set<Id | undefined>}
+ */
+function roomsOf(data, teacherId, plan) {
+    const mine = plan.teachers.find((t) => t.teacherId === teacherId);
+    return new Set((mine?.segments ?? []).filter((s) => s.place === 'room' && s.roomId && !isProgram(data, s.roomId)).map((s) => s.roomId));
+}
+
+/**
+ * D198, MSG-501: who else is covering in the rooms a teacher is in on a date: each cover by someone
+ * else in a room (never a special program) where the teacher is placed at any time that day, as the
+ * plan has them, in order of time, then name. A teacher placed in no room that day (out all day, or
+ * off) has none. Never why anyone is covering (D25).
+ * @param {Records} data
+ * @param {Id} teacherId
+ * @param {DateText} date
+ * @param {ReturnType<typeof planDay>} [plan] the day's plan, when already worked out
+ * @param {Set<Id | undefined>} [rooms] the rooms to look in, when not the teacher's own on this plan
+ * @returns {Company[]}
+ */
+export function companyOf(data, teacherId, date, plan = planDay(data, date), rooms = roomsOf(data, teacherId, plan)) {
+    /** @type {Company[]} */
+    const out = [];
+    for (const other of plan.teachers) {
+        if (other.teacherId === teacherId) continue;
+        const name = String((data.teachers ?? []).find((t) => t.id === other.teacherId)?.name ?? '').trim();
+        for (const s of other.segments) {
+            if (!s.coverId || s.place !== 'room' || !s.roomId || !rooms.has(s.roomId)) continue;
+            const last = out[out.length - 1];
+            if (last && last.teacherId === other.teacherId && last.roomId === s.roomId && last.end === s.start) last.end = s.end;
+            else out.push({ teacherId: other.teacherId, name, roomId: s.roomId, start: s.start, end: s.end });
+        }
+    }
+    return out.sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name) || a.end.localeCompare(b.end));
+}
+
+/**
+ * Two lists of company are the same when each person is in the same room at the same times (a name changed is no news).
+ * @type {(a: readonly Company[], b: readonly Company[]) => boolean}
+ */
+const sameCompany = (a, b) => JSON.stringify(a.map(({ teacherId, roomId, start, end }) => [teacherId, roomId, start, end]))
+    === JSON.stringify(b.map(({ teacherId, roomId, start, end }) => [teacherId, roomId, start, end]));
+
+/**
+ * The dates a change places, moves or takes off a cover on (an Undo comes here as the covers it saved
+ * or removed). Only covers tell a room (D198).
+ * @param {Change | null | undefined} change
+ * @param {Records} before
+ * @returns {DateText[]}
+ */
+function coverDates(change, before) {
+    if (!change) return [];
+    if (change.type === 'saveRecords') return (change.changes ?? []).flatMap((c) => coverDates(c, before));
+    const covers = change.type === 'addCover' || change.type === 'standIn'
+        || ((change.type === 'saveRecord' || change.type === 'removeRecord') && change.kind === 'cover');
+    // touchedBy reads a cover's teacher and date only; today is not used for them.
+    return covers ? touchedBy(change, before, '').map((t) => t.date) : [];
+}
+
+/**
+ * D198, MSG-501: with "Tell a room's other teachers about a cover" on, a cover placed, moved or taken
+ * off drafts a message to each other teacher in that room that day, saying who will be there and when,
+ * never why (D25). Who is covering is compared only in the rooms the teacher is in after the change, so
+ * someone moved out of a room, or the one this cover places, is never told about the others there.
+ * One unsent room message per teacher and date, kept true as the day changes, by any change (a special
+ * day, a usual schedule), and discarded when there is nothing left to tell (as MSG-5, MSG-6); after one
+ * has gone, a further change starts another. Only a cover starts one; turned off, or with drafting off
+ * (MSG-61), none starts.
+ * @param {{ before: Records, after: Records, change?: Change | null, today: DateText }} around
+ * @returns {MessageSave[]}
+ */
+function roomDraftsFor({ before, after, change, today }) {
+    /** @type {(d: DateText | null | undefined) => boolean} */
+    const told = (d) => Boolean(d) && /** @type {DateText} */ (d) >= today && isHeld(before.range, /** @type {DateText} */ (d)) && isHeld(after.range, /** @type {DateText} */ (d));
+    const notes = (after.messages ?? []).filter((m) => m.kind === 'room');
+    /** @type {(m: { status?: string | null }) => boolean} */
+    const unsent = (m) => m.status === 'draft' || m.status === 'failed';
+    /** @type {Map<string, { teacherId: Id, date: DateText }>} */
+    const pairs = new Map();
+    const coverDays = new Set(coverDates(change, before).filter(told));
+    for (const date of coverDays) for (const t of after.teachers ?? []) pairs.set(`${date}|${t.id}`, { teacherId: t.id, date });
+    // A room message waiting is kept true whatever changed its day.
+    for (const m of notes) if (unsent(m) && m.teacherId && told(m.date)) pairs.set(`${m.date}|${m.teacherId}`, { teacherId: m.teacherId, date: /** @type {DateText} */ (m.date) });
+    /** @type {Map<DateText, [ReturnType<typeof planDay>, ReturnType<typeof planDay>]>} */
+    const plans = new Map();
+    /** @type {MessageSave[]} */
+    const out = [];
+    for (const [, { teacherId, date }] of [...pairs].sort(([a], [b]) => a.localeCompare(b))) {
+        const teacher = (after.teachers ?? []).find((t) => t.id === teacherId);
+        if (!teacher) continue;
+        if (!plans.has(date)) plans.set(date, [planDay(before, date), planDay(after, date)]);
+        const [planBefore, planAfter] = /** @type {[ReturnType<typeof planDay>, ReturnType<typeof planDay>]} */ (plans.get(date));
+        // Nothing about who is around them changed: nothing to tell or keep true.
+        if (sameCompany(companyOf(before, teacherId, date, planBefore), companyOf(after, teacherId, date, planAfter))) continue;
+        const rooms = roomsOf(after, teacherId, planAfter);
+        const now = companyOf(after, teacherId, date, planAfter, rooms);
+        const was = companyOf(before, teacherId, date, planBefore, rooms);
+        /** @type {About} */
+        const ctx = { data: after, teacher, date };
+        const open = notes.find((m) => m.teacherId === teacherId && m.date === date && unsent(m));
+        if (open) {
+            // As it began for rooms they were already in; as just before for a room they just entered, so
+            // the one a cover places isn't told about those already there.
+            const roomsBefore = roomsOf(before, teacherId, planBefore);
+            const kept = /** @type {Company[]} */ (/** @type {unknown} */ (parseDay(open.before))).filter((c) => rooms.has(c.roomId) && roomsBefore.has(c.roomId));
+            const baseline = [...kept, ...was.filter((c) => !roomsBefore.has(c.roomId))]
+                .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name) || a.end.localeCompare(b.end));
+            if (sameCompany(baseline, now)) {
+                if (open.edited) out.push(message({ id: open.id, kvellText: roomBackText(ctx), changedSinceEdit: true }));
+                else out.push(message({ id: open.id, status: 'discarded' }));
+                continue;
+            }
+            const { subject, text } = composeRoom(ctx, baseline, now);
+            /** @type {{ id: Id, kvellText: string, subject: string, status?: string, result?: null, changedSinceEdit?: boolean, body?: string }} */
+            const record = { id: open.id, kvellText: text, subject };
+            if (open.status === 'failed') Object.assign(record, { status: 'draft', result: null });
+            if (open.edited) record.changedSinceEdit = true;
+            else record.body = text;
+            out.push(message(record));
+            continue;
+        }
+        // Only a cover starts one (D198).
+        if (!coverDays.has(date) || !after.center?.tellRoom || after.center?.draftsOff || sameCompany(was, now)) continue;
+        const { subject, text } = composeRoom(ctx, was, now);
+        out.push(message({
+            teacherId, date, status: 'draft', kind: 'room', channel: channelFor(teacher, after.center), before: JSON.stringify(was),
+            subject, body: text, kvellText: text, edited: false, changedSinceEdit: false
+        }));
+    }
     return out;
+}
+
+/**
+ * An edited room message whose room is back to how it was: what Kvell would now say (MSG-501, as MSG-6).
+ * @param {About} about
+ * @returns {string}
+ */
+function roomBackText({ data, teacher, date }) {
+    return fill("Hi {First name},\n\nWho's in your room on {Day} is back to how it was. Nothing has changed after all.\n\nThank you,\n{Center}", standardValues(data, teacher, date));
+}
+
+/**
+ * MSG-501: a room message's text: one line for each person whose time in one of the teacher's rooms
+ * changed, "Sam Example will be in Room 3 from 9:00 to 11:00 AM." (their times now), or, when they are
+ * no longer there, "Sam Example won't be in Room 3 from 9:00 to 11:00 AM.". Never why (D25).
+ * @param {About} about
+ * @param {readonly Company[]} was
+ * @param {readonly Company[]} now
+ * @returns {{ subject: string, text: string }}
+ */
+export function composeRoom({ data, teacher, date }, was, now) {
+    /** @type {(list: readonly Company[]) => Map<string, Company[]>} */
+    const byPerson = (list) => {
+        const map = new Map();
+        for (const c of list) map.set(`${c.teacherId}|${c.roomId}`, [...(map.get(`${c.teacherId}|${c.roomId}`) ?? []), c]);
+        return map;
+    };
+    const before = byPerson(was);
+    const after = byPerson(now);
+    /** @type {{ start: string, line: string }[]} */
+    const lines = [];
+    for (const key of new Set([...after.keys(), ...before.keys()])) {
+        const then = before.get(key) ?? [];
+        const there = after.get(key) ?? [];
+        if (sameCompany(then, there)) continue;
+        const shown = there.length ? there : then;
+        const first = shown[0];
+        const name = String((data.teachers ?? []).find((t) => t.id === first.teacherId)?.name ?? '').trim() || first.name || aWord('teacher', data.words);
+        const span = shown.map((c) => fromTo(c.start, c.end)).join(' and ');
+        lines.push({ start: first.start, line: `${name} ${there.length ? 'will' : "won't"} be in ${roomName(data, first.roomId)} ${span}.` });
+    }
+    const values = {
+        ...standardValues(data, teacher, date),
+        [FIELDS.company]: lines.sort((a, b) => a.start.localeCompare(b.start)).map((l) => l.line).join('\n')
+    };
+    const wording = wordingFor(data, 'room');
+    return { subject: oneLine(fillLine(wording.subject, values)), text: fill(wording.body, values) };
+}
+
+/**
+ * "from 9:00 to 11:00 AM", or "from 11:00 AM to 1:00 PM" across noon.
+ * @param {unknown} start
+ * @param {unknown} end
+ * @returns {string}
+ */
+function fromTo(start, end) {
+    const a = clock(start);
+    const b = clock(end);
+    const same = a.slice(-2) === b.slice(-2);
+    return `from ${same ? a.slice(0, -3) : a} to ${b}`;
 }
 
 /**
@@ -396,17 +600,19 @@ export const FIELDS = Object.freeze({
     day: 'Day',
     changes: 'What changed',
     where: 'Where they are',
-    center: 'Center'
+    center: 'Center',
+    company: 'Covers in their room'
 });
 
 /** Kvell's own drafts, each kind a wording a center can change (MSG-44): a change, a change after one was sent, and a day back to how it was. */
-export const WORDING_KINDS = Object.freeze(['change', 'update', 'back']);
+export const WORDING_KINDS = Object.freeze(['change', 'update', 'back', 'room']);
 
 /** The fill-in fields each kind of wording can use; a center's own message (`own`) adds the fields it defines (MSG-46). */
 export const KIND_FIELDS = Object.freeze({
     change: [FIELDS.firstName, FIELDS.day, FIELDS.changes, FIELDS.where, FIELDS.center],
     update: [FIELDS.firstName, FIELDS.day, FIELDS.changes, FIELDS.where, FIELDS.center],
     back: [FIELDS.firstName, FIELDS.day, FIELDS.center],
+    room: [FIELDS.firstName, FIELDS.day, FIELDS.company, FIELDS.center],
     own: [FIELDS.firstName, FIELDS.day, FIELDS.center]
 });
 
@@ -424,6 +630,11 @@ export const KVELL_WORDING = Object.freeze({
     back: Object.freeze({
         subject: '',
         body: 'Hi {First name},\n\nYour day on {Day} is back to how it was. Nothing has changed after all.\n\nThank you,\n{Center}'
+    }),
+    // D198, MSG-501: who is coming into their room, never why (D25).
+    room: Object.freeze({
+        subject: "Who's in your room on {Day}",
+        body: "Hi {First name},\n\nThere's a change to who's in your room on {Day}.\n\n{Covers in their room}\n\nThank you,\n{Center}"
     })
 });
 
@@ -470,7 +681,7 @@ export function wordingFor(data, kind) {
     const mine = (data?.messageTemplates ?? [])
         .filter((t) => t.kind === kind && String(t.body ?? '').trim())
         .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
-    // Asked only for a kind of Kvell's drafts: change, update or back.
+    // Asked only for a kind of Kvell's drafts: change, update, back or room.
     const kvell = /** @type {Record<string, { subject: string, body: string }>} */ (KVELL_WORDING)[kind];
     if (!mine) return { subject: kvell.subject, body: kvell.body, own: false };
     return { id: mine.id, subject: kind === 'back' ? '' : String(mine.subject ?? '').trim() || kvell.subject, body: /** @type {string} */ (mine.body), own: true }; // kept only with its text, above
@@ -581,7 +792,7 @@ export function checkWording(draft, { kind, words, others = [] } = {}) {
 }
 
 /** The fields that fill several lines: Kvell's own, for its drafts about a change, never in a subject or a written message. */
-const LONG_FIELDS = [FIELDS.changes, FIELDS.where];
+const LONG_FIELDS = [FIELDS.changes, FIELDS.where, FIELDS.company];
 
 /** The longest subject Salesforce keeps (Subject__c), and the longest text (Body__c). */
 export const SUBJECT_MAX = 255;
@@ -710,7 +921,7 @@ export function checkWriting({ subject, body, teacherIds, date, values = {} }, w
  * @returns {string[]}
  */
 export function formFields(subject, body) {
-    return fieldsIn(`${subject ?? ''}\n${body ?? ''}`).filter((f) => !isField(f, KIND_FIELDS.own) && !isField(f, [FIELDS.changes, FIELDS.where]));
+    return fieldsIn(`${subject ?? ''}\n${body ?? ''}`).filter((f) => !isField(f, KIND_FIELDS.own) && !isField(f, LONG_FIELDS));
 }
 
 /**
