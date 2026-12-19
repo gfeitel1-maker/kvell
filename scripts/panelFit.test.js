@@ -1,6 +1,6 @@
 /**
  * U1: the side panel holds what is in it (TEACH-4). jsdom has no layout, so the teacher editor is rendered
- * here (its real markup), then laid out with the real styles in a throwaway headless Chrome at 1440px (the
+ * here (its real markup, the teacher's card (TEACH-662) laid flat inside Teachers' panel), then laid out with the real styles in a throwaway headless Chrome at 1440px (the
  * panel beside the list) and 1024px (the drawer). It fails when anything is wider than the 380px panel: a
  * cut-off Close or Remove, half a Role box, a card's missing right border.
  *
@@ -42,15 +42,21 @@ describe('the side panel holds its content (U1)', () => {
         document.body.appendChild(el);
         el.shadowRoot.querySelector('.kv-row[data-id="t-long"]').click();
         await Promise.resolve();
-        const html = el.shadowRoot.innerHTML;
+        // The card is its own piece with its own shadow: lay its markup flat where it sits, so one style sheet reaches both.
+        const card = el.shadowRoot.querySelector('c-kvell-teacher-card');
+        const html = el.shadowRoot.innerHTML.replace(/(<c-kvell-teacher-card[^>]*>)(<\/c-kvell-teacher-card>)/, (all, open, close) => open + card.shadowRoot.innerHTML + close);
         document.body.removeChild(el);
         return html;
     }
 
     /** Lay the markup out in Chrome at one width; what overflows the panel, by tag, class and text. */
     function overflowAt(markup, width, height) {
-        const css = [SHARED, path.join(lwc, 'kvellTeachers', 'kvellTeachers.css')]
-            .map((f) => fs.readFileSync(f, 'utf8').replace("@import 'c/kvellStyles';", '')).join('\n');
+        // The card's :host (display: contents) becomes its tag here, as the card is laid flat.
+        const css = [SHARED, path.join(lwc, 'kvellTeachers', 'kvellTeachers.css'), path.join(lwc, 'kvellTeacherCard', 'kvellTeacherCard.css')]
+            .map((f) => {
+                const css = fs.readFileSync(f, 'utf8').replace("@import 'c/kvellStyles';", '');
+                return f.includes('kvellTeacherCard') ? css.replace(/:host\b/g, 'c-kvell-teacher-card') : css;
+            }).join('\n');
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-panel-'));
         const page = path.join(dir, 'panel.html');
         fs.writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><title>-</title></head><body style="margin:0"><div id="host"></div><script>

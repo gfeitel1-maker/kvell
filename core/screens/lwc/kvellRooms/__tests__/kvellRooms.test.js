@@ -1709,7 +1709,7 @@ test('SHOW-179 the action card\'s main button is first and blue whatever the lis
     expect(card(el)).toEqual([['add-room', true], ['add-age-group', false]]);
 });
 
-describe('ROOMS-700 ROOMS-710 the usual-rooms board on the Rooms screen', () => {
+describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => {
     test('the board comes first, above the lists; Add room and Add age group stay in the right column', () => {
         const el = render();
         const main = $(el, '.kv-main');

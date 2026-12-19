@@ -3,7 +3,7 @@ import KvellTeachers from 'c/kvellTeachers';
 import { forgetKept } from 'c/kvellDraft';
 import { planChange, canMove } from 'c/kvellUsualSchedule';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, listen, changes, clearPage } from 'kvell-test/testSupport';
+import { flush, listen, changes, clearPage, withCard } from 'kvell-test/testSupport';
 import { isKvellField, labelOf, shownError, shownText, markedWrong } from 'kvell-test/fieldDriver';
 
 // Today is Monday 7 December 2026; yesterday was Sunday the 6th.
@@ -28,14 +28,14 @@ async function render(data = center()) {
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
-    el.shadowRoot.querySelector('.kv-row[data-id="t-ana"]').click();
+    withCard(el).$('.kv-row[data-id="t-ana"]').click();
     await flush();
     lay(el);
     return el;
 }
 
-const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+const $ = (el, selector) => withCard(el).$(selector);
+const $$ = (el, selector) => withCard(el).$$(selector);
 const row = (el, id) => $(el, `.block[data-block="${id}"]`);
 const day = (el, n) => $(el, `.day[data-day="${n}"]`);
 const status = (el) => $(el, '.kv-status').textContent;
@@ -121,7 +121,7 @@ describe('Move… and Copy… on the usual schedule', () => {
         expect(form.querySelector('.form-title').textContent).toBe('Move Toddlers');
         expect([...form.querySelectorAll('.kv-field > span:first-child, c-kvell-time-field')].map((s) => (isKvellField(s) ? labelOf(s) : s.textContent))).toEqual(['Day', 'Start', 'End']);
         expect([...form.querySelectorAll('[data-field="weekday"] option')].map((o) => o.textContent)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
-        expect(el.shadowRoot.activeElement).toBe(form.querySelector('[data-field="weekday"]'));
+        expect(withCard(el).focused()).toBe(form.querySelector('[data-field="weekday"]'));
         expect($(el, '[data-action="save-block"]').textContent).toBe('Move the block');
         expect(row(el, 'm1').className).toContain('kv-selected');
         await type(el, 'weekday', '4');
@@ -156,7 +156,7 @@ describe('Move… and Copy… on the usual schedule', () => {
         $(el, '[data-action="save-block"]').click();
         await flush();
         expect([markedWrong(timeField(el, 'start')), timesError(el)]).toEqual([true, 'That overlaps Break, 10:00 AM to 10:15 AM, on Monday.']);
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-form] [data-field="start"]'));
+        expect(withCard(el).focused()).toBe($(el, '[data-form] [data-field="start"]'));
         await type(el, 'start', '06:00');
         $(el, '[data-action="save-block"]').click();
         await flush();
@@ -182,11 +182,11 @@ describe('Move… and Copy… on the usual schedule', () => {
         await startMove(el, 'm3', 'move-block');
         $(el, '[data-action="save-block"]').click();
         await flush();
-        expect([status(el), saves.mock.calls.length, el.shadowRoot.activeElement]).toEqual(['Nothing changed.', 2, row(el, 'm3').querySelector('[data-action="change"]')]);
+        expect([status(el), saves.mock.calls.length, withCard(el).focused()]).toEqual(['Nothing changed.', 2, row(el, 'm3').querySelector('[data-action="change"]')]);
         await startMove(el, 'm3', 'copy-block');
         $(el, '[data-form] [data-field="end"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
         await flush();
-        expect([$(el, '[data-form]'), el.shadowRoot.activeElement]).toEqual([null, row(el, 'm3').querySelector('[data-action="change"]')]);
+        expect([$(el, '[data-form]'), withCard(el).focused()]).toEqual([null, row(el, 'm3').querySelector('[data-action="change"]')]);
         expect(planChange(center(), MONDAY, { action: 'move', blockId: 'm1', to: { weekday: 1, start: '08:00', end: '12:00' } })).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
     });
 

@@ -1,10 +1,10 @@
 import { createElement } from 'lwc';
-import KvellTeachers from 'c/kvellTeachers';
+import KvellTeacherCard from 'c/kvellTeacherCard';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, resetPage } from 'kvell-test/testSupport';
+import { flush, resetPage, listen, changes } from 'kvell-test/testSupport';
 
-// The teacher's card (D211): their usual schedule first and open, then Contact and Role, each the same
-// open-and-close section. Invented names only.
+// The teacher's card (D211, TEACH-660) on its own, as a page holds it: their usual schedule first and open,
+// then Contact and Role, each the same open-and-close section. Invented names only.
 const block = (id, teacherId, kind, weekday, start, end, extra = {}) => ({ id, teacherId, kind, weekday, start, end, ...extra });
 
 /** Ana in Toddlers 7:30 to 5:30 with a break and planning time, the same every weekday; Ben different on Monday. */
@@ -18,22 +18,29 @@ function center(overrides = {}) {
     return { ...base, usualBlocks: [...base.usualBlocks.filter((b) => b.teacherId !== 't-ana'), ...same], ...overrides };
 }
 
+/** The card on a page of its own, with a button the page names as where focus goes back to (focusBack). */
 function render(data = center()) {
-    const el = createElement('c-kvell-teachers', { is: KvellTeachers });
+    const back = document.createElement('button');
+    back.dataset.back = '';
+    document.body.appendChild(back);
+    const el = createElement('c-kvell-teacher-card', { is: KvellTeacherCard });
     el.data = data;
     el.today = MONDAY;
+    el.focusBack = jest.fn(() => back);
     document.body.appendChild(el);
     return el;
 }
 
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+const focused = (el) => el.shadowRoot.activeElement;
 const card = (el) => $(el, '[data-panel="details"]');
 const heads = (el) => $$(el, '[data-panel="details"] .kv-fold-head');
 const bodyOf = (el, fold) => $(el, `[data-fold="${fold}"]`).closest('.kv-fold').querySelector('.kv-fold-body');
 
+/** The page opens a teacher's card (their row chosen, their name on the board). */
 async function choose(el, id) {
-    $(el, `.kv-row[data-id="${id}"]`).click();
+    el.open(id);
     await flush();
 }
 
@@ -83,9 +90,10 @@ describe('TEACH-660 the teacher\'s card', () => {
 
     test('TEACH-660 a new teacher has no usual schedule yet, and Contact and Role open', async () => {
         const el = render();
-        await click(el, '[data-action="add"]');
+        el.add();
+        await flush();
         expect(heads(el).map((h) => [h.textContent, h.getAttribute('aria-expanded')])).toEqual([['Contact', 'true'], ['Role', 'true']]);
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-field="name"]'));
+        expect(focused(el)).toBe($(el, '[data-field="name"]'));
         expect(card(el).querySelector('.kv-panel-kind')).toBeNull();
     });
 
@@ -127,7 +135,7 @@ describe('TEACH-660 the teacher\'s card', () => {
         await click(el, '[data-fold="week"]');
         await click(el, '[data-action="close-block"]');
         const change = $(el, '[data-block="b2"] [data-action="change"]');
-        expect([$(el, '[data-fold="week"]').getAttribute('aria-expanded'), bodyOf(el, 'week').hidden, el.shadowRoot.activeElement]).toEqual(['true', false, change]);
+        expect([$(el, '[data-fold="week"]').getAttribute('aria-expanded'), bodyOf(el, 'week').hidden, focused(el)]).toEqual(['true', false, change]);
     });
 
     test('TEACH-660 their usual schedule stays open while a block\'s form is open in it', async () => {
@@ -158,12 +166,12 @@ describe('TEACH-661 their week as one row while every day is the same', () => {
         await click(el, '[data-action="by-day"]');
         expect([$(el, '[data-same]'), $$(el, '.day[data-day]').map((d) => d.querySelector('.day-name').textContent)])
             .toEqual([null, ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']]);
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-block="r1"] [data-action="change"]'));
+        expect(focused(el)).toBe($(el, '[data-block="r1"] [data-action="change"]'));
         expect($(el, '[data-action="copy"]').textContent).toBe('Copy Monday to the other weekdays');
         // A block opened and closed again leaves it day by day, so focus goes back to its Change.
         await click(el, '[data-block="b3"] [data-action="change"]');
         await click(el, '[data-action="close-block"]');
-        expect([$(el, '[data-same]'), el.shadowRoot.activeElement]).toEqual([null, $(el, '[data-block="b3"] [data-action="change"]')]);
+        expect([$(el, '[data-same]'), focused(el)]).toEqual([null, $(el, '[data-block="b3"] [data-action="change"]')]);
         // Another teacher, then back: one row again.
         await choose(el, 't-ben');
         await choose(el, 't-ana');
@@ -187,5 +195,92 @@ describe('TEACH-661 their week as one row while every day is the same', () => {
         const el = render({ ...base, center: { ...base.center, openWeekdays: [1, 3, 5] }, usualBlocks: base.usualBlocks.filter((b) => [1, 3, 5].includes(b.weekday)) });
         await choose(el, 't-ana');
         expect($(el, '[data-same] .day-name').textContent).toBe('Mon, Wed, Fri');
+    });
+});
+
+describe('TEACH-662 one card, wherever a page shows it', () => {
+    test('TEACH-662 it tells the page what to show of it: the teacher open, its title, its status line', async () => {
+        const el = render();
+        const told = listen(el, 'cardchange');
+        await choose(el, 't-ana');
+        expect(told.mock.calls.at(-1)[0].detail).toMatchObject({ teacherId: 't-ana', open: true, title: 'Ana Example', status: '' });
+        await click(el, '[data-fold="role"]');
+        const name = $(el, '[data-field="name"]');
+        name.value = 'Ana Renamed';
+        name.dispatchEvent(new CustomEvent('input'));
+        await flush();
+        expect(told.mock.calls.at(-1)[0].detail).toMatchObject({ title: 'Ana Renamed', status: '' });
+        name.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(told.mock.calls.at(-1)[0].detail).toMatchObject({ title: 'Ana Renamed', status: 'Saving…' });
+        // Told once a change, never again for the same.
+        const count = told.mock.calls.length;
+        el.data = center();
+        await flush();
+        expect(told.mock.calls.length).toBe(count);
+    });
+
+    test('TEACH-662 it saves by itself, each change with its token, and hears only the answers to its own', async () => {
+        const el = render();
+        const sent = listen(el, 'save');
+        await choose(el, 't-ana');
+        await click(el, '[data-fold="contact"]');
+        const mobile = $(el, '[data-field="mobile"]');
+        mobile.value = '555-0123';
+        mobile.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        const change = changes(sent)[0];
+        expect([change.type, change.kind, change.record.mobile, Boolean(change.token)]).toEqual(['saveRecord', 'teacher', '555-0123', true]);
+        // Another change's answer (the board's own move, say) is let by.
+        el.saved = { token: 'not-mine', ok: true };
+        await flush();
+        expect(sent).toHaveBeenCalledTimes(1);
+        const told = listen(el, 'cardchange');
+        el.saved = { token: change.token, ok: true };
+        await flush();
+        expect(told.mock.calls.at(-1)[0].detail.status).toBe('Saved.');
+    });
+
+    test('TEACH-662 Close and Escape put focus back where the page says it was opened from; close() leaves focus to the page', async () => {
+        const el = render();
+        await choose(el, 't-ana');
+        expect(focused(el)).toBe($(el, '[data-editor-title]'));
+        await click(el, '[data-action="close"]');
+        const back = document.querySelector('[data-back]');
+        expect([card(el), document.activeElement, el.focusBack.mock.calls.at(-1)]).toEqual([null, back, ['t-ana']]);
+        await choose(el, 't-ben');
+        $(el, '[data-field="email"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+        await flush();
+        expect([card(el), document.activeElement]).toEqual([null, back]);
+        // A new teacher's card closes back on the page's Add (focusBack with no teacher).
+        el.add();
+        await flush();
+        await click(el, '[data-action="cancel"]');
+        expect(el.focusBack.mock.calls.at(-1)).toEqual([null]);
+        // The page closing it for something else: put away, focus where it was.
+        await choose(el, 't-ana');
+        const calls = el.focusBack.mock.calls.length;
+        el.close();
+        await flush();
+        expect([card(el), el.focusBack.mock.calls.length]).toEqual([null, calls]);
+    });
+
+    test('TEACH-662 a draft not saved is kept under the same name wherever the card is shown, and comes back in another', async () => {
+        const first = render();
+        await choose(first, 't-ana');
+        await click(first, '[data-fold="contact"]');
+        const email = $(first, '[data-field="email"]');
+        email.value = 'not an address';
+        email.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        const told = listen(first, 'cardchange');
+        first.close();
+        await flush();
+        expect(told.mock.calls.at(-1)[0].detail).toMatchObject({ open: false, status: "Your changes to Ana Example aren't saved yet." });
+        first.remove();
+        // The same teacher opened in another place (Teachers, after the board): the draft is back, not saved yet.
+        const second = render();
+        await choose(second, 't-ana');
+        expect([$(second, '[data-field="email"]').value, $(second, '[data-note="not-saved"]').textContent]).toEqual(['not an address', 'Not saved yet']);
     });
 });

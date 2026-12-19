@@ -84,6 +84,9 @@ const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together 
 export default class KvellRooms extends LightningElement {
     /** @type {DateText | undefined} */
     @api today;
+    /** TEACH-58, TEACH-662: a new school year's first day while one is prepared, for the teacher's card the board opens. */
+    /** @type {DateText | ''} */
+    @api from = '';
     /** @type {Answer | undefined} */
     _saved;
 
@@ -837,7 +840,7 @@ export default class KvellRooms extends LightningElement {
     }
 
     /**
-     * ROOMS-710 (D210): a room's heading on the usual-rooms board opens its details, as its row does.
+     * ROOMS-712 (D210): a room's heading on the usual-rooms board opens its details, as its row does.
      * @param {CustomEvent<{ roomId: Id }>} event
      */
     openBoardRoom(event) {

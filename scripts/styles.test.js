@@ -364,8 +364,9 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
 
     test('SHOW-188 the folded copies use the shared pieces: the side panel card and its foot, the special-day editor, Setup\'s columns, the public form', () => {
         const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
-        // The card a side panel opens: one kv-panel-card, never a local .panel, .editor or .write with its own padding.
-        for (const c of ['kvellRooms', 'kvellTeachers', 'kvellLeave', 'kvellSchoolYear', 'kvellToSend', 'kvellWriteMessage']) {
+        // The card a side panel opens: one kv-panel-card, never a local .panel, .editor or .write with its own padding
+        // (Teachers' is the teacher's card, kvellTeacherCard, TEACH-662).
+        for (const c of ['kvellRooms', 'kvellTeacherCard', 'kvellLeave', 'kvellSchoolYear', 'kvellToSend', 'kvellWriteMessage']) {
             expect([c, html(c).includes('kv-panel-card')]).toEqual([c, true]);
         }
         expect(html('kvellToSend')).toMatch(/class="kv-panel-foot"/);
@@ -412,7 +413,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(html('kvellHistory')).toMatch(/<p lwc:elseif=\{error\} class="kv-empty kv-warning" role="alert">/);
         expect(fs.readFileSync(SHARED, 'utf8')).toMatch(/\n\.kv-empty\.kv-warning \{\s*color: var\(--kv-blue\);/);
         // One error summary, the shared piece, in every form that saves as the admin works.
-        for (const c of ['kvellRooms', 'kvellTeachers', 'kvellLeave', 'kvellSetup', 'kvellSchoolYear', 'kvellSpecialDayEditor', 'kvellMessageWording', 'kvellWriteMessage']) {
+        for (const c of ['kvellRooms', 'kvellTeacherCard', 'kvellLeave', 'kvellSetup', 'kvellSchoolYear', 'kvellSpecialDayEditor', 'kvellMessageWording', 'kvellWriteMessage']) {
             expect([c, /class="(kv-error|errors) kv-error-summary/.test(html(c))]).toEqual([c, true]);
         }
         // Time off's panels: the status line first, then the card, its summary right under the head.
@@ -562,19 +563,30 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         }
     });
 
-    test('every class a template uses has a rule, or is a hook its own code or tests look for', () => {
+    test('every class a template uses has a rule, or is a hook its own code or tests (or the tests of a screen holding it) look for', () => {
         const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'seg-label', 'nav', 'cover', 'day', 'option', 'option-text', 'facts', 'effects',
             // Time off's two sections, which the frame's tests look for.
             'split']);
         const missing = [];
+        const templates = new Map(fs.readdirSync(lwc).map((dir) => [dir,
+            fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n')]));
+        const templateOf = (dir) => templates.get(dir) ?? '';
+        const testsOf = (dir) => {
+            const testsDir = path.join(lwc, dir, '__tests__');
+            return fs.existsSync(testsDir) ? fs.readdirSync(testsDir).map((f) => path.join(testsDir, f)) : [];
+        };
         for (const dir of fs.readdirSync(lwc)) {
             const files = fs.readdirSync(path.join(lwc, dir));
-            const html = files.filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            const html = templateOf(dir);
             if (!html) continue;
             const own = files.filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
-            const testsDir = path.join(lwc, dir, '__tests__');
-            const code = [...files.filter((f) => f.endsWith('.js')).map((f) => path.join(lwc, dir, f)),
-                ...(fs.existsSync(testsDir) ? fs.readdirSync(testsDir).map((f) => path.join(testsDir, f)) : [])].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+            // A piece a screen holds (the teacher's card in Teachers, TEACH-662) is looked into by that screen's tests
+            // too, but only by those that reach into it (withCard): a holder's other tests count for nothing here.
+            const tag = `<c-${dir.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+            const holders = [...templates.keys()].filter((d) => d !== dir && templateOf(d).includes(tag));
+            const into = holders.flatMap(testsOf).map((f) => fs.readFileSync(f, 'utf8')).filter((text) => text.includes('withCard('));
+            const code = [...[...files.filter((f) => f.endsWith('.js')).map((f) => path.join(lwc, dir, f)), ...testsOf(dir)]
+                .map((f) => fs.readFileSync(f, 'utf8')), ...into].join('\n');
             const used = [...html.matchAll(/class="([^"{]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/));
             for (const name of new Set(used)) {
                 const esc = name.replace(/[-]/g, '\\-');
