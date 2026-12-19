@@ -84,3 +84,33 @@ describe('SETUP-185 R47 the teacher form\'s rules, set in The center', () => {
         expect(saved()).toEqual([]);
     });
 });
+
+describe('SETUP-187 D199 telling the teacher, and who they talk to, set in The center', () => {
+    test('SETUP-187 off and blank by default; each saves with the center only when changed, and clears to none', async () => {
+        const el = render();
+        const saved = saves(el);
+        expect([$(el, 'input[data-field="tellTeacher"]').checked, $(el, 'input[data-field="centerContact"]').value, $(el, 'input[data-field="centerContact"]').placeholder]).toEqual([false, '', 'the office']);
+        expect($(el, 'input[data-field="centerContact"]').getAttribute('aria-describedby')).toMatch(/^centerContact-hint/);
+        const tick = $(el, 'input[data-field="tellTeacher"]');
+        tick.checked = true;
+        tick.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(saved()[0].record).toMatchObject({ id: 'ctr', tellTeacher: true });
+        expect('centerContact' in saved()[0].record).toBe(false);
+        el.saved = { token: saved()[0].token, ok: true };
+        await flush();
+        await type(el, 'centerContact', '  Robin in the front office ');
+        expect(saved()[1].record).toMatchObject({ centerContact: 'Robin in the front office' });
+    });
+
+    test('SETUP-187 a center\'s settings show; a contact too long is refused; emptied, it clears', async () => {
+        const el = render(center({ tellTeacher: true, centerContact: 'Robin' }));
+        const saved = saves(el);
+        expect([$(el, 'input[data-field="tellTeacher"]').checked, $(el, 'input[data-field="centerContact"]').value]).toEqual([true, 'Robin']);
+        await type(el, 'centerContact', 'x'.repeat(256));
+        expect($(el, '[id^="centerContact-error"]').textContent).toBe('Use 255 characters or fewer.');
+        expect(saved()).toEqual([]);
+        await type(el, 'centerContact', '');
+        expect(saved()[0].record).toMatchObject({ centerContact: null });
+    });
+});

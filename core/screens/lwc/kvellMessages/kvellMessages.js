@@ -7,6 +7,7 @@ import { programPlaceText } from 'c/kvellGrid';
 import { placesById, isProgram } from 'c/coveragePlaces';
 import { clock, longDate, addDays, toMinutes, toTime } from 'c/kvellDateTime';
 import { lengthOf, clip } from 'c/kvellFieldErrors';
+import { datesText, timesText } from 'c/kvellAcceptPlan';
 /** @import { Records, Id, DateText, TimeText, Teacher, Center, UsualBlock, MessageTemplate, Meeting } from 'kvell/types' */
 /** @import { Change, Fields } from 'c/kvellChangeWords' */
 /** @import { CenterWords } from 'c/kvellWords' */
@@ -239,10 +240,11 @@ export function draftsFor({ before, after, change, today }) {
         for (const teacherId of ids) pairs.set(`${teacherId}|${t.date}`, { teacherId, date: t.date });
     }
     /** @type {MessageSave[]} */
-    const out = [];
+    const out = timeOffDrafts(before, after, change);
     // MSG-49: a message the admin wrote is never Kvell's to change, nor counted as one sent about a change.
-    // MSG-501: a note about who is in their room is its own message, apart from the one about their own day.
-    const messages = (after.messages ?? []).filter((m) => m.kind !== 'written' && m.kind !== 'room');
+    // MSG-501: a note about who is in their room is its own message, apart from the one about their own day;
+    // and one about time off (MSG-66) is about the request, not the day.
+    const messages = (after.messages ?? []).filter((m) => m.kind !== 'written' && m.kind !== 'room' && m.kind !== 'timeOff');
     for (const { teacherId, date } of [...pairs.values()].sort((a, b) => (a.date + a.teacherId).localeCompare(b.date + b.teacherId))) {
         const teacher = (after.teachers ?? []).find((t) => t.id === teacherId);
         if (!teacher) continue;
@@ -486,6 +488,60 @@ function fromTo(start, end) {
     return `from ${same ? a.slice(0, -3) : a} to ${b}`;
 }
 
+/** A request's statuses that are a decision the teacher may be told of (MSG-66). */
+const DECIDED = ['accepted', 'notApproved'];
+
+/**
+ * MSG-66 (D199): with the center's "Telling the teacher" on, a request this change accepted or marked not
+ * approved, as the records after it say, drafts one message to its teacher, dated its first day: "Your time
+ * off on Wed, Dec 9 is approved." Its dates, and its times for part of a day; not approved adds "Please talk
+ * to {Center contact}." Only a request whose teacher is known, and only once: one already decided drafts
+ * nothing, nor does a decision refused. A decision taken back (Undo) sets aside the unsent message it drafted.
+ * It waits in To send (D30); later changes to the day never touch it, as with one the admin wrote.
+ * @param {Records} before
+ * @param {Records} after
+ * @param {Change | null | undefined} change
+ * @returns {MessageSave[]}
+ */
+export function timeOffDrafts(before, after, change) {
+    if (!change) return [];
+    const saves = change.type === 'saveRecords' ? change.changes ?? [] : [change];
+    /** @type {MessageSave[]} */
+    const out = [];
+    for (const c of saves) {
+        if (c.type !== 'saveRecord' || c.kind !== 'request') continue;
+        const id = c.record?.id;
+        const was = (before.requests ?? []).find((r) => r.id === id);
+        const now = (after.requests ?? []).find((r) => r.id === id);
+        if (!was || !now) continue;
+        const decidedBefore = DECIDED.includes(/** @type {string} */ (was.status));
+        const decidedNow = DECIDED.includes(/** @type {string} */ (now.status));
+        if (decidedBefore && !decidedNow) {
+            // Taken back: its unsent message goes (kept, as every message set aside is, MSG-6).
+            for (const m of after.messages ?? []) {
+                if (m.kind === 'timeOff' && m.teacherId === was.teacherId && m.date === was.startDate && (m.status === 'draft' || m.status === 'failed')) out.push(message({ id: m.id, status: 'discarded' }));
+            }
+            continue;
+        }
+        if (decidedBefore || !decidedNow || now.status !== c.record?.status || !after.center?.tellTeacher) continue;
+        const teacher = (after.teachers ?? []).find((t) => t.id === now.teacherId);
+        if (!teacher || !now.startDate) continue;
+        const kind = now.status === 'accepted' ? 'approved' : 'notApproved';
+        const values = {
+            ...standardValues(after, teacher, now.startDate),
+            [FIELDS.dates]: `${datesText(now.startDate, now.endDate)}${now.start || now.end ? `, ${timesText(now.start, now.end)}` : ''}`,
+            [FIELDS.contact]: String(after.center?.centerContact ?? '').trim() || 'the office'
+        };
+        const wording = wordingFor(after, kind);
+        const text = fill(wording.body, values);
+        out.push(message({
+            teacherId: teacher.id, date: now.startDate, status: 'draft', kind: 'timeOff', channel: channelFor(teacher, after.center), before: '[]',
+            subject: oneLine(fillLine(wording.subject, values)), body: text, kvellText: text, edited: false, changedSinceEdit: false
+        }));
+    }
+    return out;
+}
+
 /**
  * @param {Record<string, unknown>} record
  * @returns {MessageSave}
@@ -601,11 +657,16 @@ export const FIELDS = Object.freeze({
     changes: 'What changed',
     where: 'Where they are',
     center: 'Center',
-    company: 'Covers in their room'
+    company: 'Covers in their room',
+    dates: 'Dates',
+    contact: 'Center contact'
 });
 
-/** Kvell's own drafts, each kind a wording a center can change (MSG-44): a change, a change after one was sent, and a day back to how it was. */
-export const WORDING_KINDS = Object.freeze(['change', 'update', 'back', 'room']);
+/**
+ * Kvell's own drafts, each kind a wording a center can change (MSG-44): a change, a change after one was sent,
+ * a day back to how it was, a cover in their room, and time off approved or not approved (MSG-66).
+ */
+export const WORDING_KINDS = Object.freeze(['change', 'update', 'back', 'room', 'approved', 'notApproved']);
 
 /** The fill-in fields each kind of wording can use; a center's own message (`own`) adds the fields it defines (MSG-46). */
 export const KIND_FIELDS = Object.freeze({
@@ -613,6 +674,8 @@ export const KIND_FIELDS = Object.freeze({
     update: [FIELDS.firstName, FIELDS.day, FIELDS.changes, FIELDS.where, FIELDS.center],
     back: [FIELDS.firstName, FIELDS.day, FIELDS.center],
     room: [FIELDS.firstName, FIELDS.day, FIELDS.company, FIELDS.center],
+    approved: [FIELDS.firstName, FIELDS.dates, FIELDS.center],
+    notApproved: [FIELDS.firstName, FIELDS.dates, FIELDS.contact, FIELDS.center],
     own: [FIELDS.firstName, FIELDS.day, FIELDS.center]
 });
 
@@ -635,6 +698,15 @@ export const KVELL_WORDING = Object.freeze({
     room: Object.freeze({
         subject: "Who's in your room on {Day}",
         body: "Hi {First name},\n\nThere's a change to who's in your room on {Day}.\n\n{Covers in their room}\n\nThank you,\n{Center}"
+    }),
+    // MSG-66 (D199): told when the center turns on "Telling the teacher".
+    approved: Object.freeze({
+        subject: 'Your time off on {Dates}',
+        body: 'Hi {First name},\n\nYour time off on {Dates} is approved.\n\nThank you,\n{Center}'
+    }),
+    notApproved: Object.freeze({
+        subject: 'Your time off on {Dates}',
+        body: "Hi {First name},\n\nYour time off on {Dates} can't be approved. Please talk to {Center contact}.\n\nThank you,\n{Center}"
     })
 });
 
@@ -681,7 +753,7 @@ export function wordingFor(data, kind) {
     const mine = (data?.messageTemplates ?? [])
         .filter((t) => t.kind === kind && String(t.body ?? '').trim())
         .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
-    // Asked only for a kind of Kvell's drafts: change, update, back or room.
+    // Asked only for a kind of Kvell's drafts: change, update, back, room, approved or notApproved.
     const kvell = /** @type {Record<string, { subject: string, body: string }>} */ (KVELL_WORDING)[kind];
     if (!mine) return { subject: kvell.subject, body: kvell.body, own: false };
     return { id: mine.id, subject: kind === 'back' ? '' : String(mine.subject ?? '').trim() || kvell.subject, body: /** @type {string} */ (mine.body), own: true }; // kept only with its text, above

@@ -23,7 +23,8 @@ export const STATUSES = [
     { key: 'new', label: 'New' },
     { key: 'setAside', label: 'Set aside' },
     { key: 'accepted', label: 'Accepted' },
-    { key: 'replaced', label: 'Replaced' }
+    { key: 'replaced', label: 'Replaced' },
+    { key: 'notApproved', label: 'Not approved' }
 ];
 /**
  * Where a request came from, in words; the teacher form in the center's word for teacher (D48).

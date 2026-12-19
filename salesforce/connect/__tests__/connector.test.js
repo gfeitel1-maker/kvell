@@ -110,7 +110,7 @@ describe('API-5 names and inputs are Kvell\'s exactly, never guessed', () => {
         expect((await call('read_day', { date: 'next week' })).text).toBe('"next week" isn\'t a date Kvell can read. Give it like 2026-12-08, or say today or tomorrow.');
         expect((await call('read_day', { date: '2026-02-30' })).error).toBe(true);
         expect((await call('read_cover_options', { room: 'Infants 3', date: 'today', start: '9', end: '10:00' })).text).toBe('"9" isn\'t a time. Use hours and minutes, like 09:30. (start)');
-        expect((await call('read_time_off', { show: 'old' })).text).toBe('"old" isn\'t one of the lists Kvell keeps. Choose new, set aside, accepted or all.');
+        expect((await call('read_time_off', { show: 'old' })).text).toBe('"old" isn\'t one of the lists Kvell keeps. Choose new, set aside, accepted, not approved or all.');
         expect((await call('remove_cover', { teacher: 'Ana Example', room: 'Infants 3', date: '' })).text).toBe('remove_cover needs date. Nothing was done.');
     });
 });

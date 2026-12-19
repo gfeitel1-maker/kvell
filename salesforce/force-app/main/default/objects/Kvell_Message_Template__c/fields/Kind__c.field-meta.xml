@@ -36,6 +36,16 @@
                 <default>false</default>
                 <label>Own</label>
             </value>
+            <value>
+                <fullName>Approved</fullName>
+                <default>false</default>
+                <label>Approved</label>
+            </value>
+            <value>
+                <fullName>Not approved</fullName>
+                <default>false</default>
+                <label>Not approved</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

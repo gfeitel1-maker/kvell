@@ -19,7 +19,7 @@ import { isDate, fullDate, longDate, addDays, weekdayOf, toMinutes, timeWords } 
 import { KvellAnswer } from './session.js';
 import { NoAnswer } from './salesforce.js';
 
-const STATUS_LABELS = { new: 'New', setAside: 'Set aside', accepted: 'Accepted', replaced: 'Replaced' };
+const STATUS_LABELS = { new: 'New', setAside: 'Set aside', accepted: 'Accepted', replaced: 'Replaced', notApproved: 'Not approved' };
 const SOURCE_LABELS = { email: 'forwarded by email', paste: 'pasted', upload: 'from a file', form: 'the teacher form' };
 
 /** A refusal the connector makes before anything is sent, in plain words. */
@@ -249,11 +249,11 @@ async function readCoverOptions(session, args) {
 }
 
 const whoOf = (r, data) => (r.teacherId ? nameOf(data.teachers, r.teacherId) : r.from?.trim() ? `${r.from.trim()} (no ${word('teacher', data.words)} matched)` : `No ${word('teacher', data.words)} matched`);
-const SHOWS = { new: (r) => isNew(r), 'set aside': (r) => r.status === 'setAside', accepted: (r) => r.status === 'accepted', all: () => true };
+const SHOWS = { new: (r) => isNew(r), 'set aside': (r) => r.status === 'setAside', accepted: (r) => r.status === 'accepted', 'not approved': (r) => r.status === 'notApproved', all: () => true };
 
 async function readTimeOff(session, args) {
     const show = norm(args.show || 'new');
-    if (!SHOWS[show]) throw new Refusal(`"${args.show}" isn't one of the lists Kvell keeps. Choose new, set aside, accepted or all.`);
+    if (!SHOWS[show]) throw new Refusal(`"${args.show}" isn't one of the lists Kvell keeps. Choose new, set aside, accepted, not approved or all.`);
     const data = await session.load();
     const today = session.today();
     const found = (data.requests ?? []).filter(SHOWS[show]).sort((a, b) => String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || compareNames(whoOf(a, data), whoOf(b, data)));
@@ -282,12 +282,12 @@ async function readMessages(session) {
     const drafts = draftsOf(data);
     const lines = [heading(session, session.today()), `${Word('messages', words)} waiting in To send: ${drafts.length}`];
     for (const m of drafts) {
-        const tags = [m.kind === 'update' ? 'Update' : '', m.kind === 'room' ? 'About who is in their room' : '', m.changedSinceEdit ? 'Changed since you edited' : ''].filter(Boolean);
+        const tags = [m.kind === 'update' ? 'Update' : '', m.kind === 'room' ? 'About who is in their room' : '', m.kind === 'timeOff' ? 'About their time off' : '', m.changedSinceEdit ? 'Changed since you edited' : ''].filter(Boolean);
         lines.push('', `- To ${nameOf(data.teachers, m.teacherId)}, ${m.date ? fullDate(m.date) : 'not about one day'}. ${routeOf(m, data).line}.${tags.length ? ` ${tags.join('; ')}.` : ''}`, ...String(m.body ?? '').split('\n').map((l) => `    ${l}`));
     }
     const failed = (data.messages ?? []).filter((m) => m.status === 'failed');
     for (const m of failed) lines.push(`- Didn't go: to ${nameOf(data.teachers, m.teacherId)}, ${m.date ? fullDate(m.date) : 'not about one day'}: ${m.result || 'no reason given'}`);
-    lines.push('', `These are the drafts waiting: those Kvell made when changes moved ${word('teachers', words)}, and any the person wrote themselves; nothing has been sent. Sending is the person's: send_messages asks them first.`);
+    lines.push('', `These are the drafts waiting: those Kvell made when changes moved ${word('teachers', words)} or a time off request was decided, and any the person wrote themselves; nothing has been sent. Sending is the person's: send_messages asks them first.`);
     return { text: lines.join('\n') };
 }
 
@@ -408,10 +408,12 @@ function requestArg(session, args) {
     const teacher = teacherArg(session, args.teacher);
     const first = dateArg(session, args.first_day, true);
     const theirs = (data.requests ?? []).filter((r) => r.teacherId === teacher.id);
-    const found = theirs.filter((r) => r.startDate === first);
+    const all = theirs.filter((r) => r.startDate === first);
+    // LEAVE-81: one asked again after one not approved (or replaced) is the one meant.
+    const found = all.length > 1 ? all.filter((r) => r.status !== 'notApproved' && r.status !== 'replaced') : all;
     if (found.length === 1) return { teacher, request: found[0] };
     const known = theirs.filter((r) => r.startDate).map((r) => `${datesText(r.startDate, r.endDate)} (${STATUS_LABELS[r.status] ?? 'New'})`);
-    if (found.length > 1) throw new Refusal(`${teacher.name.trim()} has more than one ${word('request', data.words)} starting ${shortDate(first)}, so Kvell can't tell which. Open them on Kvell's Time off screen.`);
+    if (found.length > 1 || (all.length > 1 && !found.length)) throw new Refusal(`${teacher.name.trim()} has more than one ${word('request', data.words)} starting ${shortDate(first)}, so Kvell can't tell which. Open them on Kvell's Time off screen.`);
     throw new Refusal(`Kvell has no ${word('request', data.words)} from ${teacher.name.trim()} starting ${shortDate(first)}. Theirs: ${known.length ? known.join('; ') : 'none'}.`);
 }
 
@@ -426,7 +428,7 @@ export function acceptChange(data, request) {
     const name = nameOf(data.teachers, request.teacherId);
     const w = (k) => word(k, data.words);
     if (request.replacesId) throw new Refusal(`This ${w('request')} changes an earlier one. Accept it on Kvell's Time off screen, where it shows what it will remove first.`);
-    if (request.status === 'accepted' || request.status === 'replaced') throw new Refusal(`${name}'s ${w('request')} is already ${STATUS_LABELS[request.status].toLowerCase()}.`);
+    if (request.status === 'accepted' || request.status === 'replaced' || request.status === 'notApproved') throw new Refusal(`${name}'s ${w('request')} is already ${STATUS_LABELS[request.status].toLowerCase()}.`);
     // The plan treats records that don't say which days they cover as covering all of them (the screen's
     // preview); the connector never accepts days it hasn't checked, so it refuses instead.
     if (!data.range?.from || !data.range?.to) throw new Refusal("Kvell couldn't tell which days its records cover, so it can't check this request.");
@@ -454,6 +456,17 @@ async function setAsideRequest(session, args, ctx) {
     }
     const result = await session.save({ type: 'saveRecord', kind: 'request', record: { id: request.id, status: 'setAside' } }, ctx);
     return afterChange(session, result, 'Set aside. Find it under Set aside on Kvell\'s Time off screen.', first);
+}
+
+async function notApproveRequest(session, args, ctx) {
+    const first = dateArg(session, args.first_day, true);
+    const data = await session.load(first);
+    const { teacher, request } = requestArg(session, args);
+    if (!isNew(request) && request.status !== 'setAside') {
+        throw new Refusal(`${teacher.name.trim()}'s ${word('request', data.words)} starting ${shortDate(first)} is ${(STATUS_LABELS[request.status] ?? 'New').toLowerCase()}, so it isn't marked not approved.`);
+    }
+    const result = await session.save({ type: 'saveRecord', kind: 'request', record: { id: request.id, status: 'notApproved' } }, ctx);
+    return afterChange(session, result, 'Marked not approved. Find it under Done on Kvell\'s Time off screen.', first);
 }
 
 /** "Email 2 messages", as To send's one main button: only the drafts that can go by email (MSG-15). */
@@ -536,11 +549,15 @@ const ACTIONS = [
     },
     {
         name: 'accept_request', title: 'Accept a time off request', change: true, params: { teacher: TEACHER, first_day: FIRST_DAY }, required: ['teacher', 'first_day'], run: acceptRequest,
-        description: 'Accepts a time off request as Time off\'s Accept does: one absence for each open day not already recorded, and the request marked accepted and checked. A long one asks the person first. It does not accept a request that changes an earlier one (use Kvell\'s screen), and it sends nothing.'
+        description: 'Accepts a time off request as Time off\'s Accept does: one absence for each open day not already recorded, and the request marked accepted and checked. A long one asks the person first. It does not accept a request that changes an earlier one (use Kvell\'s screen), and it sends nothing; when the center tells the teacher, a message is drafted for To send.'
     },
     {
         name: 'set_aside_request', title: 'Set aside a time off request', change: true, params: { teacher: TEACHER, first_day: FIRST_DAY }, required: ['teacher', 'first_day'], run: setAsideRequest,
         description: 'Sets a new time off request aside, as Time off\'s Set aside does. It changes only the request\'s status. It records no absence and deletes nothing.'
+    },
+    {
+        name: 'not_approve_request', title: 'Mark a time off request not approved', change: true, params: { teacher: TEACHER, first_day: FIRST_DAY }, required: ['teacher', 'first_day'], run: notApproveRequest,
+        description: 'Marks a new or set-aside time off request not approved, as Time off\'s Not approved does. It records no absence and deletes nothing. When the center tells the teacher, a message is drafted for To send; nothing is sent.'
     },
     {
         name: 'send_messages', title: 'Send messages', change: true,

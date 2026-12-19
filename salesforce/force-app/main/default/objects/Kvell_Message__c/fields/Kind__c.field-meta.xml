@@ -31,6 +31,11 @@
                 <default>false</default>
                 <label>Room</label>
             </value>
+            <value>
+                <fullName>Time off</fullName>
+                <default>false</default>
+                <label>Time off</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

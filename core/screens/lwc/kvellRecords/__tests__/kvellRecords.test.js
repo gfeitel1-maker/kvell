@@ -69,6 +69,8 @@ describe('Salesforce records to rules input', () => {
             noticeHours: null,
             formWords: null,
             noteRoomOut: false,
+            centerContact: null,
+            tellTeacher: false,
             weekMarks: [],
             specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, noNewTimeOff: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], fromCalendar: null, roomIds: ['r1'] }]
         });

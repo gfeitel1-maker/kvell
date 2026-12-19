@@ -46,6 +46,7 @@ import {
     relatedAnswer,
     requestDetail,
     setAsideChange,
+    notApprovedChange,
     addView,
     fileProblem,
     textProblem
@@ -1241,6 +1242,16 @@ export default class KvellLeave extends LightningElement {
         if (this.acceptWaiting(this.chosenId)) return;
         // Set aside (and the note's duplicate) is on the request chosen.
         const { record, about } = setAsideChange(/** @type {Id} */ (this.chosenId), /** @type {LeaveRequest} */ (this.chosenRequest).status, duplicate);
+        this.plan = null;
+        this.sendAction({ type: 'saveRecord', kind: 'request', record }, about);
+    }
+
+    /**
+     * Not approved (LEAVE-81): the chosen request is done without an absence; nothing is deleted.
+     */
+    notApproved() {
+        if (this.acceptWaiting(this.chosenId)) return;
+        const { record, about } = notApprovedChange(/** @type {Id} */ (this.chosenId));
         this.plan = null;
         this.sendAction({ type: 'saveRecord', kind: 'request', record }, about);
     }

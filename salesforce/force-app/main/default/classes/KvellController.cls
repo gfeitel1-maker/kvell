@@ -48,7 +48,7 @@ public with sharing class KvellController {
         result.put('centers', [
             SELECT Id, Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c,
                 Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c, Setup_Done__c, Drafts_Off__c, Tell_Room__c, Cycle_Weeks__c, Week_Marks__c,
-                Notice_Needed__c, Form_Words__c, Note_Room_Out__c
+                Notice_Needed__c, Form_Words__c, Note_Room_Out__c, Center_Contact__c, Tell_Teacher__c
             FROM Kvell_Center__c WHERE Id = :here WITH USER_MODE
         ]);
         result.put('ageGroups', [
@@ -131,7 +131,7 @@ public with sharing class KvellController {
                 Start_Time__c, End_Time__c, Checked__c, Replaces__c, Separate__c, CreatedDate
             FROM Kvell_Request__c
             WHERE Center__c = :here AND (Status__c IN ('New', 'Set aside') OR (Start_Date__c >= :fromDate AND Start_Date__c <= :toDate)
-                OR (Status__c = 'Accepted' AND (Start_Date__c > :toDate OR End_Date__c >= :fromDate)))
+                OR (Status__c IN ('Accepted', 'Not approved') AND (Start_Date__c > :toDate OR End_Date__c >= :fromDate)))
             WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 2000
         ];
         // The earlier requests these change, whatever their status or dates, so each change can say

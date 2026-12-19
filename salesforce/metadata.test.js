@@ -288,7 +288,7 @@ describe('Salesforce files', () => {
         const o = objects.find((x) => x.api === 'Kvell_Message_Template__c');
         expect(o.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['Body__c', 'Center__c', 'Fields__c', 'Kind__c', 'Subject__c']);
         const kind = o.fields.find((f) => f.file === 'Kind__c.field-meta.xml').doc;
-        expect([...kind.getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Change', 'Update', 'Back', 'Room', 'Own']);
+        expect([...kind.getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Change', 'Update', 'Back', 'Room', 'Own', 'Approved', 'Not approved']);
         expect(text(kind, 'restricted')).toBe('true');
         expect([text(o.doc, 'sharingModel'), text(o.doc, 'externalSharingModel')]).toEqual(['ControlledByParent', 'ControlledByParent']);
         expect(text(o.fields.find((f) => f.file === 'Body__c.field-meta.xml').doc, 'type')).toBe('LongTextArea');
@@ -299,7 +299,7 @@ describe('Salesforce files', () => {
         expect(text(message.fields.find((f) => f.file === 'Date__c.field-meta.xml').doc, 'required')).toBe('false');
         const kinds = [...message.fields.find((f) => f.file === 'Kind__c.field-meta.xml').doc.getElementsByTagName('value')].map((v) => text(v, 'fullName'));
         // MSG-501: a room message is its own kind, apart from the teacher's own day's.
-        expect(kinds).toEqual(['New', 'Update', 'Written', 'Room']);
+        expect(kinds).toEqual(['New', 'Update', 'Written', 'Room', 'Time off']);
     });
 
     test('SETUP-150 a special day keeps the mark of the school-calendar event it came from: a text field the admin may write, read with the records and kept in a Kvell file', () => {
@@ -430,10 +430,28 @@ describe('Salesforce files', () => {
             expect([f, ...['readable', 'editable'].map((k) => text(perms, k))]).toEqual([f, 'true', 'true']);
         }
         const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
-        expect(apex('KvellController')).toMatch(/Notice_Needed__c, Form_Words__c, Note_Room_Out__c\s+FROM Kvell_Center__c/);
+        expect(apex('KvellController')).toMatch(/Notice_Needed__c, Form_Words__c, Note_Room_Out__c[^;]*FROM Kvell_Center__c/);
         expect(apex('KvellController')).toMatch(/No_New_Time_Off__c[^;]*FROM Kvell_Special_Day__c/);
         expect(apex('KvellFile')).toMatch(/'Kvell_Center__c', '[^']*Notice_Needed__c, Form_Words__c, Note_Room_Out__c/);
         expect(apex('KvellFile')).toMatch(/'Kvell_Special_Day__c', '[^']*No_New_Time_Off__c/);
+    });
+
+    test('DATA-54 D199 the center holds telling the teacher and its contact; a request may be Not approved, a message about time off, a wording either', () => {
+        const field = (api, file) => objects.find((o) => o.api === api).fields.find((x) => x.file === `${file}.field-meta.xml`).doc;
+        expect(['type', 'length', 'required'].map((k) => text(field('Kvell_Center__c', 'Center_Contact__c'), k))).toEqual(['Text', '255', 'false']);
+        expect(['type', 'defaultValue'].map((k) => text(field('Kvell_Center__c', 'Tell_Teacher__c'), k))).toEqual(['Checkbox', 'false']);
+        const values = (api, file) => [...field(api, file).getElementsByTagName('value')].map((v) => text(v, 'fullName'));
+        expect(values('Kvell_Request__c', 'Status__c')).toEqual(['New', 'Accepted', 'Set aside', 'Replaced', 'Not approved']);
+        expect(values('Kvell_Message__c', 'Kind__c')).toContain('Time off');
+        for (const f of ['Kvell_Center__c.Center_Contact__c', 'Kvell_Center__c.Tell_Teacher__c']) {
+            const perms = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === f);
+            expect([f, ...['readable', 'editable'].map((k) => text(perms, k))]).toEqual([f, 'true', 'true']);
+        }
+        const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
+        expect(apex('KvellController')).toMatch(/Center_Contact__c, Tell_Teacher__c[^;]*FROM Kvell_Center__c/);
+        // Done requests are read while they matter, as accepted ones are, so Time off's Done shows them.
+        expect(apex('KvellController')).toMatch(/Status__c IN \('Accepted', 'Not approved'\)/);
+        expect(apex('KvellFile')).toMatch(/'Kvell_Center__c', '[^']*Center_Contact__c, Tell_Teacher__c/);
     });
 
     test('DATA-52 R45 a meeting has the weeks of the cycle it is in, as a usual block does, read and written', () => {
