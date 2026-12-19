@@ -604,6 +604,10 @@ describe('a teacher\'s details', () => {
         expect($(el, '[data-panel="details"]').textContent).toContain('Past days are kept.');
         // Close only: it saves itself, Cancel only once something isn't saved; nothing that deletes (U7).
         expect($$(el, '[data-panel="details"] .kv-panel-head button, [data-panel="details"] .kv-actions button').map((b) => b.textContent)).toEqual(['Close']);
+        // Nor anywhere in the card's sections (TEACH-660), each opened.
+        for (const head of $$(el, '[data-panel="details"] [data-fold]')) if (head.getAttribute('aria-expanded') === 'false') head.click();
+        await flush();
+        expect($$(el, '[data-panel="details"] button').filter((b) => /delete|remove/i.test(`${b.textContent} ${b.getAttribute('aria-label') ?? ''}`))).toEqual([]);
         await type(el, '[data-field="active"]', false);
         expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'teacher', token: expect.stringMatching(/^teacher-/),
             record: { id: 't-dov', name: 'Dov Test', role: 'lead', qualifiedLead: false, email: null, mobile: null, active: false } }]);

@@ -102,6 +102,34 @@ describe('TEACH-660 the teacher\'s card', () => {
         expect([$(el, '[data-fold="contact"]').getAttribute('aria-expanded'), bodyOf(el, 'contact').hidden]).toEqual(['true', false]);
     });
 
+    test('TEACH-660 a section held open by an error ignores its heading, so fixing the error never snaps it shut', async () => {
+        const el = render();
+        await choose(el, 't-ana');
+        await click(el, '[data-fold="contact"]');
+        const email = $(el, '[data-field="email"]');
+        email.value = 'not an address';
+        email.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        await click(el, '[data-fold="contact"]');
+        email.value = 'ana@example.invalid';
+        email.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect([email.getAttribute('aria-invalid'), $(el, '[data-fold="contact"]').getAttribute('aria-expanded'), bodyOf(el, 'contact').hidden]).toEqual(['false', 'true', false]);
+        // Closed by the admin's own click once nothing holds it.
+        await click(el, '[data-fold="contact"]');
+        expect(bodyOf(el, 'contact').hidden).toBe(true);
+    });
+
+    test('TEACH-660 their usual schedule held open by a block\'s form ignores its heading; closing the form leaves it open, focus on Change', async () => {
+        const el = render();
+        await choose(el, 't-ben');
+        await click(el, '[data-block="b2"] [data-action="change"]');
+        await click(el, '[data-fold="week"]');
+        await click(el, '[data-action="close-block"]');
+        const change = $(el, '[data-block="b2"] [data-action="change"]');
+        expect([$(el, '[data-fold="week"]').getAttribute('aria-expanded'), bodyOf(el, 'week').hidden, el.shadowRoot.activeElement]).toEqual(['true', false, change]);
+    });
+
     test('TEACH-660 their usual schedule stays open while a block\'s form is open in it', async () => {
         const el = render();
         await choose(el, 't-ben');

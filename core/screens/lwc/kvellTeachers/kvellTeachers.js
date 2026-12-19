@@ -931,13 +931,16 @@ export default class KvellTeachers extends LightningElement {
     }
 
     /**
-     * TEACH-660 (D211): one of the card's sections (their week, Contact, Role) opened or closed.
+     * TEACH-660 (D211): one of the card's sections (their week, Contact, Role) opened or closed. While a
+     * section is held open (a block's form in it, a field's error, a new teacher), its heading does nothing,
+     * so nothing is stored to close it later under the admin's hands.
      * @param {{ currentTarget: { dataset: { fold: 'week' | 'contact' | 'role' } } }} event a section's heading (data-fold)
      */
     toggleFold(event) {
         const { fold } = event.currentTarget.dataset;
-        const open = this.view.folds?.[fold]?.open;
-        this.update({ folds: { ...this.state.folds, [fold]: !open } });
+        const shown = this.view.folds?.[fold];
+        if (!shown || shown.held) return;
+        this.update({ folds: { ...this.state.folds, [fold]: !shown.open } });
     }
 
     /** TEACH-661: their week, shown as one row while every day is the same, shown day by day to change one. */
@@ -1863,12 +1866,12 @@ function foldsView(state) {
     if (!st) return null;
     const isNew = !st.ed.draft.id;
     const errors = /** @type {{ email?: string, mobile?: string, name?: string, role?: string }} */ (st.errors ?? {});
-    /** @type {(key: string, open: boolean) => { open: boolean, hidden: boolean, expanded: string }} */
-    const one = (key, open) => ({ open, hidden: !open, expanded: String(open) });
+    /** @type {(chosen: boolean, held: boolean) => { open: boolean, held: boolean, hidden: boolean, expanded: string }} */
+    const one = (chosen, held) => ({ open: chosen || held, held, hidden: !(chosen || held), expanded: String(chosen || held) });
     return {
-        week: one('week', state.folds.week || Boolean(state.block)),
-        contact: one('contact', state.folds.contact || isNew || Boolean(errors.email || errors.mobile)),
-        role: one('role', state.folds.role || isNew || Boolean(errors.name || errors.role))
+        week: one(state.folds.week, Boolean(state.block)),
+        contact: one(state.folds.contact, isNew || Boolean(errors.email || errors.mobile)),
+        role: one(state.folds.role, isNew || Boolean(errors.name || errors.role))
     };
 }
 
