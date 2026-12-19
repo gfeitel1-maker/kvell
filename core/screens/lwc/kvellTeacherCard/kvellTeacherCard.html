@@ -23,7 +23,7 @@
                         <p class="kv-label">{view.glance.label}</p>
                         <ul class="kv-lines glance">
                             <template for:each={view.glance.days} for:item="d">
-                                <li key={d.key} data-glance-day={d.date}><span class="kv-row-what"><b>{d.name}</b><span>{d.text}</span></span></li>
+                                <li key={d.key} data-glance-day={d.date}><span class="kv-row-what"><b class="kv-part day-name">{d.name}</b><span>{d.text}</span></span></li>
                             </template>
                         </ul>
                     </template>

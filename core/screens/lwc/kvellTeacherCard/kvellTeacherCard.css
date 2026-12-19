@@ -80,7 +80,8 @@
     margin: 0;
 }
 
-/* A day's name is the shared small bold part name (kv-part); the day's own gap spaces it. */
+/* A day's name, in Schedule and in Week, is the shared small bold part name (kv-part), smaller than the
+   section titles (D224); the day's own gap spaces it. */
 .day-name {
     margin: 0;
 }
