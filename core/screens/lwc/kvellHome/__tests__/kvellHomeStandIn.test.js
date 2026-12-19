@@ -43,10 +43,10 @@ describe('SHOW-161 a stand-in on Today', () => {
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '07:00', end: '18:00', standsInFor: 't-ben' }]
         });
         const el = mount('c-kvell-home', KvellHome, { data, today: MONDAY });
-        expect(mark(el, 't-ben').getAttribute('aria-label')).toBe('Ben Sample, absent 7:00 AM to 6:00 PM; Cara Float in their place');
+        expect(mark(el, 't-ben').getAttribute('aria-label')).toBe('Ben Sample, absent Mon, Dec 7: 7:00 AM to 6:00 PM; Cara Float in their place');
         mark(el, 't-ben').click();
         await flush();
-        expect(pop(el).querySelector('.popup-sub').textContent).toBe('7:00 AM to 6:00 PM; Cara Float in their place');
+        expect(pop(el).querySelector('.popup-sub').textContent).toBe('Mon, Dec 7: 7:00 AM to 6:00 PM; Cara Float in their place');
         expect(standIn(el)).not.toBeNull();
     });
 

@@ -19,10 +19,16 @@ import { word, Word } from 'c/kvellWords';
  * @typedef {{ data?: Records | null, target: Target, words: Words }} TitleFrom
  * @typedef {{ key: string, label?: string | ((words: Words) => string), group?: number, within?: string, component?: string, takes: string[], editor?: string, title?: (from: TitleFrom) => string }} Screen
  */
+/**
+ * The start page's name (D214, SHOW-645; "Today" before it): in the list of screens, its heading and
+ * what a screen reader is told. Written once, here, so another word is one change.
+ */
+export const START_PAGE = 'This week';
+
 /** @type {Screen[]} */
 export const SCREENS = [
-    // D208: daily work first (Today, Coverage, Calendar, Time off, To send), then the center's own setup under GROUP_LABELS[2].
-    { key: 'home', label: 'Today', group: 1, takes: [] },
+    // D208: daily work first (the start page, Coverage, Calendar, Time off, To send), then the center's own setup under GROUP_LABELS[2].
+    { key: 'home', label: START_PAGE, group: 1, takes: [] },
     { key: 'day', label: 'Coverage', group: 1, takes: [] },
     { key: 'calendar', label: 'Calendar', group: 1, takes: [] },
     // Today's "Record an absence" sends recordAbsence (SHOW-92), a teacher's week teacherId (LEAVE-23).
