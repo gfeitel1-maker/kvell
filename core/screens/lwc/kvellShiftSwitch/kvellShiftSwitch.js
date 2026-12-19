@@ -235,6 +235,11 @@ export default class KvellShiftSwitch extends LightningElement {
         }));
     }
 
+    /** Whether any switch was made that day: the lines are one group, named, beside "Switch hours". */
+    get hasSwitches() {
+        return this.switches.length > 0;
+    }
+
     get people() {
         return switchable(this.data, this.date);
     }

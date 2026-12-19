@@ -58,6 +58,7 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         expect($(el, '[data-switch-field="who"]')).toBe(el.shadowRoot.activeElement);
         expect([...$(el, 'select[data-row="0"]').options].map((o) => o.textContent)).toEqual(['Choose someone', 'Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
         expect($(el, 'select[data-row="2"]').options[0].textContent).toBe('No one');
+        expect($(el, '.switches')).toBeNull(); // no switch made that day: no group
     });
 
     test('SHOW-297 two people chosen: each starts with the other\'s usual hours; Save sends one change for both, sharing a key', async () => {
@@ -203,6 +204,9 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         const el = render(center(made));
         const saved = listen(el, 'save');
         expect($(el, '.switch-made span').textContent).toBe('Hours switched for this day: Ana Example 10:00 AM to 6:00 PM and Dov Test 7:00 AM to 3:00 PM.');
+        // SHOW-620: on the day line the switches made are one group, named.
+        const group = $(el, '.switches');
+        expect([group.getAttribute('role'), group.getAttribute('aria-label'), group.contains($(el, '.switch-made'))]).toEqual(['group', 'Shift switches this day', true]);
         const back = $(el, '[data-action="switch-back"]');
         expect(back.getAttribute('aria-label')).toBe('Put back the hours of Ana Example and Dov Test');
         back.click();

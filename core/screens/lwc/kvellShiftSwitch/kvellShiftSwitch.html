@@ -5,12 +5,14 @@
         <div class="switch-head" data-shift-switch>
             <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="switch-hours" aria-haspopup="dialog" aria-expanded={open} onclick={openForm}>Switch hours</button>
         </div>
-        <template for:each={switches} for:item="s">
-            <p key={s.key} class="switch-made" data-switch={s.key}>
-                <span>{s.line}</span>
-                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="switch-back" data-key={s.key} aria-label={s.backLabel} disabled={sending} onclick={putBack}>Put back</button>
-            </p>
-        </template>
+        <div lwc:if={hasSwitches} class="switches" role="group" aria-label="Shift switches this day">
+            <template for:each={switches} for:item="s">
+                <p key={s.key} class="switch-made" data-switch={s.key}>
+                    <span>{s.line}</span>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="switch-back" data-key={s.key} aria-label={s.backLabel} disabled={sending} onclick={putBack}>Put back</button>
+                </p>
+            </template>
+        </div>
         <!-- D209 (SHOW-622): the form opens as a pop-up over the board, as a room's does (D187), so the board never moves. -->
         <template lwc:if={open}>
             <div class="scrim" data-action="switch-scrim" onclick={cancel}></div>

@@ -20,6 +20,15 @@
     min-width: 0;
 }
 
+/* The switches made that day, one named group on the line; each line wraps on its own. */
+.switches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--kv-space-4);
+    min-width: 0;
+}
+
 /* Said as quietly as the day's notice beside it. */
 .switch-made {
     font-size: var(--kv-text-sm);
