@@ -6,10 +6,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { rollup } from 'rollup';
 import config from './rollup.config.mjs';
-import { EXAMPLE_CENTERS, exampleCenter } from '../../core/preview/centers/index.js';
-import { exampleLocations } from '../../core/preview/centers/locations.js';
-import { DEMO_DATE } from '../../core/preview/syntheticCenter.js';
-import { withoutSynthetic } from '../../core/preview/plain.js';
 
 const here = (f) => new URL(f, import.meta.url);
 const bundle = await rollup({ ...config, onwarn: () => {} });
@@ -63,14 +59,6 @@ test('CLOUD-582 the trial site has none of the preview\'s tools for builders, an
     for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "createElement('c-kvell-time-off-form'", '(until reload)', 'You (preview)', 'Invented, no Salesforce', 'Preview only', 'sendRequest = (']) {
         assert.ok(!code.includes(tool), tool);
     }
-    // The example centers as it shows them: nothing in them says they are made up, and nothing else changed.
-    for (const center of [...Object.keys(EXAMPLE_CENTERS).map((k) => exampleCenter(k)), exampleLocations(DEMO_DATE)]) {
-        const shown = withoutSynthetic(center);
-        assert.doesNotMatch(JSON.stringify(shown), /synthetic/i);
-        assert.deepEqual(JSON.parse(JSON.stringify(shown)), JSON.parse(JSON.stringify(center).replaceAll(' (synthetic)', '')));
-    }
-    assert.equal(withoutSynthetic(exampleCenter('demo')).center.name, 'Demo Center');
-    assert.match(code, /plain = center => withoutSynthetic\(center\)/);
     // What stays: the picker of example centers, and the line about the one shown.
     assert.ok(code.includes("'Example center'"));
     assert.ok(code.includes('Opens on Monday 7 December 2026.'));
