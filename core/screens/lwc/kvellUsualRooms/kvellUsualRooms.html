@@ -2,11 +2,11 @@
     <section lwc:if={hasData} class="kv-card kv-surface board-card" aria-labelledby="board-title" onkeydown={boardKey}>
         <div class="kv-list-head board-head">
             <h2 class="kv-title board-title" id="board-title" tabindex="-1">{title}</h2>
-            <!-- ROOMS-703: the counts are for one usual day; the day is chosen here. -->
+            <!-- ROOMS-703, ROOMS-717 (D215): the counts are for every day or one usual day, chosen here as day marks, filled when chosen. -->
             <div class="board-days" role="group" aria-label="Counts on">
                 <span class="kv-label">Counts on</span>
                 <template for:each={dayChoices} for:item="d">
-                    <button key={d.key} type="button" class="kv-chip kv-focus" data-day={d.day} aria-pressed={d.pressed} aria-label={d.label} onclick={chooseDay}>{d.short}</button>
+                    <button key={d.key} type="button" class={d.className} data-day={d.day} aria-pressed={d.pressed} aria-label={d.label} onclick={chooseDay}>{d.short}</button>
                 </template>
             </div>
         </div>
@@ -25,23 +25,15 @@
             </div>
             <c-kvell-date-field data-field="from" label="Starts on" hint="The old room keeps the days before it" value={ask.from} today={today} min={today}
                 onchange={chooseFrom}></c-kvell-date-field>
-            <div lwc:if={askManyDays} class="kv-choices" role="radiogroup" aria-label="Which days">
-                <label class="kv-check">
-                    <input type="radio" class="kv-focus" name="move-days" value="all" checked={askAll} onchange={chooseSome} />
-                    <span>{everyDayLabel}</span>
-                </label>
-                <label class="kv-check">
-                    <input type="radio" class="kv-focus" name="move-days" value="some" checked={askSome} onchange={chooseSome} />
-                    <span>Only some</span>
-                </label>
-                <template lwc:if={askSome}>
-                    <template for:each={dayTicks} for:item="t">
-                        <label key={t.key} class="kv-check">
-                            <input type="checkbox" class="kv-focus" data-day={t.day} checked={t.checked} onchange={tickDay} />
-                            <span>{t.label}</span>
-                        </label>
+            <!-- ROOMS-704, ROOMS-717 (D215): the card's days, all filled to start; an unfilled day stays where it was. -->
+            <div lwc:if={askManyDays} class="ask-days">
+                <span class="kv-label" id="move-days">Days</span>
+                <div class="day-marks" role="group" aria-labelledby="move-days">
+                    <template for:each={dayMarks} for:item="m">
+                        <button key={m.key} type="button" class={m.className} data-day={m.day} aria-pressed={m.pressed} aria-label={m.label} onclick={toggleDay}>{m.short}</button>
                     </template>
-                </template>
+                </div>
+                <div class="ask-live" aria-live="polite"><p lwc:if={daysText} class={daysClass} data-ask="days">{daysText}</p></div>
             </div>
             <p lwc:if={noDaysText} class="kv-label">{noDaysText}</p>
             <div class="ask-live" aria-live="polite"><p lwc:if={askCounts} class="kv-label" data-ask="counts">{askCounts}</p></div>
@@ -89,6 +81,7 @@
                                             <span class={col.dotsClass} aria-hidden="true">
                                                 <template for:each={col.dots} for:item="dot"><span key={dot.key} class={dot.className}></span></template>
                                             </span>
+                                            <span lwc:if={col.shortLine} class="short-line kv-warning" aria-hidden="true">{col.shortLine}</span>
                                         </button>
                                         <p lwc:if={col.would} class="would kv-label">{col.would}</p>
                                         <ul class="cards">

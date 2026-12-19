@@ -1,7 +1,8 @@
 <template>
     <!-- D112: the school's calendar, dropped in. The whole card takes a file; the box shows what it is
          (the kinds of file are in the picker and the button's description), small once a calendar is in,
-         and the list read takes its place. -->
+         and the list read takes its place. D217: the box sits in the right column's action card, and the
+         Calendar moves the part to the top of the middle while a list is shown. -->
     <section class={importClass} aria-label="The school's calendar" ondragenter={dragEnter} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop}>
         <span id="drop-about" class="sr">A calendar file (.ics) or a spreadsheet (.xlsx or .csv).</span>
         <input type="file" class="file-input" accept=".ics,.xlsx,.xlsm,.csv,.tsv,text/calendar,text/csv" tabindex="-1" aria-hidden="true" onchange={fileChosen} />
