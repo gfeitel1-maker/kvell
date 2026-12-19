@@ -35,7 +35,7 @@ export function mount(tag, is, props = {}) {
 }
 
 /**
- * Kvell opens on Coverage (SHOW-240): a test that starts on Today goes there first, as the admin
+ * Kvell opens on Today (SHOW-638): a test that starts on Today chooses it again, as the admin
  * does from the list of screens.
  */
 export async function openToday(el) {

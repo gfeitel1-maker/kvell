@@ -2,7 +2,7 @@
 
 /*
  * D151, SHOW-149: the heading card at the top of a screen's right column: the title, the day under it,
- * the location, on Today the day at a glance, then the search; the saved line under the card (D194).
+ * the location, then the search; the saved line under the card (D194).
  * It sits over the cards under it, so the search's matches and the list of locations open over them.
  */
 :host {
@@ -37,7 +37,7 @@
     flex: none;
 }
 
-/* In the card the location and the search each take a line of their own, the location before the day at a glance. */
+/* In the card the location and the search each take a line of their own. */
 .end {
     display: contents;
 }
@@ -192,11 +192,6 @@
 
 .location-choice.kv-selected {
     background-color: var(--kv-blue-50);
-}
-
-/* The quiet line under a glance link says what it counts. */
-.sub {
-    line-height: var(--kv-leading-tight);
 }
 
 .search {

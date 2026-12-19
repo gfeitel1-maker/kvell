@@ -28,7 +28,7 @@ saved anywhere; the preview forgets every change on reload.
    PORT=5310 DEBUG_PORT=9335 node skills/test/morning-test/morning.mjs .shots/morning/link-1440 1440 900
    ```
    - `CENTERS=demo,small` runs some centers only (default: demo, small, split, large, messy).
-   - `ROUTE=today` goes from Time off to Today's list instead of the link Time off offers after Save.
+   - `ROUTE=today` goes from Time off to Today's striped room squares instead of the link Time off offers after Save.
    - `AX=1` also writes, per screenshot, what a screen reader is told and anything cut off; a line
      `CUT OFF on …` is a defect.
    - Run it again at `1024 768`: narrower windows change the panels.

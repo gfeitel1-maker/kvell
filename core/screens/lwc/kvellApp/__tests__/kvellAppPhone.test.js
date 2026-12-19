@@ -18,7 +18,7 @@ async function render(data = busy()) {
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
-    // Kvell opens on Coverage (SHOW-240); these start on Today.
+    // Kvell opens on Today (SHOW-638); these choose it again, as from the list of screens.
     el.shadowRoot.querySelector('c-kvell-nav')?.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
     await Promise.resolve();
     el.shadowRoot.activeElement?.blur(); // as Kvell opens, focus on the page itself
@@ -227,7 +227,7 @@ describe('Today\'s room pop-up on a phone', () => {
         expect(said()).toBe('offers It\'s fine');
     });
 
-    test('SHOW-70 SHOW-88 a room under chosen on Today opens the room\'s pop-up as a full-screen sheet over Today, everything behind out of reach', async () => {
+    test('SHOW-70 SHOW-88 a short room\'s square chosen on Today opens the room\'s pop-up as a full-screen sheet over Today, everything behind out of reach', async () => {
         mockWidth(true);
         const el = await render();
         await flush();
@@ -244,7 +244,7 @@ describe('Today\'s room pop-up on a phone', () => {
         panel.dispatchEvent(new CustomEvent('close'));
         await flush();
         const home = q(el, 'c-kvell-home');
-        expect([q(el, 'c-kvell-room-popup'), q(el, '.main').inert, home.shadowRoot.activeElement]).toEqual([null, false, home.shadowRoot.querySelector('[data-action="assign"][data-room-id="r-tod"]')]);
+        expect([q(el, 'c-kvell-room-popup'), q(el, '.main').inert, home.shadowRoot.activeElement]).toEqual([null, false, home.shadowRoot.querySelector('.square[data-room-id="r-tod"]')]);
     });
 
     test('SHOW-70 choosing a teacher saves the cover; Today then says it saved and that a message waits, with the way to To send', async () => {
@@ -295,7 +295,7 @@ describe('Today\'s room pop-up on a phone', () => {
         expect(q(el, '[data-note="cover"]').textContent).toBe('');
     });
 
-    test('SHOW-70 SHOW-17 only on a phone, and only for today: on a wide screen, or for another day, the room\'s pop-up opens over Coverage', async () => {
+    test('SHOW-70 only on a phone, and only for today: on a wide screen, or for another day, the room\'s pop-up opens over Coverage', async () => {
         mockWidth(false);
         const wide = await render();
         await flush();

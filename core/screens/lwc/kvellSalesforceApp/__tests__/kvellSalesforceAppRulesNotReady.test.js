@@ -89,7 +89,7 @@ const said = (el) => {
 };
 
 describe('ACT-1 the first screen waits for the rules, on every platform the frame serves', () => {
-    test('ACT-1 the records arrive before the rules: nothing is drawn from them or throws, and Coverage draws once the rules are ready', async () => {
+    test('ACT-1 the records arrive before the rules: nothing is drawn from them or throws, and Today draws once the rules are ready', async () => {
         const page = freshPage();
         page.loadCenter.mockResolvedValue({ now: SEEN, me: 'u1', records: RECORDS });
         let el;
@@ -107,7 +107,7 @@ describe('ACT-1 the first screen waits for the rules, on every platform the fram
         expect(errors).toEqual([]);
         expect(app(el)).not.toBeNull();
         expect(loading(el)).toBeNull();
-        expect(said(el)).toContain('Print day'); // Coverage, where Kvell opens (SHOW-240)
+        expect(said(el)).toContain("Today's plan"); // Today, where Kvell opens (SHOW-638)
     });
 
     test('ACT-1 the rules arrive before the records: the screens draw at once, with nothing held yet, and then with the records', async () => {
@@ -128,7 +128,7 @@ describe('ACT-1 the first screen waits for the rules, on every platform the fram
         answer({ now: SEEN, me: 'u1', records: RECORDS });
         await settle();
         expect(errors).toEqual([]);
-        expect(said(el)).toContain('Print day'); // Coverage, where Kvell opens (SHOW-240)
+        expect(said(el)).toContain("Today's plan"); // Today, where Kvell opens (SHOW-638)
     });
 
     test('ACT-1 rules that could not be loaded are said, with Try again; tried again, the screens draw', async () => {
@@ -146,7 +146,7 @@ describe('ACT-1 the first screen waits for the rules, on every platform the fram
         await page.rulesReady();
         await settle();
         expect(el.shadowRoot.querySelector('[role="alert"]')).toBeNull();
-        expect(said(el)).toContain('Print day'); // Coverage, where Kvell opens (SHOW-240)
+        expect(said(el)).toContain("Today's plan"); // Today, where Kvell opens (SHOW-638)
         expect(errors).toEqual([]);
     });
 });

@@ -12,8 +12,8 @@ line. This check catches that kind of change. Every picture must match its appro
 
 What it takes is listed in `screens.mjs`:
 
-- Today, and Today with a stand-in list open
-- Today in the split-shift center, with a split-shift teacher's stand-in open: nobody can take their whole day, so one list for each shift (R40)
+- Today, and Today with an absent person's pop-up open, holding the stand-in list
+- Today in the split-shift center, with a split-shift teacher's pop-up open: nobody can take their whole day, so one list for each shift (R40)
 - Coverage's day board and its week
 - Calendar and Rooms
 - Teachers with a person open
@@ -22,7 +22,7 @@ What it takes is listed in `screens.mjs`:
 - The first setup in the empty center: its box, and its four cards after "Start by hand"
 - Coverage with the menu folded to icons, its counts as badges on them (D206), at 1440 only
 
-All of them are taken with the demo center (the split-shift one with the split-shift center, the first setup with the empty one), Today chosen first since Kvell opens on Coverage, at three sizes:
+All of them are taken with the demo center (the split-shift one with the split-shift center, the first setup with the empty one), Today chosen first (Kvell opens on it), at three sizes:
 - 1440 by 900 (a computer);
 - 1280 by 720 (a short laptop);
 - 375 by 812 (a phone).

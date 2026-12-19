@@ -61,18 +61,6 @@ describe('SHOW-149 the heading card: the screen\'s title, its day, the location,
         el.focusLocationButton(); // one location: nothing to focus, nothing breaks
     });
 
-    test('SHOW-146 on Today the day at a glance: a line with a group is a link that leads to it, one without is words', async () => {
-        const el = render({ heading: 'Today', lines: [
-            { key: 'places', text: '29 of 31 fully staffed', sub: 'Rooms and special programs', label: '29 of 31 fully staffed, rooms and special programs', to: 'coverage' },
-            { key: 'covering', text: '0 teachers covering', sub: '' }
-        ] });
-        const link = $(el, '[data-glance="places"]');
-        expect([link.tagName, link.getAttribute('aria-label'), $(el, '.sub').getAttribute('aria-hidden'), $(el, '[data-glance="covering"]').tagName]).toEqual(['BUTTON', '29 of 31 fully staffed, rooms and special programs', 'true', 'SPAN']);
-        const glance = listen(el, 'glance');
-        link.click();
-        expect(glance.mock.calls[0][0].detail).toEqual({ to: 'coverage' });
-    });
-
     test('SHOW-136 with several locations, the one shown and the way to another or to all of them', async () => {
         const el = render({ locations: LOCATIONS, location: 'l1', words: { location: 'site', locations: 'sites' } });
         const button = $(el, '[data-action="location"]');

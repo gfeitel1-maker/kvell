@@ -122,8 +122,8 @@ describe('several locations', () => {
         expect([pickerName(el), app(el).data.center.name, app(el).data.center.openTime]).toEqual(['Maple Example', 'Maple Example', '06:30']);
         expect(app(el).data.teachers.length).toBeGreaterThan(0);
         for (const list of ['rooms', 'teachers', 'usualBlocks']) expect(app(el).data[list].every((r) => r.id.startsWith('maple-'))).toBe(true);
-        // Focus is on the new screen's title, Coverage, where Kvell opens (SHOW-240); the last screen isn't carried over.
-        expect([inApp(el, '.title').textContent, app(el).shadowRoot.activeElement?.className]).toEqual(['Coverage', 'title kv-focus']);
+        // Focus is on the new screen's title, Today, where Kvell opens (SHOW-638); the last screen isn't carried over.
+        expect([inApp(el, '.title').textContent, app(el).shadowRoot.activeElement?.className]).toEqual(['Today', 'title kv-focus']);
     });
 
     test('SHOW-136 one location: no name, no switch, nothing remembered', async () => {
@@ -596,7 +596,7 @@ describe('all locations', () => {
     const line = (el, id) => lines(el).find((b) => b.dataset.id === id);
     const counts = (b) => Object.fromEntries([...b.querySelectorAll('[data-count]')].map((c) => [c.dataset.count, c.textContent]));
 
-    test('SHOW-140 last in the list: a line for each, and choosing one shows it on Coverage; the one shown too', async () => {
+    test('SHOW-140 last in the list: a line for each, and choosing one shows it on Today; the one shown too', async () => {
         const el = await opened();
         await openScreen(el, 'rooms');
         await all(el);
@@ -605,18 +605,18 @@ describe('all locations', () => {
         expect([...inApp(el, 'c-kvell-overview').shadowRoot.querySelectorAll('input, select, textarea')]).toEqual([]);
         line(el, 'birch').click();
         await settle(2);
-        expect([inApp(el, '.title').textContent, pickerName(el)]).toEqual(['Coverage', 'Birch Example']);
+        expect([inApp(el, '.title').textContent, pickerName(el)]).toEqual(['Today', 'Birch Example']);
         await all(el);
         line(el, 'maple').click();
         await settle();
-        expect([inApp(el, '.title').textContent, app(el).data.center.name]).toEqual(['Coverage', 'Maple Example']);
+        expect([inApp(el, '.title').textContent, app(el).data.center.name]).toEqual(['Today', 'Maple Example']);
         await all(el);
         picker(el).click();
         await settle(1);
         expect(inApp(el, '[data-action="all-locations"]').getAttribute('aria-current')).toBe('true');
         choice(el, 'maple').click(); // the one shown, from the list
         await settle(2);
-        expect(inApp(el, '.title').textContent).toBe('Coverage');
+        expect(inApp(el, '.title').textContent).toBe('Today');
     });
 
     test('SHOW-141 each line\'s counts are the ones its own screens show, with no name and no reason', async () => {
@@ -647,10 +647,9 @@ describe('all locations', () => {
             expect([id, parseInt(own.requests, 10)]).toEqual([id, parseInt(badge('leave').replace(', ', '') || '0', 10)]);
             expect([id, own.send]).toEqual([id, (badge('tosend') || ', 0 to send').slice(2)]);
             await openScreen(el, 'home');
-            const home = inApp(el, 'c-kvell-home')?.shadowRoot.textContent ?? '';
-            // Today's Absent today counts them as this line does; with no one out it isn't drawn (SHOW-157).
-            const out = parseInt(own.out, 10);
-            expect([id, out ? home.includes(`Absent today · ${out}`) : !home.includes('Absent today')]).toEqual([id, true]);
+            // Today's marks for who is out count them as this line does (SHOW-632).
+            const marks = inApp(el, 'c-kvell-home').shadowRoot.querySelectorAll('.who').length;
+            expect([id, marks]).toEqual([id, parseInt(own.out, 10)]);
         }
     });
 
