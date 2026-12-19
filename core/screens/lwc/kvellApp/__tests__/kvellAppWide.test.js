@@ -402,6 +402,43 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         expect([center.querySelector('.kv-tag')?.textContent, center.getAttribute('aria-label'), tabs(el)[1].querySelector('.kv-tag')]).toEqual(['Not saved yet', 'The center, Not saved yet', null]);
     });
 
+    test('where the bar has no room they move under it; a wider window, once it has settled and no tab has focus, tries the bar again', async () => {
+        jest.useFakeTimers();
+        let tight = true;
+        const scroll = jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () { return this.tagName === 'C-KVELL-HEADING' && tight ? 900 : 0; });
+        const client = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return this.tagName === 'C-KVELL-HEADING' ? 800 : 0; });
+        try {
+            const el = await opened();
+            await flush();
+            const where = () => [Boolean(q(el, '[slot="start"].kv-tabs')), Boolean(q(el, '.setup-page > .view-bar .kv-tabs'))];
+            expect(where()).toEqual([false, true]);
+            tight = false;
+            const resize = async (width) => {
+                window.innerWidth = width;
+                window.dispatchEvent(new Event('resize'));
+                window.dispatchEvent(new Event('resize'));
+                await flush();
+                expect(where()).toEqual([false, true]); // never on each step of a drag
+                jest.advanceTimersByTime(200);
+                await flush();
+            };
+            // A tab with focus keeps them where they are.
+            q(el, '.view-bar [role="tab"][aria-selected="true"]').focus();
+            await resize(window.innerWidth + 100);
+            expect(where()).toEqual([false, true]);
+            el.shadowRoot.activeElement.blur();
+            // The same width: nothing tried again.
+            await resize(window.innerWidth);
+            expect(where()).toEqual([false, true]);
+            await resize(window.innerWidth + 100);
+            expect(where()).toEqual([true, false]);
+        } finally {
+            scroll.mockRestore();
+            client.mockRestore();
+            jest.useRealTimers();
+        }
+    });
+
     test('at 900px and narrower the tabs sit on the line under the bar, as Coverage\'s views do there', async () => {
         const el = await opened(false);
         expect([Boolean(q(el, '.setup-page > .view-bar > .kv-tabs[role="tablist"]')), q(el, '[slot="start"].kv-tabs')]).toEqual([true, null]);

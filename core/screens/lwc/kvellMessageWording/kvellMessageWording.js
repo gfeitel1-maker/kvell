@@ -73,6 +73,8 @@ const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back t
 export default class KvellMessageWording extends LightningElement {
     /** @type {DateText | undefined} */
     @api today;
+    /** Setup's own status (its message settings saving), said in this one status line with the wording's. */
+    @api outerStatus = '';
     /** The name of the card the lists sit in (Setup's section title). */
     @api label = '';
     /** @type {Records | undefined} */
@@ -100,6 +102,11 @@ export default class KvellMessageWording extends LightningElement {
 
     get status() {
         return this.session.status;
+    }
+
+    /** One status line in Messages: Setup's settings and the wording's saves, each said once. */
+    get statusShown() {
+        return [...new Set([this.outerStatus, this.status].filter(Boolean))].join(' ');
     }
     /** @param {string} value */
     set status(value) {
@@ -277,8 +284,8 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     /**
-     * D227 (SHOW-762): the values the preview fills a text with for an example teacher (the first active
-     * teacher, today; every other name made up), also filling each row's line, so no list shows {Day}.
+     * The values the preview fills a text with for an example teacher (the first active teacher, today;
+     * every other name made up).
      * @returns {Record<string, string>}
      */
     get sampleValues() {
@@ -311,14 +318,13 @@ export default class KvellMessageWording extends LightningElement {
 
     /** Each kind of Kvell's drafts: what it is about, how its text starts, and Changed once the center's own (MSG-44). */
     get kindRows() {
-        const values = this.sampleValues;
         return WORDING_KINDS.map((kind) => {
             const wording = wordingFor(this.records, kind);
             const chosen = this.chosen?.kind === kind;
             return {
                 key: kind,
                 title: KIND_TITLES[kind],
-                line: fillLine(firstLine(wording.body), values),
+                line: firstLine(wording.body),
                 changed: wording.own,
                 pressed: String(chosen),
                 className: `kv-row kv-focus${chosen ? ' kv-selected' : ''}`
@@ -336,14 +342,13 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get ownRows() {
-        const values = this.sampleValues;
         return ownMessages(this.records).map((t) => {
             const chosen = this.chosen?.kind === 'own' && this.chosen.id === t.id;
             const fields = t.fields ?? [];
             return {
                 id: t.id,
                 name: String(t.name ?? '').trim() || '(no name)',
-                line: [fillLine(String(t.subject ?? '').trim() || firstLine(t.body), values), fields.length ? `Fill in: ${fields.join(', ')}` : ''].filter(Boolean).join(' · '),
+                line: [String(t.subject ?? '').trim() || firstLine(t.body), fields.length ? `Fill in: ${fields.join(', ')}` : ''].filter(Boolean).join(' · '),
                 pressed: String(chosen),
                 className: `kv-row kv-focus${chosen ? ' kv-selected' : ''}`
             };

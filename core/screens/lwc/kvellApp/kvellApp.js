@@ -93,6 +93,9 @@ function onThePage() {
     return !document.activeElement || document.activeElement === document.body;
 }
 
+/** D226: how long a window's size must stay put before Setup's tabs are tried in its top bar again. */
+const SETUP_WIDTH_SETTLE = 150;
+
 export default class KvellApp extends LightningElement {
     // target: the navigation fields the screen shown takes (screens.js), e.g. { roomId, ageGroupId } on Rooms.
     /** @type {State} */
@@ -216,9 +219,18 @@ export default class KvellApp extends LightningElement {
         };
         this.narrowQuery?.addEventListener?.('change', this.onNarrow);
         window.addEventListener('afterprint', this.afterPrint);
-        // D226: a window of another size tries Setup's tabs in its top bar again.
+        // D226: a window that has become wider tries Setup's tabs in its top bar again, once it has
+        // settled (not on every step of a drag), and never while one of them has focus (SHOW-760).
+        this.setupWidth = window.innerWidth;
         this.onSetupWidth = () => {
-            this.setupTabsUnder = false;
+            clearTimeout(this.setupWidthTimer);
+            this.setupWidthTimer = setTimeout(() => {
+                const width = window.innerWidth;
+                const wider = width > this.setupWidth;
+                this.setupWidth = width;
+                if (wider && this.setupTabsUnder && !this.setupTabFocused()) this.setupTabsUnder = false;
+                else if (!wider) this.fitSetupTabs();
+            }, SETUP_WIDTH_SETTLE);
         };
         window.addEventListener('resize', this.onSetupWidth);
         // ACT-2: the day shown planned again once the rules are back after a stop (heldDay said so meanwhile).
@@ -238,6 +250,7 @@ export default class KvellApp extends LightningElement {
         window.removeEventListener('pointerdown', /** @type {() => void} */ (this.onPress));
         window.removeEventListener('afterprint', this.afterPrint);
         window.removeEventListener('resize', /** @type {() => void} */ (this.onSetupWidth));
+        clearTimeout(this.setupWidthTimer);
         this.phoneQuery?.removeEventListener?.('change', /** @type {(event: MediaQueryListEvent) => void} */ (this.onPhone));
         this.narrowQuery?.removeEventListener?.('change', /** @type {(event: MediaQueryListEvent) => void} */ (this.onNarrow));
     }
@@ -1003,12 +1016,23 @@ export default class KvellApp extends LightningElement {
     setupTabsUnder = false;
     /** @type {(() => void) | undefined} */
     onSetupWidth;
+    /** @type {number | undefined} */
+    setupWidthTimer;
+    setupWidth = 0;
 
     /** @param {CustomEvent<{ sections: KvellApp['setupSections'] }>} event Setup's `sections` */
     takeSetupSections(event) {
-        const names = (/** @type {KvellApp['setupSections']} */ list) => list.map((s) => `${s.short || s.label}|${s.unsaved}`).join();
-        if (names(event.detail.sections) !== names(this.setupSections)) this.setupTabsUnder = false;
+        // Only tabs grown shorter (a "Not saved yet" gone, a shorter word) may fit the bar again; they are
+        // tried there then, unless one of them has focus. Longer ones are measured as drawn (fitSetupTabs).
+        const size = (/** @type {KvellApp['setupSections']} */ list) => list.reduce((n, s) => n + (s.short || s.label).length + s.unsaved.length, 0);
+        if (this.setupTabsUnder && size(event.detail.sections) < size(this.setupSections) && !this.setupTabFocused()) this.setupTabsUnder = false;
         this.setupSections = event.detail.sections;
+    }
+
+    /** One of Setup's tabs has focus: they stay where they are, so focus is never lost. */
+    setupTabFocused() {
+        // The template is this component's shadow root (the cast).
+        return /** @type {ShadowRoot} */ (this.template).activeElement?.matches?.('[role="tab"][data-section]') ?? false;
     }
 
     get setupTabsInBar() {

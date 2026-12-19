@@ -5,11 +5,11 @@
         <c-kvell-history lwc:if={isHistory} class="history kv-main" data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
 
         <!-- D116, D226: Messages: the section's settings in the wording's card, a message's wording opened in the side panel beside it. -->
-        <c-kvell-message-wording lwc:if={isChannels} class="wording kv-main" label={channelsTitle} data={data} today={today} saved={saved} onsave={passImportSave}>
+        <c-kvell-message-wording lwc:if={isChannels} class="wording kv-main" label={channelsTitle} data={data} today={today} saved={saved} outer-status={status} onsave={passImportSave}>
             <div class="channels-form" onkeydown={sectionKey}>
                 <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>{channelsTitle}</h2></div>
                 <p lwc:if={hasErrors} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>
-                <p class="kv-label kv-status status" role="status">{status}</p>
+                <!-- Its status is said in the wording's one status line, under these settings. -->
                 <p class="kv-label intro">{channelsNote}</p>
                 <fieldset class="kv-fieldset" aria-describedby={channelsDescribed}>
                     <legend>Ways to send (required)</legend>
@@ -63,7 +63,7 @@
                 <button lwc:if={isSpecial} class={addSpecialClass} onclick={addSpecial}>Add special day</button>
             </div>
             <p lwc:if={summaryHere} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>
-            <p class="kv-label kv-status status" role="status">{statusHere}</p>
+            <p lwc:if={formStatus} class="kv-label kv-status status" role="status">{status}</p>
             <p lwc:if={errors.center} class="kv-error focus-error" tabindex="-1">{errors.center}</p>
 
             <template lwc:if={isCenter}>
@@ -351,7 +351,7 @@
                         <button class="kv-button kv-button_text kv-focus" data-key={chosenReasonRow.key} data-remove-reason={chosenReasonRow.key} aria-label={chosenReasonRow.removeLabel} onclick={askRemoveReason}>Remove</button>
                     </div>
                 </section>
-                <section lwc:if={editing} class="kv-card kv-surface kv-panel-card" data-panel="special" aria-label="Special day">
+                <section lwc:if={specialOpen} class="kv-card kv-surface kv-panel-card" data-panel="special" aria-label="Special day">
                     <c-kvell-special-day-editor draft={specialDraft} errors={specialErrors} held={specialHeld} data={data} words={words} today={today}
                         ondraftchange={editDraft} onfinish={finishSpecialEvent} oncancel={cancelSpecial} onclose={closeSpecial}></c-kvell-special-day-editor>
                 </section>

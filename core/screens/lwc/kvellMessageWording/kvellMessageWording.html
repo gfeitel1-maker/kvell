@@ -4,7 +4,7 @@
     <div lwc:if={hasData} class={rootClass}>
         <section class="kv-main kv-card kv-surface lists" aria-label={label}>
         <slot></slot>
-        <p class="kv-status kv-label" role="status">{status}</p>
+        <p class="kv-status kv-label" role="status">{statusShown}</p>
 
         <section class="wording-part" data-list="kinds" aria-labelledby="kinds-title">
             <div class="kv-group-head"><h3 class="kv-title" id="kinds-title">{wordingTitle}</h3></div>

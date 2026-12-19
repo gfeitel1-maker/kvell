@@ -22,7 +22,7 @@ function render(data = center()) {
 }
 
 // The screen and the special-day editor inside it (D109), searched as one page.
-const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor, c-kvell-message-wording')].map((e) => e.shadowRoot)];
 const $ = (el, selector) => roots(el).map((r) => r.querySelector(selector)).find(Boolean) ?? null;
 const $$ = (el, selector) => roots(el).flatMap((r) => [...r.querySelectorAll(selector)]);
 const special = (el, field) => $(el, `.editor [data-special="${field}"]`);

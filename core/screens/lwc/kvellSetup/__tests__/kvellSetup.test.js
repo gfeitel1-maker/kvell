@@ -65,7 +65,7 @@ async function answer(el, data, { ok = true, which = -1 } = {}) {
 // Each change carries its own token; what was asked for is the rest of it.
 const TOKEN = /^(setup|special)-\d+$/;
 // The screen and the special-day editor inside it (D109), searched as one page.
-const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor, c-kvell-message-wording')].map((e) => e.shadowRoot)];
 const $ = (el, selector) => roots(el).map((r) => r.querySelector(selector)).find(Boolean) ?? null;
 const $$ = (el, selector) => roots(el).flatMap((r) => [...r.querySelectorAll(selector)]);
 /** What has focus, inside the special-day editor too. */
@@ -215,7 +215,7 @@ describe('setup', () => {
         expect(nothing.data).toBeUndefined();
     });
 
-    test('SETUP-2 SHOW-134 the center\'s name, hours, open days and time zone are saved together, as each change is finished', async () => {
+    test('SETUP-2 SHOW-134 SHOW-762 the center\'s name, hours, open days (the house day marks) and time zone are saved together, as each change is finished', async () => {
         const { el, host } = hosted();
         const sent = tokenedSaves(el, TOKEN);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'closeTime').value, field(el, 'timeZone').value])
@@ -1734,7 +1734,7 @@ describe('setup after the round 2 review', () => {
         expect(css).toMatch(/\.wide \.kv-input,\s*\.wide \.kv-select \{\s*max-width: var\(--kv-field-wide\);/);
     });
 
-    test('SETUP-12 Messages: the center\'s ways to send and its default; Outlook, Vonage and Teams are listed as not set up yet', async () => {
+    test('SETUP-12 SHOW-762 Messages: the center\'s ways to send and its default; Outlook, Vonage and Teams are listed as not set up yet', async () => {
         const { el, host } = hosted(center({ channels: ['email'], defaultChannel: 'email' }));
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'channels');

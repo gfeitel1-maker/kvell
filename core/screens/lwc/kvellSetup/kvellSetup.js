@@ -609,7 +609,12 @@ export default class KvellSetup extends LightningElement {
     }
 
     get hasPanel() {
-        return Boolean(this.chosenReasonRow) || (this.isSpecial && this.editing);
+        return Boolean(this.chosenReasonRow) || this.specialOpen;
+    }
+
+    /** The special-day editor, in the side panel only on Special days (kept, out of sight, on another tab). */
+    get specialOpen() {
+        return this.isSpecial && Boolean(this.editing);
     }
 
     get panelLabel() {
@@ -630,8 +635,9 @@ export default class KvellSetup extends LightningElement {
         return this.hasErrors && !this.isChannels;
     }
 
-    get statusHere() {
-        return this.isChannels ? '' : this.status;
+    /** Messages says its status in the wording's one line (kvellMessageWording), so the form here has none then. */
+    get formStatus() {
+        return !this.isChannels;
     }
 
     /**
@@ -719,16 +725,9 @@ export default class KvellSetup extends LightningElement {
     }
 
     /**
-     * Another section: what can be saved in this one is (its change finished), the rest kept as it is
-     * (SHOW-134). A refused change isn't sent again by moving on: Try again does that.
-     * @param {{ currentTarget: { dataset: { section: Section } } }} event a section in the list (data-section)
-     */
-    chooseSection(event) {
-        this.openSection(event.currentTarget.dataset.section);
-    }
-
-    /**
-     * A section's tab chosen in the frame's top bar (D226, SHOW-760): as choosing a section always has.
+     * A section's tab chosen in the frame's top bar (D226, SHOW-760). Another section: what can be saved in
+     * this one is (its change finished), the rest kept as it is (SHOW-134). A refused change isn't sent
+     * again by moving on: Try again does that.
      * @param {Section} section
      */
     @api

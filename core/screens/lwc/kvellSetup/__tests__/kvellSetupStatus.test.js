@@ -38,7 +38,7 @@ function render(data = center()) {
     return el;
 }
 const sent = (el) => sentOf.get(el);
-const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor, c-kvell-message-wording')].map((e) => e.shadowRoot)];
 const $ = (el, s) => roots(el).map((r) => r.querySelector(s)).find(Boolean) ?? null;
 const status = (el) => $(el, '[role="status"]').textContent;
 async function click(el, s) {
