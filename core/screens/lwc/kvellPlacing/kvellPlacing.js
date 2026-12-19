@@ -7,7 +7,7 @@ import { sortPlaces, nameOf, compareNames } from 'c/coveragePlaces';
 import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
 import { addDays, weekdayOf, isDate, shortDate, checkTimes } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
-import { planChange, currentBlocks } from 'c/kvellUsualSchedule';
+import { planChange, currentBlocks, weekWords } from 'c/kvellUsualSchedule';
 import { isHeld } from 'c/coverageHeld';
 
 /**
@@ -21,7 +21,7 @@ import { isHeld } from 'c/coverageHeld';
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ key: string, teacherId: Id, name: string, role: string, kind: 'room' | 'onShift' | 'none', roomId: Id | null,
- *   blockIds: Id[], weekdays: number[], start: TimeText | null, end: TimeText | null, from: DateText | null, until: DateText | null,
+ *   blockIds: Id[], weekdays: number[], start: TimeText | null, end: TimeText | null, from: DateText | null, until: DateText | null, cycle: string,
  *   pieces: number }} Card one piece of a teacher's usual week: the days one room (or none) at one set of hours
  * @typedef {{ id: Id, name: string, group: string, inactive: boolean, cards: Card[] }} Column a room's column
  * @typedef {{ key: string, name: string, rooms: Column[] }} Group the rooms of one age group (or of several, together)
@@ -93,7 +93,7 @@ export function boardOf(data, today) {
         const key = [t.id, kind, inRoom ?? '', b.start, b.end, from ?? '', until ?? '', weeks].join('|');
         const card = pieces.get(key) ?? {
             key, teacherId: t.id, name: nameOf(t), role: roleWord(t.role, words), kind, roomId: inRoom,
-            blockIds: [], weekdays: [], start: b.start, end: b.end, from, until, pieces: 0
+            blockIds: [], weekdays: [], start: b.start, end: b.end, from, until, cycle: weekWords(b, data), pieces: 0
         };
         card.blockIds.push(b.id);
         if (!card.weekdays.includes(Number(b.weekday))) card.weekdays.push(Number(b.weekday));
@@ -107,7 +107,7 @@ export function boardOf(data, today) {
     // ROOMS-701: an active teacher with no room and no hours on shift is one card with no days.
     for (const t of teachers) {
         if (placed.has(t.id) || all.some((c) => c.teacherId === t.id)) continue;
-        all.push({ key: `${t.id}|none`, teacherId: t.id, name: nameOf(t), role: roleWord(t.role, words), kind: 'none', roomId: null, blockIds: [], weekdays: [], start: null, end: null, from: null, until: null, pieces: 1 });
+        all.push({ key: `${t.id}|none`, teacherId: t.id, name: nameOf(t), role: roleWord(t.role, words), kind: 'none', roomId: null, blockIds: [], weekdays: [], start: null, end: null, from: null, until: null, cycle: '', pieces: 1 });
     }
     all.sort(cardOrder);
     const groups = youngestFirst(data?.ageGroups, rooms);
@@ -173,6 +173,8 @@ export function daysWords(days) {
  */
 export function cardLine(card, today) {
     const parts = [card.role];
+    // R45: in a center whose weeks take turns, which of them ("Week 1"), so a teacher in both weeks isn't two cards alike.
+    if (card.cycle) parts.push(card.cycle);
     if (card.pieces > 1 && card.start && card.end) parts.push(spoken(card.start, card.end));
     if (card.from) parts.push(`from ${shortDate(card.from, today)}`);
     if (card.until) parts.push(`until ${shortDate(card.until, today)}`);
@@ -381,6 +383,7 @@ export function planPlacing(data, today, { card, to, from, weekdays }) {
     if ((card.roomId ?? null) === (to ?? null)) return { ok: true, change: null, said: 'Nothing changed.' };
     const room = to ? (data?.rooms ?? []).find((r) => r.id === to) : null;
     if (to && (!room || room.active === false)) return { ok: false, why: `Choose an active ${word('room', words)}.`, field: 'to' };
+    if (card.from && card.from > from) return { ok: false, why: `This piece starts ${shortDate(card.from, today)}. Pick that day or a later one.`, field: 'from' };
     if (card.until && card.until < from) return { ok: false, why: `This piece ends ${shortDate(card.until, today)}, before that day.`, field: 'from' };
     /** @type {object[]} */
     const changes = [];
@@ -410,7 +413,7 @@ export function planPlacing(data, today, { card, to, from, weekdays }) {
     const done = `Moved ${card.name} to ${where} from ${shortDate(from, today)}.`;
     return {
         ok: true,
-        change: { type: 'saveRecords', changes, how: 'usualRoom', teacherId: card.teacherId, roomId: to, startDate: from, firstDay, weekdays: days, days: some ? daysWords(days) : '' },
+        change: { type: 'saveRecords', changes, how: 'usualRoom', teacherId: card.teacherId, roomId: to, startDate: from, firstDay, weekdays: days, days: [some ? daysWords(days) : '', card.cycle].filter(Boolean).join(', ') },
         said,
         done,
         kept: keptChanges(data, card.teacherId, from, days),

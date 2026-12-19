@@ -57,6 +57,11 @@
     font-weight: 600;
 }
 
+/* Said again to a screen reader when the room chosen changes what it would be (Move to…). */
+.ask-live:empty {
+    display: contents;
+}
+
 .ask-buttons {
     display: flex;
     gap: var(--kv-space-2);

@@ -198,7 +198,7 @@ describe('ROOMS-704 ROOMS-705 a move: from the day picked, by the usual schedule
     test('a block that only starts on or after the day is changed in place; weeks of the cycle are kept', () => {
         const later = center({ usualBlocks: [block('n1', 't-ben', 'r-tod', 1, '08:00', '16:00', { effectiveFrom: '2026-12-21', weeks: [1] })] });
         const card = cardOf(boardOf(later, MONDAY), 't-ben');
-        const plan = planPlacing({ ...later, center: { ...later.center, cycleWeeks: 2 } }, MONDAY, { card, to: 'r-pre', from: '2026-12-14' });
+        const plan = planPlacing({ ...later, center: { ...later.center, cycleWeeks: 2 } }, MONDAY, { card, to: 'r-pre', from: '2026-12-21' });
         expect(plan.change.changes).toEqual([{ type: 'saveRecord', kind: 'usualBlock', record: { id: 'n1', kind: 'room', roomId: 'r-pre', weekday: 1, start: '08:00', end: '16:00', weeks: [1] } }]);
     });
 
@@ -314,5 +314,30 @@ describe('ROOMS-703 ROOMS-704 the edges of counting and planning', () => {
         const ben = data.usualBlocks.find((b) => b.id === card.blockIds[0]);
         ben.end = '06:00';
         expect(planPlacing(data, MONDAY, { card, to: 'r-pre', from: '2026-12-14' })).toMatchObject({ ok: false, field: 'to' });
+    });
+});
+
+describe('ROOMS-701 ROOMS-704 ROOMS-708 weeks that take turns, and a piece that starts later', () => {
+    test('a teacher in both weeks of a two-week cycle has a card for each, saying its week; a move names its week', () => {
+        const data = center();
+        data.center = { ...data.center, cycleWeeks: 2, weekMarks: [{ date: MONDAY, week: 1 }] };
+        data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-dov');
+        data.usualBlocks.push(block('dov-w1', 't-dov', 'r-pre', 1, '07:00', '18:00', { weeks: [1] }), block('dov-w2', 't-dov', 'r-pre', 1, '07:00', '18:00', { weeks: [2] }));
+        const board = boardOf(data, MONDAY);
+        const dov = [...board.cards.values()].filter((c) => c.teacherId === 't-dov');
+        expect(dov.map((c) => cardLine(c, MONDAY)).sort()).toEqual(['Lead · Week 1 · 7:00 AM to 6:00 PM', 'Lead · Week 2 · 7:00 AM to 6:00 PM']);
+        const week2 = dov.find((c) => c.cycle === 'Week 2');
+        const plan = planPlacing(data, MONDAY, { card: week2, to: 'r-tod', from: '2026-12-14' });
+        expect(plan.change.changes.map((c) => c.record?.id ?? c.id).filter(Boolean)).not.toContain('dov-w1');
+        expect(describeChange(plan.change, data).label).toBe('Moved Dov Test to Toddlers from Mon, Dec 14, Week 2');
+        expect(cardLine(cardOf(board, 't-ana'), MONDAY)).toBe('Lead');
+    });
+
+    test('a day before a piece starts is refused in words', () => {
+        const data = center();
+        data.usualBlocks = data.usualBlocks.map((b) => (b.teacherId === 't-dov' ? { ...b, effectiveFrom: '2027-01-04' } : b));
+        const dov = cardOf(boardOf(data, MONDAY), 't-dov');
+        expect(planPlacing(data, MONDAY, { card: dov, to: 'r-tod', from: '2026-12-14' })).toEqual({ ok: false, why: 'This piece starts Mon, Jan 4, 2027. Pick that day or a later one.', field: 'from' });
+        expect(planPlacing(data, MONDAY, { card: dov, to: 'r-tod', from: '2027-01-04' }).ok).toBe(true);
     });
 });

@@ -229,7 +229,7 @@ export default class KvellUsualRooms extends LightningElement {
             marks: days.marks.map((m) => ({ ...m, className: m.on ? 'day day_on' : 'day' })),
             daysWords: days.words,
             className: `card${pendingHere ? ' card_pending' : ''}${moving ? ' card_lifted' : ''}${hits.cards.has(card.key) ? ' card_found' : ''}`,
-            label: `${card.name}, ${line}, ${days.words}`,
+            label: `${card.name}, ${line}, ${days.words}${pendingHere ? ', moving here, not saved yet' : ''}`,
             moveLabel: `Move ${card.name} to another ${word('room', this.words)}`
         };
     }

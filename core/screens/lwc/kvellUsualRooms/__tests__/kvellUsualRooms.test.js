@@ -394,6 +394,9 @@ describe('ROOMS-711 Move to… by keyboard', () => {
         select.dispatchEvent(new CustomEvent('change'));
         await flush();
         expect($(el, '.ask-title').textContent).toBe('Move Ana Example to Pre-K');
+        // Said again to a screen reader: what the rooms would be, and the card drawn in its new room.
+        expect($(el, '.ask-live[aria-live="polite"] [data-ask="counts"]').textContent).toBe('On Mondays: Toddlers would be 1 of 2, short at times · Pre-K would be 2 of 1');
+        expect(cardIn(el, 'r-pre', 'Ana Example').querySelector('.card-name').getAttribute('aria-label')).toBe('Ana Example, Lead, Mondays to Fridays, moving here, not saved yet');
         select.value = '';
         select.dispatchEvent(new CustomEvent('change'));
         await flush();
