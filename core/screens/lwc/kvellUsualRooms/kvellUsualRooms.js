@@ -222,6 +222,8 @@ export default class KvellUsualRooms extends LightningElement {
         if ((card.roomId ?? null) === to) return null;
         // ROOMS-716: while the move is asked, only the days filled move.
         const days = this.ask && this.ask.key === card.key && card.weekdays.length ? this.askDays : undefined;
+        // With no day filled nothing moves, so there is nothing to say yet.
+        if (days && !days.length) return null;
         const counts = moveCounts(this._data, this.today, card, to, this.shownDay, days);
         return { counts, line: moveLine(this._data, counts) };
     }

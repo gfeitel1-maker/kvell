@@ -311,6 +311,7 @@ describe('ROOMS-704 ROOMS-705 ROOMS-706 letting go asks the day it starts; Move 
         expect($(el, '[data-ask="days"]').textContent).toBe('Keep at least one day filled.');
         expect($(el, '[data-ask="days"]').className).toBe('kv-error');
         expect($(el, '[data-ask="days"]').parentElement.getAttribute('aria-live')).toBe('polite');
+        expect($(el, '[data-ask="counts"]')).toBeNull();
         expect($(el, '[data-action="confirm-move"]').disabled).toBe(true);
         marks()[0].click();
         marks()[2].click();
