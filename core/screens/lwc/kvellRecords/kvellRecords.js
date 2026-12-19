@@ -54,7 +54,7 @@ const RETIRED_REPEATS = { 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 
 /** @type {Record<string, string>} */
 const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float', Substitute: 'substitute', Admin: 'admin' };
 /** @type {Record<string, string>} */
-const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form' };
+const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form', 'Teacher email': 'teacherEmail' };
 // A request's old kinds, from before it held one of the center's own reasons (D99). `kind` still reads
 // them for the screens not moved to `reason` yet; `reason` is the field as it is (DATA-28).
 /** @type {Record<string, string>} */
@@ -129,6 +129,7 @@ export function toCenterData(raw = {}) {
             noteRoomOut: center.Note_Room_Out__c === true,
             centerContact: center.Center_Contact__c ?? null,
             tellTeacher: center.Tell_Teacher__c === true,
+            teachersEmail: center.Teachers_Email__c === true,
             weekMarks: weekMarksOf(center.Week_Marks__c),
             setupDone: (center.Setup_Done__c ?? '').split(';').map((/** @type {string} */ k) => k.trim()).filter(Boolean),
             specialDays: list('specialDays').map((d) => ({
@@ -491,6 +492,7 @@ const FIELDS = {
         cycleWeeks: ['Cycle_Weeks__c'],
         noticeHours: ['Notice_Needed__c', (v) => v ?? null], formWords: ['Form_Words__c', (v) => v || null], noteRoomOut: ['Note_Room_Out__c', (v) => Boolean(v)],
         centerContact: ['Center_Contact__c', (v) => v || null], tellTeacher: ['Tell_Teacher__c', (v) => Boolean(v)],
+        teachersEmail: ['Teachers_Email__c', (v) => Boolean(v)],
         weekMarks: ['Week_Marks__c', (list) => list.map((/** @type {WeekMark} */ m) => `${m.date}:${m.week}`).join(',') || null]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },

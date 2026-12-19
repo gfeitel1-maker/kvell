@@ -462,6 +462,19 @@ describe('Salesforce files', () => {
         expect(apex('KvellFile')).toMatch(/'Kvell_Center__c', '[^']*Center_Contact__c, Tell_Teacher__c/);
     });
 
+    test('DATA-55 D199 the center holds whether teachers may email requests; a request may come by a teacher\'s own email', () => {
+        const field = (api, file) => objects.find((o) => o.api === api).fields.find((x) => x.file === `${file}.field-meta.xml`).doc;
+        expect(['type', 'defaultValue'].map((k) => text(field('Kvell_Center__c', 'Teachers_Email__c'), k))).toEqual(['Checkbox', 'false']);
+        expect([...field('Kvell_Request__c', 'Source__c').getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Email', 'Paste', 'Upload', 'Form', 'Teacher email']);
+        const perms = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === 'Kvell_Center__c.Teachers_Email__c');
+        expect(['readable', 'editable'].map((k) => text(perms, k))).toEqual(['true', 'true']);
+        const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
+        expect(apex('KvellController')).toMatch(/Teachers_Email__c[^;]*FROM Kvell_Center__c/);
+        expect(apex('KvellFile')).toMatch(/'Kvell_Center__c', '[^']*Teachers_Email__c/);
+        // LEAVE-82: the reply every sender who isn't an admin gets, word for word.
+        expect(apex('KvellRequestEmail')).toContain("THANKS = 'Thanks. If this is a time-off request from a staff member, the office will see it.'");
+    });
+
     test('DATA-52 R45 a meeting has the weeks of the cycle it is in, as a usual block does, read and written', () => {
         const meeting = objects.find((o) => o.api === 'Kvell_Meeting__c');
         const weeks = meeting.fields.find((x) => x.file === 'Weeks__c.field-meta.xml').doc;
@@ -735,7 +748,7 @@ describe('Salesforce files', () => {
         expect(apex).not.toMatch(/@(RestResource|Http|InvocableMethod|RemoteAction)|\b(global|webservice)\b/i);
     });
 
-    test('ACCESS-26 Kvell\'s email service runs its handler, takes no attachments, and drops mail whose sender can\'t be proved', () => {
+    test('ACCESS-26 ACCESS-49 Kvell\'s email service runs its handler, takes no attachments, and drops mail whose sender can\'t be proved', () => {
         expect(fs.readdirSync(path.join(root, 'emailservices'))).toEqual(['Kvell_Requests.xml-meta.xml']);
         const service = parse(path.join(root, 'emailservices/Kvell_Requests.xml-meta.xml'));
         expect([text(service, 'functionName'), text(service, 'apexClass'), text(service, 'isActive')]).toEqual(['Kvell_Requests', 'KvellRequestEmail', 'true']);

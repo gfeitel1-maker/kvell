@@ -802,7 +802,8 @@ export default class KvellLeave extends LightningElement {
         const reasonNames = this.reasonNames;
         const key = `${r.id}\n${day}\n${reasonNames.join('\n')}\n${r.text}`;
         if (!this.readings.has(key)) this.readings.set(key, readFrom(r.text, day, this._data, reasonNames));
-        return { ...r, ...this.readings.get(key) };
+        // LEAVE-82: a teacher's own email keeps the teacher its address matched.
+        return { ...r, ...this.readings.get(key), ...(r.teacherId ? { teacherId: r.teacherId } : {}) };
     }
 
     /**

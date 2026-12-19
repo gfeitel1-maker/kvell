@@ -86,3 +86,13 @@ describe('DATA-54 D199 telling the teacher, the center contact and the decisions
         expect([read.requests[0].status, read.messages[0].kind, read.messageTemplates[0].kind]).toEqual(['notApproved', 'timeOff', 'approved']);
     });
 });
+
+describe('DATA-55 D199 teachers emailing requests, read and written', () => {
+    test('DATA-55 the center\'s switch is read (off by default) and written; a teacher\'s own email is a source Kvell knows', () => {
+        expect(toCenterData({ centers: [{ Id: 'c1', Teachers_Email__c: true }] }).center.teachersEmail).toBe(true);
+        expect(toCenterData({ centers: [{ Id: 'c1' }] }).center.teachersEmail).toBe(false);
+        expect(toRecordFields('center', { id: 'c1', teachersEmail: false }).fields).toEqual({ Id: 'c1', Teachers_Email__c: false });
+        expect(toRecordFields('request', { id: 'q1', source: 'teacherEmail' }).fields).toEqual({ Id: 'q1', Source__c: 'Teacher email' });
+        expect(toCenterData({ centers: [{ Id: 'c1' }], requests: [{ Id: 'q1', Source__c: 'Teacher email' }] }).requests[0].source).toBe('teacherEmail');
+    });
+});

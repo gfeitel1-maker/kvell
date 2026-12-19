@@ -99,6 +99,11 @@
                         <span lwc:if={kvellEmailHint} id="kvellEmail-hint" class="kv-label">{kvellEmailHint}</span>
                         <span lwc:if={errors.kvellEmail} id="kvellEmail-error" class="kv-error">{errors.kvellEmail}</span>
                     </div>
+                    <!-- SETUP-188 (D199, LEAVE-82): only where Kvell has its own address to take mail at, or while ticked, so it can be unticked. -->
+                    <label lwc:if={offerTeachersEmail} class="kv-check wide">
+                        <input type="checkbox" class="kv-focus" data-field="teachersEmail" checked={centerDraft.teachersEmail} onchange={toggleTeachersEmail} />
+                        <span>Teachers may also email time-off requests here, from their own address</span>
+                    </label>
                     <!-- SETUP-185 (D197, R47): the teacher form's rules on dates, and a note for the admin. -->
                     <div class="kv-field wide">
                         <label for="center-noticeHours">Notice needed, in hours</label>

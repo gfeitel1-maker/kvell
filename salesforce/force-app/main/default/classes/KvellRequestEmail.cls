@@ -12,6 +12,14 @@
  * the user this runs as can: the only one, else the one whose active teacher the email is from or
  * names; none, or more than one, is refused (LEAVE-76), never guessed.
  *
+ * A center may also take requests from its teachers' own addresses (LEAVE-82, D199, Teachers_Email__c):
+ * then mail from anyone who isn't an admin is taken only from an address that matches exactly one active
+ * teacher, at a location that takes teachers' mail, at most PER_TEACHER_PER_DAY a day; anything else is
+ * dropped. Every such sender gets the same short reply, saved or not, so the reply never tells who works
+ * there; it comes only from the center's shared address (an organization-wide email address named "Kvell"),
+ * and with none, no reply is sent. Mail whose sending server can't be proven never reaches this class (the service's
+ * authentication, ACCESS-49).
+ *
  * The email service runs as the user its address names ("Context User" in Setup); the request is
  * saved as that user (user mode, ACCESS-5), so that user must hold Kvell Admin and be able to open
  * every location (Kvell Overseer).
@@ -42,6 +50,13 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     private static final String WHICH_LOCATION = 'This request wasn\'t saved because it wasn\'t clear which location it\'s for. '
         + 'Please forward it with the teacher\'s full name, or paste it into Time off in Kvell.';
 
+    /** LEAVE-82: what every sender who isn't an admin is told, once a location takes teachers' mail. */
+    @TestVisible
+    private static final String THANKS = 'Thanks. If this is a time-off request from a staff member, the office will see it.';
+    /** LEAVE-82: the most requests one teacher's own address makes in a day, as the form (FORM-9). */
+    @TestVisible
+    private static final Integer PER_TEACHER_PER_DAY = 3;
+
     @TestVisible
     private static final String NONE_OPEN = 'This request wasn\'t saved because you don\'t have access to Kvell. '
         + 'Please ask whoever manages it at your center.';
@@ -50,6 +65,18 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         Messaging.InboundEmailResult result = new Messaging.InboundEmailResult();
         String sender = email == null ? null : email.fromAddress;
         Set<Id> forwarders = admins(sender);
+        // LEAVE-82: with a location taking teachers' own mail, anyone else's is taken or dropped, and thanked alike.
+        if (forwarders.isEmpty() && email != null && new AsTeacher().taken()) {
+            try {
+                new AsTeacher().save(sender, requestText(email));
+            } catch (Exception e) {
+                // Not saved; the reply is the same whatever happened, so it tells nothing.
+                System.debug(LoggingLevel.WARN, 'A teacher\'s email was not saved: ' + e.getTypeName());
+            }
+            thank(email, sender);
+            result.success = true;
+            return result;
+        }
         String refusal = forwarders.isEmpty() ? NOT_ALLOWED : null;
         String text = refusal == null ? requestText(email) : null;
         if (refusal == null && String.isBlank(text)) {
@@ -103,6 +130,106 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
             Set<Id> matched = byAddress.isEmpty() ? byName : byAddress;
             return matched.size() == 1 ? new List<Id>(matched)[0] : null;
         }
+    }
+
+    /**
+     * LEAVE-82: a teacher's own email, matched by address (compared without case) to exactly one active
+     * teacher among every location's; saved only when that teacher's location takes teachers' mail and they
+     * haven't reached the day's limit. Without sharing to find the teacher, never shown; saved as the user
+     * the address runs as (user mode, ACCESS-5).
+     */
+    @TestVisible
+    private without sharing class AsTeacher {
+        /** Whether any location takes teachers' own mail. */
+        Boolean taken() {
+            return [SELECT COUNT() FROM Kvell_Center__c WHERE Teachers_Email__c = true WITH SYSTEM_MODE] > 0;
+        }
+
+        void save(String sender, String text) {
+            if (String.isBlank(sender) || String.isBlank(text)) return;
+            String address = sender.trim();
+            List<Kvell_Teacher__c> found = [
+                SELECT Id, Center__c, Center__r.Teachers_Email__c FROM Kvell_Teacher__c
+                WHERE Email__c = :address AND Active__c = true AND (Inactive_From__c = null OR Inactive_From__c > TODAY)
+                WITH SYSTEM_MODE LIMIT 2
+            ];
+            if (found.size() != 1 || found[0].Center__r.Teachers_Email__c != true) return;
+            Kvell_Teacher__c teacher = found[0];
+            Integer today = [
+                SELECT COUNT() FROM Kvell_Request__c WHERE Teacher__c = :teacher.Id AND Source__c = 'Teacher email' AND CreatedDate = TODAY WITH SYSTEM_MODE
+            ];
+            if (today >= PER_TEACHER_PER_DAY) return;
+            Database.insert(new Kvell_Request__c(
+                Center__c = teacher.Center__c, Teacher__c = teacher.Id, Source__c = 'Teacher email', Status__c = 'New',
+                Text__c = KvellText.clip(text, MAX_TEXT), From__c = KvellText.clip(address, 255)
+            ), AccessLevel.USER_MODE);
+        }
+    }
+
+    /**
+     * LEAVE-82: the same reply to every sender who isn't an admin, saved or not. Never to an automatic
+     * message (an out-of-office reply, a bounce, a list), so two mail systems never answer each other.
+     */
+    private static void thank(Messaging.InboundEmail email, String sender) {
+        if (String.isBlank(sender) || automatic(email, sender)) return;
+        // Only from the center's shared address: never an admin's name or address to a stranger, and an org
+        // that set none up spends none of its day's emails on replies.
+        Id fromId = replyFrom();
+        if (fromId == null) return;
+        replies++;
+        try {
+            Messaging.reserveSingleEmailCapacity(1);
+            Messaging.SingleEmailMessage reply = new Messaging.SingleEmailMessage();
+            reply.setOrgWideEmailAddressId(fromId);
+            reply.setToAddresses(new List<String>{ sender.trim() });
+            String subject = email.subject == null ? '' : email.subject.normalizeSpace();
+            reply.setSubject(String.isBlank(subject) ? 'Your time-off request' : 'Re: ' + subject);
+            reply.setPlainTextBody(THANKS);
+            if (String.isNotBlank(email.messageId)) reply.setInReplyTo(email.messageId);
+            reply.setSaveAsActivity(false);
+            reply.setUseSignature(false);
+            Messaging.sendEmail(new List<Messaging.SingleEmailMessage>{ reply }, false);
+        } catch (Exception e) {
+            // Out of the day's emails, or none allowed: the request is still saved; only the reply is lost.
+            System.debug(LoggingLevel.WARN, 'No reply sent: ' + e.getTypeName());
+        }
+    }
+
+    /**
+     * LEAVE-82: the shared address replies come from, an organization-wide email address named "Kvell"
+     * (salesforce/skills/deploy-to-org, step 4a), or null when there is none.
+     */
+    private static Id replyFrom() {
+        if (Test.isRunningTest()) return replyFromForTest;
+        List<OrgWideEmailAddress> found = [SELECT Id FROM OrgWideEmailAddress WHERE DisplayName = :REPLY_NAME WITH SYSTEM_MODE ORDER BY CreatedDate LIMIT 1];
+        return found.isEmpty() ? null : found[0].Id;
+    }
+
+    /** The name the shared address is given in Setup. */
+    @TestVisible
+    private static final String REPLY_NAME = 'Kvell';
+
+    /** For tests, which can't make an organization-wide address: the one replies come from, if any. */
+    @TestVisible
+    private static Id replyFromForTest;
+
+    /** For tests: how many replies were sent (tried: whether the org may send email is its own setting). */
+    @TestVisible
+    private static Integer replies = 0;
+
+    /** An automatic message: said so in its headers, or from a mail system's own address. */
+    @TestVisible
+    private static Boolean automatic(Messaging.InboundEmail email, String sender) {
+        String local = sender.trim().substringBefore('@').toLowerCase();
+        if (new Set<String>{ 'mailer-daemon', 'postmaster', 'noreply', 'no-reply', 'do-not-reply', 'donotreply' }.contains(local)) return true;
+        for (Messaging.InboundEmail.Header h : email.headers == null ? new List<Messaging.InboundEmail.Header>() : email.headers) {
+            String name = h.name == null ? '' : h.name.trim().toLowerCase();
+            String value = h.value == null ? '' : h.value.trim().toLowerCase();
+            if (name == 'auto-submitted' && value != 'no') return true;
+            if (name == 'precedence' && new Set<String>{ 'bulk', 'junk', 'list', 'auto_reply' }.contains(value)) return true;
+            if (name == 'list-id' || name == 'x-autoreply' || name == 'x-autorespond') return true;
+        }
+        return false;
     }
 
     /** A whole name in the text ("Ana Li", never inside "Dana Lin"). */
