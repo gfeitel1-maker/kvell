@@ -18,7 +18,8 @@
     padding: var(--kv-space-2);
 }
 
-.note {
+.note,
+.person {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

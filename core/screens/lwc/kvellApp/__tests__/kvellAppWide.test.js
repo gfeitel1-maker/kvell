@@ -141,6 +141,70 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen but Today opens under 
         await flush();
         expect([q(el, 'c-kvell-room-week'), q(el, '[data-view="rooms"]').getAttribute('aria-selected'), q(el, '.screen-head c-kvell-heading').day || q(el, '.date-text, [data-action="choose-date"]').textContent, current()])
             .toEqual([null, 'true', expect.stringContaining('Dec 10'), ['day']]);
+        // SHOW-745: the room the week was opened from has focus (its heading on the board).
+        await flush();
+        const board = q(el, 'c-kvell-daily-view').shadowRoot;
+        expect([board.activeElement?.dataset.roomId, el.shadowRoot.activeElement]).toEqual(['r-pre', q(el, 'c-kvell-daily-view')]);
+    });
+
+    test.each([
+        ['a teacher\'s week', 'teacher', { teacherId: 't-ana' }],
+        ['a room\'s week', 'room', { roomId: 'r-pre' }],
+        ['the Calendar', 'calendar', {}],
+        ['Time off\'s Absences', 'leave', {}]
+    ])('SHOW-741 on %s, Today goes as it is pressed and focus goes to the dates shown, never the page', async (name, screen, extra) => {
+        const leave = screen === 'leave';
+        // Time off's Absences show the dates held: January's, away from today's, until today's arrive.
+        const el = await render(leave ? busy({ range: { from: '2027-01-01', to: '2027-01-31' } }) : busy());
+        await flush();
+        go(el, screen, extra);
+        await flush();
+        await flush();
+        if (leave) {
+            q(el, 'c-kvell-leave').shadowRoot.querySelector('[role="tab"][data-section="absences"]').click();
+            await flush();
+            await flush();
+        } else {
+            q(el, '[data-nav="next"]').click();
+            await flush();
+            await flush();
+        }
+        const today = q(el, '[data-nav="today"]');
+        today.focus();
+        today.click();
+        await flush();
+        if (leave) el.data = busy({ range: { from: '2026-12-01', to: '2026-12-31' } });
+        await flush();
+        await flush();
+        expect([q(el, '[data-nav="today"]'), el.shadowRoot.activeElement]).toEqual([null, q(el, '.screen-head .date-shown')]);
+    });
+
+    test('SHOW-742 a bar action\'s hint is said after its name (To send\'s "Email N messages", what can\'t go by email), as its line was', async () => {
+        const el = await render();
+        await flush();
+        go(el, 'tosend');
+        await flush();
+        await flush();
+        q(el, 'c-kvell-to-send').dispatchEvent(new CustomEvent('bar', { detail: { actions: [{ key: 'send-all', label: 'Email 2 messages', main: true, hint: '2 to copy yourself.' }, { key: 'write', label: 'Write a message' }] } }));
+        await flush();
+        const button = q(el, '[data-bar="send-all"]');
+        const said = q(el, `[id="${button.getAttribute('aria-describedby')}"]`);
+        expect([said.className, said.textContent, q(el, '[data-bar="write"]').getAttribute('aria-describedby')]).toEqual(['sr', '2 to copy yourself.', null]);
+    });
+
+    test('SHOW-742 focus asked for an action the bar never shows is forgotten: it doesn\'t take focus later', async () => {
+        const el = await render();
+        await flush();
+        go(el, 'rooms');
+        await flush();
+        await flush();
+        const rooms = q(el, 'c-kvell-rooms');
+        rooms.dispatchEvent(new CustomEvent('barfocus', { detail: { key: 'later' } }));
+        rooms.dispatchEvent(new CustomEvent('bar', { detail: { actions: [{ key: 'add-room', label: 'Add room', main: true }] } }));
+        await flush();
+        rooms.dispatchEvent(new CustomEvent('bar', { detail: { actions: [{ key: 'later', label: 'Later' }] } }));
+        await flush();
+        expect(el.shadowRoot.activeElement).not.toBe(q(el, '[data-bar="later"]'));
     });
 
     test('SHOW-744 TEACH-663 900px and narrower the title row, then one row with the way back, a teacher\'s role, the dates and the actions, wrapping; nothing sideways', async () => {
@@ -221,6 +285,23 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen but Today opens under 
         head.dispatchEvent(new CustomEvent('location', { detail: { id: 'l2' } }));
         await flush();
         expect(asked.mock.calls[0][0].detail).toEqual({ id: 'l2' });
+    });
+});
+
+describe('LEAVE-15 D221 on Time off the search pulls up the person on that page', () => {
+    test('a teacher chosen from its matches keeps Time off and narrows its lists to them; a room chosen still opens its week', async () => {
+        const el = await render();
+        await flush();
+        go(el, 'leave');
+        await flush();
+        await flush();
+        q(el, '.screen-head c-kvell-heading').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ana' } }));
+        await flush();
+        const leave = q(el, 'c-kvell-leave');
+        expect([Boolean(leave), q(el, 'c-kvell-teacher-week'), leave?.shadowRoot.querySelector('[data-note="person"] [role="status"]')?.textContent]).toEqual([true, null, 'Showing only Ana Example.']);
+        q(el, '.screen-head c-kvell-heading').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'room', id: 'r-pre' } }));
+        await flush();
+        expect([q(el, 'c-kvell-leave'), Boolean(q(el, 'c-kvell-room-week'))]).toEqual([null, true]);
     });
 });
 
@@ -436,6 +517,33 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
             expect(where()).toEqual([false, true]);
             await resize(window.innerWidth + 100);
             expect(where()).toEqual([true, false]);
+        } finally {
+            scroll.mockRestore();
+            client.mockRestore();
+            jest.useRealTimers();
+        }
+    });
+
+    test('a tab with focus as the window narrows keeps it: the same tab, now under the bar', async () => {
+        jest.useFakeTimers();
+        // The fake clock holds every timer, so only promises are waited for here.
+        const flush = async () => { for (let n = 0; n < 5; n++) await Promise.resolve(); };
+        let tight = false;
+        const scroll = jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () { return this.tagName === 'C-KVELL-HEADING' && tight ? 900 : 0; });
+        const client = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return this.tagName === 'C-KVELL-HEADING' ? 800 : 0; });
+        try {
+            mockWide(true);
+            const el = await render();
+            go(el, 'setup');
+            await flush();
+            q(el, '[slot="start"] [role="tab"][data-section="words"]').focus();
+            tight = true;
+            window.innerWidth -= 100;
+            window.dispatchEvent(new Event('resize'));
+            jest.advanceTimersByTime(200);
+            await flush();
+            const tab = el.shadowRoot.activeElement;
+            expect([Boolean(q(el, '[slot="start"].kv-tabs')), tab?.dataset.section, Boolean(tab?.closest('.view-bar'))]).toEqual([false, 'words', true]);
         } finally {
             scroll.mockRestore();
             client.mockRestore();

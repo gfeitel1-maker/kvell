@@ -1115,7 +1115,7 @@ export default class KvellToSend extends LightningElement {
     get bar() {
         /** @type {import('c/kvellBar').BarAction[]} */
         const actions = [];
-        if (this.showSendAll) actions.push({ key: 'send-all', label: this.sendAllLabel, main: true, disabled: this.sendAllDisabled });
+        if (this.showSendAll) actions.push({ key: 'send-all', label: this.sendAllLabel, main: true, disabled: this.sendAllDisabled, hint: this.introText || undefined });
         actions.push({ key: 'write', label: this.writeLabel });
         return { actions };
     }

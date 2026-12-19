@@ -341,7 +341,7 @@ describe("one room's week", () => {
     test('ROOMS-11 a room that doesn\'t exist says so, with nothing in the top bar but the way back', () => {
         const el = render(smallCenter(), { roomId: 'nope' });
         expect($(el, '.message').textContent).toBe("This room isn't on the list.");
-        expect($(el, '.scroller, .facts, [data-nav]')).toBeNull();
+        expect($(el, '.scroller, [data-list="facts"], [data-nav]')).toBeNull();
         // Nothing in the top bar but the way back, which is the frame's.
         expect(el.barSaid).toEqual({});
     });
@@ -352,7 +352,7 @@ describe("one room's week", () => {
         const el = render(data, { roomId: 'r-pre' });
         expect($(el, '.message').textContent).toBe("This room is inactive.");
         expect($(el, '.scroller')).toBeNull();
-        expect($(el, '.facts')).not.toBeNull();
+        expect($(el, '[data-list="facts"].kv-lines')).not.toBeNull();
     });
 
     test('ROOMS-11 days the records don\'t cover say Not loaded yet and are asked for, once per week', async () => {

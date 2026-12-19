@@ -200,7 +200,7 @@ describe('one teacher\'s week', () => {
     test('TEACH-16 TEACH-664 an unknown teacher says so, with nothing in the top bar but the frame\'s way back, and no card', () => {
         const el = render(smallCenter(), 't-nobody');
         expect($(el, '.missing p').textContent).toBe("This teacher isn't on the list.");
-        expect([$(el, '.scroller'), $(el, 'c-kvell-teacher-card'), $(el, '.kv-side'), el.barSaid]).toEqual([null, null, null, {}]);
+        expect([$(el, '.scroller'), $(el, 'c-kvell-teacher-card'), $(el, '.kv-side'), $(el, '[data-action="to-card"]'), el.barSaid]).toEqual([null, null, null, null, {}]);
         const none = render({ ...smallCenter(), teachers: undefined, words: { teachers: 'staff', teacher: 'staff member' } }, undefined);
         expect(none.shadowRoot.querySelector('.missing p').textContent).toBe("This staff member isn't on the list.");
     });
@@ -613,6 +613,18 @@ describe('TEACH-664 D216 their card beside their week', () => {
         await flush();
         await flush();
         expect(card(el).$('[data-editor-title]').textContent).toBe('Ben Sample');
+    });
+
+    test('TEACH-664 below 1180px, where the card is under the week, "See their card" at the top puts focus on its title; wider it isn\'t offered', async () => {
+        const el = render(smallCenter(), 't-ana');
+        await flush();
+        const go = $(el, '[data-action="to-card"]');
+        expect([go.textContent, go.className, go.parentElement.firstElementChild === go || go.previousElementSibling === null]).toEqual(['See their card', 'kv-link kv-focus to-card', true]);
+        go.click();
+        expect([el.shadowRoot.activeElement, card(el).$('[data-editor-title]') === $(el, 'c-kvell-teacher-card').shadowRoot.activeElement]).toEqual([$(el, 'c-kvell-teacher-card'), true]);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellTeacherWeek.css'), 'utf8');
+        expect(css).toMatch(/\.to-card \{\s*display: none;/);
+        expect(css).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.to-card \{\s*display: inline-flex;/);
     });
 
     test('TEACH-664 its saves go out as the week\'s, with its own token; the answer reaches it and its status shows', async () => {

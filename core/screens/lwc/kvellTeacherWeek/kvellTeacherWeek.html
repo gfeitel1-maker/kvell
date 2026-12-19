@@ -9,6 +9,8 @@
             </div>
         </template>
         <template lwc:else>
+            <!-- TEACH-664: below 1180px their card is under the week (the week needs the width); this goes to it. -->
+            <button class="kv-link kv-focus to-card" data-action="to-card" onclick={toCard}>See their card</button>
             <p lwc:if={newYearNote} class="kv-box kv-box_quiet new-year" role="note" data-new-year>{newYearNote}</p>
             <div lwc:if={removing} class="kv-ask" role="group" aria-label={removing.label} onkeydown={coverKey}>
                 <p>{removing.question}</p>

@@ -60,14 +60,15 @@
                 <template lwc:if={barDates}>
                 <span class="date-nav" role="group" aria-label={barDates.group}>
                     <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
-                    <span class="date-shown" aria-live="polite">{barDates.label}</span>
+                    <span class="date-shown kv-focus" tabindex="-1" aria-live="polite">{barDates.label}</span>
                     <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={barDates.next} title={barDates.next} onclick={barNext}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
                     <button lwc:if={barDates.away} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label={barDates.today} title={barDates.today} onclick={barToday}>Today</button>
                 </span>
                 </template>
                 <span lwc:if={hasBarActions} class="kv-actions bar-actions">
                 <template for:each={barActions} for:item="a">
-                    <button key={a.key} class={a.className} data-bar={a.key} disabled={a.disabled} aria-label={a.name} onclick={barAct}>{a.label}</button>
+                    <button key={a.key} class={a.className} data-bar={a.key} disabled={a.disabled} aria-label={a.name} aria-describedby={a.hintId} onclick={barAct}>{a.label}</button>
+                    <span lwc:if={a.hint} key={a.hintId} id={a.hintId} class="sr">{a.hint}</span>
                 </template>
                 </span>
             </div>
@@ -120,7 +121,7 @@
                     <template lwc:elseif={barDates}>
             <span class="date-nav" role="group" aria-label={barDates.group}>
                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
-                <span class="date-shown" aria-live="polite">{barDates.label}</span>
+                <span class="date-shown kv-focus" tabindex="-1" aria-live="polite">{barDates.label}</span>
                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={barDates.next} title={barDates.next} onclick={barNext}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
                 <button lwc:if={barDates.away} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label={barDates.today} title={barDates.today} onclick={barToday}>Today</button>
             </span>
@@ -128,7 +129,8 @@
                     <!-- D218: the screen's main actions, the shared buttons, at most one solid (kvellBar). -->
                     <span lwc:if={hasBarActions} slot="actions" class="kv-actions bar-actions">
             <template for:each={barActions} for:item="a">
-                <button key={a.key} class={a.className} data-bar={a.key} disabled={a.disabled} aria-label={a.name} onclick={barAct}>{a.label}</button>
+                <button key={a.key} class={a.className} data-bar={a.key} disabled={a.disabled} aria-label={a.name} aria-describedby={a.hintId} onclick={barAct}>{a.label}</button>
+                <span lwc:if={a.hint} key={a.hintId} id={a.hintId} class="sr">{a.hint}</span>
             </template>
                     </span>
                 </c-kvell-heading>

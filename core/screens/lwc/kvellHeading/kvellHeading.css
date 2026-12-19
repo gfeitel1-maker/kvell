@@ -19,7 +19,7 @@
     overflow-wrap: anywhere;
 }
 
-/* SHOW-168: the title (24px line) centred on the line the nav's first item and the middle's first title share. */
+/* SHOW-600, SHOW-630: the first lines' line: the title (24px line) centred on the line the nav's first item and the middle's first title share. */
 @media (min-width: 721px) {
     .heading {
         padding-top: calc(var(--kv-space-4) - 2px);

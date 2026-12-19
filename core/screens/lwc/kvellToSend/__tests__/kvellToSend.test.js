@@ -793,6 +793,8 @@ describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks fi
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 2 messages');
         expect(text($('[id^="send-all-hint"]'))).toBe('2 to copy yourself.');
+        // SHOW-742: the bar's button says the same line after its name.
+        expect(el.barSaid.actions.find((x) => x.key === 'send-all').hint).toBe('2 to copy yourself.');
         await click(el, '[data-action="send-all"]');
         expect(text($('.confirm p'))).toBe('Send 2 messages?');
         expect(el.shadowRoot.activeElement).toBe($('[data-action="send-all-yes"]'));

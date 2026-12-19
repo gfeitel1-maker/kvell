@@ -687,6 +687,13 @@ export default class KvellTeacherCard extends LightningElement {
      * The page closes the card for something else (a room chosen in the same panel, D225): put away as Close does,
      * what can be saved sent and what can't kept and said, focus left to the page.
      */
+    /** Focus on the card's title (their name), as a page brings the card into view (TEACH-664). */
+    @api
+    focusTitle() {
+        // Drawn while a teacher is open (the cast).
+        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-editor-title]'))?.focus();
+    }
+
     @api
     close() {
         if (!this.state.teacher) return;

@@ -8,15 +8,6 @@
     gap: var(--kv-space-4);
 }
 
-/* D223: the room's facts in the side panel, one to a line. */
-.facts {
-    display: grid;
-    gap: var(--kv-space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
 /*
  * The grid's frame, hour lines, columns and stretches are the shared time grid's (kv-grid, D56,
  * D69): with a narrow window the week scrolls sideways; days never wrap under the time gutter.

@@ -5,6 +5,7 @@
 /** @import { Editor } from 'c/kvellAutosave' */
 import { openWeekdays, activeOn, requestChecks } from 'c/kvellRules';
 import { word, Word, aWord } from 'c/kvellWords';
+import { plain } from 'c/kvellSearch';
 import { readRequest, requestReason, isSickReason } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';
 import { isDate } from 'c/kvellDateTime';
@@ -232,11 +233,15 @@ export function requestName(r, teachers) {
 /**
  * The requests shown: undated first (they need reading), then by first day.
  * @param {Ctx} ctx
- * @param {{ statusFilter: Tab, chosenId: Id | null | undefined, adding: boolean }} shown
+ * @param {{ statusFilter: Tab, chosenId: Id | null | undefined, adding: boolean, query?: string, personId?: Id | null }} shown
  */
-export function requestRows(ctx, { statusFilter, chosenId, adding }) {
+export function requestRows(ctx, { statusFilter, chosenId, adding, query = '', personId = null }) {
+    const typed = plain(query.trim());
+    // D221 (LEAVE-77): narrowed by the top bar's search as the absences are, by the teacher's name (or the
+    // sender's, with no teacher matched), or to the one teacher chosen from its matches.
+    const shown = (/** @type {LeaveRequest} */ r) => (personId ? r.teacherId === personId : !typed || plain(r.teacherId ? teacherName(ctx.teachers, r.teacherId) : (r.from ?? '')).includes(typed));
     return ctx.requests
-        .filter((r) => tabOf(r) === statusFilter)
+        .filter((r) => tabOf(r) === statusFilter && shown(r))
         .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
         .map((r) => {
             // While Add request is open, no request shows as chosen, so the new one isn't read as added to it (U18).
@@ -266,10 +271,13 @@ export function requestsCount(n, statusFilter) {
 
 /**
  * @param {Tab} statusFilter
+ * @param {string} [query] D221: what is typed in the top bar's search
+ * @param {string} [person] the one teacher chosen from its matches, by name
  * @returns {string}
  */
-export function requestsEmpty(statusFilter) {
-    return STATUS_EMPTY[statusFilter];
+export function requestsEmpty(statusFilter, query = '', person = '') {
+    const who = person || (query.trim() ? `"${query.trim()}"` : '');
+    return who ? STATUS_EMPTY[statusFilter].replace(/( yet)?\.$/, ` for ${who}$1.`) : STATUS_EMPTY[statusFilter];
 }
 
 /**

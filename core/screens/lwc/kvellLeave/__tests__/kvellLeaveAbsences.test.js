@@ -59,6 +59,40 @@ describe('LEAVE-15 the absences list', () => {
         expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records in these dates.');
     });
 
+    test('LEAVE-15 LEAVE-77 D221 a teacher chosen from the search\'s matches narrows every tab\'s list to exactly them, says so, and Show everyone or typing again undoes it', async () => {
+        const el = render();
+        await flush();
+        const ids = () => $$(el, '[data-section="requests"] .kv-row').map((b) => b.dataset.id);
+        expect(ids()).toEqual(['rq-5', 'rq-1', 'rq-2']);
+        // Typing narrows New by part of a name, a request no teacher matched by the address it came from.
+        el.query = 'stranger';
+        await flush();
+        expect(ids()).toEqual(['rq-2']);
+        el.query = 'zzz';
+        await flush();
+        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No new requests for "zzz".');
+        el.query = '';
+        el.showPerson('t-ana');
+        await flush();
+        expect([ids(), text($(el, '[data-note="person"] [role="status"]'))]).toEqual([['rq-1'], 'Showing only Ana Example.']);
+        // New's count beside its name stays every new request's.
+        expect($(el, '[role="tab"][data-tab="new"]').getAttribute('aria-label')).toMatch(/3 requests/);
+        await click(el, '[role="tab"][data-tab="setAside"]');
+        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No requests set aside for Ana Example.');
+        await click(el, '[role="tab"][data-tab="done"]');
+        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No requests done for Ana Example yet.');
+        await showAbsenceList(el);
+        expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['a-2']);
+        await click(el, '[data-action="everyone"]');
+        expect([$(el, '[data-note="person"]'), $$(el, 'tbody tr').length, el.shadowRoot.activeElement]).toEqual([null, 3, $(el, '[role="tab"][data-section="absences"]')]);
+        el.showPerson('t-dov');
+        await flush();
+        expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records for Dov Test in these dates.');
+        el.query = 'ben';
+        await flush();
+        expect([$(el, '[data-note="person"]'), $$(el, 'tbody tr').map((tr) => tr.dataset.id)]).toEqual([null, ['a-1']]);
+    });
+
     test('the dates held are named; odd records show as stored, never an id', async () => {
         const data = center({ range: { from: '2026-12-01', to: '2026-12-31' } });
         data.teachers.push({ id: 't-gone', name: '  ', active: false });

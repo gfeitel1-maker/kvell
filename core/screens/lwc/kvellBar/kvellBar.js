@@ -11,7 +11,8 @@
  * The frame answers a press by calling the screen's `barAction(key)`: an action's key, or `previous`,
  * `next` and `today` for the arrows and the today mark.
  *
- * @typedef {{ key: string, label: string, main?: boolean, disabled?: boolean, name?: string }} BarAction
+ * @typedef {{ key: string, label: string, main?: boolean, disabled?: boolean, name?: string, hint?: string }} BarAction an action; `hint`, words
+ *   said after its name (its aria-describedby), as a line beside a button would be
  * @typedef {{ label: string, previous: string, next: string, group: string, today: string, away: boolean }} BarDates
  * @typedef {{ kind?: string, dates?: BarDates | null, actions?: BarAction[] }} Bar
  */

@@ -371,6 +371,12 @@ export default class KvellTeacherWeek extends LightningElement {
         this.dispatchEvent(new CustomEvent('save', { detail: event.detail }));
     }
 
+    /** Below 1180px, where their card is under the week: focus on its title (their name), which brings it into view (TEACH-664). */
+    toCard() {
+        // Drawn with the button, for a teacher known, with its own focusTitle (the casts).
+        /** @type {{ focusTitle(): void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-teacher-card')))?.focusTitle();
+    }
+
     /**
      * The card's other ways on, sent as this screen's.
      * @param {CustomEvent} event

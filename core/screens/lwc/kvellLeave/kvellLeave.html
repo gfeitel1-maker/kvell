@@ -12,6 +12,12 @@
                 </div>
             </div>
 
+            <!-- LEAVE-15 (D221): one teacher chosen from the top bar's search: whose lists these are, and the way back to everyone. -->
+            <div lwc:if={personOnly} class="kv-card kv-surface kv-status person" data-note="person">
+                <span role="status">{personOnly}</span>
+                <button class="kv-link kv-focus" data-action="everyone" onclick={showEveryone}>Show everyone</button>
+            </div>
+
             <div lwc:if={noteText} class="kv-card kv-surface kv-status note kv-focus" role="status" tabindex="-1">
                 <span>{noteText}</span>
                 <button lwc:if={noteDate} class="kv-link kv-link_forward kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>

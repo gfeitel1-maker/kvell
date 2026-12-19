@@ -321,6 +321,8 @@ export default class KvellApp extends LightningElement {
         // Said as the screen is drawn (its renderedCallback), when a change to the frame would be lost: taken just after.
         Promise.resolve().then(() => {
             this.screenBar = bar;
+            // The screen's latest bar has no such action: focus asked for it waits no longer.
+            if (this.barFocus && (this.barFocus.screen !== bar.screen || !(bar.actions ?? []).some((a) => a.key === this.barFocus?.key))) this.barFocus = null;
         });
     }
 
@@ -348,7 +350,14 @@ export default class KvellApp extends LightningElement {
     }
 
     get barActions() {
-        return (this.shownBar?.actions ?? []).map((a) => ({ ...a, name: a.name ?? null, className: a.main ? 'kv-button kv-focus' : 'kv-button kv-button_secondary kv-focus' }));
+        return (this.shownBar?.actions ?? []).map((a) => ({
+            ...a,
+            name: a.name ?? null,
+            hint: a.hint ?? '',
+            // Its hint, said after its name (aria-describedby), drawn beside it for screen readers only.
+            hintId: a.hint ? `bar-hint-${a.key}` : null,
+            className: a.main ? 'kv-button kv-focus' : 'kv-button kv-button_secondary kv-focus'
+        }));
     }
 
     get hasBarActions() {
@@ -401,7 +410,8 @@ export default class KvellApp extends LightningElement {
             this.update({ view: from.view, request: null, focusRoom: from.roomId ?? null });
             this.goTo(from.date);
             this.cameFrom = null;
-            this.focusNext = 'title';
+            // SHOW-745: back on Coverage's day, focus on the room the week was opened from (its heading).
+            this.focusNext = from.roomId && this.screen === 'day' && from.view === 'rooms' ? { stretch: { roomId: from.roomId } } : 'title';
             return;
         }
         const within = screenOf(this.screen)?.within;
@@ -431,19 +441,27 @@ export default class KvellApp extends LightningElement {
     focusBarAction(event) {
         event.stopPropagation();
         // Once the bar shows it: now, if it is already there, else when the bar is drawn again with what the screen just said.
-        this.barFocusKey = event.detail.key;
+        this.barFocus = { key: event.detail.key, screen: this.screen };
         Promise.resolve().then(() => this.focusBarNow());
     }
 
-    /** @type {string | null} the action in the bar to focus once it shows */
-    barFocusKey = null;
+    /**
+     * The action in the bar to focus once it shows, on the screen that asked; forgotten once another screen
+     * shows or that screen's bar comes without it, so it never takes focus later.
+     * @type {{ key: string, screen: string } | null}
+     */
+    barFocus = null;
 
     focusBarNow() {
-        if (!this.barFocusKey) return;
+        if (!this.barFocus) return;
+        if (this.barFocus.screen !== this.screen) {
+            this.barFocus = null;
+            return;
+        }
         // The template is this component's shadow root; a button found is focusable (the casts).
-        const button = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-bar="${this.barFocusKey}"]`));
+        const button = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-bar="${this.barFocus.key}"]`));
         if (!button) return;
-        this.barFocusKey = null;
+        this.barFocus = null;
         button.focus();
     }
 
@@ -455,8 +473,11 @@ export default class KvellApp extends LightningElement {
         this.askScreen('next');
     }
 
+    /** Today goes away as it is pressed: focus goes to the dates shown, as Coverage's does (SHOW-741). */
     barToday() {
         this.askScreen('today');
+        // The template is this component's shadow root; the dates are drawn while Today is (the cast).
+        /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.date-shown'))?.focus();
     }
 
     /** Focus on the screen's title: in the heading card when wide, else in the title row. */
@@ -677,6 +698,12 @@ export default class KvellApp extends LightningElement {
         if (action === 'absence') {
             // SHOW-92: Time off's Record absence, dated today, the center's own "Sick" reason handed on (never shown on Today, D25).
             this.show({ screen: 'leave', recordAbsence: { date: this.today, reason: sickReason(this.data ?? {}), teacherId: id } });
+            return;
+        }
+        // D221 (LEAVE-15): on Time off a teacher chosen narrows its lists to them; it stays on Time off.
+        const leave = kind === 'teacher' && this.isLeave ? /** @type {{ showPerson(id: Id): void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-leave'))) : null;
+        if (leave) {
+            leave.showPerson(id);
             return;
         }
         const target = kind === 'room' ? { screen: 'room', roomId: id } : { screen: 'teacher', teacherId: id };
@@ -1168,7 +1195,24 @@ export default class KvellApp extends LightningElement {
         if (!this.isSetup || !this.wide || this.setupTabsUnder) return;
         // The template is this component's shadow root (the cast).
         const head = /** @type {ShadowRoot} */ (this.template).querySelector('.screen-head c-kvell-heading');
-        if (head && head.scrollWidth > head.clientWidth + 1) this.setupTabsUnder = true;
+        if (!head || head.scrollWidth <= head.clientWidth + 1) return;
+        // A tab with focus as they move (the window narrowed): the same tab takes it again under the bar.
+        const focused = /** @type {ShadowRoot} */ (this.template).activeElement;
+        if (focused?.matches?.('[role="tab"][data-section]')) this.setupTabToFocus = /** @type {HTMLElement} */ (focused).dataset['section'] ?? null;
+        this.setupTabsUnder = true;
+    }
+
+    /** @type {string | null} the section whose tab takes focus again once the tabs have moved under the bar */
+    setupTabToFocus = null;
+
+    /** The tab that had focus as the tabs moved under the bar takes it again there. */
+    refocusSetupTab() {
+        if (!this.setupTabToFocus) return;
+        // The template is this component's shadow root (the cast).
+        const tab = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`.view-bar [role="tab"][data-section="${this.setupTabToFocus}"]`));
+        if (!tab) return;
+        this.setupTabToFocus = null;
+        tab.focus();
     }
 
     /** The tabs, as Coverage's views are drawn (kv-tabs, roving tabindex): a long name by its short one, said whole. */
@@ -1923,6 +1967,7 @@ export default class KvellApp extends LightningElement {
         const notes = this.leaving ? [] : takeFrameNotes();
         if (notes.length) this.frameNote = [this.frameNote, ...notes].filter(Boolean).join(' ');
         this.fitSetupTabs();
+        this.refocusSetupTab();
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         // The template is this component's shadow root, and the frame's main and side are always drawn (the casts).
         // The room's pop-up is a dialog of its own over the screen, on any width (D187).

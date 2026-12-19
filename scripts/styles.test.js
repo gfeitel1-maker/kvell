@@ -661,7 +661,7 @@ describe('SHOW-1 Salesforce\'s own page styles never reach Kvell', () => {
     });
 });
 
-// SHOW-168: with the nav beside the screen (721px and wider), the first line in each column sits on one line. A browser measured it
+// SHOW-600: with the nav beside the screen (721px and wider), the first line in each column sits on one line. A browser measured it
 // (the rail's top row, the middle's first title or tab and the heading card's title at 1024 and 1440);
 // this holds the sums that put them there: each first line's words start as far under its card's top
 // edge as the nav's first item's do.
@@ -679,12 +679,12 @@ describe('SHOW-600 the rail\'s top row level with Today\'s heading card', () => 
     };
     // "a b c d" padding: the top is the first part.
     const top = (padding) => px(padding.split(/ (?![^(]*\))/)[0]).split(' - ').map(Number).reduce((a, b) => a - b);
-    const wide = shared.indexOf('@media (min-width: 721px) {', shared.indexOf('SHOW-168'));
+    const wide = shared.indexOf('@media (min-width: 721px) {', shared.indexOf("the first lines' line"));
 
     test('SHOW-600 the rail\'s top row is centred on the heading card\'s title line; a list card title and a row of tabs start their words at the same depth', () => {
         const nav = read('kvellNav');
         const heading = read('kvellHeading');
-        const headingTop = top(value(heading, '.heading', 'padding-top', heading.indexOf('@media (min-width: 721px) {', heading.indexOf('SHOW-168'))));
+        const headingTop = top(value(heading, '.heading', 'padding-top', heading.indexOf('@media (min-width: 721px) {', heading.indexOf("the first lines' line"))));
         // The rail starts at the top of Kvell's area (D206), the cards 32px under it (the frame's padding and the screen's);
         // its top row (the logo and the fold button, a control high) is centred where the heading card's 24px title line is.
         const sum = (v) => px(v).split(' + ').map(Number).reduce((a, b) => a + b);
@@ -700,7 +700,7 @@ describe('SHOW-600 the rail\'s top row level with Today\'s heading card', () => 
 
     test('SHOW-630 the heading card\'s larger title is centred on that line', () => {
         const heading = read('kvellHeading');
-        const at = heading.indexOf('@media (min-width: 721px) {', heading.indexOf('SHOW-168'));
+        const at = heading.indexOf('@media (min-width: 721px) {', heading.indexOf("the first lines' line"));
         const headingTop = top(value(heading, '.heading', 'padding-top', at));
         // The nav's 16px words on a normal line (about 18px) are centred 16 + 9 under the edge; the
         // title's 24px line (kv-leading-tight at 1.2rem) is centred half its line under its padding.

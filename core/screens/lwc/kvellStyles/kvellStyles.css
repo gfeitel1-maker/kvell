@@ -116,7 +116,6 @@
     --kv-icon-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.2 12.2 2.3 8.3l1.2-1.2 2.7 2.7 6.3-6.3 1.2 1.2z'/%3E%3C/svg%3E");
     --kv-icon-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.3 2.6 11.7 4l-4 4 4 4-1.4 1.4L4.9 8z'/%3E%3C/svg%3E");
     --kv-icon-forward: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.7 2.6 4.3 4l4 4-4 4 1.4 1.4L11.1 8z'/%3E%3C/svg%3E");
-    --kv-icon-today: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 1.6a5.4 5.4 0 1 0 0 10.8A5.4 5.4 0 0 0 8 2.6Z'/%3E%3Ccircle cx='8' cy='8' r='3'/%3E%3C/svg%3E");
 
     font-family: var(--kv-font);
     color: var(--kv-ink);
@@ -832,9 +831,6 @@ button.day-mark[aria-pressed='true']:hover {
 }
 .kv-icon_forward {
     --kv-icon-shape: var(--kv-icon-forward);
-}
-.kv-icon_today {
-    --kv-icon-shape: var(--kv-icon-today);
 }
 .kv-icon_tick {
     --kv-icon-shape: var(--kv-icon-tick);
@@ -1769,7 +1765,7 @@ button.day-mark[aria-pressed='true']:hover {
 }
 
 /*
- * SHOW-168: the first line of each column on one line, from 721px (the nav beside the screen) up. The nav's first item sets
+ * SHOW-600, the first lines' line: the first line of each column on one line, from 721px (the nav beside the screen) up. The nav's first item sets
  * it: its words start 17px under the card's top edge (1px border, the nav's 8px, the item's 8px). A
  * list card's title and a row of tabs (its card 4px all round it) start there too; the heading card's larger title is centred on
  * the same line (kvellHeading). Narrower keeps its own spacing.

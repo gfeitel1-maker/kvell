@@ -155,15 +155,17 @@ export function dayEffect(data, date, words) {
  * its two times says how Kvell counts it and asks for the times (R39, LEAVE-78), from `data`.
  * @param {readonly Absence[]} absences
  * @param {readonly Teacher[]} teachers
- * @param {{ query?: string, editingId: Id | null | undefined, words: CenterWords, data?: Records | null }} options query: D221, what is typed in the top bar's search; only the teachers whose name holds it
+ * @param {{ query?: string, personId?: Id | null, editingId: Id | null | undefined, words: CenterWords, data?: Records | null }} options
+ *   query: D221, what is typed in the top bar's search, only the teachers whose name holds it; personId: the one
+ *   teacher chosen from its matches (LEAVE-15), only theirs
  */
-export function absenceRows(absences, teachers, { query = '', editingId, words, data = null }) {
+export function absenceRows(absences, teachers, { query = '', personId = null, editingId, words, data = null }) {
     const typed = plain(query.trim());
     // R5: "(inactive)" as of the absence's own day (D153).
     const inactiveOn = (/** @type {Id} */ id, /** @type {DateText} */ date) => teachers.some((t) => t.id === id && !activeOn(t, date));
     return absences
         .map((a) => ({ a, name: teacherName(teachers, a.teacherId) }))
-        .filter(({ name }) => !typed || plain(name).includes(typed))
+        .filter(({ a, name }) => (personId ? a.teacherId === personId : !typed || plain(name).includes(typed)))
         .sort((x, y) => String(y.a.date ?? '').localeCompare(String(x.a.date ?? '')) || compareNames(x.name, y.name) || String(x.a.start ?? '').localeCompare(String(y.a.start ?? '')))
         .map(({ a, name }) => {
             const when = shortDate(a.date);
@@ -202,9 +204,11 @@ export function absenceHeads(words, shown) {
 /**
  * @param {string} query D221: what is typed in the top bar's search
  * @param {CenterWords} words
+ * @param {string} [person] the one teacher chosen from the search's matches, by name (LEAVE-15)
  * @returns {string}
  */
-export function absencesEmpty(query, words) {
+export function absencesEmpty(query, words, person = '') {
+    if (person) return `No ${word('absence', words)} records for ${person} in these dates.`;
     return query.trim() ? `No ${word('absence', words)} records for "${query.trim()}" in these dates.` : `No ${word('absence', words)} records in these dates.`;
 }
 

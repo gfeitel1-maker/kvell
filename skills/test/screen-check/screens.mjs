@@ -54,7 +54,7 @@ export const SCREENS = [
 
 // `only`: the screens a size takes, when not all of them (a screen's own `sizes`, the sizes that take it). `host`: a header fixed over the top of the page,
 // as Salesforce's is (138px, kvellSalesforceApp's --kv-host-top), so what sticks must stick below it.
-const SQUEEZED = ['today', 'today-stand-in', 'coverage-day', 'teachers-person', 'time-off', 'setup'];
+const SQUEEZED = ['today', 'today-stand-in', 'coverage-day', 'teachers-person', 'teacher-week', 'time-off', 'setup'];
 export const SIZES = [
     { key: '1440', width: 1440, height: 900 },
     { key: '1280', width: 1280, height: 720 },

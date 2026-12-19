@@ -10,6 +10,18 @@
     gap: var(--kv-space-3);
 }
 
+/* TEACH-664: the way to their card, only where it is under the week (below 1180px). */
+.to-card {
+    display: none;
+    justify-self: start;
+}
+
+@media (max-width: 1179.98px) {
+    .to-card {
+        display: inline-flex;
+    }
+}
+
 /* An unknown teacher: the shared whole-screen message (kv-notice). */
 .missing p {
     margin: 0;

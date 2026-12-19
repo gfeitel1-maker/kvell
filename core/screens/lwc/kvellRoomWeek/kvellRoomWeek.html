@@ -65,7 +65,8 @@
         <div class="kv-side">
             <section lwc:if={view.facts} class="kv-card kv-surface kv-side-card" data-panel="facts">
                 <div class="kv-list-head"><h2 class="kv-title">{view.factsTitle}</h2></div>
-                <ul class="facts">
+                <!-- D223: its facts one to a line, the shared lines. -->
+                <ul class="kv-lines" data-list="facts">
                     <template for:each={view.facts} for:item="fact">
                         <li key={fact}>{fact}</li>
                     </template>

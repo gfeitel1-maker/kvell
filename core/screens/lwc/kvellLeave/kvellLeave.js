@@ -346,6 +346,37 @@ export default class KvellLeave extends LightningElement {
         // Another list shown: a question asked about a row is dropped, as choosing another row drops it.
         if ((value ?? '') !== this._query) this.asking = NOT_ASKING;
         this._query = value ?? '';
+        // Typing again narrows by what is typed, no longer to the one teacher chosen.
+        if (this._query.trim()) this.personId = null;
+    }
+
+    /** D221 (LEAVE-15): the one teacher chosen from the top bar's search; every list shows only theirs. @type {Id | null} */
+    personId = null;
+
+    /**
+     * A teacher chosen from the top bar search's matches (Enter or a click): every list shows only theirs,
+     * on the tab shown; Time off stays (LEAVE-15).
+     * @param {Id} id
+     */
+    @api
+    showPerson(id) {
+        this.asking = NOT_ASKING;
+        this.personId = id || null;
+    }
+
+    /** "Showing only Ana Example." over the lists, while one teacher is chosen (LEAVE-15). */
+    get personOnly() {
+        return this.personId ? `Showing only ${teacherName(this.teachers, this.personId)}.` : '';
+    }
+
+    get personName() {
+        return this.personId ? teacherName(this.teachers, this.personId) : '';
+    }
+
+    /** Show everyone: the lists as the search has them again, focus on the tab shown. */
+    showEveryone() {
+        this.personId = null;
+        this.focusNext = '[role="tab"][aria-selected="true"]';
     }
     @api
     get teacherId() {
@@ -358,7 +389,7 @@ export default class KvellLeave extends LightningElement {
         this.takeWantedTeacher();
     }
 
-    /** Open Record absence with the teacher sent here chosen (only an active one), on its Date field, and the list filtered to them. */
+    /** Open Record absence with the teacher sent here chosen (only an active one), on its Date field; the list stays as the search has it (D221). */
     takeWantedTeacher() {
         const id = this.wantedTeacherId;
         if (!id || !this._data) return;
@@ -860,7 +891,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get requestRows() {
-        return requestRows(this.requestCtx, { statusFilter: this.statusFilter, chosenId: this.chosenId, adding: this.adding });
+        return requestRows(this.requestCtx, { statusFilter: this.statusFilter, chosenId: this.chosenId, adding: this.adding, query: this.query, personId: this.personId });
     }
 
     get hasRequestRows() {
@@ -872,7 +903,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get requestsEmpty() {
-        return requestsEmpty(this.statusFilter);
+        return requestsEmpty(this.statusFilter, this.query, this.personName);
     }
 
     get kvellEmail() {
@@ -1429,7 +1460,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get absenceRows() {
-        return absenceRows(this.absences, this.teachers, { query: this.query, editingId: this.editingId, words: this.words, data: this.data });
+        return absenceRows(this.absences, this.teachers, { query: this.query, personId: this.personId, editingId: this.editingId, words: this.words, data: this.data });
     }
 
     get hasAbsenceRows() {
@@ -1437,7 +1468,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get absencesEmpty() {
-        return absencesEmpty(this.query, this.words);
+        return absencesEmpty(this.query, this.words, this.personName);
     }
 
     get rangeText() {
