@@ -37,7 +37,7 @@
                     <tbody>
                         <template for:each={totalRows} for:item="row">
                             <tr key={row.teacherId} data-id={row.teacherId}>
-                                <th scope="row" class="name"><button class="pick kv-focus" data-action="open" data-id={row.teacherId} aria-expanded={row.open} onclick={openPerson}>{row.name}</button></th>
+                                <th scope="row" class="name"><button class="kv-link kv-focus" data-action="open" data-id={row.teacherId} aria-expanded={row.open} onclick={openPerson}>{row.name}</button></th>
                                 <td class="num">{row.worked}</td>
                                 <td class="num">{row.rest}</td>
                                 <template for:each={row.out} for:item="o">
