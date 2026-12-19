@@ -54,17 +54,19 @@ afterEach(() => {
 });
 
 describe('TEACH-660 the teacher\'s card', () => {
-    test('TEACH-660 name and role, then their usual schedule open, then Contact and Role closed, each the same section', async () => {
+    test('TEACH-660 D224 name and role, then Week, Schedule (open), Contact and Role, each the same section with the same arrow', async () => {
         const el = render();
         await choose(el, 't-ana');
         // The name and their role at the top.
         expect([...card(el).querySelector('.kv-panel-heading').children].slice(0, 2).map((c) => c.textContent)).toEqual(['Ana Example', 'Lead']);
-        // Then the three sections in order, the week open, the others closed.
+        // Nothing else at the top: their week is the first section (D224), not a link.
+        expect([card(el).querySelector('.kv-panel-heading').children.length, card(el).querySelector('.kv-panel-head a')]).toEqual([2, null]);
+        // Then the four sections in order, Schedule open, the others closed.
         expect(heads(el).map((h) => [h.textContent, h.getAttribute('aria-expanded'), bodyOf(el, h.dataset.fold).hidden]))
-            .toEqual([['Usual schedule', 'true', false], ['Contact', 'false', true], ['Role', 'false', true]]);
-        // Every section is the same: one shared class, its heading the shared forward link (its arrow pointing right).
+            .toEqual([['Week', 'false', true], ['Schedule', 'true', false], ['Contact', 'false', true], ['Role', 'false', true]]);
+        // Every section is the same: one shared class, its heading the shared section title with its arrow (kv-fold-head), never a link.
         expect(new Set($$(el, '[data-panel="details"] .kv-fold').map((s) => s.className))).toEqual(new Set(['kv-fold']));
-        expect(new Set(heads(el).map((h) => h.className))).toEqual(new Set(['kv-link kv-link_forward kv-focus kv-fold-head']));
+        expect(new Set(heads(el).map((h) => h.className))).toEqual(new Set(['kv-fold-head kv-focus']));
         for (const h of heads(el)) expect(bodyOf(el, h.dataset.fold).id).toBe(h.getAttribute('aria-controls'));
         // What each holds: Contact the email, mobile and how they get messages; Role the name, role, qualified as lead and Active.
         const fieldsIn = (fold) => [...bodyOf(el, fold).querySelectorAll('[data-field]')].map((f) => f.dataset.field);
@@ -78,14 +80,39 @@ describe('TEACH-660 the teacher\'s card', () => {
         const el = render();
         await choose(el, 't-ana');
         await click(el, '[data-fold="contact"]');
-        await click(el, '[data-fold="week"]');
-        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false']);
-        expect([bodyOf(el, 'week').hidden, bodyOf(el, 'contact').hidden]).toEqual([true, false]);
+        await click(el, '[data-fold="schedule"]');
+        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'true', 'false']);
+        expect([bodyOf(el, 'schedule').hidden, bodyOf(el, 'contact').hidden]).toEqual([true, false]);
         await click(el, '[data-fold="role"]');
         await click(el, '[data-fold="contact"]');
-        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'true']);
+        await click(el, '[data-fold="week"]');
+        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false', 'true']);
         await choose(el, 't-ben');
-        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false']);
+        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false', 'false']);
+    });
+
+    test('TEACH-665 D224 Week shows their week at a glance, worked out only once opened, with the way into the whole week inside it', async () => {
+        const data = center();
+        data.absences = [...(data.absences ?? []), { id: 'ab1', teacherId: 't-ana', date: '2026-12-09', start: null, end: null }];
+        const el = render(data);
+        const went = listen(el, 'navigate');
+        await choose(el, 't-ana');
+        expect($$(el, '[data-glance-day]')).toEqual([]);
+        await click(el, '[data-fold="week"]');
+        const body = bodyOf(el, 'week');
+        expect(body.querySelector('.kv-label').textContent).toBe('Week of Dec 7');
+        // One line a day, each the shared row's words (kv-row-what): the day, then where they are and from when to when.
+        expect([...body.querySelectorAll('[data-glance-day]')].map((d) => [d.querySelector('b').textContent, d.querySelector('.kv-row-what span').textContent])).toEqual([
+            ['Mon, Dec 7 (today)', 'Toddlers · 7:30 AM to 5:30 PM'],
+            ['Tue, Dec 8', 'Toddlers · 7:30 AM to 5:30 PM'],
+            ['Wed, Dec 9', 'Absent'],
+            ['Thu, Dec 10', 'Toddlers · 7:30 AM to 5:30 PM'],
+            ['Fri, Dec 11', 'Toddlers · 7:30 AM to 5:30 PM']
+        ]);
+        expect(body.querySelector('[data-action="week"]').className).toBe('kv-button kv-button_secondary kv-button_small kv-focus glance-open');
+        body.querySelector('[data-action="week"]').click();
+        await flush();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'teacher', teacherId: 't-ana' });
     });
 
     test('TEACH-660 a new teacher has no usual schedule yet, and Contact and Role open', async () => {
@@ -93,6 +120,9 @@ describe('TEACH-660 the teacher\'s card', () => {
         el.add();
         await flush();
         expect(heads(el).map((h) => [h.textContent, h.getAttribute('aria-expanded')])).toEqual([['Contact', 'true'], ['Role', 'true']]);
+        // Open to begin with, not held: they fold like any section (D224).
+        await click(el, '[data-fold="contact"]');
+        expect(bodyOf(el, 'contact').hidden).toBe(true);
         expect(focused(el)).toBe($(el, '[data-field="name"]'));
         expect(card(el).querySelector('.kv-panel-kind')).toBeNull();
     });

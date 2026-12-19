@@ -76,12 +76,6 @@
     border-top: 1px solid var(--kv-line-faint);
 }
 
-.day-name {
-    margin: 0;
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-}
-
 .day > p {
     margin: 0;
 }
@@ -146,21 +140,12 @@
     grid-column: 3;
 }
 
-/* Just saved (U7): a quiet "Saved" with the drawn tick, beside Change, until the next thing is opened. */
+/* Just saved (U7): a quiet "Saved" with the shared tick (kv-icon kv-icon_tick), beside Change, until the next thing is opened. */
 .block-saved {
     grid-column: 2;
     display: inline-flex;
     align-items: center;
     gap: var(--kv-space-1);
-}
-.block-saved::before {
-    content: '';
-    font-size: var(--kv-text-sm);
-    width: 1em;
-    height: 1em;
-    background: currentColor;
-    -webkit-mask: var(--kv-icon-tick) center / contain no-repeat;
-    mask: var(--kv-icon-tick) center / contain no-repeat;
 }
 
 /*
@@ -207,7 +192,6 @@
 
 .drop-note {
     margin: 0;
-    color: var(--kv-ink);
 }
 
 .add {
@@ -218,10 +202,6 @@
 .block-form {
     display: grid;
     gap: var(--kv-space-3);
-}
-
-.form-title {
-    font-size: var(--kv-text-sm);
 }
 
 .form-fields {
@@ -261,4 +241,12 @@
 .day_same {
     padding-top: 0;
     border-top: 0;
+}
+
+/* D224: Week, their week at a glance: the shared lines (kv-lines), one a day, then the way into the whole week, as wide as its words. */
+.glance {
+    margin: 0;
+}
+.glance-open {
+    justify-self: start;
 }
