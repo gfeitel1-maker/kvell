@@ -450,7 +450,9 @@ describe('Kvell app shell, home', () => {
     test('SHOW-21 the list of screens is on every screen; each screen opens with its title, and the current one is marked', async () => {
         const el = await render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
-        expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'sep2', 'setup']);
+        // SHOW-601 (D208): daily work first, then the center's own setup under its small label.
+        expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'leave', 'tosend', 'sep1', 'rooms', 'teachers', 'setup']);
+        expect(nav().items.find((i) => i.separator).label).toBe('Center');
         // The room short is counted beside Coverage only, not again beside Today (D155).
         expect(nav().items.find((i) => i.key === 'home').badge).toBeFalsy();
         expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['day']);
@@ -1010,7 +1012,7 @@ describe('Kvell app shell, home', () => {
     test('SHOW-25 below 720px the list of screens sits above the screen, which takes the full width', () => {
         const css = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', file), 'utf8');
         expect(css('kvellApp/kvellApp.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.app \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.side \{\s*position: static;/);
-        expect(css('kvellNav/kvellNav.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.nav \{\s*flex-direction: row;\s*flex-wrap: wrap;/);
+        expect(css('kvellNav/kvellNav.css')).toMatch(/@media \(max-width: 720px\) \{[\s\S]*?\.nav,\s*\.nav_folded \{\s*flex-direction: row;\s*flex-wrap: wrap;/);
     });
 
     test('LEAVE-11 the answer to a change sent with a token reaches the Time off screen', async () => {

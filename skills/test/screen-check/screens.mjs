@@ -28,6 +28,10 @@ export const SCREENS = [
         sr('c-kvell-teachers').querySelector('[data-action=by-day]').click(); await settle();
         sr('c-kvell-teachers').querySelector('[data-action=change][data-id=ub-0071]').click(); await settle(); blurAll();` },
     { name: 'calendar-cycle', center: 'cycle', wide: `nav('Calendar'); await settle(); clickText('c-kvell-meetings', /^Lead check-in/); await settle(); blurAll();` },
+    // D206, SHOW-602: the menu folded to icons, its counts as badges on them, at a computer's size only. The fold
+    // is then forgotten, so the pictures after it open the menu as it always opens.
+    { name: 'menu-folded', sizes: ['1440'], wide: `nav('Coverage'); await settle(); view('rooms'); await settle();
+        sr('c-kvell-nav').querySelector('[data-action=fold]').click(); localStorage.removeItem('kvell.rail'); await settle();` },
     { name: 'coverage-week', wide: `nav('Coverage'); await settle(); view('week'); await settle();` },
     { name: 'calendar', wide: `nav('Calendar'); await settle();` },
     { name: 'rooms', wide: `nav('Rooms'); await settle();` },
@@ -44,7 +48,7 @@ export const SCREENS = [
         field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new Event('change', { bubbles: true })); await settle();` }
 ];
 
-// `only`: the screens a size takes, when not all of them. `host`: a header fixed over the top of the page,
+// `only`: the screens a size takes, when not all of them (a screen's own `sizes`, the sizes that take it). `host`: a header fixed over the top of the page,
 // as Salesforce's is (138px, kvellSalesforceApp's --kv-host-top), so what sticks must stick below it.
 const SQUEEZED = ['today', 'today-stand-in', 'coverage-day', 'teachers-person', 'time-off'];
 export const SIZES = [

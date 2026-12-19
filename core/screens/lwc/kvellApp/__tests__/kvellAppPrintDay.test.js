@@ -45,7 +45,7 @@ describe('SETUP-96 Print day on Coverage', () => {
         const el = await renderDay(data);
         await goTo(el, 'previous');
         const b = button(el);
-        expect([b.textContent.trim(), b.className, b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title, Boolean(b.querySelector('.kv-icon_print'))]).toEqual(['Print day', 'tool kv-focus', null, null, 'The day on one page.', true]);
+        expect([b.textContent.trim(), b.className, b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title, Boolean(b.querySelector('svg.icon path'))]).toEqual(['Print day', 'tool kv-focus', null, null, 'The day on one page.', true]);
         expect(q(el, 'c-kvell-print-plan')).toBeNull();
         b.click();
         await flush();
