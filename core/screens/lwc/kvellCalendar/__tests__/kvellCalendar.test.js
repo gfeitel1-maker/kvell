@@ -156,9 +156,13 @@ describe('calendar', () => {
         expect(monday.querySelector('.day-room')).toBeNull();
         expect((await chosen(el, monday)).map((r) => r.replace(/\d.*$/, ''))).toEqual(['Toddlers', 'Pre-K', '(no name)', 'Annex']);
         expect(monday.getAttribute('aria-label')).toMatch(/Under: Toddlers, 7:00 AM to 12:00 PM; Pre-K, [^;]+; \(no name\), [^;]+; Annex, [^;]+$/);
-        // Days the records don't hold list nobody.
+        // Days the records don't hold list nobody, and never say "No rooms under." as if it were known: their counts say "Not loaded yet".
         const unheld = render({ ...data, range: { from: '2026-12-08', to: '2026-12-31' } }, '2026-12-09');
         expect(await chosen(unheld, all(unheld, '.week .day')[0])).toEqual([]);
+        expect(unheld.shadowRoot.querySelector('.kv-panel-kind').textContent).toBe('Not loaded yet');
+        expect(unheld.shadowRoot.querySelector('.kv-panel-card > p.kv-label')).toBeNull();
+        // A day loaded with nothing under says so.
+        expect(await chosen(unheld, all(unheld, '.week .day')[6])).toEqual([]);
         expect(unheld.shadowRoot.querySelector('.kv-panel-card > p.kv-label').textContent).toBe('No rooms under.');
     });
 
@@ -384,7 +388,7 @@ describe('SHOW-211 D222 a week\'s day chosen, in the panel', () => {
         expect(el.shadowRoot.activeElement.dataset.date).toBe('2026-12-09');
     });
 
-    test('SHOW-211 Coverage\'s date moving to another week clears the day chosen', async () => {
+    test('SHOW-211 Coverage\'s date moving to another week, or the Month and back, clears the day chosen; Enter on the day chosen focuses its panel again', async () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         await chosen(el, all(el, '.week .day')[0]);
         expect(el.shadowRoot.querySelector('.kv-panel-card')).not.toBeNull();
@@ -392,6 +396,18 @@ describe('SHOW-211 D222 a week\'s day chosen, in the panel', () => {
         await Promise.resolve();
         expect(el.shadowRoot.querySelector('.kv-panel-card')).toBeNull();
         expect(all(el, '.week .day').some((d) => d.classList.contains('kv-selected'))).toBe(false);
+        await chosen(el, all(el, '.week .day')[1]);
+        el.kind = 'month';
+        await Promise.resolve();
+        el.kind = 'week';
+        await Promise.resolve();
+        expect(el.shadowRoot.querySelector('.kv-panel-card')).toBeNull();
+        expect(all(el, '.week .day').some((d) => d.classList.contains('kv-selected'))).toBe(false);
+        await chosen(el, all(el, '.week .day')[1]);
+        await Promise.resolve();
+        all(el, '.week .day')[1].focus();
+        await chosen(el, all(el, '.week .day')[1]);
+        expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('.kv-panel-title'));
     });
 
     test('SHOW-211 the week\'s styles: plain cards with the house border, the mark one small square, today in the today blue, the panel beside the week at 1180px and wider', () => {

@@ -32,7 +32,7 @@
                             <li key={room.key}><b>{room.name}</b><span class="kv-label">{room.time}</span></li>
                         </template>
                     </ul>
-                    <p lwc:else class="kv-label">{chosenDay.none}</p>
+                    <p lwc:elseif={chosenDay.none} class="kv-label">{chosenDay.none}</p>
                     <div class="kv-actions">
                         <button class="kv-button kv-focus" data-action="open-day" data-date={chosenDay.date} onclick={openDay}>Open this day</button>
                     </div>

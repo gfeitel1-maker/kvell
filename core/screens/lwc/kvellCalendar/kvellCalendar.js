@@ -94,7 +94,10 @@ export default class KvellCalendar extends LightningElement {
     }
     /** @param {string | undefined} value */
     set kind(value) {
-        this.change({ kind: value === 'month' ? 'month' : 'week' });
+        const kind = value === 'month' ? 'month' : 'week';
+        // D222: another view leaves no day chosen, so coming back to the week opens no panel by itself.
+        if (kind !== this.input.kind) this.chosen = null;
+        this.change({ kind });
     }
 
     /** The week and month holding the date, as offsets from today's for the round-up. */
@@ -230,9 +233,11 @@ export default class KvellCalendar extends LightningElement {
             const rooms = this.roomsUnder(d.date);
             const said = rooms.length ? `. Under: ${rooms.map((r) => `${r.name}, ${r.time}`).join('; ')}` : '';
             const chosen = d.date === this.chosen;
+            // A closed day keeps its sunken well, even with a special program short on it (SHOW-211): its count carries the mark.
+            const closed = tile.className.includes('kv-mark-closed') && !d.className.includes('kv-mark-closed') ? ' kv-mark-closed' : '';
             return {
                 ...d,
-                className: `${d.className.replace(DAY_MARKS, '')}${this.pastClass(d)}${chosen ? ' kv-selected' : ''}`,
+                className: `${d.className.replace(DAY_MARKS, '')}${closed}${this.pastClass(d)}${chosen ? ' kv-selected' : ''}`,
                 nameClass: `day-name${d.today ? ' day-name_today' : ''}`,
                 facts: d.facts.map((f) => ({ ...f, mark: markOf(f.text) })),
                 pressed: chosen ? 'true' : 'false',
@@ -252,6 +257,8 @@ export default class KvellCalendar extends LightningElement {
         if (!day) return null;
         const words = this.input.data?.words;
         const title = fullDate(day.date);
+        // A day not loaded yet, or one the rules can't plan, says so in its counts: no "No rooms under." as if it were known.
+        const known = Boolean(heldDay(this.input.data, day.date).plan);
         return {
             date: day.date,
             title,
@@ -259,7 +266,7 @@ export default class KvellCalendar extends LightningElement {
             special: day.special,
             rooms: this.roomsUnder(day.date).map((r) => ({ key: r.id, name: r.name, time: r.time })),
             roomsLabel: `${Word('rooms', words)} ${word('under', words)}`,
-            none: `No ${word('rooms', words)} ${word('under', words)}.`,
+            none: known ? `No ${word('rooms', words)} ${word('under', words)}.` : '',
             closeLabel: `Close ${title}`
         };
     }
@@ -388,6 +395,11 @@ export default class KvellCalendar extends LightningElement {
      */
     chooseDay(event) {
         const date = event.currentTarget.dataset.date;
+        if (date === this.chosen) {
+            // Chosen already: focus goes to its panel's title again, drawn as it is.
+            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.kv-panel-title'))?.focus();
+            return;
+        }
         this.chosen = date;
         this.focusDate = date;
         this.focusPanel = '.kv-panel-title';
