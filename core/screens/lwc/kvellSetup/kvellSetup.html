@@ -77,7 +77,7 @@
                         <span lwc:if={errors.kvellEmail} id="kvellEmail-error" class="kv-error">{errors.kvellEmail}</span>
                     </div>
                     <!-- SETUP-185 (D197, R47): the teacher form's rules on dates, and a note for the admin. -->
-                    <div class="kv-field">
+                    <div class="kv-field wide">
                         <label for="center-noticeHours">Notice needed, in hours</label>
                         <input id="center-noticeHours" class="kv-input" inputmode="numeric" data-field="noticeHours" value={centerDraft.noticeHours} placeholder="None" aria-invalid={invalid.noticeHours} aria-describedby={described.noticeHours} oninput={typeCenter} onchange={finishCenter} />
                         <span id="noticeHours-hint" class="kv-label">For time off other than sick time. The teacher form turns away a request with less.</span>
