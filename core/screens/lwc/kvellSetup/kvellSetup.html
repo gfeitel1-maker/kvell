@@ -116,6 +116,17 @@
                         <input type="checkbox" class="kv-focus" data-field="noteRoomOut" checked={centerDraft.noteRoomOut} onchange={toggleRoomOut} />
                         <span>On Time off, note when another teacher in the room is already out then</span>
                     </label>
+                    <!-- SETUP-187 (D199, MSG-66): telling the teacher, and who they talk to. -->
+                    <label class="kv-check wide">
+                        <input type="checkbox" class="kv-focus" data-field="tellTeacher" checked={centerDraft.tellTeacher} onchange={toggleTellTeacher} />
+                        <span>When time off is accepted or not approved, draft a message to the teacher</span>
+                    </label>
+                    <div class="kv-field wide">
+                        <label for="center-centerContact">Teachers talk to, about time off</label>
+                        <input id="center-centerContact" class="kv-input" data-field="centerContact" value={centerDraft.centerContact} placeholder="the office" aria-invalid={invalid.centerContact} aria-describedby={described.centerContact} oninput={typeCenter} onchange={finishCenter} />
+                        <span id="centerContact-hint" class="kv-label">Said in a message when time off can't be approved: "Please talk to the office."</span>
+                        <span lwc:if={errors.centerContact} id="centerContact-error" class="kv-error">{errors.centerContact}</span>
+                    </div>
                 </div>
                 <div class="kv-actions">
                     <template lwc:if={sectionUnsaved}>

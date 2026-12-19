@@ -892,3 +892,21 @@ describe('FILE-14 R45 a Kvell file carries the center\'s cycle and each block\'s
         expect(() => readFile(JSON.stringify(older))).not.toThrow();
     });
 });
+
+describe('FILE-18 D199 a Kvell file carries telling the teacher and the decisions', () => {
+    test('FILE-18 DATA-54 the center\'s contact and setting, a request not approved, a time-off message and its wording go in the file and come back', async () => {
+        const data = everything();
+        data.center = { ...data.center, centerContact: 'Robin', tellTeacher: true };
+        data.requests = [...(data.requests ?? []), { id: 'q9', teacherId: data.teachers[0].id, source: 'paste', status: 'notApproved', text: 'Away', startDate: '2026-12-09', endDate: null }];
+        data.messageTemplates = [...(data.messageTemplates ?? []), { id: 'mt9', kind: 'approved', name: 'Time off approved', subject: 'Yes', body: 'Approved: {Dates}.' }];
+        const { file } = await saved(data);
+        expect(file.records.center).toMatchObject({ centerContact: 'Robin', tellTeacher: true });
+        expect(file.records.requests.find((r) => r.text === 'Away')).toMatchObject({ status: 'notApproved' });
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        expect(door.records.centers[0]).toMatchObject({ Center_Contact__c: 'Robin', Tell_Teacher__c: true });
+        expect(door.records.requests.find((r) => r.Text__c === 'Away')).toMatchObject({ Status__c: 'Not approved' });
+        expect(door.records.messageTemplates.find((t) => t.Kind__c === 'Approved')).toBeTruthy();
+    });
+});

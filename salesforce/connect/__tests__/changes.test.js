@@ -134,6 +134,23 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         expect(tools.remove_cover).toContain('stand-ins aren\'t offered here yet');
     });
 
+    test('LEAVE-81 MSG-66 a request marked not approved changes its status alone; with the center telling the teacher, a message is drafted', async () => {
+        const { org, call } = setup();
+        org.records.centers[0].Tell_Teacher__c = true;
+        const answer = await call('not_approve_request', { teacher: 'Ana Example', first_day: '2026-12-09' });
+        const [decision, drafts] = changes(org);
+        expect(decision.change).toMatchObject({ label: 'Not approved: Ana Example\'s request', area: 'Requests', steps: [{ op: 'update', o: 'Kvell_Request__c', id: 'q-1', fields: { Status__c: 'Not approved' } }] });
+        expect(drafts.change.steps[0]).toMatchObject({ op: 'create', o: 'Kvell_Message__c', fields: { Teacher__c: 't-ana', Date__c: '2026-12-09', Kind__c: 'Time off', Status__c: 'Draft' } });
+        expect(drafts.change.steps[0].fields.Body__c).toContain("can't be approved. Please talk to the office.");
+        expect(answer.text).toContain('Marked not approved. Find it under Done on Kvell\'s Time off screen.');
+        expect((await call('not_approve_request', { teacher: 'Ana Example', first_day: '2026-12-09' })).text).toBe('Ana Example\'s request starting Wed, Dec 9 is not approved, so it isn\'t marked not approved. Nothing was saved.');
+        expect((await call('accept_request', { teacher: 'Ana Example', first_day: '2026-12-09' })).text).toBe('Ana Example\'s request is already not approved. Nothing was saved.');
+        // Asked again for the same day: the new one is the one meant, not the one not approved.
+        org.records.requests.push({ Id: 'q-9', Teacher__c: 't-ana', Status__c: 'New', Source__c: 'Paste', Start_Date__c: '2026-12-09', Text__c: 'Away Dec 9, please' });
+        await call('set_aside_request', { teacher: 'Ana Example', first_day: '2026-12-09' });
+        expect(changes(org).at(-1).change.steps[0]).toMatchObject({ id: 'q-9', fields: { Status__c: 'Set aside' } });
+    });
+
     test('a request: found by its teacher and first day; one that changes an earlier one, or is already decided, isn\'t accepted here', async () => {
         const { org, call } = setup();
         expect((await call('accept_request', { teacher: 'Cara Float', first_day: '2026-12-10' })).text).toBe('This request changes an earlier one. Accept it on Kvell\'s Time off screen, where it shows what it will remove first. Nothing was saved.');

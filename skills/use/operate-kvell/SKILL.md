@@ -28,7 +28,7 @@ connector yet: say so, and that the person does it on Kvell's own screens there.
 
 Reads: `read_day`, `read_teacher_week`, `read_room_week`, `read_cover_options`, `read_time_off`,
 `read_messages_to_send`, `read_history`. Changes: `record_absence`, `assign_cover`,
-`remove_cover`, `accept_request`, `set_aside_request`, `send_messages`. Each tool's description
+`remove_cover`, `accept_request`, `set_aside_request`, `not_approve_request`, `send_messages`. Each tool's description
 says what its answer is and is not; read it before you rely on an answer.
 
 Names are the center's exactly ("Ana Example", "Infants 3"). Dates are `2026-12-08`, `today` or

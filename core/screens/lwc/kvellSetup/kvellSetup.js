@@ -30,6 +30,7 @@ const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
 const NAME_MAX = 80; // a location's name, as a Salesforce record name holds (SHOW-178)
 const KVELL_EMAIL_LENGTH = 255; // the center's Kvell_Email__c is Text(255)
 const FORM_WORDS_LENGTH = 255; // the center's Form_Words__c is Text(255)
+const CONTACT_LENGTH = 255; // the center's Center_Contact__c is Text(255)
 // Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
 // the list of screens, the Time off screen and the home to take them; offered before then, renaming
 // one would change nothing.
@@ -127,6 +128,8 @@ function storedOf(section, data) {
             noticeHours: center.noticeHours == null ? '' : String(center.noticeHours),
             formWords: center.formWords ?? '',
             noteRoomOut: center.noteRoomOut === true,
+            centerContact: center.centerContact ?? '',
+            tellTeacher: center.tellTeacher === true,
             // SETUP-500 (D199): hours for payroll, off unless turned on; weekly, and breaks apart, unless chosen.
             payrollHours: Boolean(center.payrollHours),
             payPeriod: payPeriodOf(center),
@@ -175,9 +178,10 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  * @typedef {SectionKey | 'special' | 'whoOpens' | 'import' | 'newYear' | 'file' | 'history'} Section
  *   a section in the list
  * @typedef {{ name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string,
- *   kvellEmail: string, cycleWeeks?: string, noticeHours?: string, formWords?: string, noteRoomOut?: boolean, payrollHours?: boolean, payPeriod?: string,
- *   payPeriodFrom?: string, breaksInTotals?: boolean }} CenterValues the center's draft (storedOf); cycleWeeks as its list holds it, noticeHours
- *   as typed; the hours for payroll settings (SETUP-500) (a draft kept from before one was asked has none: as saved)
+ *   kvellEmail: string, cycleWeeks?: string, noticeHours?: string, formWords?: string, noteRoomOut?: boolean,
+ *   centerContact?: string, tellTeacher?: boolean, payrollHours?: boolean, payPeriod?: string, payPeriodFrom?: string, breaksInTotals?: boolean }}
+ *   CenterValues the center's draft (storedOf); cycleWeeks as its list holds it, noticeHours as typed; the hours for payroll settings
+ *   (SETUP-500) (a draft kept from before one was asked has none: as saved)
  * @typedef {Record<string, string>} WordsValues the words' draft: each of Kvell's words (DEFAULT_WORDS) and the center's
  *   own, or '' (storedOf)
  * @typedef {{ reasons: string }} ReasonsValues the reasons' draft: the list as one text, so it keeps its order (storedOf)
@@ -190,7 +194,7 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  * @typedef {Partial<Record<SectionKey, Editor>>} Edits each section's editor
  * @typedef {keyof typeof DEFAULT_WORDS} WordKey one of Kvell's words
  * @typedef {Record<string, string> & { name?: string, openTime?: string, closeTime?: string, openWeekdays?: string,
- *   timeZone?: string, kvellEmail?: string, noticeHours?: string, formWords?: string, payPeriodFrom?: string }} CenterErrors the center's errors, as its check finds them
+ *   timeZone?: string, kvellEmail?: string, noticeHours?: string, formWords?: string, centerContact?: string, payPeriodFrom?: string }} CenterErrors the center's errors, as its check finds them
  * @typedef {FieldErrors & { openWeekdays?: string }} Errors the open section's errors, the weekdays' named (one error
  *   for the group)
  * @typedef {Answered & { key: string, draft: SpecialDayDraft, isNew?: boolean, known?: Set<Id> | null }} MadeAway a
@@ -941,6 +945,15 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('center');
     }
 
+    /**
+     * SETUP-187 (MSG-66): "Tell the teacher when time off is approved or not" ticked or not.
+     * @param {{ target: { checked: boolean } }} event
+     */
+    toggleTellTeacher(event) {
+        this.typeIn('center', 'tellTeacher', event.target.checked);
+        this.finishSection('center');
+    }
+
     /** @param {{ target: { dataset: { day: string }, checked: boolean } }} event a weekday's tick (data-day) */
     toggleWeekday(event) {
         const day = Number(event.target.dataset.day);
@@ -1154,6 +1167,9 @@ export default class KvellSetup extends LightningElement {
         const formWords = (d.formWords ?? c0.formWords ?? '').trim();
         if (formWords.length > FORM_WORDS_LENGTH) errors.formWords = `Use ${FORM_WORDS_LENGTH} characters or fewer.`;
         const noteRoomOut = d.noteRoomOut ?? c0.noteRoomOut === true;
+        const centerContact = (d.centerContact ?? c0.centerContact ?? '').trim();
+        if (centerContact.length > CONTACT_LENGTH) errors.centerContact = `Use ${CONTACT_LENGTH} characters or fewer.`;
+        const tellTeacher = d.tellTeacher ?? c0.tellTeacher === true;
         // SETUP-500: a weekly or every-two-weeks pay period runs from a first day, asked while hours for payroll is on.
         const pay = {
             payrollHours: d.payrollHours ?? Boolean(c0.payrollHours),
@@ -1169,7 +1185,7 @@ export default class KvellSetup extends LightningElement {
         const heldWeeks = cycleWeeks(this.source?.center);
         const weeks = d.cycleWeeks ? Number(d.cycleWeeks) : heldWeeks;
         /** @type {{ id?: Id, name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string | null, kvellEmail?: string, cycleWeeks?: number,
-         *   noticeHours?: number | null, formWords?: string | null, noteRoomOut?: boolean,
+         *   noticeHours?: number | null, formWords?: string | null, noteRoomOut?: boolean, centerContact?: string | null, tellTeacher?: boolean,
          *   payrollHours?: boolean, payPeriod?: string, payPeriodFrom?: string | null, breaksInTotals?: boolean }} */
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
         if (weeks !== heldWeeks) record.cycleWeeks = weeks;
@@ -1177,6 +1193,9 @@ export default class KvellSetup extends LightningElement {
         if (noticeHours !== (c0.noticeHours ?? null)) record.noticeHours = noticeHours;
         if (formWords !== (c0.formWords ?? '')) record.formWords = formWords || null;
         if (noteRoomOut !== (c0.noteRoomOut === true)) record.noteRoomOut = noteRoomOut;
+        // SETUP-187: the same for the center's contact and telling the teacher.
+        if (centerContact !== (c0.centerContact ?? '')) record.centerContact = centerContact || null;
+        if (tellTeacher !== (c0.tellTeacher === true)) record.tellTeacher = tellTeacher;
         // SETUP-500: each sent when changed, so a center that never chose sends none of them.
         const heldPay = { payrollHours: Boolean(c0.payrollHours), payPeriod: payPeriodOf(c0), payPeriodFrom: c0.payPeriodFrom ?? null, breaksInTotals: Boolean(c0.breaksInTotals) };
         if (pay.payrollHours !== heldPay.payrollHours) record.payrollHours = pay.payrollHours;
@@ -1193,6 +1212,7 @@ export default class KvellSetup extends LightningElement {
             return (c.name ?? '') === name && c.openTime === d.openTime && c.closeTime === d.closeTime && c.timeZone === timeZone && (c.kvellEmail ?? '') === kvellEmail
                 && cycleWeeks(c) === weeks && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays)
                 && (c.noticeHours ?? null) === noticeHours && (c.formWords ?? '') === formWords && (c.noteRoomOut === true) === noteRoomOut
+                && (c.centerContact ?? '') === centerContact && (c.tellTeacher === true) === tellTeacher
                 && Boolean(c.payrollHours) === pay.payrollHours && payPeriodOf(c) === pay.payPeriod
                 && (c.payPeriodFrom ?? null) === pay.payPeriodFrom && Boolean(c.breaksInTotals) === pay.breaksInTotals;
         };
@@ -1986,9 +2006,9 @@ export default class KvellSetup extends LightningElement {
      * its name.
      */
     get described() {
-        const hinted = [...(this.kvellEmailHint ? ['kvellEmail'] : []), 'noticeHours', 'formWords'];
+        const hinted = [...(this.kvellEmailHint ? ['kvellEmail'] : []), 'noticeHours', 'formWords', 'centerContact'];
         // Times and dates are Kvell's own fields (U5), which hold their hint and error themselves.
-        const fields = ['name', 'openWeekdays', 'timeZone', 'kvellEmail', 'noticeHours', 'formWords', 'newReason', 'channels', 'defaultChannel'];
+        const fields = ['name', 'openWeekdays', 'timeZone', 'kvellEmail', 'noticeHours', 'formWords', 'centerContact', 'newReason', 'channels', 'defaultChannel'];
         return Object.fromEntries(fields.map((k) => {
             const ids = [hinted.includes(k) ? `${k}-hint` : null, this.errors[k] ? `${k}-error` : null].filter(Boolean);
             return [k, ids.join(' ') || null];

@@ -50,7 +50,7 @@ const HELD = {
  * HIST-20: what each kind of Kvell's drafts is about, as its wording is named ("Kvell's wording for a change").
  * @type {Record<string, string>}
  */
-const WORDING_NAMES = { change: 'a change', update: 'another change, after one was sent', back: 'a day back to how it was', room: 'a cover in their room' };
+const WORDING_NAMES = { change: 'a change', update: 'another change, after one was sent', back: 'a day back to how it was', room: 'a cover in their room', approved: 'time off approved', notApproved: 'time off not approved' };
 
 /**
  * What a kind of Kvell's drafts is about. A missing kind, or one Kvell doesn't know whatever its name
@@ -280,7 +280,7 @@ function partLabel(part, data) {
         }
         case 'request':
             if (verb === 'Added') return `Added ${aWord('request', words)} from ${teacher}`;
-            return `${r.status === 'setAside' ? 'Set aside' : 'Changed'} ${teacher}'s ${word('request', words)}`;
+            return `${r.status === 'setAside' ? 'Set aside' : r.status === 'notApproved' ? 'Not approved:' : 'Changed'} ${teacher}'s ${word('request', words)}`;
         case 'messageTemplate': {
             // HIST-20: "Added a ready-made message, Staff meeting"; a Kvell kind's wording changed, or put back.
             if (r.kind === 'own') {

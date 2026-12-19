@@ -41,3 +41,4 @@ its `ref`. A changed shape that an older Kvell couldn't read gets the next `kvel
 | FILE-15 | A Kvell file MUST carry a day change's Hours kind and its switch key (DATA-51), the key held to Salesforce's length, so a shift switch comes back whole. | in force |
 | FILE-16 | A Kvell file MUST carry a weekly meeting's weeks of the cycle (DATA-52), each a whole number from 1 to 8, so a meeting in certain weeks comes back in the same weeks; a file whose meeting names any other week is refused. | in force |
 | FILE-17 | A Kvell file MUST carry the center's notice, form words and room note, and each special day's no-new-time-off mark (DATA-53), the notice held to a whole number of up to 4 digits, so the form's rules come back as they were. | in force |
+| FILE-18 | A Kvell file MUST carry the center's contact and whether it tells the teacher, and requests not approved, messages about time off and their wordings (DATA-54), so they come back as they were. | in force |

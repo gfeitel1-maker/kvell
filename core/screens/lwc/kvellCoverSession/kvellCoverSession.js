@@ -205,8 +205,8 @@ export function answer(session, saved, { data, date, where }) {
     } else if (saved.ok) {
         said = `${pending.teacher} is now ${word('covering', words)} ${pending.room}${on}, ${spoken(pending.start, pending.end)}.`;
         // The records held now are those after the save: a draft to that teacher for that day waits in To send.
-        // MSG-501: a message about who is in their room is not the one about their own day.
-        const theirs = (data?.messages ?? []).filter((m) => m.teacherId === pending.teacherId && m.date === pending.date && m.kind !== 'room' && (m.status === 'draft' || m.status === 'failed'));
+        // MSG-501: a message about who is in their room is not the one about their own day, nor one about time off (MSG-66).
+        const theirs = (data?.messages ?? []).filter((m) => m.teacherId === pending.teacherId && m.date === pending.date && m.kind !== 'room' && m.kind !== 'timeOff' && (m.status === 'draft' || m.status === 'failed'));
         const waiting = theirs.length > 0;
         const failed = waiting && theirs.every((m) => m.status === 'failed');
         if (waiting) waits = `A ${word('message', words)} to ${pending.teacher} ${failed ? "didn't send" : 'is ready to send'}.`;

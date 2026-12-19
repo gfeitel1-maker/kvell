@@ -28,6 +28,7 @@
             "Name": {"type": "text", "length": 80},
             "Absence_Reasons__c": {"type": "text", "length": 32768},
             "Breaks_In_Totals__c": {"type": "yesNo"},
+            "Center_Contact__c": {"type": "text", "length": 255},
             "Channels__c": {"type": "choices", "values": ["Salesforce Email", "Outlook", "Vonage", "Teams", "Copy"]},
             "Close_Time__c": {"type": "time"},
             "Cycle_Weeks__c": {"type": "number", "digits": 1, "decimals": 0},
@@ -45,6 +46,7 @@
             "Pay_Period_From__c": {"type": "date"},
             "Setup_Done__c": {"type": "text", "length": 255},
             "Tell_Room__c": {"type": "yesNo"},
+            "Tell_Teacher__c": {"type": "yesNo"},
             "Time_Zone__c": {"type": "text", "length": 60},
             "Week_Marks__c": {"type": "text", "length": 32768},
             "Words__c": {"type": "text", "length": 32768}
@@ -92,7 +94,7 @@
             "Body__c": {"type": "text", "length": 32768},
             "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
             "Fields__c": {"type": "text", "length": 1000},
-            "Kind__c": {"type": "choice", "values": ["Change", "Update", "Back", "Room", "Own"]},
+            "Kind__c": {"type": "choice", "values": ["Change", "Update", "Back", "Room", "Own", "Approved", "Not approved"]},
             "Subject__c": {"type": "text", "length": 255}
         },
         "Kvell_Message__c": {
@@ -103,7 +105,7 @@
             "Date__c": {"type": "date"},
             "Edited_By__c": {"type": "lookup", "to": "User"},
             "Edited__c": {"type": "yesNo"},
-            "Kind__c": {"type": "choice", "values": ["New", "Update", "Written", "Room"]},
+            "Kind__c": {"type": "choice", "values": ["New", "Update", "Written", "Room", "Time off"]},
             "Kvell_Text__c": {"type": "text", "length": 32768},
             "Result__c": {"type": "text", "length": 255},
             "Sent_At__c": {"type": "moment"},
@@ -152,7 +154,7 @@
             "Source__c": {"type": "choice", "values": ["Email", "Paste", "Upload", "Form"]},
             "Start_Date__c": {"type": "date"},
             "Start_Time__c": {"type": "time"},
-            "Status__c": {"type": "choice", "values": ["New", "Accepted", "Set aside", "Replaced"]},
+            "Status__c": {"type": "choice", "values": ["New", "Accepted", "Set aside", "Replaced", "Not approved"]},
             "Teacher__c": {"type": "lookup", "to": "Kvell_Teacher__c"},
             "Text__c": {"type": "text", "length": 32768}
         },

@@ -6,7 +6,7 @@
 /** @import { Asking } from 'c/kvellAskFirst' */
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
-import { longDate } from 'c/kvellDateTime';
+import { longDate, shortDate } from 'c/kvellDateTime';
 import {
     FIELDS, KIND_FIELDS, KVELL_WORDING, WORDING_KINDS, wordingFor, ownMessages, ownFields, checkWording, fill, fillLine, standardValues
 } from 'c/kvellMessages';
@@ -28,14 +28,16 @@ const KIND_TITLES = {
     change: 'A change to a day',
     update: 'Another change, after one was sent',
     back: 'A day back to how it was',
-    room: 'A cover in their room'
+    room: 'A cover in their room',
+    approved: 'Time off approved',
+    notApproved: 'Time off not approved'
 };
 /**
  * The name a kind's wording is kept under in Salesforce (its Name), never shown as the center's.
  * Looked up only by a kind of Kvell's drafts, as KIND_TITLES is.
  * @type {Readonly<Record<string, string>>}
  */
-const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back to how it was', room: 'A cover in their room' };
+const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back to how it was', room: 'A cover in their room', approved: 'Time off approved', notApproved: 'Time off not approved' };
 
 /**
  * The center's message wording, with fill-in fields (D116; docs/protocol/messages.md MSG-44 to
@@ -61,7 +63,7 @@ const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back t
  * { type: 'removeRecord', kind: 'messageTemplate', id, token }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {'change' | 'update' | 'back' | 'room' | 'own'} Kind a kind of Kvell's drafts (WORDING_KINDS), or a ready-made message (own)
+ * @typedef {'change' | 'update' | 'back' | 'room' | 'approved' | 'notApproved' | 'own'} Kind a kind of Kvell's drafts (WORDING_KINDS), or a ready-made message (own)
  * @typedef {{ kind: Kind, id: Id | null }} Chosen the wording open: id null for Kvell's wording, or a new message
  * @typedef {{ name: string, subject: string, body: string, fields: string }} Draft
  *   a wording in the editor's shape (draftOf), its own fill-in fields one per line
@@ -475,6 +477,9 @@ export default class KvellMessageWording extends LightningElement {
             ...standardValues(data, teacher, date),
             [FIELDS.changes]: `What changed:\n- 9:00 AM to 12:00 PM: now covering ${a}, instead of in ${b}`,
             [FIELDS.where]: `Where you are that day:\n- 7:30 AM to 9:00 AM: in ${b}\n- 9:00 AM to 12:00 PM: covering ${a}\n- 12:00 PM to 4:00 PM: in ${b}`,
+            // MSG-66: a request for the day, and the center's contact as the message says it.
+            [FIELDS.dates]: shortDate(date),
+            [FIELDS.contact]: String(data.center?.centerContact ?? '').trim() || 'the office',
             // MSG-502: a room message's people, made up (every name invented).
             [FIELDS.company]: `Sam Example will be in ${a} from 9:00 to 11:00 AM.`
         };
