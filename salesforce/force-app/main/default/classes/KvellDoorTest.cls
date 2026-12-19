@@ -796,6 +796,40 @@ private class KvellDoorTest {
         Assert.areEqual(false, [SELECT Tell_Room__c FROM Kvell_Center__c WHERE Id = :center].Tell_Room__c, 'Undo turns it back off');
     }
 
+    // SETUP-500 ACCESS-6
+    @IsTest
+    static void hoursForPayrollSettingsAreSavedOnTheCenterReadBackAndUndone() {
+        User dana = admin('Dana');
+        Id center = KvellTestLocations.here();
+        Map<String, Object> turnedOn;
+        Map<String, Object> undone;
+        Map<String, List<SObject>> loaded;
+        System.runAs(dana) {
+            turnedOn = send(new Map<String, Object>{
+                'label' => 'Turned on hours for payroll', 'area' => 'Setup', 'action' => 'Changed', 'seen' => fresh(),
+                'steps' => new List<Object>{ new Map<String, Object>{
+                    'op' => 'update', 'o' => 'Kvell_Center__c', 'id' => center, 'name' => 'Test Center', 'fields' => new Map<String, Object>{
+                        'Hours_For_Payroll__c' => true, 'Pay_Period__c' => 'Every two weeks', 'Pay_Period_From__c' => '2026-11-30', 'Breaks_In_Totals__c' => true
+                    }
+                } }
+            });
+            loaded = (Map<String, List<SObject>>) KvellController.loadCenter(MONDAY, MONDAY, null, null).get('records');
+            undone = send(new Map<String, Object>{ 'undo' => turnedOn.get('entryId') });
+        }
+        Assert.areEqual(true, turnedOn.get('ok'), String.valueOf(turnedOn));
+        SObject read = loaded.get('centers')[0];
+        Assert.areEqual(true, read.get('Hours_For_Payroll__c'), 'the loader reads that hours for payroll are on');
+        Assert.areEqual('Every two weeks', read.get('Pay_Period__c'));
+        Assert.areEqual(Date.newInstance(2026, 11, 30), read.get('Pay_Period_From__c'));
+        Assert.areEqual(true, read.get('Breaks_In_Totals__c'));
+        Assert.areEqual(true, undone.get('ok'), String.valueOf(undone));
+        Kvell_Center__c after = [SELECT Hours_For_Payroll__c, Pay_Period__c, Pay_Period_From__c, Breaks_In_Totals__c FROM Kvell_Center__c WHERE Id = :center];
+        Assert.areEqual(false, after.Hours_For_Payroll__c, 'Undo turns it back off');
+        Assert.isNull(after.Pay_Period__c);
+        Assert.isNull(after.Pay_Period_From__c);
+        Assert.areEqual(false, after.Breaks_In_Totals__c);
+    }
+
     // HIST-8
     @IsTest
     static void undoNeverWritesOverANewerChangeAndOnlyTheAdminWhoMadeItCanUndo() {

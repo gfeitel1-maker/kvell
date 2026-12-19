@@ -72,6 +72,14 @@ export interface Center {
     draftsOff?: boolean;
     /** True: a cover also drafts a message to the room's other teachers that day (D198, MSG-500; screens only). */
     tellRoom?: boolean;
+    /** True: Time off works out hours for payroll (D199, SETUP-500; screens only). */
+    payrollHours?: boolean;
+    /** D199: how long a pay period is; weekly when missing. */
+    payPeriod?: PayPeriod | null;
+    /** D199: the first day of one pay period, for weekly and every two weeks. */
+    payPeriodFrom?: DateText | null;
+    /** D199: breaks added to the worked totals. */
+    breaksInTotals?: boolean;
     /** R45 (D197): how many weeks the usual schedules repeat over, 1 to 8; missing or 1 is every week. */
     cycleWeeks?: number | null;
     /** R45: the weeks the admin numbered on the calendar; Kvell counts on from the last one before a date. */
@@ -89,6 +97,9 @@ export interface Center {
     /** LEAVE-82: Kvell's email address takes requests from teachers' own addresses; off by default. */
     teachersEmail?: boolean;
 }
+
+/** D199: a center's pay period. */
+export type PayPeriod = 'weekly' | 'twoWeeks' | 'twiceMonthly' | 'monthly';
 
 /** R45: a week numbered on the calendar ("This is week 2"): the week's Monday and its number. */
 export interface WeekMark {
@@ -379,7 +390,7 @@ export type SpecialDayRead = Omit<SpecialDay, 'openTime' | 'closeTime' | 'skippe
     roomIds: Id[];
 };
 
-export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'tellRoom' | 'cycleWeeks' | 'weekMarks' | 'noticeHours' | 'formWords' | 'noteRoomOut' | 'centerContact' | 'tellTeacher' | 'teachersEmail'> & {
+export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'tellRoom' | 'cycleWeeks' | 'weekMarks' | 'noticeHours' | 'formWords' | 'noteRoomOut' | 'centerContact' | 'tellTeacher' | 'teachersEmail' | 'payrollHours' | 'payPeriod' | 'payPeriodFrom' | 'breaksInTotals'> & {
     absenceReasons: string[];
     openTime: TimeRead;
     closeTime: TimeRead;
@@ -390,6 +401,10 @@ export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' 
     setupDone: string[];
     draftsOff: boolean;
     tellRoom: boolean;
+    payrollHours: boolean;
+    payPeriod: PayPeriod;
+    payPeriodFrom: DateText | null;
+    breaksInTotals: boolean;
     cycleWeeks: number;
     weekMarks: WeekMark[];
     noticeHours: number | null;
@@ -735,6 +750,21 @@ export interface RequestCheck {
 export interface UsualDay {
     hours: Hours | null;
     scheduled: Id[];
+}
+
+/** R60 (D199): one person's hours on a day, in minutes (dayHours). */
+export interface DayHours {
+    teacherId: Id;
+    worked: number;
+    break: number;
+    /** The worked minutes of their usual day each absence took away (its reason is the screens', D25). */
+    timeOut: { absenceId: Id; minutes: number }[];
+    usual: number;
+    beyond: number;
+    /** Someone with no usual week: every minute worked, in place of beyond. */
+    asNeeded: number;
+    /** A cover took (some of) their break (R10). */
+    breakLost: boolean;
 }
 
 export interface UsualRoomBlock extends Stretch {

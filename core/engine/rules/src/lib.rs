@@ -35,6 +35,7 @@
 mod cover;
 mod dates;
 mod early_childhood;
+mod hours;
 pub mod json;
 mod number;
 pub mod order;
@@ -87,7 +88,7 @@ impl Thrown {
 pub type Answer<T> = Result<T, Thrown>;
 
 /// The rules' questions, by their names in the rules (scripts/coverCases/questions.js).
-pub const QUESTIONS: [&str; 42] = [
+pub const QUESTIONS: [&str; 43] = [
     "planDay",
     "dayStatus",
     "problemSubjects",
@@ -130,6 +131,7 @@ pub const QUESTIONS: [&str; 42] = [
     "compareNames",
     "couldGoIn",
     "groupCouldGoIn",
+    "dayHours",
 ];
 
 /// Asks the rules one question. `args` are its arguments in order (a missing one is `Value::Undefined`);
@@ -151,6 +153,7 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
         "coverRefusal" => cover::cover_refusal(&a, &b, &c, &d, &e, order)?,
         "couldGoIn" => cover::could_go_in(&a, &b, &c, &d, &e, order)?,
         "groupCouldGoIn" => cover::group_could_go_in(&a, order)?,
+        "dayHours" => hours::day_hours(&a, &b, order)?,
         "groupCoverOptions" => {
             cover::group_cover_options(&a, &cover::order_or(&b, cover::PARTIAL_ORDER), order)?
         }
