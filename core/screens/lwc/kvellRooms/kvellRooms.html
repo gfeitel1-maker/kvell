@@ -7,10 +7,13 @@
             <c-kvell-usual-rooms data={data} today={today} saved={saved} query={query} onsave={passBoardSave} onopenroom={openBoardRoom}
                 onnavigate={passBoardEvent} onneeddata={passBoardEvent}></c-kvell-usual-rooms>
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
-                <!-- ROOMS-740 (D219): the list folds behind its heading, the teacher card's open-and-close heading (kv-fold-head), its count kept in view. -->
+                <!-- ROOMS-740 (D219): the list folds behind its heading, a section title whose arrow points right folded and down open (kv-fold-head, D224), its count kept in view; an empty list's heading can't fold and has no arrow. -->
                 <div class="kv-list-head">
-                    <h2 class="kv-title kv-fold-title" id="groups-title"><button class="kv-link kv-link_forward kv-focus kv-fold-head" data-action="fold" data-fold="ageGroups"
-                        aria-expanded={ageGroupsFold.expanded} aria-controls="fold-ageGroups" aria-label={ageGroupsName} onclick={toggleFold}>{ageGroupsTitle} <span class="kv-title-count">· {ageGroupsCount}</span></button></h2>
+                    <h2 class="kv-fold-title" id="groups-title" aria-label={ageGroupsName}>
+                        <template lwc:if={ageGroupsFold.held}>{ageGroupsTitle} <span class="kv-title-count">· {ageGroupsCount}</span></template>
+                        <button lwc:else class="kv-fold-head kv-focus" data-action="fold" data-fold="ageGroups" aria-expanded={ageGroupsFold.expanded}
+                            aria-controls="fold-ageGroups" aria-label={ageGroupsName} onclick={toggleFold}>{ageGroupsTitle} <span class="kv-title-count">· {ageGroupsCount}</span></button>
+                    </h2>
                 </div>
                 <div id="fold-ageGroups" hidden={ageGroupsFold.hidden}>
                     <template lwc:if={hasAgeGroups}>
@@ -27,8 +30,11 @@
 
             <section class="kv-card kv-surface list" data-list="rooms" aria-labelledby="rooms-title">
                 <div class="kv-list-head">
-                    <h2 class="kv-title kv-fold-title" id="rooms-title"><button class="kv-link kv-link_forward kv-focus kv-fold-head" data-action="fold" data-fold="rooms"
-                        aria-expanded={roomsFold.expanded} aria-controls="fold-rooms" aria-label={roomsName} onclick={toggleFold}>{roomsTitle} <span class="kv-title-count">· {roomsCount}</span></button></h2>
+                    <h2 class="kv-fold-title" id="rooms-title" aria-label={roomsName}>
+                        <template lwc:if={roomsFold.held}>{roomsTitle} <span class="kv-title-count">· {roomsCount}</span></template>
+                        <button lwc:else class="kv-fold-head kv-focus" data-action="fold" data-fold="rooms" aria-expanded={roomsFold.expanded}
+                            aria-controls="fold-rooms" aria-label={roomsName} onclick={toggleFold}>{roomsTitle} <span class="kv-title-count">· {roomsCount}</span></button>
+                    </h2>
                 </div>
                 <div id="fold-rooms" hidden={roomsFold.hidden}>
                     <template lwc:if={hasRooms}>

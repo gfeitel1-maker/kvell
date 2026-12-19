@@ -1765,10 +1765,11 @@ describe('ROOMS-740 ROOMS-741 the lists fold behind their headings (D219)', () =
         const el = render(withExtras(), { folded: true });
         await flush();
         expect([shown(el, 'ageGroups'), shown(el, 'rooms')]).toEqual([['false', true], ['false', true]]);
-        // The teacher card's heading (TEACH-660): the shared forward link, a real button, so Enter and Space work.
+        // D224: the heading is the section title, not a blue link, its arrow drawn by kv-fold-head (right
+        // folded, down open); a real button, so Enter and Space work.
         for (const list of ['ageGroups', 'rooms']) {
             const button = head(el, list);
-            expect([button.tagName, button.className, button.closest('h2') !== null]).toEqual(['BUTTON', 'kv-link kv-link_forward kv-focus kv-fold-head', true]);
+            expect([button.tagName, button.className, button.closest('h2').className]).toEqual(['BUTTON', 'kv-fold-head kv-focus', 'kv-fold-title']);
             expect(body(el, list).closest(`[data-list="${list}"]`)).not.toBeNull();
         }
         expect(['ageGroups', 'rooms'].map((list) => heading(head(el, list)))).toEqual([['Age groups · 3', 'Age groups, 3'], ['Rooms · 4', 'Rooms, 4']]);
@@ -1785,18 +1786,18 @@ describe('ROOMS-740 ROOMS-741 the lists fold behind their headings (D219)', () =
         expect([shown(el, 'ageGroups'), shown(el, 'rooms')]).toEqual([['true', false], ['false', true]]);
     });
 
-    test('ROOMS-740 an empty list is open, its heading doing nothing, and stays open as its first entries come', async () => {
+    test('ROOMS-740 an empty list is open, its heading a plain title with no arrow, and stays open as its first entries come', async () => {
         const data = smallCenter();
         const el = render({ ...data, rooms: [], ageGroups: [] }, { folded: true });
         await flush();
-        expect([shown(el, 'ageGroups'), shown(el, 'rooms')]).toEqual([['true', false], ['true', false]]);
-        expect(body(el, 'ageGroups').textContent).toContain('No age groups yet.');
-        head(el, 'ageGroups').click();
-        await flush();
-        expect(shown(el, 'ageGroups')).toEqual(['true', false]);
+        // D224: a list that can't fold has no button and no arrow; what it holds shows.
+        expect([head(el, 'ageGroups'), head(el, 'rooms')]).toEqual([null, null]);
+        expect(all(el, '.lists h2').map((h) => [h.className, h.querySelector('button'), h.getAttribute('aria-label')])).toEqual([['kv-fold-title', null, 'Age groups, 0'], ['kv-fold-title', null, 'Rooms, 0']]);
+        expect([$(el, '[id="fold-ageGroups"], [id^="fold-ageGroups"]').hidden, $(el, '[id="fold-rooms"], [id^="fold-rooms"]').hidden]).toEqual([false, false]);
+        expect($(el, '[data-list="ageGroups"]').textContent).toContain('No age groups yet.');
         el.data = { ...data, rooms: [], ageGroups: data.ageGroups.slice(0, 1) };
         await flush();
-        expect([shown(el, 'ageGroups'), shown(el, 'rooms')]).toEqual([['true', false], ['true', false]]);
+        expect([shown(el, 'ageGroups'), head(el, 'rooms')]).toEqual([['true', false], null]);
         // Once it holds entries, the admin can fold it.
         head(el, 'ageGroups').click();
         await flush();
