@@ -69,6 +69,29 @@
                         </select>
                         <span lwc:if={cycleHint} id="cycle-hint" class="kv-label">{cycleHint}</span>
                     </div>
+                    <!-- SETUP-500 (D199): hours for payroll, off by default; worked out on Time off, never typed in or kept (ACCESS-6). -->
+                    <fieldset class="kv-fieldset wide payroll">
+                        <legend>Hours for payroll</legend>
+                        <label class="kv-check"><input type="checkbox" class="kv-focus" data-field="payrollHours" checked={payrollOn} aria-describedby="payroll-hint" onchange={togglePayroll} />Work out hours for payroll</label>
+                        <span id="payroll-hint" class="kv-label">Turned on, Time off shows each person's hours for a pay period, worked out from the schedule, covers and time off, and downloads them as a spreadsheet. Kvell never works out pay.</span>
+                        <template lwc:if={payrollOn}>
+                            <div class="kv-field">
+                                <label for="center-payPeriod">Pay period</label>
+                                <select id="center-payPeriod" class="kv-select" data-field="payPeriod" onchange={choosePayPeriod}>
+                                    <template for:each={payPeriodChoices} for:item="p">
+                                        <option key={p.value} value={p.value} selected={p.selected}>{p.label}</option>
+                                    </template>
+                                </select>
+                            </div>
+                            <div lwc:if={askPayPeriodFrom} class="kv-field">
+                                <label for="center-payPeriodFrom">First day of any one pay period</label>
+                                <input id="center-payPeriodFrom" class="kv-input" type="date" data-field="payPeriodFrom" value={payPeriodFromValue} aria-invalid={invalid.payPeriodFrom} aria-describedby={payPeriodFromDescribed} onchange={choosePayPeriod} />
+                                <span lwc:if={errors.payPeriodFrom} id="payPeriodFrom-error" class="kv-error">{errors.payPeriodFrom}</span>
+                                <span lwc:else id="payPeriodFrom-hint" class="kv-label">Pay periods run on from it, and back.</span>
+                            </div>
+                            <label class="kv-check"><input type="checkbox" class="kv-focus" data-field="breaksInTotals" checked={breaksInTotalsOn} onchange={togglePayroll} />Add breaks to the worked totals</label>
+                        </template>
+                    </fieldset>
                     <div class="kv-field wide">
                         <label for="center-kvellEmail">Kvell's email address</label>
                         <!-- D101: a placeholder until whoever sets up Kvell makes the address (the steps are in salesforce/skills/deploy-to-org, never on this screen). -->

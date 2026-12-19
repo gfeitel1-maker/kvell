@@ -124,6 +124,22 @@ describe('MSG-501 a cover drafts a message to the room\'s other teachers that da
         expect(out.filter((m) => m.id === 'n1')).toEqual([{ id: 'n1', status: 'discarded' }]);
     });
 
+    test('MSG-501 a room entered keeps who was there then: a later change still tells them nothing about those already there', () => {
+        const pre = { id: 'v1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '11:00' };
+        const toddlers = { id: 'v4', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '15:00', end: '16:00' };
+        const first = { ...center(), covers: [pre, toddlers], messages: [{ id: 'n1', teacherId: 't-dov', date: MONDAY, kind: 'room', status: 'draft', before: '[]', edited: false }] };
+        const dovIn = { id: 'v2', teacherId: 't-dov', roomId: 'r-tod', date: MONDAY, start: '15:00', end: '16:00' };
+        const entered = { ...first, covers: [...first.covers, dovIn] };
+        const [rewritten] = records(draftsFor({ before: first, after: entered, change: { type: 'addCover', cover: dovIn }, today: SUNDAY })).filter((m) => m.id === 'n1');
+        expect(rewritten.body).not.toContain('Toddlers');
+        const held = { ...entered, messages: [{ ...first.messages[0], ...rewritten }] };
+        const moved = { ...pre, start: '10:00', end: '12:00' };
+        const later = { ...held, covers: held.covers.map((c) => (c.id === 'v1' ? moved : c)) };
+        const [again] = records(draftsFor({ before: held, after: later, change: { type: 'saveRecord', kind: 'cover', record: moved }, today: SUNDAY })).filter((m) => m.id === 'n1');
+        expect(again.body).toContain('Cara Float will be in Pre-K from 10:00 AM to 12:00 PM.');
+        expect(again.body).not.toContain('Toddlers');
+    });
+
     test('MSG-501 a waiting one is kept true by any change to the day: the center closed, or the teacher moved out of the room, discards it; nothing but a cover starts one', () => {
         const held = { ...withCover(center()), messages: [{ id: 'n1', teacherId: 't-dov', date: MONDAY, kind: 'room', status: 'draft', before: '[]' }] };
         const closed = { ...held, center: { ...held.center, specialDays: [{ id: 's9', date: MONDAY, closed: true, roomIds: [] }] } };

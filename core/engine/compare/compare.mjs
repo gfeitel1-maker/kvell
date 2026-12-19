@@ -319,6 +319,8 @@ for (const seed of seeds) {
                     askAbout('requestChecks', [asking, request, sent]);
                 }
             }
+            // R60: everyone's hours on each of its days.
+            for (const date of dates) askAbout('dayHours', [data, date], withData(0));
             engine.release(token);
         } catch (e) {
             if (e !== BROKE) throw e;

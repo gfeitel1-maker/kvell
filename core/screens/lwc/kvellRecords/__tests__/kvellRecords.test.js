@@ -65,6 +65,10 @@ describe('Salesforce records to rules input', () => {
             setupDone: [],
             draftsOff: false,
             tellRoom: false,
+            payrollHours: false,
+            payPeriod: 'weekly',
+            payPeriodFrom: null,
+            breaksInTotals: false,
             cycleWeeks: 1,
             noticeHours: null,
             formWords: null,
@@ -113,6 +117,17 @@ describe('Salesforce records to rules input', () => {
         expect(toRecordFields('center', { id: 'c1', tellRoom: true }).fields).toEqual({ Id: 'c1', Tell_Room__c: true });
         expect(toRecordFields('message', { id: 'm1', kind: 'room' }).fields).toEqual({ Id: 'm1', Kind__c: 'Room' });
         expect(toRecordFields('messageTemplate', { id: 'w1', kind: 'room' }).fields).toEqual({ Id: 'w1', Kind__c: 'Room' });
+    });
+
+    test('SETUP-500 hours for payroll are read from the center and written back: off, weekly and breaks apart unless set', () => {
+        const raw = records();
+        expect(toCenterData(raw).center).toMatchObject({ payrollHours: false, payPeriod: 'weekly', payPeriodFrom: null, breaksInTotals: false });
+        Object.assign(raw.centers[0], { Hours_For_Payroll__c: true, Pay_Period__c: 'Every two weeks', Pay_Period_From__c: '2026-11-30', Breaks_In_Totals__c: true });
+        expect(toCenterData(raw).center).toMatchObject({ payrollHours: true, payPeriod: 'twoWeeks', payPeriodFrom: '2026-11-30', breaksInTotals: true });
+        raw.centers[0].Pay_Period__c = 'Twice a month';
+        expect(toCenterData(raw).center.payPeriod).toBe('twiceMonthly');
+        expect(toRecordFields('center', { id: 'c1', payrollHours: true, payPeriod: 'monthly', payPeriodFrom: null, breaksInTotals: false }).fields)
+            .toEqual({ Id: 'c1', Hours_For_Payroll__c: true, Pay_Period__c: 'Monthly', Pay_Period_From__c: null, Breaks_In_Totals__c: false });
     });
 
     test('DATA-26 R26 daily child counts in Salesforce are left unread and unused', () => {

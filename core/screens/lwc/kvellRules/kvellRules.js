@@ -42,7 +42,7 @@
  *   pieces, blockIds, options, shifts, byShift } (R38, R40), all but the first two worked out only when read;
  * - couldGoIn(data, date, placeId, start, end): who could go in to a gap, everyone with their facts (R41);
  * - and for screens looking about a day: nextOpenDay, usualDay, usualHours, usualRoomBlocks, teachersAsOf, requestChecks (R47),
- *   problemSubjects, programWhere.
+ *   problemSubjects, programWhere, dayHours (R60, hours for payroll).
  * The small calls:
  * - an answer's: dayStatus(plan), the cover and stand-in lists in Assign cover's groups
  *   (groupCoverOptions, groupStandInOptions), and the list of who could go in (groupCouldGoIn, R41);
@@ -57,7 +57,7 @@
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  */
 // @ts-check
-/** @import { CouldGoIn, CouldGoInGroup, Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, UsualRoomBlock, RequestCheck, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, DateText, TimeText, Id } from 'kvell/types' */
+/** @import { CouldGoIn, CouldGoInGroup, Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, DayHours, UsualRoomBlock, RequestCheck, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, DateText, TimeText, Id } from 'kvell/types' */
 import RULES from '@salesforce/resourceUrl/kvellRules';
 import { startEngine, startEngineNow, compareNames } from 'c/kvellEngine';
 
@@ -373,6 +373,17 @@ export function usualDay(data, date) {
  */
 export function usualHours(data, teacherId, date) {
     return kept(data, 'usualHours', [teacherId, date], () => frozen(/** @type {{ start: TimeText, end: TimeText } | null} */ (askAbout('usualHours', data, teacherId, date))));
+}
+
+/**
+ * R60 (D199): each person's hours on a date, in minutes (worked, break, time out by absence, usual, beyond
+ * their usual day or as needed, and whether a cover took their break), for hours for payroll.
+ * @param {Records} data
+ * @param {DateText} date
+ * @returns {Frozen<DayHours[]>}
+ */
+export function dayHours(data, date) {
+    return kept(data, 'dayHours', [date], () => frozen(/** @type {DayHours[]} */ (askAbout('dayHours', data, date))));
 }
 
 /**

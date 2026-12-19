@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Pay_Period__c</fullName>
+    <description>How long the center's pay periods are, for hours for payroll (D199, SETUP-500): weekly and every two weeks run from Pay Period From; twice a month is the 1st to the 15th and the 16th to the month's end; monthly is a calendar month. Blank: weekly. Set in Kvell's Setup, The center.</description>
+    <inlineHelpText>Change it in Kvell's Setup, not here.</inlineHelpText>
+    <label>Pay Period</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Weekly</fullName>
+                <default>false</default>
+                <label>Weekly</label>
+            </value>
+            <value>
+                <fullName>Every two weeks</fullName>
+                <default>false</default>
+                <label>Every two weeks</label>
+            </value>
+            <value>
+                <fullName>Twice a month</fullName>
+                <default>false</default>
+                <label>Twice a month</label>
+            </value>
+            <value>
+                <fullName>Monthly</fullName>
+                <default>false</default>
+                <label>Monthly</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
