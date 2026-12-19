@@ -163,7 +163,7 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
 <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
 ```
-**`kv-panel-link`**: the same link under a panel's title ("Open its week"). It only places and sizes the shared link: write `<a href="#" class="kv-link kv-link_forward kv-focus kv-panel-link">Open its week</a>` (`--kv-text-sm`, as wide as its words). Never type the arrow.
+**`kv-panel-link`**: the same link under a panel's title ("Open its week"). It only places and sizes the shared link: write `<a href="#" class="kv-link kv-link_forward kv-focus kv-panel-link">Open its week</a>` (`--kv-text-sm`, as wide as its words). Never type the arrow. **`kv-fold`**: one open-and-close section of a details card (a teacher's usual schedule, Contact, Role; D211, TEACH-660): a faint line above, its heading (`kv-fold-title`, an h3) the same link as a button (`kv-link kv-link_forward kv-focus kv-fold-head`, `aria-expanded`, `aria-controls`), its arrow pointing right open or closed, what it holds in `kv-fold-body`, closed with `hidden`. Every section of a card uses it; none gets a look of its own.
 
 ### Tabs: switching the whole view
 **`kv-tabs`** (the track) holds **`kv-tab`** buttons. It is a segmented control on the sunken well with no border. The chosen tab is raised white with ink words and `--kv-shadow-lift`, chosen **by `aria-selected="true"`, never by `kv-selected`**, so it never looks like a chosen item or filter chip. Use the ARIA tabs pattern with roving tabindex and arrow keys.

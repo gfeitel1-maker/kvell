@@ -603,7 +603,11 @@ describe('a teacher\'s details', () => {
         await choose(el, 't-dov');
         expect($(el, '[data-panel="details"]').textContent).toContain('Past days are kept.');
         // Close only: it saves itself, Cancel only once something isn't saved; nothing that deletes (U7).
-        expect($$(el, '[data-panel="details"] button').map((b) => b.textContent)).toEqual(['Close']);
+        expect($$(el, '[data-panel="details"] .kv-panel-head button, [data-panel="details"] .kv-actions button').map((b) => b.textContent)).toEqual(['Close']);
+        // Nor anywhere in the card's sections (TEACH-660), each opened.
+        for (const head of $$(el, '[data-panel="details"] [data-fold]')) if (head.getAttribute('aria-expanded') === 'false') head.click();
+        await flush();
+        expect($$(el, '[data-panel="details"] button').filter((b) => /delete|remove/i.test(`${b.textContent} ${b.getAttribute('aria-label') ?? ''}`))).toEqual([]);
         await type(el, '[data-field="active"]', false);
         expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'teacher', token: expect.stringMatching(/^teacher-/),
             record: { id: 't-dov', name: 'Dov Test', role: 'lead', qualifiedLead: false, email: null, mobile: null, active: false } }]);
@@ -953,7 +957,7 @@ describe('the usual schedule', () => {
         });
         const el = render(data);
         await choose(el, 't-ana');
-        expect($(el, '[data-panel="schedule"] h2').textContent).toBe('Usual schedule');
+        expect($(el, '[data-panel="schedule"] .kv-fold-head').textContent).toBe('Usual schedule');
         expect($$(el, '.day').map((d) => d.querySelector('.day-name').textContent)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
         expect(blocksOn(el, 1)).toEqual([
             ['7:00 AM to 9:00 AM', 'Planning time', ''],
@@ -1018,7 +1022,7 @@ describe('the usual schedule', () => {
         daySection(el, 2).querySelector('[data-action="add-block"]').click();
         await flush();
         const form = daySection(el, 2).querySelector('[data-form]');
-        expect(form.querySelector('h4').textContent).toBe('Add to Tuesday');
+        expect(form.querySelector('h5').textContent).toBe('Add to Tuesday');
         expect(daySection(el, 2).querySelector('[data-action="add-block"]')).toBeNull();
         expect(form.querySelector('[data-field="weekday"]')).toBeNull(); // the day is the one it opened on
         expect(form.querySelector('[data-action="save-block"]')).toBeNull(); // it saves itself
@@ -1035,7 +1039,7 @@ describe('the usual schedule', () => {
         el.data = { ...data, usualBlocks: [...data.usualBlocks, block('nb', 't-cara', 'break', 2, '10:00', '10:15', { effectiveFrom: MONDAY })] };
         await answer(el, saved);
         // The form stays open, now changing the block that arrived.
-        expect([$(el, '.status').textContent, $(el, '[data-form] h4').textContent]).toEqual(['Saved.', 'Change block']);
+        expect([$(el, '.status').textContent, $(el, '[data-form] h5').textContent]).toEqual(['Saved.', 'Change block']);
         expect(daySection(el, 2).querySelector('.block').className).toContain('kv-selected');
         await type(el, '[data-field="end"]', '10:30', $(el, '[data-form]'));
         expect(changes(saved)[1]).toEqual({ type: 'saveRecord', kind: 'usualBlock', record: { id: 'nb', kind: 'break', roomId: null, weekday: 2, start: '10:00', end: '10:30' }, token: expect.stringMatching(/^block-/) });
@@ -1130,7 +1134,7 @@ describe('the usual schedule', () => {
         await flush();
         expect(daySection(el, 1).querySelector('.block').className).toBe('block block_movable kv-selected');
         const form = $(el, '[data-form]');
-        expect(form.querySelector('h4').textContent).toBe('Change block');
+        expect(form.querySelector('h5').textContent).toBe('Change block');
         expect(form.querySelector('[data-field="roomId"]').value).toBe('r-tod');
         await type(el, '[data-field="roomId"]', 'r-pre', form);
         // One change, so one reload; the new block first, so a refusal leaves the old one standing.
@@ -1436,7 +1440,7 @@ describe('SHOW-134 a usual-schedule block that is refused or left', () => {
         expect(changes(saved)[1].record).toMatchObject({ start: '10:00', end: '10:45' });
         el.data = { ...smallCenter(), usualBlocks: [...smallCenter().usualBlocks, block('nb', 't-ana', 'break', 2, '10:00', '10:45', { effectiveFrom: MONDAY })] };
         await answer(el, saved);
-        expect([status(el), $(el, '[data-form] h4').textContent]).toEqual(['Saved.', 'Change block']);
+        expect([status(el), $(el, '[data-form] h5').textContent]).toEqual(['Saved.', 'Change block']);
         $(el, '[data-action="close-block"]').click();
         await flush();
         expect($(el, '[data-form]')).toBeNull();
@@ -1786,21 +1790,21 @@ describe('the editor beside the list (round 1 review)', () => {
         expect([$(el, 'aside').className, $(el, 'aside').getAttribute('aria-label')]).toEqual(['side kv-panel kv-panel-open', 'Ben Sample']);
     });
 
-    test('TEACH-4 choosing a teacher moves focus to the editor heading; Cancel goes back to their row, or the name when a search hides it', async () => {
+    test('TEACH-4 TEACH-660 choosing a teacher moves focus to the card\'s heading; Cancel goes back to their row, or the heading when a search hides it', async () => {
         const el = render(center());
         await choose(el, 't-ben');
         const heading = panel(el, 'details').querySelector('h2');
         expect([el.shadowRoot.activeElement, heading.getAttribute('tabindex'), heading.textContent]).toEqual([heading, '-1', 'Ben Sample']);
-        // The panel header (U7): the name, the kind under it, "Open their week ›" as a link, and Close at the right.
+        // The panel header (U7): the name, their role under it (TEACH-660), "Open their week ›" as a link, and Close at the right.
         expect([...panel(el, 'details').querySelector('.kv-panel-head').children].map((c) => c.tagName)).toEqual(['DIV', 'BUTTON']);
-        expect([...panel(el, 'details').querySelector('.kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Ben Sample'], ['P', 'Teacher'], ['A', 'Open their week']]);
+        expect([...panel(el, 'details').querySelector('.kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Ben Sample'], ['P', 'Assistant'], ['A', 'Open their week']]);
         expect([heading.className, $(el, '[data-action="close"]').getAttribute('aria-label')]).toEqual(['kv-panel-title kv-focus', 'Close Ben Sample']);
         el.query = 'ana';
         await flush();
         await type(el, '[data-field="mobile"]', '5'.repeat(41));
         $(el, '[data-action="cancel"]').click();
         await flush();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-field="name"]'));
+        expect(el.shadowRoot.activeElement).toBe(heading);
     });
 
     test('TEACH-7 every Change and Remove names its weekday; no note is needed to explain how changes are saved (U7)', async () => {
