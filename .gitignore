@@ -11,6 +11,8 @@ cloudflare/node_modules/
 cloudflare/public/
 cloudflare/.wrangler/
 cloudflare/.dev.vars
+cloudflare/trial/public/
+cloudflare/trial/.wrangler/
 .shots/
 # Left by builds before the four parts (D145); ignored so an old checkout stays clean.
 /preview/dist/

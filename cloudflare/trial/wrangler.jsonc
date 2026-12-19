@@ -1,0 +1,11 @@
+// The trial site (D202): Kvell's preview with its example centers, open to anyone with the link. Its
+// own Worker, apart from Kvell on Cloudflare (`kvell`, ../wrangler.jsonc): only static files, built by
+// `npm run trial:build` into public/, with no code of its own running on Cloudflare and nothing kept
+// there (CLOUD-580, CLOUD-581). How to put it online: cloudflare/skills/put-trial-online.
+{
+    "name": "kvell-try",
+    "compatibility_date": "2026-12-01",
+    "assets": { "directory": "public" },
+    // One address, its workers.dev one: none for each upload.
+    "preview_urls": false
+}

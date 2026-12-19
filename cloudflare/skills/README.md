@@ -23,6 +23,13 @@ turns Access on in front of it (CLOUD-6). To try a change first,
 Taken back by deleting the Worker (`kvell`) in the center's Cloudflare dashboard, which deletes what it
 keeps too: download a Kvell file first.
 
+**The trial site** is not a center's Kvell: it is the preview with its example centers (`core/preview`), built by
+`npm run trial:build` into `cloudflare/trial/public/` and served as plain files by its own Worker,
+`kvell-try`, on the builders' own account, to anyone with the link (D202). It runs wholly in the
+visitor's browser and keeps nothing; a reload starts the example center again (CLOUD-580 to
+CLOUD-582). Put online by [put-trial-online](put-trial-online/SKILL.md). Checked on this Mac with
+Cloudflare's local tool (wrangler 4.173.1) on 2026-12-18; not yet online.
+
 ## Signing in, and who sees what
 
 Cloudflare Access signs each admin in, with the ways the center turns on there (a one-time code by
@@ -83,3 +90,4 @@ First read [the rules for every part](../../MENU.md#rules-for-every-part).
 |---|---|
 | [put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md) | Put Kvell on a center's Cloudflare account, with Access signing its admins in |
 | [run-kvell-cloud-here](run-kvell-cloud-here/SKILL.md) | Run Kvell on Cloudflare on this Mac, with a made-up center |
+| [put-trial-online](put-trial-online/SKILL.md) | Put the trial site (the example centers, open to anyone with the link) on the builders' own account |

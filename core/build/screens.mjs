@@ -51,12 +51,14 @@ const rules = () => ({
 
 /**
  * Builds `input` into `file`. With `apex`, the screens' Salesforce calls go to that file; without it
- * (the preview), its page answers them itself.
+ * (the preview), its page answers them itself. `first` are plugins put before the rest (the trial site's
+ * swap of one file, cloudflare/trial).
  */
-export const screens = (input, file, { apex, mode = 'production' } = {}) => ({
+export const screens = (input, file, { apex, mode = 'production', first = [] } = {}) => ({
     input,
     output: { file, format: 'esm' },
     plugins: [
+        ...first,
         rules(),
         ...(apex ? [salesforce(apex)] : []),
         replace({ preventAssignment: true, 'process.env.NODE_ENV': JSON.stringify(mode) }),
