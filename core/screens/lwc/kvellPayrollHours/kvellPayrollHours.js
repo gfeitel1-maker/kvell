@@ -78,7 +78,7 @@ export default class KvellPayrollHours extends LightningElement {
         const key = `${p.from}:${p.to}`;
         if (this.kept?.data === this.data && this.kept.key === key) return this.kept.hours;
         /** @type {Hours | null} */
-        let hours = null;
+        let hours;
         try {
             hours = hoursFor(this.data, { from: p.from, to: p.to });
         } catch {
