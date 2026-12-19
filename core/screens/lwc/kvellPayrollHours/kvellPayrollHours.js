@@ -62,7 +62,9 @@ export default class KvellPayrollHours extends LightningElement {
     get period() {
         const p = this.periods.find((x) => x.selected);
         if (!p) return null;
-        return p.current && this.today && this.today < p.to ? { ...p, to: this.today } : p;
+        // A period is offered only with today known.
+        const today = /** @type {DateText} */ (this.today);
+        return p.current && today < p.to ? { ...p, to: today } : p;
     }
 
     get held() {
@@ -201,25 +203,27 @@ export default class KvellPayrollHours extends LightningElement {
         }
     }
 
-    fileName() {
-        const p = this.hours?.period;
-        return p ? `Hours ${p.from} to ${p.to}` : 'Hours';
+    /**
+     * The period's hours, for a download (offered only while there are some), and the file's name.
+     * @returns {{ hours: Hours, name: string }}
+     */
+    forFile() {
+        const hours = /** @type {Hours} */ (this.hours);
+        return { hours, name: `Hours ${hours.period.from} to ${hours.period.to}` };
     }
 
     /** LEAVE-501: an .xlsx with a Days sheet and a Totals sheet, made here and saved as a download. */
     downloadWorkbook() {
-        const hours = this.hours;
-        if (!hours) return;
+        const { hours, name } = this.forFile();
         const bytes = writeWorkbook(hoursSheets(hours, this.pulledAt(), this.personWord));
-        download(`${this.fileName()}.xlsx`, `data:${XLSX};base64,${toBase64(bytes)}`);
+        download(`${name}.xlsx`, `data:${XLSX};base64,${toBase64(bytes)}`);
         this.status = 'The spreadsheet is downloading.';
     }
 
     /** LEAVE-501: a .csv of the days. */
     downloadCsv() {
-        const hours = this.hours;
-        if (!hours) return;
-        download(`${this.fileName()}.csv`, `data:text/csv;charset=utf-8,${encodeURIComponent(`\uFEFF${hoursCsv(hours, this.pulledAt(), this.personWord)}`)}`);
+        const { hours, name } = this.forFile();
+        download(`${name}.csv`, `data:text/csv;charset=utf-8,${encodeURIComponent(`\uFEFF${hoursCsv(hours, this.pulledAt(), this.personWord)}`)}`);
         this.status = 'The .csv is downloading.';
     }
 }

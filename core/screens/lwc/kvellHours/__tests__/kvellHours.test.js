@@ -77,6 +77,35 @@ describe('LEAVE-500 R60 a pay period\'s hours', () => {
         expect(hours.days[0].worked).toBe(450);
     });
 
+    test('LEAVE-500 R60 a break lost to a cover, a reason the center no longer lists, and records with parts missing', () => {
+        const lost = hoursFor(center({ covers: [{ id: 'c1', teacherId: 't-ana', roomId: 'r-pre', date: MONDAY, start: '11:00', end: '11:30' }] }), WEEK);
+        expect(lost.days[0]).toMatchObject({ date: MONDAY, breakLost: true, worked: 480, break: 0 });
+        expect(lost.totals[0].breaksLost).toBe(1);
+        const [days, totals] = hoursSheets(lost, 'now');
+        expect(days.rows[0].at(-1)).toBe('Yes');
+        expect(totals.rows[0].at(-1)).toBe(1);
+        // Ana out for a reason taken off the center's list; Sam out for none: each a column, and 0 for the other person.
+        const both = center({
+            absences: [
+                { id: 'ab1', teacherId: 't-ana', date: '2026-12-08', reason: 'Jury duty' },
+                { id: 'ab2', teacherId: 't-ana', date: '2026-12-09', reason: 'Sick' }
+            ],
+            usualBlocks: [
+                { id: 'a2', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 2, start: '07:00', end: '15:00' },
+                { id: 'a3', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 3, start: '07:00', end: '15:00' },
+                { id: 's1', teacherId: 't-sam', kind: 'room', roomId: 'r-pre', weekday: 1, start: '09:00', end: '10:00' }
+            ]
+        }, { absenceReasons: undefined });
+        const hours = hoursFor(both, WEEK);
+        expect(hours.reasons).toEqual(['Jury duty', 'Sick']);
+        expect(hours.totals.map((t) => [t.name, t.timeOut])).toEqual([['Ana Example', { 'Jury duty': 480, Sick: 480 }], ['Sam Example', {}]]);
+        const [, sheet] = hoursSheets(hours, 'now');
+        expect(sheet.rows[1]).toEqual(['Sam Example', 1, 0, 0, 0, 0, 0, 1, 0]);
+        // No absences held, and a person with no name.
+        const bare = center({ absences: undefined, teachers: [{ id: 't-ana', role: 'lead', active: true }] });
+        expect(hoursFor(bare, WEEK).totals.map((t) => [t.name, t.days])).toEqual([['', 5]]);
+    });
+
     test('LEAVE-500 minutes as a person reads them', () => {
         expect([hoursWords(0), hoursWords(45), hoursWords(60), hoursWords(450), hoursWords(425)]).toEqual(['0', '45 min', '1 h', '7 h 30 min', '7 h 5 min']);
     });
@@ -96,6 +125,8 @@ describe('LEAVE-501 the spreadsheet', () => {
         expect(totals.rows.at(-1)?.[0]).toMatch(/^Hours for Dec 7 to 13, 2026, pulled Dec 14, 2026 at 9:00 AM\./);
         // In the center's word for a teacher.
         expect(hoursSheets(hoursFor(data, WEEK), 'now', 'Staff')[0].columns[0].header).toBe('Staff');
+        // Breaks added: the Totals sheet says so.
+        expect(hoursSheets(hoursFor(center({}, { breaksInTotals: true }), WEEK), 'now')[1].columns[1].header).toBe('Worked, breaks added');
     });
 
     test('LEAVE-501 a .csv of the days, a cell that could be read as a formula kept as text (an apostrophe first)', () => {
