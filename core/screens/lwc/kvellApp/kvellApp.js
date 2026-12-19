@@ -216,6 +216,11 @@ export default class KvellApp extends LightningElement {
         };
         this.narrowQuery?.addEventListener?.('change', this.onNarrow);
         window.addEventListener('afterprint', this.afterPrint);
+        // D226: a window of another size tries Setup's tabs in its top bar again.
+        this.onSetupWidth = () => {
+            this.setupTabsUnder = false;
+        };
+        window.addEventListener('resize', this.onSetupWidth);
         // ACT-2: the day shown planned again once the rules are back after a stop (heldDay said so meanwhile).
         this.stopRulesBack = onRulesBack(() => this.update({}));
     }
@@ -232,6 +237,7 @@ export default class KvellApp extends LightningElement {
         window.removeEventListener('keydown', /** @type {(event: KeyboardEvent) => void} */ (this.onKey));
         window.removeEventListener('pointerdown', /** @type {() => void} */ (this.onPress));
         window.removeEventListener('afterprint', this.afterPrint);
+        window.removeEventListener('resize', /** @type {() => void} */ (this.onSetupWidth));
         this.phoneQuery?.removeEventListener?.('change', /** @type {(event: MediaQueryListEvent) => void} */ (this.onPhone));
         this.narrowQuery?.removeEventListener?.('change', /** @type {(event: MediaQueryListEvent) => void} */ (this.onNarrow));
     }
@@ -981,6 +987,97 @@ export default class KvellApp extends LightningElement {
         this.focusNext = 'tab';
     }
 
+    // ---------- Setup's sections, as tabs in its top bar (D226, SHOW-760) ----------
+
+    /**
+     * Setup's sections as it last told them (its `sections` event): each with its name, its short name, whether
+     * it is the one shown, and "Not saved yet" while it holds changes not saved.
+     * @type {{ key: string, label: string, short?: string, current: string | null, unsaved: string }[]}
+     */
+    setupSections = [];
+    /**
+     * Wide, Setup's tabs sit in its top bar after the title, as Coverage's views do; where the bar has no room
+     * for them beside the search (a laptop, a long word, a "Not saved yet"), they take Coverage's narrow
+     * place instead, the line under the bar (SHOW-760). Tried in the bar again when the window or the tabs change.
+     */
+    setupTabsUnder = false;
+    /** @type {(() => void) | undefined} */
+    onSetupWidth;
+
+    /** @param {CustomEvent<{ sections: KvellApp['setupSections'] }>} event Setup's `sections` */
+    takeSetupSections(event) {
+        const names = (/** @type {KvellApp['setupSections']} */ list) => list.map((s) => `${s.short || s.label}|${s.unsaved}`).join();
+        if (names(event.detail.sections) !== names(this.setupSections)) this.setupTabsUnder = false;
+        this.setupSections = event.detail.sections;
+    }
+
+    get setupTabsInBar() {
+        return !this.setupTabsUnder;
+    }
+
+    get setupTabsBelow() {
+        return this.showToolbar || this.setupTabsUnder;
+    }
+
+    /** Setup's tabs in the bar push it past its edge: they move under it (setupTabsUnder). */
+    fitSetupTabs() {
+        if (!this.isSetup || !this.wide || this.setupTabsUnder) return;
+        // The template is this component's shadow root (the cast).
+        const head = /** @type {ShadowRoot} */ (this.template).querySelector('.screen-head c-kvell-heading');
+        if (head && head.scrollWidth > head.clientWidth + 1) this.setupTabsUnder = true;
+    }
+
+    /** The tabs, as Coverage's views are drawn (kv-tabs, roving tabindex): a long name by its short one, said whole. */
+    get setupTabs() {
+        return this.setupSections.map((s) => {
+            const chosen = Boolean(s.current);
+            return {
+                key: s.key,
+                label: s.short || s.label,
+                name: s.unsaved ? `${s.label}, ${s.unsaved}` : s.label,
+                unsaved: s.unsaved,
+                selected: String(chosen),
+                tabIndex: chosen ? '0' : '-1'
+            };
+        });
+    }
+
+    /** The section's panel is named by its tab: "Words". */
+    get setupPanelLabel() {
+        return this.setupSections.find((s) => s.current)?.label ?? 'Setup';
+    }
+
+    /**
+     * A section chosen: Setup opens it, finishing the one open as choosing it always has (SETUP-7).
+     * @param {string} key
+     */
+    openSetupSection(key) {
+        // c-kvell-setup is drawn with Setup, and has its own openSection (the casts).
+        /** @type {{ openSection(key: string): void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-setup')))?.openSection(key);
+        // Marked at once, so the arrow keys' focus finds the new tab even before Setup tells it again.
+        this.setupSections = this.setupSections.map((s) => ({ ...s, current: s.key === key ? 'true' : null }));
+    }
+
+    /** @param {{ currentTarget: { dataset: { section: string } } }} event a section's tab (data-section) */
+    chooseSetupTab(event) {
+        this.openSetupSection(event.currentTarget.dataset.section);
+    }
+
+    /**
+     * Arrow keys, Home and End move between Setup's sections, choosing as they go, as Coverage's views do (moveView).
+     * @param {KeyboardEvent} event
+     */
+    moveSetupTab(event) {
+        const list = this.setupSections;
+        const at = list.findIndex((s) => s.current);
+        // Looked up by the key's name, as moveView does (the cast).
+        const to = /** @type {Record<string, number | undefined>} */ ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: list.length - 1 })[event.key];
+        if (to === undefined || !list.length) return;
+        event.preventDefault();
+        this.openSetupSection(list[(to + list.length) % list.length].key);
+        this.focusNext = 'tab';
+    }
+
     get isRooms() {
         return this.screen === 'rooms';
     }
@@ -1677,6 +1774,7 @@ export default class KvellApp extends LightningElement {
         const notes = this.leaving ? [] : takeFrameNotes();
         if (notes.length) this.frameNote = [this.frameNote, ...notes].filter(Boolean).join(' ');
         this.watchHead();
+        this.fitSetupTabs();
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         // The template is this component's shadow root, and the frame's main and side are always drawn (the casts).
         // The room's pop-up is a dialog of its own over the screen, on any width (D187).

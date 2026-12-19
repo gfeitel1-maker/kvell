@@ -180,9 +180,29 @@
                     <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading></div>
                     <c-kvell-overview class="page-main" rows={overview} label={overviewLabel} onopen={openLocation}></c-kvell-overview>
                 </div>
-                <c-kvell-setup lwc:if={isSetup} data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay}>
-                    <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading>
-                </c-kvell-setup>
+                <!-- Setup (D226, SHOW-760): its sections are the house tabs in its top bar, as Coverage's views are: wide, in
+                     the bar after the title, the saved line under it (D227); 900px and narrower, under the title row. -->
+                <div lwc:if={isSetup} class="setup-page">
+                    <div lwc:if={wide} class="screen-head">
+                        <c-kvell-heading bar heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
+                            <div lwc:if={setupTabsInBar} slot="start" class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
+                                <template for:each={setupTabs} for:item="t">
+                                    <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag">{t.unsaved}</span></button>
+                                </template>
+                            </div>
+                        </c-kvell-heading>
+                    </div>
+                    <div lwc:if={setupTabsBelow} class="view-bar setup-tabs">
+                        <div class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
+                            <template for:each={setupTabs} for:item="t">
+                                <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag">{t.unsaved}</span></button>
+                            </template>
+                        </div>
+                    </div>
+                    <div id="setup-view" role="tabpanel" aria-label={setupPanelLabel}>
+                        <c-kvell-setup data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay} onsections={takeSetupSections}></c-kvell-setup>
+                    </div>
+                </div>
                 <div lwc:if={isRoom} class={pageClass}>
                     <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading></div>
                     <c-kvell-room-week class="page-main" data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>

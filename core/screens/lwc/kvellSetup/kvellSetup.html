@@ -1,32 +1,72 @@
 <template>
-    <div lwc:if={hasData} class="setup kv-split kv-enter">
-        <!-- D151, SHOW-149: the frame's heading card, first in the page; wider than 900px the grid sets it atop the right column. -->
-        <div class="kv-head"><slot name="head"></slot></div>
-        <!-- D151, SHOW-155: the right column under the heading card, staying in view with it (SHOW-133): the sections (D155: no
-             summary; each setup need is on the screen where it is fixed). At 900px and narrower the sections are one line above the form. -->
-        <div class="kv-side">
-            <nav class="sections kv-card kv-surface" aria-label="Setup sections">
-                <template for:each={sections} for:item="s">
-                    <button key={s.key} class={s.className} aria-current={s.current} data-section={s.key} onclick={chooseSection}>
-                        <span class={s.nameClass}>{s.label}</span>
-                        <span lwc:if={s.short} class="section-short">{s.short}</span>
-                        <span lwc:if={s.unsaved} class="kv-label unsaved" title={s.unsaved}>{s.unsaved}</span>
-                    </button>
-                </template>
-            </nav>
-        </div>
-
-        <!-- D151, HIST-12: History, Setup's last section: every change on one day, as the History screen was. -->
+    <div lwc:if={hasData} class={setupClass}>
+        <!-- D226: Setup's sections are tabs in the frame's top bar (kvellApp, SHOW-760); the page is the section, and the side
+             panel, only while something in it is chosen, holds that thing (SHOW-761). History is the last section (HIST-12). -->
         <c-kvell-history lwc:if={isHistory} class="history kv-main" data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
 
-        <!-- The import stays on the page while another section shows (it may still be saving, SHOW-35), so the form is only put out of sight for History. -->
+        <!-- D116, D226: Messages: the section's settings in the wording's card, a message's wording opened in the side panel beside it. -->
+        <c-kvell-message-wording lwc:if={isChannels} class="wording kv-main" label={channelsTitle} data={data} today={today} saved={saved} onsave={passImportSave}>
+            <div class="channels-form" onkeydown={sectionKey}>
+                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>{channelsTitle}</h2></div>
+                <p lwc:if={hasErrors} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>
+                <p class="kv-label kv-status status" role="status">{status}</p>
+                <p class="kv-label intro">{channelsNote}</p>
+                <fieldset class="kv-fieldset channels" aria-describedby={channelsDescribed}>
+                    <legend>Ways to send (required)</legend>
+                    <div class="kv-choices">
+                        <template for:each={channelRows} for:item="c">
+                            <label key={c.key} class="kv-check"><input type="checkbox" class="kv-focus" data-channel={c.key} checked={c.checked} disabled={c.disabled}
+                                aria-invalid={invalid.channels} onchange={toggleChannel} />{c.label}</label>
+                        </template>
+                    </div>
+                    <p id="channels-hint" class="kv-label">{channelsHint}</p>
+                    <span lwc:if={errors.channels} id="channels-error" class="kv-error">{errors.channels}</span>
+                </fieldset>
+                <div class="kv-field">
+                    <label for="defaultChannel-field">{defaultChannelLabel}</label>
+                    <select id="defaultChannel-field" class="kv-select" data-field="defaultChannel" aria-required="true" aria-invalid={invalid.defaultChannel} aria-describedby={described.defaultChannel} onchange={chooseDefaultChannel} onblur={leaveDefaultChannel}>
+                        <template for:each={defaultChannelChoices} for:item="c">
+                            <option key={c.value} value={c.value} selected={c.selected}>{c.label}</option>
+                        </template>
+                    </select>
+                    <span lwc:if={errors.defaultChannel} id="defaultChannel-error" class="kv-error">{errors.defaultChannel}</span>
+                </div>
+                <!-- D185, MSG-61: whether Kvell drafts a message when a teacher's day changes; on unless turned off. -->
+                <div class="kv-field">
+                    <label class="kv-check">
+                        <input type="checkbox" class="kv-focus" data-field="drafts" checked={draftsOn} aria-describedby="drafts-hint" onchange={toggleDrafts} />
+                        <span>{draftsLabel}</span>
+                    </label>
+                    <span id="drafts-hint" class="kv-label">{draftsHint}</span>
+                </div>
+                <!-- D198, MSG-500: whether a cover also drafts a message to the room's other teachers; off unless turned on. -->
+                <div class="kv-field">
+                    <label class="kv-check">
+                        <input type="checkbox" class="kv-focus" data-field="tellRoom" checked={tellRoomOn} aria-describedby="tellRoom-hint" onchange={toggleTellRoom} />
+                        <span>{tellRoomLabel}</span>
+                    </label>
+                    <span id="tellRoom-hint" class="kv-label">{tellRoomHint}</span>
+                </div>
+                <div lwc:if={sectionUnsaved} class="kv-actions">
+                    <button lwc:if={sectionRefused} class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-section" onclick={cancelSection}>Cancel</button>
+                    <span class="kv-label">{notSavedYet}</span>
+                </div>
+            </div>
+        </c-kvell-message-wording>
+
+        <!-- The import stays on the page while another section shows (it may still be saving, SHOW-35), so the form is only put out of sight for History and Messages. -->
         <section class={formClass} aria-label={sectionTitle} onkeydown={sectionKey}>
-            <p class="kv-label kv-status status" role="status">{status}</p>
-            <p lwc:if={hasErrors} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>
+            <!-- D227, SHOW-763: every section headed the same way, then its one error summary, then its status line (SHOW-190). -->
+            <div lwc:if={sharedHead} class="kv-list-head">
+                <h2 class="kv-title" tabindex="-1" data-heading>{sectionHeading}</h2>
+                <button lwc:if={isSpecial} class={addSpecialClass} onclick={addSpecial}>Add special day</button>
+            </div>
+            <p lwc:if={summaryHere} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>
+            <p class="kv-label kv-status status" role="status">{statusHere}</p>
             <p lwc:if={errors.center} class="kv-error focus-error" tabindex="-1">{errors.center}</p>
 
             <template lwc:if={isCenter}>
-                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>The center</h2></div>
                 <div class="fields">
                     <div class="kv-field wide">
                         <label for="center-name">Name (required)</label>
@@ -38,9 +78,10 @@
                     <fieldset class="kv-fieldset wide">
                         <legend>Open on (required)</legend>
                         <span lwc:if={errors.openWeekdays} id="openWeekdays-error" class="kv-error">{errors.openWeekdays}</span>
-                        <div class="kv-choices">
+                        <!-- D227, SHOW-763: the open days as the house day marks (D215): filled when open, never ticks. -->
+                        <div class="day-marks">
                             <template for:each={weekdays} for:item="day">
-                                <label key={day.key} class="kv-check"><input type="checkbox" class="kv-focus" data-day={day.key} checked={day.checked} aria-invalid={day.invalid} aria-describedby={day.describedBy} onchange={toggleWeekday} />{day.name}</label>
+                                <button key={day.key} type="button" class="day-mark kv-focus" data-day={day.key} aria-pressed={day.pressed} aria-label={day.name} data-invalid={day.invalid} aria-describedby={day.describedBy} onclick={toggleWeekday}>{day.short}</button>
                             </template>
                         </div>
                         <p lwc:if={unknownWeekdays} class="kv-label unknown-days">An open day wasn't recognized and will be removed when you save.</p>
@@ -171,12 +212,10 @@
             </template>
 
             <template lwc:if={isWhoOpens}>
-                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>{sectionTitle}</h2></div>
                 <c-kvell-who-opens access={access} words={words} saved={saved} onneedaccess={passNeedAccess} onsave={passImportSave}></c-kvell-who-opens>
             </template>
 
             <template lwc:if={isWords}>
-                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>Words</h2></div>
                 <p class="kv-label intro">Use your center's own words.</p>
                 <div class="fields words">
                     <template for:each={wordRows} for:item="row">
@@ -205,30 +244,15 @@
             </template>
 
             <template lwc:if={isReasons}>
-                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>{reasonsTitle}</h2></div>
                 <p class="kv-label intro">{reasonsNote}</p>
-                <ol lwc:if={hasReasons} class="reasons">
+                <!-- D226, SHOW-761: the reasons as the house rows; choosing one opens it in the side panel. -->
+                <div lwc:if={hasReasons} class="reasons" data-list="reasons">
                     <template for:each={reasonRows} for:item="r">
-                        <li key={r.key} class="reason">
-                            <div class="kv-field reason-field">
-                                <input aria-label={r.label} class="kv-input reason-input" data-key={r.key} value={r.text} aria-invalid={r.invalid} aria-describedby={r.describedBy} oninput={typeReason} onchange={finishReason} />
-                                <span lwc:if={r.error} id={r.errorId} class="kv-error">{r.error}</span>
-                            </div>
-                            <span class="reason-actions" onkeydown={removeReasonKey}>
-                                <template lwc:if={r.asking}>
-                                    <span class="kv-label">Remove it?</span>
-                                    <button class="kv-button kv-focus kv-button_small" data-key={r.key} data-confirm-reason={r.key} aria-label={r.confirmLabel} onclick={removeReason}>Remove</button>
-                                    <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-keep-reason={r.key} onclick={keepReason}>Keep</button>
-                                </template>
-                                <template lwc:else>
-                                    <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-key={r.key} data-by="-1" disabled={r.first} aria-label={r.upLabel} title={r.upLabel} onclick={moveReason}>↑</button>
-                                    <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-key={r.key} data-by="1" disabled={r.last} aria-label={r.downLabel} title={r.downLabel} onclick={moveReason}>↓</button>
-                                    <button class="kv-button kv-button_text kv-focus" data-key={r.key} data-remove-reason={r.key} aria-label={r.removeLabel} title={r.removeLabel} onclick={askRemoveReason}>Remove</button>
-                                </template>
-                            </span>
-                        </li>
+                        <button key={r.key} class={r.className} aria-pressed={r.pressed} data-reason={r.key} onclick={chooseReason}>
+                            <span class="kv-row-what"><b>{r.name}</b><span lwc:if={r.error}>{r.error}</span></span>
+                        </button>
                     </template>
-                </ol>
+                </div>
                 <p lwc:else class="kv-empty">{reasonsEmpty}</p>
                 <div class="add-row">
                     <div class="kv-field add-field">
@@ -247,70 +271,10 @@
                 </div>
             </template>
 
-            <template lwc:if={isChannels}>
-                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>{channelsTitle}</h2></div>
-                <p class="kv-label intro">{channelsNote}</p>
-                <fieldset class="kv-fieldset channels" aria-describedby={described.channels}>
-                    <legend>Ways to send (required)</legend>
-                    <template for:each={channelRows} for:item="c">
-                        <div key={c.key} class="kv-field channel">
-                            <label class="kv-check">
-                                <input type="checkbox" class="kv-focus" data-channel={c.key} checked={c.checked} disabled={c.disabled}
-                                    aria-invalid={invalid.channels} aria-describedby={c.hintId} onchange={toggleChannel} />
-                                <span>{c.label}</span>
-                            </label>
-                            <span id={c.hintId} class="kv-label">{c.hint}</span>
-                        </div>
-                    </template>
-                    <span lwc:if={errors.channels} id="channels-error" class="kv-error">{errors.channels}</span>
-                </fieldset>
-                <div class="kv-field">
-                    <label for="defaultChannel-field">{defaultChannelLabel}</label>
-                    <select id="defaultChannel-field" class="kv-select" data-field="defaultChannel" aria-required="true" aria-invalid={invalid.defaultChannel} aria-describedby={described.defaultChannel} onchange={chooseDefaultChannel} onblur={leaveDefaultChannel}>
-                        <template for:each={defaultChannelChoices} for:item="c">
-                            <option key={c.value} value={c.value} selected={c.selected}>{c.label}</option>
-                        </template>
-                    </select>
-                    <span lwc:if={errors.defaultChannel} id="defaultChannel-error" class="kv-error">{errors.defaultChannel}</span>
-                </div>
-                <!-- D185, MSG-61: whether Kvell drafts a message when a teacher's day changes; on unless turned off. -->
-                <div class="kv-field">
-                    <label class="kv-check">
-                        <input type="checkbox" class="kv-focus" data-field="drafts" checked={draftsOn} aria-describedby="drafts-hint" onchange={toggleDrafts} />
-                        <span>{draftsLabel}</span>
-                    </label>
-                    <span id="drafts-hint" class="kv-label">{draftsHint}</span>
-                </div>
-                <!-- D198, MSG-500: whether a cover also drafts a message to the room's other teachers; off unless turned on. -->
-                <div class="kv-field">
-                    <label class="kv-check">
-                        <input type="checkbox" class="kv-focus" data-field="tellRoom" checked={tellRoomOn} aria-describedby="tellRoom-hint" onchange={toggleTellRoom} />
-                        <span>{tellRoomLabel}</span>
-                    </label>
-                    <span id="tellRoom-hint" class="kv-label">{tellRoomHint}</span>
-                </div>
-                <div class="kv-actions">
-                    <template lwc:if={sectionUnsaved}>
-                        <button lwc:if={sectionRefused} class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-section" onclick={cancelSection}>Cancel</button>
-                        <span class="kv-label">{notSavedYet}</span>
-                    </template>
-                </div>
-                <!-- D116: how Kvell's messages start, and the center's ready-made messages (MSG-44 to MSG-47); each saves itself through the frame. -->
-                <c-kvell-message-wording data={data} today={today} saved={saved} onsave={passImportSave}></c-kvell-message-wording>
-            </template>
-
             <template lwc:if={isSpecial}>
-                <div class="kv-list-head">
-                    <h2 class="kv-title">Special days</h2>
-                    <button class={addSpecialClass} onclick={addSpecial}>Add special day</button>
-                </div>
                 <p class="kv-label intro">Days you close, open late or close early.</p>
                 <button class="kv-link kv-link_forward kv-focus to-calendar" data-action="calendar" onclick={openCalendar}>Set up the school year on the Calendar</button>
 
-                <!-- D109: the one special-day editor, the same as the Calendar's. -->
-                <c-kvell-special-day-editor lwc:if={editing} draft={specialDraft} errors={specialErrors} held={specialHeld} data={data} words={words} today={today}
-                    ondraftchange={editDraft} onfinish={finishSpecialEvent} oncancel={cancelSpecial} onclose={closeSpecial}></c-kvell-special-day-editor>
 
                 <table lwc:if={hasSpecialDays} class="kv-table days">
                     <caption class="sr">Special days, latest date first</caption>
@@ -343,12 +307,10 @@
             </template>
 
             <template lwc:if={isFile}>
-                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>Back up or move</h2></div>
                 <c-kvell-file-panel data={data} open-only={openOnly} work={fileWork} onkvellfile={passFile}></c-kvell-file-panel>
             </template>
 
             <template lwc:if={isNewYear}>
-                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>New school year</h2></div>
                 <c-kvell-new-year data={data} today={today} from={from} saved={saved} onsave={passImportSave} onnewyear={passNewYear}
                     onopenimport={openImport} onnavigate={passNavigate}></c-kvell-new-year>
             </template>
@@ -358,5 +320,42 @@
                 <c-kvell-import data={data} today={today} from={from} saved={saved} onsave={passImportSave}></c-kvell-import>
             </div>
         </section>
+
+        <!-- D226, SHOW-761: the side panel, only while a thing in the section is chosen: the reason, or the special day
+             (the one special-day editor, D109, as the Calendar's panel holds it). -->
+        <div lwc:if={hasPanel} class="kv-side">
+            <aside class="side kv-panel kv-panel-open" aria-label={panelLabel}>
+                <section lwc:if={chosenReasonRow} class="kv-card kv-surface kv-panel-card" data-panel="reason" aria-label={chosenReasonRow.name} onkeydown={reasonPanelKey}>
+                    <div class="kv-panel-head">
+                        <div class="kv-panel-heading">
+                            <h2 class="kv-panel-title kv-focus" tabindex="-1" data-panel-title>{chosenReasonRow.name}</h2>
+                            <p class="kv-panel-kind">{chosenReasonRow.label}</p>
+                        </div>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-reason"
+                            aria-label={chosenReasonRow.closeLabel} onclick={closeReason}>Close</button>
+                    </div>
+                    <div class="kv-field">
+                        <label for="reason-field">Name (required)</label>
+                        <input id="reason-field" class="kv-input reason-input" data-key={chosenReasonRow.key} value={chosenReasonRow.text} aria-required="true" aria-invalid={chosenReasonRow.invalid}
+                            aria-describedby={chosenReasonRow.describedBy} oninput={typeReason} onchange={finishReason} />
+                        <span lwc:if={chosenReasonRow.error} id={chosenReasonRow.errorId} class="kv-error">{chosenReasonRow.error}</span>
+                    </div>
+                    <div lwc:if={chosenReasonRow.asking} class="kv-ask confirm" role="group" aria-label={chosenReasonRow.removeLabel} onkeydown={removeReasonKey}>
+                        <p>Remove it?</p>
+                        <button class="kv-button kv-button_small kv-focus" data-key={chosenReasonRow.key} data-confirm-reason={chosenReasonRow.key} aria-label={chosenReasonRow.confirmLabel} onclick={removeReason}>Remove</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-keep-reason={chosenReasonRow.key} onclick={keepReason}>Keep</button>
+                    </div>
+                    <div lwc:else class="kv-actions">
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-key={chosenReasonRow.key} data-by="-1" disabled={chosenReasonRow.first} aria-label={chosenReasonRow.upLabel} onclick={moveReason}>Move up</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-key={chosenReasonRow.key} data-by="1" disabled={chosenReasonRow.last} aria-label={chosenReasonRow.downLabel} onclick={moveReason}>Move down</button>
+                        <button class="kv-button kv-button_text kv-focus" data-key={chosenReasonRow.key} data-remove-reason={chosenReasonRow.key} aria-label={chosenReasonRow.removeLabel} onclick={askRemoveReason}>Remove</button>
+                    </div>
+                </section>
+                <section lwc:if={editing} class="kv-card kv-surface kv-panel-card" data-panel="special" aria-label="Special day">
+                    <c-kvell-special-day-editor draft={specialDraft} errors={specialErrors} held={specialHeld} data={data} words={words} today={today}
+                        ondraftchange={editDraft} onfinish={finishSpecialEvent} oncancel={cancelSpecial} onclose={closeSpecial}></c-kvell-special-day-editor>
+                </section>
+            </aside>
+        </div>
     </div>
 </template>

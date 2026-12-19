@@ -73,6 +73,8 @@ const KIND_NAMES = { change: 'A change', update: 'Another change', back: 'Back t
 export default class KvellMessageWording extends LightningElement {
     /** @type {DateText | undefined} */
     @api today;
+    /** The name of the card the lists sit in (Setup's section title). */
+    @api label = '';
     /** @type {Records | undefined} */
     records;
     /** @type {Answer | undefined} */
@@ -269,19 +271,54 @@ export default class KvellMessageWording extends LightningElement {
         return this.templates.find((t) => t.id === id);
     }
 
+    /** D226: the side panel beside the card only while a wording is open (SHOW-761). */
+    get rootClass() {
+        return `wording${this.hasEditor ? ' kv-split' : ''}`;
+    }
+
+    /**
+     * D227 (SHOW-763): the values the preview fills a text with for an example teacher (the first active
+     * teacher, today; every other name made up), also filling each row's line, so no list shows {Day}.
+     * @returns {Record<string, string>}
+     */
+    get sampleValues() {
+        const data = this.records ?? {};
+        const teacher = (data.teachers ?? []).filter((t) => activeOn(t, this.today)).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0] ?? { name: 'Ana Example' };
+        const date = this.today || '2026-12-07';
+        const rooms = (data.rooms ?? []).filter((r) => r.active !== false).map((r) => String(r.name ?? '').trim()).filter(Boolean);
+        const [a = 'Toddlers 1', b = 'Pre-K 2'] = rooms;
+        return {
+            ...standardValues(data, teacher, date),
+            [FIELDS.changes]: `What changed:\n- 9:00 AM to 12:00 PM: now covering ${a}, instead of in ${b}`,
+            [FIELDS.where]: `Where you are that day:\n- 7:30 AM to 9:00 AM: in ${b}\n- 9:00 AM to 12:00 PM: covering ${a}\n- 12:00 PM to 4:00 PM: in ${b}`,
+            // MSG-66: a request for the day, and the center's contact as the message says it.
+            [FIELDS.dates]: shortDate(date),
+            [FIELDS.contact]: String(data.center?.centerContact ?? '').trim() || 'the office',
+            // MSG-502: a room message's people, made up (every name invented).
+            [FIELDS.company]: `Sam Example will be in ${a} from 9:00 to 11:00 AM.`
+        };
+    }
+
+    /** Who and when the preview is for. */
+    get sampleFor() {
+        const teacher = (this.records?.teachers ?? []).filter((t) => activeOn(t, this.today)).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0] ?? { name: 'Ana Example' };
+        return `For ${String(teacher.name).trim()}, ${longDate(this.today || '2026-12-07')}`;
+    }
+
     get wordingTitle() {
         return `How Kvell's ${word('messages', this.words)} start`;
     }
 
     /** Each kind of Kvell's drafts: what it is about, how its text starts, and Changed once the center's own (MSG-44). */
     get kindRows() {
+        const values = this.sampleValues;
         return WORDING_KINDS.map((kind) => {
             const wording = wordingFor(this.records, kind);
             const chosen = this.chosen?.kind === kind;
             return {
                 key: kind,
                 title: KIND_TITLES[kind],
-                line: firstLine(wording.body),
+                line: fillLine(firstLine(wording.body), values),
                 changed: wording.own,
                 pressed: String(chosen),
                 className: `kv-row kv-focus${chosen ? ' kv-selected' : ''}`
@@ -299,13 +336,14 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get ownRows() {
+        const values = this.sampleValues;
         return ownMessages(this.records).map((t) => {
             const chosen = this.chosen?.kind === 'own' && this.chosen.id === t.id;
             const fields = t.fields ?? [];
             return {
                 id: t.id,
                 name: String(t.name ?? '').trim() || '(no name)',
-                line: [String(t.subject ?? '').trim() || firstLine(t.body), fields.length ? `Fill in: ${fields.join(', ')}` : ''].filter(Boolean).join(' · '),
+                line: [fillLine(String(t.subject ?? '').trim() || firstLine(t.body), values), fields.length ? `Fill in: ${fields.join(', ')}` : ''].filter(Boolean).join(' · '),
                 pressed: String(chosen),
                 className: `kv-row kv-focus${chosen ? ' kv-selected' : ''}`
             };
@@ -468,22 +506,8 @@ export default class KvellMessageWording extends LightningElement {
     get preview() {
         const d = this.draft;
         if (!d) return { subject: '', body: '' };
-        const data = this.records ?? {};
-        const teacher = (data.teachers ?? []).filter((t) => activeOn(t, this.today)).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0] ?? { name: 'Ana Example' };
-        const date = this.today || '2026-12-07';
-        const rooms = (data.rooms ?? []).filter((r) => r.active !== false).map((r) => String(r.name ?? '').trim()).filter(Boolean);
-        const [a = 'Toddlers 1', b = 'Pre-K 2'] = rooms;
-        const values = {
-            ...standardValues(data, teacher, date),
-            [FIELDS.changes]: `What changed:\n- 9:00 AM to 12:00 PM: now covering ${a}, instead of in ${b}`,
-            [FIELDS.where]: `Where you are that day:\n- 7:30 AM to 9:00 AM: in ${b}\n- 9:00 AM to 12:00 PM: covering ${a}\n- 12:00 PM to 4:00 PM: in ${b}`,
-            // MSG-66: a request for the day, and the center's contact as the message says it.
-            [FIELDS.dates]: shortDate(date),
-            [FIELDS.contact]: String(data.center?.centerContact ?? '').trim() || 'the office',
-            // MSG-502: a room message's people, made up (every name invented).
-            [FIELDS.company]: `Sam Example will be in ${a} from 9:00 to 11:00 AM.`
-        };
-        return { subject: this.hasSubject ? fillLine(d.subject, values) : '', body: fill(d.body, values), who: `For ${String(teacher.name).trim()}, ${longDate(date)}` };
+        const values = this.sampleValues;
+        return { subject: this.hasSubject ? fillLine(d.subject, values) : '', body: fill(d.body, values), who: this.sampleFor };
     }
 
     get previewLabel() {

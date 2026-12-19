@@ -1,10 +1,13 @@
 <template>
-    <!-- Inside Setup's Messages card: no card of its own, only headed parts and one inner box for the editor (no card in a card). -->
-    <div lwc:if={hasData} class="wording">
+    <!-- D226: Setup's Messages section: its card (Setup's settings put in first, then the two lists of rows), and the one
+         wording chosen opened in the side panel beside it, as a chosen thing is on every screen (SHOW-761). -->
+    <div lwc:if={hasData} class={rootClass}>
+        <section class="kv-main kv-card kv-surface lists" aria-label={label}>
+        <slot></slot>
         <p class="kv-status kv-label" role="status">{status}</p>
 
         <section class="wording-part" data-list="kinds" aria-labelledby="kinds-title">
-            <div class="kv-list-head"><h3 class="kv-title" id="kinds-title">{wordingTitle}</h3></div>
+            <div class="kv-group-head"><h3 class="kv-title" id="kinds-title">{wordingTitle}</h3></div>
             <template for:each={kindRows} for:item="row">
                 <button key={row.key} class={row.className} aria-pressed={row.pressed} data-kind={row.key} onclick={chooseKind}>
                     <span class="kv-row-what"><b>{row.title}</b><span>{row.line}</span></span>
@@ -14,7 +17,7 @@
         </section>
 
         <section class="wording-part" data-list="own" aria-labelledby="own-title">
-            <div class="kv-list-head">
+            <div class="kv-group-head">
                 <h3 class="kv-title" id="own-title">{ownTitle}</h3>
                 <button class={addOwnClass} data-action="add-own" onclick={addOwn}>{addOwnLabel}</button>
             </div>
@@ -29,10 +32,14 @@
             <p lwc:else class="kv-empty">{ownEmpty}</p>
         </section>
 
-        <div lwc:if={hasEditor} class="kv-box editor" role="group" aria-label={editorTitle} onkeydown={editorKey}>
+        </section>
+
+        <div lwc:if={hasEditor} class="kv-side">
+        <aside class="side kv-panel kv-panel-open" aria-label={editorTitle}>
+        <section class="kv-card kv-surface kv-panel-card editor" role="group" aria-label={editorTitle} onkeydown={editorKey}>
             <div class="kv-panel-head">
                 <div class="kv-panel-heading">
-                    <h3 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h3>
+                    <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h2>
                     <p lwc:if={editorKind} class="kv-panel-kind">{editorKind}</p>
                 </div>
                 <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
@@ -101,6 +108,8 @@
                 <button class="kv-button kv-button_small kv-focus" data-action="ask-yes" onclick={confirmAsk}>{askYes}</button>
                 <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-keep" onclick={keepIt}>Keep</button>
             </div>
+        </section>
+        </aside>
         </div>
     </div>
 </template>
