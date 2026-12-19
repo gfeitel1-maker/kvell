@@ -258,13 +258,35 @@ button.column-head:hover {
 .card-days {
     display: flex;
     gap: 2px;
-    font-size: var(--kv-text-xs);
-    font-weight: 600;
-    color: var(--kv-line);
 }
 
-.day_on {
-    color: var(--kv-blue-deep);
+/*
+ * A day mark (D215, ROOMS-717): the shared one (kvellStyles: day-mark, day-mark_filled, day-marks), filled
+ * when its day is chosen or covered. Here only its two board sizes: a card's marks are small and share its width.
+ */
+/* "Every day" is a day mark too, as wide as its words. */
+.day-mark_wide {
+    padding: 0 var(--kv-space-2);
+}
+
+.day-mark_small {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--kv-target);
+    border-radius: var(--kv-radius-mark);
+    font-size: var(--kv-text-xs);
+}
+
+/* The move's days: the label, the marks in a row, and what stays behind under them. */
+.ask-days {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+/* ROOMS-715: on every day, the days a room is short, on its own line under its name. */
+.short-line {
+    flex-basis: 100%;
+    font-size: var(--kv-text-xs);
 }
 
 .card-move {

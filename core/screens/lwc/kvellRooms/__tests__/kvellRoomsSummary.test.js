@@ -41,3 +41,18 @@ describe('SHOW-150 SHOW-158 D151 Rooms: Add room and Add age group head the righ
         expect($(el, '[data-panel="summary"]')).toBeNull();
     });
 });
+
+describe('ROOMS-741 a "Setup needs" link with the rooms list folded', () => {
+    test('ROOMS-741 the link opens its room in the side panel, the list stays folded, and Close puts focus on the list\'s heading', async () => {
+        const el = render();
+        await flush();
+        const head = $(el, '[data-fold="rooms"]');
+        expect(head.getAttribute('aria-expanded')).toBe('false');
+        $(el, '[data-panel="summary"] button[data-id="r-new"]').click();
+        await flush();
+        expect([$(el, '[data-editor-title]').textContent, head.getAttribute('aria-expanded')]).toEqual(['New room', 'false']);
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-fold="rooms"]'));
+    });
+});

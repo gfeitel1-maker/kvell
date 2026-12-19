@@ -797,3 +797,15 @@ describe('SHOW-172 the tabs on a phone', () => {
         expect(before.lastIndexOf('@media (max-width: 599.98px) {')).toBeGreaterThan(before.lastIndexOf('\n}\n'));
     });
 });
+
+describe('ROOMS-740 TEACH-660 the shared fold heading (D224)', () => {
+    test('ROOMS-740 TEACH-660 a section title with its own arrow, right while folded and down while open, a thumb\'s size on a phone (SHOW-71)', () => {
+        // TEACH-660's held-open section with no arrow: the card follows in the D224 PR (its markup is kvellTeacherCard's).
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        expect(shared).toMatch(/\.kv-fold-head \{[^}]*color: var\(--kv-ink\);[^}]*\}/);
+        expect(shared).toMatch(/\.kv-fold-head::after \{\s*content: '\\203A';\s*content: '\\203A' \/ '';/);
+        expect(shared).toMatch(/\.kv-fold-head\[aria-expanded='true'\]::after \{\s*transform: rotate\(90deg\);\s*\}/);
+        const phone = shared.slice(shared.indexOf('@media (max-width: 599.98px) {\n    .kv-button,'));
+        expect(phone.slice(0, phone.indexOf('min-height: var(--kv-target-touch);'))).toContain('.kv-fold-head,');
+    });
+});

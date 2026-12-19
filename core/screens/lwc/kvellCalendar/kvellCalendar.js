@@ -3,7 +3,7 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
 import { specialDaysOn, dayStatus, onRulesBack, cycleWeeks, weekOfCycle } from 'c/kvellRules';
-import { addDays, weekdayOf } from 'c/kvellDateTime';
+import { addDays, weekdayOf, fullDate } from 'c/kvellDateTime';
 import { heldDay, holdsAll } from 'c/coverageHeld';
 import { spoken } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
@@ -16,8 +16,8 @@ const MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 // Up and Down move a day too, so the week stacked on a phone (SHOW-169) moves as it reads.
 /** @type {Record<string, number>} */
 const WEEK_MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
-// The rooms under a week's day lists by name; more than this and the rest are counted ("+2 more", U18).
-const ROOMS_LISTED = 3;
+// SHOW-211 (D222): a day's marks, taken off the whole day and drawn small beside the count they mark.
+const DAY_MARKS = / kv-mark-(?:under|nolead)| day_heavy/g;
 
 /**
  * Coverage's Week and Month views (D58, D90): the week or the month holding `date`, each day in the
@@ -28,6 +28,10 @@ const ROOMS_LISTED = 3;
  * A day with a special program running (D106) says so ("1 special program"); a closed day with one
  * is no longer just "Closed day": "Closed day", "1 special program" and, when it is short, "1 under",
  * striped like any day under, with the program listed by name and time in the week (SHOW-119).
+ *
+ * D222 (SHOW-211): the week's days are plain cards saying their date and counts in words, the day's
+ * mark small beside the count it marks, today's date in Coverage's today blue; choosing a day (a
+ * click, or Enter) puts its short rooms with their times in the week's panel, with "Open this day".
  *
  * Inputs: `data`, `today`, `date` (the date Coverage shows; today when not given), `view` ('week',
  * the default, or 'month'). Events: `openday` { date }; `needdata` { date, to } with the first and
@@ -48,6 +52,10 @@ export default class KvellCalendar extends LightningElement {
     /** @type {DateText | null} */
     focusDate = null; // the week's or the month's one Tab stop (roving), once the admin has moved it
     focusAfter = false;
+    /** @type {DateText | null} */
+    chosen = null; // D222: the week's day whose short rooms are in the panel
+    /** @type {string | null} */
+    focusPanel = null; // where focus goes once the panel is drawn: its title, or back on a day
 
     @api
     get data() {
@@ -75,6 +83,7 @@ export default class KvellCalendar extends LightningElement {
     /** @param {DateText | undefined} value */
     set date(value) {
         this.focusDate = null;
+        this.chosen = null;
         this.change({ date: value });
     }
 
@@ -85,7 +94,10 @@ export default class KvellCalendar extends LightningElement {
     }
     /** @param {string | undefined} value */
     set kind(value) {
-        this.change({ kind: value === 'month' ? 'month' : 'week' });
+        const kind = value === 'month' ? 'month' : 'week';
+        // D222: another view leaves no day chosen, so coming back to the week opens no panel by itself.
+        if (kind !== this.input.kind) this.chosen = null;
+        this.change({ kind });
     }
 
     /** The week and month holding the date, as offsets from today's for the round-up. */
@@ -128,6 +140,12 @@ export default class KvellCalendar extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.focusPanel) {
+            const at = this.focusPanel;
+            this.focusPanel = null;
+            // The template is this component's shadow root.
+            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(at))?.focus();
+        }
         if (this.focusAfter) {
             this.focusAfter = false;
             // The template is this component's shadow root, and the selector names a day's button (the casts).
@@ -191,27 +209,79 @@ export default class KvellCalendar extends LightningElement {
     /**
      * The week's days, as the month's (U18): one Tab stop, the left and right arrows moving between
      * them; each named once, as the month names it ("Monday, December 7, Today: 3 rooms under"), with
-     * the rooms under listed by name and time ("Infants 3", "10:45 AM to 11:15 AM"), the first three
-     * and then how many more, and said in full in its name.
+     * its rooms under by name and time said in full in its name. SHOW-211 (D222): each a plain card
+     * saying its date and counts in words, the day's mark (under, no lead) small beside the count it
+     * marks, never filling the day; no rooms listed in it (they are in the panel once it is chosen);
+     * today's date in Coverage's today blue, with no pill.
      */
     get weekDays() {
         const days = this.view.week;
         const stop = this.stopIn(days);
+        const words = this.input.data?.words;
+        const under = ` ${word('under', words)}`;
+        const noLead = ` with no ${word('lead', words)}`;
         return days.map((tile) => {
             const d = this.withPrograms(tile, true);
-            const under = this.roomsUnder(d.date);
-            const listed = under.slice(0, ROOMS_LISTED).map((r) => ({ key: r.id, name: r.name, time: r.time }));
-            const said = under.length ? `. Under: ${under.map((r) => `${r.name}, ${r.time}`).join('; ')}` : '';
+            /** @type {string[]} */
+            const marks = d.className.match(/kv-mark-(?:under|nolead)/g) ?? [];
+            /** @type {(text: string) => string} */
+            const markOf = (text) => {
+                if (marks.includes('kv-mark-under') && text.endsWith(under)) return 'fact-mark kv-mark-under';
+                if (marks.includes('kv-mark-nolead') && text.endsWith(noLead)) return 'fact-mark kv-mark-nolead';
+                return '';
+            };
+            const rooms = this.roomsUnder(d.date);
+            const said = rooms.length ? `. Under: ${rooms.map((r) => `${r.name}, ${r.time}`).join('; ')}` : '';
+            const chosen = d.date === this.chosen;
+            // A closed day keeps its sunken well, even with a special program short on it (SHOW-211): its count carries the mark.
+            const closed = tile.className.includes('kv-mark-closed') && !d.className.includes('kv-mark-closed') ? ' kv-mark-closed' : '';
             return {
                 ...d,
-                className: `${d.className}${this.pastClass(d)}`,
+                className: `${d.className.replace(DAY_MARKS, '')}${closed}${this.pastClass(d)}${chosen ? ' kv-selected' : ''}`,
+                nameClass: `day-name${d.today ? ' day-name_today' : ''}`,
+                facts: d.facts.map((f) => ({ ...f, mark: markOf(f.text) })),
+                pressed: chosen ? 'true' : 'false',
                 label: `${d.label.replace(/^\S+ \d+( Today)?, ([^:.]+)/, (/** @type {string} */ all, /** @type {string | undefined} */ today, /** @type {string} */ date) => `${date}${today ? ', Today' : ''}`)}${said}`,
                 // Read only inside the map over these days, so there is one to stop at.
-                tabIndex: d.date === /** @type {Day} */ (stop).date ? '0' : '-1',
-                under: listed,
-                more: under.length > ROOMS_LISTED ? `+${under.length - ROOMS_LISTED} more` : ''
+                tabIndex: d.date === /** @type {Day} */ (stop).date ? '0' : '-1'
             };
         });
+    }
+
+    /**
+     * D222 (SHOW-211): the day chosen in the week, for its panel: its date, its counts, its short
+     * rooms with their times (the same plan the counts come from, D83), and any special day's name.
+     */
+    get chosenDay() {
+        const day = this.chosen && this.weekDays.find((d) => d.date === this.chosen);
+        if (!day) return null;
+        const words = this.input.data?.words;
+        const title = fullDate(day.date);
+        // A day not loaded yet, or one the rules can't plan, says so in its counts: no "No rooms under." as if it were known.
+        const known = Boolean(heldDay(this.input.data, day.date).plan);
+        return {
+            date: day.date,
+            title,
+            kind: day.facts.map((f) => f.text).join(', '),
+            special: day.special,
+            rooms: this.roomsUnder(day.date).map((r) => ({ key: r.id, name: r.name, time: r.time })),
+            roomsLabel: `${Word('rooms', words)} ${word('under', words)}`,
+            none: known ? `No ${word('rooms', words)} ${word('under', words)}.` : '',
+            closeLabel: `Close ${title}`
+        };
+    }
+
+    get emptyNote() {
+        return `Choose a day to see its ${word('rooms', this.input.data?.words)} ${word('under', this.input.data?.words)}.`;
+    }
+
+    get panelClass() {
+        return `kv-panel week-panel${this.chosenDay ? ' kv-panel-open' : ''}`;
+    }
+
+    get panelLabel() {
+        const day = this.chosenDay;
+        return day ? `${day.title}: details` : "A day's details";
     }
 
     /**
@@ -319,7 +389,37 @@ export default class KvellCalendar extends LightningElement {
         this.focusAfter = true;
     }
 
-    /** @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's button (data-date) */
+    /**
+     * D222: a week's day chosen (a click, or Enter on it): its short rooms go in the panel, focus on its title.
+     * @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's button (data-date)
+     */
+    chooseDay(event) {
+        const date = event.currentTarget.dataset.date;
+        if (date === this.chosen) {
+            // Chosen already: focus goes to its panel's title again, drawn as it is.
+            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.kv-panel-title'))?.focus();
+            return;
+        }
+        this.chosen = date;
+        this.focusDate = date;
+        this.focusPanel = '.kv-panel-title';
+    }
+
+    /** SHOW-180: the panel's Close, or Escape in it: focus back on the day it was. */
+    closeDay() {
+        const date = this.chosen;
+        this.chosen = null;
+        this.focusPanel = `.week .day[data-date="${date}"]`;
+    }
+
+    /** @param {KeyboardEvent} event */
+    panelKey(event) {
+        if (event.key !== 'Escape' || !this.chosen) return;
+        event.preventDefault();
+        this.closeDay();
+    }
+
+    /** @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's button in the month, or the panel's "Open this day" (data-date) */
     openDay(event) {
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date } }));
     }
