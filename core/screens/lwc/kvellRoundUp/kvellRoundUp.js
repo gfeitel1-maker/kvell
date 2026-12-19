@@ -9,7 +9,7 @@ import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnkno
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
 import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
-import { datesText, isNew, oneTimeAbsenceText } from 'c/kvellAcceptPlan';
+import { isNew, oneTimeAbsenceText } from 'c/kvellAcceptPlan';
 
 /**
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -19,7 +19,7 @@ import { datesText, isNew, oneTimeAbsenceText } from 'c/kvellAcceptPlan';
  * @typedef {{ id: string, mark?: string, title: string, detail: string, tag?: string, messageId?: Id,
  *   standIn?: { teacherId: Id, date: DateText }, actions: Action[] }} Item
  *   one row of Today's groups, or a setup need
- * @typedef {{ key: string, title: string, rows: Item[], said?: string, write?: string }} Group a group of Today's rows, before its count
+ * @typedef {{ key: string, title: string, rows: Item[] }} Group a group of Today's rows, before its count
  * @typedef {Problem & { coverId?: Id, teacherId?: Id, recordId?: Id, recordKind?: string, programId?: Id }} NamedProblem
  *   a problem with the records it names, by kind (docs/rules.md, "Problem kinds")
  * @typedef {Frozen<DayPlan>} Plan a day planned, as the held day gives it
@@ -207,23 +207,11 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
     // SHOW-130: a cover or program day that staffs nothing and shows on no grid is a setup need, so it is seen.
     setup.push(...programRecordNeeds(data, today, plan, planOf, teacherName, fixOnCalendar));
 
-    // Time-off requests still to process (D65): who and their days, never the message or a reason
-    // (D25): a request's kind is now one of the center's reasons (D99), so it isn't shown here either.
-    // Each opens on the Time off screen (D84), where requests are processed.
-    const requests = (data.requests ?? [])
-        .filter(isNew)
-        .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
-        .map((r) => ({
-            id: `request-${r.id}`,
-            mark: 'kv-mark-away',
-            title: r.teacherId ? teacherName(r.teacherId) : r.from?.trim() ? `${r.from.trim()} (no ${w('teacher')} matched)` : `No ${w('teacher')} matched`,
-            detail: datesText(r.startDate, r.endDate),
-            actions: [{ key: 'request', label: 'Open in Time off', primary: true, screen: 'leave', requestId: r.id }]
-        }));
+    // Time-off requests still to process (D65), counted beside Time off and on Today (SHOW-634).
+    const requestsWaiting = (data.requests ?? []).filter(isNew).length;
 
-    // Messages (U3, U8): the drafts waiting to be checked in To send (R18), as one row, and each
-    // message that failed to send, never hidden (R19, MSG-14), each opening in To send.
-    const messages = messageRows(data, teacherName);
+    // Messages (R18, R19, MSG-14): the drafts waiting and the failed sends, counted beside To send and on Today.
+    const messages = messageCounts(data);
     // SHOW-161 (D163): "Sam Example in their place", when someone stands in for them today; R40 (D175):
     // one for each shift, "Sam Example and Kit Float in their place".
     /** @type {(id: Id) => string} */
@@ -263,8 +251,7 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
             ]
         }))
         .sort((a, b) => compareNames(a.title, b.title));
-    // On a closed day, or while today isn't loaded, today's coverage and who is absent give way to one
-    // line: requests and messages aren't about today, so they stay.
+    // On a closed day, or while today isn't loaded, today's coverage and who is absent give way to one line.
     /** @type {(id: Id | null) => boolean} */
     const program = (id) => isProgram(data, id);
     // SHOW-122: what today's coverage counts, rooms and special programs each named ("2 rooms and 1 special program").
@@ -273,16 +260,12 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
     // Only the groups shown: Boolean leaves out the `false` of a closed day's.
     const groups = /** @type {Group[]} */ ([
         open && { key: 'coverage', title: 'Coverage today', rows: coverage },
-        open && { key: 'out', title: `${Word('absent', words)} today`, rows: outRows, said: String(outRows.length) },
-        { key: 'requests', title: 'Time off requests', rows: requests },
-        // MSG-48: the group offers Write a message, which opens it in To send.
-        { key: 'messages', title: Word('messages', words), rows: messages.rows, said: messages.count, write: `Write ${aWord('message', words)}` }
+        open && { key: 'out', title: `${Word('absent', words)} today`, rows: outRows }
     ]
         .filter(Boolean))
         .map((g) => {
-            // Coverage is counted in rooms (D83), so its count names them: "· 2 rooms" over 3 stretches;
-            // messages by what they wait for: "· 2 to send, 1 failed".
-            const count = g.key === 'coverage' ? shortSaid : g.said ?? String(g.rows.length);
+            // Coverage is counted in rooms (D83), so its count names them: "· 2 rooms" over 3 stretches.
+            const count = g.key === 'coverage' ? shortSaid : String(g.rows.length);
             return { ...g, count: `· ${count}` };
         });
 
@@ -300,7 +283,7 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
         roomsCount: setup.filter((i) => i.actions[0].screen === 'rooms').length,
         teachersCount: setup.filter((i) => i.actions[0].screen === 'teachers').length,
         calendarCount: setup.filter((i) => i.actions[0].screen === 'calendar').length,
-        requestsWaiting: requests.length,
+        requestsWaiting,
         // Who is out today, and To send's count: the drafts waiting and the failed sends (R18, R19).
         teachersOut: out.length,
         drafts: messages.drafts,
@@ -518,70 +501,13 @@ function planChoices(data, open, roomCount, programCount = 0) {
     };
 }
 
-/** D113: up to this many drafts are each a row on Today, sent from there; more are one row for To send. */
-export const MESSAGES_ON_TODAY = 5;
-
 /**
- * The start of a message's text, on one line, cut at a word: "Hi Ana, your day on Monday changed…".
- * @param {unknown} body
- * @returns {string}
- */
-function textStart(body) {
-    const line = String(body ?? '').replace(/\s+/g, ' ').trim();
-    return line.length > 60 ? `${line.slice(0, 61).replace(/\s+\S*$/, '')}…` : line;
-}
-
-/**
- * MSG-10, MSG-14, U3, U8, D113: Today's messages group. Up to MESSAGES_ON_TODAY drafts are each a row
- * (who, for which day, and the start of its text), chosen to review and send it from Today; more are
- * one row ("8 messages to send", who they are for) whose link "Open in To send" opens To
- * send. Each message that failed to send is a row of its own (who, for which day, and why), opening
- * To send's Sent and failed with it chosen. Nothing goes until the admin sends it (D30). With none,
- * the group is one line saying so.
+ * R18, R19: the messages waiting to be sent (drafts) and those that failed to send.
  * @param {Records} data
- * @param {(id: Id | null | undefined) => string} teacherName
  */
-function messageRows(data, teacherName) {
-    const words = data.words;
+function messageCounts(data) {
     const all = data.messages ?? [];
-    const drafts = all.filter((m) => m.status === 'draft');
-    const failed = all.filter((m) => m.status === 'failed').sort((a, b) => String(b.sentAt ?? '').localeCompare(String(a.sentAt ?? '')) || String(a.id).localeCompare(String(b.id)));
-    /** @type {Item[]} */
-    const rows = [];
-    if (drafts.length > MESSAGES_ON_TODAY) {
-        const names = [...new Set(drafts.map((m) => teacherName(m.teacherId)))].sort(compareNames);
-        rows.push({
-            id: 'messages-send',
-            title: `${count(drafts.length, 'message', words)} to send`,
-            detail: `For ${names.join(', ')}`,
-            actions: [{ key: 'tosend', label: 'Open in To send', screen: 'tosend' }]
-        });
-    } else {
-        // As To send lists them: by date, then by name.
-        const sorted = [...drafts].sort((a, b) => String(a.date).localeCompare(String(b.date)) || compareNames(teacherName(a.teacherId), teacherName(b.teacherId)));
-        for (const m of sorted) {
-            rows.push({
-                id: `message-${m.id}`,
-                title: teacherName(m.teacherId),
-                // MSG-50: a message written about no day starts with its text.
-                detail: `${m.date ? `For ${shortDate(m.date)}: ` : ''}${textStart(m.body) || 'no text yet'}`,
-                messageId: m.id,
-                actions: [{ key: 'review', label: 'Review and send', messageId: m.id }]
-            });
-        }
-    }
-    for (const m of failed) {
-        rows.push({
-            id: `message-failed-${m.id}`,
-            title: `${teacherName(m.teacherId)}: failed to send`,
-            detail: [m.date ? `For ${shortDate(m.date)}` : '', String(m.result ?? '').trim()].filter(Boolean).join('. '),
-            actions: [{ key: 'failed', label: 'Open in To send', screen: 'tosend', messageId: m.id }]
-        });
-    }
-    const parts = [];
-    if (drafts.length) parts.push(`${drafts.length} to send`);
-    if (failed.length) parts.push(`${failed.length} failed`);
-    return { rows, drafts: drafts.length, failed: failed.length, count: parts.join(', ') };
+    return { drafts: all.filter((m) => m.status === 'draft').length, failed: all.filter((m) => m.status === 'failed').length };
 }
 
 /**
