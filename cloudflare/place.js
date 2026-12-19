@@ -34,21 +34,28 @@ function overseerTest(env) {
  * Salesforce's "on") starts with its form off here; only Setup's switch, changing it, turns it on.
  */
 function formStartsOff(name, params) {
-    if (name !== 'KvellController.applyChange' || typeof params?.change !== 'string' || !params.change.includes('Form_Off__c')) return params;
-    let change;
-    try {
-        change = JSON.parse(params.change);
-    } catch {
-        return params; // the door answers it as it answers any change it can't read
+    if (name !== 'KvellController.applyChange') return params;
+    const text = typeof params?.change === 'string';
+    let change = params?.change;
+    if (text) {
+        try {
+            change = JSON.parse(change);
+        } catch {
+            return params; // the door answers it as it answers any change it can't read
+        }
     }
     let dropped = false;
     for (const step of Array.isArray(change?.steps) ? change.steps : []) {
         if (step?.op === 'create' && step.o === 'Kvell_Center__c' && step.fields && typeof step.fields === 'object' && Object.hasOwn(step.fields, 'Form_Off__c')) {
-            delete step.fields.Form_Off__c;
+            if (!dropped && !text) change = structuredClone(change); // never the caller's own object
             dropped = true;
         }
     }
-    return dropped ? { ...params, change: JSON.stringify(change) } : params;
+    if (!dropped) return params;
+    for (const step of change.steps) {
+        if (step?.op === 'create' && step.o === 'Kvell_Center__c' && step.fields && typeof step.fields === 'object') delete step.fields.Form_Off__c;
+    }
+    return { ...params, change: text ? JSON.stringify(change) : change };
 }
 
 const answered = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });

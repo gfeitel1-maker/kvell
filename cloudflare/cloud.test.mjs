@@ -563,6 +563,10 @@ test('CLOUD-550 FORM-24 on Cloudflare the form is off until a location turns it 
     const elm = made.body.value.ids.center;
     assert.equal(k.place().door.records.centers.find((c) => c.Id === elm).Form_Off__c, undefined);
     assert.equal((await outcome(k, asked({ location: elm }))).outcome, 'closed');
+    // Sent as an object too, and with the field's name written in escapes.
+    const again = await k.call(DANA, 'KvellController.applyChange', { change: { label: 'Added Oak Example', area: 'Setup', action: 'Added', seen: await seen(k, DANA), location: id, steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'center', fields: { Name: 'Oak Example', Form_Off__c: false } }] } });
+    const escaped = await k.call(DANA, 'KvellController.applyChange', { change: JSON.stringify({ label: 'Added Ash Example', area: 'Setup', action: 'Added', seen: await seen(k, DANA), location: id, steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'center', fields: { Name: 'Ash Example', Form_Off__c: false } }] }).replace('Form_Off__c', '\\u0046orm_Off__c') });
+    for (const made_ of [again, escaped]) assert.equal(k.place().door.records.centers.find((c) => c.Id === made_.body.value.ids.center).Form_Off__c, undefined);
 });
 
 test('CLOUD-550 FORM-3 FORM-5 FORM-6 a request is saved as the teacher form\'s, linked only to its one teacher, and answered the same either way', async () => {
