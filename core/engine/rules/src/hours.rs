@@ -3,11 +3,11 @@
 //! pay is decided (D122): minutes only, no rates and no judging of overtime. Counted in the plan's 5-minute
 //! slots, so a minute is counted once however placements overlap.
 
+use crate::Answer;
 use crate::dates::SLOT_MINUTES;
 use crate::order::TextOrder;
-use crate::plan::{Whereabouts, WhereKind, analyse, has_usual_week};
+use crate::plan::{WhereKind, Whereabouts, analyse, has_usual_week};
 use crate::value::{KeyMap, Value, list, record};
-use crate::Answer;
 
 /// Worked: placed in a room or a special program (usual block, cover or stand-in), on shift, in planning
 /// time or in a meeting; in two places at once counts once.
@@ -58,7 +58,11 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
             if worked(now) {
                 work += SLOT_MINUTES;
                 // R10: a cover over a break (not planning time) takes it.
-                if now.usual.as_ref().is_some_and(|u| u.kind == WhereKind::Break) {
+                if now
+                    .usual
+                    .as_ref()
+                    .is_some_and(|u| u.kind == WhereKind::Break)
+                {
                     break_lost = true;
                 }
                 if !was_worked {

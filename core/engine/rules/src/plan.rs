@@ -991,7 +991,10 @@ pub fn has_usual_week(ctx: &Ctx, teacher_id: &Value) -> bool {
             let kind = b.rec.get("kind");
             !b.day_change
                 && !b.meeting
-                && (kind.is("room") || kind.is("onShift") || kind.is("break") || kind.is("planning"))
+                && (kind.is("room")
+                    || kind.is("onShift")
+                    || kind.is("break")
+                    || kind.is("planning"))
         })
     })
 }
