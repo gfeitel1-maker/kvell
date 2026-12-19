@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'kvell-test/testRules';
@@ -153,6 +155,26 @@ describe('SHOW-117 counting rooms and programs apart', () => {
         scroller.dispatchEvent(new CustomEvent('scroll'));
         await flush();
         expect(el.shadowRoot.querySelector('.shown').textContent).toBe('Rooms 1–2 of 2 · 1 special program');
+        document.body.removeChild(el);
+        window.dispatchEvent(new Event('resize'));
+    });
+});
+
+describe('SHOW-621 D209 the count at the right end of the age-group row', () => {
+    test('SHOW-621 the count sits in the grid\'s frame over the age-group row, with nothing above the grid', async () => {
+        const el = render(MONDAY);
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 2 * 104 + 10 });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        const shown = el.shadowRoot.querySelector('.shown');
+        expect([shown.parentElement.classList.contains('frame'), shown.nextElementSibling, shown.getAttribute('aria-hidden')]).toEqual([true, scroller, 'true']);
+        // No band above the grid any more: the frame is the first thing drawn on the open day.
+        expect(el.shadowRoot.querySelector('.above')).toBeNull();
+        expect(el.shadowRoot.querySelector('.frame').previousElementSibling).toBeNull();
+        const own = fs.readFileSync(path.join(__dirname, '..', 'kvellDailyView.css'), 'utf8');
+        // At the top right of the frame, over the frozen head (z-index 4) and the scroll shade (5), on the group row's grey.
+        expect(own).toMatch(/\.shown \{[^}]*position: absolute;[^}]*top: 1px;[^}]*right: 1px;[^}]*z-index: 6;[^}]*padding: var\(--kv-space-1\)[^}]*var\(--kv-grey\)[^}]*font-size: var\(--kv-text-sm\);/);
         document.body.removeChild(el);
         window.dispatchEvent(new Event('resize'));
     });
