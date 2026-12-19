@@ -143,7 +143,7 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen but Today opens under 
             .toEqual([null, 'true', expect.stringContaining('Dec 10'), ['day']]);
     });
 
-    test('SHOW-744 900px and narrower the title row, then one row with the way back, the dates and the actions, wrapping; nothing sideways', async () => {
+    test('SHOW-744 TEACH-663 900px and narrower the title row, then one row with the way back, a teacher\'s role, the dates and the actions, wrapping; nothing sideways', async () => {
         mockWide(false);
         const el = await render();
         await flush();
@@ -154,6 +154,12 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen but Today opens under 
         go(el, 'room', { roomId: 'r-pre' });
         await flush();
         expect([q(el, '.view-bar [data-action="back"]').textContent, q(el, '.view-bar .date-shown').textContent, q(el, '.view-bar [data-bar]')]).toEqual(['Rooms', 'Dec 7 to 11, 2026', null]);
+        // A teacher's week: the way back, their role, the week and their actions (TEACH-663).
+        go(el, 'teacher', { teacherId: 't-ana' });
+        await flush();
+        await flush();
+        expect([q(el, '.view-bar [data-action="back"]').textContent, q(el, '.view-bar [data-bar-kind]').textContent, q(el, '.view-bar .date-shown').textContent,
+            [...q(el, '.view-bar').querySelectorAll('[data-bar]')].map((b) => b.textContent)]).toEqual(['Teachers', 'Lead', 'Dec 7 to 11, 2026', ['Record absence', 'Assign cover']]);
         // Setup has nothing for it: no row.
         go(el, 'setup');
         await flush();

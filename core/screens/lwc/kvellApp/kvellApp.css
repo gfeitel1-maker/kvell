@@ -298,6 +298,11 @@
     padding: var(--kv-space-3) var(--kv-space-4) 0;
 }
 
+/* A chosen teacher's role stays beside the way back (TEACH-663); the week and the actions go to the right. */
+.view-bar > [data-bar-kind] {
+    margin-right: auto;
+}
+
 /* The view chosen: Rooms, Teachers, Week or Month, below the bar. */
 .coverage {
     display: grid;

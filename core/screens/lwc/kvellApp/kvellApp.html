@@ -52,9 +52,11 @@
                     </span>
                 </div>
             </template>
-            <!-- D218, 900px and narrower: under the title row, the way back, the date between its arrows and the main actions. -->
+            <!-- D218, 900px and narrower: under the title row, the way back, what a chosen teacher is (their role), the date
+                 between its arrows and the main actions. -->
             <div lwc:if={showNarrowBar} class="view-bar">
                 <button lwc:if={backLabel} class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
+                <span lwc:if={barKind} class="kv-label" data-bar-kind>{barKind}</span>
                 <template lwc:if={barDates}>
                 <span class="date-nav" role="group" aria-label={barDates.group}>
                     <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
