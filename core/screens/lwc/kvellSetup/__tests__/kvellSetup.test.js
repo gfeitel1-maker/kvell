@@ -1669,13 +1669,15 @@ describe('setup after the round 2 review', () => {
         expect(css).not.toMatch(/\n\.form \{[^}]*--kv-space-5/);
     });
 
-    test('SETUP-1 SHOW-155 D151 wider than 900px the form takes the middle and the sections sit in the right column under the heading card; at 900px and below the form takes the full width, the sections one line above it in the shared tabs\' look; long inputs stop at the wide field width', () => {
+    test('SETUP-1 SHOW-155 SHOW-743 D218 wider than 900px the form takes the middle and the sections sit in the side panel; at 900px and below the form takes the full width, the sections one line above it in the shared tabs\' look; long inputs stop at the wide field width', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
         // D151: wide, two columns, so the form keeps its width at 1180px and up (never squeezed by a third column).
         // The screen audit's fix 8: the shared layout every screen with a heading card uses (kv-split), never its own copy;
         // SHOW-133, SHOW-167: the sections sit in the right column right under the heading card, both staying in view.
         const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.html'), 'utf8');
-        expect(html).toMatch(/<div lwc:if=\{hasData\} class="setup kv-split kv-enter">\s*(<!--[^]*?-->\s*)*<div class="kv-head">/);
+        // D218: the title is the frame's top bar; the side panel, first, holds the sections.
+        expect(html).toMatch(/<div lwc:if=\{hasData\} class="setup kv-split kv-enter">\s*(<!--[^]*?-->\s*)*<div class="kv-side">/);
+        expect(html).not.toMatch(/kv-head|slot name="head"/);
         expect(html).toMatch(/class="history kv-main"/);
         expect(css).not.toMatch(/\.setup > |position: sticky|\.setup \{[^}]*grid/);
         // U15: one line, never wrapping (scrolling sideways when too narrow), on the sunken track with the chosen one raised white.

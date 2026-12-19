@@ -9,7 +9,7 @@ import { roundUp, sickReason } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
-import { weekLabel, fullDate, monthYear, addDays, weekdayOf } from 'c/kvellDateTime';
+import { weekLabel, fullDate, shortDate, monthDay, monthYear, addDays, weekdayOf } from 'c/kvellDateTime';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, chooseTakeOut, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
@@ -224,49 +224,11 @@ export default class KvellApp extends LightningElement {
         // Disconnected only once connected, which set the timer and every listener (the casts).
         clearInterval(/** @type {number} */ (this.clockTimer));
         this.stopRulesBack?.();
-        this.headObserver?.disconnect();
-        if (this.onWindowSize) window.removeEventListener('resize', this.onWindowSize);
-        this.onWindowSize = null;
-        /** @type {Element | null} */
-        this.headWatched = null; // re-attached later, the next render watches the heading card again
         window.removeEventListener('keydown', /** @type {(event: KeyboardEvent) => void} */ (this.onKey));
         window.removeEventListener('pointerdown', /** @type {() => void} */ (this.onPress));
         window.removeEventListener('afterprint', this.afterPrint);
         this.phoneQuery?.removeEventListener?.('change', /** @type {(event: MediaQueryListEvent) => void} */ (this.onPhone));
         this.narrowQuery?.removeEventListener?.('change', /** @type {(event: MediaQueryListEvent) => void} */ (this.onNarrow));
-    }
-
-    /**
-     * D151, SHOW-133: the heading card's height, as --kv-head-height, so the rest of the right column
-     * stays in view right under it (each screen's column reads it). Measured again whenever it changes.
-     */
-    watchHead() {
-        // The template is this component's shadow root (the casts).
-        /** @type {Element | null} */
-        const head = /** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading');
-        if (head === this.headWatched) return;
-        this.headObserver?.disconnect();
-        if (this.onWindowSize) window.removeEventListener('resize', this.onWindowSize);
-        this.onWindowSize = null;
-        this.headWatched = head;
-        if (!head || typeof ResizeObserver !== 'function') return;
-        // The frame's main is always drawn (the cast).
-        const main = /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.main'));
-        // SHOW-185: the room the column under the card keeps for its scrollbar (none where scrollbars
-        // float over, as on a Mac), so the card keeps the same and their right edges line up. Measured
-        // with the card, and again whenever the window's size or zoom changes, which changes it too.
-        const probe = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.scrollbar-probe'));
-        // The frame's main holds no other inline style. Measured at once, then on every change.
-        const measure = () => {
-            const gutter = probe ? Math.max(0, probe.offsetWidth - probe.clientWidth) : 0;
-            main.setAttribute('style', `--kv-head-height:${Math.ceil(head.getBoundingClientRect().height)}px;--kv-scrollbar:${gutter}px`);
-        };
-        measure();
-        this.headObserver = new ResizeObserver(measure);
-        this.headObserver.observe(head);
-        if (probe) this.headObserver.observe(probe);
-        this.onWindowSize = measure;
-        window.addEventListener('resize', measure);
     }
 
     /**
@@ -323,9 +285,145 @@ export default class KvellApp extends LightningElement {
         /** @type {HeadingCard | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading'))?.clearSearch();
     }
 
-    /** A screen with no right column of its own (a room's or teacher's week, All locations): the frame gives it one, wide. */
-    get pageClass() {
-        return this.wide ? 'page page_wide' : 'page';
+    // ---------- the top bar on every screen (D218) ----------
+
+    /**
+     * What the screen shown put in the top bar (kvellBar): what its chosen person or room is, its dates
+     * and its main actions, with the screen that said it, so another screen's never shows.
+     * @type {(import('c/kvellBar').Bar & { screen: string }) | null}
+     */
+    screenBar = null;
+
+    /** @param {CustomEvent<import('c/kvellBar').Bar>} event */
+    takeBar(event) {
+        event.stopPropagation();
+        this.screenBar = { ...event.detail, screen: this.screen };
+    }
+
+    get shownBar() {
+        return this.screenBar?.screen === this.screen ? this.screenBar : null;
+    }
+
+    /** Wider than 900px, the bar heads every screen but Today, which keeps its own heading (SHOW-630). */
+    get showBar() {
+        return this.wide && !this.isHome;
+    }
+
+    /** 900px and narrower, the row under the title row, when the screen has anything for it (Coverage has its own). */
+    get showNarrowBar() {
+        if (this.wide || this.isHome) return false;
+        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.barDates || this.hasBarActions);
+    }
+
+    get barKind() {
+        return this.shownBar?.kind ?? '';
+    }
+
+    get barDates() {
+        return this.shownBar?.dates ?? null;
+    }
+
+    get barActions() {
+        return (this.shownBar?.actions ?? []).map((a) => ({ ...a, name: a.name ?? null, className: a.main ? 'kv-button kv-focus' : 'kv-button kv-button_secondary kv-focus' }));
+    }
+
+    get hasBarActions() {
+        return this.barActions.length > 0;
+    }
+
+    /**
+     * D222, D223: where Coverage was when a day was opened from its Week or Month view, or a room's week
+     * from Coverage: its view, its date, the room (focus goes back to it) and what the way back says.
+     * Forgotten when another screen or view is chosen.
+     * @type {{ view: string, date: DateText, roomId?: Id, label: string } | null}
+     */
+    cameFrom = null;
+
+    /**
+     * Where Coverage is now, as the way back to it says it: "Week of Dec 14", "December 2026" or "Tue, Dec 8".
+     * @returns {{ view: string, date: DateText } & { label: string } | null}
+     */
+    coverageNow() {
+        const { view, date } = this.state;
+        if (!date) return null;
+        const unit = this.coverageView.unit;
+        const label = unit === 'week' ? `Week of ${monthDay(addDays(date, 1 - weekdayOf(date)))}` : unit === 'month' ? monthYear(date) : shortDate(date, this.state.today);
+        return { view, date, label };
+    }
+
+    /** The screen the menu marks as current: the one a screen sits within, or Coverage for a room's week opened from it (D223). */
+    get withinKey() {
+        if (this.cameFrom && this.screen === 'room') return 'day';
+        return screenOf(this.screen)?.within ?? '';
+    }
+
+    /**
+     * The way back from a chosen person's or room's screen, named by the screen it goes back to ("Teachers");
+     * from a room's week opened on Coverage, Coverage and its day ("Coverage, Tue, Dec 8", D223); from a day
+     * opened on Coverage's Week or Month, that week or month ("Week of Dec 14", D222).
+     */
+    get backLabel() {
+        if (this.cameFrom) return this.screen === 'room' ? `${labelOf(/** @type {import('./screens').Screen} */ (screenOf('day')), this.words)}, ${this.cameFrom.label}` : this.cameFrom.label;
+        const within = screenOf(screenOf(this.screen)?.within ?? '');
+        return within ? labelOf(within, this.words) ?? '' : '';
+    }
+
+    /** Back to where it was reached from: Coverage as it was (D222, D223), or the screen it sits within with the same person or room chosen. */
+    goBack() {
+        const from = this.cameFrom;
+        if (from) {
+            if (this.screen !== 'day') this.show({ screen: 'day' });
+            this.cover = quiet(this.cover);
+            this.update({ view: from.view, request: null, focusRoom: from.roomId ?? null });
+            this.goTo(from.date);
+            this.cameFrom = null;
+            this.focusNext = 'title';
+            return;
+        }
+        const within = screenOf(this.screen)?.within;
+        if (within) this.show({ ...this.target, teacherId: this.target.teacherId ?? undefined, screen: within });
+    }
+
+    /**
+     * Passes a press in the bar to the screen shown (its `barAction`): an action's key, or previous, next and today.
+     * @param {string} key
+     */
+    askScreen(key) {
+        const tag = screenOf(this.screen)?.component;
+        // The template is this component's shadow root; the screen shown is drawn (the casts).
+        const screen = /** @type {(Element & { barAction?: (key: string) => void }) | null} */ (tag ? /** @type {ShadowRoot} */ (this.template).querySelector(tag) : null);
+        screen?.barAction?.(key);
+    }
+
+    /** @param {{ currentTarget: { dataset: { bar: string } } }} event an action's button (data-bar) */
+    barAct(event) {
+        this.askScreen(event.currentTarget.dataset.bar);
+    }
+
+    /**
+     * Focus on one of the screen's actions in the bar, once the bar shows it (kvellBar's focusBar).
+     * @param {CustomEvent<{ key: string }>} event
+     */
+    focusBarAction(event) {
+        event.stopPropagation();
+        const { key } = event.detail;
+        // After the bar is drawn again with what the screen just said (its render is queued first).
+        Promise.resolve().then(() => {
+            // The template is this component's shadow root; a button found is focusable (the casts).
+            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-bar="${key}"]`))?.focus();
+        });
+    }
+
+    barPrevious() {
+        this.askScreen('previous');
+    }
+
+    barNext() {
+        this.askScreen('next');
+    }
+
+    barToday() {
+        this.askScreen('today');
     }
 
     /** Focus on the screen's title: in the heading card when wide, else in the title row. */
@@ -772,8 +870,14 @@ export default class KvellApp extends LightningElement {
      */
     openRoom(event) {
         const { roomId } = event.detail;
-        if (isProgram(this.state.data, roomId)) this.show({ screen: 'calendar' });
-        else this.show({ screen: 'room', roomId });
+        if (isProgram(this.state.data, roomId)) {
+            this.show({ screen: 'calendar' });
+            return;
+        }
+        // D223: opened from Coverage, it stays in Coverage, its way back to the day it came from.
+        const from = this.isDay ? this.coverageNow() : null;
+        this.show({ screen: 'room', roomId });
+        if (from && this.screen === 'room') this.cameFrom = { ...from, roomId };
     }
 
     @api
@@ -962,6 +1066,7 @@ export default class KvellApp extends LightningElement {
     /** @param {string} view */
     setView(view) {
         if (view === this.state.view) return;
+        this.cameFrom = null;
         this.cover = quiet(this.cover);
         this.update({ view, request: null, focusRoom: null });
     }
@@ -1066,7 +1171,7 @@ export default class KvellApp extends LightningElement {
             if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true, label: GROUP_LABELS[/** @type {number} */ (screen.group)] });
             // Filtered to those with a group (the cast).
             group = /** @type {number} */ (screen.group);
-            items.push({ key: screen.key, label: labelOf(screen, words), ...badges[screen.key], current: screen === current || screen.key === current?.within });
+            items.push({ key: screen.key, label: labelOf(screen, words), ...badges[screen.key], current: screen === current || screen.key === this.withinKey });
         }
         return items;
     }
@@ -1332,6 +1437,7 @@ export default class KvellApp extends LightningElement {
         // Stepped aside for "Open a Kvell file" (FILE-9) only while Setup shows: any other screen asked
         // for brings the first setup back while the location still isn't set up (SETUP-180).
         if (screen !== 'setup') this.setupAside = false;
+        this.cameFrom = null;
         this.cover = quiet(this.cover);
         this.leaveNote = '';
         this.frameNote = '';
@@ -1378,6 +1484,8 @@ export default class KvellApp extends LightningElement {
      */
     openDay(event) {
         const { date, roomId, start, end } = event.detail;
+        // D222: a day opened from Coverage's Week or Month view has its way back to that week or month.
+        const from = this.isDay && this.coverageView.unit !== 'day' ? this.coverageNow() : null;
         // A phone's Today: the room's pop-up opens over Today as a sheet, not on the grid (SHOW-70).
         if (this.phone && this.isHome && start && date === this.state.today) {
             this.cover = quiet(this.cover);
@@ -1386,6 +1494,7 @@ export default class KvellApp extends LightningElement {
             return;
         }
         this.update({ screen: 'day', view: 'rooms', focusRoom: roomId ?? null });
+        this.cameFrom = from;
         // SHOW-32: arriving to open the room's pop-up (a stretch chosen), focus goes there, not to the title,
         // unless it isn't drawn or doesn't take it (SHOW-24).
         this.focusNext = start ? null : 'title';
@@ -1676,7 +1785,6 @@ export default class KvellApp extends LightningElement {
         // Not on the way to another location: the frame there says them.
         const notes = this.leaving ? [] : takeFrameNotes();
         if (notes.length) this.frameNote = [this.frameNote, ...notes].filter(Boolean).join(' ');
-        this.watchHead();
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         // The template is this component's shadow root, and the frame's main and side are always drawn (the casts).
         // The room's pop-up is a dialog of its own over the screen, on any width (D187).

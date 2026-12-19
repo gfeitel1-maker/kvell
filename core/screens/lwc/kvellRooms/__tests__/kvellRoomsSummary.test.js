@@ -20,10 +20,10 @@ const $ = (el, s) => el.shadowRoot.querySelector(s);
 
 afterEach(clearPage);
 
-describe('SHOW-150 SHOW-158 D151 Rooms: Add room and Add age group head the right column, then only what needs setup there', () => {
+describe('SHOW-150 SHOW-158 SHOW-743 D218 Rooms: the side panel holds only what needs setup there, Add room and Add age group being in the top bar', () => {
     test('setup needs open their room; never the rooms short today or how many are inactive (D155); a room chosen replaces them', async () => {
         const el = render();
-        expect([...$(el, '[data-panel="actions"]').querySelectorAll('button')].map((b) => b.dataset.action)).toEqual(['add-room', 'add-age-group']);
+        expect([$(el, '[data-panel="actions"]'), $(el, '.kv-side').querySelectorAll('.kv-card').length]).toEqual([null, 1]);
         const summary = $(el, '[data-panel="summary"]');
         expect(summary.textContent).toMatch(/^Setup needs · 1New room/);
         expect(summary.textContent).not.toMatch(/Short today|Toddlers|inactive/);

@@ -18,6 +18,7 @@ import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
 import { FILE_KEY } from 'c/kvellCalendarFileDrop';
+import { tellBar } from 'c/kvellBar';
 import {
     plural, PROGRAM_RELATED, programKey, roomNameIn, programFacts, programDraft, programRows, roomOptions, groupOptions, programDescribed, invalidOf,
     programSaved, programCovers, removeProgramAsk, programCoversNote, programPlacedRows, lostWords, programsEmpty
@@ -533,14 +534,26 @@ export default class KvellSchoolYear extends LightningElement {
         return `School year ${this.year} to ${this.year + 1}`;
     }
 
-    get thisYearShown() {
-        // Drawn only with today (hasData).
-        return String(this.year === schoolYearOf(/** @type {DateText} */ (this.today)));
+    /**
+     * D218: the year in the frame's top bar, between the same arrows as Coverage's date, with the same
+     * mark back to the school year today is in while another shows.
+     * @returns {import('c/kvellBar').Bar}
+     */
+    get bar() {
+        // Asked only with today (hasData).
+        const away = this.year !== schoolYearOf(/** @type {DateText} */ (this.today));
+        return { dates: { label: `${this.year} to ${this.year + 1}`, previous: 'Previous year', next: 'Next year', group: 'Choose a school year', today: 'Back to this school year', away } };
     }
 
-    get thisYearClass() {
-        // Drawn only with today (hasData).
-        return `kv-button kv-button_secondary kv-button_small kv-focus${this.year === schoolYearOf(/** @type {DateText} */ (this.today)) ? ' kv-selected' : ''}`;
+    /**
+     * The top bar's arrows and its mark back to this school year (D218).
+     * @param {string} key
+     */
+    @api
+    barAction(key) {
+        if (key === 'previous') this.previousYear();
+        else if (key === 'next') this.nextYear();
+        else if (key === 'today') this.thisYear();
     }
 
     previousYear() {
@@ -2108,6 +2121,7 @@ export default class KvellSchoolYear extends LightningElement {
     // ---------- shared ----------
 
     renderedCallback() {
+        if (this.hasData) tellBar(this, this.bar);
         if (this.editorFocus) {
             // A screen with its own shadow root; the special-day editor, once drawn, takes focus where it is told.
             /** @type {{ focusOn(what: string): void } | null} */ (/** @type {NonNullable<typeof this.template>} */ (this.template).querySelector('c-kvell-special-day-editor'))?.focusOn(this.editorFocus);

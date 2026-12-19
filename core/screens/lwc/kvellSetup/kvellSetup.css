@@ -1,11 +1,10 @@
 @import 'c/kvellStyles';
 
 /*
- * D151: wider than 900px, the chosen section's form takes the middle and the right column holds the
- * heading card and the sections under it (SHOW-155), so the form stays wide at every width. The layout
- * is the shared one every screen with a heading card uses (kv-split, kv-head, kv-main, kv-side: the
- * screen audit's fix 8), so the column stays in view under the card (SHOW-133, SHOW-167) and lines up
- * with it (SHOW-185) as on Rooms. The sections are navigation, not a list of items (the skill's
+ * D151, D218: wider than 900px, the chosen section's form takes the middle and the side panel holds the
+ * sections (SHOW-155), so the form stays wide at every width; the title and the search are in the top
+ * bar over both. The layout is the shared one (kv-split, kv-main, kv-side: the screen audit's fix 8),
+ * so the column stays in view (SHOW-133, SHOW-167) as on Rooms. The sections are navigation, not a list of items (the skill's
  * side-panel rule), styled as the screens list is: names only, each on one line, one height; chosen is
  * shaded with a full outline (D73).
  */
@@ -68,7 +67,7 @@
  * squeezed: the sections become one line above it with the look of the shared tabs (kv-tabs, U15):
  * the sunken track, muted names, the chosen one raised white. Never wrapping; a window too narrow for
  * the line scrolls it sideways. The long "Import from a spreadsheet" is "Import" there. There is no
- * heading card and no right column then (D151, the shared kv-split): nothing else takes a row.
+ * side panel then (D151, the shared kv-split): nothing else takes a row.
  */
 @media (max-width: 900px) {
     .sections {

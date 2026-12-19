@@ -43,17 +43,6 @@
     overflow-wrap: anywhere;
 }
 
-/* The absences' teacher filter sits in the card's body, under its head (U8). */
-.filters {
-    display: grid;
-    gap: var(--kv-space-2);
-    padding: 0 0 var(--kv-space-2);
-}
-
-.filters > .filter {
-    padding: 0 var(--kv-space-4);
-}
-
 /* What the list is showing, just above it ("2 new requests"). */
 .list-count {
     margin: 0;
@@ -64,24 +53,6 @@
 /* A narrow screen scrolls the table sideways rather than cutting it off. */
 .table-wrap {
     overflow-x: auto;
-}
-
-.filter {
-    max-width: var(--kv-field-wide);
-}
-
-.range-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--kv-space-2);
-    padding: 0 var(--kv-space-4) var(--kv-space-3);
-}
-
-.range-moves {
-    display: flex;
-    gap: var(--kv-space-2);
 }
 
 /* Inside the panel card (the shared kv-panel-card): its head (kv-panel-head, Close shown at every width), then its parts. */

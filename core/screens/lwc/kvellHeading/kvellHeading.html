@@ -3,7 +3,11 @@
          Coverage one white bar across the top (D193): the title and the views, the date, the search. -->
     <section class={sectionClass} aria-labelledby="heading-title">
         <div class="head-row">
+            <!-- D218: the way back, before the name, on a chosen person's or room's screen ("‹ Teachers"). -->
+            <slot name="back"></slot>
             <h1 id="heading-title" class="kv-panel-title kv-focus" data-heading-title tabindex="-1">{heading}</h1>
+            <!-- D218: what the chosen person or room is (a teacher's role), quiet, after the name. -->
+            <span lwc:if={kind} class="kv-label kind">{kind}</span>
             <slot name="start"></slot>
         </div>
         <p lwc:if={showDay} class="day" aria-live="polite">{day}</p>
@@ -11,6 +15,8 @@
         <div lwc:if={bar} class="middle"><slot></slot></div>
         <!-- The location and the search: under the title in the card, at the bar's right end (D193). -->
         <div class="end">
+            <!-- D218: the screen's main actions, before the search (one solid, the rest outlined). -->
+            <slot name="actions"></slot>
             <!-- With several locations, the one shown and the way to another (SHOW-136, SHOW-139). -->
             <div lwc:if={hasLocations} class="location" tabindex="-1" onpointerdown={notePress} onkeydown={locationKey} onfocusout={leaveLocations}>
                 <button class="kv-button kv-button_secondary kv-focus location-button" data-action="location" aria-label={locationLabel} aria-expanded={locationsExpanded} disabled={leaving} onclick={toggleLocations}>

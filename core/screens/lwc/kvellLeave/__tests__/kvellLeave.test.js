@@ -1,9 +1,9 @@
 import { createElement } from 'lwc';
 import KvellLeave from 'c/kvellLeave';
 import { MONDAY } from 'kvell-test/testCenters';
-import { flush, saves, resetPage } from 'kvell-test/testSupport';
+import { flush, saves, resetPage, watchBar } from 'kvell-test/testSupport';
 import { typeInto, pressIn, isKvellField, descriptionOf, ariaInvalidOf } from 'kvell-test/fieldDriver';
-import { render, $, $$, text, panel, rows, click, choose, setField, answer, deepAll, problems, inTeacher, chosenTeacher, marked, offered, pickTeacher, showAbsenceList, showAbsences, center } from './leaveKit';
+import { render, $, $$, text, panel, rows, click, choose, setField, answer, deepAll, problems, inTeacher, chosenTeacher, marked, offered, pickTeacher, showAbsenceList, showAbsences, center, barFocusedOn } from './leaveKit';
 
 // The Time off screen as a whole: never suggesting cover, the center's words, keyboard and screen reader, refusals tied to fields, odd data, and never losing a change (LEAVE-18 to 21, 24, SHOW-134).
 // Every name, address and message here is invented. MONDAY is 2026-12-07.
@@ -106,7 +106,7 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-panel="record"] [data-action="ask-remove"]'));
         await click(el, '[data-panel="record"] [data-action="ask-remove"]');
         await click(el, '[data-panel="record"] [data-action="remove"]');
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="record"]'));
+        expect(barFocusedOn(el, 'record')).toBe(true);
     });
 
     const key = async (node, k) => {
@@ -123,11 +123,11 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         await key(box, 'Escape');
         expect(panel(el, 'add')).toBeNull();
         expect($$(el, '.kv-panel-open')).toEqual([]);
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add"]'));
+        expect(barFocusedOn(el, 'add')).toBe(true);
         await click(el, '[data-action="add"]');
         await click(el, '[data-panel="add"] [data-action="close-panel"]');
         expect(panel(el, 'add')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add"]'));
+        expect(barFocusedOn(el, 'add')).toBe(true);
     });
 
     test('Escape in the editor closes it, with focus back on the row\'s name; other keys do nothing', async () => {
@@ -294,7 +294,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         await showAbsences(el);
         await setField(panel(el, 'record'), 'input[data-field="wholeDay"]', false);
         check();
-        expect(deepAll(el.shadowRoot, '.kv-input, .kv-select').length).toBeGreaterThan(5);
+        expect(deepAll(el.shadowRoot, '.kv-input, .kv-select').length).toBeGreaterThan(4);
     });
 });
 
@@ -357,7 +357,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         expect(panel(el, 'request')).toBeNull();
         expect($$(el, '.kv-panel-open')).toEqual([]);
         expect([el.data.requests, el.today]).toEqual([[], MONDAY]);
-        const blank = createElement('c-kvell-leave', { is: KvellLeave });
+        const blank = watchBar(createElement('c-kvell-leave', { is: KvellLeave }));
         blank.today = null;
         blank.data = center();
         document.body.appendChild(blank);
@@ -386,10 +386,10 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         jest.spyOn(window, 'getComputedStyle').mockImplementation((node) => (node.classList?.contains('kv-panel') ? { position: on ? 'fixed' : 'sticky' } : real(node)));
     }
 
-    test('every panel is the shared kv-panel in the right column, marked open while something is in it; with nothing open only the main buttons are there (D151, D155)', async () => {
+    test('SHOW-743 every panel is the shared kv-panel in the side panel, marked open while something is in it; with nothing open no card is there (D155, D218)', async () => {
         const el = render();
         const cls = (key) => panel(el, key).className;
-        expect([panel(el, 'actions').parentElement.className, panel(el, 'summary'), panel(el, 'pick')]).toEqual(['kv-side', null, null]);
+        expect([$(el, '.kv-side .kv-card'), panel(el, 'actions'), panel(el, 'summary'), panel(el, 'pick')]).toEqual([null, null, null, null]);
         await choose(el, 'rq-1');
         expect([cls('request'), panel(el, 'request').parentElement.className, panel(el, 'summary')]).toEqual(['kv-panel kv-panel-open', 'kv-side', null]);
         await click(el, '[data-action="add"]');
@@ -463,11 +463,11 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         const el = render();
         await click(el, '[data-action="add"]');
         await click(el, '[data-panel="add"] [data-action="close-panel"]');
-        expect([panel(el, 'add'), el.shadowRoot.activeElement]).toEqual([null, $(el, '[data-action="add"]')]);
+        expect([panel(el, 'add'), barFocusedOn(el, 'add')]).toEqual([null, true]);
         await showAbsences(el);
         expect([el.shadowRoot.activeElement, panel(el, 'record').querySelector('[data-action="close-panel"]').getAttribute('aria-label')]).toEqual([panel(el, 'record').querySelector('h2'), 'Close Record absence']);
         await click(el, '[data-panel="record"] [data-action="close-panel"]');
-        expect([panel(el, 'record'), $$(el, '.kv-panel-open').length, el.shadowRoot.activeElement]).toEqual([null, 0, $(el, '[data-action="record"]')]);
+        expect([panel(el, 'record'), $$(el, '.kv-panel-open').length, barFocusedOn(el, 'record')]).toEqual([null, 0, true]);
         await click(el, 'tr[data-id="a-2"] [data-action="change"]');
         expect(el.shadowRoot.activeElement).toBe(panel(el, 'record').querySelector('h2'));
         panel(el, 'record').querySelector('select[data-field="reason"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

@@ -17,10 +17,10 @@ const $ = (el, s) => el.shadowRoot.querySelector(s);
 
 afterEach(resetPage);
 
-describe('SHOW-155 SHOW-158 D151 Setup: the chosen section takes the middle; the right column holds the heading card and the sections, nothing else', () => {
-    test('SHOW-133 the heading card first, then the right column (the sections only) that stays in view with it, then the form', () => {
+describe('SHOW-155 SHOW-158 SHOW-743 D218 Setup: the chosen section takes the middle; the side panel holds the sections, nothing else', () => {
+    test('SHOW-133 the side panel (the sections only) first, staying in view, then the form; no heading card (the top bar is the frame\'s)', () => {
         const el = render();
-        expect([...$(el, '.setup').children].map((c) => c.className.split(' ')[0]).slice(0, 2)).toEqual(['kv-head', 'kv-side']);
+        expect([...$(el, '.setup').children].map((c) => c.className.split(' ')[0]).slice(0, 2)).toEqual(['kv-side', 'form']);
         expect([...$(el, '.setup > .kv-side').children].map((c) => c.className.split(' ')[0])).toEqual(['sections']);
     });
 

@@ -1,50 +1,21 @@
 @import 'c/kvellStyles';
 
 .week {
-    display: grid;
-    gap: var(--kv-space-4);
     padding: var(--kv-space-4);
 }
-
-/* SHOW-186: the week's head (its bar, then the room's facts) in one card, as every screen's heads are. */
-.week-head {
+.kv-main {
     display: grid;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3) var(--kv-space-4);
+    gap: var(--kv-space-4);
+    min-width: 0;
 }
 
-.bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-3);
-}
-
-.week-label {
-    flex: 1;
-    font-weight: 600;
-}
-
-.week-nav {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-3);
-}
-
-/* The room's facts in one muted line under the week bar, as a teacher's week has them (U13), with
-   Change the room beside them (U17). */
-.who-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2) var(--kv-space-3);
-}
-
+/* D223: the room's facts in the side panel, one to a line. */
 .facts {
+    display: grid;
+    gap: var(--kv-space-1);
     margin: 0;
-    font-size: var(--kv-text-sm);
-    overflow-wrap: anywhere;
+    padding: 0;
+    list-style: none;
 }
 
 /*

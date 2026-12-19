@@ -4,7 +4,7 @@ import KvellApp from 'c/kvellApp';
 import { MONDAY } from 'kvell-test/testCenters';
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
 import { shownText, markedWrong } from 'kvell-test/fieldDriver';
-import { render, $, $$, text, panel, click, choose, setField, answer, deepAll, problems, teacherBox, inTeacher, chosenTeacher, options, option, offered, pickTeacher, filterPicker, filterBox, pickFilter, showAbsenceList, showAbsences, held, center, REASON } from './leaveKit';
+import { render, $, $$, text, panel, click, choose, setField, answer, deepAll, problems, teacherBox, inTeacher, chosenTeacher, options, option, offered, pickTeacher, showAbsenceList, showAbsences, held, center, REASON } from './leaveKit';
 
 // Time off's absences: the list, recording, changing and removing one, and how Time off is opened for one (LEAVE-15 to 17, 22, 23, SHOW-92, SETUP-77).
 // Every name, address and message here is invented. MONDAY is 2026-12-07.
@@ -31,58 +31,32 @@ describe('LEAVE-15 the absences list', () => {
         const el = render();
         await showAbsenceList(el);
         const head = $(el, '[data-section="absences"] .kv-list-head');
-        // D151: Record absence is in the right column's main buttons, outlined after Add request.
-        const record = $(el, '[data-panel="actions"] [data-action="record"]');
-        expect([text(head.querySelector('h2')), text(record), record.className]).toEqual(['Absence records · 3', 'Record absence', 'kv-button kv-button_secondary kv-focus']);
+        // D218: Record absence is in the top bar, outlined after Add request.
+        expect([text(head.querySelector('h2')), el.barSaid.actions.map((a) => [a.label, Boolean(a.main)])]).toEqual(['Absence records · 3', [['Add request', true], ['Record absence', false]]]);
         expect([text($(el, 'caption')), $(el, 'caption').className, $$(el, 'tbody tr')[0].querySelectorAll('button').length]).toEqual(['Absence records, latest date first', 'sr', 1]);
-        // The filter sits in the card's body, under the head.
-        expect(filterPicker(el).closest('.filters')).not.toBeNull();
+        // D221: no search of its own; the top bar's one search narrows it.
+        expect($(el, 'c-kvell-teacher-picker')).toBeNull();
     });
 
-    test('filtered by teacher; an empty list says so', async () => {
+    test('SHOW-65 D221 the top bar\'s search narrows the list to the teachers whose name holds it; an empty list says so; emptied, everyone shows', async () => {
         const el = render();
-        await showAbsences(el);
-        // One type-ahead (U9), named for what it does, with Everyone as its cleared state.
-        const box = filterBox(el);
-        expect([text(box.closest('.kv-field').querySelector('label')), box.getAttribute('placeholder'), box.value, box.getAttribute('role')]).toEqual(['Show absence records for', 'Everyone', '', 'combobox']);
-        box.dispatchEvent(new CustomEvent('focus'));
+        await showAbsenceList(el);
+        el.query = 'BEN';
         await flush();
-        expect(options(filterPicker(el)).map(text)).toEqual(['Everyone', 'Ana Example', 'Ben Sample', 'Cara Float']);
-        await pickFilter(el, 't-ben');
-        expect([$$(el, 'tbody tr').map((tr) => tr.dataset.id), box.value, filterPicker(el).dataset.chosen]).toEqual([['a-1'], 'Ben Sample', 't-ben']);
+        expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['a-1']);
+        // Part of a name, any case, accents ignored.
+        el.query = 'cára f';
+        await flush();
+        expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['a-3']);
+        el.query = 'zzz';
+        await flush();
+        expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records for "zzz" in these dates.');
+        el.query = '';
+        await flush();
+        expect($$(el, 'tbody tr')).toHaveLength(3);
         el.data = { ...center(), absences: [] };
         await flush();
-        expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records for this teacher in these dates.');
-        await pickFilter(el, '');
-        expect([text($(el, '[data-section="absences"] .kv-empty')), filterBox(el).value]).toEqual(['No absence records in these dates.', '']);
-    });
-
-    test('U9 typing in the filter narrows the names; a full name filters, part of one shows everyone, and leaving the box shows who it filters by', async () => {
-        const el = render();
-        await showAbsences(el);
-        await setField(el.shadowRoot, '[data-filter="teacher"]', 'an', 'input');
-        expect(options(filterPicker(el)).map(text)).toEqual(['Ana Example']);
-        expect($$(el, 'tbody tr')).toHaveLength(3);
-        await setField(el.shadowRoot, '[data-filter="teacher"]', 'cara float', 'input');
-        expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['a-3']);
-        await setField(el.shadowRoot, '[data-filter="teacher"]', 'cara f', 'input');
-        expect($$(el, 'tbody tr')).toHaveLength(3);
-        await setField(el.shadowRoot, '[data-filter="teacher"]', 'zzz', 'input');
-        expect(text(filterPicker(el).shadowRoot.querySelector('[role="status"]'))).toBe('No teachers match.');
-        filterBox(el).dispatchEvent(new CustomEvent('blur'));
-        await flush();
-        expect([filterBox(el).value, filterBox(el).getAttribute('aria-expanded')]).toEqual(['', 'false']);
-        // The keyboard works as in Record absence: Down opens on the one chosen, Enter chooses.
-        await pickFilter(el, 't-cara');
-        const down = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
-        filterBox(el).dispatchEvent(down);
-        await flush();
-        expect(text(options(filterPicker(el)).find((o) => o.getAttribute('aria-selected') === 'true'))).toBe('Cara Float');
-        filterBox(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
-        await flush();
-        filterBox(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-        await flush();
-        expect([filterPicker(el).dataset.chosen, filterBox(el).value]).toEqual(['t-ben', 'Ben Sample']);
+        expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records in these dates.');
     });
 
     test('the dates held are named; odd records show as stored, never an id', async () => {
@@ -100,7 +74,7 @@ describe('LEAVE-15 the absences list', () => {
         data.teachers.push({ id: 't-blank', name: '', active: true });
         const el = render(data);
         await showAbsences(el);
-        expect(text($(el, '.range-row .kv-status'))).toBe('Tue, Dec 1 to Thu, Dec 31');
+        expect(el.barSaid.dates.label).toBe('Tue, Dec 1 to Thu, Dec 31');
         expect($$(el, 'tbody tr').map((tr) => [...tr.querySelectorAll('td')].slice(0, 4).map(text))).toEqual([
             ['not a date', '(no name)', 'Whole day', '—'],
             ['Wed, Dec 2', '(no name) (inactive)', '9am to ?', '—'],
@@ -115,47 +89,54 @@ describe('LEAVE-15 the absences list', () => {
     });
 });
 
-describe('LEAVE-15 every absence can be reached: Earlier and Later move the dates held', () => {
+describe('LEAVE-15 SHOW-741 D220 every absence can be reached: the top bar\'s arrows move the dates held', () => {
     const asks = (el) => {
         const handler = jest.fn();
         el.addEventListener('needdata', handler);
         return () => handler.mock.calls.map((c) => c[0].detail);
     };
 
-    test('Earlier asks for the dates just before those held, Later for those just after, and it says so until they arrive', async () => {
+    test('back asks for the dates just before those held, forward for those just after, today for those around it, and it says so until they arrive', async () => {
         const data = center({ range: { from: '2026-12-01', to: '2027-01-07' } });
         const el = render(data);
         const asked = asks(el);
         await showAbsences(el);
-        const earlier = $(el, '[data-action="earlier"]');
-        expect([text(earlier), earlier.getAttribute('aria-label')]).toEqual(['Earlier', 'Show the absence records before Tue, Dec 1']);
-        expect($(el, '[data-action="later"]').getAttribute('aria-label')).toBe('Show the absence records after Thu, Jan 7');
-        expect($(el, '.range-row .kv-status').getAttribute('role')).toBe('status');
-        await click(el, '[data-action="earlier"]');
+        expect(el.barSaid.dates).toEqual({ label: 'Tue, Dec 1 to Thu, Jan 7', previous: 'Show the absence records before Tue, Dec 1', next: 'Show the absence records after Thu, Jan 7', group: 'Choose the dates shown', today: 'Show the absence records around today', away: false });
+        // No Earlier or Later of its own (D220).
+        expect([$(el, '[data-action="earlier"]'), $(el, '[data-action="later"]'), $(el, '.range-row')]).toEqual([null, null, null]);
+        el.barAction('previous');
+        await flush();
         // A load around Oct 30 holds up to Nov 30, the day before those held now.
         expect(asked()).toEqual([{ date: '2026-10-30' }]);
-        expect(text($(el, '.range-row .kv-status'))).toBe('Loading…');
+        expect(el.barSaid.dates.label).toBe('Loading…');
         // Other records arriving for the same dates (a save's reload) don't end the wait.
         el.data = { ...data };
         await flush();
-        expect(text($(el, '.range-row .kv-status'))).toBe('Loading…');
+        expect(el.barSaid.dates.label).toBe('Loading…');
         el.data = { ...data, range: { from: '2026-10-01', to: '2026-11-30' }, absences: [{ id: 'old', teacherId: 't-ana', date: '2026-10-14', start: null, end: null, reason: 'Sick' }] };
         await flush();
-        expect(text($(el, '.range-row .kv-status'))).toBe('Thu, Oct 1 to Mon, Nov 30');
+        // Dates that leave out today: the today mark shows, and asks for those around today.
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Thu, Oct 1 to Mon, Nov 30', true]);
         expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['old']);
-        await click(el, '[data-action="later"]');
+        el.barAction('next');
+        await flush();
         // A load around Dec 8 starts by Dec 1, the day after those held now.
         expect(asked()[1]).toEqual({ date: '2026-12-08' });
-        expect(text($(el, '.range-row .kv-status'))).toBe('Loading…');
+        expect(el.barSaid.dates.label).toBe('Loading…');
+        el.data = { ...data, range: { from: '2026-10-01', to: '2026-11-30' } };
+        await flush();
+        el.barAction('today');
+        await flush();
+        expect(asked()[2]).toEqual({ date: MONDAY });
     });
 
     test('with no dates held (the preview) there is nothing to move', async () => {
         const el = render(center({ range: { from: 'not a date', to: '2026-12-31' } }));
         await showAbsences(el);
-        expect($(el, '[data-action="earlier"]')).toBeNull();
+        expect(el.barSaid.dates).toBeNull();
         const none = render(center());
         await showAbsences(none);
-        expect($(none, '.range-row .kv-status')).toBeNull();
+        expect(none.barSaid.dates).toBeNull();
     });
 });
 
@@ -408,9 +389,10 @@ describe('LEAVE-17 removing an absence asks first', () => {
         form().querySelector('[data-action="remove"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
         await flush();
         expect([form().querySelector('.kv-ask'), text(form().querySelector('h2')), sent()]).toEqual([null, 'Ben Sample', []]);
-        // Changing the filter drops the question.
+        // Changing what the search narrows to drops the question.
         await click(el, '[data-panel="record"] [data-action="ask-remove"]');
-        await pickFilter(el, '');
+        el.query = 'ben';
+        await flush();
         expect(form().querySelector('.kv-ask')).toBeNull();
         await click(el, '[data-panel="record"] [data-action="ask-remove"]');
         await click(el, '[data-panel="record"] [data-action="remove"]');
@@ -429,7 +411,7 @@ describe('LEAVE-17 removing an absence asks first', () => {
 });
 
 describe('LEAVE-23 given a teacher, the Time off screen opens on recording their absence', () => {
-    test('the absences open with that teacher chosen in Record absence and in the list, even with nothing recorded', async () => {
+    test('the absences open with that teacher chosen in Record absence, even with nothing recorded', async () => {
         const el = createElement('c-kvell-leave', { is: KvellLeave });
         el.data = center();
         el.today = MONDAY;
@@ -440,9 +422,8 @@ describe('LEAVE-23 given a teacher, the Time off screen opens on recording their
         expect([$(el, '[role="tab"][data-section="absences"]').getAttribute('aria-selected'), Boolean(panel(el, 'record')), $(el, '[data-section="requests"].kv-split')]).toEqual(['true', true, null]);
         const form = panel(el, 'record');
         expect([chosenTeacher(form), teacherBox(form).value]).toEqual(['t-dov', 'Dov Test']);
-        // Dov has nothing recorded in these dates: the filter still names him, and the list says so.
-        expect([filterPicker(el).dataset.chosen, filterBox(el).value]).toEqual(['t-dov', 'Dov Test']);
-        expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records for this teacher in these dates.');
+        // D221: the list isn't narrowed to him (only the top bar's search narrows it): everyone's show.
+        expect($$(el, 'tbody tr')).toHaveLength(3);
         const sent = saves(el);
         await click(el, '[data-action="save-absence"]');
         expect(sent()[0].record).toEqual({ teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null });
@@ -751,7 +732,7 @@ describe('LEAVE-16 the teacher is one type-ahead field (U19)', () => {
         expect([box.getAttribute('aria-expanded'), chosenTeacher(form), Boolean(panel(el, 'record'))]).toEqual(['false', 't-dov', true]);
         // The list of names scrolls but is never a Tab stop: Tab from the box goes on to the next field,
         // never to the list, which closes as the box loses focus and would drop focus to the page (LEAVE-20).
-        expect(deepAll(el.shadowRoot, '[role="listbox"]').map((l) => l.getAttribute('tabindex'))).toEqual(['-1', '-1']);
+        expect(deepAll(el.shadowRoot, '[role="listbox"]').map((l) => l.getAttribute('tabindex'))).toEqual(['-1']);
         // Escape with the list closed is the panel's: it puts Record absence away (LEAVE-20).
         await key(box, 'Escape');
         expect(panel(el, 'record')).toBeNull();

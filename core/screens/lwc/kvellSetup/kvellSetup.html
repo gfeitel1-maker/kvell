@@ -1,8 +1,6 @@
 <template>
     <div lwc:if={hasData} class="setup kv-split kv-enter">
-        <!-- D151, SHOW-149: the frame's heading card, first in the page; wider than 900px the grid sets it atop the right column. -->
-        <div class="kv-head"><slot name="head"></slot></div>
-        <!-- D151, SHOW-155: the right column under the heading card, staying in view with it (SHOW-133): the sections (D155: no
+        <!-- D218, SHOW-155: the side panel holds Setup's own tool, its sections, staying in view (SHOW-133) (D155: no
              summary; each setup need is on the screen where it is fixed). At 900px and narrower the sections are one line above the form. -->
         <div class="kv-side">
             <nav class="sections kv-card kv-surface" aria-label="Setup sections">

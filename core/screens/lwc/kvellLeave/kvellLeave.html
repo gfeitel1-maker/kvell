@@ -1,7 +1,5 @@
 <template>
     <section lwc:if={hasData} class="screen kv-split kv-enter" aria-label={screenLabel}>
-        <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
-        <div class="kv-head"><slot name="head"></slot></div>
         <div class="leave-main kv-main">
             <!-- D155, LEAVE-77: one switcher, New · Set aside · Done · Absences, switching the whole view (U5), in a card head at the top of the middle (D151). -->
             <div class="kv-card kv-surface views-card">
@@ -51,20 +49,7 @@
                     <div class="kv-list-head">
                         <h2 class="kv-title">{absenceHeads.title}</h2>
                     </div>
-                    <div class="filters">
-                        <!-- The same type-ahead as Record absence (U9), Everyone when it is empty. -->
-                        <c-kvell-teacher-picker class="filter" data-filter="teacher" data-combo="filter" data-chosen={filterView.chosen}
-                            label={absenceHeads.filterLabel} list-label={absenceHeads.filterLabel} placeholder="Everyone" search={filterView.search}
-                            chosen={filterView.chosen} chosen-text={filterView.text} options={filterView.options} no-matches-text={filterView.noMatchesText}
-                            ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
-                    </div>
-                    <div lwc:if={rangeText} class="range-row">
-                        <p class="kv-label kv-status" role="status">{rangeText}</p>
-                        <div lwc:if={rangeMoves} class="range-moves">
-                            <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="earlier" aria-label={rangeMoves.earlierLabel} onclick={showEarlier}>Earlier</button>
-                            <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="later" aria-label={rangeMoves.laterLabel} onclick={showLater}>Later</button>
-                        </div>
-                    </div>
+                    <!-- D220: the dates shown move with the top bar's arrows and today mark, as Coverage's do; said here only while loading. -->
                     <div lwc:if={hasAbsenceRows} class="table-wrap">
                     <table class="kv-table">
                         <caption class="sr">{absenceHeads.caption}</caption>
@@ -98,14 +83,13 @@
             </div>
         </div>
 
-        <!-- D151: the right column: the frame's heading card, the main buttons, then what is open. -->
+        <!-- D218: the side panel: the screen's own tool (the address to forward to), then what is open; Add request
+             and Record absence are in the top bar. -->
         <div class="kv-side">
-            <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
-                <button class="kv-button kv-focus" data-action="add" onclick={addFromSide}>Add request</button>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="record" onclick={recordFromSide}>{recordLabel}</button>
-                <!-- LEAVE-61: where requests are added, the address to forward time-off emails to (Add request shows it itself while open); never left out at narrow widths. -->
-                <p lwc:if={sideAddress} class="kv-label" data-note="forward-to">Forward time-off emails to</p>
-                <div lwc:if={sideAddress} class="forward" data-note="address">
+            <!-- LEAVE-61: where requests are added, the address to forward time-off emails to (Add request shows it itself while open); never left out at narrow widths. -->
+            <div lwc:if={sideAddress} class="kv-card kv-surface kv-side-actions" data-panel="address">
+                <p class="kv-label" data-note="forward-to">Forward time-off emails to</p>
+                <div class="forward" data-note="address">
                     <span class="address">{kvellEmail}</span>
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
                     <span class="kv-label" role="status">{addressCopied}</span>

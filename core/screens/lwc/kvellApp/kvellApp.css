@@ -61,54 +61,29 @@
     grid-row: 1 / span 2;
 }
 
-/*
- * A screen with no right column of its own (a room's or a teacher's week, All locations): the frame
- * gives it one, wide, holding the heading card, beside the screen's own padding.
- */
+/* A screen with no columns of its own (a room's or a teacher's week, All locations) takes the width. */
 .page {
-    min-width: 0;
-}
-
-.page_wide {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
-    grid-template-rows: auto 1fr;
-    align-items: start;
-}
-
-/* D151: the heading card first in the page, set by the grid atop the right column, the screen beside it. */
-/* SHOW-133: the heading card stays in view below the host's header. */
-.page_wide > .page-head {
-    grid-column: 2;
-    grid-row: 1;
-    min-width: 0;
-    position: sticky;
-    top: var(--kv-host-top, 0px);
-    z-index: 1;
-}
-
-.page_wide > .page-main {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-}
-
-.page-main {
     display: block;
     min-width: 0;
 }
 
-.page-head {
-    padding: var(--kv-space-4) var(--kv-space-4) 0 0;
-}
-
-/* D193: Coverage's bar across the top, level with the list of screens; the board under it takes the full width. */
-.coverage-head {
+/*
+ * D193, D218: the top bar across the top of every screen but Today, level with the list of screens;
+ * the screen under it takes the full width.
+ */
+.screen-head {
     padding: var(--kv-space-4) var(--kv-space-4) 0 0;
 }
 
 /* The views stay one row in the bar; short of room they go under the title as a whole. */
-.coverage-head .kv-tabs {
+.screen-head .kv-tabs {
     flex-wrap: nowrap;
+}
+
+/* D218: the screen's main actions, kept on one line beside the search. */
+.screen-head .bar-actions {
+    flex-wrap: nowrap;
+    white-space: nowrap;
 }
 
 /* Coverage (D193): the bar, then the view; no right column. */
@@ -163,6 +138,14 @@
     background-color: var(--kv-grey);
 }
 
+/* D218: a screen's own date between the arrows (a year, a week), the same size as Coverage's, not a button. */
+.date-shown {
+    padding: var(--kv-space-1) var(--kv-space-2);
+    font-size: var(--kv-text-lg);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
 /* The month opens under the date, centred on it, over the board. */
 .month-pop {
     position: absolute;
@@ -172,23 +155,9 @@
     transform: translateX(-50%);
 }
 
-.today-mark {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--kv-control);
-    height: var(--kv-control);
-    padding: 0;
-    border: 1px solid var(--kv-blue);
-    border-radius: var(--kv-radius-small);
-    background: var(--kv-white);
-    font-size: var(--kv-text-md);
-    color: var(--kv-blue);
-    cursor: pointer;
-}
-
-.today-mark:hover {
-    background-color: var(--kv-blue-50);
+/* D222: back to today is the shared outlined button, named Today, on every screen; it keeps to one line. */
+.today {
+    white-space: nowrap;
 }
 
 /* D194, 900px and narrower: the saved line under the title row, Undo after what was done. */
@@ -404,13 +373,6 @@
     }
 }
 
-/* Below 1180px the right column narrows as every screen's does (kv-split), leaving the grid room. */
-@media (max-width: 1179.98px) {
-    .page_wide {
-        grid-template-columns: minmax(0, 1fr) var(--kv-side-width);
-    }
-}
-
 /*
  * A narrow window or high zoom (WCAG 1.4.10): the list of screens moves above the screen, which
  * takes the full width. Time grids may still scroll both ways.
@@ -580,16 +542,4 @@
     .print-plan {
         display: none;
     }
-}
-
-/* SHOW-185: never seen; keeps its scrollbar's room as the right column does (SHOW-167), so that room can be measured. */
-.scrollbar-probe {
-    position: absolute;
-    visibility: hidden;
-    pointer-events: none;
-    width: var(--kv-space-5);
-    height: var(--kv-space-5);
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-gutter: stable;
 }

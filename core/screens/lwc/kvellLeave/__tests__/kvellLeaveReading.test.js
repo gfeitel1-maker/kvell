@@ -119,8 +119,8 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         const add = panel(el, 'add');
         expect([text(add.querySelector('h2')), text(add.querySelector('[data-action="save-request"]')), add.querySelector('[data-action="close-panel"]').getAttribute('aria-label'), add.querySelector('[data-action="cancel"]')])
             .toEqual(['New request', 'Save request', 'Close New request', null]);
-        // One Add request (the action card's, which opened it) and one Save request (the panel's).
-        expect(['Add request', 'Save request'].map((w) => $$(el, 'button').filter((b) => text(b) === w).length)).toEqual([1, 1]);
+        // One Save request (the panel's); Add request, which opened it, is the top bar's (D218).
+        expect(['Add request', 'Save request'].map((w) => $$(el, 'button').filter((b) => text(b) === w).length)).toEqual([0, 1]);
     });
 
     test('pasted text is saved as a new request with what was read from it', async () => {
@@ -295,7 +295,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
 describe('LEAVE-53 until forwarding is set up, nothing offers it (D101)', () => {
     test('LEAVE-53 where requests are chosen and where one is added', async () => {
         const el = render();
-        expect(text($(el, '[data-panel="actions"]'))).not.toMatch(/forward/i);
+        expect(el.shadowRoot.textContent).not.toMatch(/forward/i);
         await click(el, '[data-action="add"]');
         expect(text($(el, '[data-panel="add"]'))).not.toMatch(/forward/i);
     });
@@ -372,10 +372,9 @@ describe('LEAVE-13 while Add a request is open, no request shows as chosen (U18)
         expect([pressed(), Boolean(panel(el, 'add'))]).toEqual([['rq-1'], false]);
     });
 
-    test('Add request is the main button in the right column\'s main buttons, Record absence beside it outlined (D151, U7, U22)', () => {
+    test('SHOW-742 Add request is the main action in the top bar, Record absence after it outlined (D218, U7, U22)', () => {
         const el = render();
-        const add = $(el, '[data-action="add"]');
-        expect([add.className, add.parentElement.dataset.panel, text(add), $(el, '[data-action="record"]').className]).toEqual(['kv-button kv-focus', 'actions', 'Add request', 'kv-button kv-button_secondary kv-focus']);
+        expect(el.barSaid.actions).toEqual([{ key: 'add', label: 'Add request', main: true }, { key: 'record', label: 'Record absence' }]);
     });
 });
 

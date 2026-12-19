@@ -24,7 +24,7 @@ export const SCREENS = [
     // D208: daily work first (Today, Coverage, Calendar, Time off, To send), then the center's own setup under GROUP_LABELS[2].
     { key: 'home', label: 'Today', group: 1, takes: [] },
     { key: 'day', label: 'Coverage', group: 1, takes: [] },
-    { key: 'calendar', label: 'Calendar', group: 1, takes: [] },
+    { key: 'calendar', label: 'Calendar', group: 1, component: 'c-kvell-school-year', takes: [] },
     // Today's "Record an absence" sends recordAbsence (SHOW-92), a teacher's week teacherId (LEAVE-23).
     { key: 'leave', label: 'Time off', group: 1, component: 'c-kvell-leave', takes: ['teacherId', 'requestId', 'recordAbsence'] },
     // Today's failed message asks To send to open it (MSG-14, U3).

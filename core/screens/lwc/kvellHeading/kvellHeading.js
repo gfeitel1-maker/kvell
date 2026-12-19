@@ -12,12 +12,14 @@ import { word, Word } from 'c/kvellWords';
  * the frame says (a change just saved, what Undo did, changes that arrived, an import still saving),
  * with Undo (HIST-7) while a change of this tab was just saved on the screen shown.
  *
- * `bar` (Coverage, D193): one white bar across the top instead of a card: the title and what the
- * screen puts in the `start` slot (its views) on the left, its own slot (the date between its arrows)
- * in the middle, the location and the search at the right; the day isn't said again under the title.
+ * `bar` (Coverage, D193; every screen, D218): one white bar across the top instead of a card: the way
+ * back (the `back` slot), the title, what it is and what the screen puts in the `start` slot (Coverage's
+ * views) on the left, its own slot (the date between its arrows) in the middle, then the screen's main
+ * actions (the `actions` slot), the location and the search at the right; the day isn't said again
+ * under the title.
  *
  * It holds nothing of its own: the frame (kvellApp) gives it everything and answers its events.
- * Inputs: `heading`, `day`, `words`, `teachers`, `rooms`, `absence` (the search's Record absence, on
+ * Inputs: `heading`, `kind` (D218: what the chosen person or room is, after the name), `day`, `words`, `teachers`, `rooms`, `absence` (the search's Record absence, on
  * Today), `undoShown`, `undoDisabled`, `undoTitle`, `note`, `locations`, `location`, `overview` (All locations is
  * shown), `leaving`, `bar`.
  * Events: `choose` and `query` (the search's, passed on), `undo`, `location` { id }, `overview`.
@@ -31,6 +33,8 @@ export default class KvellHeading extends LightningElement {
     @api heading = '';
     /** @type {string} */
     @api day = '';
+    /** D218: what the chosen person or room is, said after the name. */
+    @api kind = '';
     /** @type {CenterWords} */
     @api words;
     /**

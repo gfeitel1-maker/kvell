@@ -127,8 +127,8 @@ describe('LEAVE-7 the lists use the shared row and don\'t repeat the switch', ()
     test('U8 LEAVE-75 each list has the house head: its name, and its one outlined action on the right; how many it shows is said once, in the line over the list', async () => {
         const el = render();
         const head = () => $(el, '.list .kv-list-head');
-        // D151: the list head holds its name only; Add request is in the right column's main buttons.
-        expect([text(head().querySelector('h2')), head().querySelector('button'), text($(el, '[data-panel="actions"] [data-action="add"]'))]).toEqual(['Requests', null, 'Add request']);
+        // D218: the list head holds its name only; Add request is in the top bar.
+        expect([text(head().querySelector('h2')), head().querySelector('button'), $(el, '[data-action="add"]').textContent]).toEqual(['Requests', null, 'Add request']);
         expect($$(el, '[data-note="count"]').map(text)).toEqual(['3 new requests']);
         await click(el, '[role="tab"][data-tab="setAside"]');
         expect([text(head().querySelector('h2')), text($(el, '[data-note="count"]'))]).toEqual(['Requests', '1 request set aside']);

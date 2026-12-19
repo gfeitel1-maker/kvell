@@ -1,0 +1,42 @@
+// @ts-check
+
+/**
+ * D218: what a screen puts in the frame's top bar, the same bar Coverage has. The frame draws the bar
+ * once for every screen (kvellApp, with kvellHeading): the title, the way back, the search. A screen
+ * adds what only it knows, by `tellBar` from its renderedCallback:
+ * - `kind`: what the chosen person or room is, said after the name (a teacher's role, a room's facts);
+ * - `dates`: the date it shows, the words for its arrows and its today mark, where it moves through dates (a year, a
+ *   week), drawn between the same arrow buttons as Coverage's, with the same today mark while away;
+ * - `actions`: its main actions, at most one of them `main` (solid blue), the others outlined.
+ * The frame answers a press by calling the screen's `barAction(key)`: an action's key, or `previous`,
+ * `next` and `today` for the arrows and the today mark.
+ *
+ * @typedef {{ key: string, label: string, main?: boolean, disabled?: boolean, name?: string }} BarAction
+ * @typedef {{ label: string, previous: string, next: string, group: string, today: string, away: boolean }} BarDates
+ * @typedef {{ kind?: string, dates?: BarDates | null, actions?: BarAction[] }} Bar
+ */
+
+/** @type {WeakMap<EventTarget, string>} */
+const said = new WeakMap();
+
+/**
+ * Tells the frame what `host` puts in the top bar, only when it changed since it last said it.
+ * @param {EventTarget} host the screen
+ * @param {Bar} bar
+ */
+export function tellBar(host, bar) {
+    const text = JSON.stringify(bar);
+    if (said.get(host) === text) return;
+    said.set(host, text);
+    host.dispatchEvent(new CustomEvent('bar', { detail: bar }));
+}
+
+/**
+ * Asks the frame to put focus on one of `host`'s actions in the top bar (after a question asked from it
+ * is answered, or an editor it opened is put away), as the screen did when the button was its own.
+ * @param {EventTarget} host the screen
+ * @param {string} key the action's key
+ */
+export function focusBar(host, key) {
+    host.dispatchEvent(new CustomEvent('barfocus', { detail: { key } }));
+}
