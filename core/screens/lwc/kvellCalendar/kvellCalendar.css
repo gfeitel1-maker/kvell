@@ -24,26 +24,75 @@
 }
 
 /*
- * A week's day is tall enough to name its rooms under (U18), so the week tells what the month's
- * small cell can't; every day of the week one height, the tallest's.
+ * SHOW-211 (D222): the week beside its panel (the 380px column, as every side panel), the panel a
+ * drawer below 1180px (the shared kv-panel), the week then the card's full width.
+ */
+.week-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
+    gap: var(--kv-space-5);
+    align-items: start;
+}
+
+/*
+ * A week's day: a plain card with the house border, saying its date and its counts in words, one under
+ * the other (D222); every day of the week one height, the tallest's.
  */
 .day {
     position: relative;
     display: flex;
     flex-direction: column;
-    min-height: calc(2 * var(--kv-day-height));
+    align-items: flex-start;
+    gap: var(--kv-space-1);
+    min-height: var(--kv-day-height);
     padding: var(--kv-space-2);
     border: 1px solid var(--kv-line);
     border-radius: var(--kv-radius-small);
     font: inherit;
     text-align: left;
+    color: var(--kv-ink);
+}
+
+/* The day's mark, small beside the count it marks (under striped, no lead dashed), never filling the day. */
+.day-fact {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+    overflow-wrap: anywhere;
+}
+
+.fact-mark {
+    flex: none;
+    box-sizing: border-box;
+    width: 1em;
+    height: 1em;
+    border-radius: var(--kv-radius-mark);
+}
+
+.day-name {
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.day-special {
+    overflow-wrap: anywhere;
+}
+
+/* Today's date in Coverage's today blue, as the date picker marks it (D222), never a pill. */
+.day-name_today {
+    color: var(--kv-blue);
+}
+
+/* The panel's short rooms: each name over its times (kv-lines). */
+.short-rooms > li {
+    gap: 2px;
 }
 
 /*
- * Everything a day says, its date included, on one white backing, as wide as its widest line, never
- * a strip per line of different widths over the stripes (U18). Words wrap between words.
+ * Everything a month's day says, its date included, on one white backing, as wide as its widest line,
+ * never a strip per line of different widths over the stripes (U18). Words wrap between words.
  */
-.day-body,
 .cell-body {
     display: flex;
     flex-direction: column;
@@ -53,16 +102,10 @@
     min-width: 0;
 }
 
-.day-body {
-    gap: 2px;
-    padding: 2px var(--kv-space-1);
-}
-
 /*
- * The date line, with today named in the shared kv-today pill straight after the date, in the week
- * as in the month (U18), so it never looks like the chosen item or a hover and never wraps the date.
+ * The month's date line, with today named in the shared kv-today pill straight after the date (U18),
+ * so it never looks like the chosen item or a hover and never wraps the date.
  */
-.day-head,
 .cell-head {
     display: flex;
     align-items: baseline;
@@ -74,39 +117,6 @@
 .cell-week {
     margin-left: auto;
     font-size: var(--kv-text-xs);
-}
-
-/* A narrow week's day (1024px) puts the pill under the date rather than past the tile's edge; the date itself never breaks. */
-.day-head {
-    flex-wrap: wrap;
-}
-
-.day-name {
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.day-fact,
-.day-special,
-.day-room {
-    overflow-wrap: break-word;
-}
-
-/* A room under: its name, and when it is under on a quiet line beneath (U18). */
-.day-room {
-    display: grid;
-    margin-top: var(--kv-space-1);
-    font-size: var(--kv-text-sm);
-}
-
-.day-room-name {
-    font-weight: 600;
-}
-
-/* "+2 more" after the rooms listed: the rest are in the day's name and on hover, and open with the day. */
-.day-more {
-    margin-top: var(--kv-space-1);
 }
 
 /* A day before today: its date quiet, so the days still to come stand out (U18). */
@@ -125,14 +135,14 @@
     background: var(--kv-well);
 }
 
-.kv-mark-closed .day-body,
 .kv-mark-closed .cell-body {
     background: none;
 }
 
-/* Three or more rooms under: the grid's own deep blue outline for under (D81), never the chosen blue (D73). */
-.day_heavy {
-    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+@media (max-width: 1179.98px) {
+    .week-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /*
@@ -193,6 +203,7 @@
     white-space: nowrap;
 }
 
+/* Three or more rooms under in the month: the grid's own deep blue outline for under (D81), never the chosen blue (D73). */
 .cell_heavy {
     box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
 }

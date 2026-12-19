@@ -25,10 +25,10 @@ afterEach(() => {
 describe('SHOW-61 the calendar does not count a room marked fine as under', () => {
     test('SHOW-61 marked fine for the whole stretch: the day is not under; marked for part of it: still under', () => {
         const fine = monday(render([mark('11:00')]), '.week .day');
-        expect(fine.className).not.toContain('kv-mark-under');
+        expect(fine.querySelector('.fact-mark')).toBeNull();
         expect(fine.getAttribute('aria-label')).not.toMatch(/under/);
         const part = monday(render([mark('10:00')]), '.week .day');
-        expect(part.className).toContain('kv-mark-under');
+        expect(part.querySelector('.fact-mark').className).toBe('fact-mark kv-mark-under');
         expect(monday(render([mark('11:00')], 'month'), '.month .cell').className).not.toContain('kv-mark-under');
         expect(monday(render([], 'month'), '.month .cell').className).toContain('kv-mark-under');
     });
