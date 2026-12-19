@@ -398,17 +398,23 @@ function roomDraftsFor({ before, after, change, today }) {
             // As it began for rooms they were already in; as just before for a room they just entered, so
             // the one a cover places isn't told about those already there.
             const roomsBefore = roomsOf(before, teacherId, planBefore);
-            const kept = /** @type {Company[]} */ (/** @type {unknown} */ (parseDay(open.before))).filter((c) => rooms.has(c.roomId) && roomsBefore.has(c.roomId));
-            const baseline = [...kept, ...was.filter((c) => !roomsBefore.has(c.roomId))]
-                .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name) || a.end.localeCompare(b.end));
+            const stored = /** @type {Company[]} */ (/** @type {unknown} */ (parseDay(open.before)));
+            /** @type {(list: Company[]) => Company[]} */
+            const sorted = (list) => list.sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name) || a.end.localeCompare(b.end));
+            const entered = was.filter((c) => !roomsBefore.has(c.roomId));
+            const baseline = sorted([...stored.filter((c) => rooms.has(c.roomId) && roomsBefore.has(c.roomId)), ...entered]);
+            // A room just entered is kept as it was then, so a later change doesn't tell them about those already there.
+            const newRooms = [...rooms].some((r) => !roomsBefore.has(r));
+            const keptBefore = newRooms ? JSON.stringify(sorted([...stored.filter((c) => roomsBefore.has(c.roomId) || !rooms.has(c.roomId)), ...entered])) : null;
             if (sameCompany(baseline, now)) {
                 if (open.edited) out.push(message({ id: open.id, kvellText: roomBackText(ctx), changedSinceEdit: true }));
                 else out.push(message({ id: open.id, status: 'discarded' }));
                 continue;
             }
             const { subject, text } = composeRoom(ctx, baseline, now);
-            /** @type {{ id: Id, kvellText: string, subject: string, status?: string, result?: null, changedSinceEdit?: boolean, body?: string }} */
+            /** @type {{ id: Id, kvellText: string, subject: string, status?: string, result?: null, changedSinceEdit?: boolean, body?: string, before?: string }} */
             const record = { id: open.id, kvellText: text, subject };
+            if (keptBefore) record.before = keptBefore;
             if (open.status === 'failed') Object.assign(record, { status: 'draft', result: null });
             if (open.edited) record.changedSinceEdit = true;
             else record.body = text;

@@ -53,11 +53,20 @@ describe('R60 a day\'s hours, counted from the day as planned', () => {
         expect(two.worked).toBe(330);
     });
 
-    test('R60 R10 a cover over a break nobody chose to skip is worked, the break 0 and the day marked; a skipped break is just worked', () => {
+    test('R60 R10 a cover over a break nobody chose to skip is worked, the break 0 and the day marked; a skipped break is just worked, as the day now is', () => {
         const lost = of(dayHours(center({ covers: [cover('c1', 't-ana', 'r-pre', '11:00', '11:30')] }), MONDAY), 't-ana');
         expect(lost).toEqual({ ...usualAna, worked: 480, break: 0, beyond: 30, breakLost: true });
         const skipped = of(dayHours(center({ dayChanges: [{ id: 'dc1', teacherId: 't-ana', date: MONDAY, kind: 'break', usualStart: '11:00', usualEnd: '11:30' }] }), MONDAY), 't-ana');
-        expect(skipped).toEqual({ ...usualAna, worked: 480, break: 0, beyond: 30 });
+        expect(skipped).toEqual({ ...usualAna, worked: 480, break: 0, usual: 480 });
+        // A break moved for the day is no time beyond.
+        const moved = of(dayHours(center({ dayChanges: [{ id: 'dc2', teacherId: 't-ana', date: MONDAY, kind: 'break', usualStart: '11:00', usualEnd: '11:30', start: '12:00', end: '12:30' }] }), MONDAY), 't-ana');
+        expect(moved).toEqual(usualAna);
+    });
+
+    test('R60 a cover over planning time is worked, and no break is lost', () => {
+        const planning = center({ covers: [cover('c1', 't-ana', 'r-pre', '13:00', '13:30')] });
+        planning.usualBlocks = [...planning.usualBlocks, { id: 'a3', teacherId: 't-ana', kind: 'planning', weekday: 1, start: '13:00', end: '13:30' }];
+        expect(of(dayHours(planning, MONDAY), 't-ana')).toEqual(usualAna);
     });
 
     test('R60 R44 a meeting is worked, counted once with what it overlaps', () => {
@@ -73,11 +82,13 @@ describe('R60 a day\'s hours, counted from the day as planned', () => {
         expect(sam).toEqual({ teacherId: 't-sam', worked: 240, break: 0, timeOut: [], usual: 0, beyond: 0, asNeeded: 240, breakLost: false });
     });
 
-    test('R60 R46 a shift switch: worked as switched, against their usual day', () => {
+    test('R60 R46 a shift switch: their day that date is the switched one, so the same hours are nothing beyond, and time out is against it', () => {
         const switched = { id: 'h1', teacherId: 't-ana', date: MONDAY, kind: 'hours', switchKey: 'k1', usualStart: '07:00', usualEnd: '15:00', start: '10:00', end: '18:00' };
-        const ana = of(dayHours(center({ dayChanges: [switched] }), MONDAY), 't-ana');
-        // Worked 10:00 to 2:00 and 2:30 to 6:00; beyond the usual day's worked minutes: 11:00 to 11:30 and 3:00 to 6:00.
-        expect(ana).toEqual({ ...usualAna, worked: 450, beyond: 210 });
+        expect(of(dayHours(center({ dayChanges: [switched] }), MONDAY), 't-ana')).toEqual(usualAna);
+        const out = of(dayHours(center({ dayChanges: [switched], absences: [{ id: 'ab1', teacherId: 't-ana', date: MONDAY, start: '07:00', end: '10:00' }] }), MONDAY), 't-ana');
+        expect(out).toEqual(usualAna);
+        const later = of(dayHours(center({ dayChanges: [switched], absences: [{ id: 'ab2', teacherId: 't-ana', date: MONDAY, start: '16:00', end: '18:00' }] }), MONDAY), 't-ana');
+        expect(later).toEqual({ ...usualAna, worked: 330, timeOut: [{ absenceId: 'ab2', minutes: 120 }] });
     });
 
     test('R60 R2 a closed day has no hours; R5 an inactive person none', () => {

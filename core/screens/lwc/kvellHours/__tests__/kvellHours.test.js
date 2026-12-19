@@ -98,11 +98,13 @@ describe('LEAVE-501 the spreadsheet', () => {
         expect(hoursSheets(hoursFor(data, WEEK), 'now', 'Staff')[0].columns[0].header).toBe('Staff');
     });
 
-    test('LEAVE-501 a .csv of the days, a cell that could be read as a formula kept as text', () => {
+    test('LEAVE-501 a .csv of the days, a cell that could be read as a formula kept as text (an apostrophe first)', () => {
         const odd = center({ teachers: [{ id: 't-ana', name: '=Ana, "the" Example', role: 'lead', active: true }] });
         const lines = hoursCsv(hoursFor(odd, WEEK), 'now').split('\r\n');
         expect(lines[0]).toBe('Teacher,Date,Worked,Break,Usual,Beyond usual,As needed,Break lost');
-        expect(lines[1]).toBe('"=Ana, ""the"" Example","Mon, Dec 7, 2026",7.5,0.5,7.5,0,0,');
+        expect(lines[1]).toBe('"\'=Ana, ""the"" Example","Mon, Dec 7, 2026",7.5,0.5,7.5,0,0,');
+        const tab = center({ teachers: [{ id: 't-ana', name: '\t=1+1', role: 'lead', active: true }] });
+        expect(hoursCsv(hoursFor(tab, WEEK), 'now').split('\r\n')[1].startsWith("'\t=1+1,")).toBe(true);
         expect(lines.at(-1)).toMatch(/^"?Hours for Dec 7 to 13, 2026, pulled now\./);
     });
 });

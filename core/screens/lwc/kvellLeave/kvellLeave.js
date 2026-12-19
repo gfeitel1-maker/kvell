@@ -696,7 +696,8 @@ export default class KvellLeave extends LightningElement {
     // ---------- the switcher (D155) ----------
 
     get isRequests() {
-        return this.section === 'requests';
+        // Hours chosen and then turned off elsewhere: back to the requests.
+        return this.section === 'requests' || (this.section === 'hours' && !this._data?.center?.payrollHours);
     }
 
     get isAbsences() {

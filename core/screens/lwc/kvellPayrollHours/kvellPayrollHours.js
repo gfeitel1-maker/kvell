@@ -47,6 +47,8 @@ export default class KvellPayrollHours extends LightningElement {
     /** The period last asked for, so it is asked for once. */
     /** @type {string} */
     asked = '';
+    /** @type {{ data: Records, key: string, hours: Hours | null } | null} */
+    kept = null;
     status = '';
 
     get periods() {
@@ -56,8 +58,11 @@ export default class KvellPayrollHours extends LightningElement {
         return list.map((p) => ({ ...p, selected: p.from === at }));
     }
 
+    /** The period chosen; one under way runs only to today, so days not yet worked aren't counted. */
     get period() {
-        return this.periods.find((p) => p.selected) ?? null;
+        const p = this.periods.find((x) => x.selected);
+        if (!p) return null;
+        return p.current && this.today && this.today < p.to ? { ...p, to: this.today } : p;
     }
 
     get held() {
@@ -69,15 +74,24 @@ export default class KvellPayrollHours extends LightningElement {
     get hours() {
         const p = this.period;
         if (!p || !this.data || !this.held) return null;
+        // Worked out once per records and period, however many rows read it.
+        const key = `${p.from}:${p.to}`;
+        if (this.kept?.data === this.data && this.kept.key === key) return this.kept.hours;
+        /** @type {Hours | null} */
+        let hours = null;
         try {
-            return hoursFor(this.data, { from: p.from, to: p.to });
+            hours = hoursFor(this.data, { from: p.from, to: p.to });
         } catch {
-            return null;
+            hours = null;
         }
+        this.kept = { data: this.data, key, hours };
+        return hours;
     }
 
     renderedCallback() {
         const p = this.period;
+        // Held now: asked again should a later read drop these dates.
+        if (p && this.held) this.asked = '';
         if (!p || this.held) return;
         const key = `${p.from}:${p.to}`;
         if (this.asked === key) return;
@@ -90,6 +104,8 @@ export default class KvellPayrollHours extends LightningElement {
     }
 
     get whatText() {
+        const p = this.period;
+        if (p && this.periods.find((x) => x.selected)?.current) return `This pay period is under way: its hours run to today, ${shortDate(p.to, this.today)}, as planned. Worked out from the schedule, covers, meetings and time off as they stand now. Kvell never works out pay.`;
         return "Worked out from the schedule, covers, meetings and time off as they stand now, in hours and minutes. A change to a past day changes its hours. Kvell never works out pay.";
     }
 

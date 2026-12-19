@@ -26,11 +26,11 @@ fn worked(w: &Whereabouts) -> bool {
 /// in minutes, one for each person with any of them that day, in the records' order.
 /// - worked: every minute worked, as the day stands.
 /// - break: the minutes of a break they take. A break a cover takes over (R10) is worked, and the day is
-///   marked `breakLost`.
+///   marked `breakLost`; planning time a cover takes is just worked.
 /// - timeOut: the worked minutes of their usual day an absence took away, by absence (the screens find its
 ///   reason; the rules never read one, D25). A break inside an absence is neither time out nor break.
-/// - usual: the minutes their usual day works on that date (its week in the cycle and special days applied;
-///   no covers, meetings, absences or one-day changes).
+/// - usual: the minutes their usual day works on that date (its week in the cycle, special days and one-day
+///   changes applied, a shift switch or a break moved or skipped; no covers, meetings or absences).
 /// - beyond: the minutes worked outside their usual day's worked minutes.
 /// - asNeeded: for someone with no usual week at all (a substitute, an admin), every minute worked, in place
 ///   of beyond.
@@ -40,17 +40,8 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
     let plain = data
         .with("covers", none())
         .with("absences", none())
-        .with("meetings", none())
-        .with("dayChanges", none());
+        .with("meetings", none());
     let usual = analyse(&plain, date, order)?;
-    let problems = day.plan.get("problems");
-    let lost: Vec<Value> = problems
-        .as_array()
-        .unwrap_or(&[])
-        .iter()
-        .filter(|p| p.get("kind").is("coverOverBreak"))
-        .map(|p| p.get("teacherId"))
-        .collect();
     let mut out = Vec::new();
     for (t, teacher) in day.ctx.teachers.iter().enumerate() {
         let slots = &day.whereabouts[t];
@@ -58,6 +49,7 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
         let (mut work, mut rest, mut usual_work, mut beyond) = (0, 0, 0, 0);
         let mut out_by: KeyMap<i32> = KeyMap::new();
         let mut out_order: Vec<Value> = Vec::new();
+        let mut break_lost = false;
         for (now, was) in slots.iter().zip(usual_slots.iter()) {
             let was_worked = worked(was);
             if was_worked {
@@ -65,6 +57,10 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
             }
             if worked(now) {
                 work += SLOT_MINUTES;
+                // R10: a cover over a break (not planning time) takes it.
+                if now.usual.as_ref().is_some_and(|u| u.kind == WhereKind::Break) {
+                    break_lost = true;
+                }
                 if !was_worked {
                     beyond += SLOT_MINUTES;
                 }
@@ -102,7 +98,7 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
             ("usual", Value::from(usual_work)),
             ("beyond", Value::from(if usual_week { beyond } else { 0 })),
             ("asNeeded", Value::from(if usual_week { 0 } else { work })),
-            ("breakLost", Value::Bool(lost.iter().any(|id| id.same(&teacher.id)))),
+            ("breakLost", Value::Bool(break_lost)),
         ]));
     }
     Ok(list(out))

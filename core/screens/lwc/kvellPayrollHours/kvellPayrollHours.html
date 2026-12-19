@@ -16,7 +16,7 @@
             </template>
         </div>
         <p class="kv-label" data-note="what">{whatText}</p>
-        <p lwc:if={statusText} class="kv-label kv-status" role="status">{statusText}</p>
+        <p class="kv-label kv-status" role="status">{statusText}</p>
         <template lwc:if={hasRows}>
             <div class="table-wrap">
                 <table class="kv-table" data-table="totals">
@@ -37,7 +37,7 @@
                     <tbody>
                         <template for:each={totalRows} for:item="row">
                             <tr key={row.teacherId} data-id={row.teacherId}>
-                                <td class="name"><button class="pick kv-focus" data-action="open" data-id={row.teacherId} aria-expanded={row.open} onclick={openPerson}>{row.name}</button></td>
+                                <th scope="row" class="name"><button class="pick kv-focus" data-action="open" data-id={row.teacherId} aria-expanded={row.open} onclick={openPerson}>{row.name}</button></th>
                                 <td class="num">{row.worked}</td>
                                 <td class="num">{row.rest}</td>
                                 <template for:each={row.out} for:item="o">
@@ -73,7 +73,7 @@
                         <tbody>
                             <template for:each={openDays.rows} for:item="row">
                                 <tr key={row.date}>
-                                    <td class="kv-nowrap">{row.day}</td>
+                                    <th scope="row" class="kv-nowrap">{row.day}</th>
                                     <td class="num">{row.worked}</td>
                                     <td class="num">{row.rest}</td>
                                     <template for:each={row.out} for:item="o">

@@ -92,5 +92,6 @@ describe('SETUP-500 hours for payroll, set in The center', () => {
         const [change] = saved();
         expect(['payrollHours', 'payPeriod', 'payPeriodFrom', 'breaksInTotals'].filter((k) => k in change.record)).toEqual([]);
         expect(describeChange({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', payrollHours: false } }, center({ payrollHours: true })).label).toBe('Turned off hours for payroll');
+        expect(describeChange({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', breaksInTotals: false } }, center({ payrollHours: true, breaksInTotals: true })).label).toBe('Took breaks out of the hours for payroll totals');
     });
 });

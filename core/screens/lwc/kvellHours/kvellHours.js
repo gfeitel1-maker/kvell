@@ -233,8 +233,10 @@ export function hoursCsv(hours, pulled, person) {
     const [days] = hoursSheets(hours, pulled, person);
     /** @type {(v: unknown) => string} */
     const cell = (v) => {
-        const text = v === null || v === undefined ? '' : String(v);
-        return /[",\n\r]/.test(text) || /^[=+\-@]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+        const raw = v === null || v === undefined ? '' : String(v);
+        // Text a spreadsheet could take for a formula starts with an apostrophe, so it stays text.
+        const text = typeof v === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+        return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
     };
     return [days.columns.map((c) => c.header), ...days.rows].map((row) => row.map(cell).join(',')).join('\r\n');
 }
