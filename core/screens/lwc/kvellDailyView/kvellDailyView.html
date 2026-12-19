@@ -15,9 +15,9 @@
             <p lwc:if={hasNoRooms} class="kv-card kv-surface kv-notice">{noRoomsText}</p>
             <template lwc:else>
                 <div class={frameClass}>
-                    <!-- Which rooms are in view while some are off to the side, at the right end of the age-group row (D209, SHOW-621;
+                    <!-- Which rooms are in view while some are off to the side, at the right end of the age-group row, or just above the board's right end where it would hide a group's name (D209, SHOW-621;
                          D155: no link to the rooms under; the day opens on the first, SHOW-87). -->
-                    <span lwc:if={shownText} class="shown kv-label" aria-hidden="true">{shownText}</span>
+                    <span lwc:if={shownText} class={shownClass} aria-hidden="true">{shownText}</span>
                     <div class={scrollerClass} onscroll={measure} onkeydown={handleKeydown} onfocusin={handleFocus}>
                         <div class="head" style={layout.gridStyle}>
                             <div class="gutter corner"></div>

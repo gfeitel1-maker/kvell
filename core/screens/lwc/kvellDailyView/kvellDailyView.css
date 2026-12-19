@@ -219,6 +219,8 @@ ul.column_first {
 /*
  * D209 (SHOW-621): which rooms are in view while some are off to the side, at the right end of the
  * age-group row, on its warm grey and the same height, over the frozen head and the scroll shade.
+ * Where it would hide an age group's name (a group starting near the right edge, a narrow window), it
+ * sits just above the board's right end instead, in the space already there, so the board never moves.
  */
 .shown {
     position: absolute;
@@ -232,6 +234,17 @@ ul.column_first {
     font-size: var(--kv-text-sm);
     white-space: nowrap;
     pointer-events: none;
+}
+
+.shown_above {
+    top: auto;
+    bottom: 100%;
+    right: 0;
+    padding: 0 0 2px;
+    border: none;
+    border-radius: 0;
+    background: none;
+    line-height: 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {

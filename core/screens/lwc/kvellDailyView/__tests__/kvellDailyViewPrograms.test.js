@@ -178,4 +178,53 @@ describe('SHOW-621 D209 the count at the right end of the age-group row', () => 
         document.body.removeChild(el);
         window.dispatchEvent(new Event('resize'));
     });
+
+    test('SHOW-621 where it would hide an age group\'s name it sits just above the board\'s right end, and back in the row once it wouldn\'t', async () => {
+        const el = render(MONDAY);
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 2 * 104 + 10 });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        const shown = () => el.shadowRoot.querySelector('.shown');
+        expect(shown().className).toBe('shown kv-label');
+        // Laid out: the frame 0 to 600px; the count 200px wide in the row (176px of text, 24px padding).
+        let nameAt = 100; // where the last group's name starts
+        const rect = (left, right) => ({ left, right, width: right - left, top: 0, bottom: 20, height: 20 });
+        const spy = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+            if (this.classList.contains('frame')) return rect(0, 600);
+            if (this.classList.contains('room-group-name')) return rect(nameAt, nameAt + 60);
+            if (this.classList.contains('room-group')) return rect(nameAt - 8, 600);
+            return rect(0, 0);
+        });
+        const width = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function w() {
+            return this.classList.contains('shown') ? (this.classList.contains('shown_above') ? 176 : 200) : 0;
+        });
+        try {
+            // A name ending at 160px: clear of the count (from 399px), so it stays in the row.
+            window.dispatchEvent(new Event('resize'));
+            await flush();
+            expect(shown().className).toBe('shown kv-label');
+            // A group starting at 380px: its name, to 440px, would be under the count, so the count goes above.
+            nameAt = 380;
+            window.dispatchEvent(new Event('resize'));
+            await flush();
+            expect(shown().className).toBe('shown kv-label shown_above');
+            // Measured as in the row even while above (its padding counted), so it stays there, steady.
+            window.dispatchEvent(new Event('resize'));
+            await flush();
+            expect(shown().className).toBe('shown kv-label shown_above');
+            nameAt = 100;
+            window.dispatchEvent(new Event('resize'));
+            await flush();
+            expect(shown().className).toBe('shown kv-label');
+        } finally {
+            spy.mockRestore();
+            width.mockRestore();
+        }
+        const own = fs.readFileSync(path.join(__dirname, '..', 'kvellDailyView.css'), 'utf8');
+        // Above, it takes the space already between the day line and the board: the board doesn't move.
+        expect(own).toMatch(/\.shown_above \{[^}]*top: auto;[^}]*bottom: 100%;[^}]*background: none;[^}]*line-height: 14px;/);
+        document.body.removeChild(el);
+        window.dispatchEvent(new Event('resize'));
+    });
 });
