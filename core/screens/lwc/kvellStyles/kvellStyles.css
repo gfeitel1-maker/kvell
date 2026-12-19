@@ -1221,18 +1221,19 @@ input[type='radio'] {
     grid-row: 1;
 }
 /*
- * D218: a side panel with no card in it (nothing chosen, no tools or needs of its own) takes no room:
+ * D218: a side panel with no card in it and nothing open (nothing chosen, no tools or needs of its own)
+ * takes no room (a card held in a component of its own, the teacher's card, counts by its open panel):
  * the list takes the width, and what the panel says (its status line) comes first, above the list.
  * Below 1180px a chosen item opens as a drawer over the page, so only the panel's own cards count.
  */
-.kv-split:not(:has(> .kv-side .kv-card)) {
+.kv-split:not(:has(> .kv-side .kv-card, > .kv-side .kv-panel-open)) {
     grid-template-columns: minmax(0, 1fr);
 }
-.kv-split:not(:has(> .kv-side .kv-card)) > .kv-side,
-.kv-split:not(:has(> .kv-side .kv-card)) > .kv-side > .kv-panel {
+.kv-split:not(:has(> .kv-side .kv-card, > .kv-side .kv-panel-open)) > .kv-side,
+.kv-split:not(:has(> .kv-side .kv-card, > .kv-side .kv-panel-open)) > .kv-side > .kv-panel {
     display: contents;
 }
-.kv-split:not(:has(> .kv-side .kv-card)) > .kv-side .kv-status {
+.kv-split:not(:has(> .kv-side .kv-card, > .kv-side .kv-panel-open)) > .kv-side .kv-status {
     order: -1;
 }
 /* A list card's head: its name and count on the left, its outlined "Add …" at the right, wrapping when narrow. */

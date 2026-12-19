@@ -12,6 +12,7 @@ import { keptKeys } from 'c/kvellDraft';
 import { teachersSummary, listed } from 'c/kvellSummary';
 import { plain } from 'c/kvellSearch';
 import { roleLabel, kindLabel, LIMITS, workingDay } from 'c/kvellTeacherCard';
+import { tellBar, focusBar } from 'c/kvellBar';
 
 export { roleLabel, kindLabel, LIMITS };
 
@@ -140,6 +141,7 @@ export default class KvellTeachers extends LightningElement {
 
     /** A teacher asked for before the card was drawn: handed to it now that it is. */
     renderedCallback() {
+        if (this.view.hasData) tellBar(this, this.bar);
         const card = this.card;
         if (card && this.wantedId) {
             card.teacherId = this.wantedId;
@@ -158,15 +160,32 @@ export default class KvellTeachers extends LightningElement {
 
     /**
      * Where focus goes back to when the card closes (TEACH-18): the teacher's row, while the search shows it,
-     * or with no teacher, Add.
+     * or with no teacher, Add teacher in the top bar (D218), which the frame focuses.
      * @param {Id | null} teacherId
-     * @returns {Element | null}
+     * @returns {Element | { focus(): void } | null}
      */
     focusBack = (teacherId) => {
         // The template is this component's shadow root (the cast).
         const root = /** @type {ShadowRoot} */ (this.template);
-        return teacherId ? root.querySelector(`.kv-row[data-id="${teacherId}"]`) : root.querySelector('[data-action="add"]');
+        return teacherId ? root.querySelector(`.kv-row[data-id="${teacherId}"]`) : { focus: () => focusBar(this, 'add') };
     };
+
+    /**
+     * D218: what Teachers puts in the frame's top bar: Add teacher, its one main action.
+     * @returns {import('c/kvellBar').Bar}
+     */
+    get bar() {
+        return { actions: [{ key: 'add', label: this.view.addLabel, main: true }] };
+    }
+
+    /**
+     * A press in the top bar (D218).
+     * @param {string} key
+     */
+    @api
+    barAction(key) {
+        if (key === 'add') this.addTeacher();
+    }
 
     /** @param {{ currentTarget: { dataset: { id: Id } } }} event a teacher's row, or a name in the summary (data-id) */
     choose(event) {
@@ -301,7 +320,6 @@ export function buildView(state) {
         listLabel: Word('teachers', words),
         groups,
         hasGroups: groups.length > 0,
-        addClass: 'kv-button kv-focus', // SHOW-179: Add stays the main button, whatever the list holds
         emptyText: teachers.length ? `No ${word('teachers', words)} match "${query.trim()}".` : `No ${word('teachers', words)} yet.`,
         // The side panel's status line: what the card says (SHOW-134), kept when it closes.
         status: card.status,

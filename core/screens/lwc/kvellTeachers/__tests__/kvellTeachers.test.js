@@ -3,14 +3,14 @@ import KvellTeachers from 'c/kvellTeachers';
 import { roleLabel, kindLabel } from 'c/kvellTeachers';
 import { frameHeard, noteRecords } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, listen, changes, resetPage, withCard } from 'kvell-test/testSupport';
+import { flush, listen, changes, resetPage, withCard, watchBar, barButton } from 'kvell-test/testSupport';
 import { isKvellField, descriptionOf, shownError, ariaInvalidOf } from 'kvell-test/fieldDriver';
 
 // Today is Monday 7 December 2026; the day before is Sunday the 6th.
 const YESTERDAY = '2026-12-06';
 
 function render(data = smallCenter(), today = MONDAY) {
-    const el = createElement('c-kvell-teachers', { is: KvellTeachers });
+    const el = watchBar(createElement('c-kvell-teachers', { is: KvellTeachers }));
     el.data = data;
     el.today = today;
     document.body.appendChild(el);
@@ -19,6 +19,8 @@ function render(data = smallCenter(), today = MONDAY) {
 
 const $ = (el, selector) => withCard(el).$(selector);
 const $$ = (el, selector) => withCard(el).$$(selector);
+/** D218: Add teacher, in the frame's top bar. */
+const add = (el) => barButton(el, 'add');
 const group = (el, key) => $(el, `[data-group="${key}"]`);
 const namesIn = (el, key) => (group(el, key) ? [...group(el, key).querySelectorAll('.kv-row b')].map((b) => b.textContent) : []);
 const rowOf = (el, id) => $(el, `.kv-row[data-id="${id}"]`);
@@ -111,9 +113,9 @@ describe('the teachers list', () => {
         // The list card is headed by what it holds and how many, "Teachers · 5" (U21), with Add as the
         // secondary button at its right; the count is read as ", 5" rather than a dot.
         const head = $(el, '.list .kv-list-head h2');
-        // D151: Add sits in the right column's main buttons card, the main (blue) one whatever the list holds (SHOW-179).
-        expect([head.textContent, head.getAttribute('aria-label'), $(el, '[data-panel="actions"] [data-action="add"]').className])
-            .toEqual(['Teachers · 5', 'Teachers, 5', 'kv-button kv-focus']);
+        // D218: Add sits in the frame's top bar, the main (blue) one whatever the list holds; no actions card.
+        expect([head.textContent, head.getAttribute('aria-label'), add(el).main, panel(el, 'actions')])
+            .toEqual(['Teachers · 5', 'Teachers, 5', true, null]);
     });
 
     test('TEACH-1 a teacher in several rooms lists them in the center\'s room order; a missing name shows as (no name)', async () => {
@@ -151,7 +153,7 @@ describe('the teachers list', () => {
         expect(group(el, 'unplaced').querySelector('h3').getAttribute('aria-label')).toBe('Not placed in classrooms, 1 educator');
         expect(factsOf(el, 't-ben')).toBe('Toddlers · Aide, qualified as head teacher');
         expect(factsOf(el, 't-cara')).toBe('No classroom · Floater');
-        expect($(el, '[data-action="add"]').textContent).toBe('Add educator');
+        expect(add(el).textContent).toBe('Add educator');
         expect($(el, '.kv-list-head h2').textContent).toBe('Educators · 5');
         expect([$(el, '.find'), $(el, '[data-summary="unplaced"]').previousElementSibling.textContent]).toEqual([null, 'Not placed in classrooms · 1']);
         expect(roleLabel('float', words)).toBe('Floater');
@@ -235,7 +237,7 @@ describe('the teachers list', () => {
     });
 
     test('TEACH-1 nothing shows until there is data and a date', () => {
-        const el = createElement('c-kvell-teachers', { is: KvellTeachers });
+        const el = watchBar(createElement('c-kvell-teachers', { is: KvellTeachers }));
         document.body.appendChild(el);
         expect($(el, '.teachers')).toBeNull();
         el.data = center();
@@ -255,7 +257,7 @@ describe('the teachers list', () => {
     test('TEACH-6 the first teacher can be added to a center with none', async () => {
         const el = render({ ...smallCenter(), teachers: undefined, usualBlocks: undefined });
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="name"]', 'First One');
         expect(saved).not.toHaveBeenCalled();
@@ -454,7 +456,7 @@ describe('a teacher\'s details', () => {
         await choose(el, 't-dov');
         expect($(el, '.status').textContent).toBe('');
         await type(el, '[data-field="email"]', 'not-an-address');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         expect($(el, '.status').textContent).toBe("Your changes to Dov Test aren't saved yet.");
         expect(rowOf(el, 't-dov').querySelector('.kv-tag').textContent).toBe('Not saved yet');
@@ -617,7 +619,7 @@ describe('a teacher\'s details', () => {
     test('TEACH-6 SHOW-134 "Add a teacher" is created once it can be saved, and becomes the teacher being changed when its answer comes', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         expect(panel(el, 'details').querySelector('h2').textContent).toBe('New teacher');
         expect(panel(el, 'schedule')).toBeNull();
@@ -652,7 +654,7 @@ describe('a teacher\'s details', () => {
         for (const moveOn of [(el) => choose(el, 't-ben')]) {
             const el = render(data);
             const saved = listen(el, 'save');
-            $(el, '[data-action="add"]').click();
+            add(el).click();
             await flush();
             await type(el, '[data-field="name"]', 'Gil New');
             $(el, '[data-action="create"]').click();
@@ -671,7 +673,7 @@ describe('a teacher\'s details', () => {
         const data = center();
         const el = render(data);
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="name"]', ' Gil New ');
         $(el, '[data-action="create"]').click();
@@ -688,7 +690,7 @@ describe('a teacher\'s details', () => {
         // Finished after sending: it waits, then changes the teacher who arrived rather than adding another.
         const again = render(data);
         const sent = listen(again, 'save');
-        $(again, '[data-action="add"]').click();
+        add(again).click();
         await flush();
         await type(again, '[data-field="name"]', 'Gil New');
         $(again, '[data-action="create"]').click();
@@ -707,7 +709,7 @@ describe('a teacher\'s details', () => {
         const data = center();
         const el = render(data);
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="name"]', 'Gil New');
         $(el, '[data-field="name"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -728,7 +730,7 @@ describe('a teacher\'s details', () => {
     test('TEACH-6 SHOW-134 a refused add keeps the new teacher\'s form as typed, says it wasn\'t saved, and Try again sends it again', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="name"]', 'Gil New');
         $(el, '[data-action="create"]').click();
@@ -751,7 +753,7 @@ describe('a teacher\'s details', () => {
         const data = center();
         const el = render(data);
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="name"]', 'Gil New');
         $(el, '[data-action="create"]').click();
@@ -760,7 +762,7 @@ describe('a teacher\'s details', () => {
         await answer(el, saved);
         expect(panel(el, 'details')).toBeNull();
         expect($(el, '.status').textContent).toBe('Added Gil New.');
-        expect(withCard(el).focused()).toBe($(el, '[data-action="add"]'));
+        expect(el.barFocused).toBe('add');
     });
 
     test('TEACH-6 email addresses Salesforce would refuse are refused in words; ordinary ones pass', async () => {
@@ -784,7 +786,7 @@ describe('a teacher\'s details', () => {
     test('TEACH-6 a name is needed and a malformed email is refused, in words tied to their field', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="email"]', 'not-an-address');
         // Only the field the admin changed shows its error while they are still filling the form in.
@@ -1571,7 +1573,7 @@ describe('what these screens never show', () => {
         const data = center({ usualBlocks: [...center().usualBlocks, block('odd', 't-ana', 'break', 'x', '10:00', '10:15')] });
         const el = render(data);
         const focused = () => withCard(el).focused();
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         expect(focused().dataset.field).toBe('name');
         $(el, '[data-field="email"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -1699,16 +1701,16 @@ describe('one pattern for every editor', () => {
     test('TEACH-6 Cancel on a new teacher not saved yet drops the draft, sends nothing, and goes back to Add', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         expect($(el, '[data-action="save"]')).toBeNull();
         await type(el, '[data-field="email"]', 'nia@');
         $(el, '[data-action="cancel"]').click();
         await flush();
         expect(saved).not.toHaveBeenCalled();
-        expect([panel(el, 'details'), $(el, '[data-panel="summary"]') !== null, withCard(el).focused().dataset.action]).toEqual([null, true, 'add']);
+        expect([panel(el, 'details'), $(el, '[data-panel="summary"]') !== null, el.barFocused]).toEqual([null, true, 'add']);
         // Nothing was kept for it.
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         expect($(el, '[data-field="email"]').value).toBe('');
     });
@@ -1782,7 +1784,7 @@ describe('the editor beside the list (round 1 review)', () => {
         expect(shared).toMatch(/\.kv-split \{[^}]*grid-template-columns: minmax\(0, 1fr\) var\(--kv-panel-width\);/);
         // D151: narrower than 1180px the right column narrows but stays beside the list; 900px and narrower one column.
         expect(shared).toMatch(/@media \(max-width: 1179\.98px\) \{[^@]*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\) var\(--kv-side-width\);/);
-        expect(shared).toMatch(/@media \(max-width: 900px\) \{\s*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+        expect(shared).toMatch(/@media \(max-width: 900px\) \{[^@]*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\);/);
         expect(shared).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*position: fixed;/);
         const el = render(center());
         expect($(el, '.teachers').classList.contains('kv-split')).toBe(true);
@@ -1923,18 +1925,19 @@ describe('the side panel', () => {
         await flush();
         $(el, '[data-action="close"]').click();
         await flush();
-        expect([$(el, '.status').textContent, withCard(el).focused()]).toEqual(['', $(el, '[data-action="add"]')]);
+        expect([$(el, '.status').textContent, el.barFocused]).toEqual(['', 'add']);
         el.query = '';
         await flush();
+        el.barFocused = undefined;
         // A new teacher that can't be saved yet: kept, and back to Add.
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="email"]', 'nia@');
         $(el, '[data-action="close"]').click();
         await flush();
-        expect([$(el, '.status').textContent, withCard(el).focused().dataset.action]).toEqual(["The new teacher isn't added yet.", 'add']);
+        expect([$(el, '.status').textContent, el.barFocused]).toEqual(["The new teacher isn't added yet.", 'add']);
         expect(saved).not.toHaveBeenCalled();
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         expect($(el, '[data-field="email"]').value).toBe('nia@');
     });
@@ -2079,7 +2082,7 @@ describe('review: nothing typed is lost, nothing old is written back', () => {
         const data = center();
         const el = render(data);
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="name"]', 'Gil New');
         $(el, '[data-action="create"]').click();
@@ -2168,7 +2171,7 @@ describe('review: nothing typed is lost, nothing old is written back', () => {
     test('TEACH-6 SHOW-134 a new teacher is made only by its "Add teacher" press; its errors show as the admin works', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="name"]', 'Gil New');
         await type(el, '[data-field="email"]', 'bad');
@@ -2246,7 +2249,7 @@ describe('review: nothing typed is lost, nothing old is written back', () => {
 describe('SHOW-134 re-review: a new teacher or block is never made twice; saves outlive the screen', () => {
     const creates = (handler) => changes(handler).filter((c) => c.kind === 'teacher' && !c.record?.id);
     const addZed = async (el) => {
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="name"]', 'Zed Example');
         $(el, '[data-action="create"]').click();
@@ -2278,7 +2281,7 @@ describe('SHOW-134 re-review: a new teacher or block is never made twice; saves 
         $(el, '[data-panel="details"] [data-action="close"]').click();
         await flush();
         expect($(el, '.status').textContent).not.toMatch(/to finish it/);
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         expect([$(el, '[data-field="name"]').value, $(el, '.status').textContent]).toEqual(['Zed Example', 'Saving…']);
         $(el, '[data-action="create"]').click();
@@ -2318,7 +2321,7 @@ describe('SHOW-134 re-review: a new teacher or block is never made twice; saves 
         expect(frameHeard({ token: changes(saved)[0].token, ok: true })).not.toBeNull();
         const back = render(withZed());
         const again = listen(back, 'save');
-        $(back, '[data-action="add"]').click();
+        add(back).click();
         await flush();
         expect(panel(back, 'details').querySelector('h2').textContent).toBe('Zed Example');
         expect(changes(again)).toEqual([expect.objectContaining({ kind: 'teacher', record: expect.objectContaining({ id: 't-zed', email: 'zed@example.invalid' }) })]);
@@ -2331,7 +2334,7 @@ describe('SHOW-134 re-review: a new teacher or block is never made twice; saves 
         document.body.removeChild(el);
         const back = render();
         const again = listen(back, 'save');
-        $(back, '[data-action="add"]').click();
+        add(back).click();
         await flush();
         expect($(back, '.status').textContent).toBe('Saving…');
         $(back, '[data-action="create"]').click();
@@ -2482,7 +2485,7 @@ describe('SHOW-134 round 4: a new teacher or block refused, or answered late, is
     const UNKNOWN = "That may not have saved. Please check before trying again.";
     const creates = (handler) => changes(handler).filter((c) => c.kind === 'teacher' && !c.record?.id);
     const addZed = async (el) => {
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="name"]', 'Zed Example');
         $(el, '[data-action="create"]').click();
@@ -2742,7 +2745,7 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         const data = center();
         const el = render(data);
         const saved = listen(el, 'save');
-        $(el, '[data-action="add"]').click();
+        add(el).click();
         await flush();
         await type(el, '[data-field="name"]', 'Gil New');
         $(el, '[data-action="create"]').click();
