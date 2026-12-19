@@ -197,15 +197,20 @@ public with sharing class KvellTimeOffForm {
      * exception is a refusal's words (FORM-23), which say only what the center wrote for it.
      */
     private without sharing class Guarded {
-        /** FORM-22: the location the link names, or null; with none named, the first there was, so links given out before others were added still work. */
+        /**
+         * FORM-22: the location the link names, or null; with none named, the first there was, so links given out
+         * before others were added still work. FORM-24: null too when that location turned the form off, so the
+         * form answers as one not turned on.
+         */
         Id location(String named) {
+            List<Kvell_Center__c> found;
             if (String.isBlank(named)) {
-                List<Kvell_Center__c> first = [SELECT Id FROM Kvell_Center__c WITH SYSTEM_MODE ORDER BY CreatedDate, Id LIMIT 1];
-                return first.isEmpty() ? null : first[0].Id;
+                found = [SELECT Id, Form_Off__c FROM Kvell_Center__c WITH SYSTEM_MODE ORDER BY CreatedDate, Id LIMIT 1];
+            } else {
+                Id wanted = KvellLocations.idOf(named.trim());
+                found = [SELECT Id, Form_Off__c FROM Kvell_Center__c WHERE Id = :wanted WITH SYSTEM_MODE];
             }
-            Id wanted = KvellLocations.idOf(named.trim());
-            List<Kvell_Center__c> found = [SELECT Id FROM Kvell_Center__c WHERE Id = :wanted WITH SYSTEM_MODE];
-            return found.isEmpty() ? null : found[0].Id;
+            return found.isEmpty() || found[0].Form_Off__c == true ? null : found[0].Id;
         }
 
         /** The location's form requests today, from this address, or from anyone when address is null. */

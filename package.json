@@ -14,7 +14,7 @@
     "test:connect": "sfdx-lwc-jest -- --maxWorkers=1 connect",
     "windows:build": "rollup -c windows/rollup.config.mjs && cp core/build/page.html windows/dist/index.html && cp core/brand/kvell-mark.svg core/brand/kvell.ico windows/dist/",
     "windows": "node windows/server.mjs",
-    "cloudflare:build": "rollup -c cloudflare/rollup.config.mjs && cp core/build/page.html cloudflare/public/index.html && cp core/brand/kvell-mark.svg core/brand/kvell.ico cloudflare/public/",
+    "cloudflare:build": "rollup -c cloudflare/rollup.config.mjs && cp core/build/page.html cloudflare/public/index.html && cp cloudflare/form.html cloudflare/public/form.html && cp core/brand/kvell-mark.svg core/brand/kvell.ico cloudflare/public/",
     "cloudflare:dev": "npm run cloudflare:build && cd cloudflare && npx wrangler dev",
     "trial:build": "rm -rf cloudflare/trial/public/* && rollup -c cloudflare/trial/rollup.config.mjs && cp cloudflare/trial/index.html cloudflare/trial/_headers core/brand/kvell-mark.svg cloudflare/trial/public/ && cp core/brand/kvell.ico cloudflare/trial/public/favicon.ico",
     "trial:dev": "npm run trial:build && cd cloudflare && npx wrangler dev --config trial/wrangler.jsonc",

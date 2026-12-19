@@ -29,6 +29,35 @@ function overseerTest(env) {
     return (email) => named.includes('everyone') || named.includes(email);
 }
 
+/**
+ * CLOUD-550: a location made by a change (a new one, or one opened from a Kvell file, which carries
+ * Salesforce's "on") starts with its form off here; only Setup's switch, changing it, turns it on.
+ */
+function formStartsOff(name, params) {
+    if (name !== 'KvellController.applyChange') return params;
+    const text = typeof params?.change === 'string';
+    let change = params?.change;
+    if (text) {
+        try {
+            change = JSON.parse(change);
+        } catch {
+            return params; // the door answers it as it answers any change it can't read
+        }
+    }
+    let dropped = false;
+    for (const step of Array.isArray(change?.steps) ? change.steps : []) {
+        if (step?.op === 'create' && step.o === 'Kvell_Center__c' && step.fields && typeof step.fields === 'object' && Object.hasOwn(step.fields, 'Form_Off__c')) {
+            if (!dropped && !text) change = structuredClone(change); // never the caller's own object
+            dropped = true;
+        }
+    }
+    if (!dropped) return params;
+    for (const step of change.steps) {
+        if (step?.op === 'create' && step.o === 'Kvell_Center__c' && step.fields && typeof step.fields === 'object') delete step.fields.Form_Off__c;
+    }
+    return { ...params, change: text ? JSON.stringify(change) : change };
+}
+
 const answered = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 
 export class Place {
@@ -68,7 +97,8 @@ export class Place {
         if (this.overseer(person.email) && !this.overseers.includes(person.id)) this.overseers.push(person.id);
     }
 
-    async answer(name, params, person) {
+    async answer(name, params_, person) {
+        const params = formStartsOff(name, params_);
         try {
             this.open(); // tried again on every call until it reads
         } catch {
@@ -103,10 +133,57 @@ export class Place {
                 throw Object.assign(new Error(NOT_SAVED), { body: { message: NOT_SAVED } });
             }
         }
+        // CLOUD-550 (FORM-24): the teacher form is off until a location turns it on, so Setup shows it unticked
+        // until then (on Salesforce, putting the page online is the center's own step, and the switch starts on).
+        if (name === 'KvellController.loadCenter' && Array.isArray(value?.records?.centers)) {
+            const centers = value.records.centers.map((c) => (c.Form_Off__c === false ? c : { ...c, Form_Off__c: true }));
+            return { ...value, records: { ...value.records, centers } };
+        }
         return value;
     }
 
+    /**
+     * CLOUD-550: one request from the teacher's time-off form, from no admin, answered by the one door
+     * (FORM-1 to FORM-24) and kept before it is said sent (CLOUD-2): { outcome, errors, message }.
+     */
+    form(params) {
+        try {
+            this.open();
+        } catch {
+            throw new Error('unread');
+        }
+        let value;
+        try {
+            value = this.door.form(params);
+        } catch (e) {
+            if (this.door?.broken) this.door = null;
+            throw e;
+        }
+        if (value.saved) {
+            try {
+                this.kept.write(this.door);
+            } catch {
+                this.door = null;
+                try {
+                    this.open();
+                } catch {
+                    // Read again on the next call.
+                }
+                throw new Error(NOT_SAVED);
+            }
+        }
+        return value.answer;
+    }
+
     async fetch(request) {
+        // CLOUD-550: the form's one call, which names nobody and reaches nothing else.
+        if (new URL(request.url).pathname === '/form') {
+            try {
+                return answered({ ok: true, value: this.form(JSON.parse(await request.text())) });
+            } catch {
+                return answered({ ok: false });
+            }
+        }
         const person = JSON.parse(decodeURIComponent(request.headers.get('X-Kvell-Person')));
         const name = new URL(request.url).pathname.slice(1);
         let params;

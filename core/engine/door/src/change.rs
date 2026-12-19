@@ -109,7 +109,10 @@ impl<H: Host> Door<H> {
 
     /// Runs `work` all or nothing: a refusal puts back the records, who touched what, who is chosen,
     /// what was removed and the history, and is answered; a fault puts them back and is thrown.
-    fn atomically(&mut self, work: impl FnOnce(&mut Self) -> Step<Value>) -> Result<Value, String> {
+    pub(crate) fn atomically(
+        &mut self,
+        work: impl FnOnce(&mut Self) -> Step<Value>,
+    ) -> Result<Value, String> {
         let kept = self.kept.mark();
         let entries = self.history.len();
         let out = work(self);
@@ -359,7 +362,7 @@ impl<H: Host> Door<H> {
         Ok(())
     }
 
-    fn create(&mut self, step: &Value, made: &mut Object) -> Step<Object> {
+    pub(crate) fn create(&mut self, step: &Value, made: &mut Object) -> Step<Object> {
         let (o, list) = Self::object_of(step)?;
         self.not_a_cover(o)?;
         if o == "Kvell_Center__c" && self.here.truthy() {

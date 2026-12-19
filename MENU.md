@@ -41,7 +41,7 @@ how it would.
 | Saving and opening a Kvell file | Built | Built | Built |
 | Messages to teachers by email | Built | Not built yet: copied and sent another way | Not built yet: copied and sent another way |
 | Time-off requests forwarded by email | Built | Not built yet | Not built yet |
-| The time-off form for teachers, no sign-in | Built (ships turned off) | Not built yet | Not built yet |
+| The time-off form for teachers, no sign-in | Built (ships turned off) | Not possible: Kvell answers only this computer | Built (ships turned off; the center lets it past Access) |
 | An AI assistant, through the connector | Built (`operate-kvell`) | Not built yet | Not built yet |
 
 "Not built yet" is new work: [change-kvell](skills/change/change-kvell/SKILL.md), carried to every part

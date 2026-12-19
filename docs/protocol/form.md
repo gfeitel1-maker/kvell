@@ -6,6 +6,10 @@ for the admin to process, and is shipped turned off. The threats and protections
 [../SECURITY.md](../SECURITY.md); who may do what is in [access.md](access.md) (ACCESS-28 to
 ACCESS-30). What happens to a request afterwards is in [leave.md](leave.md).
 
+These hold on Salesforce and on Cloudflare (CLOUD-550), where the record keeper answers the form as
+`KvellTimeOffForm.send` does; where a statement names Salesforce's own pieces (a site, a guest user),
+CLOUD-550 says what stands for them there. On one computer there is no form (DESK).
+
 | ID | Statement | Status |
 | --- | --- | --- |
 | FORM-1 | The form MUST ask only for the teacher's email, the kind of time off (sick, vacation or other), the first day, an optional last day, whole day or a start and end time, and an optional note. | in force |
@@ -18,8 +22,9 @@ ACCESS-30). What happens to a request afterwards is in [leave.md](leave.md).
 | FORM-8 | A request sent less than 3 seconds after the form opened MUST NOT be saved and MUST get the same thanks. | in force |
 | FORM-9 | One address MUST NOT send more than 3 form requests a day; the next is not saved and the page says so, in the same words for any address. | in force |
 | FORM-10 | The center MUST NOT take more than 50 form requests a day; the next is not saved and the page asks the teacher to contact the office. | in force |
-| FORM-11 | Kvell MUST NOT ship a site, community or guest assignment that puts the form online: the site's file is kept outside the package and inactive, and turning the form on is each center's own step (D88, `salesforce/skills/deploy-to-org`). | in force |
+| FORM-11 | Kvell MUST NOT ship a site, community or guest assignment that puts the form online: the site's file is kept outside the package and inactive, and turning the form on is each center's own step (D88, `salesforce/skills/deploy-to-org`). On Cloudflare the form's page stays behind Access, and the form off, until the center lets its two addresses past Access and turns it on (CLOUD-550, `cloudflare/skills/put-kvell-on-cloudflare`). | in force |
 | FORM-12 | When a request isn't taken (no connection, a limit reached, or the form not turned on), the page MUST say so beside the Send button and keep what the teacher typed. | in force |
 | FORM-21 | The form MUST keep asking for sick, vacation or other (FORM-1), never offering the center's own reason list, so the public page still reads and shows nothing of the center (FORM-2, D99); Time off MUST show such a request with the closest of the center's reasons (LEAVE-71), and Accept records the reason the admin keeps (LEAVE-73). | in force |
 | FORM-22 | The form's link MAY name a location (`location`, its id), checked on the server; with none named it is for the first location there was, so a link given out before others were added goes on working. Naming one that isn't there, the page MUST say the form isn't taking requests, in the same words as when it is off, so it never tells which locations exist. Matching a teacher (FORM-6) and the limits (FORM-9, FORM-10) are the location's own (D126, D128). | in force |
 | FORM-23 | The form MUST refuse a request only on facts about its dates (R47, D197): every day it asks for closed ("We're closed that day."); a no-new-time-off day among them ("We're not taking new time-off requests for that day."), except sick time (D204); or less notice than the center needs ("That's less notice than we need."), counted on the center's clock, never for sick time. The last two end with the center's own words (SETUP-185), "Please contact the office." when it has none. A refused request is saved nowhere and counts toward no limit; the page says the words beside Send and keeps what was typed (FORM-12). Who the teacher is and their room are never checked here. | in force |
+| FORM-24 | A location that turned the form off (SETUP-189, D199) MUST take no requests from it: the form answers as one not turned on (FORM-12), saves nothing and says nothing of the center. Turned on again, it takes them as before. Putting the page online stays the center's own step (FORM-11); the switch only turns an online page on and off. On Cloudflare a location's form is off until it is turned on (CLOUD-550). | in force |

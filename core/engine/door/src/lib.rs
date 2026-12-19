@@ -20,6 +20,7 @@ mod change;
 mod cover;
 mod fields;
 mod file;
+mod form;
 mod history;
 mod kept;
 mod place;
@@ -405,6 +406,9 @@ impl<H: Host> Door<H> {
 
     /// The name an admin goes by (memoryDoor's `users[id]`), when they have one.
     fn user(&self, id: &Value) -> Value {
+        if id.is(form::FORM_BY) {
+            return text(form::FORM_NAME);
+        }
         match id {
             Value::String(s) => self.users.get(s).cloned().unwrap_or_default(),
             Value::Undefined | Value::Null => Value::Undefined,

@@ -130,6 +130,7 @@ export function toCenterData(raw = {}) {
             centerContact: center.Center_Contact__c ?? null,
             tellTeacher: center.Tell_Teacher__c === true,
             teachersEmail: center.Teachers_Email__c === true,
+            formOff: center.Form_Off__c === true,
             weekMarks: weekMarksOf(center.Week_Marks__c),
             setupDone: (center.Setup_Done__c ?? '').split(';').map((/** @type {string} */ k) => k.trim()).filter(Boolean),
             specialDays: list('specialDays').map((d) => ({
@@ -493,6 +494,7 @@ const FIELDS = {
         noticeHours: ['Notice_Needed__c', (v) => v ?? null], formWords: ['Form_Words__c', (v) => v || null], noteRoomOut: ['Note_Room_Out__c', (v) => Boolean(v)],
         centerContact: ['Center_Contact__c', (v) => v || null], tellTeacher: ['Tell_Teacher__c', (v) => Boolean(v)],
         teachersEmail: ['Teachers_Email__c', (v) => Boolean(v)],
+        formOff: ['Form_Off__c', (v) => Boolean(v)],
         weekMarks: ['Week_Marks__c', (list) => list.map((/** @type {WeekMark} */ m) => `${m.date}:${m.week}`).join(',') || null]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
