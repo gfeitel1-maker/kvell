@@ -127,6 +127,18 @@
     padding-left: var(--kv-space-4);
 }
 
+/* Under the bar its nine tabs keep one line, scrolling sideways when the window is too narrow (U15). */
+.setup-page > .view-bar .kv-tabs {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.setup-page > .view-bar .kv-tab {
+    flex: none;
+    white-space: nowrap;
+}
+
 .tab-tag {
     margin-left: var(--kv-space-2);
 }
