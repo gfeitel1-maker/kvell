@@ -10,6 +10,8 @@ function render(data, teacherId, today = MONDAY) {
 }
 
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
+// D216: the week's dates, the button between the arrows (as on Coverage).
+const LABEL = '[data-action="choose-date"]';
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const column = (el, date) => $(el, `.column[data-date="${date}"]`);
 // Where the teacher is; the closed time before opening and after closing is drawn but left out (aria-hidden).
@@ -28,7 +30,7 @@ describe('one teacher\'s week', () => {
         // Headed "Mon, Dec 7" on one line, as one room's week heads its days (U13).
         expect($$(el, '.day-head').map((h) => h.querySelector('.day-name').textContent))
             .toEqual(['Mon, Dec 7', 'Tue, Dec 8', 'Wed, Dec 9', 'Thu, Dec 10', 'Fri, Dec 11']);
-        expect($(el, '.week-label').textContent).toBe('Dec 7 to 11, 2026');
+        expect($(el, LABEL).textContent).toBe('Dec 7 to 11, 2026');
         expect($$(el, '.hour').map((h) => h.textContent)).toEqual(['7 AM', '8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM']);
         expect($$(el, '.line_hour').length).toBe(10);
         expect($$(el, '.line_half').length).toBe(11);
@@ -40,7 +42,7 @@ describe('one teacher\'s week', () => {
         // A day heading is a link, with the shared kv-link look, as on one room's week (U13).
         expect([today.getAttribute('aria-current'), today.className, today.querySelector('.kv-today').textContent]).toEqual(['date', 'day-head kv-link kv-focus', 'Today']);
         expect($$(el, '.kv-today').length).toBe(1);
-        expect($(el, '.week-label').className).toBe('week-label');
+        expect($(el, LABEL).className).toBe('kv-date-button kv-focus');
         // The spoken name starts with the visible words, so "click Dec 9" works by voice (WCAG 2.5.3).
         expect(today.getAttribute('aria-label')).toBeNull();
         expect(today.textContent).toBe('Wed, Dec 9Today, Wed, Dec 9: open this day in Coverage');
@@ -48,39 +50,106 @@ describe('one teacher\'s week', () => {
         expect($(el, '.day-head[data-date="2026-12-07"]').getAttribute('aria-current')).toBeNull();
     });
 
-    test('TEACH-13 previous and next week are links; This week comes back, and is shown chosen while showing it, without dropping focus', async () => {
+    test('TEACH-663 the week moves between Coverage\'s arrows; off today\'s week, the mark goes back to it, focus on the week\'s dates', async () => {
         const el = render(smallCenter(), 't-ana');
-        const thisWeek = () => $(el, '[data-nav="this"]');
-        const chosen = () => [thisWeek().disabled, thisWeek().getAttribute('aria-pressed'), thisWeek().className.includes('kv-selected')];
-        // Shown chosen (pressed, shaded with a full outline), never disabled or faded: a disabled button
-        // would drop the focus of the person who just pressed it.
-        expect([...chosen(), thisWeek().getAttribute('aria-disabled')]).toEqual([false, 'true', true, null]);
-        expect(['previous', 'next'].map((n) => [$(el, `[data-nav="${n}"]`).className, $(el, `[data-nav="${n}"]`).textContent])).toEqual([
-            ['kv-link kv-link_back kv-focus', 'Previous week'],
-            ['kv-link kv-link_forward kv-focus', 'Next week']
+        const mark = () => $(el, '[data-nav="today"]');
+        // No "This week" (D216): it names the start page now (D214). On today's week, no mark.
+        expect([$(el, '[data-nav="this"]'), mark()]).toEqual([null, null]);
+        // The same square arrows as Coverage's, drawn icons named in words (D193).
+        expect(['previous', 'next'].map((n) => [$(el, `[data-nav="${n}"]`).className, $(el, `[data-nav="${n}"]`).getAttribute('aria-label'),
+            $(el, `[data-nav="${n}"] .kv-icon`).className])).toEqual([
+            ['kv-button kv-button_secondary kv-button_step kv-focus', 'Previous week', 'kv-icon kv-icon_back'],
+            ['kv-button kv-button_secondary kv-button_step kv-focus', 'Next week', 'kv-icon kv-icon_forward']
         ]);
+        expect($(el, '.kv-date-nav').getAttribute('aria-label')).toBe('Choose a week');
         $(el, '[data-nav="previous"]').click();
         await flush();
-        expect($(el, '.week-label').textContent).toBe('Nov 30 to Dec 4, 2026');
-        expect(chosen()).toEqual([false, 'false', false]);
+        expect($(el, LABEL).textContent).toBe('Nov 30 to Dec 4, 2026');
         expect(shown(el, '2026-11-30')).toEqual(['Toddlers']);
-        thisWeek().focus();
-        thisWeek().click();
+        expect([mark().className, mark().getAttribute('aria-label'), mark().querySelector('.kv-icon').className])
+            .toEqual(['kv-today-mark kv-focus', 'Back to today', 'kv-icon kv-icon_today']);
+        mark().focus();
+        mark().click();
         await flush();
-        expect([$(el, '.week-label').textContent, ...chosen()]).toEqual(['Dec 7 to 11, 2026', false, 'true', true]);
-        expect(el.shadowRoot.activeElement).toBe(thisWeek());
-        // Pressed again on this week, it stays where it is.
-        thisWeek().click();
-        await flush();
-        expect([$(el, '.week-label').textContent, el.shadowRoot.activeElement]).toEqual(['Dec 7 to 11, 2026', thisWeek()]);
+        expect([$(el, LABEL).textContent, mark()]).toEqual(['Dec 7 to 11, 2026', null]);
+        expect(el.shadowRoot.activeElement).toBe($(el, LABEL));
         $(el, '[data-nav="next"]').click();
         $(el, '[data-nav="next"]').click();
         await flush();
-        expect($(el, '.week-label').textContent).toBe('Dec 21 to 25, 2026');
+        expect($(el, LABEL).textContent).toBe('Dec 21 to 25, 2026');
         el.teacherId = 't-ben';
         await flush();
-        expect($(el, '.week-label').textContent).toBe('Dec 7 to 11, 2026');
+        expect($(el, LABEL).textContent).toBe('Dec 7 to 11, 2026');
         expect([el.data.teachers.length, el.today, el.teacherId]).toEqual([4, MONDAY, 't-ben']);
+    });
+
+    test('TEACH-663 the week\'s dates open a month, as Coverage\'s date does: a day chosen shows its week; Escape closes it, focus back', async () => {
+        const el = render(smallCenter(), 't-ana');
+        const month = () => $(el, 'c-kvell-month');
+        expect([$(el, LABEL).getAttribute('aria-label'), $(el, LABEL).getAttribute('aria-expanded'), month()]).toEqual(['Dec 7 to 11, 2026. Choose a week', 'false', null]);
+        $(el, LABEL).click();
+        await flush();
+        expect([$(el, LABEL).getAttribute('aria-expanded'), month().className, month().value, month().label]).toEqual(['true', 'kv-month-pop', MONDAY, 'Choose a week']);
+        month().dispatchEvent(new CustomEvent('pick', { detail: { value: '2027-01-14' } }));
+        await flush();
+        expect([month(), $(el, LABEL).textContent, el.shadowRoot.activeElement]).toEqual([null, 'Jan 11 to 15, 2027', $(el, LABEL)]);
+        $(el, LABEL).click();
+        await flush();
+        month().dispatchEvent(new CustomEvent('pick', { detail: { value: '2026-11-25' } }));
+        await flush();
+        expect($(el, LABEL).textContent).toBe('Nov 23 to 27, 2026');
+        $(el, LABEL).click();
+        await flush();
+        month().dispatchEvent(new CustomEvent('close'));
+        await flush();
+        expect([month(), el.shadowRoot.activeElement]).toEqual([null, $(el, LABEL)]);
+        // Focus leaving the dates and their month closes it.
+        $(el, LABEL).click();
+        await flush();
+        $(el, '.kv-date-pick').dispatchEvent(new FocusEvent('focusout', { relatedTarget: month() }));
+        await flush();
+        expect(month()).not.toBeNull();
+        $(el, '.kv-date-pick').dispatchEvent(new FocusEvent('focusout', { relatedTarget: $(el, '[data-nav="next"]') }));
+        await flush();
+        expect(month()).toBeNull();
+    });
+
+    test('TEACH-663 at 900px and wider, Coverage\'s bar: the way back, their name as the title with their role beside it, the week, the search; what it sends is passed on', async () => {
+        const head = { words: undefined, teachers: [], rooms: [], absence: '', undoShown: false, undoDisabled: 'true', undoTitle: '', note: 'Saved.',
+            locations: [], location: undefined, overview: false, leaving: false };
+        const el = mount('c-kvell-teacher-week', KvellTeacherWeek, { data: smallCenter(), today: MONDAY, teacherId: 't-ben', head });
+        const heading = $(el, 'c-kvell-heading');
+        expect([heading.bar, heading.heading, heading.note, $(el, '.week-bar')]).toEqual([true, 'Ben Sample', 'Saved.', null]);
+        // In the heading's slots: the way back first, their role beside the title, the week in the middle.
+        expect([...heading.children].map((c) => [c.getAttribute('slot'), c.className])).toEqual([
+            ['back', 'kv-link kv-link_back kv-focus'], ['start', 'who'], [null, 'kv-date-nav']
+        ]);
+        expect($(el, '.who .facts').textContent).toBe('Assistant');
+        expect($(el, 'section').className).toBe('week week_bar kv-enter');
+        const sent = ['choose', 'undo', 'location', 'overview', 'query'].map((name) => [name, listen(el, name)]);
+        heading.dispatchEvent(new CustomEvent('choose', { detail: { kind: 'room', id: 'r-pre' } }));
+        heading.dispatchEvent(new CustomEvent('undo'));
+        heading.dispatchEvent(new CustomEvent('location', { detail: { id: 'l2' } }));
+        heading.dispatchEvent(new CustomEvent('overview'));
+        heading.dispatchEvent(new CustomEvent('query', { detail: { query: 'Ana' } }));
+        expect(sent.map(([name, fn]) => [name, fn.mock.calls.length, fn.mock.calls[0][0].detail ?? null])).toEqual([
+            ['choose', 1, { kind: 'room', id: 'r-pre' }], ['undo', 1, null], ['location', 1, { id: 'l2' }], ['overview', 1, null], ['query', 1, { query: 'Ana' }]
+        ]);
+        // The frame's calls reach the heading: the search, the title, the location.
+        heading.focusSearch = jest.fn();
+        heading.clearSearch = jest.fn();
+        heading.focusTitle = jest.fn();
+        heading.focusLocationButton = jest.fn();
+        el.focusSearch();
+        el.clearSearch();
+        el.focusTitle();
+        el.focusLocationButton();
+        expect([heading.focusSearch, heading.clearSearch, heading.focusTitle, heading.focusLocationButton].map((f) => f.mock.calls.length)).toEqual([1, 1, 1, 1]);
+        // Narrower the frame's title row holds the title and the search; the week's own bar sits under it.
+        el.head = null;
+        await flush();
+        expect([$(el, 'c-kvell-heading'), [...$(el, '.week-bar').children].map((c) => c.className)]).toEqual([null, ['kv-link kv-link_back kv-focus', 'who', 'kv-date-nav']]);
+        expect(() => [el.focusSearch(), el.clearSearch(), el.focusTitle(), el.focusLocationButton()]).not.toThrow();
     });
 
     test('TEACH-13 a day\'s heading opens that day on the grid', () => {
@@ -299,7 +368,7 @@ describe('one teacher\'s week', () => {
     test('TEACH-13 the bar starts with the way back to all teachers, keeping this teacher chosen', () => {
         const el = render(smallCenter({ words: { teachers: 'educators' } }), 't-ben');
         const moved = listen(el, 'navigate');
-        const back = $(el, '.bar > button');
+        const back = $(el, '.week-bar > button');
         // A link back to another screen, its arrow drawn by the shared kv-link_back.
         expect([back.dataset.action, back.className, back.textContent]).toEqual(['back', 'kv-link kv-link_back kv-focus', 'All educators']);
         back.click();
@@ -337,26 +406,18 @@ describe('one teacher\'s week', () => {
 
     test('TEACH-17 an inactive teacher\'s week doesn\'t offer "Record absence", which Leave would refuse', () => {
         const el = render(smallCenter({ teachers: [{ id: 't-ana', name: 'Ana Example', role: 'lead', active: false }] }), 't-ana');
-        expect($(el, '[data-action="absence"]')).toBeNull();
-        expect($(el, '[data-action="schedule"]')).not.toBeNull();
+        expect([$(el, '[data-action="absence"]'), $(el, '[data-action="assign"]'), $(el, '.week-actions')]).toEqual([null, null, null]);
     });
 
-    test('TEACH-13 TEACH-20 the bar is one room\'s week\'s (back, the week, moving between weeks); the actions sit below, Make inactive set apart last', () => {
-        const el = render(smallCenter(), 't-ben');
-        expect([...$(el, '.bar').children].map((c) => c.className.split(' ')[0])).toEqual(['kv-link', 'week-label', 'week-nav']);
-        const actions = [...$(el, '.who-bar .week-actions').querySelectorAll('button')];
-        expect(actions.map((b) => b.dataset.action)).toEqual(['absence', 'assign', 'schedule', 'inactive']);
-        expect(actions.map((b) => b.classList.contains('apart'))).toEqual([false, false, false, true]);
-    });
-
-    test('TEACH-19 "Change usual schedule" opens the Teachers screen for this teacher, in the center\'s words', () => {
+    test('TEACH-663 the everyday actions are the shared small buttons, one main: Record absence, then Assign cover; no Change usual schedule or Make inactive', () => {
         const el = render(smallCenter({ words: { usualSchedule: 'regular week' } }), 't-ben');
-        const moved = listen(el, 'navigate');
-        const button = $(el, '[data-action="schedule"]');
-        expect(button.textContent).toBe('Change regular week');
+        const actions = [...$(el, '.week-actions').querySelectorAll('button')];
+        expect(actions.map((b) => [b.dataset.action, b.className])).toEqual([
+            ['absence', 'kv-button kv-button_small kv-focus'], ['assign', 'kv-button kv-button_secondary kv-button_small kv-focus']
+        ]);
         expect($(el, '.week-actions').getAttribute('aria-label')).toBe('Actions for Ben Sample');
-        button.click();
-        expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ben' });
+        // Their usual schedule and Active are on their card beside the week (TEACH-664).
+        expect([$(el, '[data-action="schedule"]'), $(el, '[data-action="inactive"]')]).toEqual([null, null]);
     });
 
     test('SHOW-10 a whole-day absence is read aloud as all day, never 12:00 AM to 12:00 AM', () => {
@@ -365,92 +426,54 @@ describe('one teacher\'s week', () => {
         expect(segs(el, MONDAY)[0].getAttribute('title')).toBe('Mon, Dec 7, all day: absent.');
     });
 
-    test('TEACH-20 after Make inactive, the status says once its own answer arrives whether the teacher is still active or now inactive', async () => {
-        const el = render(smallCenter(), 't-ana');
-        const sent = listen(el, 'save');
-        el.data = smallCenter();
-        await flush();
-        expect($(el, '.status').textContent).toBe('');
-        const makeInactive = async () => {
-            $(el, '[data-action="inactive"]').click();
-            await flush();
-            $(el, '[data-action="inactive-yes"]').click();
-            await flush();
-            return sent.mock.calls.at(-1)[0].detail.change.token;
-        };
-        const refused = await makeInactive();
-        expect(refused).toEqual(expect.any(String));
-        expect($(el, '.status').textContent).toBe('Making Ana Example inactive.');
-        // Records arriving before the answer settle nothing; nor does another save's answer.
-        el.data = smallCenter();
-        el.saved = { token: 'another', ok: true, error: null };
-        await flush();
-        expect($(el, '.status').textContent).toBe('Making Ana Example inactive.');
-        // Refused: the records came back with Ana still active, with the refusal's words.
-        el.saved = { token: refused, ok: false, error: 'You do not have access to this record.' };
-        await flush();
-        expect($(el, '.status').textContent).toBe('Ana Example is still active: You do not have access to this record.');
-        expect($(el, '[data-action="inactive"]')).not.toBeNull();
-        // Answered yes but the records still show her active (changed back elsewhere): still active.
-        const back = await makeInactive();
-        el.saved = { token: back, ok: true, error: null };
-        await flush();
-        expect($(el, '.status').textContent).toBe('Ana Example is still active.');
-        // A refusal with no words still says what is true.
-        const silent = await makeInactive();
-        el.saved = { token: silent, ok: false };
-        await flush();
-        expect($(el, '.status').textContent).toBe('Ana Example is still active.');
-        // Saved: the records show Ana inactive; later answers and records leave the status alone.
-        const saved = await makeInactive();
-        const inactive = smallCenter();
-        inactive.teachers = inactive.teachers.map((t) => (t.id === 't-ana' ? { ...t, active: false } : t));
-        el.data = inactive;
-        el.saved = { token: saved, ok: true, error: null };
-        await flush();
-        expect($(el, '.status').textContent).toBe('Ana Example is now inactive.');
-        el.data = { ...inactive };
-        el.saved = { token: saved, ok: true, error: null };
-        await flush();
-        expect($(el, '.status').textContent).toBe('Ana Example is now inactive.');
-        expect(el.saved.token).toBe(saved);
-    });
-
-    test('TEACH-20 "Make inactive" asks first, then sends only active set to false; never a deletion', async () => {
+    test('TEACH-664 their card beside the week, opened on them, staying: no Close and no way to the week it is beside', async () => {
         const el = render(smallCenter(), 't-ben');
-        const saved = listen(el, 'save');
-        const focused = () => el.shadowRoot.activeElement;
-        $(el, '[data-action="inactive"]').click();
         await flush();
-        expect(saved).not.toHaveBeenCalled();
-        expect($(el, '.kv-ask p').textContent).toBe('Make Ben Sample inactive? Their usual schedule will no longer count. Past days are kept.');
-        expect(focused().dataset.action).toBe('inactive-yes');
-        $(el, '[data-action="inactive-no"]').click();
+        const card = $(el, '.side c-kvell-teacher-card');
+        expect([card.place, $(el, '.side').getAttribute('aria-label')]).toEqual(['week', 'Ben Sample\'s card']);
+        const inCard = (selector) => card.shadowRoot.querySelector(selector);
+        expect([inCard('[data-editor-title]').textContent, inCard('[data-action="close"]'), inCard('[data-action="week"]')]).toEqual(['Ben Sample', null, null]);
+        // Escape on the card doesn't put it away.
+        inCard('[data-panel="details"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await flush();
-        expect([$(el, '.kv-ask'), focused().dataset.action]).toEqual([null, 'inactive']);
-        // Escape cancels the question too, back on Make inactive; another key does nothing.
-        const key = (k) => $(el, '[data-action="inactive-yes"]').dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
-        $(el, '[data-action="inactive"]').click();
-        await flush();
-        key('Enter');
-        await flush();
-        expect($(el, '.kv-ask')).not.toBeNull();
-        key('Escape');
-        await flush();
-        expect([$(el, '.kv-ask'), focused().dataset.action, saved.mock.calls.length]).toEqual([null, 'inactive', 0]);
-        $(el, '[data-action="inactive"]').click();
-        await flush();
-        $(el, '[data-action="inactive-yes"]').click();
-        await flush();
-        expect(saved.mock.calls.map((c) => c[0].detail.change)).toEqual([{ type: 'saveRecord', kind: 'teacher', record: { id: 't-ben', active: false }, token: expect.any(String) }]);
-        expect([$(el, '.kv-ask'), $(el, '.status').textContent, focused().dataset.action]).toEqual([null, 'Making Ben Sample inactive.', 'schedule']);
+        expect(inCard('[data-editor-title]').textContent).toBe('Ben Sample');
+        // Another teacher: the card follows.
         el.teacherId = 't-ana';
         await flush();
-        expect($(el, '.status').textContent).toBe('');
-        el.data = smallCenter({ teachers: [{ id: 't-ana', name: 'Ana Example', role: 'lead', active: false }] });
         await flush();
-        expect($(el, '[data-action="inactive"]')).toBeNull();
-        expect($(el, '[data-action="schedule"]')).not.toBeNull();
+        expect(inCard('[data-editor-title]').textContent).toBe('Ana Example');
+        // An unknown teacher has no card.
+        el.teacherId = 't-nobody';
+        await flush();
+        expect($(el, 'c-kvell-teacher-card')).toBeNull();
+    });
+
+    test('TEACH-664 the card\'s saves go out as the week\'s, and the answers and records reach it; Active is in its Role (D211)', async () => {
+        const el = render(smallCenter(), 't-ben');
+        await flush();
+        const card = $(el, 'c-kvell-teacher-card');
+        const saved = listen(el, 'save');
+        const inCard = (selector) => card.shadowRoot.querySelector(selector);
+        inCard('[data-fold="role"]').click();
+        await flush();
+        const active = inCard('input[data-field="active"]');
+        active.checked = false;
+        active.dispatchEvent(new CustomEvent('change'));
+        active.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        await flush();
+        const change = saved.mock.calls.at(-1)?.[0].detail.change;
+        expect([change?.type, change?.kind, change?.record?.id, change?.record?.active]).toEqual(['saveRecord', 'teacher', 't-ben', false]);
+        // The answer reaches the card, as do the records after it.
+        const data = smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false } : t)) });
+        el.data = data;
+        el.saved = { token: change.token, ok: true };
+        await flush();
+        expect([card.saved, card.data]).toEqual([{ token: change.token, ok: true }, data]);
+        expect($(el, '.inactive').textContent).toBe('Inactive');
+        // A navigate from the card goes out as the week's.
+        const moved = listen(el, 'navigate');
+        card.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend', messageId: 'm1' } }));
+        expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'tosend', messageId: 'm1' });
     });
 
     test('TEACH-16 a day\'s problems for this teacher are said under its heading: an inactive room, a room not on the list, an inactive teacher', () => {
@@ -515,7 +538,7 @@ describe('one teacher\'s week', () => {
             expect(button.textContent.trim() || button.getAttribute('aria-label')).toBeTruthy();
             expect(button.className).toContain('kv-focus');
         }
-        expect($(el, '.week-nav').getAttribute('aria-label')).toBe('Choose a week');
+        expect($(el, '.kv-date-nav').getAttribute('aria-label')).toBe('Choose a week');
         expect(column(el, MONDAY).getAttribute('aria-label')).toBe('Mon, Dec 7');
     });
 });
@@ -561,7 +584,7 @@ describe('ACT-18 SHOW-135 removing a cover from a teacher\'s week: asked first, 
         await flush();
         $(el, '[data-nav="previous"]').click();
         await flush();
-        $(el, '[data-nav="this"]').click();
+        $(el, '[data-nav="today"]').click();
         await flush();
         expect($(el, '.kv-ask')).toBeNull();
         expect(saved).not.toHaveBeenCalled();
@@ -673,19 +696,14 @@ describe('TEACH-14 SHOW-31 one meaning for grey on every week (U13)', () => {
         expect(segs(el, MONDAY).find((s) => s.className.includes('seg_break')).className).not.toContain('kv-mark-away');
     });
 
-    test('TEACH-20 Make inactive is a quiet text action set apart; the everyday actions keep their buttons', () => {
-        const el = render(smallCenter(), 't-ana');
-        expect($(el, '[data-action="inactive"]').className).toBe('kv-button kv-button_text kv-focus apart');
-        expect([$(el, '[data-action="absence"]').className, $(el, '[data-action="schedule"]').className]).toEqual(['kv-button kv-focus', 'kv-button kv-button_secondary kv-focus']);
-    });
 });
 
 describe('TEACH-13 TEACH-53 the week named by the days it shows, and a lead said once (U17)', () => {
     test('TEACH-13 named first to last day shown: Monday to Friday, or the whole week when the center opens every day', () => {
-        expect($(render(smallCenter(), 't-ana'), '.week-label').textContent).toBe('Dec 7 to 11, 2026');
+        expect($(render(smallCenter(), 't-ana'), LABEL).textContent).toBe('Dec 7 to 11, 2026');
         const everyDay = smallCenter();
         everyDay.center = { ...everyDay.center, openWeekdays: [1, 2, 3, 4, 5, 6, 7] };
-        expect($(render(everyDay, 't-ana'), '.week-label').textContent).toBe('Dec 7 to 13, 2026');
+        expect($(render(everyDay, 't-ana'), LABEL).textContent).toBe('Dec 7 to 13, 2026');
     });
 
     test('TEACH-53 a lead qualified as lead is "Lead" alone; another role keeps "qualified as lead"', () => {
@@ -709,14 +727,14 @@ describe('TEACH-60 a teacher\'s week while a new school year is prepared', () =>
 });
 
 describe('R5 a teacher\'s week for one inactive from a day (D153)', () => {
-    test('R5 TEACH-17 on or after that day: inactive, with no Make inactive or Record absence; before it: active, and the day said', () => {
+    test('R5 TEACH-17 on or after that day: inactive, with no Record absence; before it: active, and the day said', () => {
         const data = smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: MONDAY } : t)) });
         const gone = render(data, 't-ben');
-        expect([$(gone, '.inactive')?.textContent, $(gone, '[data-action="inactive"]'), $(gone, '[data-action="absence"]')]).toEqual(['Inactive', null, null]);
+        expect([$(gone, '.inactive')?.textContent, $(gone, '[data-action="absence"]')]).toEqual(['Inactive', null]);
         clearPage();
         const later = render(smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: '2027-01-04' } : t)) }), 't-ben');
         expect($(later, '.inactive').textContent).toBe('Inactive from Mon, Jan 4, 2027');
-        expect([Boolean($(later, '[data-action="inactive"]')), Boolean($(later, '[data-action="absence"]'))]).toEqual([true, true]);
+        expect(Boolean($(later, '[data-action="absence"]'))).toBe(true);
     });
 });
 

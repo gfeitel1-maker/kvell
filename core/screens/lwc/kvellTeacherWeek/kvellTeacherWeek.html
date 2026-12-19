@@ -1,43 +1,64 @@
 <template>
-    <section class="week kv-enter" lwc:if={view.ready} aria-label={view.weekAria}>
+    <section class={weekClass} lwc:if={view.ready} aria-label={view.weekAria}>
+        <!-- D216 (TEACH-663): Coverage's one white bar across the top (kvellHeading's bar): the way back, their name as the
+             title with their role beside it, the week between Coverage's arrows and today mark, the search at the right end.
+             At 900px and narrower the frame's title row holds the title and the search, and the week's bar sits under it. -->
+        <c-kvell-heading lwc:if={head} bar heading={view.title} words={head.words} teachers={head.teachers} rooms={head.rooms} absence={head.absence}
+            undo-shown={head.undoShown} undo-disabled={head.undoDisabled} undo-title={head.undoTitle} note={head.note} locations={head.locations} location={head.location}
+            overview={head.overview} leaving={head.leaving} onchoose={passChoose} onundo={passUndo} onlocation={passLocation} onoverview={passOverview} onquery={passQuery}>
+            <button slot="back" class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
+            <span lwc:if={view.facts} slot="start" class="who">
+                <span class="kv-label facts">{view.facts}</span>
+                <span lwc:if={view.inactiveNote} class="kv-label inactive">{view.inactiveNote}</span>
+            </span>
+            <template lwc:if={view.known}>
+                <span class="kv-date-nav" role="group" aria-label="Choose a week">
+                        <span class="sr" aria-live="polite">{view.weekLabel}</span>
+                        <button class="kv-button kv-button_secondary kv-button_step kv-focus" data-nav="previous" aria-label="Previous week" title="Previous week" onclick={previousWeek}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
+                        <span class="kv-date-pick" onfocusout={leaveMonth}>
+                            <button class="kv-date-button kv-focus" data-action="choose-date" aria-haspopup="dialog" aria-expanded={monthExpanded} aria-label={dateButtonLabel} onclick={toggleMonth}>{view.weekLabel}</button>
+                            <c-kvell-month lwc:if={monthOpen} class="kv-month-pop" value={view.firstDay} today={today} label="Choose a week" onpick={pickWeek} onclose={closeMonth}></c-kvell-month>
+                        </span>
+                        <button class="kv-button kv-button_secondary kv-button_step kv-focus" data-nav="next" aria-label="Next week" title="Next week" onclick={nextWeek}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
+                        <!-- D194: on another week, a mark after the arrow goes back to the week holding today. -->
+                        <button lwc:if={awayFromToday} class="kv-today-mark kv-focus" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
+                    </span>
+            </template>
+        </c-kvell-heading>
+        <div lwc:else class="kv-card kv-surface week-bar">
+            <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
+            <span lwc:if={view.facts} class="who">
+                <span class="kv-label facts">{view.facts}</span>
+                <span lwc:if={view.inactiveNote} class="kv-label inactive">{view.inactiveNote}</span>
+            </span>
+            <template lwc:if={view.known}>
+                <span class="kv-date-nav" role="group" aria-label="Choose a week">
+                        <span class="sr" aria-live="polite">{view.weekLabel}</span>
+                        <button class="kv-button kv-button_secondary kv-button_step kv-focus" data-nav="previous" aria-label="Previous week" title="Previous week" onclick={previousWeek}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
+                        <span class="kv-date-pick" onfocusout={leaveMonth}>
+                            <button class="kv-date-button kv-focus" data-action="choose-date" aria-haspopup="dialog" aria-expanded={monthExpanded} aria-label={dateButtonLabel} onclick={toggleMonth}>{view.weekLabel}</button>
+                            <c-kvell-month lwc:if={monthOpen} class="kv-month-pop" value={view.firstDay} today={today} label="Choose a week" onpick={pickWeek} onclose={closeMonth}></c-kvell-month>
+                        </span>
+                        <button class="kv-button kv-button_secondary kv-button_step kv-focus" data-nav="next" aria-label="Next week" title="Next week" onclick={nextWeek}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
+                        <!-- D194: on another week, a mark after the arrow goes back to the week holding today. -->
+                        <button lwc:if={awayFromToday} class="kv-today-mark kv-focus" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
+                    </span>
+            </template>
+        </div>
         <template lwc:if={view.unknown}>
             <div class="kv-card kv-surface kv-notice missing" role="status">
                 <p>{view.unknownText}</p>
-                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
             </div>
         </template>
-        <template lwc:else>
-            <!-- The same head as one room's week, in a card of its own (SHOW-186): back, the week, and moving between weeks (U13). -->
-            <div class="kv-card kv-surface week-head">
-                <div class="bar">
-                    <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
-                    <span class="week-label" aria-live="polite">{view.weekLabel}</span>
-                    <span class="week-nav" role="group" aria-label="Choose a week">
-                        <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
-                        <button class={view.thisWeekClass} data-nav="this" aria-pressed={view.thisWeekShown} onclick={thisWeek}>This week</button>
-                        <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
-                    </span>
-                </div>
-                <!-- What they are in one muted line, as a room's week has, then the everyday actions; Make inactive, rare, a quiet text action set apart at the far right (U13). -->
-                <div class="who-bar">
-                    <div class="who">
-                        <span class="kv-label facts">{view.facts}</span>
-                        <span lwc:if={view.inactiveNote} class="kv-label inactive">{view.inactiveNote}</span>
-                    </div>
-                    <span class="kv-actions week-actions" role="group" aria-label={view.actionsLabel}>
-                        <button lwc:if={view.canRecordAbsence} class="kv-button kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
-                        <button lwc:if={canAssign} class="kv-button kv-button_secondary kv-focus" data-action="assign" onclick={openAssign}>{assignLabel}</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="schedule" onclick={changeSchedule}>{view.scheduleLabel}</button>
-                        <button lwc:if={view.canDeactivate} class="kv-button kv-button_text kv-focus apart" data-action="inactive" onclick={askInactive}>Make inactive</button>
-                    </span>
-                </div>
-            </div>
+        <!-- D216 (TEACH-664): the week, then their card beside it in the right column, where the frame once put only their name over the search. -->
+        <div lwc:else class="layout">
+            <div class="main">
+            <!-- The everyday actions, the shared small buttons in the order every screen has them: one main button, then the others (D216). -->
+            <span lwc:if={view.canRecordAbsence} class="kv-actions week-actions" role="group" aria-label={view.actionsLabel}>
+                <button class="kv-button kv-button_small kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
+                <button lwc:if={canAssign} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="assign" onclick={openAssign}>{assignLabel}</button>
+            </span>
             <p lwc:if={newYearNote} class="kv-box kv-box_quiet new-year" role="note" data-new-year>{newYearNote}</p>
-            <div lwc:if={asking} class="kv-ask" role="group" aria-label="Make inactive" onkeydown={inactiveKey}>
-                <p>{view.inactiveQuestion}</p>
-                <button class="kv-button kv-button_small kv-focus" data-action="inactive-yes" onclick={makeInactive}>Make inactive</button>
-                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="inactive-no" onclick={cancelInactive}>Keep</button>
-            </div>
             <div lwc:if={removing} class="kv-ask" role="group" aria-label={removing.label} onkeydown={coverKey}>
                 <p>{removing.question}</p>
                 <button class="kv-button kv-button_small kv-focus" data-action="cover-remove" onclick={removeCover}>{removing.button}</button>
@@ -323,6 +344,10 @@
                     </template>
                 </ul>
             </section>
-        </template>
+            </div>
+            <aside class="side" aria-label={view.cardLabel}>
+                <c-kvell-teacher-card place="week" data={data} today={today} onsave={passCardSave} onnavigate={passNavigate}></c-kvell-teacher-card>
+            </aside>
+        </div>
     </section>
 </template>

@@ -578,11 +578,22 @@ describe('Kvell app shell, home', () => {
         expect([q(el, 'c-kvell-setup'), q(el, '.title').textContent, note().textContent]).toEqual([null, 'Today', '']);
     });
 
-    test('TEACH-19 "Change usual schedule" on a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {
+    test('TEACH-664 a teacher\'s week holds their card, its saves sent as the frame\'s; its way back opens Teachers with that teacher chosen', async () => {
         const el = await render();
         go(el, 'teacher', { teacherId: 't-ben' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="schedule"]').click();
+        await flush();
+        const week = el.shadowRoot.querySelector('c-kvell-teacher-week');
+        // At 900px and narrower the frame's title row holds their name and the search; the week has no heading of its own.
+        expect([week.head, el.shadowRoot.querySelector('.title').textContent, week.shadowRoot.querySelector('c-kvell-heading')]).toEqual([null, 'Ben Sample', null]);
+        const card = week.shadowRoot.querySelector('c-kvell-teacher-card');
+        expect([card.place, card.shadowRoot.querySelector('[data-editor-title]').textContent]).toEqual(['week', 'Ben Sample']);
+        const sent = [];
+        el.addEventListener('save', (e) => sent.push(e.detail.change));
+        card.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'teacher', record: { id: 't-ben', mobile: '555-0100' }, token: 'card-1' } } }));
+        await flush();
+        expect(sent.map((c) => [c.kind, c.record.id, c.token])).toEqual([['teacher', 't-ben', 'card-1']]);
+        week.shadowRoot.querySelector('[data-action="back"]').click();
         await flush();
         const teachers = el.shadowRoot.querySelector('c-kvell-teachers');
         expect(teachers.teacherId).toBe('t-ben');
@@ -640,7 +651,7 @@ describe('Kvell app shell, home', () => {
             await flush();
             expect(el.shadowRoot.querySelector(tag).saved).toEqual({ token: `${screen}-1`, ok: true, error: null });
         }
-        // A teacher's week settles Make inactive on the answer too (TEACH-20).
+        // A teacher's week hears the answers too: its covers and moves, and its card's saves (TEACH-664).
         go(el, 'teacher', { teacherId: 't-ana' });
         await flush();
         el.saved = { token: 'teacher-1', ok: true, error: null };
@@ -932,14 +943,14 @@ describe('Kvell app shell, home', () => {
         const date = () => el.shadowRoot.querySelector('[data-action="choose-date"]');
         expect(nav(el, 'today')).toBeNull();
         expect(['previous', 'next'].map((n) => [nav(el, n).className, nav(el, n).getAttribute('aria-label'), nav(el, n).textContent, Boolean(nav(el, n).querySelector(`.kv-icon_${n === 'previous' ? 'back' : 'forward'}`))])).toEqual([
-            ['kv-button kv-button_secondary kv-focus step', 'Previous day', '', true],
-            ['kv-button kv-button_secondary kv-focus step', 'Next day', '', true]
+            ['kv-button kv-button_secondary kv-button_step kv-focus', 'Previous day', '', true],
+            ['kv-button kv-button_secondary kv-button_step kv-focus', 'Next day', '', true]
         ]);
         expect([date().textContent, date().getAttribute('aria-label')]).toEqual(['Mon, Dec 7, 2026', 'Mon, Dec 7, 2026. Choose a day']);
         nav(el, 'next').click();
         await flush();
         // The date moved is said (SHOW-41).
-        const said = el.shadowRoot.querySelector('.date-nav [aria-live="polite"]');
+        const said = el.shadowRoot.querySelector('.kv-date-nav [aria-live="polite"]');
         expect([said.className, said.textContent]).toEqual(['sr', 'Tue, Dec 8, 2026']);
         const mark = nav(el, 'today');
         expect([mark.getAttribute('aria-label'), mark.title, nav(el, 'next').nextElementSibling === mark, Boolean(mark.querySelector('.kv-icon_today'))]).toEqual(['Back to today', 'Back to today', true, true]);
@@ -979,10 +990,10 @@ describe('Kvell app shell, home', () => {
         // A press inside the month that focuses no button (Safari, Firefox on a Mac) lands on the dialog and keeps it open.
         const dialog = month().shadowRoot.querySelector('[role="dialog"]');
         expect(dialog.getAttribute('tabindex')).toBe('-1');
-        el.shadowRoot.querySelector('.date-pick').dispatchEvent(new FocusEvent('focusout', { relatedTarget: month() }));
+        el.shadowRoot.querySelector('.kv-date-pick').dispatchEvent(new FocusEvent('focusout', { relatedTarget: month() }));
         await flush();
         expect(Boolean(month())).toBe(true);
-        el.shadowRoot.querySelector('.date-pick').dispatchEvent(new FocusEvent('focusout', { relatedTarget: nav(el, 'previous') }));
+        el.shadowRoot.querySelector('.kv-date-pick').dispatchEvent(new FocusEvent('focusout', { relatedTarget: nav(el, 'previous') }));
         await flush();
         expect(month()).toBeNull();
     });
@@ -1302,7 +1313,7 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         const asked = jest.fn();
         el.addEventListener('needdata', asked);
         const date = () => $(el, '[data-action="choose-date"]').textContent;
-        const group = () => $(el, '.date-nav').getAttribute('aria-label');
+        const group = () => $(el, '.kv-date-nav').getAttribute('aria-label');
         expect([navWords(el), date(), group()]).toEqual([['Previous day', 'Next day'], 'Mon, Dec 7, 2026', 'Choose a day']);
         await pick(el, 'week');
         expect([navWords(el), date(), group()]).toEqual([['Previous week', 'Next week'], 'Dec 7 to 13, 2026', 'Choose a week']);

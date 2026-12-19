@@ -85,16 +85,16 @@
                                 <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.week.selected} aria-controls="coverage-view" tabindex={viewTabs.week.tabIndex} data-view="week" onclick={chooseView}>Week</button>
                                 <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.month.selected} aria-controls="coverage-view" tabindex={viewTabs.month.tabIndex} data-view="month" onclick={chooseView}>Month</button>
                             </div>
-                            <span class="date-nav" role="group" aria-label={navLabel}>
+                            <span class="kv-date-nav" role="group" aria-label={navLabel}>
                                 <span class="sr" aria-live="polite">{dateLabel}</span>
-                                <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={previousLabel} title={previousLabel} onclick={previousDay}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
-                                <span class="date-pick" onfocusout={leaveMonth}>
-                                    <button class="date-button kv-focus" data-action="choose-date" aria-haspopup="dialog" aria-expanded={monthExpanded} aria-label={dateButtonLabel} onclick={toggleMonth}>{dateLabel}</button>
-                                    <c-kvell-month lwc:if={monthOpen} class="month-pop" value={date} today={today} label="Choose a day" onpick={pickDate} onclose={closeMonth}></c-kvell-month>
+                                <button class="kv-button kv-button_secondary kv-button_step kv-focus" data-nav="previous" aria-label={previousLabel} title={previousLabel} onclick={previousDay}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
+                                <span class="kv-date-pick" onfocusout={leaveMonth}>
+                                    <button class="kv-date-button kv-focus" data-action="choose-date" aria-haspopup="dialog" aria-expanded={monthExpanded} aria-label={dateButtonLabel} onclick={toggleMonth}>{dateLabel}</button>
+                                    <c-kvell-month lwc:if={monthOpen} class="kv-month-pop" value={date} today={today} label="Choose a day" onpick={pickDate} onclose={closeMonth}></c-kvell-month>
                                 </span>
-                                <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
+                                <button class="kv-button kv-button_secondary kv-button_step kv-focus" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
                                 <!-- D194: on another day, a mark after the arrow goes back to today. -->
-                                <button lwc:if={awayFromToday} class="today-mark kv-focus" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
+                                <button lwc:if={awayFromToday} class="kv-today-mark kv-focus" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
                             </span>
                             <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
                             <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
@@ -108,16 +108,16 @@
                                 <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.week.selected} aria-controls="coverage-view" tabindex={viewTabs.week.tabIndex} data-view="week" onclick={chooseView}>Week</button>
                                 <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.month.selected} aria-controls="coverage-view" tabindex={viewTabs.month.tabIndex} data-view="month" onclick={chooseView}>Month</button>
                             </div>
-                            <span class="date-nav" role="group" aria-label={navLabel}>
+                            <span class="kv-date-nav" role="group" aria-label={navLabel}>
                                 <span class="sr" aria-live="polite">{dateLabel}</span>
-                                <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={previousLabel} title={previousLabel} onclick={previousDay}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
-                                <span class="date-pick" onfocusout={leaveMonth}>
-                                    <button class="date-button kv-focus" data-action="choose-date" aria-haspopup="dialog" aria-expanded={monthExpanded} aria-label={dateButtonLabel} onclick={toggleMonth}>{dateLabel}</button>
-                                    <c-kvell-month lwc:if={monthOpen} class="month-pop" value={date} today={today} label="Choose a day" onpick={pickDate} onclose={closeMonth}></c-kvell-month>
+                                <button class="kv-button kv-button_secondary kv-button_step kv-focus" data-nav="previous" aria-label={previousLabel} title={previousLabel} onclick={previousDay}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
+                                <span class="kv-date-pick" onfocusout={leaveMonth}>
+                                    <button class="kv-date-button kv-focus" data-action="choose-date" aria-haspopup="dialog" aria-expanded={monthExpanded} aria-label={dateButtonLabel} onclick={toggleMonth}>{dateLabel}</button>
+                                    <c-kvell-month lwc:if={monthOpen} class="kv-month-pop" value={date} today={today} label="Choose a day" onpick={pickDate} onclose={closeMonth}></c-kvell-month>
                                 </span>
-                                <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
+                                <button class="kv-button kv-button_secondary kv-button_step kv-focus" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
                                 <!-- D194: on another day, a mark after the arrow goes back to today. -->
-                                <button lwc:if={awayFromToday} class="today-mark kv-focus" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
+                                <button lwc:if={awayFromToday} class="kv-today-mark kv-focus" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
                             </span>
                             <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
                             <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
@@ -187,10 +187,11 @@
                     <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading></div>
                     <c-kvell-room-week class="page-main" data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
                 </div>
-                <div lwc:if={isTeacher} class={pageClass}>
-                    <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading></div>
-                    <c-kvell-teacher-week class="page-main" data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
-                </div>
+                <!-- D216 (TEACH-663): a teacher's week holds Coverage's bar itself (the way back, their name, the week
+                     between its arrows, the search), given what the frame's heading shows (head), and their card beside it. -->
+                <c-kvell-teacher-week lwc:if={isTeacher} class="teacher-page" head={teacherHead} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId}
+                    onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}
+                    onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-teacher-week>
             </template>
             </div>
             <!-- SETUP-96: Coverage's Print day draws the Daily summary for the day shown, only for printing. -->

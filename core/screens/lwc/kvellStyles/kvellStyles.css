@@ -393,6 +393,79 @@ h3[tabindex='-1']:focus-visible {
 }
 
 /*
+ * D193: the date between two big square arrows, the date itself a button opening the month (D194),
+ * and on another day the mark that goes back to today after the forward arrow. Coverage's day, week or
+ * month, and one teacher's week (D216), move the same way:
+ * <span class="kv-date-nav" role="group"><button class="kv-button kv-button_secondary kv-button_step kv-focus">
+ * (the drawn back arrow), <span class="kv-date-pick"><button class="kv-date-button kv-focus">(the date)</button>
+ * <c-kvell-month class="kv-month-pop"></span>, the forward arrow, then <button class="kv-today-mark kv-focus">.
+ */
+.kv-date-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+.kv-button_step {
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--kv-target-touch);
+    height: var(--kv-target-touch);
+    padding: 0;
+    font-size: var(--kv-text-lg);
+}
+
+.kv-date-pick {
+    position: relative;
+}
+
+.kv-date-button {
+    padding: var(--kv-space-1) var(--kv-space-2);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: none;
+    font: inherit;
+    font-size: var(--kv-text-lg);
+    font-weight: 600;
+    color: var(--kv-ink);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--kv-motion);
+}
+
+.kv-date-button:hover {
+    background-color: var(--kv-grey);
+}
+
+/* The month opens under the date, centred on it, over what is below. */
+.kv-month-pop {
+    position: absolute;
+    top: calc(100% + var(--kv-space-2));
+    left: 50%;
+    z-index: 7;
+    transform: translateX(-50%);
+}
+
+.kv-today-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--kv-control);
+    height: var(--kv-control);
+    padding: 0;
+    border: 1px solid var(--kv-blue);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    font-size: var(--kv-text-md);
+    color: var(--kv-blue);
+    cursor: pointer;
+}
+
+.kv-today-mark:hover {
+    background-color: var(--kv-blue-50);
+}
+
+/*
  * Anything that can be chosen in a grid, a track or a calendar: the same hover and press. Pointing at
  * it only darkens it a little; the blue outline all round is kept for what is chosen (D73).
  */

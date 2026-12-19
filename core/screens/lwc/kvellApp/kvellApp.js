@@ -283,7 +283,7 @@ export default class KvellApp extends LightningElement {
             return;
         }
         // The template is this component's shadow root; wide, the heading card is drawn, else the title row's search (the casts).
-        if (this.wide) /** @type {HeadingCard | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading'))?.focusSearch();
+        if (this.wide) this.headingCard()?.focusSearch();
         else /** @type {SearchBox} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-search.search')).focusInput();
     }
 
@@ -320,7 +320,30 @@ export default class KvellApp extends LightningElement {
         this.query = '';
         // The template is this component's shadow root (the casts).
         /** @type {SearchBox | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-search.search'))?.clear();
-        /** @type {HeadingCard | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading'))?.clearSearch();
+        this.headingCard()?.clearSearch();
+    }
+
+    /**
+     * The screen's heading card: the frame's own, or the one a teacher's week holds in its bar (D216), which
+     * answers the same calls.
+     * @returns {HeadingCard | null}
+     */
+    headingCard() {
+        // The template is this component's shadow root; either holds the heading card's calls (the casts).
+        return /** @type {HeadingCard | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading, c-kvell-teacher-week'));
+    }
+
+    /**
+     * D216: what a teacher's week shows in its bar, the frame's heading as every screen has it; none at 900px and
+     * narrower, where the title row holds the title and the search.
+     */
+    get teacherHead() {
+        if (!this.wide) return null;
+        return {
+            words: this.words, teachers: this.teachers, rooms: this.rooms, absence: this.absenceOffer, undoShown: this.undoShown,
+            undoDisabled: this.undoDisabled, undoTitle: this.undoTitle, note: this.headNote, locations: this.locations,
+            location: this.location, overview: this.isOverview, leaving: this.leaving
+        };
     }
 
     /** A screen with no right column of its own (a room's or teacher's week, All locations): the frame gives it one, wide. */
@@ -331,9 +354,8 @@ export default class KvellApp extends LightningElement {
     /** Focus on the screen's title: in the heading card when wide, else in the title row. */
     focusTitle() {
         // The template is this component's shadow root; wide, the title is the heading card's (the casts).
-        const title = this.wide ? /** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading') : /** @type {ShadowRoot} */ (this.template).querySelector('.title');
-        if (this.wide) /** @type {HeadingCard | null} */ (title)?.focusTitle();
-        else /** @type {HTMLElement | null} */ (title)?.focus();
+        if (this.wide) this.headingCard()?.focusTitle();
+        else /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.title'))?.focus();
     }
 
     /** The list of screens: the left column, or on a phone the menu sheet while it is open (SHOW-68). */
@@ -1708,7 +1730,7 @@ export default class KvellApp extends LightningElement {
         else if (to === 'menu') /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-menu-title]')).focus();
         else if (to === 'search') /** @type {SearchBox} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-search="menu"]')).focusInput();
         else if (to === 'location') {
-            if (this.wide) /** @type {HeadingCard | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading'))?.focusLocationButton();
+            if (this.wide) this.headingCard()?.focusLocationButton();
             else /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-action="location"]'))?.focus();
         }
         else if (to === 'menu-button') /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.menu-button')).focus();

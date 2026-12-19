@@ -431,7 +431,7 @@ describe('a block\'s Move… and Copy…', () => {
         expect([$(el, '.block-menu'), el.shadowRoot.activeElement, saves.mock.calls.length]).toEqual([null, block(el, 'm2'), 0]);
     });
 
-    test('TEACH-43 moving it to where it is sends nothing; a cover, Make inactive, another week or the block going elsewhere put the actions away', async () => {
+    test('TEACH-43 moving it to where it is sends nothing; a cover, Assign cover, another week or the block going elsewhere put the actions away', async () => {
         const el = render();
         const saves = listen(el, 'save');
         block(el, 'm1').click();
@@ -443,16 +443,16 @@ describe('a block\'s Move… and Copy…', () => {
         expect([saves.mock.calls.length, status(el), $(el, '.block-menu')]).toEqual([0, 'Nothing changed.', null]);
         block(el, 'm1').click();
         await flush();
-        $(el, '[data-action="inactive"]').click();
+        $(el, '[data-action="assign"]').click();
         await flush();
-        expect($(el, '.block-menu')).toBeNull();
-        $(el, '[data-action="inactive-no"]').click();
+        expect($(el, '[data-action="move-save"], [data-action="block-move"]')).toBeNull();
+        $(el, '[data-action="assign-cancel"]').click();
         block(el, 'm1').click();
         await flush();
         $(el, '[data-nav="next"]').click();
         await flush();
         expect($(el, '.block-menu')).toBeNull();
-        $(el, '[data-nav="this"]').click();
+        $(el, '[data-nav="today"]').click();
         await flush();
         block(el, 'm3').click();
         await flush();

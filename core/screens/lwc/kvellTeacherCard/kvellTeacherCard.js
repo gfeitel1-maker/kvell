@@ -175,8 +175,20 @@ export default class KvellTeacherCard extends LightningElement {
      * @type {((teacherId: Id | null) => Element | null | undefined) | undefined}
      */
     @api focusBack;
-    /** Where the card sits: "panel" in a screen's side panel (its drawer below 1180px), "board" in place on the board. */
+    /**
+     * Where the card sits: "panel" in a screen's side panel (its drawer below 1180px), "board" in place on the board,
+     * "week" beside their own week (TEACH-664), where it stays: no Close, and no way to the week it is beside.
+     */
     @api place = 'panel';
+
+    /** TEACH-664: beside their week the card stays open, so it offers neither Close nor "Open their week". */
+    get closable() {
+        return this.place !== 'week';
+    }
+
+    get weekLink() {
+        return Boolean(this.view.schedule) && this.place !== 'week';
+    }
     /** What the page was last told (cardchange). */
     told = '';
     /** @type {Id | null} */
@@ -986,7 +998,7 @@ export default class KvellTeacherCard extends LightningElement {
      * @param {KeyboardEvent} event
      */
     panelKey(event) {
-        if (event.key === 'Escape' && this.state.teacher) this.closePanel();
+        if (event.key === 'Escape' && this.state.teacher && this.closable) this.closePanel();
     }
 
     /**

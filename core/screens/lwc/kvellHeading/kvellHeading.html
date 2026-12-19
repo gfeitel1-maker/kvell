@@ -3,6 +3,8 @@
          Coverage one white bar across the top (D193): the title and the views, the date, the search. -->
     <section class={sectionClass} aria-labelledby="heading-title">
         <div class="head-row">
+            <!-- D216: a screen's way back before its title (a teacher's week: "‹ All teachers"). -->
+            <slot name="back"></slot>
             <h1 id="heading-title" class="kv-panel-title kv-focus" data-heading-title tabindex="-1">{heading}</h1>
             <slot name="start"></slot>
         </div>

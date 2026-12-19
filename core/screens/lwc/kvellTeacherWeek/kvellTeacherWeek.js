@@ -39,15 +39,20 @@ const SNAP_MINUTES = 5;
  * a room, covering, on a break, in planning time, on shift, absent (never the reason, D25) or
  * double-booked, each in words, never by colour alone. A day's problems for this teacher (a usual
  * block in an inactive room, an inactive teacher's schedule) are said under its heading, so a blank
- * day says why. Previous and next week, and back to all teachers. Actions: Record absence and Make
- * inactive (asked first), both for an active teacher only, and Change usual schedule. A cover block
+ * day says why. D216 (TEACH-663): Coverage's bar across the top: the way back to all teachers, their name
+ * as the title with their role beside it, the week between Coverage's arrows (its dates a button opening a
+ * month, a mark back to today's week on another), and the search at the right end; then the everyday actions,
+ * Record absence and Assign cover, for an active teacher only. Beside the week, their card (TEACH-664,
+ * kvellTeacherCard): their usual schedule, Contact and Role (Active there, D211), changed and saved in place. A cover block
  * offers Remove, asked first ("Remove this cover?" Remove / Keep), ACT-18. Assign as cover opens a small
  * form for the day, place and times, with the facts for them (TEACH-21); under the week, their
  * messages about its days, each opening in To send (TEACH-22).
  *
  * Inputs: `data` (the rules input, docs/data.md, with the `range` of dates it holds records for),
  * `today`, `teacherId`, `saved` { token, ok, error } (the answer to a change sent with a token, once
- * it and its reload are done). A date outside the range says "Not loaded yet" rather than showing a plan
+ * it and its reload are done; the card hears it too), `head` (what the frame's heading shows, for the bar:
+ * words, teachers, rooms, absence, undo, the saved line's note, locations; none at 900px and narrower, where
+ * the frame's title row has the title and the search). A date outside the range says "Not loaded yet" rather than showing a plan
  * made without its absences and covers, and the first such day of the week shown is asked for, as
  * on one room's week (ROOMS-11), so a holder that loads only dates outside what it holds still
  * loads the whole week.
@@ -67,9 +72,9 @@ const SNAP_MINUTES = 5;
  *
  * Events: `navigate` { screen: 'leave' | 'teachers' | 'tosend', teacherId?, messageId? }; `openday` { date } when a day's
  * heading is chosen; `needdata` { date }, once per date, with the first day of the week shown that
- * the records don't cover (the frame passes it on); `save` { change: { type: 'saveRecord', kind:
- * 'teacher', record: { id, active: false }, token } } or { change: { type: 'removeRecord', kind:
- * 'cover', id, token } } or a cover assigned ({ type: 'addCover', cover, token }, TEACH-21) or a usual block moved or copied ({ type: 'saveRecord' | 'saveRecords', …, how: 'move' | 'copy', token },
+ * the records don't cover (the frame passes it on); the heading's `choose`, `undo`, `location`, `overview` and
+ * `query`, passed on as the frame's heading sends them; `save` { change } from the card (its own token), or
+ * { change: { type: 'removeRecord', kind: 'cover', id, token } } or a cover assigned ({ type: 'addCover', cover, token }, TEACH-21) or a usual block moved or copied ({ type: 'saveRecord' | 'saveRecords', …, how: 'move' | 'copy', token },
  * TEACH-42; `how` names it "Moved" or "Copied" in the history, HIST-6), each settled when `saved` answers its token.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -106,8 +111,13 @@ const SNAP_MINUTES = 5;
  *   the cover whose Remove (or Take out) is being asked about (kvellAskFirst)
  * @typedef {{ what: 'move', done: string, failed: string }
  *   | { what: 'cover', teacher: string, place: string, date: DateText, start: TimeText, end: TimeText, form: Assigning }
- *   | { what: 'takeOut' } & TakeOutPending | { what: 'remove' } & RemovePending
- *   | { what: 'inactive', teacherId: Id | undefined }} About what each change is sent with, to say its answer
+ *   | { what: 'takeOut' } & TakeOutPending | { what: 'remove' } & RemovePending} About what each change is sent with, to say its answer
+ * @typedef {{ words?: CenterWords, teachers: unknown[], rooms: unknown[], absence: string, undoShown: boolean, undoDisabled: string,
+ *   undoTitle: string, note: string, locations: unknown[], location?: unknown, overview: boolean, leaving: boolean }} Head
+ *   what the frame's heading shows, for the bar (D216)
+ * @typedef {HTMLElement & { focusSearch(): void, clearSearch(): void, focusTitle(): void, focusLocationButton(): void }} HeadingCard kvellHeading, by its @api
+ * @typedef {HTMLElement & { open(id: Id): void, data: Records | undefined, today: DateText | undefined, saved: Answer | undefined }} TeacherCard
+ *   kvellTeacherCard, by its @api
  */
 /**
  * What choosing a cover block does, said to a screen reader: remove it, or take a stand-in out (ACT-77).
@@ -125,14 +135,19 @@ export default class KvellTeacherWeek extends LightningElement {
     /** @type {Input} */
     input = { data: undefined, today: undefined, teacherId: undefined, offset: 0 };
     view = buildWeek(this.input);
-    asking = false; // the Make inactive question is open
+    monthOpen = false; // D216: the month opened from the week's dates
+    focusMonth = false; // the month just opened: focus on the day shown once it is drawn
+    /** @type {Id | null} */
+    cardShows = null; // the teacher the card was last opened on
+    /** @type {Head | null} */
+    @api head = null;
     status = '';
     /** @type {string | string[] | null} */
     focusNext = null; // where focus goes after the next render
     /** @type {DateText | null} */
     asked = null; // the last date asked for, so each is asked for once
-    // Make inactive, a cover removed and a block moved or copied, each sent with its own token and
-    // settled only by the answer to it (kvellSaveTracker): { what: 'inactive' | 'remove' | 'move', ... }.
+    // A cover assigned or removed and a block moved or copied, each sent with its own token and
+    // settled only by the answer to it (kvellSaveTracker): { what: 'remove' | 'move' | 'cover' | 'takeOut', ... }.
     /** @type {Saves} */
     saves = NO_SAVES;
     /** @type {Asking | null} */
@@ -161,6 +176,17 @@ export default class KvellTeacherWeek extends LightningElement {
         for (const select of /** @type {NodeListOf<HTMLSelectElement & { dataset: { value: string } }>} */ (/** @type {ShadowRoot} */ (this.template).querySelectorAll('select[data-move-field], select[data-assign-field]'))) {
             if (select.value !== select.dataset.value) select.value = select.dataset.value;
         }
+        if (this.focusMonth) {
+            this.focusMonth = false;
+            // The month is drawn while open (the cast).
+            /** @type {HTMLElement & { focusDay(): void } | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-month'))?.focusDay();
+        }
+        // TEACH-664: their card beside the week, on this teacher (drawn for a teacher on the list).
+        const card = this.card;
+        if (card && this.input.teacherId && this.cardShows !== this.input.teacherId) {
+            this.cardShows = this.input.teacherId;
+            card.open(this.input.teacherId);
+        }
         if (this.focusNext) {
             // One selector, or several in order of preference.
             // The template is this component's shadow root, and focusNext names buttons, boxes and headings,
@@ -178,6 +204,7 @@ export default class KvellTeacherWeek extends LightningElement {
     /** @param {Records | undefined} value */
     set data(value) {
         this.change({ data: value });
+        if (this.card) this.card.data = value;
         // A chosen block that is no longer in the records can't be moved; say so rather than keep a stale form.
         if (this.menu && !this.blockById(this.menu.blockId)) {
             this.menu = null;
@@ -192,9 +219,8 @@ export default class KvellTeacherWeek extends LightningElement {
     }
 
     /**
-     * The answer to Make inactive, once it and its reload are done: the records held then say what
-     * is now true, the teacher inactive or still active (with the refusal's words when refused), so
-     * the status never stays at "Making" (B43). Records arriving before the answer settle nothing.
+     * The answer to a change this week sent (a cover assigned or removed, a block moved or copied), once it and
+     * its reload are done, said in the status; an answer to its card's save goes to the card (TEACH-664).
      */
     @api
     get saved() {
@@ -203,6 +229,8 @@ export default class KvellTeacherWeek extends LightningElement {
     /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
+        // The card answers its own saves (their token); every answer goes to it.
+        if (this.card) this.card.saved = value;
         // Every change is sent by send() with one of About's (the cast).
         const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & About) | null }} */ (settle(this.saves, value));
         if (!settled) return;
@@ -225,14 +253,7 @@ export default class KvellTeacherWeek extends LightningElement {
             this.status = takenOutText(settled, /** @type {Answer} */ (value));
             return;
         }
-        if (settled.what === 'remove') {
-            this.status = coverRemovedText(settled, /** @type {Answer} */ (value), this.input.data?.words);
-            return;
-        }
-        const teacher = (this.input.data?.teachers ?? []).find((t) => t.id === settled.teacherId);
-        const why = !/** @type {Answer} */ (value).ok && typeof /** @type {Answer} */ (value).error === 'string' ? /** @type {string} */ (/** @type {Answer} */ (value).error).trim().replace(/[.!]+$/, '') : '';
-        if (teacher && !activeOn(teacher, this.input.today)) this.status = `${this.view.name} is now inactive.`;
-        else this.status = `${this.view.name} is still active${why ? `: ${why}` : ''}.`;
+        this.status = coverRemovedText(settled, /** @type {Answer} */ (value), this.input.data?.words);
     }
 
     @api
@@ -242,6 +263,7 @@ export default class KvellTeacherWeek extends LightningElement {
     /** @param {DateText | undefined} value */
     set today(value) {
         this.change({ today: value });
+        if (this.card) this.card.today = value;
     }
 
     /** TEACH-60 (D153): a new school year's first day while one is prepared; this screen still works from today. */
@@ -262,7 +284,6 @@ export default class KvellTeacherWeek extends LightningElement {
     /** @param {Id | undefined} value */
     set teacherId(value) {
         // Another teacher starts again at the week containing today.
-        this.asking = false;
         this.assigning = null;
         this.status = '';
         this.saves = NO_SAVES;
@@ -270,6 +291,7 @@ export default class KvellTeacherWeek extends LightningElement {
         this.menu = null;
         this.dayEdit = null;
         this.drag = null;
+        this.monthOpen = false;
         this.change({ teacherId: value, offset: 0 });
     }
 
@@ -298,10 +320,139 @@ export default class KvellTeacherWeek extends LightningElement {
         this.change({ offset: this.input.offset + 1 });
     }
 
-    /** Back to the week containing today. The button stays (marked unavailable there), so focus stays on it. */
-    thisWeek() {
+    /** D216: back to the week containing today; the mark goes, so focus goes to the week's dates, as on Coverage (D194). */
+    backToToday() {
         this.leaveWeek();
         this.change({ offset: 0 });
+        this.focusNext = '[data-action="choose-date"]';
+    }
+
+    /** Another week than today's shows: the mark after the arrow goes back to it (D194). */
+    get awayFromToday() {
+        return this.input.offset !== 0;
+    }
+
+    get monthExpanded() {
+        return String(this.monthOpen);
+    }
+
+    /** The week's dates, said with what choosing them does. */
+    get dateButtonLabel() {
+        return `${this.view.weekLabel}. Choose a week`;
+    }
+
+    /** As on Coverage (D194): the week's dates open a month with today marked; chosen again, it closes. */
+    toggleMonth() {
+        this.monthOpen = !this.monthOpen;
+        this.focusMonth = this.monthOpen;
+    }
+
+    /** Escape in the month: it closes, focus back on the week's dates. */
+    closeMonth() {
+        this.monthOpen = false;
+        this.focusNext = '[data-action="choose-date"]';
+    }
+
+    /**
+     * A day chosen in the month: the week holding it.
+     * @param {CustomEvent<{ value: DateText }>} event
+     */
+    pickWeek(event) {
+        this.monthOpen = false;
+        // The month is drawn only on a week shown, which is drawn from today (the cast).
+        const today = /** @type {DateText} */ (this.input.today);
+        const monday = (/** @type {DateText} */ date) => addDays(date, 1 - weekdayOf(date));
+        const days = (Date.parse(`${monday(event.detail.value)}T00:00:00Z`) - Date.parse(`${monday(today)}T00:00:00Z`)) / 86400000;
+        this.leaveWeek();
+        this.change({ offset: Math.round(days / 7) });
+        this.focusNext = '[data-action="choose-date"]';
+    }
+
+    /**
+     * Focus leaving the week's dates and their month closes the month.
+     * @param {FocusEvent} event
+     */
+    leaveMonth(event) {
+        const to = /** @type {Node | null} */ (event.relatedTarget);
+        // The handler is on the dates' own wrapper (the cast).
+        if (this.monthOpen && !(to && /** @type {HTMLElement} */ (event.currentTarget).contains(to))) this.monthOpen = false;
+    }
+
+    /** The bar's card at 900px and wider, the card's own week bar narrower (D216). */
+    get weekClass() {
+        return this.head ? 'week week_bar kv-enter' : 'week kv-enter';
+    }
+
+    // ---------- the bar's heading (D216): the frame's own calls, and what it sends, passed on ----------
+
+    /** @returns {HeadingCard | null} */
+    get heading() {
+        // The template is this component's shadow root; the heading is drawn at 900px and wider (the casts).
+        return /** @type {HeadingCard | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-heading'));
+    }
+
+    @api
+    focusSearch() {
+        this.heading?.focusSearch();
+    }
+
+    @api
+    clearSearch() {
+        this.heading?.clearSearch();
+    }
+
+    @api
+    focusTitle() {
+        this.heading?.focusTitle();
+    }
+
+    @api
+    focusLocationButton() {
+        this.heading?.focusLocationButton();
+    }
+
+    /** @param {CustomEvent} event */
+    passChoose(event) {
+        this.dispatchEvent(new CustomEvent('choose', { detail: event.detail }));
+    }
+
+    passUndo() {
+        this.dispatchEvent(new CustomEvent('undo'));
+    }
+
+    /** @param {CustomEvent} event */
+    passLocation(event) {
+        this.dispatchEvent(new CustomEvent('location', { detail: event.detail }));
+    }
+
+    passOverview() {
+        this.dispatchEvent(new CustomEvent('overview'));
+    }
+
+    /** @param {CustomEvent} event */
+    passQuery(event) {
+        this.dispatchEvent(new CustomEvent('query', { detail: event.detail }));
+    }
+
+    // ---------- their card beside the week (TEACH-664) ----------
+
+    /** @returns {TeacherCard | null} */
+    get card() {
+        // The template is this component's shadow root; the card is drawn for a teacher on the list (the casts).
+        return /** @type {TeacherCard | null} */ (/** @type {ShadowRoot} */ (this.template)?.querySelector('c-kvell-teacher-card') ?? null);
+    }
+
+    /** The card's save, sent as this screen's, with the card's own token (the frame answers it through saved). */
+    /** @param {CustomEvent} event */
+    passCardSave(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('save', { detail: event.detail }));
+    }
+
+    /** @param {CustomEvent} event */
+    passNavigate(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('navigate', { detail: event.detail }));
     }
 
     /** Another week: a question, a chosen block or a drag on this one goes. */
@@ -517,7 +668,6 @@ export default class KvellTeacherWeek extends LightningElement {
         // Chosen on its segment, drawn only while the block is in the records (the cast).
         const b = /** @type {UsualBlock} */ (this.blockById(blockId));
         this.removing = NOT_ASKING;
-        this.asking = false;
         this.assigning = null;
         this.dayEdit = null;
         this.status = '';
@@ -665,7 +815,6 @@ export default class KvellTeacherWeek extends LightningElement {
         const d = (this.input.data?.dayChanges ?? []).find((x) => x.id === dayChangeId);
         if (!d) return;
         this.removing = NOT_ASKING;
-        this.asking = false;
         this.assigning = null;
         this.menu = null;
         this.status = '';
@@ -923,7 +1072,6 @@ export default class KvellTeacherWeek extends LightningElement {
         }
         this.menu = null;
         this.dayEdit = null;
-        this.asking = false;
         this.removing = NOT_ASKING;
         this.status = '';
         const days = this.coverDays;
@@ -1117,40 +1265,6 @@ export default class KvellTeacherWeek extends LightningElement {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', teacherId: this.input.teacherId } }));
     }
 
-    changeSchedule() {
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers', teacherId: this.input.teacherId } }));
-    }
-
-    askInactive() {
-        this.menu = null;
-        this.assigning = null;
-        this.focusNext = '[data-action="inactive-yes"]';
-        this.asking = true;
-        this.status = '';
-    }
-
-    cancelInactive() {
-        this.focusNext = '[data-action="inactive"]';
-        this.asking = false;
-    }
-
-    /**
-     * Escape on the Make inactive question cancels it, as Cancel does.
-     * @param {KeyboardEvent} event
-     */
-    inactiveKey(event) {
-        if (escapeKeeps(event)) this.cancelInactive();
-    }
-
-    /** An inactive teacher is kept with their past days; nobody is deleted (ACCESS-3). */
-    makeInactive() {
-        const record = { id: this.input.teacherId, active: false };
-        this.send({ type: 'saveRecord', kind: 'teacher', record }, { what: 'inactive', teacherId: this.input.teacherId });
-        this.focusNext = '[data-action="schedule"]';
-        this.asking = false;
-        this.status = `Making ${this.view.name} inactive.`;
-    }
-
     /** Back to the Teachers screen, with this teacher chosen when they are on the list. */
     backToTeachers() {
         const detail = this.view.unknown ? { screen: 'teachers' } : { screen: 'teachers', teacherId: this.input.teacherId };
@@ -1290,6 +1404,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
         return {
             ready: true,
             unknown: true,
+            known: false,
+            title: Word('teacher', words),
             weekAria: `One ${word('teacher', words)}'s week`,
             unknownText: `This ${word('teacher', words)} isn't on the list.`,
             backLabel: `All ${word('teachers', words)}`
@@ -1478,14 +1594,16 @@ export function buildWeek({ data, today, teacherId, offset }) {
     return {
         ready: true,
         unknown: false,
+        known: true,
         name: nameOf(teacher),
+        // D216: their name is the bar's title, their role beside it.
+        title: nameOf(teacher),
+        cardLabel: `${nameOf(teacher)}'s card`,
+        firstDay: days[0].date,
         backLabel: `All ${word('teachers', words)}`,
         firstUnloaded: days.find((day) => day.state === 'notLoaded')?.date,
         weekAria: named ? `${named}'s week` : `One ${word('teacher', words)}'s week`,
         actionsLabel: `Actions for ${nameOf(teacher)}`,
-        scheduleLabel: `Change ${word('usualSchedule', words)}`,
-        canDeactivate: active,
-        inactiveQuestion: `Make ${nameOf(teacher)} inactive? Their ${word('usualSchedule', words)} will no longer count. Past days are kept.`,
         hasProblems: columns.some((c) => c.problems.length),
         // No plural is made by adding "s" to the center's word (TEACH-24): "notes" carries it.
         problemsWord: `${Word('problem', words)} notes`,
@@ -1493,9 +1611,6 @@ export function buildWeek({ data, today, teacherId, offset }) {
         inactiveNote: !active ? 'Inactive' : stops,
         // Named by the days it shows, first to last ("Dec 7 to 11, 2026"), as one room's week (U17).
         weekLabel: weekLabel(days[0].date, days[days.length - 1].date),
-        // While the week containing today shows, "This week" is shown chosen (pressed, shaded with a full outline), never faded.
-        thisWeekShown: String(offset === 0),
-        thisWeekClass: `kv-button kv-button_secondary kv-button_small kv-focus${offset === 0 ? ' kv-selected' : ''}`,
         // Leave refuses an inactive teacher, so the button isn't offered for one (TEACH-17).
         canRecordAbsence: active,
         absenceLabel: `Record ${word('absence', words)}`,

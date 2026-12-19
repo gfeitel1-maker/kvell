@@ -53,10 +53,10 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
         $(el, '[data-nav="next"]').click();
         await flush();
         expect($(el, '.kv-ask')).toBeNull();
-        $(el, '[data-nav="this"]').click();
+        $(el, '[data-nav="today"]').click();
         await flush();
         await open(el);
-        action(el, 'inactive').click();
+        $(el, 'button.seg_movable').click();
         await flush();
         expect(field(el, 'date')).toBeNull();
         expect(saved).not.toHaveBeenCalled();

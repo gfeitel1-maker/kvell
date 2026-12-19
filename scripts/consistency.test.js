@@ -236,7 +236,7 @@ test('SHOW-184 a message\'s text is one height wherever it is written, and its f
     for (const [dir, cls] of tokens) expect([dir, cls]).toEqual([dir, 'kv-button kv-button_secondary kv-button_small kv-focus']);
 });
 
-test.each(['kvellRoomWeek', 'kvellTeacherWeek'])('SHOW-186 %s holds its head in one card: back, the week, moving between weeks, then its line', (dir) => {
+test.each(['kvellRoomWeek'])('SHOW-186 %s holds its head in one card: back, the week, moving between weeks, then its line', (dir) => {
     const { html } = screens.find((s) => s.dir === dir);
     const [head] = elements(html, /<div class="kv-card kv-surface week-head">/g);
     expect(head).toBeDefined();
@@ -245,6 +245,19 @@ test.each(['kvellRoomWeek', 'kvellTeacherWeek'])('SHOW-186 %s holds its head in 
     );
     // Nothing of the week's moving is left outside the card.
     expect(html.replace(head.body, '').includes('data-nav=')).toBe(false);
+});
+
+test('TEACH-663 SHOW-186 kvellTeacherWeek moves between weeks in one place: Coverage\'s bar at 900px and wider, its own card narrower, each with the way back and Coverage\'s arrows', () => {
+    const { html } = screens.find((s) => s.dir === 'kvellTeacherWeek');
+    const [bar] = elements(html, /<c-kvell-heading lwc:if=\{head\} bar[^>]*>/g);
+    const [card] = elements(html, /<div lwc:else class="kv-card kv-surface week-bar">/g);
+    for (const head of [bar, card]) {
+        expect(['data-action="back"', 'data-nav="previous"', 'data-action="choose-date"', 'data-nav="next"', 'data-nav="today"', 'kv-button_step'].map((part) => [part, head.body.includes(part)]))
+            .toEqual(['data-action="back"', 'data-nav="previous"', 'data-action="choose-date"', 'data-nav="next"', 'data-nav="today"', 'kv-button_step'].map((part) => [part, true]));
+    }
+    // Nothing of the week's moving is left outside the two, and "This week" is gone (D214, D216).
+    expect(html.replace(bar.body, '').replace(card.body, '').includes('data-nav=')).toBe(false);
+    expect(html.includes('data-nav="this"')).toBe(false);
 });
 
 /** A handler's body with the bodies of the methods it calls on `this`, one step down. */

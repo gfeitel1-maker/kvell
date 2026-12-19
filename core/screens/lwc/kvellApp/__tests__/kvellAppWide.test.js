@@ -59,9 +59,12 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         go(el, 'room', { roomId: 'r-pre' });
         await flush();
         expect([q(el, '.page_wide > .page-head c-kvell-heading').heading, Boolean(q(el, '.page_wide c-kvell-room-week.page-main'))]).toEqual(['Pre-K', true]);
+        // D216 (TEACH-663): a teacher's week holds Coverage's bar itself, given the frame's heading; no right-column heading card.
         go(el, 'teacher', { teacherId: 't-ana' });
         await flush();
-        expect(q(el, '.page-head c-kvell-heading').heading).toBe('Ana Example');
+        const week = q(el, 'c-kvell-teacher-week.teacher-page');
+        const bar = week.shadowRoot.querySelector('c-kvell-heading');
+        expect([q(el, '.page-head'), bar.bar, bar.heading, week.head.teachers.length > 0]).toEqual([null, true, 'Ana Example', true]);
     });
 
     test('the heading card comes first in the page, before the middle, so its title, search, Undo and day links come first when tabbing and reading headings; on Today it is not inside Actions', async () => {

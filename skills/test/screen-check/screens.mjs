@@ -34,6 +34,9 @@ export const SCREENS = [
     { name: 'calendar', wide: `nav('Calendar'); await settle();` },
     { name: 'rooms', wide: `nav('Rooms'); await settle();` },
     { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();` },
+    // D216, TEACH-663, TEACH-664: a teacher's week on Coverage's bar, their card beside it.
+    { name: 'teacher-week', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();
+        clickText('c-kvell-teacher-card', /Open their week/); await settle(); blurAll();` },
     { name: 'time-off', wide: `nav('Time off'); await settle();` },
     { name: 'to-send', wide: `nav('To send'); await settle();` },
     // SETUP-170, SETUP-172: a new Kvell opens on the box; "Start by hand" leaves the four cards, the center's open.
