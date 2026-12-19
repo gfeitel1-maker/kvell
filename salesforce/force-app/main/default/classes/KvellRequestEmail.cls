@@ -16,7 +16,8 @@
  * then mail from anyone who isn't an admin is taken only from an address that matches exactly one active
  * teacher, at a location that takes teachers' mail, at most PER_TEACHER_PER_DAY a day; anything else is
  * dropped. Every such sender gets the same short reply, saved or not, so the reply never tells who works
- * there. Mail whose sending server can't be proven never reaches this class (the service's
+ * there; it comes only from the center's shared address (an organization-wide email address named "Kvell"),
+ * and with none, no reply is sent. Mail whose sending server can't be proven never reaches this class (the service's
  * authentication, ACCESS-49).
  *
  * The email service runs as the user its address names ("Context User" in Setup); the request is
@@ -171,10 +172,15 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
      */
     private static void thank(Messaging.InboundEmail email, String sender) {
         if (String.isBlank(sender) || automatic(email, sender)) return;
+        // Only from the center's shared address: never an admin's name or address to a stranger, and an org
+        // that set none up spends none of its day's emails on replies.
+        Id fromId = replyFrom();
+        if (fromId == null) return;
         replies++;
         try {
             Messaging.reserveSingleEmailCapacity(1);
             Messaging.SingleEmailMessage reply = new Messaging.SingleEmailMessage();
+            reply.setOrgWideEmailAddressId(fromId);
             reply.setToAddresses(new List<String>{ sender.trim() });
             String subject = email.subject == null ? '' : email.subject.normalizeSpace();
             reply.setSubject(String.isBlank(subject) ? 'Your time-off request' : 'Re: ' + subject);
@@ -188,6 +194,24 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
             System.debug(LoggingLevel.WARN, 'No reply sent: ' + e.getTypeName());
         }
     }
+
+    /**
+     * LEAVE-82: the shared address replies come from, an organization-wide email address named "Kvell"
+     * (salesforce/skills/deploy-to-org, step 4a), or null when there is none.
+     */
+    private static Id replyFrom() {
+        if (Test.isRunningTest()) return replyFromForTest;
+        List<OrgWideEmailAddress> found = [SELECT Id FROM OrgWideEmailAddress WHERE DisplayName = :REPLY_NAME WITH SYSTEM_MODE ORDER BY CreatedDate LIMIT 1];
+        return found.isEmpty() ? null : found[0].Id;
+    }
+
+    /** The name the shared address is given in Setup. */
+    @TestVisible
+    private static final String REPLY_NAME = 'Kvell';
+
+    /** For tests, which can't make an organization-wide address: the one replies come from, if any. */
+    @TestVisible
+    private static Id replyFromForTest;
 
     /** For tests: how many replies were sent (tried: whether the org may send email is its own setting). */
     @TestVisible

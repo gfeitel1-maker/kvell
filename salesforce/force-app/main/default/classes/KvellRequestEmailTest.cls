@@ -204,6 +204,8 @@ private class KvellRequestEmailTest {
     static void aTeachersOwnEmailBecomesANewRequestForThemAndEverySenderIsThankedAlike() {
         User admin = user(ADMIN_ADDRESS, true);
         teachersMail();
+        // The center's shared address (an organization-wide one, which a test can't make).
+        KvellRequestEmail.replyFromForTest = '0D2000000000001AAA';
         Kvell_Teacher__c ana = [SELECT Id, Center__c FROM Kvell_Teacher__c WHERE Name = 'Ana Example'];
         for (String sender : new List<String>{ 'Ana@Center.Example.invalid', 'old@center.example.invalid', 'shared@center.example.invalid', 'stranger@elsewhere.example.invalid' }) {
             Messaging.InboundEmailResult result = handle(admin, email(sender, 'Out Wednesday', 'I need Wednesday off, Dec 9.', null));
@@ -259,6 +261,10 @@ private class KvellRequestEmailTest {
         System.assertEquals(true, KvellRequestEmail.automatic(email('x', null, 'x', null), 'MAILER-DAEMON@elsewhere.example.invalid'), 'a bounce');
         System.assertEquals(false, KvellRequestEmail.automatic(email('x', null, 'x', null), 'ana@center.example.invalid'), 'a person');
         teachersMail();
+        handle(admin, email('ana@center.example.invalid', 'Out', 'Out Friday', null));
+        System.assertEquals(0, KvellRequestEmail.replies, 'with no shared address set up, no reply is sent');
+        System.assertEquals(1, requests().size(), 'the request is still saved');
+        KvellRequestEmail.replyFromForTest = '0D2000000000001AAA';
         handle(admin, away);
         System.assertEquals(0, KvellRequestEmail.replies, 'an automatic message is never answered');
     }

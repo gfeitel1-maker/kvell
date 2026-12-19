@@ -52,9 +52,20 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       yet.", D101).
    6. Refusals (mail from someone else, with no text, or too long) are answered by a reply from
       Salesforce, sent only if **Setup > Deliverability** has Access level **All email**.
+   7. Only if the center will let teachers email requests (Kvell's **Setup**, **The center**, "Teachers
+      may also email time-off requests here", LEAVE-82): give Kvell a shared address to reply from, so
+      no admin's own name or address reaches whoever wrote. Without one, Kvell saves teachers' mail
+      but sends no reply. In **Quick Find** type `Organization-Wide Addresses`, click it, then **Add**.
+      Fill in **Display Name** `Kvell` (exactly that), **Email Address** a shared mailbox the center
+      reads (such as its office address), and **Allow All Profiles to Use this From Address** (or at
+      least the Context User's profile). Click **Save**; Salesforce emails that mailbox a link, and
+      the address works only once someone clicks it. The list then shows its status as Verified.
    Check: an admin forwards an invented email ("Out tomorrow, sick") from the address on their
    Salesforce user; within a minute it shows on Time off under New, "Forwarded by email", with its
-   teacher and days read and marked unchecked. Mail is dropped without a reply when the sender's
+   teacher and days read and marked unchecked. With step 7 done and teachers' mail ticked, an invented
+   email from an active teacher's own address (as on their teacher record) shows under New, "Emailed by
+   a teacher", and its sender gets "Thanks. If this is a time-off request from a staff member, the office
+   will see it." from the shared address. Mail is dropped without a reply when the sender's
    own mail server can't prove it sent it (the service requires sender authentication).
 5. **Fill link keys, once.** The first deploy that adds the links' Unique Key field (DATA-8), and
    after loading the demo center (`salesforce/load-demo.mjs`, whose links arrive without keys), run
