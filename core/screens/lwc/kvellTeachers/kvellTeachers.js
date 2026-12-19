@@ -29,6 +29,11 @@ import { plain } from 'c/kvellSearch';
 export { kindLabel };
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const SHORT_DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+// TEACH-660 (D211): the card's open-and-close sections: their week open, Contact and Role closed; a new
+// teacher's Contact and Role open, since a new teacher has only those to fill in.
+const FOLDS = Object.freeze({ week: true, contact: false, role: false });
+const FOLDS_NEW = Object.freeze({ week: true, contact: true, role: true });
 // TEACH-61 (D163): admin is a fifth role.
 const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
@@ -86,8 +91,9 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  * and, when the role doesn't say it, whether they are qualified as lead (a separate thing, D74),
  * their contact details in the editor beside it; those with no
  * room on their usual schedule gathered as "Not placed in rooms", like the tray of the unplaced on
- * Melding's staff board. Choosing one shows them beside the list to change (the house pattern, D72),
- * with their usual schedule below: blocks by weekday, added, changed and removed.
+ * Melding's staff board. Choosing one shows their card beside the list to change (the house pattern, D72):
+ * their name and role, then their usual schedule (blocks by weekday, added, changed and removed; one row while
+ * every day is the same), then Contact and Role, each an open-and-close section (TEACH-660, TEACH-661, D211).
  *
  * Changes save themselves as the admin works (D108, SHOW-134, kvellAutosave): a teacher's field or a
  * block form's field, once finished (left, ticked or picked), is sent as the one change Save used to
@@ -135,7 +141,9 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  *   what update changes: the editors as kvellAutosave gives them back
  * @typedef {{ data: Records | undefined, today: DateText | undefined, realToday: DateText | undefined, from: DateText | '',
  *   query: string, chosenId: Id | null, session: Session, teacher: TeacherEditor | null, block: BlockEditor | null,
- *   copying: boolean, copyingWeek?: boolean, shownWeek?: number | null, removing: Asking | null, drop: Drop | null, justSaved: Fields | null | undefined, status: string }} State
+ *   copying: boolean, copyingWeek?: boolean, shownWeek?: number | null, removing: Asking | null, drop: Drop | null, justSaved: Fields | null | undefined, status: string,
+ *   folds: { week: boolean, contact: boolean, role: boolean }, byDay: boolean }} State
+ *   `folds`: which of the card's sections the admin has open (TEACH-660); `byDay`: their week shown day by day, not as one row (TEACH-661)
  * @typedef {{ key?: number, blockId?: Id, done?: string, failed?: string, closedFailed?: string, lands?: Fields }} Action
  *   what an action (Move…, Copy…, a drop, Remove, Copy the first day) was sent with (sendAction)
  * @typedef {Answered & { kind: 'teacher' | 'block', isNew: boolean, key: string, name: string, known: Set<Id> | null,
@@ -149,7 +157,7 @@ export default class KvellTeachers extends LightningElement {
     // `block` and `status` are read from it, set only through `update`.
     // today: the day the screen works from (a new school year's first day while one is prepared, TEACH-58); realToday: the center's.
     /** @type {State} */
-    state = { data: undefined, today: undefined, realToday: undefined, from: '', query: '', chosenId: null, session: NO_TEACHERS_SESSION, teacher: null, block: null, copying: false, removing: NOT_ASKING, drop: null, justSaved: null, status: '' };
+    state = { data: undefined, today: undefined, realToday: undefined, from: '', query: '', chosenId: null, session: NO_TEACHERS_SESSION, teacher: null, block: null, copying: false, removing: NOT_ASKING, drop: null, justSaved: null, status: '', folds: FOLDS, byDay: false };
     view = buildView(this.state);
     /** @type {RowDrag | null} */
     rowDrag = null; // a block row being dragged: { id, pointerId, x, y, dragging }
@@ -492,6 +500,7 @@ export default class KvellTeachers extends LightningElement {
         const teacher = this.wantedId && this.teachers().find((t) => t.id === this.wantedId);
         if (!teacher) return;
         this.wantedId = null;
+        this.state = { ...this.state, folds: FOLDS, byDay: false };
         this.openEditor(teacher.id, draftOf(teacher, this.state.today), '');
     }
 
@@ -600,12 +609,14 @@ export default class KvellTeachers extends LightningElement {
         const status = this.putAway();
         // Their editor's heading takes focus, which also brings it into view when it sits below the list.
         this.focusNext = '[data-editor-title]';
+        this.state = { ...this.state, folds: FOLDS, byDay: false };
         this.openEditor(teacher.id, draftOf(teacher, this.state.today), status);
     }
 
     addTeacher() {
         const status = this.putAway();
         const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', preferredChannel: '', active: true };
+        this.state = { ...this.state, folds: FOLDS_NEW, byDay: false };
         this.openEditor(null, draft, status);
         this.focusNext = '[data-field="name"]';
     }
@@ -879,8 +890,8 @@ export default class KvellTeachers extends LightningElement {
             this.update({ chosenId: null, teacher: null, block: null, status: '' });
             return;
         }
-        // Back on their row in the list (first in the page's order), or on the name when the search hides the row.
-        this.focusNext = `.kv-row[data-id="${draft.id}"], [data-field="name"]`;
+        // Back on their row in the list (first in the page's order), or on the card's heading when the search hides the row.
+        this.focusNext = `.kv-row[data-id="${draft.id}"], [data-editor-title]`;
         this.update({ teacher: cancel(/** @type {TeacherEditor} */ (this.state.teacher)), status: '' });
     }
 
@@ -919,6 +930,22 @@ export default class KvellTeachers extends LightningElement {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teacher', teacherId } }));
     }
 
+    /**
+     * TEACH-660 (D211): one of the card's sections (their week, Contact, Role) opened or closed.
+     * @param {{ currentTarget: { dataset: { fold: 'week' | 'contact' | 'role' } } }} event a section's heading (data-fold)
+     */
+    toggleFold(event) {
+        const { fold } = event.currentTarget.dataset;
+        const open = this.view.folds?.[fold]?.open;
+        this.update({ folds: { ...this.state.folds, [fold]: !open } });
+    }
+
+    /** TEACH-661: their week, shown as one row while every day is the same, shown day by day to change one. */
+    showByDay() {
+        this.focusNext = '.day[data-day] [data-action="change"], .day[data-day] [data-action="add-block"]';
+        this.update({ byDay: true });
+    }
+
     // ---------- the usual schedule ----------
 
     /**
@@ -928,6 +955,8 @@ export default class KvellTeachers extends LightningElement {
      * @param {string} status
      */
     openBlock(values, focus, status) {
+        // TEACH-661: a block opened shows their week day by day from then on, so where focus goes back stays drawn.
+        this.state = { ...this.state, byDay: true };
         const key = values.mode ? null : blockKey(this.state.chosenId, values);
         // What is kept under a block's key is its form's draft, kept (keptOf) (the cast).
         const held = key && /** @type {Kept | null | undefined} */ (kept(key));
@@ -1522,11 +1551,12 @@ export default class KvellTeachers extends LightningElement {
         const refused = /** @type {{ copy: { refused: string } }} */ (this.view.schedule).copy.refused;
         const note = this.finishAndKeepBlock();
         if (refused) {
-            this.update({ copying: false, block: null, status: [note, refused].filter(Boolean).join(' ') });
+            this.update({ copying: false, block: null, byDay: true, status: [note, refused].filter(Boolean).join(' ') });
             return;
         }
         this.focusNext = '[data-action="copy-yes"]';
-        this.update({ copying: true, block: null, status: note });
+        // TEACH-661: once copied every day may be the same; the week stays day by day, so Copy keeps its place for focus.
+        this.update({ copying: true, block: null, byDay: true, status: note });
     }
 
     cancelCopy() {
@@ -1742,6 +1772,7 @@ export function buildView(state) {
         editor: editorView(state, words, data?.center),
         activeHint: activeHint(state),
         schedule: draft?.id ? scheduleView(state, words, rooms, roomsById) : null,
+        folds: foldsView(state),
         status: state.status,
         // The shared side panel: beside the list when wide, a drawer over it below 1180px while one is chosen.
         panelClass: `side kv-panel${draft ? ' kv-panel-open' : ''}`,
@@ -1822,6 +1853,26 @@ function activeHint(state) {
 }
 
 /**
+ * TEACH-660 (D211): the card's three open-and-close sections, each the same: their week (open unless the
+ * admin closed it, and always while a block's form is open in it), Contact and Role (closed unless opened,
+ * open for a new teacher, and open while a field in them shows an error, so it is never hidden).
+ * @param {State} state
+ */
+function foldsView(state) {
+    const st = state.teacher;
+    if (!st) return null;
+    const isNew = !st.ed.draft.id;
+    const errors = /** @type {{ email?: string, mobile?: string, name?: string, role?: string }} */ (st.errors ?? {});
+    /** @type {(key: string, open: boolean) => { open: boolean, hidden: boolean, expanded: string }} */
+    const one = (key, open) => ({ open, hidden: !open, expanded: String(open) });
+    return {
+        week: one('week', state.folds.week || Boolean(state.block)),
+        contact: one('contact', state.folds.contact || isNew || Boolean(errors.email || errors.mobile)),
+        role: one('role', state.folds.role || isNew || Boolean(errors.name || errors.role))
+    };
+}
+
+/**
  * @param {State} state
  * @param {CenterWords} words
  * @param {Center | undefined} center
@@ -1837,10 +1888,9 @@ function editorView(state, words, center) {
     if (!ROLES.includes(draft.role)) roles.unshift({ key: 'other', value: draft.role, label: roleLabel(draft.role, words), selected: true });
     const title = draft.id ? draft.name.trim() || NO_NAME : `New ${word('teacher', words)}`;
     return {
-        // The panel names the chosen teacher, with the kind under it (D68: one panel header): an admin
-        // is "Admin"; everyone else, substitutes and floaters too, is a teacher (TEACH-63, D162).
+        // The card names the chosen teacher, with their role under it (D68: one panel header; TEACH-660, D211).
         title,
-        kind: draft.id ? Word(draft.role === 'admin' ? 'admin' : 'teacher', words) : '',
+        kind: draft.id ? roleLabel(draft.role, words) : '',
         closeLabel: `Close ${title}`,
         // "Not saved yet", Cancel, and Try again after a refusal: only while changes are held (SHOW-134).
         notSavedYet: held ? NOT_SAVED_YET : '',
@@ -1993,18 +2043,22 @@ function scheduleView(state, words, rooms, roomsById) {
             canAdd: !(block && !block.id && block.day === day)
         };
     });
+    // TEACH-661 (D211): every day the same, their week is one row ("Mon–Fri") with its rooms, hours, breaks and
+    // planning time, until the admin changes it day by day (byDay) or opens a block.
+    const same = sameWeek(sections, open, Boolean(state.byDay || block || drop));
+    const extra = [];
     // TEACH-56: blocks on chosen dates have no weekday: listed together after the week, only when there are any.
     const dated = mine.filter(onDates).sort((a, b) => String(datesOf(a).slice().sort()[0]).localeCompare(String(datesOf(b).slice().sort()[0])) || order(a, b)).map((b) => rowOf(b, 'On chosen dates'));
     if (dated.length) {
         const items = withForm(dated, false);
         // A day's drop note style, add label and unsaved mark are read only with a drop note or an Add, which
         // these never have (the casts, here and below).
-        sections.push(/** @type {typeof sections[number]} */ ({ key: 'day-dates', day: '', className: 'day day_dates', dropNote: '', name: 'On chosen dates', note: '', blocks: dated, items, hasItems: true, empty: '', canAdd: false }));
+        extra.push(/** @type {typeof sections[number]} */ ({ key: 'day-dates', day: '', className: 'day day_dates', dropNote: '', name: 'On chosen dates', note: '', blocks: dated, items, hasItems: true, empty: '', canAdd: false }));
     }
     const odd = mine.filter((b) => !onDates(b) && !isWeekday(weekdayNumber(b.weekday))).sort(order).map((b) => rowOf(b, 'Not on a weekday'));
     if (odd.length) {
         const items = withForm(odd, false);
-        sections.push(/** @type {typeof sections[number]} */ ({ key: 'day-odd', day: '', className: 'day', dropNote: '', name: 'Not on a weekday', note: 'These blocks need a day.', blocks: odd, items, hasItems: true, empty: '', canAdd: false }));
+        extra.push(/** @type {typeof sections[number]} */ ({ key: 'day-odd', day: '', className: 'day', dropNote: '', name: 'Not on a weekday', note: 'These blocks need a day.', blocks: odd, items, hasItems: true, empty: '', canAdd: false }));
     }
     // Copy the first day to the others: offered with why it can't be done yet, if it can't.
     // Its plan always names the first day and the others, whether refused or not (planCopyFirstDay) (the casts).
@@ -2012,7 +2066,8 @@ function scheduleView(state, words, rooms, roomsById) {
     const refused = ok ? '' : why;
     return {
         title: Word('usualSchedule', words),
-        sections,
+        same,
+        sections: [...(same ? [] : sections), ...extra],
         // With a block's draft its form is open (the cast).
         form: block ? { ...blockForm(block, errors, words, rooms, roomsById, data, open, today), ...heldView(/** @type {BlockEditor} */ (state.block)) } : null,
         // TEACH-68, TEACH-69: the week switch and "Copy week 2 to the other weeks", only with a cycle longer than a week.
@@ -2031,12 +2086,41 @@ function scheduleView(state, words, rooms, roomsById) {
         copy: {
             source,
             targets,
-            shown: targets.length > 0,
+            shown: targets.length > 0 && !same,
             label: `Copy ${DAY_NAMES[source]} to the other weekdays`,
             refused,
             asking: copying,
             question: `Copy ${DAY_NAMES[source]} to ${targets.map((d) => DAY_NAMES[d]).join(', ')}${week === null ? '' : ', in every week'}, starting ${today === state.realToday ? 'today' : monthDay(today)}? This replaces what's there.`
         }
+    };
+}
+
+/**
+ * TEACH-661 (D211): their week as one row when every day shown is an open day with the same blocks (the same
+ * rooms, hours, breaks and planning time, and the same notes): the days ("Mon–Fri", or "Mon, Wed, Fri" when
+ * not one run), then each block, and Change to show it day by day. Null when the days differ or hold nothing,
+ * when there is one day, or once the admin is working day by day.
+ * @param {{ day: string, blocks: { key: string, what: string, when: string, note: string, saved: boolean, unsaved: boolean }[], unsaved: boolean }[]} sections
+ * @param {number[]} open
+ * @param {boolean} byDay
+ */
+function sameWeek(sections, open, byDay) {
+    if (byDay || sections.length < 2 || !sections[0].blocks.length) return null;
+    /** @type {(s: typeof sections[number]) => string} */
+    const shape = (s) => s.blocks.map((r) => `${r.what}|${r.when}|${r.note}`).join('\n');
+    const first = sections[0];
+    const alike = sections.every((s) => open.includes(Number(s.day)) && !s.unsaved && !s.blocks.some((r) => r.saved || r.unsaved) && shape(s) === shape(first));
+    if (!alike) return null;
+    const days = sections.map((s) => Number(s.day));
+    const run = days.every((d, i) => i === 0 || d === days[i - 1] + 1);
+    const label = run ? `${SHORT_DAYS[days[0]]}–${SHORT_DAYS[days[days.length - 1]]}` : days.map((d) => SHORT_DAYS[d]).join(', ');
+    const spokenDays = run ? `${DAY_NAMES[days[0]]} to ${DAY_NAMES[days[days.length - 1]]}` : days.map((d) => DAY_NAMES[d]).join(', ');
+    const rows = first.blocks.map((r) => ({ key: `same-${r.key}`, what: r.what, when: r.when, note: r.note }));
+    return {
+        label,
+        spoken: spokenDays,
+        rows,
+        changeLabel: `Change ${spokenDays}, one day at a time`
     };
 }
 
