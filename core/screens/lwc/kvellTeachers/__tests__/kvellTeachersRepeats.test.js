@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { planChange, sameBlock, repeatWords } from 'c/kvellUsualSchedule';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, listen, changes, resetPage } from 'kvell-test/testSupport';
+import { flush, listen, changes, resetPage, withCard } from 'kvell-test/testSupport';
 
 // D154, D163: a usual block repeats every week or on chosen dates (TEACH-56, TEACH-62), and availability (TEACH-57). Every name is invented.
 function render(data) {
@@ -13,8 +13,8 @@ function render(data) {
     return el;
 }
 
-const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+const $ = (el, selector) => withCard(el).$(selector);
+const $$ = (el, selector) => withCard(el).$$(selector);
 const daySection = (el, day) => $(el, `.day[data-day="${day}"]`);
 const blocksOn = (el, day) => [...daySection(el, day).querySelectorAll('.block')].map((li) => [li.querySelector('.when').textContent, li.querySelector('.block-what').textContent, li.querySelector('.block-note')?.textContent ?? '']);
 const block = (id, teacherId, kind, weekday, start, end, extra = {}) => ({ id, teacherId, kind, weekday, start, end, ...extra });
@@ -25,7 +25,7 @@ async function choose(el, id) {
 }
 
 async function type(el, selector, value, root) {
-    const input = (root ?? el.shadowRoot).querySelector(selector);
+    const input = (root ? root.querySelector(selector) : withCard(el).$(selector));
     input.value = value;
     input.dispatchEvent(new CustomEvent('change'));
     if (input.tagName === 'SELECT') input.dispatchEvent(new CustomEvent('focusout'));

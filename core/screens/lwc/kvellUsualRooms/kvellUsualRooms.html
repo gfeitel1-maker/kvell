@@ -114,9 +114,12 @@
         </div>
         <div class="ghost-layer" lwc:dom="manual"></div>
 
-        <!-- ROOMS-710: a teacher's card, in place beside theirs (the one seam for D211's card). -->
-        <div lwc:if={peekOpen} class="peek-pop kv-popover" tabindex="-1" role="dialog" aria-label="Teacher's card" style={peekStyle} onkeydown={peekKey}>
-            <c-kvell-teacher-peek data={data} today={today} teacher-id={peekId} onnavigate={passNavigate} onclose={closePeek}></c-kvell-teacher-peek>
+        <!-- ROOMS-712 (D210, D211): the teacher's card, the same one Teachers shows, in place beside theirs, to change there.
+             Drawn with the board and shown while open, so it still answers a save sent before it closed. -->
+        <div class="peek-pop" role="dialog" aria-label={peekTitle} style={peekStyle} hidden={peekHidden}>
+            <p lwc:if={peekStatus} class="kv-status kv-label peek-status" role="status">{peekStatus}</p>
+            <c-kvell-teacher-card place="board" data={data} today={today} from={from} focus-back={peekBack}
+                oncardchange={peekChange} onsave={passCardSave} onnavigate={passNavigate}></c-kvell-teacher-card>
         </div>
     </section>
 </template>
