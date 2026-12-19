@@ -193,6 +193,12 @@ export default class KvellTeachers extends LightningElement {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('navigate', { detail: event.detail }));
     }
+
+    /** @param {CustomEvent<{ date: string }>} event the card's `needdata`: a day of its Week outside the records held (ACT-2) */
+    passNeedData(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('needdata', { detail: event.detail }));
+    }
 }
 
 // ---------- what the template shows ----------

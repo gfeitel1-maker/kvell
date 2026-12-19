@@ -64,7 +64,7 @@ const STEPS = [
   ['09-add-room', `clickText('c-kvell-rooms', /^Add room/)`],
   ['10-teachers', `nav('Teachers')`],
   ['11-teacher-editor', `clickText('c-kvell-teachers', /Avery Brookfield/)`],
-  ['12-teacher-week', `clickText('c-kvell-teacher-card', /Open their week/)`],
+  ['12-teacher-week', `clickText('c-kvell-teacher-card', /^Week$/); await wait(300); clickText('c-kvell-teacher-card', /Open their week/)`],
   ['13-time-off', `nav('Time off')`],
   ['14-leave-request', `clickText('c-kvell-leave', /Lane Brookfield/)`],
   ['15-leave-add', `clickText('c-kvell-leave', /^Add request/)`],
