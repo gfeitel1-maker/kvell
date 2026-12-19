@@ -246,6 +246,7 @@ describe('SETUP-186 R47 a day that takes no new time off', () => {
         expect(specialDayLine({ label: 'Inspection', closed: false, noNewTimeOff: true })).toBe('Inspection · No new time off');
         expect(specialDayLine({ label: 'Early', closed: false, closeTime: '13:00', noNewTimeOff: true })).toBe('Early · Closes at 1:00 PM; no new time off');
         expect(specialDayLine({ label: 'Snow', closed: true, noNewTimeOff: true })).toBe('Snow · Closed day');
+        expect(specialDayLine({ label: 'Painting', closed: true, noNewTimeOff: true }, undefined, ['Pre-K'])).toBe('Painting: Pre-K is closed; no new time off');
     });
 
     test('SETUP-186 open as usual without the tick is refused; a held day opens as it is, and unticking it sends false', async () => {

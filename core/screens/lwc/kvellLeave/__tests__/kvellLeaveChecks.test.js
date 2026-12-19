@@ -57,6 +57,9 @@ describe('R47 notes on a request still to decide', () => {
         await choose(el, 'rq-9');
         await setField(panel(el, 'request'), 'select[data-field="reason"]', 'Sick');
         expect(notes(el)).toEqual([['noNewTimeOff', 'No new time off on Thu, Dec 10.']]);
+        // Back to a planned reason, the notice note is back: the reason as the admin has it decides.
+        await setField(panel(el, 'request'), 'select[data-field="reason"]', 'Planned leave');
+        expect(notes(el).map(([k]) => k)).toEqual(['noNewTimeOff', 'notice']);
     });
 
     test('R47 LEAVE-80 every day closed is a note; a request with no notes, or one decided, shows none', async () => {
@@ -74,7 +77,8 @@ describe('R47 notes on a request still to decide', () => {
 
 describe('R47 the pieces', () => {
     test('R47 a reason is sick time by its words', () => {
-        expect(['Sick', 'Illness', 'Medical leave', 'unwell', 'Planned leave', 'Bilingual training', null, 3].map(isSickReason)).toEqual([true, true, true, true, false, false, false, false]);
+        expect(['Sick', 'Illness', 'Medical leave', 'unwell', 'Sick leave', 'Planned leave', 'Doctor appointment', 'Bilingual training', 'Skilled', null, 3].map(isSickReason))
+            .toEqual([true, true, true, true, true, false, false, false, false, false, false]);
     });
 
     test('R47 when a request came, on the center\'s clock; unknown when it has no time', () => {

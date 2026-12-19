@@ -122,7 +122,8 @@ export function closedLabel() {
  */
 export function specialDayWords(d, words, roomNames = []) {
     const said = hoursWords(d, words, roomNames);
-    if (!d.noNewTimeOff || d.closed) return said;
+    // A whole-center closed day takes no requests anyway; rooms closed still say it.
+    if (!d.noNewTimeOff || (d.closed && !roomNames.length)) return said;
     return said === 'Changes nothing' ? `No new ${word('timeOff', words)}` : `${said}; no new ${word('timeOff', words)}`;
 }
 

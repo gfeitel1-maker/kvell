@@ -26,7 +26,7 @@ import { clip } from 'c/kvellFieldErrors';
  * @typedef {{ label: string, closed: boolean, openTime: TimeText | null, closeTime: TimeText | null, roomIds: Id[], date?: DateText,
  *   repeatUntil?: DateText, skippedDates?: DateText[], fromCalendar?: string }} DayRecord a special day a row adds, as it is saved
  * @typedef {{ date?: DateText, repeatUntil?: DateText | null, skippedDates?: readonly DateText[], closed?: boolean, openTime?: TimeText | null,
- *   closeTime?: TimeText | null, label?: string, roomIds?: readonly Id[] }} DayFields what a special day's print is made of
+ *   closeTime?: TimeText | null, label?: string, roomIds?: readonly Id[], noNewTimeOff?: boolean }} DayFields what a special day's print is made of
  * @typedef {{ event: string, day: string, key: string }} Mark a day's mark, read back
  * @typedef {{ key: string, prints: Set<string>, days: SpecialDay[], label: string, dates: DateText[], edited: boolean, first: DateText }} Group
  *   the days that came from one event of a file
@@ -241,7 +241,7 @@ export function eventPrint(e, dates) {
  */
 export function dayPrint(d) {
     return fingerprint([d.date, d.repeatUntil ?? '', [...(d.skippedDates ?? [])].sort().join(','), d.closed ? 1 : 0, d.openTime ?? '', d.closeTime ?? '',
-        (d.label ?? '').trim(), [...(d.roomIds ?? [])].sort().join(',')].join('|'));
+        (d.label ?? '').trim(), [...(d.roomIds ?? [])].sort().join(','), ...(d.noNewTimeOff ? ['noNewTimeOff'] : [])].join('|'));
 }
 
 /**

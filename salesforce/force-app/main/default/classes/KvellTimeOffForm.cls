@@ -9,10 +9,11 @@
  * - Every field is checked here, whatever the page did (FORM-4). A filled hidden field or a form
  *   sent too fast is dropped silently (FORM-7, FORM-8); a limit per email and per day (FORM-9,
  *   FORM-10) bounds what spam can do.
- * - Only the inner Guarded class steps outside the guest's access, for four narrow jobs: check the
+ * - Only the inner Guarded class steps outside the guest's access, for five narrow jobs: check the
  *   location the link names, find its
- *   one active teacher with this email (an Id, never shown), count today's form requests, and save
- *   the checked request with its teacher (the guest can't see the teacher it links to).
+ *   one active teacher with this email (an Id, never shown), count today's form requests, say why the
+ *   dates are refused (FORM-23: closed days, no-new-time-off days, notice; never who works there), and
+ *   save the checked request with its teacher (the guest can't see the teacher it links to).
  */
 public with sharing class KvellTimeOffForm {
     @TestVisible private static final Integer MAX_EMAIL = 254;
@@ -33,11 +34,12 @@ public with sharing class KvellTimeOffForm {
     // Control characters other than tab and line breaks, which a note never needs.
     private static final Pattern CONTROL = Pattern.compile('[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]');
 
-    /** What the page is told: an outcome, and for "check" the fields to fix in plain words. */
     /** FORM-23 (R47): what the form says after a refusal, unless the center has its own words. */
     @TestVisible private static final String OFFICE = 'Please contact the office.';
     /** For tests: the time to count notice from, in place of now. */
     @TestVisible private static Datetime nowForTest;
+
+    /** What the page is told: an outcome, and for "check" the fields to fix in plain words. */
 
     public class Answer {
         @AuraEnabled public String outcome;
@@ -102,15 +104,6 @@ public with sharing class KvellTimeOffForm {
         Guarded guarded = new Guarded();
         Id here = guarded.location(location);
         if (here == null) return new Answer('closed');
-        // FORM-23 (R47): refused only on facts about the dates; saved nowhere, so no limit counts it.
-        String refusal = guarded.refusal(here, kindValue == 'Sick', first, last == null ? first : last, startAt);
-        if (refusal != null) {
-            Answer refused = new Answer('refused');
-            refused.message = refusal;
-            return refused;
-        }
-        if (guarded.formRequestsToday(here, null) >= PER_CENTER_PER_DAY) return new Answer('full');
-        if (guarded.formRequestsToday(here, address) >= PER_EMAIL_PER_DAY) return new Answer('tooMany');
 
         Kvell_Request__c request = new Kvell_Request__c(
             Source__c = 'Form', Status__c = 'New', From__c = address, Kind__c = kindValue,
@@ -126,6 +119,16 @@ public with sharing class KvellTimeOffForm {
         } catch (NoAccessException e) {
             return new Answer('closed');
         }
+        // FORM-23 (R47): refused only on facts about the dates, and only once the form is turned on (above), so a
+        // site not set up says nothing of the center. Saved nowhere, so no limit counts it.
+        String refusal = guarded.refusal(here, kindValue == 'Sick', first, last == null ? first : last, startAt);
+        if (refusal != null) {
+            Answer refused = new Answer('refused');
+            refused.message = refusal;
+            return refused;
+        }
+        if (guarded.formRequestsToday(here, null) >= PER_CENTER_PER_DAY) return new Answer('full');
+        if (guarded.formRequestsToday(here, address) >= PER_EMAIL_PER_DAY) return new Answer('tooMany');
         request.Center__c = here;
         // FORM-6: linked only to the location's one active teacher with this address; otherwise saved unmatched.
         request.Teacher__c = guarded.activeTeacher(here, address);

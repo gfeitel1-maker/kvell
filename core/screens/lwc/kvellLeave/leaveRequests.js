@@ -4,7 +4,7 @@
 /** @import { RequestDraft } from 'c/kvellAcceptPlan' */
 /** @import { Editor } from 'c/kvellAutosave' */
 import { openWeekdays, activeOn, requestChecks } from 'c/kvellRules';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, aWord } from 'c/kvellWords';
 import { readRequest, requestReason, isSickReason } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';
 import { isDate } from 'c/kvellDateTime';
@@ -157,12 +157,13 @@ export function sentClock(r, timeZone) {
  */
 export function requestNotes(r, d, ctx) {
     if (!ctx.data || !d.startDate) return [];
-    const sick = isSickReason(d.reason) || isSickReason(r.reason ?? r.kind);
+    // The reason as the admin has it; the request's own only while none is chosen.
+    const sick = isSickReason(d.reason || (r.reason ?? r.kind));
     const asked = { teacherId: d.teacherId || null, startDate: d.startDate, endDate: d.endDate || null, start: d.start || null, end: d.end || null, sick };
     const rooms = ctx.data.rooms ?? [];
     const words = ctx.words;
     return requestChecks(ctx.data, asked, sentClock(r, ctx.timeZone)).map((c) => {
-        if (c.check === 'closed') return { key: c.check, text: `Every day it asks for is a ${word('closedDay', words)}.` };
+        if (c.check === 'closed') return { key: c.check, text: `Every day it asks for is ${aWord('closedDay', words)}.` };
         if (c.check === 'noNewTimeOff') return { key: c.check, text: `No new ${word('timeOff', words)} on ${listed((c.dates ?? []).map((/** @type {DateText} */ x) => shortDate(x)))}.` };
         if (c.check === 'notice') {
             const needs = Number(ctx.data?.center?.noticeHours);
