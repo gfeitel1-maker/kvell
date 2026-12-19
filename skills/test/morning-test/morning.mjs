@@ -20,6 +20,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startEngine } from '../../../core/screens/lwc/kvellEngine/kvellEngine.js';
 import { exampleCenter } from '../../../core/preview/centers/index.js';
+import { LOCATIONS_KEY, exampleLocations } from '../../../core/preview/centers/locations.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 // The coverage rules themselves: the build every part ships (core/screens/staticresources/kvellRules.resource).
@@ -144,6 +145,10 @@ function sickTeacher(data) {
         if (!best || added > best.added || (added === best.added && teacher.name < best.name)) best = { id: teacher.id, name: teacher.name, added };
     }
     return best;
+}
+/** The records the preview opens on: for the three locations, the first location's, as core/preview/app.js does. */
+function openingData(center) {
+    return center === LOCATIONS_KEY ? exampleLocations(DAY)[0].data : exampleCenter(center);
 }
 async function appData() { return JSON.parse(await js(`return JSON.stringify(deep(document,'c-kvell-app')[0].data)`)); }
 
@@ -395,7 +400,7 @@ async function printPlan() {
 async function morning(center) {
     run = newRun(center); run.covers = []; run.messages = 0;
     mkdirSync(join(out, center), { recursive: true });
-    const start = exampleCenter(center);
+    const start = openingData(center);
     run.shortBefore = roomsUnder(start);
     run.sick = sickTeacher(start);
     if (!run.sick) { run.error = 'no teacher works in a room today'; return run; }
