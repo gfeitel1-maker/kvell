@@ -36,8 +36,9 @@ afterEach(() => {
     delete window.matchMedia;
 });
 
-describe('SHOW-740 SHOW-143 wider than 900px every screen but Today opens under one top bar, Coverage\'s (D218)', () => {
+describe('SHOW-740 SHOW-143 wider than 900px every screen, This week too, opens under one top bar, Coverage\'s (D218)', () => {
     const SCREENS = [
+        ['home', 'This week'],
         ['day', 'Coverage'],
         ['calendar', 'Calendar'],
         ['rooms', 'Rooms'],
@@ -47,10 +48,10 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen but Today opens under 
         ['setup', 'Setup']
     ];
 
-    test('SHOW-740 each screen, and a room\'s and a teacher\'s week, has the one bar with its title and the search; Today keeps its heading card', async () => {
+    test('SHOW-740 each screen, and a room\'s and a teacher\'s week, has the one bar with its title and the search', async () => {
         const el = await render();
         await flush();
-        expect([q(el, '.toolbar'), q(el, '.app').className, q(el, '.screen-head'), Boolean(q(el, 'c-kvell-home c-kvell-heading'))]).toEqual([null, 'app app_wide', null, true]);
+        expect([q(el, '.toolbar'), q(el, '.app').className]).toEqual([null, 'app app_wide']);
         for (const [screen, title] of SCREENS) {
             go(el, screen);
             await flush();
@@ -260,17 +261,59 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen but Today opens under 
         await flush();
         narrow.listeners.forEach((fn) => fn({ matches: true }));
         await flush();
-        expect([Boolean(q(el, '.toolbar')), q(el, 'c-kvell-heading'), q(el, '.title').textContent]).toEqual([true, null, 'Today']);
+        expect([Boolean(q(el, '.toolbar')), q(el, 'c-kvell-heading'), q(el, '.title').textContent]).toEqual([true, null, 'This week']);
         el.remove();
         expect(narrow.removeEventListener).toHaveBeenCalled();
     });
 
-    test('SHOW-630 SHOW-740 on Today the heading card heads the page, holding no glance: Today\'s own pictures and counts say the day', async () => {
+    test('SHOW-630 SHOW-740 This week is under the top bar, holding no glance: its own pictures and counts say the day', async () => {
         const el = await render();
         await flush();
-        const head = q(el, 'c-kvell-heading');
-        expect([head.heading, head.shadowRoot.querySelector('ul'), q(el, 'c-kvell-home').framed]).toEqual(['Today', null, true]);
+        const head = q(el, '.screen-head c-kvell-heading');
+        expect([head.bar, head.heading, head.shadowRoot.querySelector('ul'), q(el, 'c-kvell-home').shadowRoot.querySelector('slot')]).toEqual([true, 'This week', null, null]);
         expect(q(el, 'c-kvell-home').shadowRoot.querySelectorAll('[data-count]')).toHaveLength(3);
+    });
+
+    test('SHOW-641 SHOW-646 D214 This week moves by the top bar\'s arrows; Today goes back to the start day\'s week, the start day chosen, focus on the dates', async () => {
+        const el = await render();
+        await flush();
+        await flush();
+        const home = q(el, 'c-kvell-home').shadowRoot;
+        const chosen = () => home.querySelector('button.day[aria-current="true"]')?.dataset.date ?? null;
+        const shown = () => q(el, '.screen-head .date-shown').textContent;
+        expect([shown(), q(el, '[data-nav="today"]'), q(el, '[data-nav="previous"]').getAttribute('aria-label'), q(el, '.screen-head .date-nav').getAttribute('aria-label'), chosen()])
+            .toEqual(['Dec 7 to 13, 2026', null, 'Previous week', 'Choose a week', '2026-12-07']);
+        q(el, '[data-nav="next"]').click();
+        await flush();
+        await flush();
+        const today = q(el, '[data-nav="today"]');
+        expect([shown(), today.textContent, today.className, today.getAttribute('aria-label')]).toEqual(['Dec 14 to 20, 2026', 'Today', 'kv-button kv-button_secondary kv-focus today', "Back to today's week"]);
+        // Another day of this week chosen, then away again: Today brings back the start day, not the day chosen.
+        q(el, '[data-nav="previous"]').click();
+        await flush();
+        await flush();
+        home.querySelector('button.day[data-date="2026-12-09"]').click();
+        await flush();
+        q(el, '[data-nav="previous"]').click();
+        await flush();
+        await flush();
+        expect(shown()).toBe('Nov 30 to Dec 6, 2026');
+        q(el, '[data-nav="today"]').click();
+        await flush();
+        await flush();
+        expect([shown(), q(el, '[data-nav="today"]'), chosen(), el.shadowRoot.activeElement]).toEqual(['Dec 7 to 13, 2026', null, '2026-12-07', q(el, '.screen-head .date-shown')]);
+    });
+
+    test('SHOW-645 the start page is named This week in the list of screens and its heading, the word written once', async () => {
+        const el = await render();
+        await flush();
+        const { START_PAGE, SCREENS } = require('../screens');
+        const item = q(el, 'c-kvell-nav').shadowRoot.querySelector('button[data-screen="home"]');
+        expect([START_PAGE, SCREENS.find((x) => x.key === 'home').label, q(el, 'c-kvell-heading').heading, item.textContent.trim()]).toEqual(['This week', 'This week', 'This week', 'This week']);
+        // Written once: no other screen file says the old or new name as a label.
+        const fs = require('fs');
+        const code = fs.readFileSync(require('path').join(__dirname, '..', 'kvellApp.js'), 'utf8');
+        expect(code).not.toMatch(/'This week'/);
     });
 
     test('SHOW-136 the heading card\'s location choice is the frame\'s', async () => {
@@ -381,8 +424,8 @@ function within(node, box) {
     return false;
 }
 
-describe('SHOW-633 a person\'s pop-up on Today is modal over the whole frame, as the room\'s pop-up is (D187)', () => {
-    test('while it is open Tab and Shift+Tab stay inside it: the list of screens, the heading card and the rest of Today are out of reach; closed, all of them are back', async () => {
+describe('SHOW-633 a person\'s pop-up on This week is modal over the whole frame, as the room\'s pop-up is (D187)', () => {
+    test('while it is open Tab and Shift+Tab stay inside it: the list of screens, the top bar and the rest of This week are out of reach; closed, all of them are back', async () => {
         // Ben is out the whole day: his pop-up holds the stand-in too, with its own buttons.
         const el = await render(busy({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null }] }));
         await flush();
@@ -395,11 +438,11 @@ describe('SHOW-633 a person\'s pop-up on Today is modal over the whole frame, as
         const reach = tabbable(el.shadowRoot);
         expect(reach.length).toBeGreaterThan(2);
         expect(reach.filter((n) => !within(n, pop)).map(said)).toEqual([]);
-        expect([q(el, '.side').inert, q(el, 'c-kvell-heading').inert, Boolean(home.inert), home.shadowRoot.querySelector('.tiles').inert]).toEqual([true, true, false, true]);
+        expect([q(el, '.side').inert, q(el, '.screen-head').inert, Boolean(home.inert), home.shadowRoot.querySelector('.tiles').inert]).toEqual([true, true, false, true]);
         pop.querySelector('[data-action="close"]').click();
         await flush();
         expect(tabbable(el.shadowRoot).map(said)).toEqual(before);
-        expect([q(el, '.side').inert, q(el, 'c-kvell-heading').inert, home.shadowRoot.querySelector('.tiles').inert]).toEqual([false, false, false]);
+        expect([q(el, '.side').inert, q(el, '.screen-head').inert, home.shadowRoot.querySelector('.tiles').inert]).toEqual([false, false, false]);
         // Their week, from the pop-up: the frame around it is back in reach.
         home.shadowRoot.querySelector('.who').click();
         await flush();
@@ -418,7 +461,7 @@ describe('SHOW-633 a person\'s pop-up on Today is modal over the whole frame, as
         await flush();
         await flush();
         expect([home.shadowRoot.querySelector('[data-panel="person"]') === null, q(el, '.side').inert]).toEqual([true, false]);
-        expect(q(el, 'c-kvell-heading').shadowRoot.activeElement?.textContent.trim()).toBe('Today');
+        expect(q(el, 'c-kvell-heading').shadowRoot.activeElement?.textContent.trim()).toBe('This week');
     });
 });
 

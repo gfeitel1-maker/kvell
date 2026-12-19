@@ -199,7 +199,7 @@ describe("SHOW-68 a phone's top bar keeps each screen's title whole", () => {
         return { title: node.data, split, oneLine, inBar: bar.scrollWidth <= bar.clientWidth };
     })`;
 
-    const TITLES = ['Today', 'Coverage', 'Calendar', 'Rooms', 'Teachers', 'Time off', 'To send', 'Setup'];
+    const TITLES = ['This week', 'Coverage', 'Calendar', 'Rooms', 'Teachers', 'Time off', 'To send', 'Setup'];
 
     test.each([320, 375])('SHOW-68 at %ipx each title stays whole, on one line with Menu', async (width) => {
         needChrome();

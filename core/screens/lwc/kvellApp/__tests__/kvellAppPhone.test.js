@@ -234,7 +234,7 @@ describe('Today\'s room pop-up on a phone', () => {
         await openSheet(el);
         const panel = q(el, 'c-kvell-room-popup');
         const dialog = panel.shadowRoot.querySelector('[role="dialog"]');
-        expect([q(el, '.title').textContent, dialog.getAttribute('aria-modal'), panel.shadowRoot.querySelector('.popup-title').textContent]).toEqual(['Today', 'true', 'Toddlers']);
+        expect([q(el, '.title').textContent, dialog.getAttribute('aria-modal'), panel.shadowRoot.querySelector('.popup-title').textContent]).toEqual(['This week', 'true', 'Toddlers']);
         expect([panel.request, panel.date, panel.shadowRoot.querySelector('.popup-sub').textContent]).toEqual([{ roomId: 'r-tod', start: '09:00', end: '11:00', fine: null }, MONDAY, '9:00 AM to 11:00 AM, 1 of 2 teachers']);
         expect([q(el, '.main').inert, q(el, '.side').inert]).toEqual([true, true]);
         // It fills the screen and closes with Close (SHOW-88), with the teachers' records for a substitute's phone (SHOW-206).
@@ -295,7 +295,7 @@ describe('Today\'s room pop-up on a phone', () => {
         expect(q(el, '[data-note="cover"]').textContent).toBe('');
     });
 
-    test('SHOW-70 only on a phone, and only for today: on a wide screen, or for another day, the room\'s pop-up opens over Coverage', async () => {
+    test('SHOW-70 SHOW-641 only on a phone, for whichever day This week shows: on a wide screen the room\'s pop-up opens over Coverage', async () => {
         mockWidth(false);
         const wide = await render();
         await flush();
@@ -307,7 +307,7 @@ describe('Today\'s room pop-up on a phone', () => {
         await flush();
         q(phone, 'c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY, roomId: 'r-tod', start: '09:00', end: '11:00' } }));
         await flush();
-        expect([q(phone, 'c-kvell-room-popup')?.sheet, q(phone, '.title').textContent]).toEqual([false, 'Coverage']);
+        expect([q(phone, 'c-kvell-room-popup')?.sheet, q(phone, '.title').textContent]).toEqual([true, 'This week']);
     });
 });
 

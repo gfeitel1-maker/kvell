@@ -2,14 +2,14 @@
 /** @import { Records, Id, DateText, TimeText, Hours, Stretch, DayPlan, PlannedPlace, Problem, Teacher, SpecialDay, UsualDay, Frozen } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
 /** @import { HeldDay } from 'c/coverageHeld' */
-import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, standInFor } from 'c/kvellRules';
+import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, standInFor, openWeekdays } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural } from 'c/kvellWords';
-import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort } from 'c/kvellGrid';
+import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
 import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
-import { isNew, oneTimeAbsenceText } from 'c/kvellAcceptPlan';
+import { isNew, oneTimeAbsenceText, datesText, timesText } from 'c/kvellAcceptPlan';
 
 /**
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -304,10 +304,6 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
     };
 }
 
-
-/** SHOW-635: how many school days ahead Today draws a bar for. */
-export const DAYS_AHEAD = 5;
-
 /**
  * Two letters for a name's square mark (SHOW-632): the first letters of its first and last words, or the
  * first two of a one-word name; "?" for no name (or "(no name)").
@@ -322,19 +318,32 @@ export function initialsOf(name) {
 }
 
 /**
- * Today as the short start place (D207, SHOW-630): pictures and numbers worked out from today's round-up
- * and the plans the rules give (heldDay), never coverage worked out here.
- *   counts  the three counts with where each goes (SHOW-634): rooms short (Coverage's own count, SHOW-112),
- *           new time-off requests (Time off's) and messages to send (To send's)
- *   out     who is out today, one square mark each, in name order (SHOW-632), with what their pop-up says
- *   groups  one square per room and special program running today, a row per age group as Coverage's
- *           board names its groups (SHOW-631): striped when short at any time from now to the day's end
- *   days    a bar per school day ahead, the next DAYS_AHEAD weekdays after today (SHOW-635)
- * `view` is roundUp's view for the same records and day; `now` is the center's clock ("09:30") or null
- * while it isn't known, when every room short at any time today is striped.
- * @param {{ data: Records, today: DateText, now?: string | null, view: ReturnType<typeof roundUp> }} asked
+ * D214, SHOW-640: the day This week and Coverage open on: today, or, when today is closed, the next day
+ * the center opens, found as Coverage's "Next open day" finds it (SHOW-108, R34). Today while its records
+ * aren't held or can't be planned, and when no day opens in the year ahead.
+ * @param {Records | null | undefined} data
+ * @param {DateText} today
+ * @returns {DateText}
  */
-export function startPlace({ data, today, now = null, view: asked }) {
+export function startDay(data, today) {
+    const plan = data && today ? heldDay(data, today).plan : null;
+    if (!plan || dayStatus(plan) !== 'closed') return today;
+    return nextOpenDay(/** @type {Records} */ (data), today) ?? today;
+}
+
+/**
+ * The start page's chosen day (D207, D214, SHOW-630): pictures and numbers worked out from that day's
+ * round-up and the plans the rules give (heldDay), never coverage worked out here.
+ *   counts  the three counts with where each goes (SHOW-634): rooms short that day (on today, Coverage's own
+ *           count, SHOW-112), new time-off requests (Time off's) and messages to send (To send's)
+ *   groups  one square per room and special program running that day, a row per age group as Coverage's
+ *           board names its groups (SHOW-631): striped when short at any time from now to the day's end
+ * `today` is the day shown and `view` roundUp's view for the same records and day; `from` is the real
+ * today (the day shown when not given), for the words; `now` is the center's clock ("09:30") or null while
+ * it isn't known or the day shown isn't today, when every room short at any time that day is striped.
+ * @param {{ data: Records, today: DateText, from?: DateText, now?: string | null, view: ReturnType<typeof roundUp> }} asked
+ */
+export function startPlace({ data, today, from = today, now = null, view: asked }) {
     const words = data.words;
     // With its records and today, the round-up is today's, never the empty view (the cast).
     const view = /** @type {Exclude<ReturnType<typeof roundUp>, ReturnType<typeof emptyView>>} */ (asked);
@@ -387,60 +396,124 @@ export function startPlace({ data, today, now = null, view: asked }) {
         else groups.push({ key, name: group, squares: [square] });
     }
 
-    // SHOW-632: who is out today: roundUp's out rows.
-    const outGroup = view.groups.find((g) => g.key === 'out');
-    const out = (outGroup?.rows ?? []).map((r) => ({
-        id: r.id,
-        // A row of someone out names them in its id ("out-t-ana").
-        teacherId: /** @type {Id} */ (r.id.slice('out-'.length)),
-        initials: initialsOf(r.title),
-        name: r.title,
-        detail: r.detail,
-        label: `${r.title}, ${word('absent', words)} ${r.detail}`,
-        standIn: r.standIn ?? null
-    }));
-
     // SHOW-634: the three counts, each the same number as beside its screen in the list (SHOW-112).
     const short = view.roomsShort;
     const programsOnly = status === 'programsOnly';
     const shortWords = programsOnly ? `${plural('program', words)} short` : `${short === 1 ? word('room', words) : plural('room', words)} short`;
     const toSend = view.drafts + view.failed;
     const counts = [
-        { key: 'short', number: String(short), words: shortWords, screen: 'day', go: 'Coverage', label: `${view.shortSaid} short today, open Coverage` },
+        { key: 'short', number: String(short), words: shortWords, screen: 'day', go: 'Coverage', label: `${view.shortSaid} short ${today === from ? 'today' : `on ${shortDate(today, from)}`}, open Coverage` },
         { key: 'leave', number: String(view.requestsWaiting), words: Word('timeOff', words).toLowerCase(), screen: 'leave', go: Word('timeOff', words), label: `${view.requestsWaiting} new ${word(view.requestsWaiting === 1 ? 'request' : 'requests', words)}, open ${Word('timeOff', words)}` },
         { key: 'tosend', number: String(toSend), words: 'to send', screen: 'tosend', go: 'To send', label: `${[`${view.drafts} to send`, view.failed && `${view.failed} failed`].filter(Boolean).join(', ')}, open To send` }
     ];
 
-    // SHOW-635: a bar per school day ahead (Monday to Friday), how many rooms are short that day as
-    // Coverage's week counts them (daySummary); a closed day says so, a day not held yet waits.
-    /** @type {DateText[]} */
-    const dates = [];
-    for (let date = addDays(today, 1); dates.length < DAYS_AHEAD; date = addDays(date, 1)) if (weekdayOf(date) <= 5) dates.push(date);
-    const ahead = dates.map((date) => {
+    return { open, groups, counts, noRooms: open && groups.length === 0 };
+}
+
+/**
+ * This week (D214, SHOW-641, SHOW-632): the week starting on Monday `week`, one day for each weekday the
+ * center opens (Monday to Friday unless it says otherwise; the day asked for too when it isn't one of them,
+ * a special program's day), each with its rooms short and who is out, as that day's round-up counts
+ * them; and who is out on any open day of it, one person each with every day they are out.
+ * The chosen day is `chosen` when it is in the week and not closed, else the first day of the week that
+ * isn't closed, else null (a week the center is closed throughout).
+ *   days    { date, name, short, out, closed, chosen, current (aria-current), today, className, label, facts }
+ *   out     { teacherId, initials, name, days: { date, when, detail, allDay }[], label }, in name order
+ *   label   the week's dates ("Dec 21 to 27, 2026"); from, to: its Monday and Sunday
+ * @param {{ data: Records, today: DateText, week: DateText, chosen?: DateText | null }} asked
+ */
+export function weekPlace({ data, today, week, chosen: asked = null }) {
+    const words = data.words;
+    const monday = addDays(week, 1 - weekdayOf(week));
+    const sunday = addDays(monday, 6);
+    const opens = openWeekdays(data.center);
+    const leadCheck = data.center?.leadRequired === true;
+    const dates = (opens.length ? opens : [1, 2, 3, 4, 5]).map((d) => addDays(monday, d - 1));
+    if (asked && asked >= monday && asked <= sunday && !dates.includes(asked)) dates.push(asked);
+    dates.sort();
+    // Closed only when its plan says so: a day still loading can be chosen, and says so.
+    /** @type {(date: DateText) => boolean} */
+    const closedOn = (date) => {
+        const plan = heldDay(data, date).plan;
+        return Boolean(plan) && dayStatus(/** @type {Plan} */ (plan)) === 'closed';
+    };
+    const chosen = asked && dates.includes(asked) && !closedOn(asked) ? asked : (dates.find((d) => !closedOn(d)) ?? null);
+    /** @type {Map<Id, { teacherId: Id, name: string, days: { date: DateText, when: string, detail: string, allDay: boolean }[] }>} */
+    const people = new Map();
+    const days = dates.map((date) => {
         const held = heldDay(data, date);
-        const dayPlan = held.plan;
-        const closed = Boolean(dayPlan) && dayStatus(/** @type {Plan} */ (dayPlan)) === 'closed';
-        const n = dayPlan && !closed ? daySummary(dayPlan).roomsUnder : null;
-        return { date, closed, n, held: held.status };
-    });
-    const most = Math.max(3, ...ahead.map((a) => a.n ?? 0));
-    const days = ahead.map((a) => {
-        const name = DAY_NAMES[weekdayOf(a.date)];
-        const when = shortDate(a.date, today);
-        const state = a.held === 'unworkable' ? 'Check hours' : a.held !== 'planned' ? 'Loading…' : a.closed ? 'Closed' : `${count(/** @type {number} */ (a.n), 'room', words)} short`;
+        const status = held.plan ? dayStatus(held.plan) : null;
+        const closed = status === 'closed';
+        const view = held.plan && !closed ? /** @type {Exclude<ReturnType<typeof roundUp>, ReturnType<typeof emptyView>>} */ (roundUp({ data, today: date })) : null;
+        const rows = view?.groups.find((g) => g.key === 'out')?.rows ?? [];
+        const when = shortDate(date, today);
+        for (const r of rows) {
+            // A row of someone out names them in its id ("out-t-ana").
+            const teacherId = /** @type {Id} */ (r.id.slice('out-'.length));
+            const person = people.get(teacherId) ?? { teacherId, name: r.title, days: [] };
+            person.days.push({ date, when, detail: r.detail, allDay: Boolean(r.standIn) });
+            people.set(teacherId, person);
+        }
+        // Counted as Coverage's Week counts its days (SHOW-19): rooms under, then any with no lead.
+        const counts = view && held.plan ? dayCounts(/** @type {Plan} */ (held.plan), leadCheck) : null;
+        const short = counts ? counts.roomsUnder : null;
+        const facts = held.status === 'unworkable' ? [UNWORKABLE_SHORT] : !held.plan ? ['Loading…'] : closed ? [Word('closedDay', words)] : [
+            ...roomFacts(/** @type {Counts} */ (counts), words, true),
+            `${rows.length} ${word('absent', words)}`
+        ];
+        const look = counts ? (markOf(counts, '').trim() || 'kv-mark-ok') : '';
+        const isChosen = date === chosen;
         return {
-            date: a.date,
-            name,
-            number: a.n === null ? '' : String(a.n),
-            closed: a.closed,
-            barStyle: `height:${a.n ? Math.max(8, Math.round((a.n / most) * 100)) : 0}%`,
-            barClass: `bar${a.n ? ' bar_short' : ''}`,
-            label: `${when}: ${state}, open Coverage`,
-            note: a.n === null ? (a.closed ? 'Closed' : a.held === 'unworkable' ? '?' : '…') : ''
+            date,
+            name: when,
+            short: short ?? 0,
+            out: rows.length,
+            closed,
+            chosen: isChosen,
+            current: String(isChosen),
+            today: date === today,
+            // A closed day can't be chosen, so it is no button: the sunken well's closed mark (D63).
+            className: closed ? 'day kv-mark-closed' : `day kv-target kv-focus${isChosen ? ' kv-selected' : ''}`,
+            // Its rooms short beside the board's own mark, striped when any is (D62), as each room's square is.
+            facts: facts.map((text, i) => ({ key: `f${i}`, text, mark: i === 0 && look ? `day-look ${look}` : '' })),
+            label: `${when}${date === today ? ', today' : ''}: ${facts.join(', ')}`
         };
     });
+    const out = [...people.values()]
+        .sort((a, b) => compareNames(a.name, b.name))
+        .map((p) => ({
+            ...p,
+            id: `out-${p.teacherId}`,
+            initials: initialsOf(p.name),
+            label: `${p.name}, ${word('absent', words)} ${p.days.map((d) => `${d.when}: ${d.detail}`).join('; ')}`
+        }));
+    return { days, out, chosen, hasOut: out.length > 0, label: weekLabel(monday, sunday), from: monday, to: sunday };
+}
 
-    return { open, groups, out, counts, days, hasOut: out.length > 0, noRooms: open && groups.length === 0 };
+/** D214, SHOW-643: how many waiting requests This week lists before "N more in Time off". */
+export const REQUESTS_SHOWN = 5;
+
+/**
+ * D214, SHOW-643: the time-off requests still waiting (D65: new, or with a status Kvell doesn't know, as
+ * Time off's New list and its count have them), undated first, then by first day, as Time off lists
+ * them: who, which dates and whether for the whole day or some hours; never the message or the reason
+ * (D25). At most REQUESTS_SHOWN, with how many more.
+ * @param {Records} data
+ */
+export function waitingRequests(data) {
+    const words = data.words;
+    const names = new Map((data.teachers ?? []).map((t) => [t.id, t.name?.trim() || NO_NAME]));
+    const all = (data.requests ?? [])
+        .filter(isNew)
+        .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
+        .map((r) => {
+            const who = r.teacherId ? names.get(r.teacherId) ?? NO_NAME : r.from?.trim() ? `${r.from.trim()} (no ${word('teacher', words)} matched)` : `No ${word('teacher', words)} matched`;
+            const when = datesText(r.startDate, r.endDate);
+            const kind = timesText(r.start, r.end);
+            return { id: r.id, who, when, kind, label: `${who}, ${when}, ${kind.charAt(0).toLowerCase()}${kind.slice(1)}, open in ${Word('timeOff', words)}` };
+        });
+    const more = Math.max(0, all.length - REQUESTS_SHOWN);
+    return { rows: all.slice(0, REQUESTS_SHOWN), more, moreText: more ? `${more} more in ${Word('timeOff', words)}` : '' };
 }
 
 /**
@@ -546,15 +619,8 @@ function calendarOf(data, today, dayOf, weeks, months, leadCheck) {
     const sunday = addDays(monday, 6);
     // A day's counts, with no lead left out while the lead check is off (D74, SHOW-91).
     // SHOW-131: the special programs among them, so a day's words count rooms and programs apart.
-    /** @type {(plan: Plan, has: (r: Frozen<PlannedPlace>) => boolean) => number} */
-    const programs = (plan, has) => plan.rooms.filter((r) => r.kind === 'program' && has(r)).length;
     /** @type {Counter} */
-    const counted = (plan) => ({
-        ...daySummary(plan),
-        ...(leadCheck ? {} : { roomsNoLead: 0 }),
-        programsUnder: programs(plan, (r) => r.under.length > 0),
-        programsUnknown: programs(plan, (r) => r.required.some((q) => q.need === null))
-    });
+    const counted = (plan) => dayCounts(plan, leadCheck);
     const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, dayOf(date), specials.get(date), today, words, counted));
     const month = monthAfter(today, months);
     const first = `${month}-01`;
@@ -574,6 +640,25 @@ function calendarOf(data, today, dayOf, weeks, months, leadCheck) {
             weekdays: DAY_NAMES.slice(1).map((d) => ({ key: d, name: d })),
             days
         }
+    };
+}
+
+/**
+ * A day's counts as Coverage's Week and Month count them, and This week's days too (SHOW-19, SHOW-641):
+ * with no lead left out while the lead check is off (D74, SHOW-91), and the special programs among them
+ * (SHOW-131), so a day's words count rooms and programs apart.
+ * @param {Plan} plan
+ * @param {boolean} leadCheck
+ * @returns {Counts}
+ */
+function dayCounts(plan, leadCheck) {
+    /** @type {(has: (r: Frozen<PlannedPlace>) => boolean) => number} */
+    const programs = (has) => plan.rooms.filter((r) => r.kind === 'program' && has(r)).length;
+    return {
+        ...daySummary(plan),
+        ...(leadCheck ? {} : { roomsNoLead: 0 }),
+        programsUnder: programs((r) => r.under.length > 0),
+        programsUnknown: programs((r) => r.required.some((q) => q.need === null))
     };
 }
 

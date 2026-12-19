@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { addDays } from 'kvell-test/testRules';
-import { smallCenter, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { smallCenter, leadCenter, MONDAY, TUESDAY, NEXT_MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage, placeIn } from 'kvell-test/testSupport';
 import { testHost } from 'kvell-test/testHost';
 
@@ -319,7 +319,8 @@ describe('Kvell app shell, home', () => {
         const home = el.shadowRoot.querySelector('c-kvell-home');
         expect([Boolean(home), view(el), home.today]).toEqual([true, null, MONDAY]);
         expect(el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.current).key).toBe('home');
-        expect(nav(el, 'next')).toBeNull();
+        // Its arrows are its own week's (SHOW-646), not Coverage's days.
+        expect(nav(el, 'next').getAttribute('aria-label')).toBe('Next week');
         go(el, 'day');
         await flush();
         expect([el.shadowRoot.querySelector('c-kvell-home'), view(el).plan.date]).toEqual([null, MONDAY]);
@@ -329,7 +330,7 @@ describe('Kvell app shell, home', () => {
         expect(css).toMatch(/@media \(max-width: 599\.98px\) \{[\s\S]*?\.cards \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
     });
 
-    test('SHOW-16 after midnight, Coverage from the home opens the new today; a day chosen on Coverage stays', async () => {
+    test('SHOW-16 SHOW-640 after midnight, Coverage from the home opens the new today, or the next open day when it is closed; a day chosen on Coverage stays', async () => {
         const el = await render();
         await flush();
         el.today = TUESDAY;
@@ -364,9 +365,13 @@ describe('Kvell app shell, home', () => {
         expect(view(el).plan.date).toBe('2026-12-11');
         go(el, 'home');
         go(el, 'day');
+        el.today = '2026-12-10';
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-10');
+        // SHOW-640: a new today that is closed (a Sunday) moves Coverage to the next open day instead.
         el.today = '2026-12-13';
         await flush();
-        expect(view(el).plan.date).toBe('2026-12-13');
+        expect(view(el).plan.date).toBe('2026-12-14');
     });
 
     test('SHOW-631 choosing a short room\'s square on Today opens its pop-up on Coverage at its gap; choosing a day opens that day', async () => {
@@ -438,7 +443,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         go(el, 'home');
         await flush();
-        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Mon, Dec 7, 2026');
+        expect(el.shadowRoot.querySelector('.view-bar .date-shown').textContent).toBe('Dec 7 to 13, 2026');
         expect(needed.mock.calls.map((c) => c[0].detail)).toEqual([{ date: TUESDAY }]);
         expect(el.shadowRoot.querySelector('c-kvell-home').today).toBe(MONDAY);
         go(el, 'day');
@@ -573,10 +578,10 @@ describe('Kvell app shell, home', () => {
             .toEqual([true, 'The import is still saving. Choosing Time off again will stop it partway.', 'status']);
         go(el, 'home');
         await flush();
-        expect(note().textContent).toBe('The import is still saving. Choosing Today again will stop it partway.');
+        expect(note().textContent).toBe('The import is still saving. Choosing This week again will stop it partway.');
         go(el, 'home');
         await flush();
-        expect([q(el, 'c-kvell-setup'), q(el, '.title').textContent, note().textContent]).toEqual([null, 'Today', '']);
+        expect([q(el, 'c-kvell-setup'), q(el, '.title').textContent, note().textContent]).toEqual([null, 'This week', '']);
     });
 
     test('SHOW-740 TEACH-663 the way back from a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {
@@ -886,6 +891,48 @@ describe('Kvell app shell, home', () => {
         const words = await render({ ...data, words: { absence: 'leave' } });
         await flush();
         expect(words.shadowRoot.querySelector('.toolbar c-kvell-search').absence).toBe('Record leave');
+    });
+
+    test('SHOW-640 on a closed today the Coverage count in the list of screens is the next open day\'s, the day Coverage opens on', async () => {
+        const el = createElement('c-kvell-app', { is: KvellApp });
+        el.data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: NEXT_MONDAY, start: '07:00', end: '18:00' }] });
+        el.today = '2026-12-12'; // a Saturday
+        document.body.appendChild(el);
+        await flush();
+        const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
+        const rooms = Number(home.querySelector('[data-count="short"] .num').textContent);
+        const item = el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === 'day');
+        expect(rooms).toBeGreaterThan(0);
+        expect([item.badge, item.badgeWords]).toEqual([String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover on Mon, Dec 14`]);
+    });
+
+    test('SHOW-640 on a closed today the search\'s Record absence, Time off\'s own Record absence and Coverage open on the next open day; the arrows still go back', async () => {
+        const el = createElement('c-kvell-app', { is: KvellApp });
+        el.data = smallCenter();
+        el.today = '2026-12-12'; // a Saturday
+        document.body.appendChild(el);
+        await flush();
+        const search = el.shadowRoot.querySelector('.toolbar c-kvell-search');
+        search.dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ben', action: 'absence' } }));
+        await flush();
+        await flush();
+        const leave = el.shadowRoot.querySelector('c-kvell-leave');
+        expect([leave.recordAbsence.date, leave.shadowRoot.querySelector('[data-panel="record"] [data-field="date"]').value]).toEqual([NEXT_MONDAY, NEXT_MONDAY]);
+        // Time off's own Record absence, a new one, the same.
+        go(el, 'leave');
+        await flush();
+        const plain = el.shadowRoot.querySelector('c-kvell-leave');
+        el.shadowRoot.querySelector('[data-bar="record"]').click();
+        await flush();
+        expect(plain.shadowRoot.querySelector('[data-panel="record"] [data-field="date"]').value).toBe(NEXT_MONDAY);
+        // Coverage opens on Monday, no Back mark there; its arrow goes back to the closed Saturday.
+        go(el, 'day');
+        await flush();
+        expect([view(el).plan.date, nav(el, 'today')]).toEqual([NEXT_MONDAY, null]);
+        nav(el, 'previous').click();
+        nav(el, 'previous').click();
+        await flush();
+        expect([view(el).plan.date, nav(el, 'today').getAttribute('aria-label')]).toEqual(['2026-12-12', 'Back to Mon, Dec 14']);
     });
 
     test('SHOW-24 moving to a screen focuses its title, from the list of screens as from inside another screen', async () => {
@@ -1363,7 +1410,8 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
 
     test('SHOW-41 a month on keeps the day of the month, or the month\'s last day, across years', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
-        Object.assign(el, { data: smallCenter(), today: '2027-01-31' });
+        // Open every day, so the 31st (a Sunday) is where Coverage opens (SHOW-640).
+        Object.assign(el, { data: smallCenter({ center: { ...smallCenter().center, openWeekdays: [1, 2, 3, 4, 5, 6, 7] } }), today: '2027-01-31' });
         document.body.appendChild(el);
         go(el, 'day');
         await flush();
@@ -1476,12 +1524,12 @@ describe('SETUP-180 MSG-60 the first setup takes Kvell\'s place until the center
     test('SETUP-180 a center partly marked under the old Mark done, with rooms, teachers and schedules, opens on Today, never the first setup', async () => {
         const el = await render({ ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', setupDone: ['center', 'rooms'] } }, { onToday: false });
         await flush();
-        expect([first(el), q(el, '.title').textContent]).toEqual([null, 'Today']);
+        expect([first(el), q(el, '.title').textContent]).toEqual([null, 'This week']);
     });
 });
 
 describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
-    test('the Day view says why in one sentence and offers the next open day, which Coverage moves to', async () => {
+    test('SHOW-640 the Day view says why in one sentence and offers the next open day, which Coverage moves to; a closed today opens on it', async () => {
         const data = smallCenter({ center: { ...smallCenter().center, openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: '2026-12-14', label: 'Staff training', closed: true }] } });
         const el = await renderDay(data);
         expect([view(el).closedText, view(el).nextOpenDay]).toEqual(['', null]);
@@ -1492,11 +1540,18 @@ describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
         view(el).dispatchEvent(new CustomEvent('opennextday', { detail: { date: view(el).nextOpenDay } }));
         await flush();
         expect([view(el).plan.date, view(el).closedText, el.shadowRoot.querySelector('[data-action="choose-date"]').textContent]).toEqual(['2026-12-15', '', 'Tue, Dec 15, 2026']);
-        // "Today" on today, with the closed special day's name.
+        // SHOW-640: today closed, Coverage's "today" is the next open day: on it there is no Back mark; from
+        // the closed today, an arrow back, the mark goes to that day and says so; "today" with the special day's name.
         el.today = '2026-12-14';
-        el.shadowRoot.querySelector('[data-nav="today"]').click();
         await flush();
-        expect([view(el).closedText, view(el).nextOpenDay]).toEqual(['Not open today. Staff training.', '2026-12-15']);
+        expect(el.shadowRoot.querySelector('[data-nav="today"]')).toBeNull();
+        nav(el, 'previous').click();
+        await flush();
+        const mark = el.shadowRoot.querySelector('[data-nav="today"]');
+        expect([view(el).plan.date, view(el).closedText, view(el).nextOpenDay, mark.getAttribute('aria-label'), mark.title]).toEqual(['2026-12-14', 'Not open today. Staff training.', '2026-12-15', 'Back to Tue, Dec 15', 'Back to Tue, Dec 15']);
+        mark.click();
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-15');
     });
 });
 

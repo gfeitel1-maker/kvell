@@ -73,6 +73,7 @@ import {
     recordFormView
 } from './leaveAbsences';
 import { activeOn } from 'c/kvellRules';
+import { startDay } from 'c/kvellRoundUp';
 
 /** Said while a pasted request saves; it goes once the request opens. */
 const ADDING = 'Adding the request…';
@@ -703,7 +704,8 @@ export default class KvellLeave extends LightningElement {
     }
 
     emptyForm() {
-        return emptyForm(this._today);
+        // SHOW-640: dated the start day: today, or the next open day when today is closed.
+        return emptyForm(this._today && startDay(this._data, this._today));
     }
 
     get hasData() {

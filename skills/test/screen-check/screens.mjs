@@ -7,9 +7,9 @@
 // SHOW-760: on a computer every one of Setup's tabs is in view, in the top bar or wrapped under it; one cut off or
 // scrolled out of sight fails the check (U15 lets only a phone scroll them sideways).
 const setupTabsInView = `if (innerWidth >= 1024) { const cut = [...sr('c-kvell-app').querySelectorAll('[role=tab][data-section]')].filter((t) => { const r = t.getBoundingClientRect(); const l = t.parentElement.getBoundingClientRect(); const hit = r.width >= 1 && t.getRootNode().elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !hit || !t.contains(hit) || r.left < Math.max(0, l.left) - 1 || r.right > Math.min(innerWidth, l.right) + 1; }); if (cut.length) throw new Error('Setup tabs out of view: ' + cut.map((t) => t.textContent.trim()).join(', ')); }`;
-// Kvell opens on Today (SHOW-638); Today is chosen again first, which changes nothing.
-const today = `nav('Today'); await settle();`;
-// Eden's "out today" mark opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
+// Kvell opens on This week (SHOW-638); it is chosen again first, which changes nothing.
+const today = `nav('This week'); await settle();`;
+// Eden's "absent this week" mark opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
 const eden = `${today} const r = sr('c-kvell-home'); [...r.querySelectorAll('button.who')].find((b) => b.getAttribute('aria-label').includes('Eden Cedarline')).click(); await settle();`;
 // Every group of the stand-in list opened: the longest it gets.
 const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;
