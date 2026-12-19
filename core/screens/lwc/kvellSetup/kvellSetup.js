@@ -128,7 +128,8 @@ function storedOf(section, data) {
             formWords: center.formWords ?? '',
             noteRoomOut: center.noteRoomOut === true,
             centerContact: center.centerContact ?? '',
-            tellTeacher: center.tellTeacher === true
+            tellTeacher: center.tellTeacher === true,
+            teachersEmail: center.teachersEmail === true
         };
     }
     if (section === 'words') return Object.fromEntries(Object.keys(DEFAULT_WORDS).map((k) => [k, data?.words?.[k] ?? '']));
@@ -173,7 +174,7 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  *   a section in the list
  * @typedef {{ name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string,
  *   kvellEmail: string, cycleWeeks?: string, noticeHours?: string, formWords?: string, noteRoomOut?: boolean,
- *   centerContact?: string, tellTeacher?: boolean }} CenterValues the center's
+ *   centerContact?: string, tellTeacher?: boolean, teachersEmail?: boolean }} CenterValues the center's
  *   draft (storedOf); cycleWeeks as its list holds it, noticeHours as typed (a draft kept from before one was asked has none: as saved)
  * @typedef {Record<string, string>} WordsValues the words' draft: each of Kvell's words (DEFAULT_WORDS) and the center's
  *   own, or '' (storedOf)
@@ -947,6 +948,20 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('center');
     }
 
+    /** SETUP-188: offered once Kvell has its own address, or while ticked (so it can always be unticked). */
+    get offerTeachersEmail() {
+        return Boolean(this.kvellEmailHint) || this.source?.center?.teachersEmail === true || this.centerDraft?.teachersEmail === true;
+    }
+
+    /**
+     * SETUP-188 (LEAVE-82): "Teachers may email requests to Kvell's address" ticked or not.
+     * @param {{ target: { checked: boolean } }} event
+     */
+    toggleTeachersEmail(event) {
+        this.typeIn('center', 'teachersEmail', event.target.checked);
+        this.finishSection('center');
+    }
+
     /** @param {{ target: { dataset: { day: string }, checked: boolean } }} event a weekday's tick (data-day) */
     toggleWeekday(event) {
         const day = Number(event.target.dataset.day);
@@ -1116,13 +1131,14 @@ export default class KvellSetup extends LightningElement {
         const centerContact = (d.centerContact ?? c0.centerContact ?? '').trim();
         if (centerContact.length > CONTACT_LENGTH) errors.centerContact = `Use ${CONTACT_LENGTH} characters or fewer.`;
         const tellTeacher = d.tellTeacher ?? c0.tellTeacher === true;
+        const teachersEmail = d.teachersEmail ?? c0.teachersEmail === true;
         if (hasErrors(errors)) return { errors, record: null };
         // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
         // SETUP-183: sent when changed, so a center that never chose keeps none (every week).
         const heldWeeks = cycleWeeks(this.source?.center);
         const weeks = d.cycleWeeks ? Number(d.cycleWeeks) : heldWeeks;
         /** @type {{ id?: Id, name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string | null, kvellEmail?: string, cycleWeeks?: number,
-         *   noticeHours?: number | null, formWords?: string | null, noteRoomOut?: boolean, centerContact?: string | null, tellTeacher?: boolean }} */
+         *   noticeHours?: number | null, formWords?: string | null, noteRoomOut?: boolean, centerContact?: string | null, tellTeacher?: boolean, teachersEmail?: boolean }} */
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
         if (weeks !== heldWeeks) record.cycleWeeks = weeks;
         // SETUP-185: each sent only when changed, so a center that never set them sends nothing for them.
@@ -1132,6 +1148,7 @@ export default class KvellSetup extends LightningElement {
         // SETUP-187: the same for the center's contact and telling the teacher.
         if (centerContact !== (c0.centerContact ?? '')) record.centerContact = centerContact || null;
         if (tellTeacher !== (c0.tellTeacher === true)) record.tellTeacher = tellTeacher;
+        if (teachersEmail !== (c0.teachersEmail === true)) record.teachersEmail = teachersEmail;
         // Sent when typed, or to clear one held; a center that never had one sends nothing for it.
         if (kvellEmail || this.source?.center?.kvellEmail) record.kvellEmail = kvellEmail;
         if (this.centerId) record.id = this.centerId;
@@ -1142,7 +1159,8 @@ export default class KvellSetup extends LightningElement {
             return (c.name ?? '') === name && c.openTime === d.openTime && c.closeTime === d.closeTime && c.timeZone === timeZone && (c.kvellEmail ?? '') === kvellEmail
                 && cycleWeeks(c) === weeks && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays)
                 && (c.noticeHours ?? null) === noticeHours && (c.formWords ?? '') === formWords && (c.noteRoomOut === true) === noteRoomOut
-                && (c.centerContact ?? '') === centerContact && (c.tellTeacher === true) === tellTeacher;
+                && (c.centerContact ?? '') === centerContact && (c.tellTeacher === true) === tellTeacher
+                && (c.teachersEmail === true) === teachersEmail;
         };
         return { errors: NO_ERRORS, record, matches };
     }

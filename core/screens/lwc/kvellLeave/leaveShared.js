@@ -5,7 +5,7 @@
 /** @import { Held } from 'c/kvellAutosave' */
 import { NO_NAME } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
-import { Word } from 'c/kvellWords';
+import { Word, aWord } from 'c/kvellWords';
 import { NOT_SAVED_YET, heldReason } from 'c/kvellAutosave';
 import { firstInError, summaryWords } from 'c/kvellFieldErrors';
 import { activeOn } from 'c/kvellRules';
@@ -31,7 +31,7 @@ export const STATUSES = [
  * @type {(source: string | null | undefined, words?: CenterWords) => string}
  */
 // Looked up by name: a source not listed (or none) gives undefined, so 'Pasted'.
-export const sourceLabel = (source, words) => /** @type {Record<string, string>} */ ({ email: 'Forwarded by email', paste: 'Pasted', upload: 'From a file', form: `${Word('teacher', words)} form` })[/** @type {string} */ (source)] ?? 'Pasted';
+export const sourceLabel = (source, words) => /** @type {Record<string, string>} */ ({ email: 'Forwarded by email', paste: 'Pasted', upload: 'From a file', form: `${Word('teacher', words)} form`, teacherEmail: `Emailed by ${aWord('teacher', words)}` })[/** @type {string} */ (source)] ?? 'Pasted';
 /** @type {(key: string | null | undefined) => string} */
 export const statusLabel = (key) => STATUSES.find((s) => s.key === key)?.label ?? 'New';
 
