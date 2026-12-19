@@ -23,8 +23,8 @@ export const SCREENS = [
     // Weeks ticks open, and a meeting in week 2 only with its Weeks ticks.
     { name: 'coverage-day-cycle', center: 'cycle', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
     { name: 'teachers-cycle', center: 'cycle', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Nico Pebblegate/); await settle();
-        sr('c-kvell-teachers').querySelector('[data-action=by-day]').click(); await settle();
-        sr('c-kvell-teachers').querySelector('[data-action=change][data-id=ub-0071]').click(); await settle(); blurAll();` },
+        sr('c-kvell-teacher-card').querySelector('[data-action=by-day]').click(); await settle();
+        sr('c-kvell-teacher-card').querySelector('[data-action=change][data-id=ub-0071]').click(); await settle(); blurAll();` },
     { name: 'calendar-cycle', center: 'cycle', wide: `nav('Calendar'); await settle(); clickText('c-kvell-meetings', /^Lead check-in/); await settle(); blurAll();` },
     // D206, SHOW-602: the menu folded to icons, its counts as badges on them, at a computer's size only. The fold
     // is then forgotten, so the pictures after it open the menu as it always opens.

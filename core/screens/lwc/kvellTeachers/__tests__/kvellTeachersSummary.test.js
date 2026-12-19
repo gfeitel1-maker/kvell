@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { smallCenter, MONDAY, PRIVATE_REASON } from 'kvell-test/testCenters';
-import { flush, clearPage } from 'kvell-test/testSupport';
+import { flush, clearPage, withCard } from 'kvell-test/testSupport';
 
 // Ben out 9 to 11 for a private reason; Cara floats in no room, Eli is a substitute; Ana has no email while the center emails. Invented names only.
 const data = () => {
@@ -21,7 +21,7 @@ function render() {
     document.body.appendChild(el);
     return el;
 }
-const $ = (el, s) => el.shadowRoot.querySelector(s);
+const $ = (el, s) => withCard(el).$(s);
 const names = (el, part) => [...$(el, `[data-summary="${part}"]`).querySelectorAll('button')].map((b) => b.textContent);
 
 afterEach(clearPage);

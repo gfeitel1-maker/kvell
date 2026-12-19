@@ -292,15 +292,30 @@ button.column-head:hover {
     cursor: grabbing;
 }
 
-/* A teacher's card, in place beside theirs. */
+/*
+ * ROOMS-712: the teacher's card, in place beside theirs, raised over the board; the card is its own surface,
+ * and scrolls within the window's height. Its status line, when it says something, sits on it above the card.
+ */
 .peek-pop {
     position: fixed;
     z-index: 101;
+    display: grid;
     width: var(--kv-panel-width);
     max-height: calc(100vh - var(--kv-space-5));
     overflow-y: auto;
     box-sizing: border-box;
-    padding: var(--kv-space-4);
+    border-radius: var(--kv-radius);
+    background: var(--kv-white);
+    box-shadow: var(--kv-shadow-overlay);
+}
+
+.peek-pop[hidden] {
+    display: none;
+}
+
+.peek-status {
+    margin: 0;
+    padding: var(--kv-space-3) var(--kv-space-4) 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
