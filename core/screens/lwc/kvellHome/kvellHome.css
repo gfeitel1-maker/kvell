@@ -244,7 +244,9 @@
     font-weight: 600;
 }
 
+/* Its hidden legend (the shared fieldset's, 100% wide) is measured from the group, so it never widens the page. */
 .plan-which {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     gap: var(--kv-space-3);

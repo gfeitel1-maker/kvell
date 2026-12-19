@@ -254,6 +254,8 @@ describe('Today, the short start place (D207)', () => {
         expect(sheet).toMatch(/@media \(max-width: 900px\) \{\s*\.tiles \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
         expect(sheet).toMatch(/@media \(max-width: 599\.98px\) \{[\s\S]*\.row \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*\.who,\s*\.square \{\s*width: var\(--kv-target-touch\);\s*height: var\(--kv-target-touch\);/);
         expect(sheet).not.toMatch(/max-width: 1180px/);
+        // The plan's hidden legend is held inside its group, so a phone never scrolls sideways (SHOW-71).
+        expect(sheet).toMatch(/\.plan-which \{\s*position: relative;/);
     });
 
     test('SHOW-70 after a phone\'s room sheet closes, focus goes back to that room\'s square; false once it isn\'t drawn', () => {
