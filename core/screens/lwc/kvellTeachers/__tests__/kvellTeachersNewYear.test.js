@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, listen, changes, resetPage } from 'kvell-test/testSupport';
+import { flush, listen, changes, resetPage, withCard } from 'kvell-test/testSupport';
 import { testHost } from 'kvell-test/testHost';
 
 // D153: a new school year's usual weeks, prepared on Teachers from its first day (TEACH-58). Every name is invented.
@@ -16,8 +16,8 @@ function render(data, from = FIRST) {
     return el;
 }
 
-const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+const $ = (el, selector) => withCard(el).$(selector);
+const $$ = (el, selector) => withCard(el).$$(selector);
 const groupOf = (el, key) => $$(el, `.group[data-group="${key}"] .kv-row b`).map((b) => b.textContent);
 
 async function choose(el, id) {

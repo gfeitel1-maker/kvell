@@ -1,0 +1,263 @@
+@import 'c/kvellStyles';
+
+/*
+ * A teacher's card (TEACH-660, D211): in Teachers' side panel, and in place on the usual-rooms board (ROOMS-712).
+ * What the panel gives its own cards (a button's words wrapping, the drawer's frameless card) is said here too,
+ * since the panel's styles stop at the card's edge.
+ */
+:host {
+    /* The card's section is the panel's own card, laid out by the panel as if nothing stood between them. */
+    display: contents;
+}
+
+/* A button in the card wraps its words rather than push past its edge, as every side panel's does (TEACH-4). */
+.kv-button {
+    max-width: 100%;
+    white-space: normal;
+}
+
+/* In the side panel's drawer (below 1180px) the drawer is the surface: the card loses its frame, as the panel's cards do. */
+@media (max-width: 1179.98px) {
+    .card[data-place="panel"] {
+        border-color: transparent;
+        border-radius: 0;
+    }
+}
+
+/* "Copy Monday to the other weekdays", under the usual schedule's heading, as wide as its words. */
+.copy {
+    justify-self: start;
+}
+
+/* TEACH-661: every day the same, one row: the days ("Mon–Fri") with Change at the right, then each block. */
+.same-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+/* TEACH-68: the week switch, then Copy week at the right, wrapping under when too narrow. */
+.week-switch {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+/* The block form's weeks: a tick each, on one line while they fit. */
+.block-weeks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2) var(--kv-space-4);
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+/* Name and Role on one row; email, the checkboxes and their hints each on a row of their own. */
+.fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--kv-field-short));
+    gap: var(--kv-space-3);
+}
+
+.wide {
+    grid-column: 1 / -1;
+}
+
+.day {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding-top: var(--kv-space-3);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.day-name {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.day > p {
+    margin: 0;
+}
+
+.blocks {
+    display: grid;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/*
+ * A block on one line (U7): what it is (in bold) and its times, with one quiet Change at the right;
+ * its note, when it has one, under them. What it is wraps inside its column, so a long room name
+ * never pushes Change out of the 380px panel (U1). Being changed: shaded, its form open just under it.
+ */
+.block {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0 var(--kv-space-2);
+    padding: var(--kv-space-1) var(--kv-space-2);
+    border-radius: var(--kv-radius-small);
+    font-size: var(--kv-text-sm);
+    transition: background-color var(--kv-motion);
+}
+
+.block:hover {
+    background-color: var(--kv-grey);
+}
+
+.block.kv-selected {
+    background-color: var(--kv-blue-50);
+}
+
+.block-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--kv-space-2);
+    min-width: 0;
+}
+
+.when {
+    white-space: nowrap;
+}
+
+.block-what {
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.block-note {
+    grid-column: 1 / -1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.block-change {
+    grid-column: 3;
+}
+
+/* Just saved (U7): a quiet "Saved" with the drawn tick, beside Change, until the next thing is opened. */
+.block-saved {
+    grid-column: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+}
+.block-saved::before {
+    content: '';
+    font-size: var(--kv-text-sm);
+    width: 1em;
+    height: 1em;
+    background: currentColor;
+    -webkit-mask: var(--kv-icon-tick) center / contain no-repeat;
+    mask: var(--kv-icon-tick) center / contain no-repeat;
+}
+
+/*
+ * Under the open Change form (U7): Move to… and Copy to… (TEACH-44) as quiet text buttons, and,
+ * set apart at the far end, Remove, which asks first on the same line.
+ */
+.block-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1) var(--kv-space-2);
+    padding-top: var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.block-remove {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1) var(--kv-space-2);
+    margin-left: auto;
+}
+
+/* SHOW-181: "Remove it?" in the shared question box takes the whole line under the block's actions. */
+.block-ask {
+    flex-basis: 100%;
+}
+
+/* A block that can be dragged to another day shows the grab hand; the one being dragged fades where it was. */
+.block_movable {
+    cursor: grab;
+}
+
+.block_dragging {
+    opacity: 0.5;
+    cursor: grabbing;
+}
+
+/* The day a dragged block would land on: shaded with a full outline when it can go there (D73), saying what dropping does. */
+.day_drop {
+    padding: var(--kv-space-2);
+    border-radius: var(--kv-radius-small);
+}
+
+.drop-note {
+    margin: 0;
+    color: var(--kv-ink);
+}
+
+.add {
+    justify-self: start;
+}
+
+/* Adding or changing a block: an inner box (kv-box), under the block's row or at the end of its day (U7). */
+.block-form {
+    display: grid;
+    gap: var(--kv-space-3);
+}
+
+.form-title {
+    font-size: var(--kv-text-sm);
+}
+
+.form-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--kv-field-short), 1fr));
+    gap: var(--kv-space-3);
+}
+
+/* Start and End always side by side, on a row of their own (U7). */
+.block-times {
+    grid-column: 1 / -1;
+}
+
+/* TEACH-56: a block's chosen dates, each a small tag with its Remove, then the box to add another. */
+.block-dates {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: var(--kv-space-2);
+}
+
+.chosen-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chosen-date {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+}
+
+/* TEACH-661: the one row for a week whose days are all the same sits right under the heading, with no line of its own. */
+.day_same {
+    padding-top: 0;
+    border-top: 0;
+}

@@ -13,6 +13,8 @@
  *   deepText(node)           every text under a node, through the shadow roots inside it
  *   saves(el)                () -> every change sent in a `save` event, in order
  *   tokenedSaves(el, re?)    the same, each change's token checked and taken off
+ *   withCard(el)             a screen holding the teacher's card (TEACH-660): $ and $$ over the screen's own
+ *                            elements and then the card's, and focused(), what has focus in either
  *
  * A file that needs another strength of flush keeps its own, with a comment saying why.
  * Plain test code, for Jest only (it uses `jest`).
@@ -98,4 +100,22 @@ export function placeIn(popup, teacherId) {
 /** Escape pressed: the room's pop-up listens on the window, as a dialog over the screen does. */
 export function pressEscape() {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+}
+
+/**
+ * A screen that holds the teacher's card (kvellTeacherCard, TEACH-660): its own elements, then the card's
+ * (the card is the last thing in the screen, its side panel), and what has focus in either. Elements inside
+ * the card's own fields (a time field) are not looked into: they are found as the field's element.
+ */
+export function withCard(el) {
+    const card = () => el.shadowRoot.querySelector('c-kvell-teacher-card');
+    const roots = () => [el.shadowRoot, card()?.shadowRoot].filter(Boolean);
+    return {
+        $: (selector) => roots().map((r) => r.querySelector(selector)).find(Boolean) ?? null,
+        $$: (selector) => roots().flatMap((r) => [...r.querySelectorAll(selector)]),
+        focused: () => {
+            const active = el.shadowRoot.activeElement;
+            return active && active === card() ? active.shadowRoot.activeElement : active;
+        }
+    };
 }
