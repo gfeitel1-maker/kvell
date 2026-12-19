@@ -48,7 +48,8 @@
      * Sizes (D186): every width and height a screen sets is one of these, a share of the window or its
      * column (%, vh, vw, fr), or 1em to follow its words; scripts/styles.test.js fails a raw one.
      *   side-width     every screen's right column between 900px and 1180px (380px wider, the panel's)
-     *   nav-width      the frame's list of screens beside the screen
+     *   nav-width      the frame's list of screens beside the screen, unless its width was changed (D206)
+     *   nav-folded     that list folded to icons only (D206)
      *   measure        a readable line of words, and a form of one column (the public time-off form)
      *   field-wide     a choice of long names (a location list, a time zone), a filter, a part of a row that grows
      *   field          a date, a short choice, a location button
@@ -66,6 +67,7 @@
      */
     --kv-side-width: 280px;
     --kv-nav-width: 220px;
+    --kv-nav-folded: 56px;
     --kv-measure: 36rem;
     --kv-field-wide: 20rem;
     --kv-field: 14rem;
@@ -108,15 +110,13 @@
      * The one drawn icon set (the skill: never a text symbol, which each system draws its own way):
      * shapes only, painted in the words' colour through a mask, so they take no colour of their own.
      * Warning: a triangle with an exclamation mark cut out. Tick: a check mark. Back and forward:
-     * chevrons. Today: a ring round a dot. History: a clock. Print: a printer (D193, D194).
+     * chevrons. Today: a ring round a dot (D193). The list of screens draws its own line icons (kvellNav, D206).
      */
     --kv-icon-warning: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1 15.5 14.5H.5L8 1Zm-.75 4.75v4.5h1.5v-4.5h-1.5Zm0 5.5v1.5h1.5v-1.5h-1.5Z'/%3E%3C/svg%3E");
     --kv-icon-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.2 12.2 2.3 8.3l1.2-1.2 2.7 2.7 6.3-6.3 1.2 1.2z'/%3E%3C/svg%3E");
     --kv-icon-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.3 2.6 11.7 4l-4 4 4 4-1.4 1.4L4.9 8z'/%3E%3C/svg%3E");
     --kv-icon-forward: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.7 2.6 4.3 4l4 4-4 4 1.4 1.4L11.1 8z'/%3E%3C/svg%3E");
     --kv-icon-today: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 1.6a5.4 5.4 0 1 0 0 10.8A5.4 5.4 0 0 0 8 2.6Z'/%3E%3Ccircle cx='8' cy='8' r='3'/%3E%3C/svg%3E");
-    --kv-icon-history: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 1.6a5.4 5.4 0 1 0 0 10.8A5.4 5.4 0 0 0 8 2.6ZM7.2 4h1.6v3.6l2.6 1.6-.8 1.4-3.4-2.1z'/%3E%3C/svg%3E");
-    --kv-icon-print: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M4 1h8v4h1.5A1.5 1.5 0 0 1 15 6.5V12h-3v3H4v-3H1V6.5A1.5 1.5 0 0 1 2.5 5H4V1Zm1.5 1.5V5h5V2.5h-5Zm0 7.5v3.5h5V10h-5Z'/%3E%3C/svg%3E");
 
     font-family: var(--kv-font);
     color: var(--kv-ink);
@@ -788,12 +788,6 @@ input[type='radio'] {
 .kv-icon_today {
     --kv-icon-shape: var(--kv-icon-today);
 }
-.kv-icon_history {
-    --kv-icon-shape: var(--kv-icon-history);
-}
-.kv-icon_print {
-    --kv-icon-shape: var(--kv-icon-print);
-}
 .kv-icon_tick {
     --kv-icon-shape: var(--kv-icon-tick);
 }
@@ -1149,6 +1143,37 @@ input[type='radio'] {
 .kv-panel-link {
     justify-self: start;
     font-size: var(--kv-text-sm);
+}
+/*
+ * An open-and-close section of a details card (TEACH-660, D211: a teacher's usual schedule, Contact, Role):
+ * a faint line above, its heading the shared forward link (kv-link kv-link_forward, the arrow always
+ * pointing right, open or closed, as every arrow does), aria-expanded saying which, and what it holds
+ * under it once open. One look for every section, so none keeps its own.
+ *   <section class="kv-fold"><h3 class="kv-fold-title"><button class="kv-link kv-link_forward kv-focus
+ *   kv-fold-head" aria-expanded="true" aria-controls="…">Contact</button></h3>
+ *   <div class="kv-fold-body" id="…" hidden={closed}>…</div></section>
+ */
+.kv-fold {
+    display: grid;
+    gap: var(--kv-space-2);
+    min-width: 0;
+    padding-top: var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
+}
+.kv-fold-title {
+    margin: 0;
+    font-size: var(--kv-text-md);
+}
+.kv-fold-head {
+    justify-self: start;
+}
+.kv-fold-body {
+    display: grid;
+    gap: var(--kv-space-3);
+    min-width: 0;
+}
+.kv-fold-body[hidden] {
+    display: none;
 }
 /*
  * A quiet action in a row (Remove, "Add to Monday"): blue words with no outline, so a row of them

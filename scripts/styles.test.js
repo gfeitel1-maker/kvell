@@ -650,7 +650,7 @@ describe('SHOW-1 Salesforce\'s own page styles never reach Kvell', () => {
 });
 
 // SHOW-168: with the nav beside the screen (721px and wider), the first line in each column sits on one line. A browser measured it
-// (the nav's first item, the middle's first title or tab and the heading card's title at 1280 and 1440);
+// (the rail's top row, the middle's first title or tab and the heading card's title at 1024 and 1440);
 // this holds the sums that put them there: each first line's words start as far under its card's top
 // edge as the nav's first item's do.
 describe('SHOW-168 the first line of each column on one line', () => {
@@ -669,12 +669,19 @@ describe('SHOW-168 the first line of each column on one line', () => {
     const top = (padding) => px(padding.split(/ (?![^(]*\))/)[0]).split(' - ').map(Number).reduce((a, b) => a - b);
     const wide = shared.indexOf('@media (min-width: 721px) {', shared.indexOf('SHOW-168'));
 
-    test('SHOW-168 the nav item, a list card title and a row of tabs start their words at the same depth', () => {
+    test('SHOW-168 SHOW-600 the rail\'s top row is centred on the heading card\'s title line; a list card title and a row of tabs start their words at the same depth', () => {
         const nav = read('kvellNav');
-        const navDepth = top(value(nav, '.nav', 'padding')) + top(value(nav, '.nav-item', 'padding'));
+        const heading = read('kvellHeading');
+        const headingTop = top(value(heading, '.heading', 'padding-top', heading.indexOf('@media (min-width: 721px) {', heading.indexOf('SHOW-168'))));
+        // The rail starts at the top of Kvell's area (D206), the cards 32px under it (the frame's padding and the screen's);
+        // its top row (the logo and the fold button, a control high) is centred where the heading card's 24px title line is.
+        const sum = (v) => px(v).split(' + ').map(Number).reduce((a, b) => a + b);
+        const railRow = top(value(nav, '.nav', 'padding')) + sum(value(nav, '.top', 'margin-top'));
+        const control = Number(shared.match(/--kv-control: (\d+)px;/)[1]);
+        expect(Math.abs(railRow + control / 2 - (2 * space(4) + headingTop + 24 / 2))).toBeLessThanOrEqual(1);
         const titleDepth = top(value(shared, '.kv-list-head', 'padding-top', wide));
         const tabsDepth = top(value(shared, '.kv-card:has(> .kv-tabs:first-child)', 'padding', wide)) + top(value(shared, '.kv-tabs', 'padding')) + top(value(shared, '.kv-tab', 'padding'));
-        expect([navDepth, titleDepth, tabsDepth]).toEqual([16, 16, 16]);
+        expect([titleDepth, tabsDepth]).toEqual([16, 16]);
         // The tab bar's card is 4px all round, so the bar sits evenly in it.
         expect(value(shared, '.kv-card:has(> .kv-tabs:first-child)', 'padding', wide)).toBe('var(--kv-space-1)');
     });

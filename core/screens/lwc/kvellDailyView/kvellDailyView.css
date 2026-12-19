@@ -216,17 +216,35 @@ ul.column_first {
     z-index: 3;
 }
 
-/* Above the grid: which rooms are in view while some are off to the side, on the right. */
-.above {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-1) var(--kv-space-4);
-    padding-bottom: var(--kv-space-1);
+/*
+ * D209 (SHOW-621): which rooms are in view while some are off to the side, at the right end of the
+ * age-group row, on its warm grey and the same height, over the frozen head and the scroll shade.
+ * Where it would hide an age group's name (a group starting near the right edge, a narrow window), it
+ * sits just above the board's right end instead, in the space already there, so the board never moves.
+ */
+.shown {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    z-index: 6;
+    padding: var(--kv-space-1) var(--kv-space-2) var(--kv-space-1) var(--kv-space-4);
+    border-radius: 0 var(--kv-radius) 0 0;
+    border-bottom: 1px solid var(--kv-line-faint);
+    background: linear-gradient(to right, transparent, var(--kv-grey) var(--kv-space-4));
+    font-size: var(--kv-text-sm);
+    white-space: nowrap;
+    pointer-events: none;
 }
 
-.shown {
-    margin-left: auto;
+.shown_above {
+    top: auto;
+    bottom: 100%;
+    right: 0;
+    padding: 0 0 2px;
+    border: none;
+    border-radius: 0;
+    background: none;
+    line-height: calc(4 * var(--kv-space-1) - 2px);
 }
 
 @media (prefers-reduced-motion: reduce) {

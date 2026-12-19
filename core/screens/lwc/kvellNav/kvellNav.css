@@ -1,73 +1,102 @@
 @import 'c/kvellStyles';
 
+/*
+ * D206: the list of screens is a rail the full height of Kvell's area, white on the grey, a faint line at its
+ * right edge, never a floating card. Its width is the one chosen (--kv-rail-width, set from code), else the
+ * frame's --kv-nav-width; folded, icons only (--kv-nav-folded).
+ */
+:host {
+    position: relative;
+    display: block;
+    height: 100%;
+}
+
 .nav {
     display: flex;
     flex-direction: column;
     gap: 2px;
     box-sizing: border-box;
-    min-height: 100%;
-    padding: var(--kv-space-2);
+    width: var(--kv-rail-width, var(--kv-nav-width));
+    height: 100%;
+    padding: var(--kv-space-5) var(--kv-space-2) 0;
+    background: var(--kv-white);
+    border-right: 1px solid var(--kv-line);
 }
 
-/* D194: History and Print day at the foot of the list, under a line, as quiet blue links with their icons. */
-.tools {
-    display: grid;
-    gap: 2px;
-    margin-top: auto;
-    padding-top: var(--kv-space-2);
-    border-top: 1px solid var(--kv-line-faint);
+/*
+ * The top: Kvell's logo (D173), its left edge in line with the icons, and the fold button at the right (D206),
+ * centred on the line of the heading card's title (SHOW-168).
+ */
+.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+    margin-top: calc(var(--kv-space-4) + var(--kv-space-1));
+    margin-bottom: var(--kv-space-2);
+    padding-left: var(--kv-space-3);
 }
 
+.brand {
+    height: var(--kv-space-5);
+}
+
+.fold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: var(--kv-control);
+    height: var(--kv-control);
+    padding: 0;
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: none;
+    color: var(--kv-muted);
+    cursor: pointer;
+    transition: background-color var(--kv-motion), color var(--kv-motion);
+}
+
+.fold:hover {
+    background-color: var(--kv-grey);
+    color: var(--kv-blue);
+}
+
+/* One line icon set (D206): strokes in the words' colour, the size of a line of words. */
+.icon {
+    flex: none;
+    width: var(--kv-space-4);
+    height: var(--kv-space-4);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nav-item,
 .tool {
     display: flex;
     align-items: center;
-    gap: var(--kv-space-2);
+    gap: var(--kv-space-3);
     padding: var(--kv-space-2) var(--kv-space-3);
     border: 0;
     border-radius: var(--kv-radius-small);
     background: none;
     font: inherit;
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
     text-align: left;
-    color: var(--kv-blue);
     cursor: pointer;
     transition: background-color var(--kv-motion);
-}
-
-.tool:hover {
-    background-color: var(--kv-grey);
-}
-
-.tool[aria-disabled='true'] {
-    color: var(--kv-muted);
-    cursor: default;
-}
-
-/* Kvell's logo (D173): small, on its own line, its left edge in line with the screens' names. */
-.brand {
-    height: var(--kv-space-5);
-    margin: var(--kv-space-2) var(--kv-space-3);
 }
 
 .nav-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-2) var(--kv-space-3);
-    background: none;
-    border: 0;
-    border-radius: var(--kv-radius-small);
-    font: inherit;
+    position: relative;
     font-weight: 400;
-    text-align: left;
     color: var(--kv-ink);
-    cursor: pointer;
-    transition: background-color var(--kv-motion);
 }
 
-.nav-item:hover {
+.nav-item:hover,
+.tool:hover {
     background-color: var(--kv-grey);
 }
 
@@ -77,15 +106,17 @@
     color: var(--kv-blue);
 }
 
-.sep {
-    height: 1px;
-    margin: var(--kv-space-1) var(--kv-space-2);
-    background: var(--kv-line-faint);
+.nav-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .badge {
     min-width: var(--kv-space-5);
     box-sizing: border-box;
+    margin-left: auto;
     padding: 0 var(--kv-space-2);
     border-radius: 999px;
     background: var(--kv-blue);
@@ -95,33 +126,203 @@
     text-align: center;
 }
 
-/* A narrow window or high zoom (WCAG 1.4.10): the screens wrap into rows of buttons. */
+/* D208: a faint line between groups, and the group's small label under it. */
+.group {
+    margin: var(--kv-space-2) var(--kv-space-2) 0;
+}
+
+.group-line {
+    display: block;
+    margin-bottom: var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.group-label {
+    display: block;
+    padding: 0 var(--kv-space-1) var(--kv-space-1);
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    color: var(--kv-muted);
+}
+
+/*
+ * D194: History and Print day at the foot of the rail, under a line, as quiet blue words with their icons.
+ * Where a page puts something above Kvell (the trial's title, a host's own space) the rail's foot starts below
+ * the window until the page scrolls: they stick to the window's bottom meanwhile, always in view (SHOW-600).
+ */
+.tools {
+    position: sticky;
+    bottom: 0;
+    display: grid;
+    gap: 2px;
+    margin-top: auto;
+    padding: var(--kv-space-2) 0 var(--kv-space-3);
+    border-top: 1px solid var(--kv-line-faint);
+    background: var(--kv-white);
+}
+
+.tool {
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    color: var(--kv-blue);
+}
+
+.tool[aria-disabled='true'] {
+    color: var(--kv-muted);
+    cursor: default;
+}
+
+/* D206: the rail's right edge, to drag or move with the arrow keys; it shows blue when pointed at or focused. */
+.edge {
+    position: absolute;
+    top: 0;
+    right: calc(-1 * var(--kv-space-1));
+    bottom: 0;
+    width: var(--kv-space-2);
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.edge::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--kv-space-1) - 1px);
+    width: 2px;
+    background: transparent;
+    transition: background-color var(--kv-motion);
+}
+
+.edge:hover::after,
+.edge:focus-visible::after {
+    background: var(--kv-blue);
+}
+
+/* Folded (D206): icons only, each name kept for screen readers and as hover text, a count a small badge on its icon. */
+.nav_folded {
+    width: var(--kv-nav-folded);
+}
+
+.nav_folded .top {
+    flex-direction: column;
+    padding-left: 0;
+}
+
+.nav_folded .brand_full {
+    display: none;
+}
+
+.nav_folded .brand_mark {
+    height: var(--kv-space-4);
+}
+
+.nav_folded .nav-item,
+.nav_folded .tool {
+    justify-content: center;
+    padding: var(--kv-space-2);
+}
+
+.nav_folded .nav-label,
+.nav_folded .group-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.nav_folded .group {
+    margin: var(--kv-space-1) var(--kv-space-1) 0;
+}
+
+.nav_folded .group-line {
+    margin-bottom: var(--kv-space-1);
+}
+
+.nav_folded .badge {
+    position: absolute;
+    top: calc(-1 * var(--kv-space-1));
+    right: calc(-1 * var(--kv-space-1));
+    min-width: var(--kv-space-4);
+    padding: 0 var(--kv-space-1);
+    line-height: var(--kv-space-4);
+}
+
+/* A narrow window or high zoom (WCAG 1.4.10): the screens wrap into rows of buttons, always with their names. */
 @media (max-width: 720px) {
-    .nav {
+    :host {
+        height: auto;
+    }
+
+    .nav,
+    .nav_folded {
         flex-direction: row;
         flex-wrap: wrap;
+        width: auto;
+        height: auto;
+        padding: var(--kv-space-2);
+        border: 1px solid var(--kv-line);
+        border-radius: var(--kv-radius);
     }
 
-    /* Here the list is a row that wraps: the logo keeps a line of its own above the screens. */
-    .brand {
+    /* Here the list is a row that wraps: the logo keeps a line of its own above the screens; nothing folds or widens. */
+    .top,
+    .nav_folded .top {
+        flex-direction: row;
         flex-basis: 100%;
+        margin: var(--kv-space-2) 0;
+        padding-left: var(--kv-space-3);
     }
 
-    .sep {
+    /* A fold remembered from a wider window changes nothing here: the whole logo, every name. */
+    .brand_mark {
         display: none;
     }
 
+    .nav_folded .brand_full {
+        display: inline-block;
+    }
+
+    .fold,
+    .edge {
+        display: none;
+    }
+
+    .group {
+        display: none;
+    }
+
+    .nav_folded .nav-item,
+    .nav_folded .tool {
+        padding: var(--kv-space-2) var(--kv-space-3);
+    }
+
+    .nav_folded .nav-label {
+        position: static;
+        width: auto;
+        height: auto;
+        clip: auto;
+    }
+
+    .nav_folded .badge {
+        position: static;
+    }
+
     .tools {
+        position: static;
         display: flex;
         flex-basis: 100%;
         flex-wrap: wrap;
         margin-top: 0;
+        padding-bottom: 0;
     }
 }
 
 /* A phone (below 600px, SHOW-68): the list sits in the menu sheet, one screen per row a thumb's height. */
 @media (max-width: 599.98px) {
-    .nav {
+    .nav,
+    .nav_folded {
         flex-direction: column;
         flex-wrap: nowrap;
     }
@@ -134,7 +335,14 @@
         min-height: var(--kv-target-touch);
     }
 
-    .sep {
+    .group {
         display: block;
+    }
+
+    .nav_folded .group-label {
+        position: static;
+        width: auto;
+        height: auto;
+        clip: auto;
     }
 }

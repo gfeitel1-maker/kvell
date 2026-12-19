@@ -14,17 +14,18 @@
     overflow: hidden;
 }
 
-/* The usual schedule card's header: its title, then Copy at the right, wrapping under when too narrow. */
-.schedule-head {
+/* "Copy Monday to the other weekdays", under the usual schedule's heading, as wide as its words. */
+.copy {
+    justify-self: start;
+}
+
+/* TEACH-661: every day the same, one row: the days ("Mon–Fri") with Change at the right, then each block. */
+.same-head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: var(--kv-space-2);
-}
-
-.schedule-head .kv-button {
-    flex: none;
 }
 
 /* TEACH-68: the week switch, then Copy week at the right, wrapping under when too narrow. */
@@ -51,12 +52,6 @@
     overflow-wrap: anywhere;
 }
 
-
-.schedule-head .kv-title {
-    flex: 1 1 var(--kv-field-short);
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
 
 /* Name and Role on one row; email, the checkboxes and their hints each on a row of their own. */
 .fields {
@@ -260,4 +255,10 @@
 /* TEACH-58 (D153): while a new school year is prepared, said under Add teacher. */
 .new-year {
     margin: var(--kv-space-3) 0 var(--kv-space-2);
+}
+
+/* TEACH-661: the one row for a week whose days are all the same sits right under the heading, with no line of its own. */
+.day_same {
+    padding-top: 0;
+    border-top: 0;
 }

@@ -17,6 +17,7 @@ const EXPAND_NARROW_PX = 240; // ... in a window too narrow for that
 const SNUG_PX = 300; // the least the details take when one column fewer keeps the rooms before them in view (U4)
 const DETAILS_MAX_PX = 560; // the tallest the details get (the old Assign cover's limit; used only with `chosen`, which the frame no longer passes, D188), for placing them
 const GAP_PX = 8;
+const ROW_PAD_PX = 24; // the count's side padding in the age-group row: --kv-space-2 and --kv-space-4 (kvellDailyView.css)
 const PROGRAMS_ONLY_PX = 2 * COLUMN_PX; // the widest a column gets on a closed day with only special programs running
 const PROGRAMS_ONLY_SPAN = 6 * 60; // the least of the day drawn then, in minutes
 const DOT_PX = 12; // one staffing dot and the gap after it (D184): a stretch shows dots while they fit, else "1 of 2"
@@ -113,11 +114,16 @@ export default class KvellDailyView extends LightningElement {
     /** @type {{ first: number, last: number, count: number } | null} */
     shown = null; // the rooms wholly in view, from shownColumns, or null when all fit
     moreRight = false; // more rooms lie to the right, out of view
+    countAbove = false; // the count would hide an age group's name in its row, so it sits just above the board (SHOW-621)
     /** @type {string | null} */
     scrolledToChosen = null; // the chosen stretch last scrolled into view
     /** @type {DateText | null} */
     openedOn = null; // the day the grid last opened on its first room under (SHOW-87)
     onResize = () => this.measure();
+    /** @type {ResizeObserver | null} */
+    sizer = null; // the board's width changing without the window's (the menu folded, SHOW-621): measured again
+    /** @type {Element | null} */
+    sized = null; // the scroller it watches
     // Added only for the details' markfine and removefine, each a CustomEvent with its detail (connectedCallback).
     onMarkFine = (/** @type {Event} */ event) => this.markFine(/** @type {CustomEvent<FineDetail>} */ (event));
     onRemoveFine = (/** @type {Event} */ event) => this.removeFine(/** @type {CustomEvent<{ overrideId: Id }>} */ (event));
@@ -219,6 +225,9 @@ export default class KvellDailyView extends LightningElement {
 
     disconnectedCallback() {
         window.removeEventListener('resize', this.onResize);
+        this.sizer?.disconnect();
+        this.sizer = null;
+        this.sized = null;
         this.removeEventListener('markfine', this.onMarkFine);
         this.removeEventListener('removefine', this.onRemoveFine);
     }
@@ -250,6 +259,7 @@ export default class KvellDailyView extends LightningElement {
     }
 
     renderedCallback() {
+        this.watchWidth();
         this.scrollToRoom();
         const drawn = this.input;
         this.measure();
@@ -359,6 +369,49 @@ export default class KvellDailyView extends LightningElement {
         // Past Boolean(scroller) (the casts).
         const more = Boolean(scroller) && /** @type {HTMLElement} */ (scroller).scrollLeft + width < /** @type {HTMLElement} */ (scroller).scrollWidth - 1;
         if (more !== this.moreRight) this.moreRight = more;
+        const above = this.countCovers();
+        if (above !== this.countAbove) this.countAbove = above;
+    }
+
+    /**
+     * SHOW-621: the board's own width can change while the window's doesn't (the menu folded or opened),
+     * so the rooms in view and where their count sits are worked out again then too.
+     */
+    watchWidth() {
+        const scroller = /** @type {ShadowRoot} */ (this.template).querySelector('.scroller');
+        if (scroller === this.sized || typeof ResizeObserver === 'undefined') return;
+        this.sizer ??= new ResizeObserver(() => this.measure());
+        if (this.sized) this.sizer.unobserve(this.sized);
+        if (scroller) this.sizer.observe(scroller);
+        this.sized = scroller;
+    }
+
+    /**
+     * SHOW-621 (D209): whether the count, at the right end of the age-group row, would hide part of an age
+     * group's name shown there. Measured where the count would sit in the row, wherever it is now, so
+     * moving it never changes the answer; the board's height never changes either way.
+     * @returns {boolean}
+     */
+    countCovers() {
+        const root = /** @type {ShadowRoot} */ (this.template);
+        const frame = /** @type {HTMLElement | null} */ (root.querySelector('.frame'));
+        const count = /** @type {HTMLElement | null} */ (root.querySelector('.shown'));
+        if (!frame || !count) return false;
+        const box = frame.getBoundingClientRect();
+        if (!box.width) return false; // not laid out (a test page)
+        // In the row the count has its side padding (ROW_PAD_PX); above the board, none.
+        const left = box.right - 1 - count.offsetWidth - (this.countAbove ? ROW_PAD_PX : 0);
+        return [.../** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('.room-group-name'))].some((name) => {
+            const cell = /** @type {HTMLElement} */ (name.parentElement).getBoundingClientRect();
+            const own = name.getBoundingClientRect();
+            const right = Math.min(own.right, cell.right);
+            return own.width > 0 && right > left && own.left < box.right;
+        });
+    }
+
+    /** The count in the age-group row, or just above the board where it would hide a group's name (SHOW-621). */
+    get shownClass() {
+        return `shown kv-label${this.countAbove ? ' shown_above' : ''}`;
     }
 
     /**

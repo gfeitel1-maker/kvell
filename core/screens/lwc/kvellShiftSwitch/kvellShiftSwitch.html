@@ -1,51 +1,63 @@
 <template>
-    <!-- D195, D203 (R46): a shift switch, each person's hours set for this day only. -->
-    <section lwc:if={shown} class="switch" data-shift-switch aria-label="Shift switches">
-        <template for:each={switches} for:item="s">
-            <p key={s.key} class="switch-made" data-switch={s.key}>
-                <span>{s.line}</span>
-                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="switch-back" data-key={s.key} aria-label={s.backLabel} disabled={sending} onclick={putBack}>Put back</button>
-            </p>
-        </template>
-        <div class="switch-head">
-            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="switch-hours" aria-expanded={open} onclick={openForm}>Switch hours</button>
+    <!-- D195, D203 (R46): a shift switch, each person's hours set for this day only. D209 (SHOW-620): "Switch hours",
+         then each switch made that day, are pieces of Coverage's day line. -->
+    <template lwc:if={shown}>
+        <div class="switch-head" data-shift-switch>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="switch-hours" aria-haspopup="dialog" aria-expanded={open} onclick={openForm}>Switch hours</button>
         </div>
-        <div lwc:if={open} class="kv-card kv-surface switch-form" role="group" aria-label={title} onkeydown={keydown}>
-            <h3 class="kv-title">{title}</h3>
-            <p class="kv-muted switch-help">Each person starts with the next one's usual hours. Change the times to switch only some hours. Each keeps their own room, and their break moves with their hours.</p>
-            <template for:each={rows} for:item="row">
-                <div key={row.key} class="switch-row" data-row={row.row}>
-                    <label class="kv-field">
-                        <span>{row.label}</span>
-                        <select class="kv-select kv-focus" data-switch-field="who" data-row={row.row} onchange={choose}>
-                            <template for:each={row.options} for:item="o">
-                                <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+        <div lwc:if={hasSwitches} class="switches" role="group" aria-label="Shift switches this day">
+            <template for:each={switches} for:item="s">
+                <p key={s.key} class="switch-made" data-switch={s.key}>
+                    <span>{s.line}</span>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="switch-back" data-key={s.key} aria-label={s.backLabel} disabled={sending} onclick={putBack}>Put back</button>
+                </p>
+            </template>
+        </div>
+        <!-- D209 (SHOW-622): the form opens as a pop-up over the board, as a room's does (D187), so the board never moves. -->
+        <template lwc:if={open}>
+            <div class="scrim" data-action="switch-scrim" onclick={cancel}></div>
+            <div class="kv-card kv-surface switch-form popup" role="dialog" aria-modal="true" aria-labelledby="switch-title" onkeydown={keydown}>
+                <header class="popup-head">
+                    <h2 id="switch-title" class="popup-title">{title}</h2>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="switch-close" aria-label="Close Switch hours" onclick={cancel}>Close</button>
+                </header>
+                <div class="popup-body">
+                    <p class="kv-muted switch-help">Each person starts with the next one's usual hours. Change the times to switch only some hours. Each keeps their own room, and their break moves with their hours.</p>
+                    <template for:each={rows} for:item="row">
+                        <div key={row.key} class="switch-row" data-row={row.row}>
+                            <label class="kv-field">
+                                <span>{row.label}</span>
+                                <select class="kv-select kv-focus" data-switch-field="who" data-row={row.row} onchange={choose}>
+                                    <template for:each={row.options} for:item="o">
+                                        <option key={o.value} value={o.value} selected={o.selected}>{o.label}</option>
+                                    </template>
+                                </select>
+                            </label>
+                            <template lwc:if={row.chosen}>
+                                <p class="kv-muted switch-usual">{row.usual}</p>
+                                <div class="switch-fields">
+                                    <label class="kv-field">
+                                        <span>Start</span>
+                                        <input class="kv-input" type="time" step="300" data-switch-field="start" data-row={row.row} value={row.start}
+                                            aria-invalid={row.invalid} aria-describedby={row.errorId} onchange={edit} />
+                                    </label>
+                                    <label class="kv-field">
+                                        <span>End</span>
+                                        <input class="kv-input" type="time" step="300" data-switch-field="end" data-row={row.row} value={row.end}
+                                            aria-invalid={row.invalid} aria-describedby={row.errorId} onchange={edit} />
+                                    </label>
+                                </div>
                             </template>
-                        </select>
-                    </label>
-                    <template lwc:if={row.chosen}>
-                        <p class="kv-muted switch-usual">{row.usual}</p>
-                        <div class="switch-fields">
-                            <label class="kv-field">
-                                <span>Start</span>
-                                <input class="kv-input" type="time" step="300" data-switch-field="start" data-row={row.row} value={row.start}
-                                    aria-invalid={row.invalid} aria-describedby={row.errorId} onchange={edit} />
-                            </label>
-                            <label class="kv-field">
-                                <span>End</span>
-                                <input class="kv-input" type="time" step="300" data-switch-field="end" data-row={row.row} value={row.end}
-                                    aria-invalid={row.invalid} aria-describedby={row.errorId} onchange={edit} />
-                            </label>
+                            <span lwc:if={row.error} id={row.errorId} class="kv-error">{row.error}</span>
                         </div>
                     </template>
-                    <span lwc:if={row.error} id={row.errorId} class="kv-error">{row.error}</span>
+                    <p lwc:if={why} class="kv-error" role="alert">{why}</p>
+                    <div class="kv-actions">
+                        <button class="kv-button kv-focus" data-action="switch-save" disabled={sending} onclick={save}>Save for this day</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="switch-cancel" onclick={cancel}>Cancel</button>
+                    </div>
                 </div>
-            </template>
-            <p lwc:if={why} class="kv-error" role="alert">{why}</p>
-            <div class="kv-actions">
-                <button class="kv-button kv-focus" data-action="switch-save" disabled={sending} onclick={save}>Save for this day</button>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="switch-cancel" onclick={cancel}>Cancel</button>
             </div>
-        </div>
-    </section>
+        </template>
+    </template>
 </template>

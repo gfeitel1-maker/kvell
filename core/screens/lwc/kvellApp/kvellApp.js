@@ -15,7 +15,7 @@ import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
 import { setupUnfinished, allMarked } from 'c/kvellFirstSetup';
 
-import { SCREENS, screenOf, labelOf, targetOf } from './screens';
+import { SCREENS, GROUP_LABELS, screenOf, labelOf, targetOf } from './screens';
 
 let tokens = 0; // each change's own token (a cover added or removed, an Undo), so only the answer to it says whether it saved
 // Coverage's views (D90), in the order of its view switch; each moves its date by its own unit.
@@ -1062,7 +1062,8 @@ export default class KvellApp extends LightningElement {
         /** @type {number | null} */
         let group = null;
         for (const screen of SCREENS.filter((s) => s.group)) {
-            if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true });
+            // A line between groups, and a group's small label when it has one (D208).
+            if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true, label: GROUP_LABELS[/** @type {number} */ (screen.group)] });
             // Filtered to those with a group (the cast).
             group = /** @type {number} */ (screen.group);
             items.push({ key: screen.key, label: labelOf(screen, words), ...badges[screen.key], current: screen === current || screen.key === current?.within });
