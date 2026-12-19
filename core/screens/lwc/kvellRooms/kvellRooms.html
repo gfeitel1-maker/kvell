@@ -7,41 +7,54 @@
             <c-kvell-usual-rooms data={data} today={today} from={from} saved={saved} query={query} onsave={passBoardSave} onopenroom={openBoardRoom}
                 onnavigate={passBoardEvent} onneeddata={passBoardEvent}></c-kvell-usual-rooms>
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
+                <!-- ROOMS-740 (D219): the list folds behind its heading, a section title whose arrow points right folded and down open (kv-fold-head, D224), its count kept in view; an empty list's heading can't fold and has no arrow. -->
                 <div class="kv-list-head">
-                    <h2 class="kv-title" id="groups-title" aria-label={ageGroupsName}>{ageGroupsTitle} <span class="kv-title-count">· {ageGroupsCount}</span></h2>
+                    <h2 class="kv-fold-title" id="groups-title" aria-label={ageGroupsFold.titleLabel}>
+                        <template lwc:if={ageGroupsFold.held}>{ageGroupsTitle} <span class="kv-title-count">· {ageGroupsCount}</span></template>
+                        <button lwc:else class="kv-fold-head kv-focus" data-action="fold" data-fold="ageGroups" aria-expanded={ageGroupsFold.expanded}
+                            aria-controls="fold-ageGroups" aria-label={ageGroupsName} onclick={toggleFold}>{ageGroupsTitle} <span class="kv-title-count">· {ageGroupsCount}</span></button>
+                    </h2>
                 </div>
-                <template lwc:if={hasAgeGroups}>
-                    <template for:each={ageGroups} for:item="group">
-                        <button key={group.id} class={group.className} aria-pressed={group.pressed} data-id={group.id} onclick={chooseAgeGroup}>
-                            <span class="kv-row-what"><b>{group.name}</b><span>{group.facts}</span></span>
-                            <span lwc:if={group.notSaved} class="kv-tag">Not saved yet</span>
-                        </button>
+                <div id="fold-ageGroups" hidden={ageGroupsFold.hidden}>
+                    <template lwc:if={hasAgeGroups}>
+                        <template for:each={ageGroups} for:item="group">
+                            <button key={group.id} class={group.className} aria-pressed={group.pressed} data-id={group.id} onclick={chooseAgeGroup}>
+                                <span class="kv-row-what"><b>{group.name}</b><span>{group.facts}</span></span>
+                                <span lwc:if={group.notSaved} class="kv-tag">Not saved yet</span>
+                            </button>
+                        </template>
                     </template>
-                </template>
-                <p lwc:else class="kv-empty">{noAgeGroupsText}</p>
+                    <p lwc:else class="kv-empty">{noAgeGroupsText}</p>
+                </div>
             </section>
 
             <section class="kv-card kv-surface list" data-list="rooms" aria-labelledby="rooms-title">
                 <div class="kv-list-head">
-                    <h2 class="kv-title" id="rooms-title" aria-label={roomsName}>{roomsTitle} <span class="kv-title-count">· {roomsCount}</span></h2>
+                    <h2 class="kv-fold-title" id="rooms-title" aria-label={roomsFold.titleLabel}>
+                        <template lwc:if={roomsFold.held}>{roomsTitle} <span class="kv-title-count">· {roomsCount}</span></template>
+                        <button lwc:else class="kv-fold-head kv-focus" data-action="fold" data-fold="rooms" aria-expanded={roomsFold.expanded}
+                            aria-controls="fold-rooms" aria-label={roomsName} onclick={toggleFold}>{roomsTitle} <span class="kv-title-count">· {roomsCount}</span></button>
+                    </h2>
                 </div>
-                <template lwc:if={hasRooms}>
-                    <template for:each={roomGroups} for:item="group">
-                        <div key={group.key} class="room-group" role="group" aria-labelledby={group.headingId}>
-                            <div class="kv-group-head">
-                                <h3 class="kv-title" id={group.headingId} aria-label={group.spoken}>{group.name} <span class="kv-title-count">· {group.count}</span></h3>
+                <div id="fold-rooms" hidden={roomsFold.hidden}>
+                    <template lwc:if={hasRooms}>
+                        <template for:each={roomGroups} for:item="group">
+                            <div key={group.key} class="room-group" role="group" aria-labelledby={group.headingId}>
+                                <div class="kv-group-head">
+                                    <h3 class="kv-title" id={group.headingId} aria-label={group.spoken}>{group.name} <span class="kv-title-count">· {group.count}</span></h3>
+                                </div>
+                                <template for:each={group.rooms} for:item="room">
+                                    <button key={room.id} class={room.className} aria-pressed={room.pressed} data-id={room.id} onclick={chooseRoom}>
+                                        <span class="kv-row-what"><b>{room.name}</b><span>{room.facts}</span></span>
+                                        <span lwc:if={room.inactive} class="kv-tag">Inactive</span>
+                                        <span lwc:if={room.notSaved} class="kv-tag">Not saved yet</span>
+                                    </button>
+                                </template>
                             </div>
-                            <template for:each={group.rooms} for:item="room">
-                                <button key={room.id} class={room.className} aria-pressed={room.pressed} data-id={room.id} onclick={chooseRoom}>
-                                    <span class="kv-row-what"><b>{room.name}</b><span>{room.facts}</span></span>
-                                    <span lwc:if={room.inactive} class="kv-tag">Inactive</span>
-                                    <span lwc:if={room.notSaved} class="kv-tag">Not saved yet</span>
-                                </button>
-                            </template>
-                        </div>
+                        </template>
                     </template>
-                </template>
-                <p lwc:else class="kv-empty" role="status">{noRoomsText}</p>
+                    <p lwc:else class="kv-empty" role="status">{noRoomsText}</p>
+                </div>
             </section>
         </div>
 
