@@ -169,8 +169,49 @@ describe('breaks on a day that closes early (D198, D201)', () => {
         await flush();
         el.saved = { token: changes(saves)[0].token, ok: false, error: 'Something went wrong.' };
         await flush();
-        // The saved line says why; the form stays, its choices kept, to try again.
-        expect([$(el, '.early-status'), field(el, '10:00-10:15', 'skip').checked]).toEqual([null, true]);
+        // Said in the pop-up, which covers the saved line; the form stays, its choices kept, to try again.
+        expect([$(el, '.early-form [role="alert"]').textContent, field(el, '10:00-10:15', 'skip').checked]).toEqual(["The breaks weren't saved: Something went wrong.", true]);
+        expect(el.shadowRoot.activeElement?.dataset.action).toBe('early-save');
+    });
+
+    test('SHOW-293 SHOW-623 the form is a pop-up over the board: a dialog named by its title, with Close; Close or a click outside close it, focus back on its button', async () => {
+        const el = render();
+        const saves = listen(el, 'save');
+        await flush();
+        const button = $(el, '[data-action="early-breaks"]');
+        expect([button.getAttribute('aria-haspopup'), button.getAttribute('aria-expanded')]).toEqual(['dialog', 'false']);
+        for (const close of ['early-close', 'early-scrim']) {
+            await openForm(el);
+            const dialog = $(el, '.early-form');
+            expect([dialog.getAttribute('role'), dialog.getAttribute('aria-modal')]).toEqual(['dialog', 'true']);
+            const title = $(el, '.popup-title');
+            expect([dialog.getAttribute('aria-labelledby'), title.textContent]).toEqual([title.id, 'Breaks on Tue, Dec 8, for this day only']);
+            expect($(el, '[data-action="early-close"]').getAttribute('aria-label')).toBe('Close Change breaks for this day');
+            expect(button.getAttribute('aria-expanded')).toBe('true');
+            type(field(el, '12:30-13:00', 'start'), '11:00');
+            $(el, `[data-action="${close}"]`).click();
+            await flush();
+            expect([$(el, '.early-form'), $(el, '.scrim'), el.shadowRoot.activeElement]).toEqual([null, null, button]);
+        }
+        expect(saves).not.toHaveBeenCalled();
+    });
+
+    test('SHOW-623 Tab and Shift+Tab stay inside the pop-up; Escape closes it, focus back on its button', async () => {
+        const el = render();
+        await openForm(el);
+        const dialog = $(el, '.early-form');
+        const close = $(el, '[data-action="early-close"]');
+        const cancel = $(el, '[data-action="early-cancel"]');
+        cancel.focus();
+        let tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+        dialog.dispatchEvent(tab);
+        expect([tab.defaultPrevented, el.shadowRoot.activeElement]).toEqual([true, close]);
+        tab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true });
+        dialog.dispatchEvent(tab);
+        expect([tab.defaultPrevented, el.shadowRoot.activeElement]).toEqual([true, cancel]);
+        dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect([$(el, '.early-form'), el.shadowRoot.activeElement?.dataset.action]).toEqual([null, 'early-breaks']);
     });
 
     test('SHOW-293 a line not touched sends nothing, so someone\'s own day change on it stays, and is said beside their name', async () => {

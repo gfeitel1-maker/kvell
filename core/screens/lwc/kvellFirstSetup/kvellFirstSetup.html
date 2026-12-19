@@ -71,9 +71,10 @@
                         </div>
                         <fieldset class="kv-fieldset">
                             <legend>Open on</legend>
-                            <div class="days">
+                            <!-- D215, D227 (SETUP-174): the open days as the house day marks, filled when open, never ticks. -->
+                            <div class="day-marks">
                                 <template for:each={centerDays} for:item="d">
-                                    <button key={d.key} class="kv-chip day" data-day={d.day} aria-pressed={d.pressed} aria-label={d.name} onclick={toggleCenterDay}>{d.letter}</button>
+                                    <button key={d.key} type="button" class="day-mark kv-focus" data-day={d.day} aria-pressed={d.pressed} aria-label={d.name} onclick={toggleCenterDay}>{d.short}</button>
                                 </template>
                             </div>
                             <span lwc:if={centerErrors.openWeekdays} class="kv-error">{centerErrors.openWeekdays}</span>
@@ -180,9 +181,9 @@
                                         <select class="kv-select kv-focus" data-id={t.id} data-field="roomId" aria-label={t.name} onchange={editPlace}>
                                             <template for:each={t.roomChoices} for:item="c"><option key={c.value} value={c.value} selected={c.selected}>{c.label}</option></template>
                                         </select>
-                                        <span class="days" role="group" aria-label="Days">
+                                        <span class="day-marks" role="group" aria-label="Days">
                                             <template for:each={t.days} for:item="d">
-                                                <button key={d.key} class="kv-chip day" data-id={t.id} data-day={d.day} aria-pressed={d.pressed} aria-label={d.name} onclick={togglePlaceDay}>{d.letter}</button>
+                                                <button key={d.key} type="button" class="day-mark kv-focus" data-id={t.id} data-day={d.day} aria-pressed={d.pressed} aria-label={d.name} onclick={togglePlaceDay}>{d.short}</button>
                                             </template>
                                         </span>
                                         <c-kvell-time-field class="place-time" label="From" data-id={t.id} data-field="start" value={t.start} onchange={editPlace}></c-kvell-time-field>

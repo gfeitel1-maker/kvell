@@ -9,7 +9,8 @@
  * suggests who should switch.
  *
  * The form opens as a pop-up over the board, as a room's does (D209, SHOW-622): Close, Cancel, Escape or a
- * click outside it close it with nothing saved, and focus goes back to "Switch hours".
+ * click outside it close it with nothing saved, and focus goes back to "Switch hours". While it is open, Tab
+ * and Shift+Tab stay inside it (SHOW-623).
  *
  * Inputs: `data` (the center's records), `date`, `today`, `saved` { token, ok, error } (the answer to the
  * change sent). Sends `save` { change }.
@@ -28,6 +29,7 @@ import { nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
 import { longDate, checkTimes } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';
+import { keepTabInside } from 'c/kvellKeepFocus';
 
 const ROWS = 3;
 
@@ -288,14 +290,16 @@ export default class KvellShiftSwitch extends LightningElement {
     }
 
     /**
-     * Escape closes the form with nothing saved.
-     * @param {KeyboardEvent} event
+     * Escape closes the form with nothing saved; Tab and Shift+Tab stay inside it (SHOW-623).
+     * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
      */
     keydown(event) {
         if (event.key === 'Escape') {
             event.stopPropagation();
             this.cancel();
+            return;
         }
+        keepTabInside(event, event.currentTarget, /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template)).activeElement);
     }
 
     /**

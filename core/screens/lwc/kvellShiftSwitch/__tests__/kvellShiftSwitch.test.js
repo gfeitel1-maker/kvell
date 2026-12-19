@@ -257,6 +257,25 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
         expect($(el, 'select[data-row="0"]').value).toBe('');
     });
 
+    test('SHOW-622 SHOW-623 Tab and Shift+Tab stay inside the pop-up; Escape closes it, focus back on Switch hours', async () => {
+        const el = render();
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        const dialog = $(el, '.switch-form');
+        const close = $(el, '[data-action="switch-close"]');
+        const cancel = $(el, '[data-action="switch-cancel"]');
+        cancel.focus();
+        let tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+        dialog.dispatchEvent(tab);
+        expect([tab.defaultPrevented, el.shadowRoot.activeElement]).toEqual([true, close]);
+        tab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true });
+        dialog.dispatchEvent(tab);
+        expect([tab.defaultPrevented, el.shadowRoot.activeElement]).toEqual([true, cancel]);
+        dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect([$(el, '.switch-form'), el.shadowRoot.activeElement?.dataset.action]).toEqual([null, 'switch-hours']);
+    });
+
     test('SHOW-622 a save refused is said in the pop-up, which covers the saved line; the pop-up stays, choices kept', async () => {
         const el = render();
         const saved = listen(el, 'save');

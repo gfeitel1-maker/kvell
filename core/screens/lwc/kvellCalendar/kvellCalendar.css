@@ -16,11 +16,15 @@
     background: transparent;
 }
 
+/*
+ * SHOW-211: set tight (4px between days and inside each day's sides), so beside the 380px panel at 1280px
+ * a day's short counts ("Closed day", "3 under") stay on one line; a longer one breaks between words.
+ */
 .week {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-4);
+    gap: var(--kv-space-1);
+    padding: var(--kv-space-2);
 }
 
 /*
@@ -45,7 +49,7 @@
     align-items: flex-start;
     gap: var(--kv-space-1);
     min-height: var(--kv-day-height);
-    padding: var(--kv-space-2);
+    padding: var(--kv-space-2) var(--kv-space-1);
     border: 1px solid var(--kv-line);
     border-radius: var(--kv-radius-small);
     font: inherit;

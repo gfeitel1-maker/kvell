@@ -112,6 +112,14 @@ describe('calendar', () => {
         expect(handler.mock.calls[0][0].detail).toEqual({ date: TUESDAY });
     });
 
+    test('SHOW-211 the week is set tight, so a day\'s short counts stay on one line beside the panel at 1280px', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8');
+        expect(css).toMatch(/\n\.week \{[^}]*gap: var\(--kv-space-1\);[^}]*padding: var\(--kv-space-2\);/);
+        expect(css).toMatch(/\n\.day \{[^}]*padding: var\(--kv-space-2\) var\(--kv-space-1\);/);
+        // The words themselves are never cut or shrunk: they wrap between words when they must.
+        expect(css).toMatch(/\.day-fact \{\s*overflow-wrap: break-word;\s*\}/);
+    });
+
     test('SHOW-169 on a phone the week stacks, one day a row, every day as wide as the card', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8');
         const phone = css.slice(css.indexOf('@media (max-width: 599.98px) {', css.indexOf('SHOW-169')));

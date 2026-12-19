@@ -9,6 +9,7 @@ import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 import { plain } from 'c/kvellSearch';
 import { lostTimes, availableText, absentText } from 'c/kvellWhere';
 import { lengthOf } from 'c/kvellFieldErrors';
+import { keepTabInside } from 'c/kvellKeepFocus';
 
 /**
  * The Coverage board's room view (D184, D187, D191, D192, SHOW-203 to SHOW-215): a pop-up over the board,
@@ -1011,8 +1012,15 @@ export default class KvellRoomPopup extends LightningElement {
         this.dispatchEvent(new CustomEvent('close'));
     }
 
-    /** @param {KeyboardEvent} event */
+    /**
+     * Tab and Shift+Tab stay inside the pop-up while it is open (SHOW-623); Escape steps back, then closes.
+     * @param {KeyboardEvent} event
+     */
     key(event) {
+        if (event.key === 'Tab') {
+            keepTabInside(event, /** @type {HTMLElement | null} */ (this.root.querySelector('[role="dialog"]')), this.root.activeElement);
+            return;
+        }
         if (event.key !== 'Escape') return;
         // Escape lets go of a card being dragged, then of one picked, then closes.
         if (this.drag) {

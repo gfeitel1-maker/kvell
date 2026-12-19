@@ -807,6 +807,17 @@ button.day-mark[aria-pressed='true']:hover {
     gap: var(--kv-space-1);
 }
 
+/*
+ * On a phone (below 600px, D94, SHOW-71) a day mark a thumb presses is at least 44px each way (WCAG
+ * 2.5.5); wider, it keeps the board's and Setup's size. A mark only shown (a board card's) is left alone.
+ */
+@media (max-width: 599.98px) {
+    button.day-mark {
+        min-width: var(--kv-target-touch);
+        min-height: var(--kv-target-touch);
+    }
+}
+
 /* With motion turned off, a day mark fills at once (as the board's do, D215). */
 @media (prefers-reduced-motion: reduce) {
     .day-mark {

@@ -2,7 +2,8 @@
 
 /*
  * Breaks on a day that closes early (D198): its notice and button are pieces of Coverage's day line (D209,
- * SHOW-620), so the host adds no box of its own; the form, when open, takes a row of its own under the line.
+ * SHOW-620), so the host adds no box of its own; the form opens as a pop-up over the board (SHOW-293), the
+ * same pop-up as "Switch hours" (kvellShiftSwitch, SHOW-622).
  */
 :host {
     display: contents;
@@ -23,18 +24,62 @@
     margin: 0;
 }
 
-/* The form's own row: after everything on the line, whatever comes after it there. */
-.early-below {
-    order: 1;
-    flex-basis: 100%;
-    display: grid;
-    justify-items: start;
-    padding-top: var(--kv-space-2);
+/* The pop-up, as "Switch hours"' and a room's (D187): over the board on the ink scrim, held at the top,
+   the whole screen on a phone or a narrow window (D192). */
+.scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: var(--kv-scrim);
 }
 
-.early-form {
+.popup {
+    position: fixed;
+    inset: 0;
+    z-index: 101;
+    margin: var(--kv-space-5) auto auto;
+    width: calc(100vw - 2 * var(--kv-space-5));
+    max-width: calc(24 * var(--kv-space-5));
+    height: fit-content;
+    max-height: calc(100vh - 2 * var(--kv-space-5));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: var(--kv-shadow-overlay);
+}
+
+@media (max-width: 900px) {
+    .popup {
+        width: auto;
+        max-width: none;
+        height: auto;
+        max-height: none;
+        margin: 0;
+        border-radius: 0;
+    }
+}
+
+.popup-head {
+    display: flex;
+    gap: var(--kv-space-3);
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-bottom: 1px solid var(--kv-line-faint);
+}
+
+.popup-title {
+    margin: 0;
+    font-size: var(--kv-text-lg);
+    line-height: var(--kv-leading-tight);
+}
+
+.popup-body {
     display: grid;
     gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .early-line {

@@ -8,6 +8,10 @@
  * someone's own one-day change on it stays. The usual week is never touched, and Kvell never
  * suggests a time.
  *
+ * The form opens as a pop-up over the board, as "Switch hours" does (SHOW-293, SHOW-622): Close, Cancel,
+ * Escape or a click outside it close it with nothing saved, focus going back to its button, and Tab and
+ * Shift+Tab stay inside it while it is open (SHOW-623).
+ *
  * Inputs: `data` (the center's records), `date`, `today`, `saved` { token, ok, error } (the answer to the
  * change sent). Sends `save` { change }.
  * Plain JavaScript and LWC.
@@ -24,7 +28,8 @@ import { specialDayLine, nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
 import { plural, Plural } from 'c/kvellWords';
 import { longDate, checkTimes, toMinutes } from 'c/kvellDateTime';
-import { NO_SAVES, send as track, settle } from 'c/kvellSaveTracker';
+import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';
+import { keepTabInside } from 'c/kvellKeepFocus';
 
 /**
  * The special days on `date` that close early, for the whole center or chosen rooms.
@@ -134,6 +139,7 @@ export default class KvellEarlyBreaks extends LightningElement {
     /** @type {Record<string, LineForm>} */
     forms = {};
     status = '';
+    why = '';
     /** @type {Saves} */
     saves = NO_SAVES;
     /** @type {string | null} */
@@ -154,6 +160,7 @@ export default class KvellEarlyBreaks extends LightningElement {
             this.open = false;
             this.forms = {};
             this.status = '';
+            this.why = '';
         }
         this._date = value;
     }
@@ -168,12 +175,17 @@ export default class KvellEarlyBreaks extends LightningElement {
         const { saves, settled } = /** @type {{ saves: Saves, settled: Settled | null }} */ (settle(this.saves, value));
         if (!settled) return;
         this.saves = saves;
-        // D200: the saved line under Coverage's bar says what was done, or why not; it isn't said again here.
+        // D200: the saved line under Coverage's bar says what was done. A refusal is said in the pop-up too,
+        // which covers that line (SHOW-293), and the pop-up stays, what was typed kept, to try again.
         this.status = '';
         if (/** @type {Answer} */ (value).ok) {
             this.open = false;
             this.forms = {};
+            this.why = '';
             this.focusNext = '[data-action="early-breaks"]';
+        } else if (this.open) {
+            this.why = failedWords(`The ${this.breaksWord} weren't saved`, /** @type {Answer} */ (value).error);
+            this.focusNext = '[data-action="early-save"]';
         }
     }
 
@@ -223,6 +235,10 @@ export default class KvellEarlyBreaks extends LightningElement {
         return `${Plural('break', this.words)} on ${longDate(this.date)}, for this day only`;
     }
 
+    get closeLabel() {
+        return `Close ${this.buttonLabel}`;
+    }
+
     get lines() {
         return breakLines(this.data, this.date).map((line) => {
             const form = this.forms[line.key] ?? startForm(line);
@@ -260,6 +276,7 @@ export default class KvellEarlyBreaks extends LightningElement {
     /** Opens the form (Cancel or Escape closes it), keeping anything already typed. */
     openForm() {
         this.status = '';
+        this.why = '';
         if (!this.open) this.focusNext = '[data-early-field]:not([disabled])';
         this.open = true;
     }
@@ -267,18 +284,22 @@ export default class KvellEarlyBreaks extends LightningElement {
     cancel() {
         this.open = false;
         this.forms = {};
+        this.status = '';
+        this.why = '';
         this.focusNext = '[data-action="early-breaks"]';
     }
 
     /**
-     * Escape closes the form with nothing saved.
-     * @param {KeyboardEvent} event
+     * Escape closes the form with nothing saved; Tab and Shift+Tab stay inside it (SHOW-623).
+     * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
      */
     key(event) {
         if (event.key === 'Escape') {
             event.stopPropagation();
             this.cancel();
+            return;
         }
+        keepTabInside(event, event.currentTarget, /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template)).activeElement);
     }
 
     /**
@@ -292,6 +313,7 @@ export default class KvellEarlyBreaks extends LightningElement {
         const form = this.forms[key] ?? startForm(line);
         const value = earlyField === 'skip' ? event.target.checked : event.target.value;
         this.forms = { ...this.forms, [key]: { ...form, [earlyField]: value, error: '' } };
+        this.why = '';
     }
 
     /**
@@ -321,6 +343,7 @@ export default class KvellEarlyBreaks extends LightningElement {
             return;
         }
         this.status = '';
+        this.why = '';
         const out = track(this.saves, { type: 'saveRecords', how: 'earlyBreaks', date: this.date, changes }, {}, 'early-breaks');
         this.saves = out.saves;
         this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));

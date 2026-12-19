@@ -1,0 +1,42 @@
+import { keepTabInside, reachable } from 'c/kvellKeepFocus';
+
+function dialog() {
+    document.body.innerHTML = `<button id="behind">Behind</button>
+        <div id="pop" role="dialog"><button id="a">A</button><button disabled>Off</button><input id="b" /><span tabindex="-1">No</span><select id="c"></select></div>`;
+    return /** @type {HTMLElement} */ (document.getElementById('pop'));
+}
+const tab = (shiftKey = false) => new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true });
+
+afterEach(() => {
+    document.body.innerHTML = '';
+});
+
+describe('SHOW-623 a pop-up keeps Tab inside it', () => {
+    test('SHOW-623 only enabled controls in the pop-up count, in order', () => {
+        expect(reachable(dialog()).map((el) => el.id)).toEqual(['a', 'b', 'c']);
+    });
+
+    test('SHOW-623 Tab from the last goes to the first, Shift+Tab from the first to the last; inside, Tab is left alone', () => {
+        const pop = dialog();
+        const last = /** @type {HTMLElement} */ (document.getElementById('c'));
+        let event = tab();
+        expect(keepTabInside(event, pop, last)).toBe(true);
+        expect([event.defaultPrevented, document.activeElement?.id]).toEqual([true, 'a']);
+        event = tab(true);
+        expect(keepTabInside(event, pop, document.getElementById('a'))).toBe(true);
+        expect([event.defaultPrevented, document.activeElement?.id]).toEqual([true, 'c']);
+        event = tab();
+        expect(keepTabInside(event, pop, document.getElementById('b'))).toBe(false);
+        expect(event.defaultPrevented).toBe(false);
+    });
+
+    test('SHOW-623 focus outside the pop-up is brought back in; other keys are left alone', () => {
+        const pop = dialog();
+        expect(keepTabInside(tab(), pop, document.getElementById('behind'))).toBe(true);
+        expect(document.activeElement?.id).toBe('a');
+        expect(keepTabInside(tab(true), pop, null)).toBe(true);
+        expect(document.activeElement?.id).toBe('c');
+        const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+        expect([keepTabInside(escape, pop, null), escape.defaultPrevented]).toEqual([false, false]);
+    });
+});
