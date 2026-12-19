@@ -1209,6 +1209,20 @@ input[type='radio'] {
     min-width: 0;
 }
 /*
+ * A side panel put first in the page (Setup's sections, read and tabbed to before the form) still sits on
+ * the right while there are two columns; at 900px and narrower it is the line above the middle.
+ */
+@media (min-width: 900.02px) {
+    .kv-split > .kv-side:first-child {
+        grid-column: 2;
+        grid-row: 1;
+    }
+    .kv-split > .kv-side:first-child ~ .kv-main {
+        grid-column: 1;
+        grid-row: 1;
+    }
+}
+/*
  * D218: a side panel with no card in it (nothing chosen, no tools or needs of its own) takes no room:
  * the list takes the width, and what the panel says (its status line) comes first, above the list.
  * Below 1180px a chosen item opens as a drawer over the page, so only the panel's own cards count.
