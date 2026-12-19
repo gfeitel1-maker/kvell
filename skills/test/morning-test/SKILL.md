@@ -55,10 +55,11 @@ For each center it opens `?center=<key>` fresh and:
    - in a room with one to spare;
    - free or spare for part of the gap;
    - someone not scheduled (who must be phoned and asked);
-   - someone whose break it takes;
+   - someone whose break it takes (asked first, it presses Skip it, ACT-83);
    - otherwise whoever's move leaves the fewest short.
    Never someone absent, already in the room or double-booked. Ties keep the cards' A to Z order. It
-   types their name, chooses their card, then the gap.
+   types their name, chooses their card, then the gap. A cover counts as saved when the pop-up, still
+   open, says "<name> is now covering" (D200).
 4. **Reviews and sends every drafted message** in To send: opens each one, uses Kvell's text when the
    day changed after an edit, then Send, or Copy the text and Mark as sent when it can't be emailed.
 5. **Prints the daily plan** from Today (the print dialog is stubbed) and saves what would print as

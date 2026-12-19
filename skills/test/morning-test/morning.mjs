@@ -50,7 +50,8 @@ function newRun(center) {
     return { center, route: process.env.ROUTE === 'today' ? 'today' : 'link', clicks: 0, keys: 0, thinks: 0, optionsRead: 0, screens: [], steps: [], gaps: [], phases: {}, waitedMs: 0, shot: 0, notes: [] };
 }
 async function settle(ms = 350) { run.waitedMs += ms; await sleep(ms); }
-async function screen() { return js(`return say(sr('c-kvell-app')?.querySelector('h1.title'))`); }
+// The screen's title: in the title row below 900px, else in the screen's own heading card (SHOW-149).
+async function screen() { return js(`const row = say(sr('c-kvell-app')?.querySelector('h1.title')); return row || say(deep(document, '[data-heading-title]').find((h) => h.getClientRects().length));`); }
 async function noteScreen() {
     const s = await screen();
     if (run.screens.at(-1) !== s) { run.screens.push(s); run.thinks++; }
@@ -163,7 +164,7 @@ async function recordAbsence(teacher) {
     }
     await shot('teacher-typed');
     await click(`${teacher.name} in the list`, `return [...sr('c-kvell-leave').querySelector('c-kvell-teacher-picker[data-combo=record]').shadowRoot.querySelectorAll('[role=option]')].find(o=>o.textContent.trim()===${JSON.stringify(teacher.name)})`);
-    const form = await js(`const l=sr('c-kvell-leave'); return { date: l.querySelector('input[data-field=date]')?.value, whole: l.querySelector('input[data-field=wholeDay]')?.checked, reasons: [...l.querySelectorAll('select[data-field=reason] option')].map(o=>o.textContent.trim()) }`);
+    const form = await js(`const l=sr('c-kvell-leave'); return { date: l.querySelector('c-kvell-date-field[data-field=date]')?.value, whole: l.querySelector('input[data-field=wholeDay]')?.checked, reasons: [...l.querySelectorAll('select[data-field=reason] option')].map(o=>o.textContent.trim()) }`);
     if (form.date !== DAY) gap('Time off', `The date was not today (${form.date}); the admin had to set it.`);
     if (!form.whole) gap('Time off', 'Whole day was not ticked by default.');
     // A native list: opening it is one click and choosing Sick another.
@@ -265,8 +266,16 @@ async function coverLoop() {
         run.covers.push({ stretch: head, teacher: pick.row.name, facts: pick.row.facts.join('; '), effects: effects.join('; '), optionsShown: rows.length, position: pick.index + 1 });
         const gapsBefore = await js(`return [...(sr('c-kvell-room-popup')?.querySelectorAll('button.gap') ?? [])].map(g=>g.title).join(';')`);
         await click('the gap chosen', `return sr('c-kvell-room-popup').querySelector('button.gap[aria-pressed="true"]')`);
-        await settle(300);
-        const said = await js(`return [say(document.getElementById('status')), say(sr('c-kvell-app').querySelector('.day-status'))].join(' | ')`);
+        // Someone whose break falls in the gap is asked about first (ACT-83): the admin skips it for the day.
+        if (await js(`return !!sr('c-kvell-room-popup')?.querySelector('[data-skip-ask]')`)) {
+            run.thinks++;
+            await click('Skip it (their break)', `return sr('c-kvell-room-popup').querySelector('[data-skip-ask] [data-action=skip-yes]')`);
+        }
+        // The pop-up, still open, says the whole of what was saved (D200: the grid says only what the
+        // frame's saved line doesn't); waited for, as the save is answered.
+        const saidNow = () => js(`return [say(sr('c-kvell-room-popup')?.querySelector('.preview-idle')), say(sr('c-kvell-app').querySelector('[data-note=frame]')), say(sr('c-kvell-app').querySelector('.day-status'))].join(' | ')`);
+        let said = '';
+        for (let w = 0; w < 20 && !(said = await saidNow()).includes(`${pick.row.name} is now covering`); w++) await settle(100);
         run.covers.at(-1).said = said;
         // A click that saved nothing is the test's fault until shown otherwise: stop rather than count it as the app's.
         if (!said.includes(`${pick.row.name} is now covering`)) throw new Error(`Placing ${pick.row.name} saved nothing (${said})`);
@@ -295,7 +304,7 @@ async function coverLoop() {
  * The admin's choice, from the one fact each card says (R41): not absent, not already here, not
  * double-booked. Among those: someone free for the whole gap, then someone from a room with one to
  * spare, then someone free or spare for part of it, then someone not scheduled (who has to be phoned
- * and asked), then someone whose break it would take. Otherwise the one whose move leaves the fewest
+ * and asked), then someone whose break it would take (skipping it when asked, ACT-83). Otherwise the one whose move leaves the fewest
  * short. Ties keep the cards' own (A to Z) order.
  */
 function choose(found) {
@@ -311,7 +320,7 @@ function choose(found) {
     const called = usable.find((o) => /^Not scheduled|^Available/.test(fact(o)));
     if (called) return { ...called, why: `the only people free are not scheduled; chose ${called.row.name} (${fact(called)}), who has to be phoned and asked.` };
     const onBreak = usable.find((o) => /^On a break/.test(fact(o)));
-    if (onBreak) return { ...onBreak, why: `chose ${onBreak.row.name}, which takes their break; the pop-up does not offer to move it.` };
+    if (onBreak) return { ...onBreak, why: `chose ${onBreak.row.name}, which takes their break: the pop-up asks first (ACT-83), and the admin skips it.` };
     const harm = (o) => Number(/would be (\d+) short/.exec(fact(o))?.[1] ?? (/only lead/.test(fact(o)) ? 1 : 99));
     const least = [...usable].sort((a, b) => harm(a) - harm(b) || a.index - b.index)[0];
     return least ? { ...least, why: `everyone's move leaves another room short; chose ${least.row.name} (${fact(least)}).` } : null;
