@@ -25,6 +25,8 @@ import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpec
 
 let locationTokens = 0; // each location added's own token, so only the answer to it says whether it was
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+// The open days' marks (D215's day marks, D227): their short names, as the usual-rooms board's.
+const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
 const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
 const NAME_MAX = 80; // a location's name, as a Salesforce record name holds (SHOW-178)
@@ -162,17 +164,19 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
 
 /**
  * The Setup screen (spec section 5.8): the center's details, its own words (D3, D48), absence
- * reasons and special days (D51). Sections are listed on the left and the chosen one's form sits
- * beside it, like the home's inbox (D68, D72); the chosen section is shaded with a full outline
- * (D73). Every section saves as the admin works (D108, SHOW-134): a change is sent when the admin
+ * reasons and special days (D51). Its sections are tabs in the frame's top bar (D226, SHOW-760),
+ * told to the frame by `sections` and opened by `openSection`; the chosen section takes the page, and a
+ * thing chosen in it (a reason, a special day) opens in the side panel beside it (SHOW-761), as
+ * Messages' wording does (kvellMessageWording). Every section saves as the admin works (D108, SHOW-134): a change is sent when the admin
  * finishes it (leaves a box, ticks or picks something, presses Enter), as the one change its Save
  * used to send, with a token of its own (kvellAutosave). What can't be saved yet stays, its errors
- * shown, marked "Not saved yet" in the list of sections and beside Cancel, and is kept while the
+ * shown, marked "Not saved yet" on its tab and beside Cancel, and is kept while the
  * admin is away (kvellDraft). Removing a special day or a reason still asks first (SHOW-135).
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
  * answer to a change sent with a token.
- * Events: `save` { change } with { type: 'saveRecord', kind: 'center' | 'specialDay', record, token }
+ * Events: `sections` { sections } (each section's key, label, short name, whether it is shown and
+ * "Not saved yet"), and `save` { change } with { type: 'saveRecord', kind: 'center' | 'specialDay', record, token }
  * or { type: 'removeRecord', kind: 'specialDay', id, token }; each is answered through `saved`.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -223,6 +227,9 @@ export default class KvellSetup extends LightningElement {
     locationSent = ''; // ... and its name
     /** @type {Section} */
     section = 'center';
+    /** @type {string | null} */
+    chosenReason = null; // D226: the reason open in the side panel (reason-<n>), or none
+    sectionsTold = ''; // the sections as last told to the frame, whose top bar draws them as tabs (D226)
     newReason = '';
     newReasonTaken = false; // the new reason kept from before was taken back
     /** @type {FieldErrors} */
@@ -544,12 +551,13 @@ export default class KvellSetup extends LightningElement {
         return `${Word('absence', this.words)} ${word('reasons', this.words)}`;
     }
 
-    /** The sections, by name only: navigation, as the screens list is (SETUP-1, U5). */
+    /** The sections, by name only: the frame draws them as tabs in Setup's top bar (D226, SHOW-760). */
     get sections() {
         return [
             { key: 'center', label: 'The center' },
             { key: 'words', label: 'Words' },
-            { key: 'reasons', label: this.reasonsTitle },
+            // D226: "reasons" in the tabs, as Greg named the section.
+            { key: 'reasons', label: this.reasonsTitle, short: Word('reasons', this.words) },
             { key: 'special', label: 'Special days' },
             { key: 'channels', label: Word('messages', this.words) },
             // SETUP-100: only where there are several to keep apart, or the one isn't every admin's.
@@ -567,9 +575,6 @@ export default class KvellSetup extends LightningElement {
             const held = s.key === 'special' ? heldReason(this.special) : heldReason(this.edits[/** @type {SectionKey} */ (s.key)]);
             return {
                 ...s,
-                className: `section kv-focus${current ? ' kv-selected' : ''}`,
-                // A long name gives way to its short one in the narrow row (U15).
-                nameClass: s.short ? 'section-name section-name_long' : 'section-name',
                 current: current ? 'true' : null,
                 unsaved: held ? NOT_SAVED_YET : ''
             };
@@ -590,9 +595,49 @@ export default class KvellSetup extends LightningElement {
         return this.section === 'history';
     }
 
-    /** The form is put out of sight, not taken away, while History shows: the import in it may still be saving (SHOW-35). */
+    /**
+     * The form is put out of sight, not taken away, while History or Messages (whose card is the wording's) shows:
+     * the import in it may still be saving (SHOW-35).
+     */
     get formClass() {
-        return `form kv-main kv-card kv-surface${this.isHistory ? ' form_away' : ''}`;
+        return `form kv-main kv-card kv-surface${this.isHistory || this.isChannels ? ' form_away' : ''}`;
+    }
+
+    /** D226 (SHOW-761): the side panel beside the section only while a thing in it is chosen; otherwise the section takes the width. */
+    get setupClass() {
+        return `setup kv-enter${this.hasPanel ? ' kv-split' : ''}`;
+    }
+
+    get hasPanel() {
+        return Boolean(this.chosenReasonRow) || this.specialOpen;
+    }
+
+    /** The special-day editor, in the side panel only on Special days (kept, out of sight, on another tab). */
+    get specialOpen() {
+        return this.isSpecial && Boolean(this.editing);
+    }
+
+    get panelLabel() {
+        return this.chosenReasonRow ? this.chosenReasonRow.name : 'Special day';
+    }
+
+    /** Every section but Messages (headed in its own card) and the import (which keeps its own head, SHOW-35) is headed here. */
+    get sharedHead() {
+        return !this.isChannels && this.section !== 'import';
+    }
+
+    get sectionHeading() {
+        return this.isReasons ? this.reasonsTitle : this.sectionTitle;
+    }
+
+    /** The summary and the status line are said once: in Messages' own card while it shows. */
+    get summaryHere() {
+        return this.hasErrors && !this.isChannels;
+    }
+
+    /** Messages says its status in the wording's one line (kvellMessageWording), so the form here has none then. */
+    get formStatus() {
+        return !this.isChannels;
     }
 
     /**
@@ -680,17 +725,21 @@ export default class KvellSetup extends LightningElement {
     }
 
     /**
-     * Another section: what can be saved in this one is (its change finished), the rest kept as it is
-     * (SHOW-134). A refused change isn't sent again by moving on: Try again does that.
-     * @param {{ currentTarget: { dataset: { section: Section } } }} event a section in the list (data-section)
+     * A section's tab chosen in the frame's top bar (D226, SHOW-760). Another section: what can be saved in
+     * this one is (its change finished), the rest kept as it is (SHOW-134). A refused change isn't sent
+     * again by moving on: Try again does that.
+     * @param {Section} section
      */
-    chooseSection(event) {
+    @api
+    openSection(section) {
+        if (![...SECTIONS, 'special', 'whoOpens', 'import', 'newYear', 'file', 'history'].includes(section)) return;
         // One of SECTIONS, just checked (the casts).
         if (SECTIONS.includes(/** @type {SectionKey} */ (this.section)) && heldReason(this.edits[/** @type {SectionKey} */ (this.section)]) !== 'refused') this.finishSection(/** @type {SectionKey} */ (this.section));
-        this.section = event.currentTarget.dataset.section;
+        this.section = section;
         this.status = '';
         this.addErrors = {};
         this.removing = NOT_ASKING;
+        this.chosenReason = null;
     }
 
     /** Only an import still saving holds the frame (SHOW-35, IMPORT-14): nothing else ever asks before leaving. */
@@ -858,6 +907,7 @@ export default class KvellSetup extends LightningElement {
         // Asked for by hand (Enter, Try again) with nothing changed, what is held is still checked, so its problems are said.
         if (focus && !hasChanges(st.ed) && hasErrors(made.errors)) {
             this.edits = { ...this.edits, [section]: { ...st, errors: made.errors } };
+            this.openReasonToFix(made.errors);
             this.status = '';
             this.focusAfter = FOCUS_ERROR;
             return;
@@ -881,8 +931,21 @@ export default class KvellSetup extends LightningElement {
             this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
         } else if (hasErrors(out.st.errors)) {
             this.status = '';
-            if (focus) this.focusAfter = FOCUS_ERROR;
+            if (focus) {
+                this.openReasonToFix(out.st.errors);
+                this.focusAfter = FOCUS_ERROR;
+            }
         }
+    }
+
+    /**
+     * D226: asked to show what to fix, a reason with one is opened in the side panel, so focus finds its box.
+     * @param {FieldErrors} errors
+     */
+    openReasonToFix(errors) {
+        if (!this.isReasons || (this.chosenReason && errors[this.chosenReason])) return;
+        const key = Object.keys(errors).find((k) => k.startsWith('reason-'));
+        if (key) this.chosenReason = key;
     }
 
     /**
@@ -917,7 +980,8 @@ export default class KvellSetup extends LightningElement {
         return WEEKDAYS.map((name, i) => ({
             key: String(i + 1),
             name,
-            checked: open.has(i + 1),
+            short: WEEKDAYS_SHORT[i],
+            pressed: String(open.has(i + 1)),
             invalid: problem && i === 0 ? 'true' : null,
             describedBy: problem && i === 0 ? 'openWeekdays-error' : null
         }));
@@ -979,12 +1043,13 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('center');
     }
 
-    /** @param {{ target: { dataset: { day: string }, checked: boolean } }} event a weekday's tick (data-day) */
+    /** @param {{ currentTarget: { dataset: { day: string } } }} event a weekday's day mark (data-day): filled is open */
     toggleWeekday(event) {
-        const day = Number(event.target.dataset.day);
+        const day = Number(event.currentTarget.dataset.day);
         const days = new Set(this.centerDraft.openWeekdays);
-        if (event.target.checked) days.add(day);
-        else days.delete(day);
+        if (days.has(day)) days.delete(day);
+        else days.add(day);
+        this.focusAfter = `.day-mark[data-day="${day}"]`;
         this.typeIn('center', 'openWeekdays', [...days].sort((a, b) => a - b));
         this.finishSection('center');
     }
@@ -1408,9 +1473,14 @@ export default class KvellSetup extends LightningElement {
         return list.map((r, i) => {
             const name = r.text.trim() || `${word('reason', this.words)} ${i + 1}`;
             const asking = isAsked(this.removing, r.key);
+            const chosen = r.key === this.chosenReason;
             return {
                 ...r,
-                label: `${Word('reason', this.words)} ${i + 1}`,
+                name,
+                className: `kv-row kv-focus${chosen ? ' kv-selected' : ''}`,
+                pressed: String(chosen),
+                closeLabel: `Close ${name}`,
+                label: `${Word('reason', this.words)} ${i + 1} of ${list.length}`,
                 upLabel: `Move ${name} up`,
                 downLabel: `Move ${name} down`,
                 removeLabel: `Remove ${name}`,
@@ -1424,6 +1494,39 @@ export default class KvellSetup extends LightningElement {
                 invalid: this.errors[r.key] ? 'true' : null
             };
         });
+    }
+
+    /** D226: the reason open in the side panel. */
+    get chosenReasonRow() {
+        if (!this.isReasons || !this.chosenReason) return null;
+        return this.reasonRows.find((r) => r.key === this.chosenReason) ?? null;
+    }
+
+    /** @param {{ currentTarget: { dataset: { reason: string } } }} event a reason's row (data-reason) */
+    chooseReason(event) {
+        this.chosenReason = event.currentTarget.dataset.reason;
+        this.removing = NOT_ASKING;
+        this.focusAfter = '[data-panel-title]';
+    }
+
+    closeReason() {
+        const key = this.chosenReason;
+        this.chosenReason = null;
+        this.removing = NOT_ASKING;
+        this.focusAfter = `[data-reason="${key}"]`;
+    }
+
+    /**
+     * Escape closes the reason's panel (once a removal asking has been answered), and Enter in its box finishes the list's change.
+     * @param {KeyboardEvent & { target: HTMLElement | null }} event
+     */
+    reasonPanelKey(event) {
+        if (event.key === 'Escape' && !event.defaultPrevented && !this.removing) {
+            event.preventDefault();
+            this.closeReason();
+            return;
+        }
+        this.sectionKey(event);
     }
 
     get hasReasons() {
@@ -1519,6 +1622,8 @@ export default class KvellSetup extends LightningElement {
         // The button may have reached the end of the list and gone disabled: keep focus on the reason's row.
         const edge = to === 0 || to === list.length - 1;
         const moved = `reason-${to}`;
+        // The side panel follows the reason it holds (D226).
+        if (this.chosenReason === key) this.chosenReason = moved;
         this.focusAfter = `[data-key="${moved}"]${edge ? '.reason-input' : `[data-by="${by}"]`}`;
         this.status = `${list[to].trim() || Word('reason', this.words)} is now number ${to + 1} of ${list.length}.`;
     }
@@ -1553,7 +1658,9 @@ export default class KvellSetup extends LightningElement {
         this.setReasons(texts);
         this.finishSection('reasons');
         const next = texts.length ? `reason-${Math.min(at, texts.length - 1)}` : null;
-        this.focusAfter = next ? `.reason-input[data-key="${next}"]` : '.new-reason';
+        // Its side panel closes with it (D226); focus goes to the reason now in its place, or the new reason's box.
+        this.chosenReason = null;
+        this.focusAfter = next ? `[data-reason="${next}"]` : '.new-reason';
         // The reasons' editor exists: the list was just typed into it (the cast).
         if (/** @type {Editor} */ (this.edits.reasons).status !== SAVING) this.status = `Removed ${gone.trim() || word('reason', this.words)}, but not saved yet.`;
     }
@@ -1623,15 +1730,28 @@ export default class KvellSetup extends LightningElement {
                 // Every one of ALL_CHANNELS is named in CHANNEL_NAMES (the cast).
                 label: /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[key],
                 checked: built && on.has(key),
-                disabled: !built,
-                hintId: `channel-${key}-hint`,
-                hint: key === 'email'
-                    ? 'Sent through Salesforce, which has a daily limit.'
-                    : key === 'copy'
-                        ? 'Copy the text and send it yourself.'
-                        : 'Not set up yet'
+                disabled: !built
             };
         });
+    }
+
+    /**
+     * D227 (SHOW-762): what each way means, said once under the row of ways, as a group's hint is (kv-fieldset).
+     */
+    get channelsHint() {
+        // Every one of ALL_CHANNELS is named in CHANNEL_NAMES (the cast).
+        const names = /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES);
+        const later = ALL_CHANNELS.filter((c) => !BUILT_CHANNELS.includes(c)).map((c) => names[c]);
+        const notYet = later.length > 1 ? `${later.slice(0, -1).join(', ')} and ${later[later.length - 1]}` : later[0];
+        return [
+            BUILT_CHANNELS.includes('email') ? `${names['email']} is sent through Salesforce, which has a daily limit.` : '',
+            BUILT_CHANNELS.includes('copy') ? `With ${names['copy']}, you copy the text and send it yourself.` : '',
+            notYet ? `${notYet} ${later.length > 1 ? "aren't" : "isn't"} set up yet.` : ''
+        ].filter(Boolean).join(' ');
+    }
+
+    get channelsDescribed() {
+        return ['channels-hint', this.errors['channels'] ? 'channels-error' : null].filter(Boolean).join(' ');
     }
 
     get defaultChannelChoices() {
@@ -2058,6 +2178,12 @@ export default class KvellSetup extends LightningElement {
     }
 
     renderedCallback() {
+        // D226: the frame draws the sections as tabs in Setup's top bar, told again whenever they change.
+        const told = JSON.stringify(this.sections);
+        if (told !== this.sectionsTold) {
+            this.sectionsTold = told;
+            this.dispatchEvent(new CustomEvent('sections', { detail: { sections: this.sections } }));
+        }
         // A draft kept from before came back: checked again, so its errors show or it is sent (SHOW-134).
         if (this.resumeLater.length) {
             const later = this.resumeLater;

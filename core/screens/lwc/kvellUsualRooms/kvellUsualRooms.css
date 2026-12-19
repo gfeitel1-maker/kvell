@@ -261,44 +261,9 @@ button.column-head:hover {
 }
 
 /*
- * A day mark (D215, ROOMS-717): one day, filled when it is chosen or covered and unfilled when not, the way
- * the board's staffing dots are filled (D184), in the dots' deep blue; never a tick or a check box. A button
- * (Counts on, the days a move takes) says it with aria-pressed; a card's marks, only shown, with
- * day-mark_filled, their days said in the card's name. On a card they are small and share its width.
+ * A day mark (D215, ROOMS-717): the shared one (kvellStyles: day-mark, day-mark_filled, day-marks), filled
+ * when its day is chosen or covered. Here only its two board sizes: a card's marks are small and share its width.
  */
-.day-mark {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: var(--kv-control);
-    min-height: var(--kv-control);
-    box-sizing: border-box;
-    padding: 0 var(--kv-space-1);
-    border: 1px solid var(--kv-blue-deep);
-    border-radius: var(--kv-radius-small);
-    background: var(--kv-white);
-    color: var(--kv-blue-deep);
-    font: inherit;
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-    transition: background-color var(--kv-motion), color var(--kv-motion);
-}
-
-button.day-mark {
-    cursor: pointer;
-}
-
-button.day-mark:hover {
-    background-color: var(--kv-grey);
-}
-
-.day-mark[aria-pressed='true'],
-.day-mark_filled,
-button.day-mark[aria-pressed='true']:hover {
-    background-color: var(--kv-blue-deep);
-    color: var(--kv-white);
-}
-
 /* "Every day" is a day mark too, as wide as its words. */
 .day-mark_wide {
     padding: 0 var(--kv-space-2);
@@ -315,12 +280,6 @@ button.day-mark[aria-pressed='true']:hover {
 /* The move's days: the label, the marks in a row, and what stays behind under them. */
 .ask-days {
     display: grid;
-    gap: var(--kv-space-1);
-}
-
-.day-marks {
-    display: flex;
-    flex-wrap: wrap;
     gap: var(--kv-space-1);
 }
 
@@ -356,8 +315,7 @@ button.day-mark[aria-pressed='true']:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .card,
-    .day-mark {
+    .card {
         transition: none;
     }
 }

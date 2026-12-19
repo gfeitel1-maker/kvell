@@ -51,7 +51,7 @@ The blue-50/100/200, deep and well values are mixed with `color-mix()` from the 
 | Token | Value | Use it for |
 |---|---|---|
 | `--kv-radius` | 12px | Cards, the tabs' track, the scroll cue's corner (D46). |
-| `--kv-radius-small` | 8px | Buttons, inputs, tabs, nav items, setup sections, inner boxes, combobox options, calendar day tiles. |
+| `--kv-radius-small` | 8px | Buttons, inputs, tabs, nav items, inner boxes, combobox options, calendar day tiles. |
 | `--kv-radius-mark` | 4px | Small marks: the grid's stretches, a day in the Calendar's months, a link's focus rounding. |
 | (raw) 999px | | Pills: `kv-today`, `kv-tag`, `kv-count`, the now-time pill. |
 | `--kv-shadow-lift` | two layers, ink 10% and 16% | The one lifted plane: hover lift on a card that opens something and on `kv-button`, the chosen tab, and on the grid an under stretch on hover, the chosen stretch, a tiny stretch's label shown. |
@@ -178,13 +178,13 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 </div>
 <div id="panel-requests" role="tabpanel" aria-labelledby={requestsTabId}>…</div>
 ```
-**`kv-count`** is the count on a tab: a small outline pill, `aria-hidden`, with the number said in the tab's name. The reference is `kvellLeave` (a tab's className from JS is `kv-tab`, never with `kv-selected`; the test checks).
+**`kv-count`** is the count on a tab: a small outline pill, `aria-hidden`, with the number said in the tab's name. The reference is `kvellLeave` (a tab's className from JS is `kv-tab`, never with `kv-selected`; the test checks). **A screen's views in its top bar** (Coverage's Day, Week and Month; Setup's sections, D226): the same `kv-tabs`, put in the frame's top bar after the title (`c-kvell-heading bar`, `slot="start"`), the arrow keys, Home and End moving between them and opening each. At 900px and narrower, or where the bar has no room for them beside the search (Setup's nine), they sit on the line under the bar (`view-bar`). A tab whose section holds a change not saved yet carries a `kv-tag` "Not saved yet", said in its name too (SHOW-760). **Day marks** (`day-marks` holding `day-mark` buttons, D215, SHOW-762): a choice of weekdays (the usual-rooms board's days, Setup's open days). Each is a real button with `aria-pressed` and the day's full name as its `aria-label`, its short name shown: filled deep blue with white letters when pressed (or `day-mark_filled` for a mark that only shows), white with a blue outline when not, no tick.
 
 ### Words
 | Class | Look | When |
 |---|---|---|
 | `kv-title` | `--kv-text-md`, 600, margin 0 | card titles, list heads, group heads (h2/h3) |
-| `kv-panel-title` | `--kv-text-lg`, 600, line-height 1.25, wraps anywhere | the title of a side panel or of a Setup section |
+| `kv-panel-title` | `--kv-text-lg`, 600, line-height 1.25, wraps anywhere | the title of a side panel |
 | `kv-label` | `--kv-text-xs`, muted | quiet lines: hints, counts, kind lines, dates beside a title, "Not saved yet", table and fact labels |
 | `kv-muted` | muted colour only, size unchanged | a muted line at the size it already has (facts in Assign cover, a count beside a title) |
 | `kv-warning` | blue 600 with the drawn warning icon before it (`--kv-icon-warning`) | one calm line saying a consequence or warning: what choosing a teacher would do, "It didn't send" |

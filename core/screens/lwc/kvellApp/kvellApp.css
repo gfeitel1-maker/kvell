@@ -102,13 +102,45 @@
 }
 
 /* D193: Coverage's bar across the top, level with the list of screens; the board under it takes the full width. */
-.coverage-head {
+.coverage-head,
+.screen-head {
     padding: var(--kv-space-4) var(--kv-space-4) 0 0;
 }
 
-/* The views stay one row in the bar; short of room they go under the title as a whole. */
-.coverage-head .kv-tabs {
+/* The views (and Setup's sections, D226) stay one row in the bar; short of room they go under the title as a whole. */
+.coverage-head .kv-tabs,
+.screen-head .kv-tabs {
     flex-wrap: nowrap;
+}
+
+/*
+ * Setup (D226): its top bar, then the section; a tab's "Not saved yet" tag sits a little after its name.
+ * Where the bar has no room for its sections, they sit in the line under it, as Coverage's views do at
+ * 900px and narrower (SHOW-760).
+ */
+.setup-page {
+    min-width: 0;
+}
+
+/* The bar lines up with the section under it, which keeps the screen's own padding. */
+.setup-page > .screen-head {
+    padding-left: var(--kv-space-4);
+}
+
+/* Under the bar its nine tabs keep one line, scrolling sideways when the window is too narrow (U15). */
+.setup-page > .view-bar .kv-tabs {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.setup-page > .view-bar .kv-tab {
+    flex: none;
+    white-space: nowrap;
+}
+
+.tab-tag {
+    margin-left: var(--kv-space-2);
 }
 
 /* Coverage (D193): the bar, then the view; no right column. */

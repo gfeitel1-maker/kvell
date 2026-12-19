@@ -376,8 +376,8 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         for (const c of ['kvellSpecialDayEditor', 'kvellSchoolYear']) {
             expect([c, /kv-box kv-form editor/.test(html(c)), html(c).includes('class="kv-choices'), html(c).includes('class="checks')]).toEqual([c, true, true, false]);
         }
-        // Setup is laid out by kv-split, as every screen with a heading card is.
-        expect(html('kvellSetup')).toMatch(/class="setup kv-split kv-enter"/);
+        // Setup is laid out by kv-split, as every screen with a side panel is, while a thing is chosen (D226, SHOW-761).
+        expect(fs.readFileSync(path.join(lwc, 'kvellSetup', 'kvellSetup.js'), 'utf8')).toMatch(/`setup kv-enter\$\{this\.hasPanel \? ' kv-split' : ''\}`/);
         // The public form's pair, choices and actions are the shared ones.
         expect(html('kvellTimeOffForm')).toMatch(/class="kv-pair pair_stack"[\s\S]*class="kv-actions"/);
         expect(html('kvellTimeOffForm')).toMatch(/<fieldset class="kv-fieldset"[\s\S]*class="kv-choices"/);
@@ -769,7 +769,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
             const html = fs.readFileSync(file, 'utf8');
             return /<slot name="head">/.test(html) && /class="kv-side"|class={rightClass}/.test(html);
         });
-        expect(pinned.sort()).toEqual(['kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeachers', 'kvellToSend']);
+        expect(pinned.sort()).toEqual(['kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellTeachers', 'kvellToSend']);
         for (const c of pinned) {
             expect([c, /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
         }

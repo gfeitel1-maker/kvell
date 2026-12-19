@@ -38,15 +38,17 @@ function render(data = center()) {
     return el;
 }
 const sent = (el) => sentOf.get(el);
-const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor, c-kvell-message-wording')].map((e) => e.shadowRoot)];
 const $ = (el, s) => roots(el).map((r) => r.querySelector(s)).find(Boolean) ?? null;
 const status = (el) => $(el, '[role="status"]').textContent;
 async function click(el, s) {
     $(el, s).click();
     await flush();
 }
+/** A section opened, as its tab in the frame's top bar opens it (D226). */
 async function open(el, section) {
-    await click(el, `[data-section="${section}"]`);
+    el.openSection(section);
+    await flush();
 }
 /** A box typed in and left: the change is finished (SHOW-134). */
 async function typeAndLeave(input, value) {
@@ -153,6 +155,8 @@ describe('SETUP-7 SHOW-134 every section on the one line: words, reasons, messag
         await answer(el, 0, added);
         expect(status(el)).toBe('Saved.');
         await open(el, 'reasons');
+        // D226: a reason is removed from its side panel, opened from its row.
+        await click(el, '[data-reason="reason-0"]');
         await click(el, '[data-remove-reason="reason-0"]');
         await click(el, '[data-confirm-reason="reason-0"]');
         expect(sent(el)).toHaveLength(3);
