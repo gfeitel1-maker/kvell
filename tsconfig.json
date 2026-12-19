@@ -130,6 +130,15 @@
             "c/kvellPayrollHours": [
                 "./core/screens/lwc/kvellPayrollHours/kvellPayrollHours.js"
             ],
+            "c/kvellPlacing": [
+                "./core/screens/lwc/kvellPlacing/kvellPlacing.js"
+            ],
+            "c/kvellTeacherPeek": [
+                "./core/screens/lwc/kvellTeacherPeek/kvellTeacherPeek.js"
+            ],
+            "c/kvellUsualRooms": [
+                "./core/screens/lwc/kvellUsualRooms/kvellUsualRooms.js"
+            ],
             "c/kvellPrintDay": [
                 "./core/screens/lwc/kvellPrintDay/kvellPrintDay.js"
             ],
@@ -291,6 +300,9 @@
         "core/screens/lwc/kvellTeachers/kvellTeachers.js",
         "core/screens/lwc/kvellSearch/kvellSearch.js",
         "core/screens/lwc/kvellPrintDay/kvellPrintDay.js",
+        "core/screens/lwc/kvellPlacing/kvellPlacing.js",
+        "core/screens/lwc/kvellTeacherPeek/kvellTeacherPeek.js",
+        "core/screens/lwc/kvellUsualRooms/kvellUsualRooms.js",
         "core/screens/lwc/kvellRoomWeek/kvellRoomWeek.js",
         "core/screens/lwc/kvellRooms/kvellRooms.js",
         "core/screens/lwc/kvellRoomPopup/kvellRoomPopup.js",

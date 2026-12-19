@@ -1,0 +1,22 @@
+<template>
+    <div class="peek" data-teacher={teacherId} onkeydown={key}>
+        <div class="kv-panel-head">
+            <div class="kv-panel-heading">
+                <h2 class="kv-panel-title kv-focus" tabindex="-1" data-peek-title>{name}</h2>
+                <p class="kv-panel-kind">{role}</p>
+                <a href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="open-teacher" aria-label={openLabel} onclick={open}>Open in Teachers</a>
+            </div>
+            <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-peek" aria-label={closeLabel} onclick={close}>Close</button>
+        </div>
+        <ul class="kv-lines week" aria-label="Usual week">
+            <template for:each={days} for:item="d">
+                <li key={d.key}><span class="kv-label day">{d.day}</span><span>{d.what}</span></li>
+            </template>
+        </ul>
+        <ul class="kv-lines" aria-label="Contact">
+            <template for:each={contact} for:item="c">
+                <li key={c.key}><span class="kv-label">{c.label}</span><span>{c.value}</span></li>
+            </template>
+        </ul>
+    </div>
+</template>

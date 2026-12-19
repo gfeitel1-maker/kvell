@@ -1,0 +1,122 @@
+<template>
+    <section lwc:if={hasData} class="kv-card kv-surface board-card" aria-labelledby="board-title" onkeydown={boardKey}>
+        <div class="kv-list-head board-head">
+            <h2 class="kv-title board-title" id="board-title" tabindex="-1">{title}</h2>
+            <!-- ROOMS-703: the counts are for one usual day; the day is chosen here. -->
+            <div class="board-days" role="group" aria-label="Counts on">
+                <span class="kv-label">Counts on</span>
+                <template for:each={dayChoices} for:item="d">
+                    <button key={d.key} type="button" class="kv-chip kv-focus" data-day={d.day} aria-pressed={d.pressed} aria-label={d.label} onclick={chooseDay}>{d.short}</button>
+                </template>
+            </div>
+        </div>
+        <p class="kv-status kv-label board-status" role="status">{status}</p>
+
+        <!-- ROOMS-704: the day a move starts, asked once a card is let go or Move to… is pressed; nothing is saved until Move. -->
+        <div lwc:if={asking} class="kv-box kv-box_quiet move-ask" role="group" aria-label={askTitle} onkeydown={askKey}>
+            <p class="ask-title">{askTitle}</p>
+            <div lwc:if={askKeyboard} class="kv-field">
+                <label for="move-to">To</label>
+                <select id="move-to" class="kv-input kv-focus" data-field="to" onchange={chooseTo}>
+                    <template for:each={roomChoices} for:item="o">
+                        <option key={o.key} value={o.value} selected={o.selected} disabled={o.disabled}>{o.label}</option>
+                    </template>
+                </select>
+            </div>
+            <c-kvell-date-field data-field="from" label="Starts on" hint="The old room keeps the days before it" value={ask.from} today={today} min={today}
+                onchange={chooseFrom}></c-kvell-date-field>
+            <div lwc:if={askManyDays} class="kv-choices" role="radiogroup" aria-label="Which days">
+                <label class="kv-check">
+                    <input type="radio" class="kv-focus" name="move-days" value="all" checked={askAll} onchange={chooseSome} />
+                    <span>{everyDayLabel}</span>
+                </label>
+                <label class="kv-check">
+                    <input type="radio" class="kv-focus" name="move-days" value="some" checked={askSome} onchange={chooseSome} />
+                    <span>Only some</span>
+                </label>
+                <template lwc:if={askSome}>
+                    <template for:each={dayTicks} for:item="t">
+                        <label key={t.key} class="kv-check">
+                            <input type="checkbox" class="kv-focus" data-day={t.day} checked={t.checked} onchange={tickDay} />
+                            <span>{t.label}</span>
+                        </label>
+                    </template>
+                </template>
+            </div>
+            <p lwc:if={askNoDays} class="kv-label">{noDaysText}</p>
+            <p lwc:if={askCounts} class="kv-label" data-ask="counts">{askCounts}</p>
+            <p lwc:if={askKept} class="kv-label" data-ask="kept">{askKept}</p>
+            <p lwc:if={askNote} class="kv-label" data-ask="note">{askNote}</p>
+            <p lwc:if={askError} class="kv-error" data-ask="error">{askError}</p>
+            <div class="ask-buttons">
+                <button type="button" class="kv-button kv-button_small kv-focus" data-action="confirm-move" disabled={cannotMove} onclick={confirmMove}>Move</button>
+                <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="cancel-move" onclick={cancelAsk}>Cancel</button>
+            </div>
+        </div>
+
+        <p class="move-line kv-label" aria-live="polite">{moveLineText}</p>
+
+        <div class="board" role="group" aria-label={boardLabel}>
+            <div class="lanes">
+                <!-- ROOMS-700: Not placed first, always in view while the rooms scroll under it. -->
+                <div class={notPlaced.className} data-column="" role="group" aria-label={notPlacedLabel}>
+                    <div class="column-head">
+                        <span class="room-name" aria-label={notPlaced.spoken}>{notPlaced.heading} <span class="kv-title-count">· {notPlaced.count}</span></span>
+                    </div>
+                    <p lwc:if={notPlaced.would} class="would kv-label">{notPlaced.would}</p>
+                    <ul class="cards">
+                        <template for:each={notPlaced.cards} for:item="card">
+                            <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard} onpointermove={moveCard} onpointerup={releaseCard} onpointercancel={cancelCard}>
+                                <button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} onclick={openCard}>{card.name}</button>
+                                <span class="card-line">{card.line}</span>
+                                <span class="card-days" aria-hidden="true">
+                                    <template for:each={card.marks} for:item="m"><span key={m.key} class={m.className}>{m.letter}</span></template>
+                                </span>
+                                <button type="button" class="kv-button kv-button_text kv-button_small kv-focus card-move" data-action="move-to" data-key={card.key} aria-label={card.moveLabel} onclick={moveTo}>Move to…</button>
+                            </li>
+                        </template>
+                    </ul>
+                </div>
+                <template lwc:if={hasColumns}>
+                    <template for:each={groups} for:item="g">
+                        <div key={g.key} class="group" role="group" aria-labelledby={g.headingId}>
+                            <h3 class="lane-head kv-label" id={g.headingId}>{g.name}</h3>
+                            <div class="group-rooms">
+                                <template for:each={g.rooms} for:item="col">
+                                    <div key={col.id} class={col.className} data-column={col.id}>
+                                        <button type="button" class="column-head kv-focus" data-id={col.id} aria-label={col.headLabel} onclick={openRoom}>
+                                            <span class="room-name">{col.name}</span>
+                                            <span class={col.dotsClass} aria-hidden="true">
+                                                <template for:each={col.dots} for:item="dot"><span key={dot.key} class={dot.className}></span></template>
+                                            </span>
+                                        </button>
+                                        <p lwc:if={col.would} class="would kv-label">{col.would}</p>
+                                        <ul class="cards">
+                                            <template for:each={col.cards} for:item="card">
+                                                <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard} onpointermove={moveCard} onpointerup={releaseCard} onpointercancel={cancelCard}>
+                                                    <button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} onclick={openCard}>{card.name}</button>
+                                                    <span class="card-line">{card.line}</span>
+                                                    <span class="card-days" aria-hidden="true">
+                                                        <template for:each={card.marks} for:item="m"><span key={m.key} class={m.className}>{m.letter}</span></template>
+                                                    </span>
+                                                    <button type="button" class="kv-button kv-button_text kv-button_small kv-focus card-move" data-action="move-to" data-key={card.key} aria-label={card.moveLabel} onclick={moveTo}>Move to…</button>
+                                                </li>
+                                            </template>
+                                        </ul>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </template>
+                <p lwc:else class="kv-empty board-empty">{emptyText}</p>
+            </div>
+        </div>
+        <div class="ghost-layer" lwc:dom="manual"></div>
+
+        <!-- ROOMS-710: a teacher's card, in place beside theirs (the one seam for D211's card). -->
+        <div lwc:if={peekOpen} class="peek-pop kv-popover" tabindex="-1" role="dialog" aria-label="Teacher's card" style={peekStyle} onkeydown={peekKey}>
+            <c-kvell-teacher-peek data={data} today={today} teacher-id={peekId} onnavigate={passNavigate} onclose={closePeek}></c-kvell-teacher-peek>
+        </div>
+    </section>
+</template>

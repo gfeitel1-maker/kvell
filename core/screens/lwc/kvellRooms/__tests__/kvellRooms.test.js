@@ -1708,3 +1708,44 @@ test('SHOW-179 the action card\'s main button is first and blue whatever the lis
     await flush();
     expect(card(el)).toEqual([['add-room', true], ['add-age-group', false]]);
 });
+
+describe('ROOMS-700 ROOMS-710 the usual-rooms board on the Rooms screen', () => {
+    test('the board comes first, above the lists; Add room and Add age group stay in the right column', () => {
+        const el = render();
+        const main = $(el, '.kv-main');
+        expect([...main.children].map((c) => c.tagName.toLowerCase() === 'c-kvell-usual-rooms' ? 'board' : c.dataset.list)).toEqual(['board', 'ageGroups', 'rooms']);
+        const board = $(el, 'c-kvell-usual-rooms');
+        expect([board.data, board.today]).toEqual([el.data, MONDAY]);
+        expect(all(el, '[data-panel="actions"] button').map((b) => b.dataset.action)).toEqual(['add-room', 'add-age-group']);
+    });
+
+    test('a room\'s heading on the board opens its editor, as its row does; a room not there opens nothing', async () => {
+        const el = render();
+        const board = $(el, 'c-kvell-usual-rooms');
+        board.dispatchEvent(new CustomEvent('openroom', { detail: { roomId: 'r-pre' } }));
+        await flush();
+        expect($(el, '[data-editor-title]').textContent).toBe('Pre-K');
+        expect(chosenRows(el, 'rooms').map((r) => r.dataset.id)).toEqual(['r-pre']);
+        board.dispatchEvent(new CustomEvent('openroom', { detail: { roomId: 'r-gone' } }));
+        await flush();
+        expect($(el, '[data-editor-title]').textContent).toBe('Pre-K');
+    });
+
+    test('ROOMS-705 ROOMS-707 the board\'s move, its teacher\'s card and its ask for a day\'s records go on as they came', async () => {
+        const el = render();
+        const got = { save: jest.fn(), navigate: jest.fn(), needdata: jest.fn() };
+        for (const [name, fn] of Object.entries(got)) el.addEventListener(name, fn);
+        const board = $(el, 'c-kvell-usual-rooms');
+        const change = { type: 'saveRecords', changes: [], how: 'usualRoom', token: 'placing-1' };
+        board.dispatchEvent(new CustomEvent('save', { detail: { change } }));
+        board.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers', teacherId: 't-ana' } }));
+        board.dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
+        expect(got.save.mock.calls[0][0].detail).toEqual({ change });
+        expect(got.navigate.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ana' });
+        expect(got.needdata.mock.calls[0][0].detail).toEqual({ date: '2027-02-01' });
+        // The board's own answer leaves the editor alone.
+        el.saved = { token: 'placing-1', ok: true };
+        await flush();
+        expect($(el, 'form')).toBeNull();
+    });
+});

@@ -106,7 +106,8 @@ export function sameDay(a, b) {
  * (before and after a change to it); a usual block moves its teacher on each date from today for
  * USUAL_DAYS days it repeats onto, before or after the change (R36; availability moves nobody,
  * R37); a special day may move anyone on its date; the center's cycle or a week numbered (R45) may
- * move anyone on a day whose week of the cycle it changes. Every other change (child counts, absences,
+ * move anyone on a day whose week of the cycle it changes; a move on the usual-rooms board also moves its
+ * teacher on the first day it applies (MSG-700). Every other change (child counts, absences,
  * requests, rooms, teachers' details, the rest of the center) moves nobody here.
  * Returns [{ teacherId (null: everyone), date }].
  * @param {Change | null | undefined} change
@@ -116,7 +117,13 @@ export function sameDay(a, b) {
  */
 export function touchedBy(change, before, today) {
     if (!change) return [];
-    if (change.type === 'saveRecords') return (change.changes ?? []).flatMap((c) => touchedBy(c, before, today));
+    if (change.type === 'saveRecords') {
+        const out = (change.changes ?? []).flatMap((c) => touchedBy(c, before, today));
+        // MSG-700 (D212): a move on the usual-rooms board is told on its first day too, even past the coming week.
+        const first = change.how === 'usualRoom' && typeof change.firstDay === 'string' ? change.firstDay : null;
+        if (first && change.teacherId && first >= today) out.push({ teacherId: change.teacherId, date: first });
+        return out;
+    }
     // An addCover or standIn change always carries its cover or stand-in, with its teacher and date (kvellCoverSession, kvellStandIn).
     if (change.type === 'addCover') return [{ teacherId: /** @type {Touched} */ (change.cover).teacherId, date: /** @type {Touched} */ (change.cover).date }];
     // MSG-54 (D163): a stand-in moves the person put in, on that day.

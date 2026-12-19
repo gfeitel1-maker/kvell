@@ -3,6 +3,9 @@
         <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
         <div class="kv-head"><slot name="head"></slot></div>
         <div class="lists kv-main">
+            <!-- D210, ROOMS-700: the usual-rooms board first; a room's heading opens its details here, and the lists stay below it. -->
+            <c-kvell-usual-rooms data={data} today={today} saved={saved} query={query} onsave={passBoardSave} onopenroom={openBoardRoom}
+                onnavigate={passBoardEvent} onneeddata={passBoardEvent}></c-kvell-usual-rooms>
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
                 <div class="kv-list-head">
                     <h2 class="kv-title" id="groups-title" aria-label={ageGroupsName}>{ageGroupsTitle} <span class="kv-title-count">· {ageGroupsCount}</span></h2>
