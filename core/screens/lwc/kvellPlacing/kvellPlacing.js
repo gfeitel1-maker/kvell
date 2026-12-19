@@ -11,7 +11,7 @@ import { planChange, currentBlocks, weekWords } from 'c/kvellUsualSchedule';
 import { isHeld } from 'c/coverageHeld';
 
 /**
- * The usual-rooms board's rules (D210, D212, ROOMS-700 to ROOMS-712): given the records and today, the
+ * The usual-rooms board's rules (D210, D212, D215, ROOMS-700 to ROOMS-717): given the records and today, the
  * board's columns (a room each, grouped by age group, and "Not placed") holding each teacher's usual
  * pieces as cards, what a move would do to two rooms' counts, and the one change a move sends, or why it
  * is refused, in words. Plain JavaScript with no Salesforce code, so every part's Rooms screen shares it;
@@ -26,7 +26,8 @@ import { isHeld } from 'c/coverageHeld';
  * @typedef {{ id: Id, name: string, group: string, inactive: boolean, cards: Card[] }} Column a room's column
  * @typedef {{ key: string, name: string, rooms: Column[] }} Group the rooms of one age group (or of several, together)
  * @typedef {{ groups: Group[], notPlaced: Card[], cards: Map<string, Card> }} Board
- * @typedef {{ have: number, need: number | null, short: boolean }} Count who usually works in a room on a day, how many it needs, and whether it is short at any time
+ * @typedef {{ have: number, need: number | null, short: boolean, shortDays?: number[], days?: number }} Count who usually works in a room on a day, how many it needs,
+ *   and whether it is short at any time; across the week (ROOMS-715), the days it is short and how many days were counted
  * @typedef {{ card: Card, to: Id | null, from: DateText | '' | null | undefined, weekdays?: readonly number[] }} Move
  * @typedef {{ ok: false, why: string, field: 'from' | 'weekdays' | 'to' } | { ok: true, change: null, said: string }
  *   | { ok: true, change: { type: 'saveRecords', changes: object[], how: 'usualRoom', teacherId: Id, roomId: Id | null, startDate: DateText, firstDay: DateText | null, weekdays: number[], days: string },
@@ -38,6 +39,7 @@ export const NOT_PLACED = '';
 const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const DAY_LETTERS = ['', 'M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DAY_SHORT = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const PLACED_KINDS = ['room', 'onShift'];
 // How far ahead the first day a move applies, or a usual day for the counts, is looked for: past a term's break.
 const LOOK_WEEKS = 10;
@@ -245,46 +247,106 @@ export function roomCounts(data, date) {
 }
 
 /**
- * ROOMS-703: the records as they would be with a card moved to room `to` (null: Not placed), for the
- * counts before it is let go. A card with no blocks gets the center's hours on the counted day.
+ * ROOMS-703: the records as they would be with a card moved to room `to` (null: Not placed) on the days
+ * given, for the counts before it is let go. A card with no blocks gets the center's hours on those days.
  * @param {Records} data
  * @param {Card} card
  * @param {Id | null} to
- * @param {number} weekday
+ * @param {readonly number[]} weekdays the days moved
  * @returns {Records}
  */
-export function wouldBe(data, card, to, weekday) {
+export function wouldBe(data, card, to, weekdays) {
     const usual = usualOf(data);
     const ids = new Set(card.blockIds);
     const kind = to ? 'room' : 'onShift';
     /** @type {UsualBlock[]} */
-    const blocks = (usual.usualBlocks ?? []).map((b) => (ids.has(b.id) ? { ...b, kind, roomId: to } : b));
+    const blocks = (usual.usualBlocks ?? []).map((b) => (ids.has(b.id) && weekdays.includes(Number(b.weekday)) ? { ...b, kind, roomId: to } : b));
     const { openTime, closeTime } = data.center ?? {};
     if (!card.blockIds.length && to && openTime && closeTime) {
-        blocks.push({ id: `would-${card.teacherId}`, teacherId: card.teacherId, kind: 'room', roomId: to, weekday, start: openTime, end: closeTime });
+        for (const weekday of weekdays) blocks.push({ id: `would-${card.teacherId}-${weekday}`, teacherId: card.teacherId, kind: 'room', roomId: to, weekday, start: openTime, end: closeTime });
     }
     return { ...usual, usualBlocks: blocks };
 }
 
 /**
- * ROOMS-703: what moving `card` to `to` does to the two rooms, on the counted day: each room's count now and
- * as it would be. The day is the card's first day on or after the day shown (`weekday`), else its first.
+ * ROOMS-715: each room's usual count across the week, from the rules on each open weekday's first usual day
+ * (roomCounts): the day it is furthest from its need gives the count ("1 of 2"), and the days it is short at
+ * any time are listed (`shortDays`), so a room short on Tuesdays alone says so. A need unknown on any day
+ * is unknown for the week. `days` is how many weekdays were counted.
+ * @param {Records} data
+ * @param {DateText} today
+ * @param {readonly number[]} weekdays the days the center opens
+ * @param {(weekday: number) => Records} [records] the records counted on each day (a move's, ROOMS-716)
+ * @returns {Map<Id, Count>}
+ */
+export function weekCounts(data, today, weekdays, records = () => data) {
+    /** @type {Map<Id, { weekday: number, count: Count }[]>} */
+    const byRoom = new Map();
+    let days = 0;
+    for (const weekday of weekdays) {
+        const date = countDay(data, today, weekday);
+        if (!date) continue;
+        days++;
+        for (const [id, count] of roomCounts(records(weekday), date)) byRoom.set(id, [...(byRoom.get(id) ?? []), { weekday, count }]);
+    }
+    /** @type {Map<Id, Count>} */
+    const out = new Map();
+    for (const [id, list] of byRoom) {
+        const unknown = list.some((x) => x.count.need === null);
+        const gap = (/** @type {Count} */ c) => (unknown ? c.have : c.have - Number(c.need));
+        const tightest = list.reduce((a, b) => (gap(b.count) < gap(a.count) ? b : a)).count;
+        const shortDays = list.filter((x) => x.count.short).map((x) => x.weekday);
+        out.set(id, { have: tightest.have, need: unknown ? null : tightest.need, short: shortDays.length > 0, shortDays, days });
+    }
+    return out;
+}
+
+/**
+ * ROOMS-703, ROOMS-715: how a count says it is short: ", short at times" on one day; across the week,
+ * ", short on Tue, Thu", or ", short every day" when it is short on each day counted.
+ * @param {Count | null | undefined} c
+ */
+export function shortWords(c) {
+    if (!c?.short) return '';
+    if (!c.shortDays) return ', short at times';
+    if (c.shortDays.length >= (c.days ?? 0) && c.shortDays.length > 1) return ', short every day';
+    return `, short on ${c.shortDays.map((d) => DAY_SHORT[d]).join(', ')}`;
+}
+
+/**
+ * ROOMS-703, ROOMS-716: what moving `card` to `to` does to the two rooms: each room's count now and as it
+ * would be. On one day (`weekday`), that day when it moves, else the first day that moves; on every day
+ * (`weekday` null), across the week the center opens, as weekCounts gives it. Only the days moved
+ * (`weekdays`, all of the card's when not given) move.
  * @param {Records} data
  * @param {DateText} today
  * @param {Card} card
  * @param {Id | null} to
- * @param {number} weekday the day the board's counts are shown for
- * @returns {{ date: DateText | null, weekday: number, rooms: { id: Id, now: Count | null, then: Count | null }[] }}
+ * @param {number | null} weekday the day the board's counts are shown for; null for every day
+ * @param {readonly number[]} [weekdays] the days moved
+ * @returns {{ date: DateText | null, weekday: number | null, rooms: { id: Id, now: Count | null, then: Count | null }[] }}
  */
-export function moveCounts(data, today, card, to, weekday) {
-    const day = !card.weekdays.length || card.weekdays.includes(weekday) ? weekday : card.weekdays[0];
+export function moveCounts(data, today, card, to, weekday, weekdays) {
+    const ids = /** @type {Id[]} */ ([card.roomId, to].filter((x, i, list) => x && list.indexOf(x) === i));
+    const moved = weekdays ?? (card.weekdays.length ? card.weekdays : weekDays(data.center));
+    if (weekday === null) {
+        const open = weekDays(data.center);
+        const now = weekCounts(data, today, open);
+        // Built once, so the rules plan each day of it once.
+        const would = wouldBe(data, card, to, moved);
+        const then = weekCounts(data, today, open, () => would);
+        const date = open.map((d) => countDay(data, today, d)).find(Boolean) ?? null;
+        if (!date) return { date, weekday, rooms: [] };
+        return { date, weekday, rooms: ids.map((id) => ({ id, now: now.get(id) ?? null, then: then.get(id) ?? null })) };
+    }
+    // The shown day when it moves; else the first day that does, so the line never reads as if nothing moved.
+    const own = card.weekdays.length ? moved : null;
+    const day = !own || own.includes(weekday) ? weekday : own[0] ?? card.weekdays[0];
     const date = countDay(data, today, day);
-    const ids = [card.roomId, to].filter((x, i, list) => x && list.indexOf(x) === i);
     if (!date) return { date, weekday: day, rooms: [] };
     const now = roomCounts(data, date);
-    const then = roomCounts(wouldBe(data, card, to, day), date);
-    // filter has kept only ids (the cast).
-    return { date, weekday: day, rooms: /** @type {Id[]} */ (ids).map((id) => ({ id, now: now.get(id) ?? null, then: then.get(id) ?? null })) };
+    const then = roomCounts(wouldBe(data, card, to, moved.includes(day) ? [day] : []), date);
+    return { date, weekday: day, rooms: ids.map((id) => ({ id, now: now.get(id) ?? null, then: then.get(id) ?? null })) };
 }
 
 /**
@@ -297,8 +359,9 @@ export function countWords(c) {
 }
 
 /**
- * ROOMS-703: the line a move shows before it is let go, naming both rooms: "On Mondays: Infants 3 would be
- * 2 of 2 · Infants 1 would be 1 of 2, short at times".
+ * ROOMS-703, ROOMS-716: the line a move shows before it is let go, naming both rooms: "On Mondays: Infants 3
+ * would be 2 of 2 · Infants 1 would be 1 of 2, short at times"; on every day, "Every day: Infants 3 would be
+ * 2 of 2 · Infants 1 would be 1 of 2, short on Tue, Thu".
  * @param {Records} data
  * @param {ReturnType<typeof moveCounts>} counts
  */
@@ -306,9 +369,10 @@ export function moveLine(data, counts) {
     if (!counts.date) return '';
     const parts = counts.rooms.map((r) => {
         const room = (data.rooms ?? []).find((x) => x.id === r.id);
-        return `${nameOf(room)} would be ${countWords(r.then)}${r.then?.short ? ', short at times' : ''}`;
+        return `${nameOf(room)} would be ${countWords(r.then)}${shortWords(r.then)}`;
     });
-    return parts.length ? `On ${DAY_NAMES[counts.weekday]}s: ${parts.join(' · ')}` : '';
+    if (!parts.length) return '';
+    return `${counts.weekday === null ? 'Every day' : `On ${DAY_NAMES[counts.weekday]}s`}: ${parts.join(' · ')}`;
 }
 
 /**
@@ -379,7 +443,7 @@ export function planPlacing(data, today, { card, to, from, weekdays }) {
     const days = card.weekdays.length ? (weekdays?.length ? card.weekdays.filter((d) => weekdays.includes(d)) : card.weekdays) : [...(weekdays ?? [])];
     if (!from || !isDate(from)) return { ok: false, why: 'Pick the day it starts.', field: 'from' };
     if (from < today) return { ok: false, why: 'Pick today or a later day.', field: 'from' };
-    if (!days.length) return { ok: false, why: 'Tick at least one day.', field: 'weekdays' };
+    if (!days.length) return { ok: false, why: 'Keep at least one day filled.', field: 'weekdays' };
     if ((card.roomId ?? null) === (to ?? null)) return { ok: true, change: null, said: 'Nothing changed.' };
     const room = to ? (data?.rooms ?? []).find((r) => r.id === to) : null;
     if (to && (!room || room.active === false)) return { ok: false, why: `Choose an active ${word('room', words)}.`, field: 'to' };
