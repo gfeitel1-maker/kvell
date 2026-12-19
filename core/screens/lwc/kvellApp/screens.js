@@ -21,18 +21,19 @@ import { word, Word } from 'c/kvellWords';
  */
 /** @type {Screen[]} */
 export const SCREENS = [
+    // D208: daily work first (Today, Coverage, Calendar, Time off, To send), then the center's own setup under GROUP_LABELS[2].
     { key: 'home', label: 'Today', group: 1, takes: [] },
     { key: 'day', label: 'Coverage', group: 1, takes: [] },
     { key: 'calendar', label: 'Calendar', group: 1, takes: [] },
+    // Today's "Record an absence" sends recordAbsence (SHOW-92), a teacher's week teacherId (LEAVE-23).
+    { key: 'leave', label: 'Time off', group: 1, component: 'c-kvell-leave', takes: ['teacherId', 'requestId', 'recordAbsence'] },
+    // Today's failed message asks To send to open it (MSG-14, U3).
+    { key: 'tosend', label: 'To send', group: 1, component: 'c-kvell-to-send', takes: ['messageId', 'write'] },
     { key: 'rooms', label: (words) => Word('rooms', words), group: 2, component: 'c-kvell-rooms', takes: ['roomId', 'ageGroupId'] },
     { key: 'teachers', label: (words) => Word('teachers', words), group: 2, component: 'c-kvell-teachers', takes: ['teacherId'] },
-    // Today's "Record an absence" sends recordAbsence (SHOW-92), a teacher's week teacherId (LEAVE-23).
-    { key: 'leave', label: 'Time off', group: 2, component: 'c-kvell-leave', takes: ['teacherId', 'requestId', 'recordAbsence'] },
-    // Today's failed message asks To send to open it (MSG-14, U3).
-    { key: 'tosend', label: 'To send', group: 2, component: 'c-kvell-to-send', takes: ['messageId', 'write'] },
     // Another screen may open one of its sections, as the first setup's "Open a Kvell file" opens Back up or move (FILE-9);
     // anything asking for History opens Setup's History section (D151).
-    { key: 'setup', label: 'Setup', group: 3, component: 'c-kvell-setup', editor: 'c-kvell-setup', takes: ['startSection'] },
+    { key: 'setup', label: 'Setup', group: 2, component: 'c-kvell-setup', editor: 'c-kvell-setup', takes: ['startSection'] },
     // Reached from the list of locations (SHOW-140), so it isn't in the list of screens.
     { key: 'locations', label: (words) => `All ${word('locations', words)}`, takes: [] },
     {
@@ -50,6 +51,13 @@ export const SCREENS = [
         title: ({ data, target, words }) => data?.teachers?.find((t) => t.id === target.teacherId)?.name?.trim() || Word('teacher', words)
     }
 ];
+
+/**
+ * The small label over a group in the list of screens (D208), by its number; a group with none has only a line.
+ * Never "Setup", which names a screen in that group (SHOW-601).
+ * @type {Record<number, string>}
+ */
+export const GROUP_LABELS = { 2: 'Center' };
 
 /**
  * The screen with that key, or undefined.

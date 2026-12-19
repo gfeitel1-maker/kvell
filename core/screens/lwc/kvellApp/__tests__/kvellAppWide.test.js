@@ -247,7 +247,8 @@ describe('SHOW-154 D193 Coverage: one white bar across the top, no right column,
         await flush();
         expect(q(el, 'c-kvell-heading').note).toBe('The import is still saving. Choosing History again will stop it partway.');
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
-        expect([/coverage-page_wide/.test(css), /\.app_wide \.nav \{\s*display: block;\s*height: calc\(100vh/.test(css)]).toEqual([false, true]);
+        // Wider than 720px the list of screens is the full-height rail (SHOW-600), so they are always at its foot.
+        expect([/coverage-page_wide/.test(css), /\n\.side \{[^}]*height: calc\(100vh - var\(--kv-host-top, 0px\)\);/.test(css)]).toEqual([false, true]);
     });
 });
 
