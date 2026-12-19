@@ -418,6 +418,23 @@ describe('Salesforce files', () => {
         expect(apex('KvellController')).toMatch(/FROM Kvell_Day_Change__c\s+WHERE Teacher__r\.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate/);
     });
 
+    test('DATA-53 R47 the center holds the teacher form\'s rules, and a special day whether it takes new time off, read and written', () => {
+        const field = (api, file) => objects.find((o) => o.api === api).fields.find((x) => x.file === `${file}.field-meta.xml`).doc;
+        expect(['type', 'precision', 'scale', 'required'].map((k) => text(field('Kvell_Center__c', 'Notice_Needed__c'), k))).toEqual(['Number', '4', '0', 'false']);
+        expect(['type', 'length'].map((k) => text(field('Kvell_Center__c', 'Form_Words__c'), k))).toEqual(['Text', '255']);
+        expect(['type', 'defaultValue'].map((k) => text(field('Kvell_Center__c', 'Note_Room_Out__c'), k))).toEqual(['Checkbox', 'false']);
+        expect(['type', 'defaultValue'].map((k) => text(field('Kvell_Special_Day__c', 'No_New_Time_Off__c'), k))).toEqual(['Checkbox', 'false']);
+        for (const f of ['Kvell_Center__c.Notice_Needed__c', 'Kvell_Center__c.Form_Words__c', 'Kvell_Center__c.Note_Room_Out__c', 'Kvell_Special_Day__c.No_New_Time_Off__c']) {
+            const perms = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === f);
+            expect([f, ...['readable', 'editable'].map((k) => text(perms, k))]).toEqual([f, 'true', 'true']);
+        }
+        const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
+        expect(apex('KvellController')).toMatch(/Notice_Needed__c, Form_Words__c, Note_Room_Out__c\s+FROM Kvell_Center__c/);
+        expect(apex('KvellController')).toMatch(/No_New_Time_Off__c[^;]*FROM Kvell_Special_Day__c/);
+        expect(apex('KvellFile')).toMatch(/'Kvell_Center__c', '[^']*Notice_Needed__c, Form_Words__c, Note_Room_Out__c/);
+        expect(apex('KvellFile')).toMatch(/'Kvell_Special_Day__c', '[^']*No_New_Time_Off__c/);
+    });
+
     test('DATA-52 R45 a meeting has the weeks of the cycle it is in, as a usual block does, read and written', () => {
         const meeting = objects.find((o) => o.api === 'Kvell_Meeting__c');
         const weeks = meeting.fields.find((x) => x.file === 'Weeks__c.field-meta.xml').doc;
@@ -654,17 +671,17 @@ describe('Salesforce files', () => {
         expect(fs.existsSync(path.join(root, 'pages/KvellTimeOff.page'))).toBe(true);
     });
 
-    test('ACCESS-29 the form\'s Apex runs as the guest; only its Guarded class steps outside, and the page gets back an outcome only', () => {
+    test('ACCESS-29 FORM-23 the form\'s Apex runs as the guest; only its Guarded class steps outside, and the page gets back an outcome only, and a refusal\'s words', () => {
         expect(formApex).toMatch(/public with sharing class KvellTimeOffForm/);
         expect(formApex.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Guarded']);
         const guarded = formApex.slice(formApex.indexOf('without sharing class Guarded'));
         const outside = formApex.slice(0, formApex.indexOf('without sharing class Guarded'));
         expect(outside).not.toMatch(/\[\s*SELECT|\b(insert|update|upsert|delete|merge)\s+\w+;|Database\.(insert|update|upsert|delete|query)/i);
         expect(outside).toMatch(/Security\.stripInaccessible\(AccessType\.CREATABLE/);
-        expect([...guarded.matchAll(/\[\s*SELECT ([\s\S]+?)\]/g)].map((m) => /WITH SYSTEM_MODE/.test(m[1]))).toEqual([true, true, true, true, true]);
+        expect([...guarded.matchAll(/\[\s*SELECT ([\s\S]+?)\]/g)].map((m) => /WITH SYSTEM_MODE/.test(m[1]))).toEqual([true, true, true, true, true, true, true]);
         expect(guarded.match(/Database\.\w+/g)).toEqual(['Database.insert']);
         expect(formApex.match(/@AuraEnabled\(cacheable=false\)\s+public static (\w+) (\w+)/).slice(1)).toEqual(['Answer', 'send']);
-        expect(formApex.match(/@AuraEnabled public [^;]+;/g)).toEqual(['@AuraEnabled public String outcome;', '@AuraEnabled public Map<String, String> errors = new Map<String, String>();']);
+        expect(formApex.match(/@AuraEnabled public [^;]+;/g)).toEqual(['@AuraEnabled public String outcome;', '@AuraEnabled public Map<String, String> errors = new Map<String, String>();', '@AuraEnabled public String message;']);
     });
 
     test('ACCESS-30 every Kvell object is private to people outside the org (a detail through its private parent), so a guest sees no record', () => {

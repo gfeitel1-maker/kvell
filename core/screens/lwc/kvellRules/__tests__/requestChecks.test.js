@@ -97,3 +97,14 @@ describe('R47 the checks on a time-off request', () => {
         expect(checks(far, ask(MONDAY, { endDate: '2027-03-31' }))).toEqual([]);
     });
 });
+
+describe('R47 a day that takes no new time off, in the day\'s plan', () => {
+    test('R47 R11 one that changes no hours is no problem and leaves the day as it is; one with nothing at all still is', async () => {
+        const { planDay } = await import('kvell-test/testRules');
+        const kinds = (data) => planDay(data, TUESDAY).problems.filter((p) => p.recordKind === 'specialDay').map((p) => p.kind);
+        const marked = center({ specialDays: [{ id: 'n1', date: TUESDAY, label: 'Inspection', noNewTimeOff: true }] });
+        expect(kinds(marked)).toEqual([]);
+        expect(planDay(marked, TUESDAY).hours).toEqual(planDay(center(), TUESDAY).hours);
+        expect(kinds(center({ specialDays: [{ id: 'n1', date: TUESDAY, label: 'Nothing' }] }))).toEqual(['nothingToChange']);
+    });
+});

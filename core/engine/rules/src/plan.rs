@@ -1225,7 +1225,11 @@ fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<()> {
     sort_by(&mut today, |a, b| by_key(&a.get("id"), &b.get("id")));
     let mut usable = Vec::new();
     for d in today {
-        let refused = if d.get("closed").truthy() {
+        // R47: a day that takes no new time off may change no hours.
+        let only_no_new = d.get("noNewTimeOff").truthy()
+            && !d.get("openTime").truthy()
+            && !d.get("closeTime").truthy();
+        let refused = if d.get("closed").truthy() || only_no_new {
             None
         } else {
             special_times_refused(&d, ctx)?

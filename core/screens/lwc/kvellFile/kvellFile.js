@@ -349,7 +349,8 @@ export const SALESFORCE_RULES = {
             Closed_Or_Times: (r) => r.closed === true && (!emptyAsSaved(r.openTime) || !emptyAsSaved(r.closeTime)),
             On_Five_Minutes: (r) => offFive(r.openTime) || offFive(r.closeTime),
             Repeat_After_Date: (r) => !emptyAsSaved(r.repeatUntil) && String(r.repeatUntil) <= String(r.date),
-            Something_To_Change: (r) => r.closed !== true && emptyAsSaved(r.openTime) && emptyAsSaved(r.closeTime)
+            // R47: a day that takes no new time off may change nothing else.
+            Something_To_Change: (r) => r.closed !== true && r['noNewTimeOff'] !== true && emptyAsSaved(r.openTime) && emptyAsSaved(r.closeTime)
         }
     },
     overrides: {
